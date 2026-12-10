@@ -1528,6 +1528,34 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopSameAsComputer => 'Sama seperti komputer';
 
   @override
+  String get desktopShortcutCallSelection => 'Telepon nomor yang dipilih';
+
+  @override
+  String get desktopShortcutCopy => 'Salin nomor di program apa pun lalu tekan pintasannya.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Pintasan ini tidak berfungsi. Pakai tombol pengubah seperti Ctrl, Alt, atau Shift dengan satu tombol, misalnya Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Tidak ada';
+
+  @override
+  String get desktopShortcutPress => 'Tekan tombolnya, atau Backspace untuk tidak ada';
+
+  @override
+  String get desktopShortcutSelect => 'Pilih nomor di program apa pun lalu tekan pintasannya.';
+
+  @override
+  String get desktopShortcutTaken => 'Program lain memakai pintasan ini. Pilih yang lain.';
+
+  @override
+  String get desktopShortcutWayland => 'Desktop ini tidak memberi aplikasi pintasan saat program lain berada di depan.';
+
+  @override
+  String get desktopShortcutsTitle => 'Keyboard';
+
+  @override
   String get desktopStartAtSignIn => 'Jalankan NeoPBX saat Anda masuk ke komputer ini';
 
   @override

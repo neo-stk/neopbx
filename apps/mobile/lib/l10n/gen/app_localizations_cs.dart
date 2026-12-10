@@ -1524,6 +1524,35 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopSameAsComputer => 'Podle počítače';
 
   @override
+  String get desktopShortcutCallSelection => 'Zavolat na označené číslo';
+
+  @override
+  String get desktopShortcutCopy => 'Zkopírujte číslo v libovolném programu a stiskněte zkratku.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Tato zkratka nefunguje. Použijte modifikační klávesu jako Ctrl, Alt nebo Shift s jednou klávesou, například Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Žádná';
+
+  @override
+  String get desktopShortcutPress => 'Stiskněte klávesy, nebo Backspace pro žádnou';
+
+  @override
+  String get desktopShortcutSelect => 'Označte číslo v libovolném programu a stiskněte zkratku.';
+
+  @override
+  String get desktopShortcutTaken => 'Tuto zkratku používá jiný program. Zvolte jinou.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Tato plocha nedovolí aplikacím klávesové zkratky, když je vepředu jiný program.';
+
+  @override
+  String get desktopShortcutsTitle => 'Klávesnice';
+
+  @override
   String get desktopStartAtSignIn => 'Spouštět NeoPBX po přihlášení k tomuto počítači';
 
   @override

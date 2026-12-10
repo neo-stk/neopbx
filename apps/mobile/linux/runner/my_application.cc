@@ -4,6 +4,7 @@
 
 #include <cstring>
 
+#include "desktop_shortcuts.h"
 #include "desktop_window.h"
 #include "flutter/generated_plugin_registrant.h"
 
@@ -126,6 +127,7 @@ static void my_application_activate(GApplication* application) {
                                             links_method_cb, self, nullptr);
   desktop_window_register(
       window, fl_engine_get_binary_messenger(fl_view_get_engine(view)));
+  desktop_shortcuts_register(fl_engine_get_binary_messenger(fl_view_get_engine(view)));
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

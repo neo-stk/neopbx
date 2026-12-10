@@ -1,0 +1,209 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/providers.dart';
+import '../../../core/platform/desktop_platform.dart';
+import '../../calls/call_providers.dart';
+import '../../calls/call_state.dart';
+import '../../dialpad/number_format.dart';
+import '../strip/strip_state.dart';
+import 'hotkey.dart';
+
+/// Shortcuts that work while another program is in front.
+abstract interface class GlobalShortcuts {
+  /// Whether this desktop lets an app have them (not GNOME and KDE on
+  /// Wayland, which keep the keyboard to the program in front).
+  Future<bool> supported();
+
+  /// Takes [keys] in place of the ones before; answers the actions whose
+  /// keys another program holds.
+  Future<Set<ShortcutAction>> register(Map<ShortcutAction, Hotkey> keys);
+
+  Stream<ShortcutAction> get pressed;
+
+  /// The text selected in any program (Linux's primary selection); null
+  /// where the system keeps none, and the clipboard is the place to look.
+  Future<String?> selection();
+}
+
+/// None: phones and tests.
+class NoGlobalShortcuts implements GlobalShortcuts {
+  const NoGlobalShortcuts();
+
+  @override
+  Future<bool> supported() async => false;
+
+  @override
+  Future<Set<ShortcutAction>> register(Map<ShortcutAction, Hotkey> keys) async => const {};
+
+  @override
+  Stream<ShortcutAction> get pressed => const Stream.empty();
+
+  @override
+  Future<String?> selection() async => null;
+}
+
+/// `org.neopbx.app/shortcuts` in the runners: `RegisterHotKey` on Windows
+/// (`windows/runner/desktop_shortcuts.cpp`), Carbon's `RegisterEventHotKey`
+/// on macOS (`ShortcutsPlugin`), `XGrabKey` on X11
+/// (`linux/runner/desktop_shortcuts.cc`).
+class PlatformGlobalShortcuts implements GlobalShortcuts {
+  PlatformGlobalShortcuts([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method != 'onPressed') return;
+      final action = ShortcutAction.values.where((a) => a.name == call.arguments).firstOrNull;
+      if (action != null) _pressed.add(action);
+    });
+  }
+
+  static const defaultChannel = MethodChannel('org.neopbx.app/shortcuts');
+  final MethodChannel _channel;
+  final _pressed = StreamController<ShortcutAction>.broadcast();
+
+  @override
+  Future<bool> supported() async {
+    try {
+      return await _channel.invokeMethod<bool>('supported') ?? false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<Set<ShortcutAction>> register(Map<ShortcutAction, Hotkey> keys) async {
+    try {
+      final taken = await _channel.invokeListMethod<String>('register', [
+        for (final e in keys.entries) {'id': e.key.name, ...e.value.toMap()},
+      ]);
+      return {for (final id in taken ?? const <String>[]) ...ShortcutAction.values.where((a) => a.name == id)};
+    } on MissingPluginException {
+      return const {};
+    }
+  }
+
+  @override
+  Stream<ShortcutAction> get pressed => _pressed.stream;
+
+  @override
+  Future<String?> selection() async {
+    try {
+      return await _channel.invokeMethod<String>('selection');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+}
+
+final globalShortcutsProvider = Provider<GlobalShortcuts>(
+  (ref) => isDesktopPlatform ? PlatformGlobalShortcuts() : const NoGlobalShortcuts(),
+);
+
+String _prefKey(ShortcutAction a) => 'desktop.shortcut.${a.name}';
+
+/// The person's shortcuts; an action without one is missing. Concept C's
+/// keys until the person changes them.
+final hotkeySettingsProvider = AsyncNotifierProvider<HotkeySettings, Map<ShortcutAction, Hotkey>>(HotkeySettings.new);
+
+class HotkeySettings extends AsyncNotifier<Map<ShortcutAction, Hotkey>> {
+  @override
+  Future<Map<ShortcutAction, Hotkey>> build() async {
+    final prefs = ref.watch(preferencesProvider);
+    final out = <ShortcutAction, Hotkey>{};
+    for (final a in ShortcutAction.values) {
+      final saved = await prefs.getString(_prefKey(a));
+      final key = saved == null ? defaultHotkeys[a] : Hotkey.parse(saved);
+      if (key != null) out[a] = key;
+    }
+    return out;
+  }
+
+  /// Sets [action]'s keys, or none with null. Keys another action has move
+  /// here: one shortcut, one action.
+  Future<void> set(ShortcutAction action, Hotkey? key) async {
+    final prefs = ref.read(preferencesProvider);
+    final next = {...await future};
+    if (key == null) {
+      next.remove(action);
+    } else {
+      for (final other in next.entries.where((e) => e.value == key && e.key != action).toList()) {
+        next.remove(other.key);
+        await prefs.setString(_prefKey(other.key), 'none');
+      }
+      next[action] = key;
+    }
+    await prefs.setString(_prefKey(action), key?.label() ?? 'none');
+    state = AsyncData(next);
+  }
+}
+
+/// Whether this desktop lets the app have shortcuts outside its window.
+final globalShortcutsSupportedProvider = FutureProvider<bool>((ref) => ref.watch(globalShortcutsProvider).supported());
+
+/// The actions whose keys another program holds.
+final shortcutConflictsProvider = NotifierProvider<ShortcutConflicts, Set<ShortcutAction>>(ShortcutConflicts.new);
+
+class ShortcutConflicts extends Notifier<Set<ShortcutAction>> {
+  @override
+  Set<ShortcutAction> build() => const {};
+
+  // ignore: use_setters_to_change_properties
+  void set(Set<ShortcutAction> taken) => state = taken;
+}
+
+/// Registers the person's shortcuts and does what each one says.
+final shortcutsProvider = Provider<void>((ref) {
+  if (!isDesktopPlatform) return;
+  final shortcuts = ref.watch(globalShortcutsProvider);
+  ref.listen<AsyncValue<Map<ShortcutAction, Hotkey>>>(hotkeySettingsProvider, (prev, next) {
+    final keys = next.value;
+    if (keys == null) return;
+    unawaited(
+      shortcuts
+          .register(keys)
+          .then((taken) => ref.read(shortcutConflictsProvider.notifier).set(taken))
+          .catchError((Object _) {}),
+    );
+  }, fireImmediately: true);
+  final sub = shortcuts.pressed.listen((action) => unawaited(_act(ref, action, shortcuts)));
+  ref.onDispose(sub.cancel);
+});
+
+Future<void> _act(Ref ref, ShortcutAction action, GlobalShortcuts shortcuts) async {
+  final window = ref.read(desktopWindowProvider);
+  final source = ref.read(callStateSourceProvider);
+  final call = source.current;
+  switch (action) {
+    case ShortcutAction.show:
+      await window.show();
+      ref.read(stripProvider.notifier).dial();
+    case ShortcutAction.callSelection:
+      var text = await shortcuts.selection() ?? '';
+      if (extractPastedPhoneNumber(text) == null) {
+        text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      }
+      final number = extractPastedPhoneNumber(text);
+      if (number != null) {
+        await ref.read(callStarterProvider).call(number);
+      } else {
+        // Nothing to call: the field, ready for the number.
+        await window.show();
+        ref.read(stripProvider.notifier).dial();
+      }
+    case ShortcutAction.answer:
+      if (call?.phase == CallPhase.incoming) source.actions.answer();
+    case ShortcutAction.hangUp:
+      if (call == null) return;
+      if (call.phase == CallPhase.incoming) {
+        source.actions.decline();
+      } else {
+        source.actions.hangUp();
+      }
+  }
+}
+
+/// The keys for the tray menu's Show NeoPBX, as the person reads them.
+String showShortcutLabel(Map<ShortcutAction, Hotkey>? keys) =>
+    keys?[ShortcutAction.show]?.label(mac: defaultTargetPlatform == TargetPlatform.macOS) ?? '';

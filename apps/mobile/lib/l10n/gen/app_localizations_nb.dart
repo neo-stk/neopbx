@@ -1524,6 +1524,34 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopSameAsComputer => 'Som datamaskinen';
 
   @override
+  String get desktopShortcutCallSelection => 'Ring det markerte nummeret';
+
+  @override
+  String get desktopShortcutCopy => 'Kopier et nummer i et hvilket som helst program, og trykk snarveien.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Denne snarveien virker ikke. Bruk en endringstast som Ctrl, Alt eller Shift med én tast, for eksempel Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Ingen';
+
+  @override
+  String get desktopShortcutPress => 'Trykk tastene, eller Tilbake for ingen';
+
+  @override
+  String get desktopShortcutSelect => 'Merk et nummer i et hvilket som helst program, og trykk snarveien.';
+
+  @override
+  String get desktopShortcutTaken => 'Et annet program bruker denne snarveien. Velg en annen.';
+
+  @override
+  String get desktopShortcutWayland => 'Dette skrivebordet gir ingen app snarveier mens et annet program er foran.';
+
+  @override
+  String get desktopShortcutsTitle => 'Tastatur';
+
+  @override
   String get desktopStartAtSignIn => 'Start NeoPBX når du logger på denne datamaskinen';
 
   @override

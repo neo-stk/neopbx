@@ -1523,6 +1523,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopSameAsComputer => 'مثل الكمبيوتر';
 
   @override
+  String get desktopShortcutCallSelection => 'اتصل بالرقم المحدد';
+
+  @override
+  String get desktopShortcutCopy => 'انسخ رقمًا في أي برنامج واضغط الاختصار.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'هذا الاختصار لا يعمل. استخدم مفتاح تعديل مثل Ctrl أو Alt أو Shift مع مفتاح واحد، مثل Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'لا شيء';
+
+  @override
+  String get desktopShortcutPress => 'اضغط المفاتيح، أو مفتاح الحذف للإلغاء';
+
+  @override
+  String get desktopShortcutSelect => 'حدّد رقمًا في أي برنامج واضغط الاختصار.';
+
+  @override
+  String get desktopShortcutTaken => 'يستخدم برنامج آخر هذا الاختصار. اختر غيره.';
+
+  @override
+  String get desktopShortcutWayland => 'لا يسمح سطح المكتب هذا لأي تطبيق باختصارات أثناء وجود برنامج آخر في المقدمة.';
+
+  @override
+  String get desktopShortcutsTitle => 'لوحة المفاتيح';
+
+  @override
   String get desktopStartAtSignIn => 'شغّل NeoPBX عند تسجيل دخولك إلى هذا الحاسوب';
 
   @override

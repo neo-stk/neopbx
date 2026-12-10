@@ -1522,6 +1522,34 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopSameAsComputer => 'เหมือนคอมพิวเตอร์';
 
   @override
+  String get desktopShortcutCallSelection => 'โทรหาหมายเลขที่เลือก';
+
+  @override
+  String get desktopShortcutCopy => 'คัดลอกหมายเลขในโปรแกรมใดก็ได้แล้วกดทางลัด';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'ปุ่มลัดนี้ใช้ไม่ได้ ใช้ปุ่มปรับแต่ง เช่น Ctrl, Alt หรือ Shift ร่วมกับปุ่มหนึ่งปุ่ม เช่น Ctrl+Shift+D';
+
+  @override
+  String get desktopShortcutNone => 'ไม่มี';
+
+  @override
+  String get desktopShortcutPress => 'กดปุ่ม หรือกด Backspace เพื่อไม่ใช้';
+
+  @override
+  String get desktopShortcutSelect => 'เลือกหมายเลขในโปรแกรมใดก็ได้แล้วกดทางลัด';
+
+  @override
+  String get desktopShortcutTaken => 'โปรแกรมอื่นใช้ปุ่มลัดนี้อยู่ เลือกปุ่มอื่น';
+
+  @override
+  String get desktopShortcutWayland => 'เดสก์ท็อปนี้ไม่ให้แอปใช้ทางลัดขณะที่โปรแกรมอื่นอยู่ด้านหน้า';
+
+  @override
+  String get desktopShortcutsTitle => 'แป้นพิมพ์';
+
+  @override
   String get desktopStartAtSignIn => 'เริ่ม NeoPBX เมื่อคุณลงชื่อเข้าใช้คอมพิวเตอร์เครื่องนี้';
 
   @override

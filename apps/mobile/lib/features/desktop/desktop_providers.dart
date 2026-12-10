@@ -10,6 +10,7 @@ import '../../core/platform/desktop_window.dart';
 import 'call_notifications.dart';
 import 'desktop_browser_sign_in.dart';
 import 'desktop_integration.dart';
+import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
 
@@ -162,6 +163,7 @@ void startDesktopIntegration(ProviderContainer container) {
   // Listened, not read: the notifications follow every call.
   container.listen(callNotificationsProvider, (_, _) {});
   container.listen(trayProvider, (_, _) {});
+  container.listen(shortcutsProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

@@ -1527,6 +1527,35 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopSameAsComputer => 'Kuten tietokone';
 
   @override
+  String get desktopShortcutCallSelection => 'Soita valittuun numeroon';
+
+  @override
+  String get desktopShortcutCopy => 'Kopioi numero missä tahansa ohjelmassa ja paina pikanäppäintä.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Tämä pikanäppäin ei toimi. Käytä muokkausnäppäintä, kuten Ctrl, Alt tai Vaihto, ja yhtä näppäintä, esimerkiksi Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Ei mitään';
+
+  @override
+  String get desktopShortcutPress => 'Paina näppäimiä, tai askelpalautinta, jos ei mitään';
+
+  @override
+  String get desktopShortcutSelect => 'Valitse numero missä tahansa ohjelmassa ja paina pikanäppäintä.';
+
+  @override
+  String get desktopShortcutTaken => 'Toinen ohjelma käyttää tätä pikanäppäintä. Valitse toinen.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Tämä työpöytä ei anna sovelluksille pikanäppäimiä, kun toinen ohjelma on edessä.';
+
+  @override
+  String get desktopShortcutsTitle => 'Näppäimistö';
+
+  @override
   String get desktopStartAtSignIn => 'Käynnistä NeoPBX, kun kirjaudut tähän tietokoneeseen';
 
   @override

@@ -1526,6 +1526,34 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopSameAsComputer => 'कंप्यूटर के समान';
 
   @override
+  String get desktopShortcutCallSelection => 'चुने गए नंबर पर कॉल करें';
+
+  @override
+  String get desktopShortcutCopy => 'किसी भी प्रोग्राम में नंबर कॉपी करें और शॉर्टकट दबाएँ।';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'यह शॉर्टकट काम नहीं करता। Ctrl, Alt या Shift जैसी मॉडिफ़ायर कुंजी के साथ एक कुंजी इस्तेमाल करें, जैसे Ctrl+Shift+D।';
+
+  @override
+  String get desktopShortcutNone => 'कोई नहीं';
+
+  @override
+  String get desktopShortcutPress => 'कुंजियाँ दबाएँ, या कोई नहीं के लिए Backspace';
+
+  @override
+  String get desktopShortcutSelect => 'किसी भी प्रोग्राम में नंबर चुनें और शॉर्टकट दबाएँ।';
+
+  @override
+  String get desktopShortcutTaken => 'कोई दूसरा प्रोग्राम यह शॉर्टकट इस्तेमाल करता है। कोई और चुनें।';
+
+  @override
+  String get desktopShortcutWayland => 'जब कोई दूसरा प्रोग्राम सामने हो, यह डेस्कटॉप किसी ऐप को शॉर्टकट नहीं देता।';
+
+  @override
+  String get desktopShortcutsTitle => 'कीबोर्ड';
+
+  @override
   String get desktopStartAtSignIn => 'इस कंप्यूटर में साइन इन करने पर NeoPBX शुरू करें';
 
   @override

@@ -1530,6 +1530,36 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopSameAsComputer => 'Mint a számítógép';
 
   @override
+  String get desktopShortcutCallSelection => 'A kijelölt szám hívása';
+
+  @override
+  String get desktopShortcutCopy => 'Másoljon ki egy számot bármelyik programban, és nyomja meg a billentyűparancsot.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Ez a billentyűparancs nem működik. Használj egy módosítóbillentyűt, például Ctrl, Alt vagy Shift, egy billentyűvel, például Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Nincs';
+
+  @override
+  String get desktopShortcutPress => 'Nyomja le a billentyűket, vagy a Backspace-t, ha nem kell';
+
+  @override
+  String get desktopShortcutSelect =>
+      'Jelöljön ki egy számot bármelyik programban, és nyomja meg a billentyűparancsot.';
+
+  @override
+  String get desktopShortcutTaken => 'Egy másik program használja ezt a billentyűparancsot. Válassz másikat.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Ez az asztal nem ad billentyűparancsot alkalmazásoknak, amíg másik program van elöl.';
+
+  @override
+  String get desktopShortcutsTitle => 'Billentyűzet';
+
+  @override
   String get desktopStartAtSignIn => 'A NeoPBX indítása, amikor bejelentkezel erre a számítógépre';
 
   @override

@@ -1519,6 +1519,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopSameAsComputer => '컴퓨터와 동일';
 
   @override
+  String get desktopShortcutCallSelection => '선택한 번호로 전화';
+
+  @override
+  String get desktopShortcutCopy => '아무 프로그램에서 번호를 복사하고 단축키를 누르세요.';
+
+  @override
+  String get desktopShortcutInvalid => '이 단축키는 쓸 수 없습니다. Ctrl, Alt, Shift 같은 보조 키와 키 하나를 함께 쓰세요. 예: Ctrl+Shift+D';
+
+  @override
+  String get desktopShortcutNone => '없음';
+
+  @override
+  String get desktopShortcutPress => '키를 누르세요. 없애려면 Backspace';
+
+  @override
+  String get desktopShortcutSelect => '아무 프로그램에서 번호를 선택하고 단축키를 누르세요.';
+
+  @override
+  String get desktopShortcutTaken => '다른 프로그램이 이 단축키를 쓰고 있습니다. 다른 것을 고르세요.';
+
+  @override
+  String get desktopShortcutWayland => '이 데스크톱은 다른 프로그램이 앞에 있는 동안 앱에 단축키를 주지 않습니다.';
+
+  @override
+  String get desktopShortcutsTitle => '키보드';
+
+  @override
   String get desktopStartAtSignIn => '이 컴퓨터에 로그인하면 NeoPBX 시작';
 
   @override

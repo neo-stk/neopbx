@@ -1525,6 +1525,35 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopSameAsComputer => 'Giống máy tính';
 
   @override
+  String get desktopShortcutCallSelection => 'Gọi số đã chọn';
+
+  @override
+  String get desktopShortcutCopy => 'Sao chép một số trong bất kỳ chương trình nào và nhấn phím tắt.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Phím tắt này không dùng được. Hãy dùng phím bổ trợ như Ctrl, Alt hoặc Shift với một phím, ví dụ Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Không có';
+
+  @override
+  String get desktopShortcutPress => 'Nhấn các phím, hoặc Backspace để bỏ';
+
+  @override
+  String get desktopShortcutSelect => 'Chọn một số trong bất kỳ chương trình nào và nhấn phím tắt.';
+
+  @override
+  String get desktopShortcutTaken => 'Một chương trình khác đang dùng phím tắt này. Hãy chọn phím khác.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Màn hình này không cho ứng dụng dùng phím tắt khi chương trình khác đang ở phía trước.';
+
+  @override
+  String get desktopShortcutsTitle => 'Bàn phím';
+
+  @override
   String get desktopStartAtSignIn => 'Khởi động NeoPBX khi bạn đăng nhập vào máy tính này';
 
   @override

@@ -1533,6 +1533,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopSameAsComputer => 'Wie der Computer';
 
   @override
+  String get desktopShortcutCallSelection => 'Die markierte Nummer anrufen';
+
+  @override
+  String get desktopShortcutCopy => 'Eine Nummer in einem beliebigen Programm kopieren und das Tastenkürzel drücken.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Dieses Tastenkürzel geht nicht. Nimm eine Sondertaste wie Strg, Alt oder Umschalt mit einer Taste, etwa Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Keine';
+
+  @override
+  String get desktopShortcutPress => 'Tasten drücken, oder Rücktaste für keine';
+
+  @override
+  String get desktopShortcutSelect =>
+      'Eine Nummer in einem beliebigen Programm markieren und das Tastenkürzel drücken.';
+
+  @override
+  String get desktopShortcutTaken => 'Ein anderes Programm nutzt dieses Tastenkürzel. Wähle ein anderes.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Dieser Desktop gibt Apps keine Tastenkürzel, solange ein anderes Programm vorne ist.';
+
+  @override
+  String get desktopShortcutsTitle => 'Tastatur';
+
+  @override
   String get desktopStartAtSignIn => 'NeoPBX starten, wenn du dich an diesem Computer anmeldest';
 
   @override

@@ -27,6 +27,7 @@ import 'package:neopbx/app/app.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 
@@ -169,6 +170,36 @@ void main() {
     debugPrint('desktop smoke: tray icon ${trayShown ? 'shown' : 'not shown (no tray on this desktop)'}');
     if (defaultTargetPlatform != TargetPlatform.linux) {
       expect(trayShown, isTrue, reason: 'the system takes the tray icon');
+    }
+
+    // The shortcut Show NeoPBX opens the column from wherever the person
+    // is: pressed for real through the X server (Linux) or SendInput
+    // (Windows). macOS sends keys to apps only with accessibility rights.
+    container.listen(shortcutsProvider, (_, _) {});
+    final canPress =
+        defaultTargetPlatform == TargetPlatform.windows ||
+        (defaultTargetPlatform == TargetPlatform.linux && caps.mode == DockMode.x11Dock);
+    if (canPress) {
+      expect(await pumpWhileWaiting(tester, container.read(globalShortcutsSupportedProvider.future)), isTrue);
+      await tester.pump(const Duration(milliseconds: 500));
+      container.read(stripProvider.notifier).fold();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(container.read(stripProvider).expanded, isFalse);
+      final press = defaultTargetPlatform == TargetPlatform.linux
+          ? Process.run('xdotool', ['key', 'ctrl+shift+space'])
+          : Process.run('powershell', [
+              '-NoProfile',
+              '-Command',
+              r"Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^+ ')",
+            ]);
+      final pressed = await pumpWhileWaiting(tester, press);
+      expect(pressed.exitCode, 0, reason: '${pressed.stderr}');
+      final shortcutEnd = DateTime.now().add(const Duration(seconds: 10));
+      while (!container.read(stripProvider).expanded && DateTime.now().isBefore(shortcutEnd)) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(container.read(stripProvider).expanded, isTrue, reason: 'Ctrl+Shift+Space opens the column');
+      debugPrint('desktop smoke: the global shortcut Ctrl+Shift+Space opened the column');
     }
 
     // 4. A second start hands its link to this app, which asks before it

@@ -1519,6 +1519,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopSameAsComputer => 'コンピューターの設定に合わせる';
 
   @override
+  String get desktopShortcutCallSelection => '選択した番号に発信';
+
+  @override
+  String get desktopShortcutCopy => '任意のプログラムで番号をコピーし、ショートカットを押します。';
+
+  @override
+  String get desktopShortcutInvalid => 'このショートカットは使えません。Ctrl、Alt、Shift などの修飾キーと 1 つのキーを組み合わせてください。例: Ctrl+Shift+D';
+
+  @override
+  String get desktopShortcutNone => 'なし';
+
+  @override
+  String get desktopShortcutPress => 'キーを押してください。なしにするには Backspace';
+
+  @override
+  String get desktopShortcutSelect => '任意のプログラムで番号を選択し、ショートカットを押します。';
+
+  @override
+  String get desktopShortcutTaken => '別のプログラムがこのショートカットを使っています。別のものを選んでください。';
+
+  @override
+  String get desktopShortcutWayland => 'このデスクトップでは、ほかのプログラムが前面にある間、アプリはショートカットを使えません。';
+
+  @override
+  String get desktopShortcutsTitle => 'キーボード';
+
+  @override
   String get desktopStartAtSignIn => 'このコンピューターにサインインしたら NeoPBX を起動する';
 
   @override

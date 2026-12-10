@@ -2232,6 +2232,42 @@
   "@desktopSameAsComputer": {
     "description": "Product key mobile.desktop.same_as_computer"
   },
+  "desktopShortcutCallSelection": "Call the selected number",
+  "@desktopShortcutCallSelection": {
+    "description": "Product key desktop.settings_hotkey_label"
+  },
+  "desktopShortcutCopy": "Copy a number in any program and press the shortcut.",
+  "@desktopShortcutCopy": {
+    "description": "Product key mobile.desktop.shortcut_copy"
+  },
+  "desktopShortcutInvalid": "This shortcut does not work. Use a modifier such as Ctrl, Alt or Shift with one key, like Ctrl+Shift+D.",
+  "@desktopShortcutInvalid": {
+    "description": "Product key desktop.settings_hotkey_invalid"
+  },
+  "desktopShortcutNone": "None",
+  "@desktopShortcutNone": {
+    "description": "Product key mobile.desktop.shortcut_none"
+  },
+  "desktopShortcutPress": "Press the keys, or Backspace for none",
+  "@desktopShortcutPress": {
+    "description": "Product key mobile.desktop.shortcut_press"
+  },
+  "desktopShortcutSelect": "Select a number in any program and press the shortcut.",
+  "@desktopShortcutSelect": {
+    "description": "Product key mobile.desktop.shortcut_select"
+  },
+  "desktopShortcutTaken": "Another program uses this shortcut. Choose another one.",
+  "@desktopShortcutTaken": {
+    "description": "Product key desktop.settings_hotkey_taken"
+  },
+  "desktopShortcutWayland": "This desktop lets no app have shortcuts while another program is in front.",
+  "@desktopShortcutWayland": {
+    "description": "Product key mobile.desktop.shortcut_wayland"
+  },
+  "desktopShortcutsTitle": "Keyboard",
+  "@desktopShortcutsTitle": {
+    "description": "Product key mobile.desktop.shortcuts_title"
+  },
   "desktopStartAtSignIn": "Start NeoPBX when you sign in to this computer",
   "@desktopStartAtSignIn": {
     "description": "Product key desktop.settings_launch"

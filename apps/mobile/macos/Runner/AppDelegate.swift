@@ -1,4 +1,5 @@
 import AVFoundation
+import Carbon
 import Cocoa
 import FlutterMacOS
 import Security
@@ -33,6 +34,105 @@ enum DesktopPlugins {
     DesktopWindowPlugin.register(with: registry.registrar(forPlugin: "NeoPbxDesktopWindow"))
     CallNotificationsPlugin.register(with: registry.registrar(forPlugin: "NeoPbxCallNotifications"))
     TrayPlugin.register(with: registry.registrar(forPlugin: "NeoPbxTray"))
+    ShortcutsPlugin.register(with: registry.registrar(forPlugin: "NeoPbxShortcuts"))
+  }
+}
+
+/// `org.neopbx.app/shortcuts` (lib/features/desktop/shortcuts/global_shortcuts.dart):
+/// shortcuts that work while another program is in front, through Carbon's
+/// `RegisterEventHotKey`, which needs no accessibility permission.
+final class ShortcutsPlugin: NSObject, FlutterPlugin {
+  private static var shared: ShortcutsPlugin?
+  private var channel: FlutterMethodChannel?
+  private var refs: [EventHotKeyRef] = []
+  private var actions: [UInt32: String] = [:]
+  private var handler: EventHandlerRef?
+
+  private static let signature: OSType = 0x4E_50_42_58  // "NPBX"
+
+  // The names of lib/features/desktop/shortcuts/hotkey.dart to key codes
+  // (the key's place on an ANSI keyboard).
+  private static let keyCodes: [String: Int] = [
+    "A": kVK_ANSI_A, "B": kVK_ANSI_B, "C": kVK_ANSI_C, "D": kVK_ANSI_D, "E": kVK_ANSI_E, "F": kVK_ANSI_F,
+    "G": kVK_ANSI_G, "H": kVK_ANSI_H, "I": kVK_ANSI_I, "J": kVK_ANSI_J, "K": kVK_ANSI_K, "L": kVK_ANSI_L,
+    "M": kVK_ANSI_M, "N": kVK_ANSI_N, "O": kVK_ANSI_O, "P": kVK_ANSI_P, "Q": kVK_ANSI_Q, "R": kVK_ANSI_R,
+    "S": kVK_ANSI_S, "T": kVK_ANSI_T, "U": kVK_ANSI_U, "V": kVK_ANSI_V, "W": kVK_ANSI_W, "X": kVK_ANSI_X,
+    "Y": kVK_ANSI_Y, "Z": kVK_ANSI_Z,
+    "0": kVK_ANSI_0, "1": kVK_ANSI_1, "2": kVK_ANSI_2, "3": kVK_ANSI_3, "4": kVK_ANSI_4,
+    "5": kVK_ANSI_5, "6": kVK_ANSI_6, "7": kVK_ANSI_7, "8": kVK_ANSI_8, "9": kVK_ANSI_9,
+    "F1": kVK_F1, "F2": kVK_F2, "F3": kVK_F3, "F4": kVK_F4, "F5": kVK_F5, "F6": kVK_F6,
+    "F7": kVK_F7, "F8": kVK_F8, "F9": kVK_F9, "F10": kVK_F10, "F11": kVK_F11, "F12": kVK_F12,
+    "Space": kVK_Space, "Enter": kVK_Return, "Tab": kVK_Tab, "Backspace": kVK_Delete,
+    "Delete": kVK_ForwardDelete, "Insert": kVK_Help, "Home": kVK_Home, "End": kVK_End,
+    "PageUp": kVK_PageUp, "PageDown": kVK_PageDown, "Up": kVK_UpArrow, "Down": kVK_DownArrow,
+    "Left": kVK_LeftArrow, "Right": kVK_RightArrow,
+  ]
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let plugin = ShortcutsPlugin()
+    let channel = FlutterMethodChannel(name: "org.neopbx.app/shortcuts", binaryMessenger: registrar.messenger)
+    plugin.channel = channel
+    shared = plugin
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "supported":
+      result(true)
+    case "register":
+      result(register(call.arguments as? [[String: Any]] ?? []))
+    case "selection":
+      // macOS keeps no selection apart from the clipboard.
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func installHandler() {
+    guard handler == nil else { return }
+    var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+    InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
+      var id = EventHotKeyID()
+      GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                        MemoryLayout<EventHotKeyID>.size, nil, &id)
+      if let plugin = ShortcutsPlugin.shared, let action = plugin.actions[id.id] {
+        plugin.channel?.invokeMethod("onPressed", arguments: action)
+      }
+      return noErr
+    }, 1, &spec, nil, &handler)
+  }
+
+  private func register(_ list: [[String: Any]]) -> [String] {
+    installHandler()
+    for ref in refs { UnregisterEventHotKey(ref) }
+    refs = []
+    actions = [:]
+    var taken: [String] = []
+    var next: UInt32 = 1
+    for entry in list {
+      guard let id = entry["id"] as? String, let key = entry["key"] as? String,
+            let code = Self.keyCodes[key] else { continue }
+      var mods: UInt32 = 0
+      if (entry["ctrl"] as? Bool) == true { mods |= UInt32(controlKey) }
+      if (entry["alt"] as? Bool) == true { mods |= UInt32(optionKey) }
+      if (entry["shift"] as? Bool) == true { mods |= UInt32(shiftKey) }
+      if (entry["meta"] as? Bool) == true { mods |= UInt32(cmdKey) }
+      var ref: EventHotKeyRef?
+      let number = next
+      next += 1
+      let status = RegisterEventHotKey(UInt32(code), mods, EventHotKeyID(signature: Self.signature, id: number),
+                                       GetApplicationEventTarget(), 0, &ref)
+      if status == noErr, let ref = ref {
+        refs.append(ref)
+        actions[number] = id
+      } else {
+        // Another program has it (eventHotKeyExistsErr).
+        taken.append(id)
+      }
+    }
+    return taken
   }
 }
 

@@ -1526,6 +1526,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopSameAsComputer => 'Bilgisayarla aynı';
 
   @override
+  String get desktopShortcutCallSelection => 'Seçili numarayı ara';
+
+  @override
+  String get desktopShortcutCopy => 'Herhangi bir programda bir numarayı kopyalayın ve kısayola basın.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Bu kısayol çalışmıyor. Ctrl, Alt ya da Shift gibi bir değiştirici tuşu tek bir tuşla kullan, örneğin Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Yok';
+
+  @override
+  String get desktopShortcutPress => 'Tuşlara basın ya da hiçbiri için Geri tuşu';
+
+  @override
+  String get desktopShortcutSelect => 'Herhangi bir programda bir numara seçin ve kısayola basın.';
+
+  @override
+  String get desktopShortcutTaken => 'Başka bir program bu kısayolu kullanıyor. Başka birini seç.';
+
+  @override
+  String get desktopShortcutWayland => 'Bu masaüstü, başka bir program öndeyken uygulamalara kısayol vermez.';
+
+  @override
+  String get desktopShortcutsTitle => 'Klavye';
+
+  @override
   String get desktopStartAtSignIn => 'Bu bilgisayarda oturum açtığında NeoPBX\'i başlat';
 
   @override

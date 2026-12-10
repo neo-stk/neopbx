@@ -1529,6 +1529,35 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopSameAsComputer => 'La fel ca computerul';
 
   @override
+  String get desktopShortcutCallSelection => 'Sună la numărul selectat';
+
+  @override
+  String get desktopShortcutCopy => 'Copiază un număr în orice program și apasă comanda rapidă.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Această comandă rapidă nu merge. Folosește o tastă de modificare precum Ctrl, Alt sau Shift cu o tastă, de exemplu Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Niciuna';
+
+  @override
+  String get desktopShortcutPress => 'Apasă tastele sau Backspace pentru niciuna';
+
+  @override
+  String get desktopShortcutSelect => 'Selectează un număr în orice program și apasă comanda rapidă.';
+
+  @override
+  String get desktopShortcutTaken => 'Alt program folosește această comandă rapidă. Alege alta.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Acest desktop nu dă aplicațiilor comenzi rapide cât timp alt program este în față.';
+
+  @override
+  String get desktopShortcutsTitle => 'Tastatură';
+
+  @override
   String get desktopStartAtSignIn => 'Pornește NeoPBX când te conectezi la acest calculator';
 
   @override

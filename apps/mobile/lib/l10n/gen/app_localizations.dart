@@ -2857,6 +2857,60 @@ abstract class AppLocalizations {
   /// **'Same as the computer'**
   String get desktopSameAsComputer;
 
+  /// Product key desktop.settings_hotkey_label
+  ///
+  /// In en, this message translates to:
+  /// **'Call the selected number'**
+  String get desktopShortcutCallSelection;
+
+  /// Product key mobile.desktop.shortcut_copy
+  ///
+  /// In en, this message translates to:
+  /// **'Copy a number in any program and press the shortcut.'**
+  String get desktopShortcutCopy;
+
+  /// Product key desktop.settings_hotkey_invalid
+  ///
+  /// In en, this message translates to:
+  /// **'This shortcut does not work. Use a modifier such as Ctrl, Alt or Shift with one key, like Ctrl+Shift+D.'**
+  String get desktopShortcutInvalid;
+
+  /// Product key mobile.desktop.shortcut_none
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get desktopShortcutNone;
+
+  /// Product key mobile.desktop.shortcut_press
+  ///
+  /// In en, this message translates to:
+  /// **'Press the keys, or Backspace for none'**
+  String get desktopShortcutPress;
+
+  /// Product key mobile.desktop.shortcut_select
+  ///
+  /// In en, this message translates to:
+  /// **'Select a number in any program and press the shortcut.'**
+  String get desktopShortcutSelect;
+
+  /// Product key desktop.settings_hotkey_taken
+  ///
+  /// In en, this message translates to:
+  /// **'Another program uses this shortcut. Choose another one.'**
+  String get desktopShortcutTaken;
+
+  /// Product key mobile.desktop.shortcut_wayland
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop lets no app have shortcuts while another program is in front.'**
+  String get desktopShortcutWayland;
+
+  /// Product key mobile.desktop.shortcuts_title
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get desktopShortcutsTitle;
+
   /// Product key desktop.settings_launch
   ///
   /// In en, this message translates to:

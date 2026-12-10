@@ -1530,6 +1530,35 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopSameAsComputer => 'Igual ao computador';
 
   @override
+  String get desktopShortcutCallSelection => 'Ligar para o número selecionado';
+
+  @override
+  String get desktopShortcutCopy => 'Copie um número em qualquer programa e prima o atalho.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Este atalho não funciona. Use uma tecla modificadora como Ctrl, Alt ou Shift com uma tecla, por exemplo Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Nenhum';
+
+  @override
+  String get desktopShortcutPress => 'Prima as teclas, ou Retrocesso para nenhum';
+
+  @override
+  String get desktopShortcutSelect => 'Selecione um número em qualquer programa e prima o atalho.';
+
+  @override
+  String get desktopShortcutTaken => 'Outro programa usa este atalho. Escolha outro.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Este ambiente de trabalho não dá atalhos às apps enquanto outro programa está à frente.';
+
+  @override
+  String get desktopShortcutsTitle => 'Teclado';
+
+  @override
   String get desktopStartAtSignIn => 'Iniciar o NeoPBX quando entrar neste computador';
 
   @override

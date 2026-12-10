@@ -7,6 +7,7 @@ import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'desktop_providers.dart';
+import 'shortcuts/shortcut_settings.dart';
 import 'strip/strip_state.dart';
 
 /// Settings of the computer: start at sign-in and phone links. Shown on
@@ -61,6 +62,7 @@ class DesktopSettingsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(note, style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
+        const ShortcutSettings(),
         LineRow(
           key: const ValueKey('desktop-open-links'),
           icon: NeoIcons.call,

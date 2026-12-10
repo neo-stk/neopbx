@@ -1531,6 +1531,35 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopSameAsComputer => 'Zoals de computer';
 
   @override
+  String get desktopShortcutCallSelection => 'Het geselecteerde nummer bellen';
+
+  @override
+  String get desktopShortcutCopy => 'Kopieer een nummer in een willekeurig programma en druk op de sneltoets.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Deze sneltoets werkt niet. Gebruik een wijzigingstoets zoals Ctrl, Alt of Shift met één toets, zoals Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Geen';
+
+  @override
+  String get desktopShortcutPress => 'Druk op de toetsen, of Backspace voor geen';
+
+  @override
+  String get desktopShortcutSelect => 'Selecteer een nummer in een willekeurig programma en druk op de sneltoets.';
+
+  @override
+  String get desktopShortcutTaken => 'Een ander programma gebruikt deze sneltoets. Kies een andere.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Dit bureaublad geeft apps geen sneltoetsen terwijl een ander programma vooraan staat.';
+
+  @override
+  String get desktopShortcutsTitle => 'Toetsenbord';
+
+  @override
   String get desktopStartAtSignIn => 'NeoPBX starten als je je op deze computer aanmeldt';
 
   @override

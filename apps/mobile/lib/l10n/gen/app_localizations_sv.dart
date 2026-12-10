@@ -1528,6 +1528,35 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopSameAsComputer => 'Som datorn';
 
   @override
+  String get desktopShortcutCallSelection => 'Ring det markerade numret';
+
+  @override
+  String get desktopShortcutCopy => 'Kopiera ett nummer i valfritt program och tryck på kortkommandot.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Kortkommandot fungerar inte. Använd en specialtangent som Ctrl, Alt eller Skift med en tangent, till exempel Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Ingen';
+
+  @override
+  String get desktopShortcutPress => 'Tryck på tangenterna, eller Backsteg för ingen';
+
+  @override
+  String get desktopShortcutSelect => 'Markera ett nummer i valfritt program och tryck på kortkommandot.';
+
+  @override
+  String get desktopShortcutTaken => 'Ett annat program använder det här kortkommandot. Välj ett annat.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Det här skrivbordet ger inga appar kortkommandon medan ett annat program är längst fram.';
+
+  @override
+  String get desktopShortcutsTitle => 'Tangentbord';
+
+  @override
   String get desktopStartAtSignIn => 'Starta NeoPBX när du loggar in på den här datorn';
 
   @override

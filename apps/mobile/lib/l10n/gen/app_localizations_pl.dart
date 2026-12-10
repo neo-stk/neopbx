@@ -1531,6 +1531,34 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopSameAsComputer => 'Jak w komputerze';
 
   @override
+  String get desktopShortcutCallSelection => 'Zadzwoń pod zaznaczony numer';
+
+  @override
+  String get desktopShortcutCopy => 'Skopiuj numer w dowolnym programie i naciśnij skrót.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Ten skrót nie działa. Użyj klawisza modyfikującego, takiego jak Ctrl, Alt lub Shift, z jednym klawiszem, na przykład Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Brak';
+
+  @override
+  String get desktopShortcutPress => 'Naciśnij klawisze lub Backspace, aby usunąć';
+
+  @override
+  String get desktopShortcutSelect => 'Zaznacz numer w dowolnym programie i naciśnij skrót.';
+
+  @override
+  String get desktopShortcutTaken => 'Inny program używa tego skrótu. Wybierz inny.';
+
+  @override
+  String get desktopShortcutWayland => 'Ten pulpit nie daje aplikacjom skrótów, gdy na wierzchu jest inny program.';
+
+  @override
+  String get desktopShortcutsTitle => 'Klawiatura';
+
+  @override
   String get desktopStartAtSignIn => 'Uruchamiaj NeoPBX po zalogowaniu na tym komputerze';
 
   @override

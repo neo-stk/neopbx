@@ -1,0 +1,137 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../design/design.dart';
+import '../../../l10n/l10n.dart';
+import 'global_shortcuts.dart';
+import 'hotkey.dart';
+
+/// Settings' Keyboard group, as concept C has it: Show NeoPBX, Call the
+/// selected number, Answer and Hang up, each with its keys. A click on a row
+/// waits for new keys; Backspace takes the shortcut away, Esc keeps it.
+class ShortcutSettings extends ConsumerStatefulWidget {
+  const ShortcutSettings({super.key});
+
+  @override
+  ConsumerState<ShortcutSettings> createState() => _ShortcutSettingsState();
+}
+
+class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
+  ShortcutAction? _waiting;
+  ShortcutAction? _invalid;
+  final _focus = FocusNode(debugLabel: 'shortcut keys');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _wait(ShortcutAction action) {
+    setState(() {
+      _waiting = action;
+      _invalid = null;
+    });
+    _focus.requestFocus();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final action = _waiting;
+    if (action == null || event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final held = HardwareKeyboard.instance.logicalKeysPressed;
+    final modifiers = {
+      LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.controlRight, //
+      LogicalKeyboardKey.altLeft, LogicalKeyboardKey.altRight,
+      LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.shiftRight,
+      LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.metaRight,
+    };
+    if (modifiers.contains(key)) return KeyEventResult.handled;
+    final plain = held.difference({key}).every((k) => !modifiers.contains(k));
+    if (key == LogicalKeyboardKey.escape && plain) {
+      setState(() => _waiting = null);
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) && plain) {
+      setState(() => _waiting = null);
+      unawaited(ref.read(hotkeySettingsProvider.notifier).set(action, null));
+      return KeyEventResult.handled;
+    }
+    final hotkey = Hotkey.fromKey(key, held);
+    setState(() {
+      _waiting = null;
+      _invalid = hotkey == null || !hotkey.valid ? action : null;
+    });
+    if (hotkey != null && hotkey.valid) unawaited(ref.read(hotkeySettingsProvider.notifier).set(action, hotkey));
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = context.neo;
+    final supported = ref.watch(globalShortcutsSupportedProvider).value;
+    final keys = ref.watch(hotkeySettingsProvider).value ?? const {};
+    final taken = ref.watch(shortcutConflictsProvider);
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final linux = defaultTargetPlatform == TargetPlatform.linux;
+
+    String title(ShortcutAction a) => switch (a) {
+      ShortcutAction.show => l10n.desktopTrayShow,
+      ShortcutAction.callSelection => l10n.desktopShortcutCallSelection,
+      ShortcutAction.answer => l10n.answer,
+      ShortcutAction.hangUp => l10n.callHangUp,
+    };
+    String? subtitle(ShortcutAction a) {
+      if (_waiting == a) return l10n.desktopShortcutPress;
+      if (_invalid == a) return l10n.desktopShortcutInvalid;
+      if (taken.contains(a)) return l10n.desktopShortcutTaken;
+      if (a == ShortcutAction.callSelection) return linux ? l10n.desktopShortcutSelect : l10n.desktopShortcutCopy;
+      return null;
+    }
+
+    return Focus(
+      focusNode: _focus,
+      onKeyEvent: _onKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GroupLabel(l10n.desktopShortcutsTitle),
+          const Hairline(),
+          if (supported == false)
+            Padding(
+              key: const ValueKey('desktop-shortcuts-unsupported'),
+              padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+              child: Text(l10n.desktopShortcutWayland, style: NeoText.caption.copyWith(color: c.ink2)),
+            )
+          else
+            for (final a in ShortcutAction.values)
+              NeoRow(
+                key: ValueKey('desktop-shortcut-${a.name}'),
+                title: title(a),
+                // The whole sentence, over as many lines as it needs.
+                subtitleWidget: switch (subtitle(a)) {
+                  final String text => Text(
+                    text,
+                    style: NeoText.body.copyWith(color: taken.contains(a) || _invalid == a ? c.red : c.ink2),
+                  ),
+                  null => null,
+                },
+                onPressed: () => _wait(a),
+                trailing: Text(
+                  _waiting == a ? '…' : keys[a]?.label(mac: mac) ?? l10n.desktopShortcutNone,
+                  style: NeoText.body.copyWith(
+                    color: taken.contains(a) || _invalid == a ? c.red : c.ink2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
