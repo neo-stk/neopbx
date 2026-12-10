@@ -6125,6 +6125,8 @@
       "link_prefill": "Sett inn på tastaturet",
       "link_title": "Ring fra telefonlenke",
       "open_links": "Åpne telefonlenker (tel:, callto: og sip:) med NeoPBX",
+      "policy_note": "Administratoren din har satt noen av disse innstillingene for denne datamaskinen.",
+      "policy_set": "Satt av administratoren din",
       "popup_on": "På {line}",
       "remove_from_computer": "Fjern fra denne datamaskinen",
       "same_as_computer": "Som datamaskinen",

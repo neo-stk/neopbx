@@ -6125,6 +6125,8 @@
       "link_prefill": "डायल पैड में डालें",
       "link_title": "फ़ोन लिंक से कॉल करें",
       "open_links": "फ़ोन लिंक (tel:, callto: और sip:) को NeoPBX से खोलें",
+      "policy_note": "आपके व्यवस्थापक ने इस कंप्यूटर के लिए इनमें से कुछ सेटिंग सेट की हैं।",
+      "policy_set": "आपके व्यवस्थापक ने सेट किया",
       "popup_on": "{line} पर",
       "remove_from_computer": "इस कंप्यूटर से हटाएँ",
       "same_as_computer": "कंप्यूटर के समान",

@@ -6125,6 +6125,8 @@
       "link_prefill": "Wpisz na klawiaturze",
       "link_title": "Zadzwoń z linku telefonicznego",
       "open_links": "Otwieraj linki telefoniczne (tel:, callto: i sip:) w NeoPBX",
+      "policy_note": "Administrator ustawił część tych ustawień dla tego komputera.",
+      "policy_set": "Ustawione przez administratora",
       "popup_on": "Na {line}",
       "remove_from_computer": "Usuń z tego komputera",
       "same_as_computer": "Jak w komputerze",

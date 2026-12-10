@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Pune în tastatură",
   "desktopLinkTitle": "Apelează dintr-un link de telefon",
   "desktopOpenLinks": "Deschide linkurile de telefon (tel:, callto: și sip:) cu NeoPBX",
+  "desktopPolicyNote": "Administratorul a setat unele dintre aceste setări pentru acest computer.",
+  "desktopPolicySet": "Setat de administrator",
   "desktopPopupOn": "Pe {line}",
   "desktopRemoveFromComputer": "Elimină de pe acest computer",
   "desktopSameAsComputer": "La fel ca computerul",

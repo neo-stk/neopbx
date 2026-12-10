@@ -6125,6 +6125,8 @@
       "link_prefill": "填入拨号盘",
       "link_title": "通过电话链接拨号",
       "open_links": "使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）",
+      "policy_note": "管理员已为此电脑设置了其中部分设置。",
+      "policy_set": "由管理员设置",
       "popup_on": "{line}",
       "remove_from_computer": "从此电脑移除",
       "same_as_computer": "跟随电脑",

@@ -34,6 +34,7 @@ import 'package:neopbx/features/calls/call_sheets.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/call_notifications.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 
 const _serverUrl = String.fromEnvironment('NEOPBX_TEST_URL');
 const _password = String.fromEnvironment('NEOPBX_TEST_PASSWORD');
@@ -275,6 +276,42 @@ void main() {
     await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
     inFront = true;
     await pumpWhileWaiting(tester, bus.close());
+
+    // 8b. In the tray: the call rings in the small incoming-call window over
+    // other programs, 360 by 104, and is answered there.
+    container.listen(incomingPopupProvider, (_, _) {});
+    final window = container.read(desktopWindowProvider);
+    await pumpWhileWaiting(tester, window.hide());
+    await tester.pump(const Duration(milliseconds: 500));
+    await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+    await waitUntil(tester, () => callService.current?.phase == CallPhase.incoming, label: 'ringing in the tray');
+    await waitForFinder(tester, find.byKey(const ValueKey('incoming-popup')), timeout: const Duration(seconds: 10));
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      String geometry = '';
+      final end = DateTime.now().add(const Duration(seconds: 10));
+      while (!geometry.contains('Width: 360') && DateTime.now().isBefore(end)) {
+        final r = await pumpWhileWaiting(tester, Process.run('xwininfo', ['-name', 'NeoPBX']));
+        geometry = '${r.stdout}';
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      debugPrint(
+        'desktop calling: incoming window ${RegExp(r'Width: \d+|Height: \d+').allMatches(geometry).map((m) => m[0]).join(', ')}',
+      );
+      expect(geometry, allOf(contains('Width: 360'), contains('Height: 104')));
+    }
+    await shot('desktop-incoming-window');
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('incoming-popup')), matching: find.text('Answer')));
+    await waitUntil(
+      tester,
+      () => callService.current?.phase == CallPhase.active,
+      label: 'answered in the incoming window',
+    );
+    await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+    await waitUntil(tester, () => !container.read(stripProvider).popup, label: 'the strip is back');
+    expect(await pumpWhileWaiting(tester, window.visible()), isTrue);
+    callService.hangUp();
+    await waitUntil(tester, () => callService.current == null, label: 'tray call ended');
+    await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
 
     // 9. On a computer an emergency number goes through the phone system, as
     // in the web caller (#1098), and no phone dialer is offered. The test

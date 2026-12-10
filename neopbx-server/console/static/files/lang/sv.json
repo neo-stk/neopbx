@@ -6125,6 +6125,8 @@
       "link_prefill": "Fyll i på knappsatsen",
       "link_title": "Ring från telefonlänk",
       "open_links": "Öppna telefonlänkar (tel:, callto: och sip:) med NeoPBX",
+      "policy_note": "Din administratör har ställt in några av inställningarna för den här datorn.",
+      "policy_set": "Inställt av din administratör",
       "popup_on": "På {line}",
       "remove_from_computer": "Ta bort från den här datorn",
       "same_as_computer": "Som datorn",

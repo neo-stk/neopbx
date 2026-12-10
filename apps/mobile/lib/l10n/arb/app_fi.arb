@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Lisää numeronäppäimistöön",
   "desktopLinkTitle": "Soita puhelinlinkistä",
   "desktopOpenLinks": "Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä",
+  "desktopPolicyNote": "Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.",
+  "desktopPolicySet": "Ylläpitäjäsi asettama",
   "desktopPopupOn": "Linjalla {line}",
   "desktopRemoveFromComputer": "Poista tältä tietokoneelta",
   "desktopSameAsComputer": "Kuten tietokone",

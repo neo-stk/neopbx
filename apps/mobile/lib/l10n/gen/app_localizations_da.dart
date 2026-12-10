@@ -1519,6 +1519,12 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopOpenLinks => 'Åbn telefonlinks (tel:, callto: og sip:) med NeoPBX';
 
   @override
+  String get desktopPolicyNote => 'Din administrator har fastsat nogle af disse indstillinger for denne computer.';
+
+  @override
+  String get desktopPolicySet => 'Fastsat af din administrator';
+
+  @override
   String desktopPopupOn(String line) {
     return 'På $line';
   }

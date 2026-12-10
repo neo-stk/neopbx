@@ -9,6 +9,7 @@ import '../../core/api/app_session.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../desktop/policy.dart';
 import '../shell/home_shell.dart';
 import 'sign_in_controller.dart';
 
@@ -49,7 +50,20 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       }
       final id = widget.systemId;
       if (id != null) unawaited(ref.read(signInProvider.notifier).resume(id));
+      if (id == null && isDesktopPlatform) unawaited(_usePresetServer());
     });
+  }
+
+  /// The administrator's server (the policy file, or `--server=`): on the
+  /// first start the app checks it and goes on without asking.
+  Future<void> _usePresetServer() async {
+    final systems = await ref.read(phoneSystemsProvider.future);
+    if (systems.systems.isNotEmpty) return;
+    final server = await ref.read(presetServerProvider.future);
+    if (server == null || !mounted || _address.text.isNotEmpty) return;
+    if (ref.read(signInProvider).step != SignInStep.address) return;
+    _address.text = server;
+    await ref.read(signInProvider.notifier).checkAddress(server);
   }
 
   @override

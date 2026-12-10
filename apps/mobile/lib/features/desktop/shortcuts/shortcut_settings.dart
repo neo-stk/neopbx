@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
+import '../policy.dart';
 import 'global_shortcuts.dart';
 import 'hotkey.dart';
 
@@ -77,6 +78,7 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
     final supported = ref.watch(globalShortcutsSupportedProvider).value;
     final keys = ref.watch(hotkeySettingsProvider).value ?? const {};
     final taken = ref.watch(shortcutConflictsProvider);
+    final fixed = (ref.watch(desktopPolicyProvider).value ?? DesktopPolicy.none).shortcuts;
     final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final linux = defaultTargetPlatform == TargetPlatform.linux;
 
@@ -87,6 +89,7 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
       ShortcutAction.hangUp => l10n.callHangUp,
     };
     String? subtitle(ShortcutAction a) {
+      if (fixed.containsKey(a)) return l10n.desktopPolicySet;
       if (_waiting == a) return l10n.desktopShortcutPress;
       if (_invalid == a) return l10n.desktopShortcutInvalid;
       if (taken.contains(a)) return l10n.desktopShortcutTaken;
@@ -121,7 +124,7 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
                   ),
                   null => null,
                 },
-                onPressed: () => _wait(a),
+                onPressed: fixed.containsKey(a) ? null : () => _wait(a),
                 trailing: Text(
                   _waiting == a ? '…' : keys[a]?.label(mac: mac) ?? l10n.desktopShortcutNone,
                   style: NeoText.body.copyWith(

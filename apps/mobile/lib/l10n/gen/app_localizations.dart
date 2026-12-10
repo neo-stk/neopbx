@@ -2845,6 +2845,18 @@ abstract class AppLocalizations {
   /// **'Open phone links (tel:, callto: and sip:) with NeoPBX'**
   String get desktopOpenLinks;
 
+  /// Product key mobile.desktop.policy_note
+  ///
+  /// In en, this message translates to:
+  /// **'Your administrator set some of these settings for this computer.'**
+  String get desktopPolicyNote;
+
+  /// Product key mobile.desktop.policy_set
+  ///
+  /// In en, this message translates to:
+  /// **'Set by your administrator'**
+  String get desktopPolicySet;
+
   /// Product key mobile.desktop.popup_on
   ///
   /// In en, this message translates to:

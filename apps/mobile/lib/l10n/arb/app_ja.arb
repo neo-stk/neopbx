@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "ダイヤルパッドに入力",
   "desktopLinkTitle": "電話リンクから発信",
   "desktopOpenLinks": "電話リンク (tel:、callto:、sip:) を NeoPBX で開く",
+  "desktopPolicyNote": "管理者がこのコンピューター向けに一部の設定を決めています。",
+  "desktopPolicySet": "管理者が設定",
   "desktopPopupOn": "{line} へ",
   "desktopRemoveFromComputer": "このコンピューターから削除",
   "desktopSameAsComputer": "コンピューターの設定に合わせる",

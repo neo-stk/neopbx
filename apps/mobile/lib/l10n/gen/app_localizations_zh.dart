@@ -1513,6 +1513,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopOpenLinks => '使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）';
 
   @override
+  String get desktopPolicyNote => '管理员已为此电脑设置了其中部分设置。';
+
+  @override
+  String get desktopPolicySet => '由管理员设置';
+
+  @override
   String desktopPopupOn(String line) {
     return '$line';
   }
@@ -4976,6 +4982,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopOpenLinks => '使用 NeoPBX 開啟電話連結（tel:、callto: 和 sip:）';
+
+  @override
+  String get desktopPolicyNote => '管理員已為這台電腦設定其中部分設定。';
+
+  @override
+  String get desktopPolicySet => '由管理員設定';
 
   @override
   String desktopPopupOn(String line) {

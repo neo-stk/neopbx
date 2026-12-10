@@ -6125,6 +6125,8 @@
       "link_prefill": "Put in dial pad",
       "link_title": "Call from phone link",
       "open_links": "Open phone links (tel:, callto: and sip:) with NeoPBX",
+      "policy_note": "Your administrator set some of these settings for this computer.",
+      "policy_set": "Set by your administrator",
       "popup_on": "On {line}",
       "remove_from_computer": "Remove from this computer",
       "same_as_computer": "Same as the computer",

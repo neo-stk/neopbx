@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "وضع في لوحة الأرقام",
   "desktopLinkTitle": "الاتصال من رابط هاتف",
   "desktopOpenLinks": "افتح روابط الهاتف (tel: و callto: و sip:) باستخدام NeoPBX",
+  "desktopPolicyNote": "حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.",
+  "desktopPolicySet": "حدّده المسؤول",
   "desktopPopupOn": "على {line}",
   "desktopRemoveFromComputer": "إزالة من هذا الكمبيوتر",
   "desktopSameAsComputer": "مثل الكمبيوتر",

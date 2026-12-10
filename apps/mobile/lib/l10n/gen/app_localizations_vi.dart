@@ -1519,6 +1519,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopOpenLinks => 'Mở liên kết điện thoại (tel:, callto: và sip:) bằng NeoPBX';
 
   @override
+  String get desktopPolicyNote => 'Quản trị viên của bạn đã đặt một số cài đặt này cho máy tính này.';
+
+  @override
+  String get desktopPolicySet => 'Do quản trị viên của bạn đặt';
+
+  @override
   String desktopPopupOn(String line) {
     return 'Trên $line';
   }

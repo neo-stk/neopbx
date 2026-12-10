@@ -1521,6 +1521,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopOpenLinks => 'Відкривати телефонні посилання (tel:, callto: та sip:) у NeoPBX';
 
   @override
+  String get desktopPolicyNote => 'Адміністратор задав деякі з цих налаштувань для цього комп\'ютера.';
+
+  @override
+  String get desktopPolicySet => 'Встановлено адміністратором';
+
+  @override
   String desktopPopupOn(String line) {
     return 'На $line';
   }

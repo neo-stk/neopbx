@@ -6125,6 +6125,8 @@
       "link_prefill": "Ins Tastenfeld übernehmen",
       "link_title": "Über Telefonlink anrufen",
       "open_links": "Telefonlinks (tel:, callto: und sip:) mit NeoPBX öffnen",
+      "policy_note": "Deine Administration hat einige dieser Einstellungen für diesen Computer festgelegt.",
+      "policy_set": "Von deiner Administration festgelegt",
       "popup_on": "Auf {line}",
       "remove_from_computer": "Von diesem Computer entfernen",
       "same_as_computer": "Wie der Computer",

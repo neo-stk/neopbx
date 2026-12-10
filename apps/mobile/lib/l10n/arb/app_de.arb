@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Ins Tastenfeld übernehmen",
   "desktopLinkTitle": "Über Telefonlink anrufen",
   "desktopOpenLinks": "Telefonlinks (tel:, callto: und sip:) mit NeoPBX öffnen",
+  "desktopPolicyNote": "Deine Administration hat einige dieser Einstellungen für diesen Computer festgelegt.",
+  "desktopPolicySet": "Von deiner Administration festgelegt",
   "desktopPopupOn": "Auf {line}",
   "desktopRemoveFromComputer": "Von diesem Computer entfernen",
   "desktopSameAsComputer": "Wie der Computer",

@@ -6125,6 +6125,8 @@
       "link_prefill": "키패드에 입력",
       "link_title": "전화 링크에서 발신",
       "open_links": "NeoPBX로 전화 링크(tel:, callto:, sip:) 열기",
+      "policy_note": "관리자가 이 컴퓨터의 일부 설정을 지정했습니다.",
+      "policy_set": "관리자가 설정함",
       "popup_on": "{line}(으)로",
       "remove_from_computer": "이 컴퓨터에서 제거",
       "same_as_computer": "컴퓨터와 동일",

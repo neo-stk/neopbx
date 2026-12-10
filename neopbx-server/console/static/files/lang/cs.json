@@ -6125,6 +6125,8 @@
       "link_prefill": "Vložit do číselníku",
       "link_title": "Volat z telefonního odkazu",
       "open_links": "Otevírat telefonní odkazy (tel:, callto: a sip:) v NeoPBX",
+      "policy_note": "Správce nastavil některá z těchto nastavení pro tento počítač.",
+      "policy_set": "Nastavil správce",
       "popup_on": "Na {line}",
       "remove_from_computer": "Odebrat z tohoto počítače",
       "same_as_computer": "Podle počítače",

@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "In kiestoetsen zetten",
   "desktopLinkTitle": "Bellen via telefoonlink",
   "desktopOpenLinks": "Open telefoonlinks (tel:, callto: en sip:) met NeoPBX",
+  "desktopPolicyNote": "Je beheerder heeft een deel van deze instellingen voor deze computer vastgelegd.",
+  "desktopPolicySet": "Ingesteld door je beheerder",
   "desktopPopupOn": "Op {line}",
   "desktopRemoveFromComputer": "Van deze computer verwijderen",
   "desktopSameAsComputer": "Zoals de computer",

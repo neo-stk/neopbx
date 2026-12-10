@@ -6125,6 +6125,8 @@
       "link_prefill": "Inserisci nel tastierino",
       "link_title": "Chiama da link telefonico",
       "open_links": "Apri i link telefonici (tel:, callto: e sip:) con NeoPBX",
+      "policy_note": "L'amministratore ha impostato alcune di queste impostazioni per questo computer.",
+      "policy_set": "Impostato dall'amministratore",
       "popup_on": "Su {line}",
       "remove_from_computer": "Rimuovi da questo computer",
       "same_as_computer": "Come il computer",

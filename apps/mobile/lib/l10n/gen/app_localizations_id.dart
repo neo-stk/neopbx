@@ -1522,6 +1522,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopOpenLinks => 'Buka tautan telepon (tel:, callto:, dan sip:) dengan NeoPBX';
 
   @override
+  String get desktopPolicyNote => 'Administrator Anda mengatur sebagian pengaturan ini untuk komputer ini.';
+
+  @override
+  String get desktopPolicySet => 'Diatur oleh administrator Anda';
+
+  @override
   String desktopPopupOn(String line) {
     return 'Di $line';
   }

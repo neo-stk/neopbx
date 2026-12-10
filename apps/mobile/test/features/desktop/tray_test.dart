@@ -70,6 +70,9 @@ class _Links implements DesktopLinks {
   Future<bool> startedHidden() async => hidden;
 
   @override
+  Future<String?> startServer() async => null;
+
+  @override
   Stream<String> get links => const Stream.empty();
 }
 

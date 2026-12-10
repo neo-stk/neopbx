@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Poner en el teclado",
   "desktopLinkTitle": "Llamar desde enlace de teléfono",
   "desktopOpenLinks": "Abrir los enlaces de teléfono (tel:, callto: y sip:) con NeoPBX",
+  "desktopPolicyNote": "Tu administrador fijó algunos de estos ajustes para este ordenador.",
+  "desktopPolicySet": "Lo fija tu administrador",
   "desktopPopupOn": "En {line}",
   "desktopRemoveFromComputer": "Quitar de este ordenador",
   "desktopSameAsComputer": "Igual que el ordenador",

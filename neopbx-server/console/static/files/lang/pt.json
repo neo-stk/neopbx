@@ -6125,6 +6125,8 @@
       "link_prefill": "Colocar no teclado",
       "link_title": "Ligar a partir de link telefónico",
       "open_links": "Abrir links de telefone (tel:, callto: e sip:) com o NeoPBX",
+      "policy_note": "O administrador definiu algumas destas definições para este computador.",
+      "policy_set": "Definido pelo administrador",
       "popup_on": "Em {line}",
       "remove_from_computer": "Remover deste computador",
       "same_as_computer": "Igual ao computador",

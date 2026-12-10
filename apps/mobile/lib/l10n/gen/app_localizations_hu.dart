@@ -1524,6 +1524,12 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopOpenLinks => 'Telefonhivatkozások (tel:, callto: és sip:) megnyitása a NeoPBX-szel';
 
   @override
+  String get desktopPolicyNote => 'A rendszergazda ezen a számítógépen beállított néhányat ezek közül.';
+
+  @override
+  String get desktopPolicySet => 'A rendszergazda állította be';
+
+  @override
   String desktopPopupOn(String line) {
     return 'Vonal: $line';
   }

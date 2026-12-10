@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Vložit do číselníku",
   "desktopLinkTitle": "Volat z telefonního odkazu",
   "desktopOpenLinks": "Otevírat telefonní odkazy (tel:, callto: a sip:) v NeoPBX",
+  "desktopPolicyNote": "Správce nastavil některá z těchto nastavení pro tento počítač.",
+  "desktopPolicySet": "Nastavil správce",
   "desktopPopupOn": "Na {line}",
   "desktopRemoveFromComputer": "Odebrat z tohoto počítače",
   "desktopSameAsComputer": "Podle počítače",

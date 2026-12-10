@@ -6125,6 +6125,8 @@
       "link_prefill": "Lisää numeronäppäimistöön",
       "link_title": "Soita puhelinlinkistä",
       "open_links": "Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä",
+      "policy_note": "Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.",
+      "policy_set": "Ylläpitäjäsi asettama",
       "popup_on": "Linjalla {line}",
       "remove_from_computer": "Poista tältä tietokoneelta",
       "same_as_computer": "Kuten tietokone",

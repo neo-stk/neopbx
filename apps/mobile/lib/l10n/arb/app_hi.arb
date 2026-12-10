@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "डायल पैड में डालें",
   "desktopLinkTitle": "फ़ोन लिंक से कॉल करें",
   "desktopOpenLinks": "फ़ोन लिंक (tel:, callto: और sip:) को NeoPBX से खोलें",
+  "desktopPolicyNote": "आपके व्यवस्थापक ने इस कंप्यूटर के लिए इनमें से कुछ सेटिंग सेट की हैं।",
+  "desktopPolicySet": "आपके व्यवस्थापक ने सेट किया",
   "desktopPopupOn": "{line} पर",
   "desktopRemoveFromComputer": "इस कंप्यूटर से हटाएँ",
   "desktopSameAsComputer": "कंप्यूटर के समान",

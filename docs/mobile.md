@@ -922,6 +922,25 @@ Who else can use the install key and the session on the same computer:
   `RegisterEventHotKey` (`ShortcutsPlugin`), which needs no accessibility rights; X11: key grabs on
   the root window (`linux/runner/desktop_shortcuts.cc`). Wayland gives no app keys while another
   program is in front, so Settings says so there instead of the rows.
+- **The policy file** (`DesktopPolicy`, `lib/features/desktop/policy.dart`): what an
+  administrator sets for every person on the computer, in `/etc/neopbx/policy.json` (Linux),
+  `%ProgramData%\NeoPBX\policy.json` (Windows) or `/Library/Application Support/NeoPBX/policy.json`
+  (macOS); an installer, Intune, a group policy or a configuration tool writes it (#529):
+
+  ```json
+  {
+    "server": "https://pbx.example.com",
+    "start_at_sign_in": true,
+    "open_phone_links": true,
+    "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" }
+  }
+  ```
+
+  Every key is optional. `server` (https only) is set up on the first start without asking, as
+  `--server=https://pbx.example.com` on the command line does. The other keys are fixed: Settings
+  shows them disabled, says the administrator set them, and start at sign-in follows the file at
+  every start. An empty shortcut means none; keys the file gives one action leave the person's
+  other action. What the app does not understand it leaves out and lists in the diagnostics.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

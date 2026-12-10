@@ -7,6 +7,7 @@ import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'desktop_providers.dart';
+import 'policy.dart';
 import 'shortcuts/shortcut_settings.dart';
 import 'strip/strip_state.dart';
 
@@ -22,6 +23,7 @@ class DesktopSettingsSection extends ConsumerWidget {
     if (settings == null) return const SizedBox.shrink();
     final controller = ref.read(desktopSettingsProvider.notifier);
     final mode = ref.watch(dockCapabilitiesProvider).value?.mode;
+    final policy = ref.watch(desktopPolicyProvider).value ?? DesktopPolicy.none;
     // One sentence where the system does not give the strip all it wants.
     final note = switch (mode) {
       DockMode.window => l10n.desktopStripNoDock,
@@ -31,6 +33,12 @@ class DesktopSettingsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (policy.locksSomething)
+          Padding(
+            key: const ValueKey('desktop-policy-note'),
+            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+            child: Text(l10n.desktopPolicyNote, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+          ),
         GroupLabel(l10n.desktopStartTitle),
         const Hairline(),
         LineRow(
@@ -38,7 +46,9 @@ class DesktopSettingsSection extends ConsumerWidget {
           icon: NeoIcons.desktop,
           label: l10n.desktopStartAtSignIn,
           switchValue: settings.startAtSignIn,
-          onPressed: () => unawaited(controller.setStartAtSignIn(!settings.startAtSignIn)),
+          onPressed: policy.startAtSignIn != null
+              ? null
+              : () => unawaited(controller.setStartAtSignIn(!settings.startAtSignIn)),
         ),
         GroupLabel(l10n.desktopStripEdge),
         const Hairline(),
@@ -68,7 +78,9 @@ class DesktopSettingsSection extends ConsumerWidget {
           icon: NeoIcons.call,
           label: l10n.desktopOpenLinks,
           switchValue: settings.openPhoneLinks,
-          onPressed: () => unawaited(controller.setOpenPhoneLinks(!settings.openPhoneLinks)),
+          onPressed: policy.openPhoneLinks != null
+              ? null
+              : () => unawaited(controller.setOpenPhoneLinks(!settings.openPhoneLinks)),
         ),
       ],
     );

@@ -6125,6 +6125,8 @@
       "link_prefill": "Tuş takımına yerleştir",
       "link_title": "Telefon bağlantısından ara",
       "open_links": "Telefon bağlantılarını (tel:, callto: ve sip:) NeoPBX ile aç",
+      "policy_note": "Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.",
+      "policy_set": "Yöneticiniz belirledi",
       "popup_on": "{line} hattında",
       "remove_from_computer": "Bu bilgisayardan kaldır",
       "same_as_computer": "Bilgisayarla aynı",

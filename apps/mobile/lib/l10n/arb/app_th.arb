@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "ใส่ลงในแป้นกด",
   "desktopLinkTitle": "โทรจากลิงก์โทรศัพท์",
   "desktopOpenLinks": "เปิดลิงก์โทรศัพท์ (tel:, callto: และ sip:) ด้วย NeoPBX",
+  "desktopPolicyNote": "ผู้ดูแลระบบของคุณตั้งค่าบางรายการไว้สำหรับคอมพิวเตอร์เครื่องนี้",
+  "desktopPolicySet": "ผู้ดูแลระบบของคุณตั้งค่าไว้",
   "desktopPopupOn": "ที่ {line}",
   "desktopRemoveFromComputer": "นำออกจากคอมพิวเตอร์เครื่องนี้",
   "desktopSameAsComputer": "เหมือนคอมพิวเตอร์",

@@ -450,6 +450,8 @@
   "desktopLinkPrefill": "mobile.desktop.link_prefill",
   "desktopLinkTitle": "mobile.desktop.link_title",
   "desktopOpenLinks": "mobile.desktop.open_links",
+  "desktopPolicyNote": "mobile.desktop.policy_note",
+  "desktopPolicySet": "mobile.desktop.policy_set",
   "desktopPopupOn": "mobile.desktop.popup_on",
   "desktopRemoveFromComputer": "mobile.desktop.remove_from_computer",
   "desktopSameAsComputer": "mobile.desktop.same_as_computer",

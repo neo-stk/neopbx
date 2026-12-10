@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Fyll i på knappsatsen",
   "desktopLinkTitle": "Ring från telefonlänk",
   "desktopOpenLinks": "Öppna telefonlänkar (tel:, callto: och sip:) med NeoPBX",
+  "desktopPolicyNote": "Din administratör har ställt in några av inställningarna för den här datorn.",
+  "desktopPolicySet": "Inställt av din administratör",
   "desktopPopupOn": "På {line}",
   "desktopRemoveFromComputer": "Ta bort från den här datorn",
   "desktopSameAsComputer": "Som datorn",

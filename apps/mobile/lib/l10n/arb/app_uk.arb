@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Вставити на клавіатуру",
   "desktopLinkTitle": "Виклик за телефонним посиланням",
   "desktopOpenLinks": "Відкривати телефонні посилання (tel:, callto: та sip:) у NeoPBX",
+  "desktopPolicyNote": "Адміністратор задав деякі з цих налаштувань для цього комп'ютера.",
+  "desktopPolicySet": "Встановлено адміністратором",
   "desktopPopupOn": "На {line}",
   "desktopRemoveFromComputer": "Вилучити з цього комп'ютера",
   "desktopSameAsComputer": "Як на комп'ютері",

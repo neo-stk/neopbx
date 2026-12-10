@@ -1517,6 +1517,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopOpenLinks => 'افتح روابط الهاتف (tel: و callto: و sip:) باستخدام NeoPBX';
 
   @override
+  String get desktopPolicyNote => 'حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.';
+
+  @override
+  String get desktopPolicySet => 'حدّده المسؤول';
+
+  @override
   String desktopPopupOn(String line) {
     return 'على $line';
   }

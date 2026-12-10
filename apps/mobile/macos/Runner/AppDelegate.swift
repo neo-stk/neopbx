@@ -416,7 +416,9 @@ final class DesktopLinksPlugin: NSObject, FlutterPlugin {
       let links = Self.pending
       Self.pending = []
       Self.dartListens = true
-      result(["links": links, "hidden": CommandLine.arguments.contains("--hidden")])
+      // --server=https://... : the phone system to set up on the first start.
+      let server = CommandLine.arguments.first { $0.hasPrefix("--server=") }.map { String($0.dropFirst(9)) } ?? ""
+      result(["links": links, "hidden": CommandLine.arguments.contains("--hidden"), "server": server])
     case "setDefaultHandler":
       guard let map = call.arguments as? [String: Any], let schemes = map["schemes"] as? [String],
         let id = Bundle.main.bundleIdentifier

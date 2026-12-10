@@ -11,6 +11,7 @@ import 'badge.dart';
 import 'call_notifications.dart';
 import 'desktop_browser_sign_in.dart';
 import 'desktop_integration.dart';
+import 'policy.dart';
 import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
@@ -98,8 +99,19 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     } on Object {
       // The system did not answer: shown as off.
     }
+    // What the administrator fixed wins, and the system follows it.
+    final policy = await ref.watch(desktopPolicyProvider.future);
+    final fixedStart = policy.startAtSignIn;
+    if (fixedStart != null && fixedStart != start) {
+      try {
+        await integration.setAutostart(fixedStart);
+        start = fixedStart;
+      } on Object {
+        // Shown as the system has it.
+      }
+    }
     return DesktopSettings(
-      openPhoneLinks: open,
+      openPhoneLinks: policy.openPhoneLinks ?? open,
       startAtSignIn: start,
       edge: edge,
       askBeforeStripCall: ask,
@@ -116,6 +128,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
   }
 
   Future<void> setOpenPhoneLinks(bool on) async {
+    if ((await ref.read(desktopPolicyProvider.future)).openPhoneLinks != null) return;
     final current = await future;
     await ref.read(preferencesProvider).setString(_openLinksKey, on ? 'true' : 'false');
     state = AsyncData(current.copyWith(openPhoneLinks: on));
@@ -147,6 +160,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
   }
 
   Future<void> setStartAtSignIn(bool on) async {
+    if ((await ref.read(desktopPolicyProvider.future)).startAtSignIn != null) return;
     final current = await future;
     try {
       await ref.read(desktopIntegrationProvider).setAutostart(on);

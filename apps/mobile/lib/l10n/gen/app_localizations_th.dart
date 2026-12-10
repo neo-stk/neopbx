@@ -1516,6 +1516,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopOpenLinks => 'เปิดลิงก์โทรศัพท์ (tel:, callto: และ sip:) ด้วย NeoPBX';
 
   @override
+  String get desktopPolicyNote => 'ผู้ดูแลระบบของคุณตั้งค่าบางรายการไว้สำหรับคอมพิวเตอร์เครื่องนี้';
+
+  @override
+  String get desktopPolicySet => 'ผู้ดูแลระบบของคุณตั้งค่าไว้';
+
+  @override
   String desktopPopupOn(String line) {
     return 'ที่ $line';
   }

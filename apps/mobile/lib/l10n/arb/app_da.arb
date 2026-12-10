@@ -451,6 +451,8 @@
   "desktopLinkPrefill": "Sæt ind i tastaturet",
   "desktopLinkTitle": "Ring op fra telefonlink",
   "desktopOpenLinks": "Åbn telefonlinks (tel:, callto: og sip:) med NeoPBX",
+  "desktopPolicyNote": "Din administrator har fastsat nogle af disse indstillinger for denne computer.",
+  "desktopPolicySet": "Fastsat af din administrator",
   "desktopPopupOn": "På {line}",
   "desktopRemoveFromComputer": "Fjern fra denne computer",
   "desktopSameAsComputer": "Som computeren",

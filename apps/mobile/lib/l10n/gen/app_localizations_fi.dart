@@ -1521,6 +1521,12 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopOpenLinks => 'Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä';
 
   @override
+  String get desktopPolicyNote => 'Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.';
+
+  @override
+  String get desktopPolicySet => 'Ylläpitäjäsi asettama';
+
+  @override
   String desktopPopupOn(String line) {
     return 'Linjalla $line';
   }
