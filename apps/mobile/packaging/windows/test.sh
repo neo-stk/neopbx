@@ -17,6 +17,8 @@ fail() {
   exit 1
 }
 ps() { powershell -NoProfile -NonInteractive -Command "$1"; }
+# msiexec's log, at a Windows path: it refuses to run with one it cannot open.
+msilog="$(cygpath -w "$(mktemp -d)")\\neopbx-msi.log"
 # Starts a program with arguments and waits at most SECONDS for it to end;
 # one still running is ended and counts as a failure (exit 9).
 run_for() {
@@ -35,8 +37,8 @@ install() {
   if [ "$kind" = exe ]; then
     run_for "$1" "'/S'" 300 || fail "the installer did not end within 5 minutes"
   else
-    run_for msiexec "'/i','$1','/qn','SERVER=https://pbx.example.com','/l*v','$TEMP\\neopbx-msi.log'" 300 ||
-      { tail -40 "$(cygpath -u "$TEMP")/neopbx-msi.log" >&2; fail "msiexec"; }
+    run_for msiexec "'/i','$1','/qn','SERVER=https://pbx.example.com','/l*v','$msilog'" 300 ||
+      { tail -40 "$(cygpath -u "$msilog")" >&2; fail "msiexec"; }
   fi
 }
 
