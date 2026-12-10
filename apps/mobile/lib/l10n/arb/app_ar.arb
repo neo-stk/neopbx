@@ -589,6 +589,7 @@
   "desktopTrayRinging": "هناك مكالمة ترن",
   "desktopTraySettings": "الإعدادات…",
   "desktopTrayShow": "إظهار NeoPBX",
+  "desktopUpdateInstall": "تثبيت الإصدار {version}",
   "desktopVoicemailMicDenied": "يحتاج NeoPBX إلى الميكروفون لتسجيل رسالة ترحيب. اسمح باستخدام الميكروفون لـ NeoPBX في إعدادات الكمبيوتر، ثم حاول مرة أخرى.",
   "dialCallAgain": "الاتصال بـ {name} مرة أخرى، {number}",
   "dialCallTarget": "اتصال بـ {name}",

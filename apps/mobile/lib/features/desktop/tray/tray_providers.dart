@@ -27,6 +27,7 @@ import '../fax_printer/printer_controller.dart';
 import '../shortcuts/global_shortcuts.dart';
 import '../strip/strip_state.dart';
 import '../system_do_not_disturb.dart';
+import '../updates/update_providers.dart';
 import 'system_tray.dart';
 import 'tray_icon.dart';
 import 'tray_model.dart';
@@ -259,7 +260,10 @@ Future<bool> _confirmQuit(Ref ref, DesktopWindow window, int? count) async {
 }
 
 Future<void> _quit(Ref ref, DesktopWindow window) async {
-  if (await ref.read(desktopQuitProvider)()) await window.quit();
+  if (!await ref.read(desktopQuitProvider)()) return;
+  // A waiting update installs as the app quits (never during a call).
+  await ref.read(updatesProvider.notifier).installNow();
+  await window.quit();
 }
 
 /// The window was closed while the tray is there. The first time the app

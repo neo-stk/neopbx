@@ -6592,6 +6592,7 @@
       "tray_call": "{name} に発信",
       "tray_call_from": "{system} から発信",
       "tray_keep_running": "動作を続ける",
+      "update_install": "バージョン {version} をインストール",
       "voicemail_mic_denied": "あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。"
     },
     "dial": {

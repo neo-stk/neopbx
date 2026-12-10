@@ -1989,6 +1989,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopTrayShow => 'Hiện NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Cài đặt phiên bản $version';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại.';
 

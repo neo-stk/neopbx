@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Dzwoni połączenie",
   "desktopTraySettings": "Ustawienia…",
   "desktopTrayShow": "Pokaż NeoPBX",
+  "desktopUpdateInstall": "Zainstaluj wersję {version}",
   "desktopVoicemailMicDenied": "NeoPBX potrzebuje mikrofonu, aby nagrać powitanie. Zezwól NeoPBX na mikrofon w ustawieniach komputera i spróbuj ponownie.",
   "dialCallAgain": "Zadzwoń ponownie do {name}, {number}",
   "dialCallTarget": "Zadzwoń do {name}",

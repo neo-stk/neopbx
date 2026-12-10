@@ -1997,6 +1997,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopTrayShow => 'Mostra NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Installa la versione $version';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX ha bisogno del microfono per registrare un messaggio di benvenuto. Consenti il microfono per NeoPBX nelle impostazioni del computer, poi riprova.';
 

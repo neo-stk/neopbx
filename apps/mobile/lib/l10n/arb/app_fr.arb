@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Un appel sonne",
   "desktopTraySettings": "Paramètres…",
   "desktopTrayShow": "Afficher NeoPBX",
+  "desktopUpdateInstall": "Installer la version {version}",
   "desktopVoicemailMicDenied": "NeoPBX a besoin du micro pour enregistrer une annonce. Autorisez le micro pour NeoPBX dans les réglages de l'ordinateur, puis réessayez.",
   "dialCallAgain": "Rappeler {name}, {number}",
   "dialCallTarget": "Appeler {name}",

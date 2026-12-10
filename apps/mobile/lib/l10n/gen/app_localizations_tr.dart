@@ -1988,6 +1988,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX\'i göster';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return '$version sürümünü yükle';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX\'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.';
 

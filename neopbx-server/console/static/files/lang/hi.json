@@ -6592,6 +6592,7 @@
       "tray_call": "{name} को कॉल करें",
       "tray_call_from": "{system} से कॉल करें",
       "tray_keep_running": "चलता रहने दें",
+      "update_install": "संस्करण {version} इंस्टॉल करें",
       "voicemail_mic_denied": "अभिवादन रिकॉर्ड करने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर दोबारा कोशिश करें।"
     },
     "dial": {

@@ -1967,6 +1967,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopTrayShow => '显示 NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return '安装版本 $version';
+  }
+
+  @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麦克风来录制问候语。请在电脑设置中允许 NeoPBX 使用麦克风，然后重试。';
 
   @override
@@ -6330,6 +6335,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopTrayShow => '顯示 NeoPBX';
+
+  @override
+  String desktopUpdateInstall(String version) {
+    return '安裝版本 $version';
+  }
 
   @override
   String get desktopVoicemailMicDenied => 'NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。';

@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Una chiamata sta squillando",
   "desktopTraySettings": "Impostazioni…",
   "desktopTrayShow": "Mostra NeoPBX",
+  "desktopUpdateInstall": "Installa la versione {version}",
   "desktopVoicemailMicDenied": "NeoPBX ha bisogno del microfono per registrare un messaggio di benvenuto. Consenti il microfono per NeoPBX nelle impostazioni del computer, poi riprova.",
   "dialCallAgain": "Richiama {name}, {number}",
   "dialCallTarget": "Chiama {name}",

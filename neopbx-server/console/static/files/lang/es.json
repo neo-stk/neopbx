@@ -6592,6 +6592,7 @@
       "tray_call": "Llamar a {name}",
       "tray_call_from": "Llamar desde {system}",
       "tray_keep_running": "Seguir activo",
+      "update_install": "Instalar la versión {version}",
       "voicemail_mic_denied": "NeoPBX necesita el micrófono para grabar un saludo. Permite el micrófono para NeoPBX en los ajustes del ordenador y vuelve a intentarlo."
     },
     "dial": {

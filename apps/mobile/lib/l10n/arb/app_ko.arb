@@ -589,6 +589,7 @@
   "desktopTrayRinging": "전화가 울리고 있습니다",
   "desktopTraySettings": "설정…",
   "desktopTrayShow": "NeoPBX 보기",
+  "desktopUpdateInstall": "버전 {version} 설치",
   "desktopVoicemailMicDenied": "인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.",
   "dialCallAgain": "{name}에게 다시 전화, {number}",
   "dialCallTarget": "{name}에게 전화",

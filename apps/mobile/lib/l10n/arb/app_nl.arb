@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Er komt een gesprek binnen",
   "desktopTraySettings": "Instellingen…",
   "desktopTrayShow": "NeoPBX tonen",
+  "desktopUpdateInstall": "Versie {version} installeren",
   "desktopVoicemailMicDenied": "NeoPBX heeft de microfoon nodig om een begroeting op te nemen. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en probeer het opnieuw.",
   "dialCallAgain": "{name} opnieuw bellen, {number}",
   "dialCallTarget": "{name} bellen",

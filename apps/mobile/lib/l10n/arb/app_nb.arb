@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Et anrop ringer",
   "desktopTraySettings": "Innstillinger…",
   "desktopTrayShow": "Vis NeoPBX",
+  "desktopUpdateInstall": "Installer versjon {version}",
   "desktopVoicemailMicDenied": "NeoPBX trenger mikrofonen for å spille inn en hilsen. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og prøv igjen.",
   "dialCallAgain": "Ring {name} igjen, {number}",
   "dialCallTarget": "Ring {name}",

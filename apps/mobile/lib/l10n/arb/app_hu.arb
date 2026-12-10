@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Hívás csörög",
   "desktopTraySettings": "Beállítások…",
   "desktopTrayShow": "A NeoPBX megjelenítése",
+  "desktopUpdateInstall": "A(z) {version} verzió telepítése",
   "desktopVoicemailMicDenied": "A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.",
   "dialCallAgain": "{name} újrahívása, {number}",
   "dialCallTarget": "{name} hívása",

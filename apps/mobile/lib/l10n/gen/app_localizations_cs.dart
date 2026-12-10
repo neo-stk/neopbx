@@ -1988,6 +1988,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopTrayShow => 'Zobrazit NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Nainstalovat verzi $version';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.';
 

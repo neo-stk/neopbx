@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Дзвонить дзвінок",
   "desktopTraySettings": "Налаштування…",
   "desktopTrayShow": "Показати NeoPBX",
+  "desktopUpdateInstall": "Установити версію {version}",
   "desktopVoicemailMicDenied": "NeoPBX потрібен мікрофон, щоб записати привітання. Дозвольте мікрофон для NeoPBX у налаштуваннях комп'ютера й спробуйте ще раз.",
   "dialCallAgain": "Подзвонити {name} ще раз, {number}",
   "dialCallTarget": "Подзвонити {name}",

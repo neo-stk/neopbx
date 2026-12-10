@@ -6592,6 +6592,7 @@
       "tray_call": "Подзвонити: {name}",
       "tray_call_from": "Дзвонити з {system}",
       "tray_keep_running": "Працювати далі",
+      "update_install": "Установити версію {version}",
       "voicemail_mic_denied": "NeoPBX потрібен мікрофон, щоб записати привітання. Дозвольте мікрофон для NeoPBX у налаштуваннях комп'ютера й спробуйте ще раз."
     },
     "dial": {

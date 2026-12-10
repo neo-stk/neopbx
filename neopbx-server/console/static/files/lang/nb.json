@@ -6592,6 +6592,7 @@
       "tray_call": "Ring {name}",
       "tray_call_from": "Ring fra {system}",
       "tray_keep_running": "Fortsett",
+      "update_install": "Installer versjon {version}",
       "voicemail_mic_denied": "NeoPBX trenger mikrofonen for å spille inn en hilsen. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og prøv igjen."
     },
     "dial": {

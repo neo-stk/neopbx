@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Ein Anruf klingelt",
   "desktopTraySettings": "Einstellungen…",
   "desktopTrayShow": "NeoPBX zeigen",
+  "desktopUpdateInstall": "Version {version} installieren",
   "desktopVoicemailMicDenied": "NeoPBX braucht das Mikrofon, um eine Ansage aufzunehmen. Erlaube das Mikrofon für NeoPBX in den Einstellungen des Computers und versuche es erneut.",
   "dialCallAgain": "{name} noch einmal anrufen, {number}",
   "dialCallTarget": "{name} anrufen",

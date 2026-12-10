@@ -1991,6 +1991,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopTrayShow => 'Показати NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Установити версію $version';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX потрібен мікрофон, щоб записати привітання. Дозвольте мікрофон для NeoPBX у налаштуваннях комп\'ютера й спробуйте ще раз.';
 

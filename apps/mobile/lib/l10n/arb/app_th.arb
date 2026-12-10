@@ -589,6 +589,7 @@
   "desktopTrayRinging": "มีสายเรียกเข้า",
   "desktopTraySettings": "การตั้งค่า…",
   "desktopTrayShow": "แสดง NeoPBX",
+  "desktopUpdateInstall": "ติดตั้งเวอร์ชัน {version}",
   "desktopVoicemailMicDenied": "NeoPBX ต้องใช้ไมโครโฟนเพื่ออัดคำทักทาย อนุญาตไมโครโฟนให้ NeoPBX ในการตั้งค่าของคอมพิวเตอร์ แล้วลองอีกครั้ง",
   "dialCallAgain": "โทรหา {name} อีกครั้ง, {number}",
   "dialCallTarget": "โทรหา {name}",

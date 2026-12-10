@@ -6592,6 +6592,7 @@
       "tray_call": "Apelează {name}",
       "tray_call_from": "Apelează din {system}",
       "tray_keep_running": "Rămâi activ",
+      "update_install": "Instalează versiunea {version}",
       "voicemail_mic_denied": "NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou."
     },
     "dial": {

@@ -1996,6 +1996,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopTrayShow => 'A NeoPBX megjelenítése';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'A(z) $version verzió telepítése';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.';
 

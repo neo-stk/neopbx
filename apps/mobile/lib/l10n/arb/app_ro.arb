@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Sună un apel",
   "desktopTraySettings": "Setări…",
   "desktopTrayShow": "Arată NeoPBX",
+  "desktopUpdateInstall": "Instalează versiunea {version}",
   "desktopVoicemailMicDenied": "NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou.",
   "dialCallAgain": "Sună din nou pe {name}, {number}",
   "dialCallTarget": "Sună pe {name}",

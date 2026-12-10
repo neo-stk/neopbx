@@ -6592,6 +6592,7 @@
       "tray_call": "{name} ara",
       "tray_call_from": "{system} üzerinden ara",
       "tray_keep_running": "Çalışmaya devam et",
+      "update_install": "{version} sürümünü yükle",
       "voicemail_mic_denied": "NeoPBX'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene."
     },
     "dial": {

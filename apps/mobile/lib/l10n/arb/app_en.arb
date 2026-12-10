@@ -2876,6 +2876,15 @@
   "@desktopTrayShow": {
     "description": "Product key desktop.tray_show"
   },
+  "desktopUpdateInstall": "Install version {version}",
+  "@desktopUpdateInstall": {
+    "description": "Product key mobile.desktop.update_install",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "desktopVoicemailMicDenied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
   "@desktopVoicemailMicDenied": {
     "description": "Product key mobile.desktop.voicemail_mic_denied"

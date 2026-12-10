@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Está sonando una llamada",
   "desktopTraySettings": "Ajustes…",
   "desktopTrayShow": "Mostrar NeoPBX",
+  "desktopUpdateInstall": "Instalar la versión {version}",
   "desktopVoicemailMicDenied": "NeoPBX necesita el micrófono para grabar un saludo. Permite el micrófono para NeoPBX en los ajustes del ordenador y vuelve a intentarlo.",
   "dialCallAgain": "Volver a llamar a {name}, {number}",
   "dialCallTarget": "Llamar a {name}",

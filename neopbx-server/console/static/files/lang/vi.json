@@ -6592,6 +6592,7 @@
       "tray_call": "Gọi {name}",
       "tray_call_from": "Gọi từ {system}",
       "tray_keep_running": "Tiếp tục chạy",
+      "update_install": "Cài đặt phiên bản {version}",
       "voicemail_mic_denied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại."
     },
     "dial": {

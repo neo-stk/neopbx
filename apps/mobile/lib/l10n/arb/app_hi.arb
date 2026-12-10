@@ -589,6 +589,7 @@
   "desktopTrayRinging": "एक कॉल बज रही है",
   "desktopTraySettings": "सेटिंग्स…",
   "desktopTrayShow": "NeoPBX दिखाएँ",
+  "desktopUpdateInstall": "संस्करण {version} इंस्टॉल करें",
   "desktopVoicemailMicDenied": "अभिवादन रिकॉर्ड करने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर दोबारा कोशिश करें।",
   "dialCallAgain": "{name} को फिर कॉल करें, {number}",
   "dialCallTarget": "{name} को कॉल करें",

@@ -3673,6 +3673,12 @@ abstract class AppLocalizations {
   /// **'Show NeoPBX'**
   String get desktopTrayShow;
 
+  /// Product key mobile.desktop.update_install
+  ///
+  /// In en, this message translates to:
+  /// **'Install version {version}'**
+  String desktopUpdateInstall(String version);
+
   /// Product key mobile.desktop.voicemail_mic_denied
   ///
   /// In en, this message translates to:

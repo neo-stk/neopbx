@@ -1967,6 +1967,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX を表示';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'バージョン $version をインストール';
+  }
+
+  @override
   String get desktopVoicemailMicDenied => 'あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。';
 
   @override

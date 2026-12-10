@@ -6592,6 +6592,7 @@
       "tray_call": "Telepon {name}",
       "tray_call_from": "Telepon dari {system}",
       "tray_keep_running": "Tetap berjalan",
+      "update_install": "Pasang versi {version}",
       "voicemail_mic_denied": "NeoPBX memerlukan mikrofon untuk merekam salam. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu coba lagi."
     },
     "dial": {

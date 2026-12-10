@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Có cuộc gọi đang đổ chuông",
   "desktopTraySettings": "Cài đặt…",
   "desktopTrayShow": "Hiện NeoPBX",
+  "desktopUpdateInstall": "Cài đặt phiên bản {version}",
   "desktopVoicemailMicDenied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại.",
   "dialCallAgain": "Gọi lại {name}, {number}",
   "dialCallTarget": "Gọi {name}",

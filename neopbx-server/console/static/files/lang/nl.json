@@ -6592,6 +6592,7 @@
       "tray_call": "{name} bellen",
       "tray_call_from": "Bellen via {system}",
       "tray_keep_running": "Actief laten",
+      "update_install": "Versie {version} installeren",
       "voicemail_mic_denied": "NeoPBX heeft de microfoon nodig om een begroeting op te nemen. Sta de microfoon toe voor NeoPBX in de instellingen van de computer en probeer het opnieuw."
     },
     "dial": {

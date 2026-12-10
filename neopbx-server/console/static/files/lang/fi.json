@@ -6592,6 +6592,7 @@
       "tray_call": "Soita: {name}",
       "tray_call_from": "Soita järjestelmästä {system}",
       "tray_keep_running": "Jatka käynnissä",
+      "update_install": "Asenna versio {version}",
       "voicemail_mic_denied": "NeoPBX tarvitsee mikrofonia tervehdyksen nauhoittamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja yritä uudelleen."
     },
     "dial": {

@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Zvoní hovor",
   "desktopTraySettings": "Nastavení…",
   "desktopTrayShow": "Zobrazit NeoPBX",
+  "desktopUpdateInstall": "Nainstalovat verzi {version}",
   "desktopVoicemailMicDenied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.",
   "dialCallAgain": "Znovu zavolat {name}, {number}",
   "dialCallTarget": "Zavolat {name}",

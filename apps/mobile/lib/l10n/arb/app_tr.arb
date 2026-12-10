@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Bir arama çalıyor",
   "desktopTraySettings": "Ayarlar…",
   "desktopTrayShow": "NeoPBX'i göster",
+  "desktopUpdateInstall": "{version} sürümünü yükle",
   "desktopVoicemailMicDenied": "NeoPBX'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.",
   "dialCallAgain": "{name} yeniden ara, {number}",
   "dialCallTarget": "{name} ara",

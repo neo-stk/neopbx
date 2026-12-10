@@ -19,6 +19,7 @@ import 'policy.dart';
 import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
+import 'updates/update_providers.dart';
 import 'window/window_place.dart';
 
 /// Starting with the computer and taking links, per system.
@@ -302,6 +303,7 @@ void startDesktopIntegration(ProviderContainer container) {
   container.listen(badgeProvider, (_, _) {});
   container.listen(callPageProvider, (_, _) {});
   container.listen(keepAwakeWhileCallingProvider, (_, _) {});
+  container.listen(updatesProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

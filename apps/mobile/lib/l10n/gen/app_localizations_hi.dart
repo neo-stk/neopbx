@@ -1990,6 +1990,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX दिखाएँ';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'संस्करण $version इंस्टॉल करें';
+  }
+
+  @override
   String get desktopVoicemailMicDenied =>
       'अभिवादन रिकॉर्ड करने के लिए NeoPBX को माइक्रोफ़ोन चाहिए। कंप्यूटर की सेटिंग में NeoPBX के लिए माइक्रोफ़ोन की अनुमति दें, फिर दोबारा कोशिश करें।';
 

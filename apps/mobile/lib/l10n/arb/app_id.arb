@@ -589,6 +589,7 @@
   "desktopTrayRinging": "Ada panggilan berdering",
   "desktopTraySettings": "Pengaturan…",
   "desktopTrayShow": "Tampilkan NeoPBX",
+  "desktopUpdateInstall": "Pasang versi {version}",
   "desktopVoicemailMicDenied": "NeoPBX memerlukan mikrofon untuk merekam salam. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu coba lagi.",
   "dialCallAgain": "Panggil {name} lagi, {number}",
   "dialCallTarget": "Panggil {name}",

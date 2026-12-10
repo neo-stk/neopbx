@@ -6592,6 +6592,7 @@
       "tray_call": "撥打 {name}",
       "tray_call_from": "透過 {system} 撥打",
       "tray_keep_running": "繼續執行",
+      "update_install": "安裝版本 {version}",
       "voicemail_mic_denied": "NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。"
     },
     "dial": {

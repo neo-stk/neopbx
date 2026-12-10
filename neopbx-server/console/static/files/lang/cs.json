@@ -6592,6 +6592,7 @@
       "tray_call": "Volat {name}",
       "tray_call_from": "Volat přes {system}",
       "tray_keep_running": "Nechat běžet",
+      "update_install": "Nainstalovat verzi {version}",
       "voicemail_mic_denied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu."
     },
     "dial": {
