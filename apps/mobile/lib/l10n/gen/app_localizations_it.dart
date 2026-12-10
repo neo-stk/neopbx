@@ -1501,6 +1501,25 @@ class AppLocalizationsIt extends AppLocalizations {
   String get deleteLabel => 'Elimina';
 
   @override
+  String get desktopCallPageAnswered => 'Quando rispondo';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Un indirizzo web con $number al posto del numero di chi chiama, per esempio una ricerca nel tuo gestionale clienti. Lascialo vuoto per non aprire nulla.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Scrivi un indirizzo web che inizia con https:// e contiene $number una sola volta.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Quando squilla';
+
+  @override
+  String get desktopCallPageTitle => 'Pagina per le chiamate in arrivo';
+
+  @override
   String get desktopIncomingTitle => 'Chiamata in arrivo';
 
   @override

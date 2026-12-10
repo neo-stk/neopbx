@@ -6119,6 +6119,8 @@
       "source_personal": "Danh bạ cá nhân"
     },
     "desktop": {
+      "call_page_answered": "Khi tôi trả lời",
+      "call_page_ringing": "Khi đổ chuông",
       "link_emergency": "Đây là số khẩn cấp. Hãy kiểm tra trước khi gọi.",
       "link_from": "Từ liên kết {scheme}",
       "link_no_system": "Hãy thêm một hệ thống điện thoại trước, rồi mở lại liên kết.",

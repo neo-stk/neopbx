@@ -1,6 +1,7 @@
 import AVFoundation
 import Carbon
 import Cocoa
+import IOKit.pwr_mgt
 import FlutterMacOS
 import Security
 import UserNotifications
@@ -277,6 +278,8 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   static weak var window: NSWindow?
   /// The tray is there: closing the window hides it instead.
   static var closeToTray = false
+  /// The power assertion that keeps the Mac awake during a call.
+  private var awake: IOPMAssertionID = 0
   private var saved: (style: NSWindow.StyleMask, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior)?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -370,6 +373,16 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
       result(nil)
     case "closeToTray":
       Self.closeToTray = (call.arguments as? Bool) ?? false
+      result(nil)
+    case "keepAwake":
+      let on = (call.arguments as? Bool) ?? false
+      if on, awake == 0 {
+        IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
+                                    IOPMAssertionLevel(kIOPMAssertionLevelOn), "A NeoPBX call" as CFString, &awake)
+      } else if !on, awake != 0 {
+        IOPMAssertionRelease(awake)
+        awake = 0
+      }
       result(nil)
     case "badge":
       let label = (call.arguments as? [String: Any])?["label"] as? String ?? ""

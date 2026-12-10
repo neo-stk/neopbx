@@ -6119,6 +6119,8 @@
       "source_personal": "개인 전화번호부"
     },
     "desktop": {
+      "call_page_answered": "내가 받을 때",
+      "call_page_ringing": "벨이 울릴 때",
       "link_emergency": "긴급 번호입니다. 전화하기 전에 확인하세요.",
       "link_from": "{scheme} 링크에서",
       "link_no_system": "먼저 전화 시스템을 추가한 다음 링크를 다시 여세요.",

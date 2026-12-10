@@ -1500,6 +1500,25 @@ class AppLocalizationsRo extends AppLocalizations {
   String get deleteLabel => 'Șterge';
 
   @override
+  String get desktopCallPageAnswered => 'Când răspund';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'O adresă web cu $number în locul numărului apelantului, de exemplu o căutare în sistemul tău de clienți. Lasă gol ca să nu se deschidă nimic.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Scrie o adresă web care începe cu https:// și conține $number o singură dată.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Când sună';
+
+  @override
+  String get desktopCallPageTitle => 'Pagină pentru apelurile primite';
+
+  @override
   String get desktopIncomingTitle => 'Apel primit';
 
   @override

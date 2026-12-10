@@ -6119,6 +6119,8 @@
       "source_personal": "Rubrica personale"
     },
     "desktop": {
+      "call_page_answered": "Quando rispondo",
+      "call_page_ringing": "Quando squilla",
       "link_emergency": "Questo è un numero di emergenza. Controllalo prima di chiamare.",
       "link_from": "Da un link {scheme}",
       "link_no_system": "Aggiungi prima un centralino, poi apri di nuovo il link.",

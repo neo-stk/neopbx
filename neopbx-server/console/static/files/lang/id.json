@@ -6119,6 +6119,8 @@
       "source_personal": "Buku telepon pribadi"
     },
     "desktop": {
+      "call_page_answered": "Saat saya menjawab",
+      "call_page_ringing": "Saat berdering",
       "link_emergency": "Ini nomor darurat. Periksa sebelum menelepon.",
       "link_from": "Dari tautan {scheme}",
       "link_no_system": "Tambahkan sistem telepon terlebih dahulu, lalu buka tautannya lagi.",

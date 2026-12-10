@@ -6119,6 +6119,8 @@
       "source_personal": "व्यक्तिगत फ़ोनबुक"
     },
     "desktop": {
+      "call_page_answered": "जब मैं उत्तर दूँ",
+      "call_page_ringing": "जब घंटी बजे",
       "link_emergency": "यह आपातकालीन नंबर है। कॉल करने से पहले इसे जाँच लें।",
       "link_from": "{scheme} लिंक से",
       "link_no_system": "पहले एक फ़ोन सिस्टम जोड़ें, फिर लिंक दोबारा खोलें.",

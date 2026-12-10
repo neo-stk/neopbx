@@ -2803,6 +2803,36 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get deleteLabel;
 
+  /// Product key mobile.desktop.call_page_answered
+  ///
+  /// In en, this message translates to:
+  /// **'When I answer'**
+  String get desktopCallPageAnswered;
+
+  /// Product key desktop.settings_call_page_hint
+  ///
+  /// In en, this message translates to:
+  /// **'A web address with {number} where the caller\'s number goes, such as a search in your customer system. Leave it empty to open nothing.'**
+  String desktopCallPageHint(String number);
+
+  /// Product key desktop.settings_call_page_invalid
+  ///
+  /// In en, this message translates to:
+  /// **'Type a web address that starts with https:// and holds {number} once.'**
+  String desktopCallPageInvalid(String number);
+
+  /// Product key mobile.desktop.call_page_ringing
+  ///
+  /// In en, this message translates to:
+  /// **'When it rings'**
+  String get desktopCallPageRinging;
+
+  /// Product key desktop.settings_call_page_title
+  ///
+  /// In en, this message translates to:
+  /// **'Page for incoming calls'**
+  String get desktopCallPageTitle;
+
   /// Product key desktop.incoming_title
   ///
   /// In en, this message translates to:

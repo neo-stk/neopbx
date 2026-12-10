@@ -6119,6 +6119,8 @@
       "source_personal": "個人通訊錄"
     },
     "desktop": {
+      "call_page_answered": "我接聽時",
+      "call_page_ringing": "響鈴時",
       "link_emergency": "這是緊急號碼。撥打前請核對。",
       "link_from": "來自 {scheme} 連結",
       "link_no_system": "請先新增電話系統，再重新開啟連結。",

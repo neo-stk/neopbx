@@ -1498,6 +1498,25 @@ class AppLocalizationsFi extends AppLocalizations {
   String get deleteLabel => 'Poista';
 
   @override
+  String get desktopCallPageAnswered => 'Kun vastaan';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Verkko-osoite, jossa $number on soittajan numeron paikalla, esimerkiksi haku asiakasjärjestelmässäsi. Jätä tyhjäksi, jos mitään ei avata.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Kirjoita verkko-osoite, joka alkaa https:// ja sisältää $number kerran.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Kun puhelin soi';
+
+  @override
+  String get desktopCallPageTitle => 'Sivu saapuville puheluille';
+
+  @override
   String get desktopIncomingTitle => 'Saapuva puhelu';
 
   @override

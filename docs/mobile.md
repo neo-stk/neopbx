@@ -932,7 +932,8 @@ Who else can use the install key and the session on the same computer:
     "server": "https://pbx.example.com",
     "start_at_sign_in": true,
     "open_phone_links": true,
-    "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" }
+    "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" },
+    "call_page": { "url": "https://crm.example.com/search?number={number}", "when": "ringing" }
   }
   ```
 
@@ -955,6 +956,14 @@ Who else can use the install key and the session on the same computer:
   (`package-kind` next to the program: exe, msi, dmg, deb, rpm) or an AppImage's; a build from
   source is not updated. Every check fails closed, and there is no release key yet (P60, #605), so
   today the app finds releases and installs none. The diagnostics say why.
+- **The page for incoming calls** (`callPageProvider`, `lib/features/desktop/call_page.dart`): a
+  web address with `{number}` (Settings, or `call_page` in the policy file), such as a search in a
+  customer system, opens in the default browser once per incoming call, when it rings or when it
+  is answered, as set. Only https (http only to this computer), `{number}` once, and the page must
+  stay on the address's own site whatever the number holds (#528).
+- **Awake during calls** (`keepAwakeWhileCallingProvider`): while a call rings or runs the computer
+  does not go to sleep: `SetThreadExecutionState` on Windows, an IOKit power assertion on macOS,
+  systemd-logind's sleep and idle inhibitor on Linux.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

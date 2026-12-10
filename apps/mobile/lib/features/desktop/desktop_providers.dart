@@ -9,8 +9,10 @@ import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/desktop_window.dart';
 import 'badge.dart';
 import 'call_notifications.dart';
+import 'call_page.dart';
 import 'desktop_browser_sign_in.dart';
 import 'desktop_integration.dart';
+import 'keep_awake.dart';
 import 'policy.dart';
 import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
@@ -183,6 +185,8 @@ void startDesktopIntegration(ProviderContainer container) {
   container.listen(badgeProvider, (_, _) {});
   container.listen(incomingPopupProvider, (_, _) {});
   container.listen(updatesProvider, (_, _) {});
+  container.listen(callPageProvider, (_, _) {});
+  container.listen(keepAwakeWhileCallingProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

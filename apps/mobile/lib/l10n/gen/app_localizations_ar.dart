@@ -1494,6 +1494,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteLabel => 'حذف';
 
   @override
+  String get desktopCallPageAnswered => 'عندما أجيب';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'عنوان ويب يحتوي على $number في مكان رقم المتصل، مثل بحث في نظام العملاء لديك. اتركه فارغًا كي لا يُفتح شيء.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'اكتب عنوان ويب يبدأ بـ https:// ويحتوي على $number مرة واحدة.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'عند الرنين';
+
+  @override
+  String get desktopCallPageTitle => 'صفحة للمكالمات الواردة';
+
+  @override
   String get desktopIncomingTitle => 'مكالمة واردة';
 
   @override

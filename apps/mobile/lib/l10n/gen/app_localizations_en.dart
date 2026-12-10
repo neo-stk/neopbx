@@ -1496,6 +1496,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteLabel => 'Delete';
 
   @override
+  String get desktopCallPageAnswered => 'When I answer';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'A web address with $number where the caller\'s number goes, such as a search in your customer system. Leave it empty to open nothing.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Type a web address that starts with https:// and holds $number once.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'When it rings';
+
+  @override
+  String get desktopCallPageTitle => 'Page for incoming calls';
+
+  @override
   String get desktopIncomingTitle => 'Incoming call';
 
   @override

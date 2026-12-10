@@ -264,6 +264,11 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       result->Success();
       // Through WM_DESTROY, which gives the edge back and ends the loop.
       PostMessage(g_state.window, WM_CLOSE, 0, 0);
+    } else if (method == "keepAwake") {
+      // While a call rings or runs the computer does not go to sleep.
+      const auto* on = std::get_if<bool>(call.arguments());
+      SetThreadExecutionState(on != nullptr && *on ? (ES_CONTINUOUS | ES_SYSTEM_REQUIRED) : ES_CONTINUOUS);
+      result->Success();
     } else if (method == "badge") {
       const auto* png = Arg(args, "png");
       const auto* description = Arg(args, "description");

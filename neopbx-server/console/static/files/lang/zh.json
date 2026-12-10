@@ -6119,6 +6119,8 @@
       "source_personal": "个人通讯录"
     },
     "desktop": {
+      "call_page_answered": "我接听时",
+      "call_page_ringing": "响铃时",
       "link_emergency": "这是紧急号码。拨打前请核对。",
       "link_from": "来自 {scheme} 链接",
       "link_no_system": "请先添加电话系统，然后重新打开链接。",

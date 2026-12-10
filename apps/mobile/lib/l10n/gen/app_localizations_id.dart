@@ -1499,6 +1499,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get deleteLabel => 'Hapus';
 
   @override
+  String get desktopCallPageAnswered => 'Saat saya menjawab';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Alamat web dengan $number di tempat nomor penelepon, misalnya pencarian di sistem pelanggan Anda. Biarkan kosong agar tidak membuka apa pun.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Ketik alamat web yang diawali https:// dan berisi $number satu kali.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Saat berdering';
+
+  @override
+  String get desktopCallPageTitle => 'Halaman untuk panggilan masuk';
+
+  @override
   String get desktopIncomingTitle => 'Panggilan masuk';
 
   @override

@@ -6119,6 +6119,8 @@
       "source_personal": "Személyes telefonkönyv"
     },
     "desktop": {
+      "call_page_answered": "Amikor felveszem",
+      "call_page_ringing": "Amikor csörög",
       "link_emergency": "Ez egy segélyhívó szám. Hívás előtt ellenőrizd.",
       "link_from": "Ebből: {scheme} hivatkozás",
       "link_no_system": "Előbb adj hozzá egy telefonrendszert, aztán nyisd meg újra a linket.",

@@ -6119,6 +6119,8 @@
       "source_personal": "Agenda personal"
     },
     "desktop": {
+      "call_page_answered": "Cuando contesto",
+      "call_page_ringing": "Cuando suena",
       "link_emergency": "Es un número de emergencia. Compruébalo antes de llamar.",
       "link_from": "Desde un enlace {scheme}",
       "link_no_system": "Primero añade un sistema telefónico y luego vuelve a abrir el enlace.",

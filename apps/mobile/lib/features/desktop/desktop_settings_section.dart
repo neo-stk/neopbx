@@ -7,6 +7,7 @@ import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
+import 'call_page_settings.dart';
 import 'desktop_providers.dart';
 import 'policy.dart';
 import 'shortcuts/shortcut_settings.dart';
@@ -86,6 +87,7 @@ class DesktopSettingsSection extends ConsumerWidget {
             child: Text(note, style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
         const ShortcutSettings(),
+        const CallPageSettingsView(),
         LineRow(
           key: const ValueKey('desktop-open-links'),
           icon: NeoIcons.call,

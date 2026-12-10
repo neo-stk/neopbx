@@ -1490,6 +1490,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteLabel => '删除';
 
   @override
+  String get desktopCallPageAnswered => '我接听时';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return '一个网址，在来电号码的位置写 $number，例如你的客户系统中的搜索。留空则不打开任何页面。';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return '请输入以 https:// 开头并且只包含一次 $number 的网址。';
+  }
+
+  @override
+  String get desktopCallPageRinging => '响铃时';
+
+  @override
+  String get desktopCallPageTitle => '来电页面';
+
+  @override
   String get desktopIncomingTitle => '来电';
 
   @override
@@ -4964,6 +4983,25 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get deleteLabel => '刪除';
+
+  @override
+  String get desktopCallPageAnswered => '我接聽時';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return '一個網址，在來電號碼的位置寫 $number，例如你的客戶系統中的搜尋。留空則不開啟任何頁面。';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return '請輸入以 https:// 開頭並且只包含一次 $number 的網址。';
+  }
+
+  @override
+  String get desktopCallPageRinging => '響鈴時';
+
+  @override
+  String get desktopCallPageTitle => '來電頁面';
 
   @override
   String get desktopIncomingTitle => '來電';

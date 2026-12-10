@@ -1496,6 +1496,25 @@ class AppLocalizationsDa extends AppLocalizations {
   String get deleteLabel => 'Slet';
 
   @override
+  String get desktopCallPageAnswered => 'Når jeg svarer';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'En webadresse med $number der, hvor opkalderens nummer skal stå, for eksempel en søgning i dit kundesystem. Lad feltet være tomt for ikke at åbne noget.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Indtast en webadresse, der begynder med https:// og indeholder $number én gang.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Når det ringer';
+
+  @override
+  String get desktopCallPageTitle => 'Side for indgående opkald';
+
+  @override
   String get desktopIncomingTitle => 'Indgående opkald';
 
   @override

@@ -1496,6 +1496,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get deleteLabel => 'Xóa';
 
   @override
+  String get desktopCallPageAnswered => 'Khi tôi trả lời';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Một địa chỉ web có $number ở chỗ số của người gọi, ví dụ một tìm kiếm trong hệ thống khách hàng của bạn. Để trống nếu không muốn mở gì.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Nhập địa chỉ web bắt đầu bằng https:// và chứa $number đúng một lần.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Khi đổ chuông';
+
+  @override
+  String get desktopCallPageTitle => 'Trang cho cuộc gọi đến';
+
+  @override
   String get desktopIncomingTitle => 'Cuộc gọi đến';
 
   @override

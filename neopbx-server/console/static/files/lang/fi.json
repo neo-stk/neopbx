@@ -6119,6 +6119,8 @@
       "source_personal": "Henkilökohtainen puhelinluettelo"
     },
     "desktop": {
+      "call_page_answered": "Kun vastaan",
+      "call_page_ringing": "Kun puhelin soi",
       "link_emergency": "Tämä on hätänumero. Tarkista se ennen soittamista.",
       "link_from": "Linkistä {scheme}",
       "link_no_system": "Lisää ensin puhelinjärjestelmä ja avaa linkki sitten uudelleen.",

@@ -1495,6 +1495,25 @@ class AppLocalizationsCs extends AppLocalizations {
   String get deleteLabel => 'Smazat';
 
   @override
+  String get desktopCallPageAnswered => 'Když přijmu';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Webová adresa s $number na místě čísla volajícího, například hledání ve vašem zákaznickém systému. Nechte prázdné, aby se nic neotevíralo.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Zadejte webovou adresu, která začíná https:// a obsahuje $number právě jednou.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Když zvoní';
+
+  @override
+  String get desktopCallPageTitle => 'Stránka pro příchozí hovory';
+
+  @override
   String get desktopIncomingTitle => 'Příchozí hovor';
 
   @override

@@ -1499,6 +1499,25 @@ class AppLocalizationsSv extends AppLocalizations {
   String get deleteLabel => 'Ta bort';
 
   @override
+  String get desktopCallPageAnswered => 'När jag svarar';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'En webbadress med $number där uppringarens nummer ska stå, till exempel en sökning i ditt kundsystem. Lämna tomt för att inte öppna något.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Skriv en webbadress som börjar med https:// och innehåller $number en gång.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'När det ringer';
+
+  @override
+  String get desktopCallPageTitle => 'Sida för inkommande samtal';
+
+  @override
   String get desktopIncomingTitle => 'Inkommande samtal';
 
   @override

@@ -6119,6 +6119,8 @@
       "source_personal": "Kişisel rehber"
     },
     "desktop": {
+      "call_page_answered": "Yanıtladığımda",
+      "call_page_ringing": "Çaldığında",
       "link_emergency": "Bu bir acil durum numarası. Aramadan önce kontrol et.",
       "link_from": "{scheme} bağlantısından",
       "link_no_system": "Önce bir telefon sistemi ekle, sonra bağlantıyı yeniden aç.",

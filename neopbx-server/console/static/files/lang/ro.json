@@ -6119,6 +6119,8 @@
       "source_personal": "Agenda personală"
     },
     "desktop": {
+      "call_page_answered": "Când răspund",
+      "call_page_ringing": "Când sună",
       "link_emergency": "Acesta este un număr de urgență. Verifică-l înainte să suni.",
       "link_from": "Dintr-un link {scheme}",
       "link_no_system": "Adaugă mai întâi un sistem telefonic, apoi deschide din nou linkul.",

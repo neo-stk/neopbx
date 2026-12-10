@@ -6119,6 +6119,8 @@
       "source_personal": "Lista telefónica pessoal"
     },
     "desktop": {
+      "call_page_answered": "Quando atendo",
+      "call_page_ringing": "Quando toca",
       "link_emergency": "Este é um número de emergência. Verifique-o antes de ligar.",
       "link_from": "A partir de um link {scheme}",
       "link_no_system": "Adiciona primeiro um sistema telefónico e depois abre a ligação de novo.",

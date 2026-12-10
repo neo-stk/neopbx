@@ -6119,6 +6119,8 @@
       "source_personal": "الدليل الشخصي"
     },
     "desktop": {
+      "call_page_answered": "عندما أجيب",
+      "call_page_ringing": "عند الرنين",
       "link_emergency": "هذا رقم طوارئ. تحقق منه قبل الاتصال.",
       "link_from": "من رابط {scheme}",
       "link_no_system": "أضف نظام هاتف أولًا، ثم افتح الرابط مرة أخرى.",

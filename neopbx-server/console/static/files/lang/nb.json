@@ -6119,6 +6119,8 @@
       "source_personal": "Personlig telefonbok"
     },
     "desktop": {
+      "call_page_answered": "Når jeg svarer",
+      "call_page_ringing": "Når det ringer",
       "link_emergency": "Dette er et nødnummer. Sjekk det før du ringer.",
       "link_from": "Fra en {scheme}-lenke",
       "link_no_system": "Legg til et telefonsystem først, og åpne lenken på nytt.",

@@ -1497,6 +1497,25 @@ class AppLocalizationsHi extends AppLocalizations {
   String get deleteLabel => 'हटाएँ';
 
   @override
+  String get desktopCallPageAnswered => 'जब मैं उत्तर दूँ';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'एक वेब पता जिसमें कॉल करने वाले के नंबर की जगह $number हो, जैसे आपके ग्राहक सिस्टम में खोज। कुछ न खोलने के लिए खाली छोड़ें।';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'ऐसा वेब पता लिखें जो https:// से शुरू हो और जिसमें $number एक बार हो।';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'जब घंटी बजे';
+
+  @override
+  String get desktopCallPageTitle => 'आने वाली कॉल के लिए पेज';
+
+  @override
   String get desktopIncomingTitle => 'आने वाली कॉल';
 
   @override

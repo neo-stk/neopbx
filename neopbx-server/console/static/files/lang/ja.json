@@ -6119,6 +6119,8 @@
       "source_personal": "個人の電話帳"
     },
     "desktop": {
+      "call_page_answered": "応答したとき",
+      "call_page_ringing": "着信時",
       "link_emergency": "これは緊急番号です。発信する前に確認してください。",
       "link_from": "{scheme} リンクから",
       "link_no_system": "先に電話システムを追加してから、もう一度リンクを開いてください。",

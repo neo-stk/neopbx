@@ -6119,6 +6119,8 @@
       "source_personal": "Persoonlijk telefoonboek"
     },
     "desktop": {
+      "call_page_answered": "Als ik opneem",
+      "call_page_ringing": "Als het belt",
       "link_emergency": "Dit is een alarmnummer. Controleer het voordat je belt.",
       "link_from": "Van een {scheme}-link",
       "link_no_system": "Voeg eerst een telefooncentrale toe en open de link daarna opnieuw.",

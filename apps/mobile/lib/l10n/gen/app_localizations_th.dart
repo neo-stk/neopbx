@@ -1493,6 +1493,25 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deleteLabel => 'ลบ';
 
   @override
+  String get desktopCallPageAnswered => 'เมื่อฉันรับสาย';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'ที่อยู่เว็บที่มี $number แทนหมายเลขของผู้โทร เช่น การค้นหาในระบบลูกค้าของคุณ เว้นว่างไว้หากไม่ต้องการเปิดอะไร';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'พิมพ์ที่อยู่เว็บที่ขึ้นต้นด้วย https:// และมี $number หนึ่งครั้ง';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'เมื่อมีเสียงเรียกเข้า';
+
+  @override
+  String get desktopCallPageTitle => 'หน้าสำหรับสายเรียกเข้า';
+
+  @override
   String get desktopIncomingTitle => 'สายเรียกเข้า';
 
   @override

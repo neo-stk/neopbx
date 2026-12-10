@@ -1502,6 +1502,25 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deleteLabel => 'Usuń';
 
   @override
+  String get desktopCallPageAnswered => 'Gdy odbiorę';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Adres strony z $number w miejscu numeru dzwoniącego, na przykład wyszukiwanie w systemie klientów. Zostaw puste, aby nic nie otwierać.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Wpisz adres strony zaczynający się od https:// i zawierający $number jeden raz.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Gdy dzwoni';
+
+  @override
+  String get desktopCallPageTitle => 'Strona dla połączeń przychodzących';
+
+  @override
   String get desktopIncomingTitle => 'Połączenie przychodzące';
 
   @override

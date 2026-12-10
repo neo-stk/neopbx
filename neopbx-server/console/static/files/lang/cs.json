@@ -6119,6 +6119,8 @@
       "source_personal": "Osobní telefonní seznam"
     },
     "desktop": {
+      "call_page_answered": "Když přijmu",
+      "call_page_ringing": "Když zvoní",
       "link_emergency": "Toto je tísňové číslo. Před voláním ho zkontrolujte.",
       "link_from": "Z odkazu {scheme}",
       "link_no_system": "Nejdřív přidej telefonní systém a pak odkaz otevři znovu.",

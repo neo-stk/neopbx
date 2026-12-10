@@ -6119,6 +6119,8 @@
       "source_personal": "Personal phonebook"
     },
     "desktop": {
+      "call_page_answered": "When I answer",
+      "call_page_ringing": "When it rings",
       "link_emergency": "This is an emergency number. Check it before you call.",
       "link_from": "From a {scheme} link",
       "link_no_system": "Add a phone system first, then open the link again.",

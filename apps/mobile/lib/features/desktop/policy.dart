@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/desktop_platform.dart';
+import 'call_page.dart';
 import 'desktop_providers.dart';
 import 'shortcuts/hotkey.dart';
 
@@ -16,7 +17,8 @@ import 'shortcuts/hotkey.dart';
 ///   "server": "https://pbx.example.com",
 ///   "start_at_sign_in": true,
 ///   "open_phone_links": true,
-///   "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" }
+///   "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" },
+///   "call_page": { "url": "https://crm.example.com/search?number={number}", "when": "ringing" }
 /// }
 /// ```
 ///
@@ -31,6 +33,7 @@ class DesktopPolicy {
     this.startAtSignIn,
     this.openPhoneLinks,
     this.shortcuts = const {},
+    this.callPage,
     this.problems = const [],
   });
 
@@ -92,7 +95,25 @@ class DesktopPolicy {
       problems.add('shortcuts: an object');
     }
 
-    const known = {'server', 'start_at_sign_in', 'open_phone_links', 'shortcuts'};
+    CallPageSettings? callPage;
+    final page = raw['call_page'];
+    if (page is Map<String, Object?>) {
+      final url = readCallPage('${page['url'] ?? ''}');
+      final when = switch (page['when']) {
+        null || 'ringing' => CallPageWhen.ringing,
+        'answered' => CallPageWhen.answered,
+        _ => null,
+      };
+      if (url == null || when == null) {
+        problems.add('call_page: an https address with {number}, and "ringing" or "answered"');
+      } else {
+        callPage = CallPageSettings(template: url, when: when);
+      }
+    } else if (page != null) {
+      problems.add('call_page: an object');
+    }
+
+    const known = {'server', 'start_at_sign_in', 'open_phone_links', 'shortcuts', 'call_page'};
     for (final k in raw.keys.where((k) => !known.contains(k))) {
       problems.add('$k: unknown');
     }
@@ -101,6 +122,7 @@ class DesktopPolicy {
       startAtSignIn: flag('start_at_sign_in'),
       openPhoneLinks: flag('open_phone_links'),
       shortcuts: shortcuts,
+      callPage: callPage,
       problems: problems,
     );
   }
@@ -114,11 +136,15 @@ class DesktopPolicy {
   /// The shortcuts the administrator set; null for none.
   final Map<ShortcutAction, Hotkey?> shortcuts;
 
+  /// The page for incoming calls; an empty address means none.
+  final CallPageSettings? callPage;
+
   /// What the app did not understand in the file.
   final List<String> problems;
 
   /// Whether anything is fixed for the person.
-  bool get locksSomething => startAtSignIn != null || openPhoneLinks != null || shortcuts.isNotEmpty;
+  bool get locksSomething =>
+      startAtSignIn != null || openPhoneLinks != null || shortcuts.isNotEmpty || callPage != null;
 }
 
 /// Where the policy file is: machine-wide, writable by administrators only.

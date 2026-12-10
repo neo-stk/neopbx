@@ -1498,6 +1498,25 @@ class AppLocalizationsUk extends AppLocalizations {
   String get deleteLabel => 'Видалити';
 
   @override
+  String get desktopCallPageAnswered => 'Коли я відповідаю';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Вебадреса з $number на місці номера абонента, наприклад пошук у вашій системі клієнтів. Залиште порожнім, щоб нічого не відкривати.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Введіть вебадресу, що починається з https:// і містить $number один раз.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Коли дзвонить';
+
+  @override
+  String get desktopCallPageTitle => 'Сторінка для вхідних дзвінків';
+
+  @override
   String get desktopIncomingTitle => 'Вхідний дзвінок';
 
   @override
