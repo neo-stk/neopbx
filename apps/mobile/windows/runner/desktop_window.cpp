@@ -3,10 +3,12 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 
 #include <memory>
 #include <string>
 #include <variant>
+#include <vector>
 
 namespace {
 
@@ -114,6 +116,34 @@ void Undock() {
                SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
 }
 
+// The count on the taskbar button: an overlay icon the app drew.
+HICON g_badge = nullptr;
+
+std::wstring WideOf(const std::string& utf8) {
+  if (utf8.empty()) return std::wstring();
+  int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+  std::wstring out(n, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), out.data(), n);
+  return out;
+}
+
+void SetBadge(const std::vector<uint8_t>* png, const std::string& description) {
+  ITaskbarList3* taskbar = nullptr;
+  if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&taskbar)))) return;
+  if (SUCCEEDED(taskbar->HrInit())) {
+    HICON icon = nullptr;
+    if (png != nullptr && !png->empty()) {
+      icon = CreateIconFromResourceEx(const_cast<PBYTE>(png->data()), static_cast<DWORD>(png->size()), TRUE,
+                                      0x00030000, 16, 16, LR_DEFAULTCOLOR);
+    }
+    std::wstring text = WideOf(description);
+    taskbar->SetOverlayIcon(g_state.window, icon, icon != nullptr ? text.c_str() : nullptr);
+    if (g_badge != nullptr) DestroyIcon(g_badge);
+    g_badge = icon;
+  }
+  taskbar->Release();
+}
+
 const EncodableValue* Arg(const EncodableMap* args, const char* name) {
   if (args == nullptr) return nullptr;
   auto it = args->find(EncodableValue(name));
@@ -185,6 +215,15 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       result->Success();
       // Through WM_DESTROY, which gives the edge back and ends the loop.
       PostMessage(g_state.window, WM_CLOSE, 0, 0);
+    } else if (method == "badge") {
+      const auto* png = Arg(args, "png");
+      const auto* description = Arg(args, "description");
+      SetBadge(png && std::holds_alternative<std::vector<uint8_t>>(*png) ? &std::get<std::vector<uint8_t>>(*png)
+                                                                         : nullptr,
+               description && std::holds_alternative<std::string>(*description)
+                   ? std::get<std::string>(*description)
+                   : std::string());
+      result->Success();
     } else if (method == "flash" || method == "stopFlash") {
       // A ringing call flashes the taskbar button until the person looks.
       FLASHWINFO info{};

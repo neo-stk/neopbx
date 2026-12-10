@@ -347,6 +347,10 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
     case "closeToTray":
       Self.closeToTray = (call.arguments as? Bool) ?? false
       result(nil)
+    case "badge":
+      let label = (call.arguments as? [String: Any])?["label"] as? String ?? ""
+      NSApp.dockTile.badgeLabel = label.isEmpty ? nil : label
+      result(nil)
     case "quit":
       Self.closeToTray = false
       result(nil)
