@@ -2936,11 +2936,16 @@ jobs:
           echo "APPIMAGETOOL=$t/appimagetool" >> "$GITHUB_ENV"
           echo "APPIMAGE_RUNTIME=$t/runtime" >> "$GITHUB_ENV"
 
-      - name: WiX 5 for the MSI
+      - name: NSIS for the installer, WiX 5 for the MSI
         if: matrix.part == 'windows'
         run: |
+          # Windows images no longer come with NSIS.
+          command -v makensis >/dev/null || [ -f "/c/Program Files (x86)/NSIS/makensis.exe" ] ||
+            .github/retry.sh 3 300 choco install nsis -y --no-progress
+          m="/c/Program Files (x86)/NSIS/makensis.exe"
+          [ -f "$m" ] || m=$(command -v makensis)
+          echo "MAKENSIS=$(cygpath -w "$m")" >> "$GITHUB_ENV"
           dotnet tool install --global wix --version 5.0.2
-          echo "MAKENSIS=C:\\Program Files (x86)\\NSIS\\makensis.exe" >> "$GITHUB_ENV"
 
       - name: Build the release app
         working-directory: apps/mobile
