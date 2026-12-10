@@ -17,6 +17,11 @@ fail() {
   exit 1
 }
 ps() { powershell -NoProfile -NonInteractive -Command "$1"; }
+# Starts a program with arguments and waits at most SECONDS for it to end;
+# one still running is ended and counts as a failure (exit 9).
+run_for() {
+  ps "\$p = Start-Process -PassThru -FilePath '$1' -ArgumentList $2; if (-not \$p.WaitForExit($3 * 1000)) { \$p.Kill(); exit 9 }; exit \$p.ExitCode"
+}
 
 if [ "$kind" = exe ]; then
   dir="$LOCALAPPDATA\\Programs\\NeoPBX"
@@ -28,9 +33,9 @@ version_of() { sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$(cygpath -u "$dir")/d
 
 install() {
   if [ "$kind" = exe ]; then
-    ps "Start-Process -Wait -FilePath '$1' -ArgumentList '/S'"
+    run_for "$1" "'/S'" 300 || fail "the installer did not end within 5 minutes"
   else
-    ps "\$p = Start-Process -Wait -PassThru msiexec -ArgumentList '/i','$1','/qn','SERVER=https://pbx.example.com','/l*v','$TEMP\\neopbx-msi.log'; exit \$p.ExitCode" ||
+    run_for msiexec "'/i','$1','/qn','SERVER=https://pbx.example.com','/l*v','$TEMP\\neopbx-msi.log'" 300 ||
       { tail -40 "$(cygpath -u "$TEMP")/neopbx-msi.log" >&2; fail "msiexec"; }
   fi
 }
@@ -45,8 +50,8 @@ start() {
   done
   [ "${title//[$'\r\n ']/}" = 1 ] || fail "no window"
   say "the window is up"
-  ps "\$p = Start-Process -Wait -PassThru -FilePath '$exe' -ArgumentList 'tel:+493023125417'; exit \$p.ExitCode" ||
-    fail "the second start did not hand over"
+  run_for "$exe" "'tel:+493023125417'" 60 ||
+    fail "the second start did not hand over its link and end within a minute"
   count=$(ps "(Get-Process neopbx -ErrorAction SilentlyContinue | Measure-Object).Count")
   [ "${count//[$'\r\n ']/}" = 1 ] || fail "$count programs run, not one"
   say "a second start handed its tel: link over and ended"
@@ -78,14 +83,14 @@ say "updated to $want"
 start
 
 if [ "$kind" = exe ]; then
-  ps "Start-Process -Wait -FilePath '$dir\\Uninstall NeoPBX.exe' -ArgumentList '/S'"
+  run_for "$dir\\Uninstall NeoPBX.exe" "'/S'" 300 || fail "the uninstaller did not end within 5 minutes"
   # The uninstaller runs on from a copy of itself.
   for _ in $(seq 1 30); do [ -e "$(cygpath -u "$dir")" ] || break; sleep 1; done
   ps "if (Test-Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NeoPBX') { exit 1 }" ||
     fail "still in Installed apps"
   [ ! -e "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "the Start menu entry is left"
 else
-  ps "\$p = Start-Process -Wait -PassThru msiexec -ArgumentList '/x','$new','/qn'; exit \$p.ExitCode" || fail "msiexec /x"
+  run_for msiexec "'/x','$new','/qn'" 300 || fail "msiexec /x"
   ps "if (Test-Path 'HKLM:\\SOFTWARE\\Policies\\NeoPBX') { if ((Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\NeoPBX').Server) { exit 1 } }" ||
     fail "the server policy is left"
 fi
