@@ -625,13 +625,17 @@ func (l *Link) hello(conn net.Conn) bool {
 }
 
 // downlink carries the channel's audio to the callers: frames from the
-// voice connection, a jitter buffer and decoder per speaker, the mix,
-// RTP to Asterisk every 20 ms.
+// voice connection, a jitter buffer and decoder per speaker, the mix, a
+// message to Asterisk every 20 ms. While nobody in the channel speaks the
+// message is silence: Asterisk passes on only what it gets, and a
+// provider ends a call that brings it no audio for a while.
 func (l *Link) downlink() {
 	mix := newMixer(l.dave.flow)
 	t := time.NewTicker(FrameMillis * time.Millisecond)
 	defer t.Stop()
 	msg := make([]byte, 3+FrameLen*2)
+	msg[0] = audioSocketSlin16
+	binary.BigEndian.PutUint16(msg[1:3], uint16(FrameLen*2))
 	ssrcs := map[string]uint32{}
 	for {
 		vc := l.vc.Load()
@@ -655,22 +659,18 @@ func (l *Link) downlink() {
 			}
 		case <-t.C:
 			pcm := mix.next()
-			if pcm == nil {
-				continue
-			}
 			l.connMu.Lock()
 			conn := l.conn
 			l.connMu.Unlock()
 			if conn == nil {
 				continue
 			}
-			msg[0] = audioSocketSlin16
-			binary.BigEndian.PutUint16(msg[1:3], uint16(FrameLen*2))
+			clear(msg[3:])
 			for i, v := range pcm {
 				binary.LittleEndian.PutUint16(msg[3+2*i:], uint16(v))
 			}
 			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
-			if _, err := conn.Write(msg); err == nil {
+			if _, err := conn.Write(msg); err == nil && pcm != nil {
 				l.stats.toPhone.Add(1)
 			}
 		}
