@@ -17,5 +17,12 @@ if [ -f "$to/Contents/Info.plist" ]; then
 else
   json="$to/data/flutter_assets/version.json"
 fi
-sed -i.bak "s/\"version\":\"[^\"]*\"/\"version\":\"$version\"/" "$json"
-rm -f "$json.bak"
+# Flutter writes version.json only on Linux; the package tests read the
+# version from it everywhere, so a copy without one gets it.
+if [ -f "$json" ]; then
+  sed -i.bak "s/\"version\":\"[^\"]*\"/\"version\":\"$version\"/" "$json"
+  rm -f "$json.bak"
+else
+  mkdir -p "$(dirname "$json")"
+  printf '{"app_name":"neopbx","version":"%s","package_name":"neopbx"}\n' "$version" >"$json"
+fi
