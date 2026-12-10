@@ -131,6 +131,20 @@ func (v *voiceServer) kickBotCode(guild string, code websocket.StatusCode) {
 	}
 }
 
+// stallBot leaves the bot's next heartbeat unanswered and cuts its
+// socket without a close frame.
+func (v *voiceServer) stallBot(guild string) {
+	c := v.call(guild)
+	if c == nil {
+		return
+	}
+	if b := c.bot(); b != nil {
+		b.mu.Lock()
+		b.stalled = true
+		b.mu.Unlock()
+	}
+}
+
 // botLeft runs when the bot asked the gateway to leave.
 func (v *voiceServer) botLeft(guild string) {
 	c := v.call(guild)
@@ -177,6 +191,8 @@ type botConn struct {
 	frames int
 	// speaking is the bot's last speaking state.
 	speaking int
+	// stalled: the next heartbeat gets no answer and the socket is cut.
+	stalled bool
 }
 
 func (b *botConn) sendJSON(op int, d any) {
@@ -396,6 +412,15 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 				T int64 `json:"t"`
 			}
 			_ = json.Unmarshal(p.D, &hb)
+			b.mu.Lock()
+			stalled := b.stalled
+			b.stalled = false
+			b.mu.Unlock()
+			if stalled {
+				// The next read fails and ends this connection.
+				ws.CloseNow()
+				continue
+			}
 			b.sendJSON(6, map[string]any{"t": hb.T})
 		case 5:
 			var s struct {
@@ -428,6 +453,7 @@ func (v *voiceServer) serveWS(w http.ResponseWriter, r *http.Request) {
 			old.ws = ws
 			old.mu.Unlock()
 			b = old
+			v.f.voiceResumes.Add(1)
 			b.sendJSON(9, nil)
 		case 23:
 			var t struct {

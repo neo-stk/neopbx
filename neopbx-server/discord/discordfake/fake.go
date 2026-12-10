@@ -80,6 +80,8 @@ type Fake struct {
 	identifies atomic.Int64
 	resumes    atomic.Int64
 	joins      atomic.Int64
+	// voiceResumes counts the resumes on the voice gateways.
+	voiceResumes atomic.Int64
 	// nickHold, when set, holds the bot's requests to clear its nickname.
 	nickHold chan struct{}
 	nickHeld int
@@ -438,6 +440,18 @@ func (f *Fake) DropGateway() {
 		g.ws.CloseNow()
 	}
 }
+
+// StallVoice makes the voice server of the bot's call hang: the bot's next
+// heartbeat gets no answer and its socket is cut without a close frame.
+// The session stays, so the bot can resume it.
+func (f *Fake) StallVoice(guild string) {
+	for _, v := range f.voices {
+		v.stallBot(guild)
+	}
+}
+
+// VoiceResumes counts the resumes on the voice gateways.
+func (f *Fake) VoiceResumes() int64 { return f.voiceResumes.Load() }
 
 // KickBot disconnects the bot from its voice channel, as a moderator
 // would.

@@ -207,6 +207,9 @@ func (v *voiceConn) handshake(ctx context.Context, resume bool) error {
 				HeartbeatInterval float64 `json:"heartbeat_interval"`
 			}
 			_ = json.Unmarshal(d, &h)
+			// A beat the last socket never acknowledged says nothing
+			// about this one.
+			v.ackWait.Store(false)
 			go v.heartbeat(ws, time.Duration(h.HeartbeatInterval*float64(time.Millisecond)))
 			if resume {
 				err = v.writeJSON(dctx, vopResume, map[string]any{"server_id": v.p.GuildID, "session_id": v.p.SessionID, "token": v.p.Token, "seq_ack": v.seqAck.Load()})
