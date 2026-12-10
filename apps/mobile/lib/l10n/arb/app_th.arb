@@ -485,6 +485,7 @@
   "desktopTrayRinging": "มีสายเรียกเข้า",
   "desktopTraySettings": "การตั้งค่า…",
   "desktopTrayShow": "แสดง NeoPBX",
+  "desktopUpdateInstall": "ติดตั้งเวอร์ชัน {version}",
   "dialCallAgain": "โทรหา {name} อีกครั้ง, {number}",
   "dialCallTarget": "โทรหา {name}",
   "dialErase": "ลบอักขระสุดท้าย",

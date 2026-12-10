@@ -6147,7 +6147,8 @@
       "strip_open": "Abrir",
       "strip_search": "Nome ou número",
       "tray_call": "Ligar para {name}",
-      "tray_call_from": "Ligar a partir de {system}"
+      "tray_call_from": "Ligar a partir de {system}",
+      "update_install": "Instalar a versão {version}"
     },
     "dial": {
       "call_again": "Ligar de novo a {name}, {number}",

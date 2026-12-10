@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Er komt een gesprek binnen",
   "desktopTraySettings": "Instellingen…",
   "desktopTrayShow": "NeoPBX tonen",
+  "desktopUpdateInstall": "Versie {version} installeren",
   "dialCallAgain": "{name} opnieuw bellen, {number}",
   "dialCallTarget": "{name} bellen",
   "dialErase": "Laatste teken wissen",

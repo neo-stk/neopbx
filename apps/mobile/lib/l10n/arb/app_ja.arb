@@ -485,6 +485,7 @@
   "desktopTrayRinging": "着信中です",
   "desktopTraySettings": "設定…",
   "desktopTrayShow": "NeoPBX を表示",
+  "desktopUpdateInstall": "バージョン {version} をインストール",
   "dialCallAgain": "{name} に再発信、{number}",
   "dialCallTarget": "{name} に発信",
   "dialErase": "最後の文字を削除",

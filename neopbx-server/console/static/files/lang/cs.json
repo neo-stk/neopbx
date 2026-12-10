@@ -6147,7 +6147,8 @@
       "strip_open": "Otevřít",
       "strip_search": "Jméno nebo číslo",
       "tray_call": "Volat {name}",
-      "tray_call_from": "Volat přes {system}"
+      "tray_call_from": "Volat přes {system}",
+      "update_install": "Nainstalovat verzi {version}"
     },
     "dial": {
       "call_again": "Znovu zavolat {name}, {number}",

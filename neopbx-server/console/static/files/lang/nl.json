@@ -6147,7 +6147,8 @@
       "strip_open": "Openen",
       "strip_search": "Naam of nummer",
       "tray_call": "{name} bellen",
-      "tray_call_from": "Bellen via {system}"
+      "tray_call_from": "Bellen via {system}",
+      "update_install": "Versie {version} installeren"
     },
     "dial": {
       "call_again": "{name} opnieuw bellen, {number}",

@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Está a tocar uma chamada",
   "desktopTraySettings": "Definições…",
   "desktopTrayShow": "Mostrar o NeoPBX",
+  "desktopUpdateInstall": "Instalar a versão {version}",
   "dialCallAgain": "Ligar de novo a {name}, {number}",
   "dialCallTarget": "Ligar a {name}",
   "dialErase": "Apagar o último carácter",

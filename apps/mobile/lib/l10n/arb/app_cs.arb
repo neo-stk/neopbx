@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Zvoní hovor",
   "desktopTraySettings": "Nastavení…",
   "desktopTrayShow": "Zobrazit NeoPBX",
+  "desktopUpdateInstall": "Nainstalovat verzi {version}",
   "dialCallAgain": "Znovu zavolat {name}, {number}",
   "dialCallTarget": "Zavolat {name}",
   "dialErase": "Smazat poslední znak",

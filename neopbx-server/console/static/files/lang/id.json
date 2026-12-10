@@ -6147,7 +6147,8 @@
       "strip_open": "Buka",
       "strip_search": "Nama atau nomor",
       "tray_call": "Telepon {name}",
-      "tray_call_from": "Telepon dari {system}"
+      "tray_call_from": "Telepon dari {system}",
+      "update_install": "Pasang versi {version}"
     },
     "dial": {
       "call_again": "Panggil {name} lagi, {number}",

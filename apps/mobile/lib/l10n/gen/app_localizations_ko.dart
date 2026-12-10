@@ -1623,6 +1623,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX 보기';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return '버전 $version 설치';
+  }
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name에게 다시 전화, $number';
   }

@@ -6147,7 +6147,8 @@
       "strip_open": "開く",
       "strip_search": "名前または番号",
       "tray_call": "{name} に発信",
-      "tray_call_from": "{system} から発信"
+      "tray_call_from": "{system} から発信",
+      "update_install": "バージョン {version} をインストール"
     },
     "dial": {
       "call_again": "{name} に再発信、{number}",

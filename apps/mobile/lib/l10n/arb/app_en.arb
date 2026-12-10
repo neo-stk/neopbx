@@ -2380,6 +2380,15 @@
   "@desktopTrayShow": {
     "description": "Product key desktop.tray_show"
   },
+  "desktopUpdateInstall": "Install version {version}",
+  "@desktopUpdateInstall": {
+    "description": "Product key mobile.desktop.update_install",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
   "dialCallAgain": "Call {name} again, {number}",
   "@dialCallAgain": {
     "description": "Product key mobile.dial.call_again",

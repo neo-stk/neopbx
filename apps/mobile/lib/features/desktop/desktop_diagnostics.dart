@@ -9,6 +9,7 @@ import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'system_do_not_disturb.dart';
 import 'tray/tray_providers.dart';
+import 'updates/update_providers.dart';
 
 /// A computer saves the diagnostics where the person says, in the system's
 /// save dialog. A closed dialog saves nothing and is no error: the answer
@@ -26,6 +27,15 @@ class DesktopDiagnosticsExporter implements DiagnosticsExporter {
     await File(path).writeAsString(content);
     return path;
   }
+}
+
+String _updates(Ref ref) {
+  final updater = ref.read(updaterProvider);
+  if (updater == null) return 'Updates: off (not installed from a package)';
+  final s = ref.read(updatesProvider);
+  return 'Updates: kind=${updater.kind}, version=${updater.current}, '
+      'ready=${s.ready?.update.version ?? 'none'}, problem=${s.problem?.name ?? 'none'}, '
+      'checked=${s.checkedAt?.toUtc().toIso8601String() ?? 'not yet'}';
 }
 
 /// What a computer adds to the diagnostics: how the window sits, the tray,
@@ -54,6 +64,7 @@ final desktopDiagnosticsProvider = Provider<Future<List<String>> Function()>((re
           'problems=${policy.problems.length}',
       for (final p in policy.problems) 'Policy file problem: $p',
       'System do not disturb: $dnd',
+      _updates(ref),
     ];
   };
 });

@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Puhelu soi",
   "desktopTraySettings": "Asetukset…",
   "desktopTrayShow": "Näytä NeoPBX",
+  "desktopUpdateInstall": "Asenna versio {version}",
   "dialCallAgain": "Soita uudelleen: {name}, {number}",
   "dialCallTarget": "Soita: {name}",
   "dialErase": "Poista viimeinen merkki",

@@ -6147,7 +6147,8 @@
       "strip_open": "Avaa",
       "strip_search": "Nimi tai numero",
       "tray_call": "Soita: {name}",
-      "tray_call_from": "Soita järjestelmästä {system}"
+      "tray_call_from": "Soita järjestelmästä {system}",
+      "update_install": "Asenna versio {version}"
     },
     "dial": {
       "call_again": "Soita uudelleen: {name}, {number}",

@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Bir arama çalıyor",
   "desktopTraySettings": "Ayarlar…",
   "desktopTrayShow": "NeoPBX'i göster",
+  "desktopUpdateInstall": "{version} sürümünü yükle",
   "dialCallAgain": "{name} yeniden ara, {number}",
   "dialCallTarget": "{name} ara",
   "dialErase": "Son karakteri sil",

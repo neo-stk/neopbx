@@ -6147,7 +6147,8 @@
       "strip_open": "Otwórz",
       "strip_search": "Nazwa lub numer",
       "tray_call": "Zadzwoń: {name}",
-      "tray_call_from": "Dzwoń z {system}"
+      "tray_call_from": "Dzwoń z {system}",
+      "update_install": "Zainstaluj wersję {version}"
     },
     "dial": {
       "call_again": "Zadzwoń ponownie do {name}, {number}",

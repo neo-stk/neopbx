@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Una chiamata sta squillando",
   "desktopTraySettings": "Impostazioni…",
   "desktopTrayShow": "Mostra NeoPBX",
+  "desktopUpdateInstall": "Installa la versione {version}",
   "dialCallAgain": "Richiama {name}, {number}",
   "dialCallTarget": "Chiama {name}",
   "dialErase": "Cancella l’ultimo carattere",

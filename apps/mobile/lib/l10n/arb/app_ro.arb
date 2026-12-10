@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Sună un apel",
   "desktopTraySettings": "Setări…",
   "desktopTrayShow": "Arată NeoPBX",
+  "desktopUpdateInstall": "Instalează versiunea {version}",
   "dialCallAgain": "Sună din nou pe {name}, {number}",
   "dialCallTarget": "Sună pe {name}",
   "dialErase": "Șterge ultimul caracter",

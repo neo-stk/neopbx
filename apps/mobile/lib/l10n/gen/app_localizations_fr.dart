@@ -1642,6 +1642,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopTrayShow => 'Afficher NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Installer la version $version';
+  }
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Rappeler $name, $number';
   }

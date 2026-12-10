@@ -6147,7 +6147,8 @@
       "strip_open": "Åpne",
       "strip_search": "Navn eller nummer",
       "tray_call": "Ring {name}",
-      "tray_call_from": "Ring fra {system}"
+      "tray_call_from": "Ring fra {system}",
+      "update_install": "Installer versjon {version}"
     },
     "dial": {
       "call_again": "Ring {name} igjen, {number}",

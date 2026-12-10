@@ -485,6 +485,7 @@
   "desktopTrayRinging": "전화가 울리고 있습니다",
   "desktopTraySettings": "설정…",
   "desktopTrayShow": "NeoPBX 보기",
+  "desktopUpdateInstall": "버전 {version} 설치",
   "dialCallAgain": "{name}에게 다시 전화, {number}",
   "dialCallTarget": "{name}에게 전화",
   "dialErase": "마지막 글자 지우기",

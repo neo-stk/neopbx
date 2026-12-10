@@ -1632,6 +1632,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopTrayShow => 'Zobrazit NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Nainstalovat verzi $version';
+  }
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Znovu zavolat $name, $number';
   }

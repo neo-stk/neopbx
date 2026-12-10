@@ -6147,7 +6147,8 @@
       "strip_open": "Відкрити",
       "strip_search": "Ім’я або номер",
       "tray_call": "Подзвонити: {name}",
-      "tray_call_from": "Дзвонити з {system}"
+      "tray_call_from": "Дзвонити з {system}",
+      "update_install": "Установити версію {version}"
     },
     "dial": {
       "call_again": "Подзвонити {name} ще раз, {number}",

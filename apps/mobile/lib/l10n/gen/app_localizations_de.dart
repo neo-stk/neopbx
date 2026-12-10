@@ -1643,6 +1643,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX zeigen';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Version $version installieren';
+  }
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name noch einmal anrufen, $number';
   }

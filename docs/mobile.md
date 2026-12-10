@@ -946,6 +946,15 @@ Who else can use the install key and the session on the same computer:
   a Desktop part: how the window sits, whether the tray took its icon, the shortcuts (set, held by
   another program, or not offered by the desktop), what the policy file sets and what in it the app
   did not understand, and whether the system's do not disturb is on.
+- **Updates** (`DesktopUpdater`, `updatesProvider`, `lib/features/desktop/updates/`): a minute
+  after the start and every six hours the app looks for the newest `desktop-vX.Y.Z` release on
+  GitHub newer than itself, checks its `manifest.json` against the ed25519 release key (the
+  server's, copied into `release_key.dart`), downloads the package for its system and kind and
+  checks its size and SHA-256. The update installs when the person quits from the tray or presses
+  "Install version …" in Settings, and never while a call runs. The kind is the installer's
+  (`package-kind` next to the program: exe, msi, dmg, deb, rpm) or an AppImage's; a build from
+  source is not updated. Every check fails closed, and there is no release key yet (P60, #605), so
+  today the app finds releases and installs none. The diagnostics say why.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

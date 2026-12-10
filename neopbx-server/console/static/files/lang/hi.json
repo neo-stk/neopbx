@@ -6147,7 +6147,8 @@
       "strip_open": "खोलें",
       "strip_search": "नाम या नंबर",
       "tray_call": "{name} को कॉल करें",
-      "tray_call_from": "{system} से कॉल करें"
+      "tray_call_from": "{system} से कॉल करें",
+      "update_install": "संस्करण {version} इंस्टॉल करें"
     },
     "dial": {
       "call_again": "{name} को फिर कॉल करें, {number}",

@@ -6147,7 +6147,8 @@
       "strip_open": "열기",
       "strip_search": "이름 또는 번호",
       "tray_call": "{name}에게 전화",
-      "tray_call_from": "{system}에서 전화 걸기"
+      "tray_call_from": "{system}에서 전화 걸기",
+      "update_install": "버전 {version} 설치"
     },
     "dial": {
       "call_again": "{name}에게 다시 전화, {number}",

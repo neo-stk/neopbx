@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Có cuộc gọi đang đổ chuông",
   "desktopTraySettings": "Cài đặt…",
   "desktopTrayShow": "Hiện NeoPBX",
+  "desktopUpdateInstall": "Cài đặt phiên bản {version}",
   "dialCallAgain": "Gọi lại {name}, {number}",
   "dialCallTarget": "Gọi {name}",
   "dialErase": "Xóa ký tự cuối",

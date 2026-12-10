@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Ada panggilan berdering",
   "desktopTraySettings": "Pengaturan…",
   "desktopTrayShow": "Tampilkan NeoPBX",
+  "desktopUpdateInstall": "Pasang versi {version}",
   "dialCallAgain": "Panggil {name} lagi, {number}",
   "dialCallTarget": "Panggil {name}",
   "dialErase": "Hapus karakter terakhir",

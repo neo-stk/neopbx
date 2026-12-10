@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Ett samtal ringer",
   "desktopTraySettings": "Inställningar…",
   "desktopTrayShow": "Visa NeoPBX",
+  "desktopUpdateInstall": "Installera version {version}",
   "dialCallAgain": "Ring {name} igen, {number}",
   "dialCallTarget": "Ring {name}",
   "dialErase": "Radera sista tecknet",

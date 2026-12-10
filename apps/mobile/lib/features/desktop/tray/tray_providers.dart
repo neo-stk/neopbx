@@ -18,6 +18,7 @@ import '../desktop_providers.dart';
 import '../shortcuts/global_shortcuts.dart';
 import '../strip/strip_state.dart';
 import '../system_do_not_disturb.dart';
+import '../updates/update_providers.dart';
 import 'system_tray.dart';
 import 'tray_icon.dart';
 import 'tray_model.dart';
@@ -176,7 +177,8 @@ final trayProvider = Provider<void>((ref) {
       unawaited(window.show());
       strip.show(StripSection.settings);
     } else if (id == TrayAction.quit) {
-      unawaited(window.quit());
+      // A waiting update installs as the app quits (never during a call).
+      unawaited(ref.read(updatesProvider.notifier).installNow().whenComplete(window.quit));
     } else if (id.startsWith(TrayAction.systemPrefix)) {
       unawaited(ref.read(phoneSystemsProvider.notifier).setActive(id.substring(TrayAction.systemPrefix.length)));
     } else if (id.startsWith(TrayAction.statusPrefix)) {

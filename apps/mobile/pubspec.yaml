@@ -19,6 +19,7 @@ dependencies:
     path: packages/call_engine
   crypto: 3.0.8
   dbus: 0.8.1
+  ed25519_edwards: 0.3.2
   file_selector: 1.1.0
   flutter:
     sdk: flutter

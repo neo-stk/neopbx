@@ -6147,7 +6147,8 @@
       "strip_open": "เปิด",
       "strip_search": "ชื่อหรือหมายเลข",
       "tray_call": "โทรหา {name}",
-      "tray_call_from": "โทรจาก {system}"
+      "tray_call_from": "โทรจาก {system}",
+      "update_install": "ติดตั้งเวอร์ชัน {version}"
     },
     "dial": {
       "call_again": "โทรหา {name} อีกครั้ง, {number}",

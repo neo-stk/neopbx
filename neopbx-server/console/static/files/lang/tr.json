@@ -6147,7 +6147,8 @@
       "strip_open": "Aç",
       "strip_search": "Ad veya numara",
       "tray_call": "{name} ara",
-      "tray_call_from": "{system} üzerinden ara"
+      "tray_call_from": "{system} üzerinden ara",
+      "update_install": "{version} sürümünü yükle"
     },
     "dial": {
       "call_again": "{name} yeniden ara, {number}",

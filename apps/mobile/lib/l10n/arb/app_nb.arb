@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Et anrop ringer",
   "desktopTraySettings": "Innstillinger…",
   "desktopTrayShow": "Vis NeoPBX",
+  "desktopUpdateInstall": "Installer versjon {version}",
   "dialCallAgain": "Ring {name} igjen, {number}",
   "dialCallTarget": "Ring {name}",
   "dialErase": "Slett siste tegn",

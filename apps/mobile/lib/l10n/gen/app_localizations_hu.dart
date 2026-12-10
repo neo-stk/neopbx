@@ -1639,6 +1639,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopTrayShow => 'A NeoPBX megjelenítése';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'A(z) $version verzió telepítése';
+  }
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name újrahívása, $number';
   }

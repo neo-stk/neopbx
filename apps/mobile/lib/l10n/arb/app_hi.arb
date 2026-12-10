@@ -485,6 +485,7 @@
   "desktopTrayRinging": "एक कॉल बज रही है",
   "desktopTraySettings": "सेटिंग्स…",
   "desktopTrayShow": "NeoPBX दिखाएँ",
+  "desktopUpdateInstall": "संस्करण {version} इंस्टॉल करें",
   "dialCallAgain": "{name} को फिर कॉल करें, {number}",
   "dialCallTarget": "{name} को कॉल करें",
   "dialErase": "आख़िरी अक्षर मिटाएँ",

@@ -138,3 +138,14 @@ the installer do.
   Docker command, a refused signature, the permissions.
 - `install/test/release.sh`: the installer's signature and checksum checks, and that it carries
   the server's key.
+
+## The desktop app
+
+The desktop app (`apps/mobile` on Windows, macOS and Linux) checks its own releases the same way:
+a GitHub release tagged `desktop-vX.Y.Z` with `manifest.json` (product `neopbx-desktop`, one
+file per package with `os`, `arch`, `size_bytes` and `sha256`) and `manifest.json.sig`, signed
+with the same release key. The app carries a copy of `neopbx-server/updater/release-key.pub` in
+`apps/mobile/lib/features/desktop/updates/release_key.dart`; a test keeps the two equal. Without
+a key, a signature that does not check, a manifest for another version or a download that does
+not match, it installs nothing. It installs only when no call runs (docs/mobile.md).
+

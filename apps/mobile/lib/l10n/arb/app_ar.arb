@@ -485,6 +485,7 @@
   "desktopTrayRinging": "هناك مكالمة ترن",
   "desktopTraySettings": "الإعدادات…",
   "desktopTrayShow": "إظهار NeoPBX",
+  "desktopUpdateInstall": "تثبيت الإصدار {version}",
   "dialCallAgain": "الاتصال بـ {name} مرة أخرى، {number}",
   "dialCallTarget": "اتصال بـ {name}",
   "dialErase": "حذف آخر حرف",

@@ -6147,7 +6147,8 @@
       "strip_open": "打开",
       "strip_search": "姓名或号码",
       "tray_call": "拨打 {name}",
-      "tray_call_from": "通过 {system} 拨打"
+      "tray_call_from": "通过 {system} 拨打",
+      "update_install": "安装版本 {version}"
     },
     "dial": {
       "call_again": "再次呼叫 {name}，{number}",

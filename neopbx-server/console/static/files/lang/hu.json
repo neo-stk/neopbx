@@ -6147,7 +6147,8 @@
       "strip_open": "Megnyitás",
       "strip_search": "Név vagy szám",
       "tray_call": "{name} hívása",
-      "tray_call_from": "Hívás innen: {system}"
+      "tray_call_from": "Hívás innen: {system}",
+      "update_install": "A(z) {version} verzió telepítése"
     },
     "dial": {
       "call_again": "{name} újrahívása, {number}",

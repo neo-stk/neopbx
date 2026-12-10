@@ -485,6 +485,7 @@
   "desktopTrayRinging": "Hívás csörög",
   "desktopTraySettings": "Beállítások…",
   "desktopTrayShow": "A NeoPBX megjelenítése",
+  "desktopUpdateInstall": "A(z) {version} verzió telepítése",
   "dialCallAgain": "{name} újrahívása, {number}",
   "dialCallTarget": "{name} hívása",
   "dialErase": "Utolsó karakter törlése",

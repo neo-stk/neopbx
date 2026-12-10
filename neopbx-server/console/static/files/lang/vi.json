@@ -6147,7 +6147,8 @@
       "strip_open": "Mở",
       "strip_search": "Tên hoặc số",
       "tray_call": "Gọi {name}",
-      "tray_call_from": "Gọi từ {system}"
+      "tray_call_from": "Gọi từ {system}",
+      "update_install": "Cài đặt phiên bản {version}"
     },
     "dial": {
       "call_again": "Gọi lại {name}, {number}",

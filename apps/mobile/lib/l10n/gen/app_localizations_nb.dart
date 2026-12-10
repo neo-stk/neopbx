@@ -1631,6 +1631,11 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopTrayShow => 'Vis NeoPBX';
 
   @override
+  String desktopUpdateInstall(String version) {
+    return 'Installer versjon $version';
+  }
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Ring $name igjen, $number';
   }

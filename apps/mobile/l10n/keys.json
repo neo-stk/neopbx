@@ -484,6 +484,7 @@
   "desktopTrayRinging": "desktop.tray_ringing",
   "desktopTraySettings": "desktop.tray_settings",
   "desktopTrayShow": "desktop.tray_show",
+  "desktopUpdateInstall": "mobile.desktop.update_install",
   "dialCallAgain": "mobile.dial.call_again",
   "dialCallTarget": "mobile.dial.call_target",
   "dialErase": "mobile.dial.erase",

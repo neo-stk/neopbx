@@ -6147,7 +6147,8 @@
       "strip_open": "Apri",
       "strip_search": "Nome o numero",
       "tray_call": "Chiama {name}",
-      "tray_call_from": "Chiama da {system}"
+      "tray_call_from": "Chiama da {system}",
+      "update_install": "Installa la versione {version}"
     },
     "dial": {
       "call_again": "Richiama {name}, {number}",

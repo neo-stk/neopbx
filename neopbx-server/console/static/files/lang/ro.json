@@ -6147,7 +6147,8 @@
       "strip_open": "Deschide",
       "strip_search": "Nume sau număr",
       "tray_call": "Apelează {name}",
-      "tray_call_from": "Apelează din {system}"
+      "tray_call_from": "Apelează din {system}",
+      "update_install": "Instalează versiunea {version}"
     },
     "dial": {
       "call_again": "Sună din nou pe {name}, {number}",

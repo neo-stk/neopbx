@@ -15,6 +15,7 @@ import 'policy.dart';
 import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
+import 'updates/update_providers.dart';
 
 /// Starting with the computer and taking links, per system.
 final desktopIntegrationProvider = Provider<DesktopIntegration>((ref) => DesktopIntegration());
@@ -181,6 +182,7 @@ void startDesktopIntegration(ProviderContainer container) {
   container.listen(shortcutsProvider, (_, _) {});
   container.listen(badgeProvider, (_, _) {});
   container.listen(incomingPopupProvider, (_, _) {});
+  container.listen(updatesProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

@@ -485,6 +485,7 @@
   "desktopTrayRinging": "有來電正在響鈴",
   "desktopTraySettings": "設定…",
   "desktopTrayShow": "顯示 NeoPBX",
+  "desktopUpdateInstall": "安裝版本 {version}",
   "dialCallAgain": "再次撥打給 {name}，{number}",
   "dialCallTarget": "撥打給 {name}",
   "dialErase": "刪除最後一個字元",
