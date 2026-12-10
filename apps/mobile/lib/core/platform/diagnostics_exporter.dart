@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/desktop/desktop_diagnostics.dart';
+import 'desktop_platform.dart';
+
 /// Writes a redacted diagnostics file and hands it to the phone's share sheet.
 abstract interface class DiagnosticsExporter {
   /// Returns the saved file name or path when writing succeeded.
@@ -36,4 +39,6 @@ class FakeDiagnosticsExporter implements DiagnosticsExporter {
   }
 }
 
-final diagnosticsExporterProvider = Provider<DiagnosticsExporter>((ref) => const PlatformDiagnosticsExporter());
+final diagnosticsExporterProvider = Provider<DiagnosticsExporter>(
+  (ref) => isDesktopPlatform ? DesktopDiagnosticsExporter() : const PlatformDiagnosticsExporter(),
+);

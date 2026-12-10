@@ -281,10 +281,24 @@ void main() {
     // other programs, 360 by 104, and is answered there.
     container.listen(incomingPopupProvider, (_, _) {});
     final window = container.read(desktopWindowProvider);
-    await pumpWhileWaiting(tester, window.hide());
-    await tester.pump(const Duration(milliseconds: 500));
-    await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
-    await waitUntil(tester, () => callService.current?.phase == CallPhase.incoming, label: 'ringing in the tray');
+    // A hidden window gets no frames: wait in real time, without pumping,
+    // until the incoming-call window is up.
+    Future<void> realWait(bool Function() done, String label) async {
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (!done()) {
+        if (DateTime.now().isAfter(end)) fail('timed out: $label');
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      }
+    }
+
+    await tester.runAsync(() async {
+      await window.hide();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+    });
+    await realWait(() => callService.current?.phase == CallPhase.incoming, 'ringing in the tray');
+    await realWait(() => container.read(stripProvider).popup, 'the incoming-call window');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
     await waitForFinder(tester, find.byKey(const ValueKey('incoming-popup')), timeout: const Duration(seconds: 10));
     if (defaultTargetPlatform == TargetPlatform.linux) {
       String geometry = '';

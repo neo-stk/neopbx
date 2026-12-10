@@ -142,8 +142,7 @@ class PlatformDesktopWindow implements DesktopWindow {
   Future<void> quit() => _call('quit');
 
   @override
-  Future<void> popup({required int width, required int height}) =>
-      _call('popup', {'width': width, 'height': height});
+  Future<void> popup({required int width, required int height}) => _call('popup', {'width': width, 'height': height});
 
   @override
   Future<bool> visible() async {
