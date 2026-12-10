@@ -29,6 +29,7 @@ class DesktopIntegration {
     Map<String, String>? environment,
     String? executable,
     MethodChannel? macChannel,
+    this.systemApplications = const ['/usr/share/applications', '/usr/local/share/applications'],
   }) : _platform = platform ?? defaultTargetPlatform,
        _run = run ?? runProgram,
        _env = environment ?? Platform.environment,
@@ -37,6 +38,9 @@ class DesktopIntegration {
 
   final TargetPlatform _platform;
   final ProgramRunner _run;
+
+  /// Where a deb or rpm puts the menu entry on Linux.
+  final List<String> systemApplications;
   final Map<String, String> _env;
   final String _exe;
   final MethodChannel _mac;
@@ -72,6 +76,19 @@ class DesktopIntegration {
 
   /// The desktop entry that takes the links on Linux.
   String? get linuxDesktopFile => _dataHome == null ? null : '$_dataHome/applications/$desktopId.desktop';
+
+  /// The menu entry a deb or rpm installed for this program, if any.
+  String? get _packagedEntry {
+    for (final dir in systemApplications) {
+      final f = File('$dir/$desktopId.desktop');
+      try {
+        if (f.existsSync() && f.readAsStringSync().contains('Exec=${quoteExec(_program)}')) return f.path;
+      } on FileSystemException {
+        // Unreadable: not ours.
+      }
+    }
+    return null;
+  }
 
   /// The launch agent on macOS.
   String? get macLaunchAgent => _home == null ? null : '$_home/Library/LaunchAgents/$desktopId.plist';
@@ -159,7 +176,13 @@ class DesktopIntegration {
       case TargetPlatform.linux:
         final f = linuxDesktopFile;
         if (f == null) return;
-        await _write(f, desktopEntry(_program, args: '%u', schemes: schemes));
+        if (_packagedEntry != null) {
+          // A deb or rpm brought the menu entry with the schemes. One of the
+          // person's own with the same name would hide it from the menu.
+          await _delete(f);
+        } else {
+          await _write(f, desktopEntry(_program, args: '%u', schemes: schemes));
+        }
         for (final s in schemes) {
           await _run('xdg-mime', ['default', '$desktopId.desktop', 'x-scheme-handler/$s']);
         }

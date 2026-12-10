@@ -169,6 +169,18 @@ JOBS = {
     # on Linux go through the server's calling stack like the emulator's.
     "desktop-app": [APP, "@calls"],
     "desktop-app-macos": ["!", "@macos", OWN_CI],
+    # Its packages: when the packaging, a runner or the dependencies change;
+    # every night with the rest.
+    "desktop-packages": [
+        "!",
+        "apps/mobile/packaging/**",
+        "apps/mobile/linux/**",
+        "apps/mobile/windows/**",
+        "apps/mobile/macos/**",
+        "apps/mobile/pubspec.yaml",
+        "apps/mobile/pubspec.lock",
+        OWN_CI,
+    ],
     "mobile-car-e2e-android": [APP, "@calls"],
     "mobile-push-android": [
         APP,

@@ -994,6 +994,26 @@ Who else can use the install key and the session on the same computer:
 - macOS runs without the App Sandbox and with the microphone entitlement, as the Electron app;
   the builds are unsigned (decision P60).
 
+**Packages** (`apps/mobile/packaging/`), unsigned until the owner's keys exist (P60):
+
+| System | Package | Installs |
+|---|---|---|
+| Windows | `neopbx-desktop-X.Y.Z-windows-x64-setup.exe` (NSIS) | For the person who runs it, without an administrator, into `%LOCALAPPDATA%\Programs\NeoPBX`; `/S` installs without asking |
+| Windows | `neopbx-desktop-X.Y.Z-windows-x64.msi` (WiX 5) | For everyone, into Program Files: `msiexec /i … /qn SERVER=https://pbx.example.com` sets up that phone system (the machine policy `HKLM\SOFTWARE\Policies\NeoPBX\Server`, which Intune or a group policy can set too) |
+| macOS | `neopbx-desktop-X.Y.Z-macos-universal.dmg` | Drag NeoPBX to Applications |
+| Linux | `neopbx-desktop-X.Y.Z-linux-x64.deb`, `.rpm` | Into `/opt/neopbx` with the menu entry and the icon; needs glibc 2.35 or newer |
+| Linux | `neopbx-desktop-X.Y.Z-linux-x64.AppImage` | Runs where it is; needs GTK 3 and libsecret, which desktops have |
+
+Each package writes `package-kind` next to the program (in the app's resources on macOS), and an
+update comes as the same kind. Build a release with `--dart-define=NEOPBX_APP_VERSION=X.Y.Z` and the
+same `--build-name`, then `packaging/<system>/package.sh BUILD X.Y.Z OUT`. The CI job `desktop
+packages` builds them on each system and tests them as a person uses them
+(`packaging/<system>/test.sh`): install, start (the window comes up, a second start hands its
+`tel:` link over and ends), install the next version over it, start, remove, and nothing is left.
+Linux tests the deb on Ubuntu 22.04, the rpm on Fedora 41 and the AppImage; Windows the installer
+and the MSI with `SERVER=`; macOS the disk image. A call is not part of it: the calls are the
+`desktop app` job's, with the same code in a test build.
+
 Building needs the system's Flutter desktop tools (Visual Studio with C++ on Windows, Xcode on
 macOS; on Linux `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libpulse-dev`),
 and a JDK for the `jni` package that comes with `path_provider`:

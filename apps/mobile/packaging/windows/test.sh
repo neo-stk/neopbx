@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Installs, starts, updates and removes the Windows packages of the desktop
+# app as a person and an administrator do (CI: desktop packages (windows)):
+#
+#   packaging/windows/test.sh exe OLD.exe NEW.exe NEW_VERSION
+#   packaging/windows/test.sh msi OLD.msi NEW.msi NEW_VERSION
+#
+# Starting means: the window comes up, and a second start hands its tel:
+# link to the running app and ends. The MSI is installed with SERVER= and
+# the test checks the machine policy the app reads.
+set -euo pipefail
+
+kind=$1 old=$(cygpath -w "$(realpath "$2")") new=$(cygpath -w "$(realpath "$3")") want=$4
+say() { echo "package test ($kind): $*"; }
+fail() {
+  echo "package test ($kind): FAIL: $*" >&2
+  exit 1
+}
+ps() { powershell -NoProfile -NonInteractive -Command "$1"; }
+
+if [ "$kind" = exe ]; then
+  dir="$LOCALAPPDATA\\Programs\\NeoPBX"
+else
+  dir="$PROGRAMFILES\\NeoPBX"
+fi
+exe="$dir\\neopbx.exe"
+version_of() { sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$(cygpath -u "$dir")/data/flutter_assets/version.json"; }
+
+install() {
+  if [ "$kind" = exe ]; then
+    ps "Start-Process -Wait -FilePath '$1' -ArgumentList '/S'"
+  else
+    ps "\$p = Start-Process -Wait -PassThru msiexec -ArgumentList '/i','$1','/qn','SERVER=https://pbx.example.com','/l*v','$TEMP\\neopbx-msi.log'; exit \$p.ExitCode" ||
+      { tail -40 "$(cygpath -u "$TEMP")/neopbx-msi.log" >&2; fail "msiexec"; }
+  fi
+}
+
+# The window shows; a second start hands over its link and ends.
+start() {
+  ps "Start-Process -FilePath '$exe'"
+  for _ in $(seq 1 60); do
+    title=$(ps "(Get-Process neopbx -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'NeoPBX' | Measure-Object).Count")
+    [ "${title//[$'\r\n ']/}" = 1 ] && break
+    sleep 1
+  done
+  [ "${title//[$'\r\n ']/}" = 1 ] || fail "no window"
+  say "the window is up"
+  ps "\$p = Start-Process -Wait -PassThru -FilePath '$exe' -ArgumentList 'tel:+493023125417'; exit \$p.ExitCode" ||
+    fail "the second start did not hand over"
+  count=$(ps "(Get-Process neopbx -ErrorAction SilentlyContinue | Measure-Object).Count")
+  [ "${count//[$'\r\n ']/}" = 1 ] || fail "$count programs run, not one"
+  say "a second start handed its tel: link over and ended"
+  ps "Stop-Process -Name neopbx -Force"
+  sleep 2
+}
+
+install "$old"
+[ -f "$(cygpath -u "$exe")" ] || fail "no $exe"
+[ "$(cat "$(cygpath -u "$dir")/package-kind")" = "$kind" ] || fail "package-kind is not $kind"
+if [ "$kind" = exe ]; then
+  [ -f "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "no Start menu entry"
+  ps "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NeoPBX' | Out-Null" ||
+    fail "not in Installed apps"
+else
+  [ -f "$(cygpath -u "$PROGRAMDATA")/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "no Start menu entry"
+  server=$(ps "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\NeoPBX').Server")
+  [ "${server//[$'\r\n']/}" = https://pbx.example.com ] || fail "no server policy: $server"
+fi
+say "installed $(version_of)"
+start
+
+install "$new"
+[ "$(version_of)" = "$want" ] || fail "the update left $(version_of), not $want"
+say "updated to $want"
+start
+
+if [ "$kind" = exe ]; then
+  ps "Start-Process -Wait -FilePath '$dir\\Uninstall NeoPBX.exe' -ArgumentList '/S'"
+  # The uninstaller runs on from a copy of itself.
+  for _ in $(seq 1 30); do [ -e "$(cygpath -u "$dir")" ] || break; sleep 1; done
+  ps "if (Test-Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NeoPBX') { exit 1 }" ||
+    fail "still in Installed apps"
+  [ ! -e "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "the Start menu entry is left"
+else
+  ps "\$p = Start-Process -Wait -PassThru msiexec -ArgumentList '/x','$new','/qn'; exit \$p.ExitCode" || fail "msiexec /x"
+  ps "if (Test-Path 'HKLM:\\SOFTWARE\\Policies\\NeoPBX') { if ((Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\NeoPBX').Server) { exit 1 } }" ||
+    fail "the server policy is left"
+fi
+[ ! -e "$(cygpath -u "$dir")" ] || fail "$dir is left"
+say "removed, nothing left"
+say "passed"

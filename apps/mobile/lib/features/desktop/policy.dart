@@ -165,14 +165,47 @@ final policyReaderProvider = Provider<Future<String?> Function()>((ref) {
   };
 });
 
+/// Windows: the server of the machine policy `HKLM\SOFTWARE\Policies\NeoPBX`
+/// (`Server`), which the MSI's SERVER, Intune or a group policy writes.
+final policyRegistryServerProvider = Provider<Future<String?> Function()>((ref) {
+  return () async {
+    if (defaultTargetPlatform != TargetPlatform.windows) return null;
+    try {
+      final r = await runProgram('reg', ['query', r'HKLM\SOFTWARE\Policies\NeoPBX', '/v', 'Server']);
+      return r.exitCode == 0 ? registryString(r.stdout, 'Server') : null;
+    } on Object {
+      return null;
+    }
+  };
+});
+
+/// A REG_SZ of `reg query`'s answer, or null.
+String? registryString(String output, String name) {
+  final m = RegExp('^\\s*$name\\s+REG_SZ\\s+(.+?)\\s*\$', multiLine: true, caseSensitive: false).firstMatch(output);
+  return m?.group(1);
+}
+
 final desktopPolicyProvider = FutureProvider<DesktopPolicy>((ref) async {
   if (!isDesktopPlatform) return DesktopPolicy.none;
+  DesktopPolicy policy;
   try {
     final text = await ref.watch(policyReaderProvider)();
-    return text == null ? DesktopPolicy.none : DesktopPolicy.parse(text);
+    policy = text == null ? DesktopPolicy.none : DesktopPolicy.parse(text);
   } on FileSystemException catch (e) {
-    return DesktopPolicy(problems: ['cannot read the file: ${e.message}']);
+    policy = DesktopPolicy(problems: ['cannot read the file: ${e.message}']);
   }
+  if (policy.server != null) return policy;
+  final server = await ref.watch(policyRegistryServerProvider)();
+  if (server == null) return policy;
+  final checked = DesktopPolicy.parse(jsonEncode({'server': server}));
+  return DesktopPolicy(
+    server: checked.server,
+    startAtSignIn: policy.startAtSignIn,
+    openPhoneLinks: policy.openPhoneLinks,
+    shortcuts: policy.shortcuts,
+    callPage: policy.callPage,
+    problems: [...policy.problems, for (final p in checked.problems) 'registry $p'],
+  );
 });
 
 /// The phone system to set up on the first start: the policy's, else

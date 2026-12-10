@@ -62,6 +62,13 @@ class Rules(unittest.TestCase):
         )
         self.assertIn("mobile-call-engine", run("apps/mobile/packages/call_engine/lib/a.dart"))
 
+    def test_the_desktop_packages_run_for_the_packaging_runners_and_dependencies(self):
+        self.assertIn("desktop-packages", run("apps/mobile/packaging/linux/package.sh"))
+        self.assertIn("desktop-packages", run("apps/mobile/windows/runner/desktop_tray.cpp"))
+        self.assertIn("desktop-packages", run("apps/mobile/pubspec.lock"))
+        self.assertNotIn("desktop-packages", run("apps/mobile/lib/main.dart"))
+        self.assertNotIn("desktop-packages", run("neopbx-server/go.mod"))
+
     def test_the_desktop_app_runs_for_the_app_and_the_calling_stack(self):
         self.assertIn("desktop-app", run("apps/mobile/lib/main.dart"))
         self.assertIn("desktop-app", run("apps/mobile/windows/runner/install_key.cpp"))

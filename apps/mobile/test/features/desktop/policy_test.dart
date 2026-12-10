@@ -46,6 +46,12 @@ void main() {
       expect(DesktopPolicy.parse('{"server": "pbx.example.com"}').server, 'pbx.example.com');
     });
 
+    test('Windows: the machine policy\'s server, as reg answers it', () {
+      const out = '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\NeoPBX\r\n    Server    REG_SZ    https://pbx.example.com\r\n\r\n';
+      expect(registryString(out, 'Server'), 'https://pbx.example.com');
+      expect(registryString(out, 'Other'), isNull);
+    });
+
     test('the file is machine-wide', () {
       expect(policyFilePath(TargetPlatform.linux, const {}), '/etc/neopbx/policy.json');
       expect(

@@ -20,12 +20,18 @@ String? installKind({String? executable, Map<String, String>? environment}) {
   final env = environment ?? Platform.environment;
   if ((env['APPIMAGE'] ?? '').isNotEmpty) return 'appimage';
   final exe = File(executable ?? Platform.resolvedExecutable);
-  final marker = File('${exe.parent.path}${Platform.pathSeparator}package-kind');
-  try {
-    final kind = marker.readAsStringSync().trim();
-    if (const {'exe', 'msi', 'dmg', 'deb', 'rpm'}.contains(kind)) return kind;
-  } on FileSystemException {
-    // No marker: not installed from a package.
+  final sep = Platform.pathSeparator;
+  // Next to the program; on macOS in the app's resources.
+  for (final marker in [
+    File('${exe.parent.path}${sep}package-kind'),
+    File('${exe.parent.parent.path}${sep}Resources${sep}package-kind'),
+  ]) {
+    try {
+      final kind = marker.readAsStringSync().trim();
+      if (const {'exe', 'msi', 'dmg', 'deb', 'rpm'}.contains(kind)) return kind;
+    } on FileSystemException {
+      // Not here.
+    }
   }
   return null;
 }
@@ -41,7 +47,8 @@ Future<bool> installPackage(File package, String kind) async {
       await Process.start(package.path, const ['/S', '--updated'], mode: ProcessStartMode.detached);
       return true;
     case 'msi':
-      await Process.start('msiexec', ['/i', package.path, '/qb', 'AUTOSTART=1'], mode: ProcessStartMode.detached);
+      // Windows asks for an administrator: the MSI installs for everyone.
+      await Process.start('msiexec', ['/i', package.path, '/qb'], mode: ProcessStartMode.detached);
       return true;
     case 'appimage':
       // The new AppImage takes the old one's place; the next start runs it.
@@ -93,7 +100,10 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
       TargetPlatform.macOS => 'macos',
       _ => 'linux',
     },
-    arch: Platform.version.contains('arm64') ? 'arm64' : 'x64',
+    // macOS releases are universal (Apple silicon and Intel in one).
+    arch: defaultTargetPlatform == TargetPlatform.macOS
+        ? 'universal'
+        : (Platform.version.contains('arm64') ? 'arm64' : 'x64'),
     kind: kind,
     fetch: fetch,
     key: releaseKeyFrom(releaseKeyPem),

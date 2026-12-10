@@ -55,6 +55,11 @@
 #   mobile-calling-android  apps/mobile, @calls
 #   desktop-app             apps/mobile, @calls
 #   desktop-app-macos       @macos, @own-ci, (not for shared files)
+#   desktop-packages        apps/mobile/packaging, apps/mobile/linux,
+#                           apps/mobile/windows, apps/mobile/macos,
+#                           apps/mobile/pubspec.yaml,
+#                           apps/mobile/pubspec.lock, @own-ci,
+#                           (not for shared files)
 #   mobile-car-e2e-android  apps/mobile, @calls
 #   mobile-push-android     apps/mobile, relay, neopbx-server/mobilepush,
 #                           neopbx-server/notifications,
@@ -2859,6 +2864,138 @@ jobs:
   # The car (packages/car with the app): calls, an answered call, a conference
   # room and a voicemail, each from the car's screen on an emulator, against
   # the test stack and the phone farm (apps/mobile/integration_test/car_test.dart).
+  # The desktop app's packages, built as a release is and tested as a person
+  # uses them: install, start (the window, a second start handing over its
+  # tel: link), update to the next version, start, remove. Built on
+  # ubuntu-22.04 so the Linux packages run from glibc 2.35 on.
+  desktop-packages:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-packages')
+    name: desktop packages (${{ matrix.part }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: linux
+            os: ubuntu-22.04
+          - part: windows
+            os: windows-latest
+          - part: macos
+            os: macos-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: 0.1.0
+      NEXT: 0.1.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: ShellCheck the package scripts
+        if: matrix.part == 'linux'
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt/apps/mobile/packaging \
+            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            -x next-version.sh linux/package.sh linux/test.sh windows/package.sh windows/test.sh macos/package.sh macos/test.sh
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version-file: apps/mobile/pubspec.yaml
+          cache: true
+          pub-cache: true
+
+      - name: Packages
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Linux build tools and a desktop session
+        if: matrix.part == 'linux'
+        uses: ./.github/actions/apt
+        with:
+          packages: >-
+            clang cmake ninja-build pkg-config
+            libgtk-3-dev libsecret-1-dev libpulse-dev libblkid-dev liblzma-dev
+            rpm file xvfb dbus-x11 x11-utils
+
+      - name: appimagetool and its runtime (pinned)
+        if: matrix.part == 'linux'
+        run: |
+          t="$RUNNER_TEMP/appimage"
+          mkdir -p "$t"
+          curl -fsSL -o "$t/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSL -o "$t/runtime" https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum -c - <<SUMS
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $t/appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $t/runtime
+          SUMS
+          chmod 755 "$t/appimagetool"
+          echo "APPIMAGETOOL=$t/appimagetool" >> "$GITHUB_ENV"
+          echo "APPIMAGE_RUNTIME=$t/runtime" >> "$GITHUB_ENV"
+
+      - name: WiX 5 for the MSI
+        if: matrix.part == 'windows'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          echo "MAKENSIS=C:\\Program Files (x86)\\NSIS\\makensis.exe" >> "$GITHUB_ENV"
+
+      - name: Build the release app
+        working-directory: apps/mobile
+        run: |
+          flutter build "${{ matrix.part }}" --release --build-name="$VERSION" --dart-define=NEOPBX_APP_VERSION="$VERSION"
+          case "${{ matrix.part }}" in
+            linux) build=build/linux/x64/release/bundle ;;
+            windows) build=build/windows/x64/runner/Release ;;
+            macos) build=build/macos/Build/Products/Release/NeoPBX.app ;;
+          esac
+          next="$RUNNER_TEMP/next/$(basename "$build")"
+          mkdir -p "$RUNNER_TEMP/next"
+          bash packaging/next-version.sh "$build" "$next" "$NEXT"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+          echo "NEXT_BUILD=$next" >> "$GITHUB_ENV"
+
+      - name: Package
+        working-directory: apps/mobile
+        run: |
+          out="$RUNNER_TEMP/packages"
+          bash "packaging/${{ matrix.part }}/package.sh" "$BUILD" "$VERSION" "$out"
+          bash "packaging/${{ matrix.part }}/package.sh" "$NEXT_BUILD" "$NEXT" "$out"
+          echo "OUT=$out" >> "$GITHUB_ENV"
+
+      - name: Test the deb and the AppImage on Ubuntu 22.04, the rpm on Fedora 41
+        if: matrix.part == 'linux'
+        working-directory: apps/mobile
+        run: |
+          bash packaging/linux/test.sh deb "$OUT/neopbx-desktop-$VERSION-linux-x64.deb" "$OUT/neopbx-desktop-$NEXT-linux-x64.deb" "$NEXT"
+          bash packaging/linux/test.sh appimage "$OUT/neopbx-desktop-$NEXT-linux-x64.AppImage" "$NEXT"
+          docker run --rm -v "$PWD:/app:ro" -v "$OUT:/out:ro" -w /app fedora:41 sh -c \
+            "dnf install -y -q xorg-x11-server-Xvfb dbus-x11 xwininfo which findutils mesa-dri-drivers mesa-libEGL >/dev/null &&
+             bash packaging/linux/test.sh rpm /out/neopbx-desktop-$VERSION-linux-x64.rpm /out/neopbx-desktop-$NEXT-linux-x64.rpm $NEXT"
+
+      - name: Test the installer and the MSI
+        if: matrix.part == 'windows'
+        working-directory: apps/mobile
+        run: |
+          bash packaging/windows/test.sh exe "$OUT/neopbx-desktop-$VERSION-windows-x64-setup.exe" "$OUT/neopbx-desktop-$NEXT-windows-x64-setup.exe" "$NEXT"
+          bash packaging/windows/test.sh msi "$OUT/neopbx-desktop-$VERSION-windows-x64.msi" "$OUT/neopbx-desktop-$NEXT-windows-x64.msi" "$NEXT"
+
+      - name: Test the disk image
+        if: matrix.part == 'macos'
+        working-directory: apps/mobile
+        run: bash packaging/macos/test.sh "$OUT/neopbx-desktop-$VERSION-macos-universal.dmg" "$OUT/neopbx-desktop-$NEXT-macos-universal.dmg" "$NEXT"
+
+      - name: Keep the packages
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-packages-${{ matrix.part }}
+          path: ${{ env.OUT }}
+          retention-days: 7
+          if-no-files-found: ignore
+
   mobile-car-e2e-android:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-car-e2e-android')
@@ -3509,7 +3646,7 @@ jobs:
           retention-days: 14
 
   passed:
-    needs: [changes, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, mobile-ios, desktop-app-macos, apps-macos]
+    needs: [changes, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, mobile-ios, desktop-app-macos, apps-macos, desktop-packages]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

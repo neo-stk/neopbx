@@ -1,0 +1,13 @@
+Package: neopbx-desktop
+Version: @VERSION@
+Architecture: amd64
+Maintainer: NeoPBX <support@neode.sk>
+Installed-Size: @SIZE@
+Depends: libgtk-3-0t64 | libgtk-3-0, libglib2.0-0t64 | libglib2.0-0, libsecret-1-0, libegl1, libgles2, libgbm1, libpulse0
+Recommends: pipewire-pulse | pulseaudio, gnome-keyring | kwalletmanager, xdg-utils
+Section: comm
+Priority: optional
+Homepage: https://neopbx.org
+Description: NeoPBX for the desktop
+ Calls, team, recent calls, voicemail and chat of a NeoPBX phone system,
+ at the edge of the screen.

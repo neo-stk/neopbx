@@ -1,0 +1,44 @@
+<!--
+  The MSI of the desktop app, for roll-out with Intune, a group policy or a
+  software tool: for every person on the computer, into Program Files
+  (packaging/windows/package.ps1 builds it with WiX 5):
+
+    msiexec /i neopbx-desktop-X.Y.Z-windows-x64.msi /qn SERVER=https://pbx.example.com
+
+  SERVER sets up that phone system on the first start: it is the machine
+  policy HKLM\SOFTWARE\Policies\NeoPBX\Server, which the app reads as it
+  reads the policy file. An update installs over an older version; the
+  uninstall removes the program, the Start menu entry and the policy it
+  wrote.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="NeoPBX" Manufacturer="NeoPBX" Version="$(VersionNumbers)" Language="1033"
+           UpgradeCode="0fc01295-ccc9-4b2a-8850-0d4c80abd1c2" Scope="perMachine" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer NeoPBX is installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="app.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="app.ico" />
+    <Property Id="SERVER" Secure="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="NeoPBX" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main">
+      <Files Directory="INSTALLFOLDER" Include="$(Bundle)\**" />
+      <Component Directory="INSTALLFOLDER" Id="PackageKind">
+        <File Id="PackageKind" Name="package-kind" Source="$(KindFile)" />
+      </Component>
+      <Component Directory="ProgramMenuFolder" Id="StartMenu">
+        <Shortcut Id="StartMenuShortcut" Name="NeoPBX" Target="[INSTALLFOLDER]neopbx.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="SOFTWARE\NeoPBX" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Directory="INSTALLFOLDER" Id="ServerPolicy" Condition="SERVER">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\NeoPBX" Name="Server" Type="string" Value="[SERVER]"
+                       KeyPath="yes" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>

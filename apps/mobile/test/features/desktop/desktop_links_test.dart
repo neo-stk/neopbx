@@ -127,6 +127,33 @@ void main() {
     setUp(() async => home = await Directory.systemTemp.createTemp('neopbx-home'));
     tearDown(() => home.delete(recursive: true));
 
+    test(
+      'Linux from a deb or rpm: the package\'s menu entry takes the links, none of the person\'s hides it',
+      () async {
+        final system = Directory('${home.path}/usr-share-applications')..createSync();
+        File('${system.path}/org.neopbx.app.desktop').writeAsStringSync(
+          '[Desktop Entry]\nName=NeoPBX\nExec=/opt/neopbx/neopbx %u\nMimeType=x-scheme-handler/tel;\n',
+        );
+        final own = File('${home.path}/.local/share/applications/org.neopbx.app.desktop')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('[Desktop Entry]\nNoDisplay=true\n');
+        final ran = <String>[];
+        final d = DesktopIntegration(
+          platform: TargetPlatform.linux,
+          environment: {'HOME': home.path},
+          executable: '/opt/neopbx/neopbx',
+          systemApplications: [system.path],
+          run: (exe, args) async {
+            ran.add([exe, ...args].join(' '));
+            return (exitCode: 0, stdout: '');
+          },
+        );
+        await d.registerLinks(phoneLinks: true);
+        expect(own.existsSync(), isFalse, reason: 'it would hide the menu entry');
+        expect(ran, contains('xdg-mime default org.neopbx.app.desktop x-scheme-handler/tel'));
+      },
+    );
+
     test('Linux: an autostart entry, and a desktop entry that takes the links', () async {
       final ran = <String>[];
       final d = DesktopIntegration(
