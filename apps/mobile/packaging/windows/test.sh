@@ -72,7 +72,7 @@ if [ "$kind" = exe ]; then
   ps "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NeoPBX' | Out-Null" ||
     fail "not in Installed apps"
 else
-  [ -f "$(cygpath -u "$PROGRAMDATA")/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "no Start menu entry"
+  [ -f "$(cygpath -F 35)/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "no Start menu entry"
   server=$(ps "(Get-ItemProperty 'HKLM:\\SOFTWARE\\Policies\\NeoPBX').Server")
   [ "${server//[$'\r\n']/}" = https://pbx.example.com ] || fail "no server policy: $server"
 fi
