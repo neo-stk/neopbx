@@ -57,6 +57,9 @@ start() {
 install "$old"
 [ -f "$(cygpath -u "$exe")" ] || fail "no $exe"
 [ "$(cat "$(cygpath -u "$dir")/package-kind")" = "$kind" ] || fail "package-kind is not $kind"
+for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+  [ -f "$(cygpath -u "$dir")/$dll" ] || fail "no $dll: the Visual C++ runtime does not come with the app"
+done
 if [ "$kind" = exe ]; then
   [ -f "$(cygpath -u "$APPDATA")/Microsoft/Windows/Start Menu/Programs/NeoPBX.lnk" ] || fail "no Start menu entry"
   ps "Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\NeoPBX' | Out-Null" ||
