@@ -68,6 +68,20 @@ abstract interface class DesktopWindow {
   Future<void> dock({required DockEdge edge, required int width, required int reserve, required bool focus});
 
   Future<void> undock();
+
+  /// Brings the window up and gives it the keyboard (from the tray or the
+  /// shortcut).
+  Future<void> show();
+
+  /// Hides the window; the tray brings it back.
+  Future<void> hide();
+
+  /// While on, closing the window hides it: the tray is there to bring it
+  /// back and to quit.
+  Future<void> setCloseToTray(bool on);
+
+  /// Ends the app, giving back the screen edge first.
+  Future<void> quit();
 }
 
 /// [DesktopWindow] over `org.neopbx.app/desktop_window`, in the runners
@@ -105,11 +119,25 @@ class PlatformDesktopWindow implements DesktopWindow {
   }
 
   @override
-  Future<void> undock() async {
+  Future<void> undock() => _call('undock');
+
+  @override
+  Future<void> show() => _call('show');
+
+  @override
+  Future<void> hide() => _call('hide');
+
+  @override
+  Future<void> setCloseToTray(bool on) => _call('closeToTray', on);
+
+  @override
+  Future<void> quit() => _call('quit');
+
+  Future<void> _call(String method, [Object? args]) async {
     try {
-      await _channel.invokeMethod<void>('undock');
+      await _channel.invokeMethod<void>(method, args);
     } on MissingPluginException {
-      // As above.
+      // A host without the runner's channel: the window stays as it is.
     }
   }
 }
@@ -131,4 +159,20 @@ class FixedDesktopWindow implements DesktopWindow {
 
   @override
   Future<void> undock() async => undocks++;
+
+  /// What happened to the window, in order: show, hide, quit.
+  final events = <String>[];
+  bool closeToTray = false;
+
+  @override
+  Future<void> show() async => events.add('show');
+
+  @override
+  Future<void> hide() async => events.add('hide');
+
+  @override
+  Future<void> setCloseToTray(bool on) async => closeToTray = on;
+
+  @override
+  Future<void> quit() async => events.add('quit');
 }

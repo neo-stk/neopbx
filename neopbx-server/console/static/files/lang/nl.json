@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS houdt geen schermrand vrij voor apps, dus andere vensters kunnen onder NeoPBX vallen.",
       "strip_no_dock": "Deze desktop geeft apps geen plek aan de schermrand, dus NeoPBX opent als een normaal venster.",
       "strip_open": "Openen",
-      "strip_search": "Naam of nummer"
+      "strip_search": "Naam of nummer",
+      "tray_call": "{name} bellen",
+      "tray_call_from": "Bellen via {system}"
     },
     "dial": {
       "call_again": "{name} opnieuw bellen, {number}",

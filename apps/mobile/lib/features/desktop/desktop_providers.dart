@@ -11,6 +11,7 @@ import 'call_notifications.dart';
 import 'desktop_browser_sign_in.dart';
 import 'desktop_integration.dart';
 import 'strip/strip_state.dart';
+import 'tray/tray_providers.dart';
 
 /// Starting with the computer and taking links, per system.
 final desktopIntegrationProvider = Provider<DesktopIntegration>((ref) => DesktopIntegration());
@@ -160,6 +161,7 @@ void startDesktopIntegration(ProviderContainer container) {
   if (!isDesktopPlatform) return;
   // Listened, not read: the notifications follow every call.
   container.listen(callNotificationsProvider, (_, _) {});
+  container.listen(trayProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

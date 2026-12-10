@@ -1566,6 +1566,34 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopStripSearch => 'नाम या नंबर';
 
   @override
+  String desktopTrayCall(String name) {
+    return '$name को कॉल करें';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system से कॉल करें';
+  }
+
+  @override
+  String get desktopTrayInCall => 'कॉल पर';
+
+  @override
+  String get desktopTrayQuit => 'बंद करें';
+
+  @override
+  String get desktopTrayReady => 'कॉल के लिए तैयार';
+
+  @override
+  String get desktopTrayRinging => 'एक कॉल बज रही है';
+
+  @override
+  String get desktopTraySettings => 'सेटिंग्स…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX दिखाएँ';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name को फिर कॉल करें, $number';
   }

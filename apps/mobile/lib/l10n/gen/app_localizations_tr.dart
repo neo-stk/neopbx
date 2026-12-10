@@ -1566,6 +1566,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopStripSearch => 'Ad veya numara';
 
   @override
+  String desktopTrayCall(String name) {
+    return '$name ara';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system üzerinden ara';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Görüşmede';
+
+  @override
+  String get desktopTrayQuit => 'Çık';
+
+  @override
+  String get desktopTrayReady => 'Aramaya hazır';
+
+  @override
+  String get desktopTrayRinging => 'Bir arama çalıyor';
+
+  @override
+  String get desktopTraySettings => 'Ayarlar…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX\'i göster';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name yeniden ara, $number';
   }

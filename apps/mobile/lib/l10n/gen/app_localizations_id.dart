@@ -1568,6 +1568,34 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopStripSearch => 'Nama atau nomor';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'Telepon $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Telepon dari $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Dalam panggilan';
+
+  @override
+  String get desktopTrayQuit => 'Keluar';
+
+  @override
+  String get desktopTrayReady => 'Siap menelepon';
+
+  @override
+  String get desktopTrayRinging => 'Ada panggilan berdering';
+
+  @override
+  String get desktopTraySettings => 'Pengaturan…';
+
+  @override
+  String get desktopTrayShow => 'Tampilkan NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Panggil $name lagi, $number';
   }

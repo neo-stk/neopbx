@@ -36,6 +36,8 @@ struct State {
   Mode mode = kWindow;
   LayerShell layer;
   gboolean dock_type = FALSE;
+  // The tray is there: closing the window hides it instead.
+  gboolean close_to_tray = FALSE;
 };
 
 State g_state;
@@ -216,10 +218,36 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
   } else if (strcmp(name, "undock") == 0) {
     Undock();
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "show") == 0) {
+    gtk_widget_show(GTK_WIDGET(g_state.window));
+    gtk_window_deiconify(g_state.window);
+    gtk_window_present(g_state.window);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "hide") == 0) {
+    gtk_widget_hide(GTK_WIDGET(g_state.window));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "closeToTray") == 0) {
+    g_state.close_to_tray = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                            fl_value_get_bool(args);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "quit") == 0) {
+    g_state.close_to_tray = FALSE;
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    fl_method_call_respond(call, response, nullptr);
+    g_application_quit(g_application_get_default());
+    return;
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
   fl_method_call_respond(call, response, nullptr);
+}
+
+// Closing the window while the tray is there hides it; the tray brings it
+// back and Quit ends the app.
+gboolean OnDelete(GtkWidget* widget, GdkEvent*, gpointer) {
+  if (!g_state.close_to_tray) return FALSE;
+  gtk_widget_hide(widget);
+  return TRUE;
 }
 
 }  // namespace
@@ -262,4 +290,5 @@ void desktop_window_register(GtkWindow* window, FlBinaryMessenger* messenger) {
   g_state.channel = fl_method_channel_new(messenger, "org.neopbx.app/desktop_window",
                                           FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(g_state.channel, MethodCall, nullptr, nullptr);
+  g_signal_connect(window, "delete-event", G_CALLBACK(OnDelete), nullptr);
 }

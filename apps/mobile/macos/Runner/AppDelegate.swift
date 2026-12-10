@@ -32,6 +32,71 @@ enum DesktopPlugins {
     DesktopLinksPlugin.register(with: registry.registrar(forPlugin: "NeoPbxDesktopLinks"))
     DesktopWindowPlugin.register(with: registry.registrar(forPlugin: "NeoPbxDesktopWindow"))
     CallNotificationsPlugin.register(with: registry.registrar(forPlugin: "NeoPbxCallNotifications"))
+    TrayPlugin.register(with: registry.registrar(forPlugin: "NeoPbxTray"))
+  }
+}
+
+/// `org.neopbx.app/tray` (lib/features/desktop/tray/system_tray.dart): the
+/// icon in the menu bar with its menu. A click opens the menu, as on every
+/// menu bar item; a row sends "onMenu" with its id.
+final class TrayPlugin: NSObject, FlutterPlugin {
+  private var channel: FlutterMethodChannel?
+  private var item: NSStatusItem?
+  private var ids: [String] = []
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let plugin = TrayPlugin()
+    let channel = FlutterMethodChannel(name: "org.neopbx.app/tray", binaryMessenger: registrar.messenger)
+    plugin.channel = channel
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "set":
+      result(set(call.arguments as? [String: Any] ?? [:]))
+    case "remove":
+      if let item = item { NSStatusBar.system.removeStatusItem(item) }
+      item = nil
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func set(_ args: [String: Any]) -> Bool {
+    let item = self.item ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    self.item = item
+    if let data = (args["png"] as? FlutterStandardTypedData)?.data, let image = NSImage(data: data) {
+      image.size = NSSize(width: 18, height: 18)
+      // The menu bar draws it in its own colour from the shape.
+      image.isTemplate = (args["template"] as? Bool) ?? true
+      item.button?.image = image
+    }
+    item.button?.toolTip = args["tooltip"] as? String
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    ids = []
+    for (index, entry) in ((args["menu"] as? [[String: Any]]) ?? []).enumerated() {
+      ids.append(entry["id"] as? String ?? "")
+      if (entry["separator"] as? Bool) == true {
+        menu.addItem(.separator())
+        continue
+      }
+      let row = NSMenuItem(title: entry["label"] as? String ?? "", action: #selector(picked(_:)), keyEquivalent: "")
+      row.target = self
+      row.tag = index
+      row.state = (entry["checked"] as? Bool) == true ? .on : .off
+      row.isEnabled = (entry["enabled"] as? Bool) ?? true
+      menu.addItem(row)
+    }
+    item.menu = menu
+    return true
+  }
+
+  @objc private func picked(_ sender: NSMenuItem) {
+    guard sender.tag >= 0, sender.tag < ids.count else { return }
+    channel?.invokeMethod("onMenu", arguments: ids[sender.tag])
   }
 }
 
@@ -110,6 +175,8 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
 /// go under it; the settings say so.
 final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   static weak var window: NSWindow?
+  /// The tray is there: closing the window hides it instead.
+  static var closeToTray = false
   private var saved: (style: NSWindow.StyleMask, level: NSWindow.Level, behavior: NSWindow.CollectionBehavior)?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -167,6 +234,23 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
     case "undock":
       undock()
       result(nil)
+    case "show":
+      if let w = Self.window {
+        if w.isMiniaturized { w.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        w.makeKeyAndOrderFront(nil)
+      }
+      result(nil)
+    case "hide":
+      Self.window?.orderOut(nil)
+      result(nil)
+    case "closeToTray":
+      Self.closeToTray = (call.arguments as? Bool) ?? false
+      result(nil)
+    case "quit":
+      Self.closeToTray = false
+      result(nil)
+      DispatchQueue.main.async { NSApp.terminate(nil) }
     default:
       result(FlutterMethodNotImplemented)
     }

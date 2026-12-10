@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "O macOS não deixa nenhuma margem do ecrã livre para aplicações, por isso outras janelas podem ficar por baixo do NeoPBX.",
       "strip_no_dock": "Este ambiente de trabalho não deixa as aplicações ocupar a margem do ecrã, por isso o NeoPBX abre como uma janela normal.",
       "strip_open": "Abrir",
-      "strip_search": "Nome ou número"
+      "strip_search": "Nome ou número",
+      "tray_call": "Ligar para {name}",
+      "tray_call_from": "Ligar a partir de {system}"
     },
     "dial": {
       "call_again": "Ligar de novo a {name}, {number}",

@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS 不会为应用保留屏幕边缘，因此其他窗口可能位于 NeoPBX 下方。",
       "strip_no_dock": "这个桌面不让应用占用屏幕边缘，因此 NeoPBX 以普通窗口打开。",
       "strip_open": "打开",
-      "strip_search": "姓名或号码"
+      "strip_search": "姓名或号码",
+      "tray_call": "拨打 {name}",
+      "tray_call_from": "通过 {system} 拨打"
     },
     "dial": {
       "call_again": "再次呼叫 {name}，{number}",

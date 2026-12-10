@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS håller ingen skärmkant fri för appar, så andra fönster kan hamna under NeoPBX.",
       "strip_no_dock": "Det här skrivbordet låter inte appar ha en plats vid skärmkanten, så NeoPBX öppnas som ett vanligt fönster.",
       "strip_open": "Öppna",
-      "strip_search": "Namn eller nummer"
+      "strip_search": "Namn eller nummer",
+      "tray_call": "Ring {name}",
+      "tray_call_from": "Ring från {system}"
     },
     "dial": {
       "call_again": "Ring {name} igen, {number}",

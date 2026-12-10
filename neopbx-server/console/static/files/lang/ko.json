@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS는 앱을 위해 화면 가장자리를 비워 두지 않으므로 다른 창이 NeoPBX 아래로 갈 수 있습니다.",
       "strip_no_dock": "이 데스크톱은 앱이 화면 가장자리에 자리를 둘 수 없게 하므로 NeoPBX가 일반 창으로 열립니다.",
       "strip_open": "열기",
-      "strip_search": "이름 또는 번호"
+      "strip_search": "이름 또는 번호",
+      "tray_call": "{name}에게 전화",
+      "tray_call_from": "{system}에서 전화 걸기"
     },
     "dial": {
       "call_again": "{name}에게 다시 전화, {number}",

@@ -1557,6 +1557,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopStripSearch => '名前または番号';
 
   @override
+  String desktopTrayCall(String name) {
+    return '$name に発信';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system から発信';
+  }
+
+  @override
+  String get desktopTrayInCall => '通話中';
+
+  @override
+  String get desktopTrayQuit => '終了';
+
+  @override
+  String get desktopTrayReady => '発信できます';
+
+  @override
+  String get desktopTrayRinging => '着信中です';
+
+  @override
+  String get desktopTraySettings => '設定…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX を表示';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name に再発信、$number';
   }

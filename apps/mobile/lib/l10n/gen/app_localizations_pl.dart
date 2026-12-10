@@ -1571,6 +1571,34 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopStripSearch => 'Nazwa lub numer';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'Zadzwoń: $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Dzwoń z $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'W rozmowie';
+
+  @override
+  String get desktopTrayQuit => 'Zakończ';
+
+  @override
+  String get desktopTrayReady => 'Gotowy do dzwonienia';
+
+  @override
+  String get desktopTrayRinging => 'Dzwoni połączenie';
+
+  @override
+  String get desktopTraySettings => 'Ustawienia…';
+
+  @override
+  String get desktopTrayShow => 'Pokaż NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Zadzwoń ponownie do $name, $number';
   }

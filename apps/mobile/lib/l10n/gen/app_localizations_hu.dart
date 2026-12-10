@@ -1570,6 +1570,34 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopStripSearch => 'Név vagy szám';
 
   @override
+  String desktopTrayCall(String name) {
+    return '$name hívása';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Hívás innen: $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Hívásban';
+
+  @override
+  String get desktopTrayQuit => 'Kilépés';
+
+  @override
+  String get desktopTrayReady => 'Hívásra kész';
+
+  @override
+  String get desktopTrayRinging => 'Hívás csörög';
+
+  @override
+  String get desktopTraySettings => 'Beállítások…';
+
+  @override
+  String get desktopTrayShow => 'A NeoPBX megjelenítése';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name újrahívása, $number';
   }

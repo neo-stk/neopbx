@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS aplikacím nenechává volný okraj obrazovky, takže jiná okna můžou být pod NeoPBX.",
       "strip_no_dock": "Tahle plocha aplikacím nedovolí mít místo u okraje obrazovky, proto se NeoPBX otevře jako běžné okno.",
       "strip_open": "Otevřít",
-      "strip_search": "Jméno nebo číslo"
+      "strip_search": "Jméno nebo číslo",
+      "tray_call": "Volat {name}",
+      "tray_call_from": "Volat přes {system}"
     },
     "dial": {
       "call_again": "Znovu zavolat {name}, {number}",

@@ -1565,6 +1565,34 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopStripSearch => 'Tên hoặc số';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'Gọi $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Gọi từ $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Đang gọi';
+
+  @override
+  String get desktopTrayQuit => 'Thoát';
+
+  @override
+  String get desktopTrayReady => 'Sẵn sàng gọi';
+
+  @override
+  String get desktopTrayRinging => 'Có cuộc gọi đang đổ chuông';
+
+  @override
+  String get desktopTraySettings => 'Cài đặt…';
+
+  @override
+  String get desktopTrayShow => 'Hiện NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Gọi lại $name, $number';
   }

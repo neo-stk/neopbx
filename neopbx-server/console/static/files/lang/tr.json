@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS uygulamalar için ekran kenarını boş tutmaz, bu yüzden diğer pencereler NeoPBX’in altına girebilir.",
       "strip_no_dock": "Bu masaüstü uygulamaların ekran kenarında yer tutmasına izin vermiyor, bu yüzden NeoPBX normal bir pencere olarak açılır.",
       "strip_open": "Aç",
-      "strip_search": "Ad veya numara"
+      "strip_search": "Ad veya numara",
+      "tray_call": "{name} ara",
+      "tray_call_from": "{system} üzerinden ara"
     },
     "dial": {
       "call_again": "{name} yeniden ara, {number}",

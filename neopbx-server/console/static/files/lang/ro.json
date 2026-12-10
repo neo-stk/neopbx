@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS nu lasă liberă nicio margine a ecranului pentru aplicații, așa că alte ferestre pot ajunge sub NeoPBX.",
       "strip_no_dock": "Acest desktop nu le lasă aplicațiilor un loc la marginea ecranului, așa că NeoPBX se deschide ca fereastră obișnuită.",
       "strip_open": "Deschide",
-      "strip_search": "Nume sau număr"
+      "strip_search": "Nume sau număr",
+      "tray_call": "Apelează {name}",
+      "tray_call_from": "Apelează din {system}"
     },
     "dial": {
       "call_again": "Sună din nou pe {name}, {number}",

@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS ei pidä näytön reunaa vapaana sovelluksille, joten muut ikkunat voivat jäädä NeoPBX:n alle.",
       "strip_no_dock": "Tämä työpöytä ei anna sovellusten pitää paikkaa näytön reunassa, joten NeoPBX avautuu tavallisena ikkunana.",
       "strip_open": "Avaa",
-      "strip_search": "Nimi tai numero"
+      "strip_search": "Nimi tai numero",
+      "tray_call": "Soita: {name}",
+      "tray_call_from": "Soita järjestelmästä {system}"
     },
     "dial": {
       "call_again": "Soita uudelleen: {name}, {number}",

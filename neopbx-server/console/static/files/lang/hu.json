@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "A macOS nem tart szabadon képernyőszélt az alkalmazásoknak, ezért más ablakok a NeoPBX alá kerülhetnek.",
       "strip_no_dock": "Ez az asztal nem enged helyet az alkalmazásoknak a képernyő szélén, ezért a NeoPBX normál ablakként nyílik meg.",
       "strip_open": "Megnyitás",
-      "strip_search": "Név vagy szám"
+      "strip_search": "Név vagy szám",
+      "tray_call": "{name} hívása",
+      "tray_call_from": "Hívás innen: {system}"
     },
     "dial": {
       "call_again": "{name} újrahívása, {number}",

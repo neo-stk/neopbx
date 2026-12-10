@@ -1564,6 +1564,34 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopStripSearch => 'Jméno nebo číslo';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'Volat $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Volat přes $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'V hovoru';
+
+  @override
+  String get desktopTrayQuit => 'Ukončit';
+
+  @override
+  String get desktopTrayReady => 'Připraveno k volání';
+
+  @override
+  String get desktopTrayRinging => 'Zvoní hovor';
+
+  @override
+  String get desktopTraySettings => 'Nastavení…';
+
+  @override
+  String get desktopTrayShow => 'Zobrazit NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Znovu zavolat $name, $number';
   }

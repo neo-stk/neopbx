@@ -2929,6 +2929,54 @@ abstract class AppLocalizations {
   /// **'Name or number'**
   String get desktopStripSearch;
 
+  /// Product key mobile.desktop.tray_call
+  ///
+  /// In en, this message translates to:
+  /// **'Call {name}'**
+  String desktopTrayCall(String name);
+
+  /// Product key mobile.desktop.tray_call_from
+  ///
+  /// In en, this message translates to:
+  /// **'Call from {system}'**
+  String desktopTrayCallFrom(String system);
+
+  /// Product key desktop.tray_in_call
+  ///
+  /// In en, this message translates to:
+  /// **'In a call'**
+  String get desktopTrayInCall;
+
+  /// Product key desktop.tray_quit
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get desktopTrayQuit;
+
+  /// Product key desktop.tray_ready
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to call'**
+  String get desktopTrayReady;
+
+  /// Product key desktop.tray_ringing
+  ///
+  /// In en, this message translates to:
+  /// **'A call is ringing'**
+  String get desktopTrayRinging;
+
+  /// Product key desktop.tray_settings
+  ///
+  /// In en, this message translates to:
+  /// **'Settings…'**
+  String get desktopTraySettings;
+
+  /// Product key desktop.tray_show
+  ///
+  /// In en, this message translates to:
+  /// **'Show NeoPBX'**
+  String get desktopTrayShow;
+
   /// Product key mobile.dial.call_again
   ///
   /// In en, this message translates to:

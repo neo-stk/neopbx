@@ -1557,6 +1557,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopStripSearch => '姓名或号码';
 
   @override
+  String desktopTrayCall(String name) {
+    return '拨打 $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '通过 $system 拨打';
+  }
+
+  @override
+  String get desktopTrayInCall => '通话中';
+
+  @override
+  String get desktopTrayQuit => '退出';
+
+  @override
+  String get desktopTrayReady => '可以拨打电话';
+
+  @override
+  String get desktopTrayRinging => '有来电正在响铃';
+
+  @override
+  String get desktopTraySettings => '设置…';
+
+  @override
+  String get desktopTrayShow => '显示 NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '再次呼叫 $name，$number';
   }
@@ -4960,6 +4988,34 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopStripSearch => '姓名或號碼';
+
+  @override
+  String desktopTrayCall(String name) {
+    return '撥打 $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '透過 $system 撥打';
+  }
+
+  @override
+  String get desktopTrayInCall => '通話中';
+
+  @override
+  String get desktopTrayQuit => '結束';
+
+  @override
+  String get desktopTrayReady => '可以撥打電話';
+
+  @override
+  String get desktopTrayRinging => '有來電正在響鈴';
+
+  @override
+  String get desktopTraySettings => '設定…';
+
+  @override
+  String get desktopTrayShow => '顯示 NeoPBX';
 
   @override
   String dialCallAgain(String name, String number) {

@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS hält Apps keinen Bildschirmrand frei, darum können andere Fenster unter NeoPBX liegen.",
       "strip_no_dock": "Dieser Desktop lässt Apps keinen Platz am Bildschirmrand, darum öffnet sich NeoPBX als normales Fenster.",
       "strip_open": "Öffnen",
-      "strip_search": "Name oder Nummer"
+      "strip_search": "Name oder Nummer",
+      "tray_call": "{name} anrufen",
+      "tray_call_from": "Anrufen über {system}"
     },
     "dial": {
       "call_again": "{name} noch einmal anrufen, {number}",

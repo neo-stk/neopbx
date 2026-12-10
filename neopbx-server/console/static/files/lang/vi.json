@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS không chừa cạnh màn hình cho ứng dụng, nên cửa sổ khác có thể nằm dưới NeoPBX.",
       "strip_no_dock": "Màn hình nền này không cho ứng dụng giữ chỗ ở cạnh màn hình, nên NeoPBX mở thành cửa sổ thường.",
       "strip_open": "Mở",
-      "strip_search": "Tên hoặc số"
+      "strip_search": "Tên hoặc số",
+      "tray_call": "Gọi {name}",
+      "tray_call_from": "Gọi từ {system}"
     },
     "dial": {
       "call_again": "Gọi lại {name}, {number}",

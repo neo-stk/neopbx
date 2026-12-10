@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "لا يترك macOS حافة شاشة فارغة للتطبيقات، لذلك قد تقع نوافذ أخرى تحت NeoPBX.",
       "strip_no_dock": "لا يسمح سطح المكتب هذا للتطبيقات بالبقاء على حافة الشاشة، لذلك يفتح NeoPBX كنافذة عادية.",
       "strip_open": "فتح",
-      "strip_search": "الاسم أو الرقم"
+      "strip_search": "الاسم أو الرقم",
+      "tray_call": "الاتصال بـ {name}",
+      "tray_call_from": "الاتصال عبر {system}"
     },
     "dial": {
       "call_again": "الاتصال بـ {name} مرة أخرى، {number}",

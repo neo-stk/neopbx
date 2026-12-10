@@ -1562,6 +1562,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopStripSearch => 'الاسم أو الرقم';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'الاتصال بـ $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'الاتصال عبر $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'في مكالمة';
+
+  @override
+  String get desktopTrayQuit => 'إنهاء';
+
+  @override
+  String get desktopTrayReady => 'جاهز للاتصال';
+
+  @override
+  String get desktopTrayRinging => 'هناك مكالمة ترن';
+
+  @override
+  String get desktopTraySettings => 'الإعدادات…';
+
+  @override
+  String get desktopTrayShow => 'إظهار NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'الاتصال بـ $name مرة أخرى، $number';
   }

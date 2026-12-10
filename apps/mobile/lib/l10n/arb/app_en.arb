@@ -2285,6 +2285,48 @@
   "@desktopStripSearch": {
     "description": "Product key mobile.desktop.strip_search"
   },
+  "desktopTrayCall": "Call {name}",
+  "@desktopTrayCall": {
+    "description": "Product key mobile.desktop.tray_call",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopTrayCallFrom": "Call from {system}",
+  "@desktopTrayCallFrom": {
+    "description": "Product key mobile.desktop.tray_call_from",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopTrayInCall": "In a call",
+  "@desktopTrayInCall": {
+    "description": "Product key desktop.tray_in_call"
+  },
+  "desktopTrayQuit": "Quit",
+  "@desktopTrayQuit": {
+    "description": "Product key desktop.tray_quit"
+  },
+  "desktopTrayReady": "Ready to call",
+  "@desktopTrayReady": {
+    "description": "Product key desktop.tray_ready"
+  },
+  "desktopTrayRinging": "A call is ringing",
+  "@desktopTrayRinging": {
+    "description": "Product key desktop.tray_ringing"
+  },
+  "desktopTraySettings": "Settings…",
+  "@desktopTraySettings": {
+    "description": "Product key desktop.tray_settings"
+  },
+  "desktopTrayShow": "Show NeoPBX",
+  "@desktopTrayShow": {
+    "description": "Product key desktop.tray_show"
+  },
   "dialCallAgain": "Call {name} again, {number}",
   "@dialCallAgain": {
     "description": "Product key mobile.dial.call_again",

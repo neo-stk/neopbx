@@ -1569,6 +1569,34 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopStripSearch => 'Nume sau număr';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'Apelează $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Apelează din $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'În apel';
+
+  @override
+  String get desktopTrayQuit => 'Ieșire';
+
+  @override
+  String get desktopTrayReady => 'Gata de apel';
+
+  @override
+  String get desktopTrayRinging => 'Sună un apel';
+
+  @override
+  String get desktopTraySettings => 'Setări…';
+
+  @override
+  String get desktopTrayShow => 'Arată NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Sună din nou pe $name, $number';
   }

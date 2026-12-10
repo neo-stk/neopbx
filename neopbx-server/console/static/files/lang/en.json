@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS keeps no screen edge free for apps, so other windows can go under NeoPBX.",
       "strip_no_dock": "This desktop does not let apps keep a place at the screen edge, so NeoPBX opens as a normal window.",
       "strip_open": "Open",
-      "strip_search": "Name or number"
+      "strip_search": "Name or number",
+      "tray_call": "Call {name}",
+      "tray_call_from": "Call from {system}"
     },
     "dial": {
       "call_again": "Call {name} again, {number}",

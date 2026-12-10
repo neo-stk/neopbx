@@ -15,6 +15,8 @@ using flutter::EncodableValue;
 
 // The message the shell sends the app bar: WM_APP range, unused elsewhere.
 constexpr UINT kAppBarMessage = WM_APP + 0x4E;
+// Places the strip again once a shown window is up.
+constexpr UINT kPlaceMessage = WM_APP + 0x4D;
 
 struct State {
   HWND window = nullptr;
@@ -24,6 +26,10 @@ struct State {
   int reserve = 76;  // logical pixels
   LONG_PTR style = 0;
   LONG_PTR ex_style = 0;
+  // The tray is there: closing the window hides it instead.
+  bool close_to_tray = false;
+  // Hidden while docked: the edge is given back until it shows again.
+  bool hidden_docked = false;
 };
 
 State g_state;
@@ -161,6 +167,24 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
     } else if (method == "undock") {
       Undock();
       result->Success();
+    } else if (method == "show") {
+      HWND hwnd = g_state.window;
+      if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+      ShowWindow(hwnd, SW_SHOW);
+      SetForegroundWindow(hwnd);
+      result->Success();
+    } else if (method == "hide") {
+      ShowWindow(g_state.window, SW_HIDE);
+      result->Success();
+    } else if (method == "closeToTray") {
+      const auto* on = std::get_if<bool>(call.arguments());
+      g_state.close_to_tray = on != nullptr && *on;
+      result->Success();
+    } else if (method == "quit") {
+      g_state.close_to_tray = false;
+      result->Success();
+      // Through WM_DESTROY, which gives the edge back and ends the loop.
+      PostMessage(g_state.window, WM_CLOSE, 0, 0);
     } else if (method == "flash" || method == "stopFlash") {
       // A ringing call flashes the taskbar button until the person looks.
       FLASHWINFO info{};
@@ -187,6 +211,28 @@ std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPA
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         break;
     }
+    return 0;
+  }
+  if (message == WM_CLOSE && g_state.close_to_tray) {
+    ShowWindow(window, SW_HIDE);
+    return 0;
+  }
+  if (message == WM_SHOWWINDOW && lparam == 0) {
+    // Hidden, the strip gives its edge back; shown again, it takes it.
+    if (!wparam && g_state.registered) {
+      APPBARDATA abd = Data();
+      SHAppBarMessage(ABM_REMOVE, &abd);
+      g_state.registered = false;
+      g_state.hidden_docked = true;
+    } else if (wparam && g_state.hidden_docked) {
+      APPBARDATA abd = Data();
+      g_state.registered = SHAppBarMessage(ABM_NEW, &abd) != FALSE;
+      g_state.hidden_docked = false;
+      if (g_state.registered) PostMessage(window, kPlaceMessage, 0, 0);
+    }
+  }
+  if (message == kPlaceMessage) {
+    if (g_state.registered) Place();
     return 0;
   }
   if (message == WM_DESTROY && g_state.registered) {

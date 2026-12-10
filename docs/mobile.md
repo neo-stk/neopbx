@@ -889,6 +889,17 @@ Who else can use the install key and the session on the same computer:
   makes. In front, the strip shows the call and nothing else does. When another call rings in
   place of the first, the notification is replaced and names it, so Answer answers the call it
   names; a click on a notification the call outran does nothing.
+- **The tray** (`trayProvider`, `lib/features/desktop/tray/`): the mono mark with a lamp (lime in a
+  call, red and blinking while one rings) and the count of missed calls, unheard voicemail and
+  unread chat. Its menu is concept C's: the state, "Call from" per phone system, Available, Away
+  and Do not disturb, the last three people to call back, Show NeoPBX, Settings and Quit. A click
+  on the icon shows the app (on macOS it opens the menu, as every menu bar item does). Windows:
+  `Shell_NotifyIcon` (`windows/runner/desktop_tray.cpp`); macOS: an `NSStatusItem` drawn from its
+  shape (`TrayPlugin`); Linux: a StatusNotifierItem with a dbusmenu menu over D-Bus
+  (`LinuxSystemTray`), which KDE Plasma, Xfce, Cinnamon, MATE, LXQt, the wlroots bars and GNOME
+  with the AppIndicator extension show. While the tray is there, closing the window hides it and a
+  start at sign-in goes straight to the tray; where there is none (GNOME without the extension)
+  the window closes and starts as usual.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

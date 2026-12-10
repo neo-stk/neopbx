@@ -28,6 +28,7 @@ import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 
 import '../tool/src/ecdsa_p256.dart';
 
@@ -155,6 +156,19 @@ void main() {
       final values = RegExp(r'= (.*)').firstMatch('${strut.stdout}')?.group(1)?.split(', ').map(int.parse).toList();
       expect(values, isNotNull, reason: 'the dock window keeps its edge: ${strut.stdout} ${strut.stderr}');
       expect(values![1], greaterThanOrEqualTo(76));
+    }
+
+    // The tray: Windows' notification area and macOS's menu bar take the
+    // icon; the Linux runner's session has no StatusNotifier host.
+    container.listen(trayProvider, (_, _) {});
+    final trayEnd = DateTime.now().add(const Duration(seconds: 10));
+    while (!container.read(trayShownProvider) && DateTime.now().isBefore(trayEnd)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final trayShown = container.read(trayShownProvider);
+    debugPrint('desktop smoke: tray icon ${trayShown ? 'shown' : 'not shown (no tray on this desktop)'}');
+    if (defaultTargetPlatform != TargetPlatform.linux) {
+      expect(trayShown, isTrue, reason: 'the system takes the tray icon');
     }
 
     // 4. A second start hands its link to this app, which asks before it

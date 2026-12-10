@@ -1567,6 +1567,34 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopStripSearch => 'Nimi tai numero';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'Soita: $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Soita järjestelmästä $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Puhelussa';
+
+  @override
+  String get desktopTrayQuit => 'Lopeta';
+
+  @override
+  String get desktopTrayReady => 'Valmis soittamaan';
+
+  @override
+  String get desktopTrayRinging => 'Puhelu soi';
+
+  @override
+  String get desktopTraySettings => 'Asetukset…';
+
+  @override
+  String get desktopTrayShow => 'Näytä NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'Soita uudelleen: $name, $number';
   }

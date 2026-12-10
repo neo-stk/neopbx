@@ -1557,6 +1557,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopStripSearch => '이름 또는 번호';
 
   @override
+  String desktopTrayCall(String name) {
+    return '$name에게 전화';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system에서 전화 걸기';
+  }
+
+  @override
+  String get desktopTrayInCall => '통화 중';
+
+  @override
+  String get desktopTrayQuit => '종료';
+
+  @override
+  String get desktopTrayReady => '전화 걸 준비 완료';
+
+  @override
+  String get desktopTrayRinging => '전화가 울리고 있습니다';
+
+  @override
+  String get desktopTraySettings => '설정…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX 보기';
+
+  @override
   String dialCallAgain(String name, String number) {
     return '$name에게 다시 전화, $number';
   }

@@ -1560,6 +1560,34 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopStripSearch => 'ชื่อหรือหมายเลข';
 
   @override
+  String desktopTrayCall(String name) {
+    return 'โทรหา $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'โทรจาก $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'อยู่ในสาย';
+
+  @override
+  String get desktopTrayQuit => 'ออก';
+
+  @override
+  String get desktopTrayReady => 'พร้อมโทร';
+
+  @override
+  String get desktopTrayRinging => 'มีสายเรียกเข้า';
+
+  @override
+  String get desktopTraySettings => 'การตั้งค่า…';
+
+  @override
+  String get desktopTrayShow => 'แสดง NeoPBX';
+
+  @override
   String dialCallAgain(String name, String number) {
     return 'โทรหา $name อีกครั้ง, $number';
   }

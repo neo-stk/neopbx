@@ -12,6 +12,7 @@ add_executable(${BINARY_NAME} WIN32
   "single_instance.cpp"
   "desktop_window.cpp"
   "desktop_sound.cpp"
+  "desktop_tray.cpp"
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"

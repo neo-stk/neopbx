@@ -6136,7 +6136,9 @@
       "strip_mac_covers": "macOS はアプリのために画面の端を空けないため、ほかのウィンドウが NeoPBX の下に入ることがあります。",
       "strip_no_dock": "このデスクトップではアプリが画面の端に場所を確保できないため、NeoPBX は通常のウィンドウで開きます。",
       "strip_open": "開く",
-      "strip_search": "名前または番号"
+      "strip_search": "名前または番号",
+      "tray_call": "{name} に発信",
+      "tray_call_from": "{system} から発信"
     },
     "dial": {
       "call_again": "{name} に再発信、{number}",
