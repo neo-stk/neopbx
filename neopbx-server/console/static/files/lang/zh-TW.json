@@ -6125,6 +6125,7 @@
       "link_prefill": "填入撥號盤",
       "link_title": "透過電話連結撥號",
       "open_links": "使用 NeoPBX 開啟電話連結（tel:、callto: 和 sip:）",
+      "popup_on": "{line}",
       "remove_from_computer": "從這台電腦移除",
       "same_as_computer": "跟隨電腦",
       "shortcut_copy": "在任何程式中複製號碼，然後按快速鍵。",

@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Sæt ind i tastaturet",
   "desktopLinkTitle": "Ring op fra telefonlink",
   "desktopOpenLinks": "Åbn telefonlinks (tel:, callto: og sip:) med NeoPBX",
+  "desktopPopupOn": "På {line}",
   "desktopRemoveFromComputer": "Fjern fra denne computer",
   "desktopSameAsComputer": "Som computeren",
   "desktopShortcutCallSelection": "Ring til det markerede nummer",

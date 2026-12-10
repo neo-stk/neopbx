@@ -6125,6 +6125,7 @@
       "link_prefill": "Fyll i på knappsatsen",
       "link_title": "Ring från telefonlänk",
       "open_links": "Öppna telefonlänkar (tel:, callto: och sip:) med NeoPBX",
+      "popup_on": "På {line}",
       "remove_from_computer": "Ta bort från den här datorn",
       "same_as_computer": "Som datorn",
       "shortcut_copy": "Kopiera ett nummer i valfritt program och tryck på kortkommandot.",

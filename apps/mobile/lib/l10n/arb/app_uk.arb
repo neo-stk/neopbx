@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Вставити на клавіатуру",
   "desktopLinkTitle": "Виклик за телефонним посиланням",
   "desktopOpenLinks": "Відкривати телефонні посилання (tel:, callto: та sip:) у NeoPBX",
+  "desktopPopupOn": "На {line}",
   "desktopRemoveFromComputer": "Вилучити з цього комп'ютера",
   "desktopSameAsComputer": "Як на комп'ютері",
   "desktopShortcutCallSelection": "Подзвонити на виділений номер",

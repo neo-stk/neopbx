@@ -2845,6 +2845,12 @@ abstract class AppLocalizations {
   /// **'Open phone links (tel:, callto: and sip:) with NeoPBX'**
   String get desktopOpenLinks;
 
+  /// Product key mobile.desktop.popup_on
+  ///
+  /// In en, this message translates to:
+  /// **'On {line}'**
+  String desktopPopupOn(String line);
+
   /// Product key mobile.desktop.remove_from_computer
   ///
   /// In en, this message translates to:

@@ -1518,6 +1518,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopOpenLinks => 'Otevírat telefonní odkazy (tel:, callto: a sip:) v NeoPBX';
 
   @override
+  String desktopPopupOn(String line) {
+    return 'Na $line';
+  }
+
+  @override
   String get desktopRemoveFromComputer => 'Odebrat z tohoto počítače';
 
   @override

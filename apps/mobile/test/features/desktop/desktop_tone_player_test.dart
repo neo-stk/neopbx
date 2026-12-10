@@ -45,6 +45,14 @@ class _FakeProcess implements Process {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// Waits until [done] holds, at most two seconds: the machine may be busy.
+Future<void> _until(bool Function() done) async {
+  final end = DateTime.now().add(const Duration(seconds: 2));
+  while (!done() && DateTime.now().isBefore(end)) {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
 void main() {
   late Directory dir;
   setUp(() async => dir = await Directory.systemTemp.createTemp('neopbx-tones-test'));
@@ -90,17 +98,16 @@ void main() {
       },
     );
     await player.play('/tmp/ring.wav', loop: true);
-    await Future<void>.delayed(Duration.zero);
+    await _until(() => started.length >= 2);
     expect(started, ['paplay', 'pw-play']);
     processes.single.finish();
-    await Future<void>.delayed(Duration.zero);
-    await Future<void>.delayed(Duration.zero);
+    await _until(() => started.length >= 3);
     expect(started.last, 'pw-play', reason: 'it plays again, with the player it found');
     expect(processes, hasLength(2));
 
     await player.stop();
     expect(processes.last.killed, isTrue);
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(processes, hasLength(2), reason: 'stopped means no next round');
   });
 }

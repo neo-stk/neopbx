@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "填入拨号盘",
   "desktopLinkTitle": "通过电话链接拨号",
   "desktopOpenLinks": "使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）",
+  "desktopPopupOn": "{line}",
   "desktopRemoveFromComputer": "从此电脑移除",
   "desktopSameAsComputer": "跟随电脑",
   "desktopShortcutCallSelection": "拨打选中的号码",

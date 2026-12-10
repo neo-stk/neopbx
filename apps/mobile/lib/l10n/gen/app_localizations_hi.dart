@@ -1520,6 +1520,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopOpenLinks => 'फ़ोन लिंक (tel:, callto: और sip:) को NeoPBX से खोलें';
 
   @override
+  String desktopPopupOn(String line) {
+    return '$line पर';
+  }
+
+  @override
   String get desktopRemoveFromComputer => 'इस कंप्यूटर से हटाएँ';
 
   @override

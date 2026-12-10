@@ -6125,6 +6125,7 @@
       "link_prefill": "Inserisci nel tastierino",
       "link_title": "Chiama da link telefonico",
       "open_links": "Apri i link telefonici (tel:, callto: e sip:) con NeoPBX",
+      "popup_on": "Su {line}",
       "remove_from_computer": "Rimuovi da questo computer",
       "same_as_computer": "Come il computer",
       "shortcut_copy": "Copia un numero in qualsiasi programma e premi la scorciatoia.",

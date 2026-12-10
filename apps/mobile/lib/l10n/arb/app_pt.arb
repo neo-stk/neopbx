@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Colocar no teclado",
   "desktopLinkTitle": "Ligar a partir de link telefónico",
   "desktopOpenLinks": "Abrir links de telefone (tel:, callto: e sip:) com o NeoPBX",
+  "desktopPopupOn": "Em {line}",
   "desktopRemoveFromComputer": "Remover deste computador",
   "desktopSameAsComputer": "Igual ao computador",
   "desktopShortcutCallSelection": "Ligar para o número selecionado",

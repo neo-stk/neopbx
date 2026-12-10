@@ -6125,6 +6125,7 @@
       "link_prefill": "Đưa vào bàn phím số",
       "link_title": "Gọi từ liên kết điện thoại",
       "open_links": "Mở liên kết điện thoại (tel:, callto: và sip:) bằng NeoPBX",
+      "popup_on": "Trên {line}",
       "remove_from_computer": "Xóa khỏi máy tính này",
       "same_as_computer": "Giống máy tính",
       "shortcut_copy": "Sao chép một số trong bất kỳ chương trình nào và nhấn phím tắt.",

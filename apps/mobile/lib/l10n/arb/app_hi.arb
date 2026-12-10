@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "डायल पैड में डालें",
   "desktopLinkTitle": "फ़ोन लिंक से कॉल करें",
   "desktopOpenLinks": "फ़ोन लिंक (tel:, callto: और sip:) को NeoPBX से खोलें",
+  "desktopPopupOn": "{line} पर",
   "desktopRemoveFromComputer": "इस कंप्यूटर से हटाएँ",
   "desktopSameAsComputer": "कंप्यूटर के समान",
   "desktopShortcutCallSelection": "चुने गए नंबर पर कॉल करें",

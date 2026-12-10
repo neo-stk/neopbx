@@ -6125,6 +6125,7 @@
       "link_prefill": "ダイヤルパッドに入力",
       "link_title": "電話リンクから発信",
       "open_links": "電話リンク (tel:、callto:、sip:) を NeoPBX で開く",
+      "popup_on": "{line} へ",
       "remove_from_computer": "このコンピューターから削除",
       "same_as_computer": "コンピューターの設定に合わせる",
       "shortcut_copy": "任意のプログラムで番号をコピーし、ショートカットを押します。",

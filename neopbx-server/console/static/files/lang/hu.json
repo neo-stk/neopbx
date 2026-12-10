@@ -6125,6 +6125,7 @@
       "link_prefill": "Beírás a tárcsázóba",
       "link_title": "Hívás telefonhivatkozásból",
       "open_links": "Telefonhivatkozások (tel:, callto: és sip:) megnyitása a NeoPBX-szel",
+      "popup_on": "Vonal: {line}",
       "remove_from_computer": "Eltávolítás erről a számítógépről",
       "same_as_computer": "Mint a számítógép",
       "shortcut_copy": "Másoljon ki egy számot bármelyik programban, és nyomja meg a billentyűparancsot.",

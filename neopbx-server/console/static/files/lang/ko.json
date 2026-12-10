@@ -6125,6 +6125,7 @@
       "link_prefill": "키패드에 입력",
       "link_title": "전화 링크에서 발신",
       "open_links": "NeoPBX로 전화 링크(tel:, callto:, sip:) 열기",
+      "popup_on": "{line}(으)로",
       "remove_from_computer": "이 컴퓨터에서 제거",
       "same_as_computer": "컴퓨터와 동일",
       "shortcut_copy": "아무 프로그램에서 번호를 복사하고 단축키를 누르세요.",

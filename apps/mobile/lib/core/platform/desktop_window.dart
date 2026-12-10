@@ -82,6 +82,14 @@ abstract interface class DesktopWindow {
 
   /// Ends the app, giving back the screen edge first.
   Future<void> quit();
+
+  /// The small incoming-call window over other programs: [width] by
+  /// [height] at the screen's lower corner on the strip's side, on top,
+  /// without taking the keyboard from the program in front.
+  Future<void> popup({required int width, required int height});
+
+  /// Whether the window is on the screen (not hidden in the tray).
+  Future<bool> visible();
 }
 
 /// [DesktopWindow] over `org.neopbx.app/desktop_window`, in the runners
@@ -133,6 +141,19 @@ class PlatformDesktopWindow implements DesktopWindow {
   @override
   Future<void> quit() => _call('quit');
 
+  @override
+  Future<void> popup({required int width, required int height}) =>
+      _call('popup', {'width': width, 'height': height});
+
+  @override
+  Future<bool> visible() async {
+    try {
+      return await _channel.invokeMethod<bool>('visible') ?? true;
+    } on MissingPluginException {
+      return true;
+    }
+  }
+
   Future<void> _call(String method, [Object? args]) async {
     try {
       await _channel.invokeMethod<void>(method, args);
@@ -165,14 +186,33 @@ class FixedDesktopWindow implements DesktopWindow {
   bool closeToTray = false;
 
   @override
-  Future<void> show() async => events.add('show');
+  Future<void> show() async {
+    shown = true;
+    events.add('show');
+  }
 
   @override
-  Future<void> hide() async => events.add('hide');
+  Future<void> hide() async {
+    shown = false;
+    events.add('hide');
+  }
 
   @override
   Future<void> setCloseToTray(bool on) async => closeToTray = on;
 
   @override
   Future<void> quit() async => events.add('quit');
+
+  /// Whether the window is on the screen: hide takes it off, show and
+  /// popup put it on.
+  bool shown = true;
+
+  @override
+  Future<void> popup({required int width, required int height}) async {
+    shown = true;
+    events.add('popup ${width}x$height');
+  }
+
+  @override
+  Future<bool> visible() async => shown;
 }

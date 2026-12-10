@@ -1525,6 +1525,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopOpenLinks => 'Open telefoonlinks (tel:, callto: en sip:) met NeoPBX';
 
   @override
+  String desktopPopupOn(String line) {
+    return 'Op $line';
+  }
+
+  @override
   String get desktopRemoveFromComputer => 'Van deze computer verwijderen';
 
   @override

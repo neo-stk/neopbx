@@ -450,6 +450,7 @@
   "desktopLinkPrefill": "mobile.desktop.link_prefill",
   "desktopLinkTitle": "mobile.desktop.link_title",
   "desktopOpenLinks": "mobile.desktop.open_links",
+  "desktopPopupOn": "mobile.desktop.popup_on",
   "desktopRemoveFromComputer": "mobile.desktop.remove_from_computer",
   "desktopSameAsComputer": "mobile.desktop.same_as_computer",
   "desktopShortcutCallSelection": "desktop.settings_hotkey_label",

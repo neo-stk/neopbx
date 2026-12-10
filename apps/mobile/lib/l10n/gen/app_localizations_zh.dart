@@ -1513,6 +1513,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopOpenLinks => '使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）';
 
   @override
+  String desktopPopupOn(String line) {
+    return '$line';
+  }
+
+  @override
   String get desktopRemoveFromComputer => '从此电脑移除';
 
   @override
@@ -4971,6 +4976,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopOpenLinks => '使用 NeoPBX 開啟電話連結（tel:、callto: 和 sip:）';
+
+  @override
+  String desktopPopupOn(String line) {
+    return '$line';
+  }
 
   @override
   String get desktopRemoveFromComputer => '從這台電腦移除';

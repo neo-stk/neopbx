@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "In kiestoetsen zetten",
   "desktopLinkTitle": "Bellen via telefoonlink",
   "desktopOpenLinks": "Open telefoonlinks (tel:, callto: en sip:) met NeoPBX",
+  "desktopPopupOn": "Op {line}",
   "desktopRemoveFromComputer": "Van deze computer verwijderen",
   "desktopSameAsComputer": "Zoals de computer",
   "desktopShortcutCallSelection": "Het geselecteerde nummer bellen",

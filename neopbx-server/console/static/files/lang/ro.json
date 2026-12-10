@@ -6125,6 +6125,7 @@
       "link_prefill": "Pune în tastatură",
       "link_title": "Apelează dintr-un link de telefon",
       "open_links": "Deschide linkurile de telefon (tel:, callto: și sip:) cu NeoPBX",
+      "popup_on": "Pe {line}",
       "remove_from_computer": "Elimină de pe acest computer",
       "same_as_computer": "La fel ca computerul",
       "shortcut_copy": "Copiază un număr în orice program și apasă comanda rapidă.",

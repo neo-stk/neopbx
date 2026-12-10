@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Beírás a tárcsázóba",
   "desktopLinkTitle": "Hívás telefonhivatkozásból",
   "desktopOpenLinks": "Telefonhivatkozások (tel:, callto: és sip:) megnyitása a NeoPBX-szel",
+  "desktopPopupOn": "Vonal: {line}",
   "desktopRemoveFromComputer": "Eltávolítás erről a számítógépről",
   "desktopSameAsComputer": "Mint a számítógép",
   "desktopShortcutCallSelection": "A kijelölt szám hívása",

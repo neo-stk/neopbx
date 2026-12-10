@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Đưa vào bàn phím số",
   "desktopLinkTitle": "Gọi từ liên kết điện thoại",
   "desktopOpenLinks": "Mở liên kết điện thoại (tel:, callto: và sip:) bằng NeoPBX",
+  "desktopPopupOn": "Trên {line}",
   "desktopRemoveFromComputer": "Xóa khỏi máy tính này",
   "desktopSameAsComputer": "Giống máy tính",
   "desktopShortcutCallSelection": "Gọi số đã chọn",

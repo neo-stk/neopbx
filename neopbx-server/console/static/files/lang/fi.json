@@ -6125,6 +6125,7 @@
       "link_prefill": "Lisää numeronäppäimistöön",
       "link_title": "Soita puhelinlinkistä",
       "open_links": "Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä",
+      "popup_on": "Linjalla {line}",
       "remove_from_computer": "Poista tältä tietokoneelta",
       "same_as_computer": "Kuten tietokone",
       "shortcut_copy": "Kopioi numero missä tahansa ohjelmassa ja paina pikanäppäintä.",

@@ -38,6 +38,10 @@ struct State {
   gboolean dock_type = FALSE;
   // The tray is there: closing the window hides it instead.
   gboolean close_to_tray = FALSE;
+  // The strip's edge, also for the incoming-call window.
+  bool right = true;
+  // The window is the incoming-call window.
+  bool popped = false;
 };
 
 State g_state;
@@ -128,8 +132,36 @@ void SetDockType(GtkWindow* window, gboolean dock) {
   g_state.dock_type = dock;
 }
 
+// The monitor's area without panels: where the incoming-call window goes.
+GdkRectangle WorkArea(GtkWindow* window) {
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  GdkRectangle area = {0, 0, 1280, 800};
+  if (monitor != nullptr) gdk_monitor_get_workarea(monitor, &area);
+  return area;
+}
+
+// Back from the incoming-call window: the window takes the keyboard again.
+void TakeFocusAgain(GtkWindow* window) {
+  gtk_window_set_accept_focus(window, TRUE);
+  gtk_window_set_focus_on_map(window, TRUE);
+  gtk_window_set_skip_taskbar_hint(window, FALSE);
+  if (g_state.popped && g_state.mode == kWindow) {
+    // A window the system does not dock gets its frame and size back.
+    gtk_window_set_decorated(window, TRUE);
+    gtk_window_set_keep_above(window, FALSE);
+    gtk_window_unstick(window);
+    gtk_widget_set_size_request(GTK_WIDGET(window), -1, -1);
+    gtk_window_resize(window, 400, 760);
+  }
+  g_state.popped = false;
+}
+
 void Dock(bool right, int width, int reserve, bool focus) {
   GtkWindow* window = g_state.window;
+  g_state.right = right;
+  TakeFocusAgain(window);
   if (g_state.mode == kLayerShell) {
     LayerShell& l = g_state.layer;
     l.set_anchor(window, kEdgeLeft, !right);
@@ -137,6 +169,7 @@ void Dock(bool right, int width, int reserve, bool focus) {
     l.set_anchor(window, kEdgeTop, TRUE);
     l.set_anchor(window, kEdgeBottom, TRUE);
     l.set_exclusive_zone(window, reserve);
+    l.set_keyboard_mode(window, kKeyboardOnDemand);
     gtk_widget_set_size_request(GTK_WIDGET(window), width, -1);
     gtk_window_resize(window, width, 1);
     if (focus) gtk_window_present(window);
@@ -172,6 +205,54 @@ void Undock() {
   gtk_window_unstick(window);
   gtk_widget_set_size_request(GTK_WIDGET(window), -1, -1);
 #endif
+}
+
+// The small incoming-call window at the lower corner on the strip's side,
+// on top, not taking the keyboard from the program in front.
+void Popup(int width, int height) {
+  GtkWindow* window = g_state.window;
+  GtkWidget* widget = GTK_WIDGET(window);
+  bool right = g_state.right;
+  g_state.popped = true;
+  if (g_state.mode == kLayerShell) {
+    LayerShell& l = g_state.layer;
+    l.set_anchor(window, kEdgeTop, FALSE);
+    l.set_anchor(window, kEdgeBottom, TRUE);
+    l.set_anchor(window, kEdgeLeft, !right);
+    l.set_anchor(window, kEdgeRight, right);
+    l.set_exclusive_zone(window, 0);
+    l.set_keyboard_mode(window, 0);
+    gtk_widget_set_size_request(widget, width, height);
+    gtk_window_resize(window, width, height);
+    gtk_widget_show(widget);
+    return;
+  }
+  gtk_window_deiconify(window);
+#ifdef GDK_WINDOWING_X11
+  if (g_state.mode == kX11Dock) {
+    SetDockType(window, FALSE);
+    ClearStrut(window);
+  }
+#endif
+  gtk_window_set_decorated(window, FALSE);
+  gtk_window_set_keep_above(window, TRUE);
+  gtk_window_stick(window);
+  gtk_window_set_skip_taskbar_hint(window, TRUE);
+  gtk_window_set_focus_on_map(window, FALSE);
+  gtk_window_set_accept_focus(window, FALSE);
+  gtk_widget_set_size_request(widget, width, height);
+  gtk_window_resize(window, width, height);
+  GdkRectangle area = WorkArea(window);
+  // A compositor that places windows itself (GNOME on Wayland) ignores this.
+  gtk_window_move(window, right ? area.x + area.width - width - 8 : area.x + 8, area.y + area.height - height - 8);
+  gtk_widget_show(widget);
+}
+
+bool Visible() {
+  GtkWidget* widget = GTK_WIDGET(g_state.window);
+  if (!gtk_widget_get_visible(widget)) return false;
+  GdkWindow* gdk_window = gtk_widget_get_window(widget);
+  return gdk_window == nullptr || (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_ICONIFIED) == 0;
 }
 
 const char* ModeName() {
@@ -218,7 +299,13 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
   } else if (strcmp(name, "undock") == 0) {
     Undock();
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "popup") == 0) {
+    Popup(IntArg(args, "width", 360), IntArg(args, "height", 104));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "visible") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(Visible())));
   } else if (strcmp(name, "show") == 0) {
+    TakeFocusAgain(g_state.window);
     gtk_widget_show(GTK_WIDGET(g_state.window));
     gtk_window_deiconify(g_state.window);
     gtk_window_present(g_state.window);

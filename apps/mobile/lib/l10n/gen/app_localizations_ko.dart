@@ -1513,6 +1513,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopOpenLinks => 'NeoPBX로 전화 링크(tel:, callto:, sip:) 열기';
 
   @override
+  String desktopPopupOn(String line) {
+    return '$line(으)로';
+  }
+
+  @override
   String get desktopRemoveFromComputer => '이 컴퓨터에서 제거';
 
   @override

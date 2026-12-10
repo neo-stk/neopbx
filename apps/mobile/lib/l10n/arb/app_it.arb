@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Inserisci nel tastierino",
   "desktopLinkTitle": "Chiama da link telefonico",
   "desktopOpenLinks": "Apri i link telefonici (tel:, callto: e sip:) con NeoPBX",
+  "desktopPopupOn": "Su {line}",
   "desktopRemoveFromComputer": "Rimuovi da questo computer",
   "desktopSameAsComputer": "Come il computer",
   "desktopShortcutCallSelection": "Chiama il numero selezionato",

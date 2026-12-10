@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Tuş takımına yerleştir",
   "desktopLinkTitle": "Telefon bağlantısından ara",
   "desktopOpenLinks": "Telefon bağlantılarını (tel:, callto: ve sip:) NeoPBX ile aç",
+  "desktopPopupOn": "{line} hattında",
   "desktopRemoveFromComputer": "Bu bilgisayardan kaldır",
   "desktopSameAsComputer": "Bilgisayarla aynı",
   "desktopShortcutCallSelection": "Seçili numarayı ara",

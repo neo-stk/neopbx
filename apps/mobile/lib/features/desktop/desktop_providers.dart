@@ -166,6 +166,7 @@ void startDesktopIntegration(ProviderContainer container) {
   container.listen(trayProvider, (_, _) {});
   container.listen(shortcutsProvider, (_, _) {});
   container.listen(badgeProvider, (_, _) {});
+  container.listen(incomingPopupProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

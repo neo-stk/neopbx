@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Masukkan ke papan tombol",
   "desktopLinkTitle": "Telepon dari tautan telepon",
   "desktopOpenLinks": "Buka tautan telepon (tel:, callto:, dan sip:) dengan NeoPBX",
+  "desktopPopupOn": "Di {line}",
   "desktopRemoveFromComputer": "Hapus dari komputer ini",
   "desktopSameAsComputer": "Sama seperti komputer",
   "desktopShortcutCallSelection": "Telepon nomor yang dipilih",

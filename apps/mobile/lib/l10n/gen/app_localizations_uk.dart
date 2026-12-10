@@ -1521,6 +1521,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopOpenLinks => 'Відкривати телефонні посилання (tel:, callto: та sip:) у NeoPBX';
 
   @override
+  String desktopPopupOn(String line) {
+    return 'На $line';
+  }
+
+  @override
   String get desktopRemoveFromComputer => 'Вилучити з цього комп\'ютера';
 
   @override

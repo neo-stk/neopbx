@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "키패드에 입력",
   "desktopLinkTitle": "전화 링크에서 발신",
   "desktopOpenLinks": "NeoPBX로 전화 링크(tel:, callto:, sip:) 열기",
+  "desktopPopupOn": "{line}(으)로",
   "desktopRemoveFromComputer": "이 컴퓨터에서 제거",
   "desktopSameAsComputer": "컴퓨터와 동일",
   "desktopShortcutCallSelection": "선택한 번호로 전화",

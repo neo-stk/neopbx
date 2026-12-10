@@ -6125,6 +6125,7 @@
       "link_prefill": "Masukkan ke papan tombol",
       "link_title": "Telepon dari tautan telepon",
       "open_links": "Buka tautan telepon (tel:, callto:, dan sip:) dengan NeoPBX",
+      "popup_on": "Di {line}",
       "remove_from_computer": "Hapus dari komputer ini",
       "same_as_computer": "Sama seperti komputer",
       "shortcut_copy": "Salin nomor di program apa pun lalu tekan pintasannya.",

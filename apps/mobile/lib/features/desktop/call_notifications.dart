@@ -11,6 +11,7 @@ import '../calls/call_providers.dart';
 import '../calls/call_state.dart';
 import '../push/push_providers.dart';
 import '../settings/settings_providers.dart';
+import 'strip/strip_state.dart';
 
 /// What the person did with a call's notification.
 enum CallNotificationAction { answer, decline }
@@ -278,23 +279,28 @@ final callNotificationsProvider = Provider<void>((ref) {
     final key = ringing ? '${next.party.number}|${next.party.name}|${next.line ?? ''}' : null;
     if (ringing && key != shownFor && (shownFor != null || !ref.read(appInFrontProvider)())) {
       shownFor = key;
-      final l10n = pushL10n(ref.read(localeProvider).value);
-      final party = next.party;
-      final body = [
-        if (party.number.isNotEmpty && party.number != party.name) party.number,
-        if ((next.line ?? '').isNotEmpty) next.line!,
-      ].join(', ');
-      unawaited(
-        notifier.showIncoming(
-          title: party.name.isEmpty ? l10n.desktopIncomingTitle : party.name,
-          body: body.isEmpty ? l10n.desktopIncomingTitle : body,
-          answer: l10n.answer,
-          decline: l10n.decline,
-        ),
-      );
+      unawaited(_notify(ref, notifier, next));
     } else if (!ringing && shownFor != null) {
       shownFor = null;
       unawaited(notifier.close());
     }
   });
 });
+
+/// Shows [call]'s notification, unless the window is hidden in the tray:
+/// then the small incoming-call window shows it (incomingPopupProvider).
+Future<void> _notify(Ref ref, CallNotifier notifier, CallViewState next) async {
+  if (!await ref.read(desktopWindowProvider).visible()) return;
+  final l10n = pushL10n(ref.read(localeProvider).value);
+  final party = next.party;
+  final body = [
+    if (party.number.isNotEmpty && party.number != party.name) party.number,
+    if ((next.line ?? '').isNotEmpty) next.line!,
+  ].join(', ');
+  await notifier.showIncoming(
+    title: party.name.isEmpty ? l10n.desktopIncomingTitle : party.name,
+    body: body.isEmpty ? l10n.desktopIncomingTitle : body,
+    answer: l10n.answer,
+    decline: l10n.decline,
+  );
+}

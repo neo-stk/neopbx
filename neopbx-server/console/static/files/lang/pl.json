@@ -6125,6 +6125,7 @@
       "link_prefill": "Wpisz na klawiaturze",
       "link_title": "Zadzwoń z linku telefonicznego",
       "open_links": "Otwieraj linki telefoniczne (tel:, callto: i sip:) w NeoPBX",
+      "popup_on": "Na {line}",
       "remove_from_computer": "Usuń z tego komputera",
       "same_as_computer": "Jak w komputerze",
       "shortcut_copy": "Skopiuj numer w dowolnym programie i naciśnij skrót.",

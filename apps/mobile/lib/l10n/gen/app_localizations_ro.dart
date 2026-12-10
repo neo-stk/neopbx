@@ -1523,6 +1523,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopOpenLinks => 'Deschide linkurile de telefon (tel:, callto: și sip:) cu NeoPBX';
 
   @override
+  String desktopPopupOn(String line) {
+    return 'Pe $line';
+  }
+
+  @override
   String get desktopRemoveFromComputer => 'Elimină de pe acest computer';
 
   @override

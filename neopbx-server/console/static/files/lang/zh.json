@@ -6125,6 +6125,7 @@
       "link_prefill": "填入拨号盘",
       "link_title": "通过电话链接拨号",
       "open_links": "使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）",
+      "popup_on": "{line}",
       "remove_from_computer": "从此电脑移除",
       "same_as_computer": "跟随电脑",
       "shortcut_copy": "在任意程序中复制号码，然后按快捷键。",

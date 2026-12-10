@@ -6125,6 +6125,7 @@
       "link_prefill": "Sett inn på tastaturet",
       "link_title": "Ring fra telefonlenke",
       "open_links": "Åpne telefonlenker (tel:, callto: og sip:) med NeoPBX",
+      "popup_on": "På {line}",
       "remove_from_computer": "Fjern fra denne datamaskinen",
       "same_as_computer": "Som datamaskinen",
       "shortcut_copy": "Kopier et nummer i et hvilket som helst program, og trykk snarveien.",

@@ -6125,6 +6125,7 @@
       "link_prefill": "In kiestoetsen zetten",
       "link_title": "Bellen via telefoonlink",
       "open_links": "Open telefoonlinks (tel:, callto: en sip:) met NeoPBX",
+      "popup_on": "Op {line}",
       "remove_from_computer": "Van deze computer verwijderen",
       "same_as_computer": "Zoals de computer",
       "shortcut_copy": "Kopieer een nummer in een willekeurig programma en druk op de sneltoets.",

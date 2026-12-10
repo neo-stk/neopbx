@@ -451,6 +451,7 @@
   "desktopLinkPrefill": "Ins Tastenfeld übernehmen",
   "desktopLinkTitle": "Über Telefonlink anrufen",
   "desktopOpenLinks": "Telefonlinks (tel:, callto: und sip:) mit NeoPBX öffnen",
+  "desktopPopupOn": "Auf {line}",
   "desktopRemoveFromComputer": "Von diesem Computer entfernen",
   "desktopSameAsComputer": "Wie der Computer",
   "desktopShortcutCallSelection": "Die markierte Nummer anrufen",

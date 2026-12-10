@@ -383,4 +383,61 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/strip/docked-left-light.png'));
     }, variant: _desktop);
   });
+
+  group('the incoming-call window', () {
+    Future<(ProviderContainer, FixedDesktopWindow, _Calls)> inTray(WidgetTester tester, {bool dark = false}) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, dark: dark, callSource: calls);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      return (container, window, calls);
+    }
+
+    testWidgets('in the tray, a ringing call brings it up; Answer brings the strip back with the call', (tester) async {
+      final (container, window, calls) = await inTray(tester);
+      expect(window.events, ['popup 360x104']);
+      expect(container.read(stripProvider).popup, isTrue);
+      await _resize(tester, popupSize);
+      expect(find.byKey(const ValueKey('incoming-popup')), findsOneWidget);
+      expect(find.text('Nordlicht Bäckerei'), findsOneWidget);
+
+      calls.set(CallSamples.active);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104', 'show']);
+      expect(container.read(stripProvider).popup, isFalse);
+      expect(container.read(stripProvider).section, StripSection.call);
+    }, variant: _desktop);
+
+    testWidgets('declined or ended, the app goes back to the tray', (tester) async {
+      final (_, window, calls) = await inTray(tester);
+      calls.set(null);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104', 'hide']);
+    }, variant: _desktop);
+
+    testWidgets('with the window on the screen the strip shows the call, no second window', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      expect(window.events, isEmpty);
+      expect(container.read(stripProvider).popup, isFalse);
+    }, variant: _desktop);
+
+    for (final dark in [false, true]) {
+      testWidgets('incoming window ${dark ? 'dark' : 'light'}', (tester) async {
+        await inTray(tester, dark: dark);
+        await _resize(tester, popupSize);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/strip/incoming-window-${dark ? 'dark' : 'light'}.png'),
+        );
+      }, variant: _desktop);
+    }
+  });
 }

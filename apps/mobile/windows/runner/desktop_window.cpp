@@ -32,6 +32,8 @@ struct State {
   bool close_to_tray = false;
   // Hidden while docked: the edge is given back until it shows again.
   bool hidden_docked = false;
+  // The small incoming-call window over other programs.
+  bool popup = false;
 };
 
 State g_state;
@@ -86,11 +88,16 @@ void Place() {
 
 void Dock(bool right, int width, int reserve, bool focus) {
   HWND hwnd = g_state.window;
-  if (!g_state.registered) {
+  if (g_state.style == 0) {
+    // The window's own frame, kept for undocking.
     g_state.style = GetWindowLongPtr(hwnd, GWL_STYLE);
     g_state.ex_style = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
-    // No frame: the strip and the column draw their own edge.
-    SetWindowLongPtr(hwnd, GWL_STYLE, (g_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+  }
+  // No frame: the strip and the column draw their own edge.
+  SetWindowLongPtr(hwnd, GWL_STYLE, (g_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+  g_state.popup = false;
+  g_state.hidden_docked = false;
+  if (!g_state.registered) {
     APPBARDATA abd = Data();
     g_state.registered = SHAppBarMessage(ABM_NEW, &abd) != FALSE;
   }
@@ -111,7 +118,9 @@ void Undock() {
   if (g_state.style != 0) {
     SetWindowLongPtr(hwnd, GWL_STYLE, g_state.style);
     SetWindowLongPtr(hwnd, GWL_EXSTYLE, g_state.ex_style);
+    g_state.style = 0;
   }
+  g_state.hidden_docked = false;
   SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0,
                SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED | SWP_NOACTIVATE);
 }
@@ -142,6 +151,33 @@ void SetBadge(const std::vector<uint8_t>* png, const std::string& description) {
     g_badge = icon;
   }
   taskbar->Release();
+}
+
+// The incoming-call window: [width] by [height] logical pixels at the lower
+// corner of the screen on the strip's side, on top, not taking the keyboard.
+void Popup(int width, int height) {
+  HWND hwnd = g_state.window;
+  if (g_state.registered) {
+    APPBARDATA abd = Data();
+    SHAppBarMessage(ABM_REMOVE, &abd);
+    g_state.registered = false;
+    g_state.hidden_docked = true;
+  }
+  if (g_state.style == 0) {
+    g_state.style = GetWindowLongPtr(hwnd, GWL_STYLE);
+    g_state.ex_style = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+  }
+  SetWindowLongPtr(hwnd, GWL_STYLE, (g_state.style & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
+  g_state.popup = true;
+  if (IsIconic(hwnd)) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY), &info);
+  RECT work = info.rcWork;
+  int w = Scale(width), h = Scale(height), margin = Scale(8);
+  int x = g_state.right ? work.right - w - margin : work.left + margin;
+  SetWindowPos(hwnd, HWND_TOPMOST, x, work.bottom - h - margin, w, h,
+               SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
 }
 
 const EncodableValue* Arg(const EncodableMap* args, const char* name) {
@@ -197,13 +233,26 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
     } else if (method == "undock") {
       Undock();
       result->Success();
+    } else if (method == "popup") {
+      const auto* width = Arg(args, "width");
+      const auto* height = Arg(args, "height");
+      Popup(width && std::holds_alternative<int32_t>(*width) ? std::get<int32_t>(*width) : 360,
+            height && std::holds_alternative<int32_t>(*height) ? std::get<int32_t>(*height) : 104);
+      result->Success();
+    } else if (method == "visible") {
+      HWND hwnd = g_state.window;
+      result->Success(EncodableValue(IsWindowVisible(hwnd) != FALSE && IsIconic(hwnd) == FALSE));
     } else if (method == "show") {
       HWND hwnd = g_state.window;
+      // From the incoming-call window back to the strip: the dock that
+      // follows takes the edge again.
+      g_state.popup = false;
       if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
       ShowWindow(hwnd, SW_SHOW);
       SetForegroundWindow(hwnd);
       result->Success();
     } else if (method == "hide") {
+      g_state.popup = false;
       ShowWindow(g_state.window, SW_HIDE);
       result->Success();
     } else if (method == "closeToTray") {
@@ -263,7 +312,7 @@ std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPA
       SHAppBarMessage(ABM_REMOVE, &abd);
       g_state.registered = false;
       g_state.hidden_docked = true;
-    } else if (wparam && g_state.hidden_docked) {
+    } else if (wparam && g_state.hidden_docked && !g_state.popup && !g_state.registered) {
       APPBARDATA abd = Data();
       g_state.registered = SHAppBarMessage(ABM_NEW, &abd) != FALSE;
       g_state.hidden_docked = false;

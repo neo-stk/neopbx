@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/desktop_window.dart';
 import '../../calls/call_providers.dart';
 import '../../calls/call_state.dart';
@@ -29,7 +31,7 @@ enum StripSection { recent, team, contacts, chat, voicemail, settings, call }
 
 @immutable
 class StripState {
-  const StripState({this.expanded = false, this.section = StripSection.recent, this.query = ''});
+  const StripState({this.expanded = false, this.section = StripSection.recent, this.query = '', this.popup = false});
 
   /// The column is open beside the strip.
   final bool expanded;
@@ -38,15 +40,27 @@ class StripState {
   /// What the person types in the column's field.
   final String query;
 
-  StripState copyWith({bool? expanded, StripSection? section, String? query}) =>
-      StripState(expanded: expanded ?? this.expanded, section: section ?? this.section, query: query ?? this.query);
+  /// The window is the small incoming-call window: a call rings while the
+  /// app was in the tray.
+  final bool popup;
+
+  StripState copyWith({bool? expanded, StripSection? section, String? query, bool? popup}) => StripState(
+    expanded: expanded ?? this.expanded,
+    section: section ?? this.section,
+    query: query ?? this.query,
+    popup: popup ?? this.popup,
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is StripState && other.expanded == expanded && other.section == section && other.query == query;
+      other is StripState &&
+      other.expanded == expanded &&
+      other.section == section &&
+      other.query == query &&
+      other.popup == popup;
 
   @override
-  int get hashCode => Object.hash(expanded, section, query);
+  int get hashCode => Object.hash(expanded, section, query, popup);
 }
 
 /// How long the column stays open after the last call ended.
@@ -105,13 +119,13 @@ class StripController extends Notifier<StripState> {
       fold();
       return;
     }
-    state = StripState(expanded: true, section: section);
+    state = StripState(expanded: true, section: section, popup: state.popup);
   }
 
   /// Call (search and dial): the column opens with the field ready.
   void dial() {
     _fold?.cancel();
-    state = StripState(expanded: true, section: _inCall ? StripSection.call : StripSection.recent);
+    state = StripState(expanded: true, section: _inCall ? StripSection.call : StripSection.recent, popup: state.popup);
   }
 
   /// Typing opens the column and searches.
@@ -120,6 +134,10 @@ class StripController extends Notifier<StripState> {
     final section = state.section == StripSection.settings ? StripSection.recent : state.section;
     state = state.copyWith(expanded: true, query: query, section: section);
   }
+
+  /// The small incoming-call window, and back.
+  // ignore: avoid_positional_boolean_parameters
+  void setPopup(bool on) => state = state.copyWith(popup: on);
 
   /// Esc and the fold button: back to the strip, unless a call runs.
   void fold() {
@@ -145,6 +163,8 @@ final stripWindowProvider = Provider<void>((ref) {
   final caps = ref.watch(dockCapabilitiesProvider).value;
   if (caps == null || !caps.docks) return;
   final strip = ref.watch(stripProvider);
+  // The incoming-call window places itself (incomingPopupProvider).
+  if (strip.popup) return;
   final settings = ref.watch(desktopSettingsProvider).value ?? const DesktopSettings();
   final width = strip.expanded ? StripSize.strip + settings.columnWidth : StripSize.strip;
   unawaited(
@@ -153,3 +173,37 @@ final stripWindowProvider = Provider<void>((ref) {
         .dock(edge: settings.edge, width: width, reserve: StripSize.strip, focus: strip.expanded),
   );
 });
+
+/// The incoming-call window's size, as concept C draws it.
+const popupSize = Size(360, 104);
+
+/// While the app is in the tray, a ringing call brings up the small
+/// incoming-call window over other programs, without taking the keyboard.
+/// Answer brings the strip back with the call; Decline, or the call ending,
+/// puts the app back in the tray.
+final incomingPopupProvider = Provider<void>((ref) {
+  if (!isDesktopPlatform) return;
+  ref.listen<CallViewState?>(currentCallProvider.select((c) => c.value), (prev, next) {
+    unawaited(_followCall(ref, prev, next));
+  });
+});
+
+Future<void> _followCall(Ref ref, CallViewState? prev, CallViewState? next) async {
+  final window = ref.read(desktopWindowProvider);
+  final strip = ref.read(stripProvider.notifier);
+  final ringing = next?.phase == CallPhase.incoming;
+  final popped = ref.read(stripProvider).popup;
+  if (ringing && !popped && prev?.phase != CallPhase.incoming) {
+    if (await window.visible()) return;
+    strip.setPopup(true);
+    await window.popup(width: popupSize.width.round(), height: popupSize.height.round());
+  } else if (!ringing && popped) {
+    strip.setPopup(false);
+    if (next != null) {
+      await window.show();
+      strip.show(StripSection.call);
+    } else {
+      await window.hide();
+    }
+  }
+}

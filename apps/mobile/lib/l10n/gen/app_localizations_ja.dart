@@ -1513,6 +1513,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopOpenLinks => '電話リンク (tel:、callto:、sip:) を NeoPBX で開く';
 
   @override
+  String desktopPopupOn(String line) {
+    return '$line へ';
+  }
+
+  @override
   String get desktopRemoveFromComputer => 'このコンピューターから削除';
 
   @override

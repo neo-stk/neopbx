@@ -132,6 +132,20 @@ class _StripShellState extends ConsumerState<StripShell> {
         );
       }
     });
+    final call = ref.watch(currentCallProvider).value;
+    if (strip.popup && call != null) {
+      return CallSessionHost(
+        child: Scaffold(
+          backgroundColor: context.neo.bg,
+          body: IncomingPopup(call: call),
+        ),
+      );
+    }
+    // Back from the incoming-call window, the window grows a moment after:
+    // until it has the height, nothing to draw.
+    if (MediaQuery.sizeOf(context).height < popupSize.height * 2) {
+      return ColoredBox(color: context.neo.bg);
+    }
     // A normal window has no strip to fold to: the column is always open.
     final wanted = strip.expanded || !caps.docks;
     final left = settings.edge == DockEdge.left;
@@ -884,6 +898,78 @@ class _SmallCallAction extends StatelessWidget {
             style: NeoText.caption.copyWith(color: c.ink),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The small incoming-call window over other programs while the app is in
+/// the tray (concept C, "Incoming, app in tray"): who calls, their number
+/// and the line, Decline and Answer.
+class IncomingPopup extends ConsumerWidget {
+  const IncomingPopup({required this.call, super.key});
+
+  final CallViewState call;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.neo;
+    final l10n = context.l10n;
+    final actions = ref.watch(callStateSourceProvider).actions;
+    final party = call.party;
+    final number = party.number.isNotEmpty && party.number != party.name ? party.number : null;
+    final line = (call.line ?? '').isEmpty ? null : l10n.desktopPopupOn(call.line!);
+    return DecoratedBox(
+      key: const ValueKey('incoming-popup'),
+      decoration: BoxDecoration(
+        color: c.raised,
+        border: Border(
+          top: BorderSide(color: c.lime, width: 2),
+          left: BorderSide(color: c.lineStrong),
+          right: BorderSide(color: c.lineStrong),
+          bottom: BorderSide(color: c.lineStrong),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s4, NeoSpace.s3, NeoSpace.s3, NeoSpace.s3),
+        child: Row(
+          children: [
+            Avatar(name: party.name.isEmpty ? (number ?? '') : party.name, diameter: 40, ringing: true),
+            const SizedBox(width: NeoSpace.s3),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    party.name.isEmpty ? (number ?? '') : party.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NeoText.rowTitle.copyWith(color: c.ink, fontWeight: FontWeight.w600),
+                  ),
+                  if (number != null && party.name.isNotEmpty)
+                    Text(
+                      number,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NeoText.body.copyWith(color: c.ink2),
+                    ),
+                  if (line != null)
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NeoText.body.copyWith(color: c.ink2),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: NeoSpace.s2),
+            _SmallCallAction(label: l10n.decline, tone: CallTone.red, onPressed: actions.decline),
+            const SizedBox(width: NeoSpace.s3),
+            _SmallCallAction(label: l10n.answer, tone: CallTone.lime, onPressed: actions.answer),
+          ],
+        ),
       ),
     );
   }
