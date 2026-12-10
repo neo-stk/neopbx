@@ -222,6 +222,21 @@ void main() {
       return c;
     }
 
+    test('a preview build never looks for an update, also when installed from a package', () {
+      ProviderContainer with_(String version) {
+        final c = ProviderContainer(
+          overrides: [appVersionProvider.overrideWithValue(version), installedKindProvider.overrideWithValue('exe')],
+        );
+        addTearDown(c.dispose);
+        return c;
+      }
+
+      expect(with_('1.0.0').read(updaterProvider), isNotNull, reason: 'a release build looks for updates');
+      expect(with_('0.1.0-preview.395be4a').read(updaterProvider), isNull);
+      expect(isPreviewVersion('0.1.0-preview.395be4a'), isTrue);
+      expect(isPreviewVersion('1.2.0-rc.1'), isFalse, reason: 'a release candidate is on the pre-release channel');
+    });
+
     test('never during a call; after it, the package installs and the app quits for it', () async {
       final c = start();
       await c.read(updatesProvider.notifier).check();

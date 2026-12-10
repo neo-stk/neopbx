@@ -955,7 +955,8 @@ Who else can use the install key and the session on the same computer:
   "Install version …" in Settings, and never while a call runs. The kind is the installer's
   (`package-kind` next to the program: exe, msi, dmg, deb, rpm) or an AppImage's; a build from
   source is not updated. Every check fails closed, and there is no release key yet (P60, #605), so
-  today the app finds releases and installs none. The diagnostics say why.
+  today the app finds releases and installs none. A preview build (`X.Y.Z-preview.<commit>`) is
+  on no release channel and never looks for an update. The diagnostics say why.
 - **The page for incoming calls** (`callPageProvider`, `lib/features/desktop/call_page.dart`): a
   web address with `{number}` (Settings, or `call_page` in the policy file), such as a search in a
   customer system, opens in the default browser once per incoming call, when it rings or when it

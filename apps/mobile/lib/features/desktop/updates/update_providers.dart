@@ -75,9 +75,22 @@ class UpdateState {
   final DateTime? checkedAt;
 }
 
+/// The version this build carries (`--dart-define=NEOPBX_APP_VERSION`).
+final appVersionProvider = Provider<String>((ref) => appVersion);
+
+/// The package this copy was installed from (`package-kind` beside it), null
+/// when it was not installed from one.
+final installedKindProvider = Provider<String?>((ref) => installKind());
+
+/// A preview build (`X.Y.Z-preview.<commit>`) is on no release channel: it
+/// never offers or installs an update.
+bool isPreviewVersion(String version) => version.contains('-preview');
+
 final updaterProvider = Provider<DesktopUpdater?>((ref) {
   if (!isDesktopPlatform) return null;
-  final kind = installKind();
+  final version = ref.watch(appVersionProvider);
+  if (isPreviewVersion(version)) return null;
+  final kind = ref.watch(installedKindProvider);
   if (kind == null) return null;
   final client = HttpClient()..userAgent = 'NeoPBX desktop';
   ref.onDispose(() => client.close(force: true));
@@ -94,7 +107,7 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
   }
 
   return DesktopUpdater(
-    current: AppVersion.parse(appVersion) ?? const AppVersion(0, 0, 0),
+    current: AppVersion.parse(version) ?? const AppVersion(0, 0, 0),
     os: switch (defaultTargetPlatform) {
       TargetPlatform.windows => 'windows',
       TargetPlatform.macOS => 'macos',

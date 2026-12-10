@@ -31,7 +31,11 @@ class DesktopDiagnosticsExporter implements DiagnosticsExporter {
 
 String _updates(Ref ref) {
   final updater = ref.read(updaterProvider);
-  if (updater == null) return 'Updates: off (not installed from a package)';
+  if (updater == null) {
+    return isPreviewVersion(ref.read(appVersionProvider))
+        ? 'Updates: off (a preview build takes no updates)'
+        : 'Updates: off (not installed from a package)';
+  }
   final s = ref.read(updatesProvider);
   return 'Updates: kind=${updater.kind}, version=${updater.current}, '
       'ready=${s.ready?.update.version ?? 'none'}, problem=${s.problem?.name ?? 'none'}, '
