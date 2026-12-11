@@ -62,7 +62,7 @@
 		if (!ok) return;
 		busy = slot;
 		try {
-			const saved = await removeHandset(phone.id, slot);
+			const saved = await removeHandset(phone.id, slot, phone.updated_at);
 			toast.success(t('phones.handset_removed_done', { slot: String(slot) }));
 			if (saved.resync_error) toast.info(t('phones.handset_next_fetch'));
 			onchanged(saved);

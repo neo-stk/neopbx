@@ -84,7 +84,7 @@
 					: { device_id: v.device };
 			let saved: Phone;
 			try {
-				saved = await withStepUp(() => setHandset(phone.id, slot, input));
+				saved = await withStepUp(() => setHandset(phone.id, slot, input, phone.updated_at));
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
 				if (err instanceof ApiError && err.code === 'changed_meanwhile') {

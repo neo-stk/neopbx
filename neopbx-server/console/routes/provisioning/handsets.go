@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -78,6 +79,10 @@ func (h *handlers) handsetSlot(w http.ResponseWriter, r *http.Request, ph prov.P
 func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
 	if !ok {
+		return
+	}
+	// A form loaded before another change is refused (If-Match, #1383)
+	if !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
 		return
 	}
 	slot, ok := h.handsetSlot(w, r, ph)
@@ -273,6 +278,10 @@ func (h *handlers) handsetDevice(w http.ResponseWriter, r *http.Request, ph prov
 func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
 	if !ok {
+		return
+	}
+	// A form loaded before another change is refused (If-Match, #1383)
+	if !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
 		return
 	}
 	slot, ok := h.handsetSlot(w, r, ph)

@@ -154,6 +154,7 @@
 			}
 			if (!phone) return;
 			const id = phone.id;
+			const version = phone.updated_at;
 			const input = {
 				mac,
 				model: v.model,
@@ -162,7 +163,7 @@
 			};
 			let saved: Phone;
 			try {
-				saved = await withStepUp(() => updatePhone(id, input));
+				saved = await withStepUp(() => updatePhone(id, input, version));
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
 				if (err instanceof ApiError && err.code === 'changed_meanwhile') {

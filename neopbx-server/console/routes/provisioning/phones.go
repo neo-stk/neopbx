@@ -345,6 +345,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// A form loaded before another change is refused (If-Match, #1383)
+	if !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
+		return
+	}
 	var in phoneInput
 	if !kit.Bind(w, r, &in) {
 		return

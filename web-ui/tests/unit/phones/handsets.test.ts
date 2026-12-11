@@ -95,12 +95,14 @@ describe('HandsetList', () => {
 		expect(screen.queryAllByRole('button')).toHaveLength(0);
 	});
 
-	test('removing a handset sends DELETE for that handset and hands the new phone on', async () => {
+	test('removing a handset sends DELETE for that handset, on the copy it shows (#1383), and hands the new phone on', async () => {
 		const calls: string[] = [];
+		const versions: (string | null)[] = [];
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string, init?: RequestInit) => {
 				calls.push(`${init?.method} ${url}`);
+				versions.push(new Headers(init?.headers).get('If-Match'));
 				return new Response(JSON.stringify({ success: true, data: { ...base, handsets: [] } }), {
 					status: 200,
 					headers: { 'Content-Type': 'application/json' }
@@ -112,6 +114,7 @@ describe('HandsetList', () => {
 		await fireEvent.click(screen.getByRole('button', { name: en.phones.handset_remove }));
 		await waitFor(() => expect(changed).toHaveBeenCalledOnce());
 		expect(calls).toEqual(['DELETE /api/phones/1/handsets/3']);
+		expect(versions).toEqual([`"${base.updated_at}"`]);
 		expect(changed.mock.calls[0]![0].handsets).toEqual([]);
 	});
 
