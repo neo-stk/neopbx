@@ -6397,6 +6397,12 @@ abstract class AppLocalizations {
   /// **'Scan QR code'**
   String get signInScanQr;
 
+  /// Product key mobile.sign_in.session_after_call
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Sign in again after this call.'**
+  String get signInSessionAfterCall;
+
   /// Product key mobile.sign_in.session_ended
   ///
   /// In en, this message translates to:

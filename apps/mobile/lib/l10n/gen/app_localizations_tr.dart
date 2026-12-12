@@ -3486,6 +3486,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get signInScanQr => 'QR kodu tara';
 
   @override
+  String get signInSessionAfterCall => 'Oturumunuz sona erdi. Bu aramadan sonra yeniden oturum açın.';
+
+  @override
   String get signInSessionEnded => 'Oturumun sunucuda sona erdiği için tekrar oturum açman gerekiyor.';
 
   @override

@@ -3483,6 +3483,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get signInScanQr => 'Quét mã QR';
 
   @override
+  String get signInSessionAfterCall => 'Phiên của bạn đã kết thúc. Hãy đăng nhập lại sau cuộc gọi này.';
+
+  @override
   String get signInSessionEnded => 'Phiên của bạn đã kết thúc trên máy chủ nên bạn cần đăng nhập lại.';
 
   @override

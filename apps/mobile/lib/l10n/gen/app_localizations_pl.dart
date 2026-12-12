@@ -3493,6 +3493,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get signInScanQr => 'Zeskanuj kod QR';
 
   @override
+  String get signInSessionAfterCall => 'Twoja sesja się zakończyła. Zaloguj się ponownie po tej rozmowie.';
+
+  @override
   String get signInSessionEnded => 'Twoja sesja zakończyła się na serwerze, więc musisz zalogować się ponownie.';
 
   @override

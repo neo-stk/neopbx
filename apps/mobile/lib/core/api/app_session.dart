@@ -61,6 +61,10 @@ enum AppReachabilityKind {
 
   /// HTTP 5xx (or unexpected non-revocation server/gateway failure).
   serverError,
+
+  /// The session ended while a call was up: the call goes on, and the
+  /// person signs in again after it (#1189).
+  signInAfterCall,
 }
 
 /// Non-revoking reachability block recorded when the server refuses a refresh

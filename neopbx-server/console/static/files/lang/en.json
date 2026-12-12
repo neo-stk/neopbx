@@ -6590,6 +6590,7 @@
       "recovery_text": "Each code signs you in once if you lose this phone. Keep them somewhere safe. You see them only now.",
       "recovery_title": "Save your recovery codes",
       "scan_qr": "Scan QR code",
+      "session_after_call": "Your session ended. Sign in again after this call.",
       "session_ended": "Your session ended on the server, so you need to sign in again.",
       "session_migrated": "This app updated how sign-in works, so you need to sign in again.",
       "session_not_saved": "Your renewed session could not be saved. Please sign in again.",

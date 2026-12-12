@@ -280,6 +280,16 @@ class SessionDeleteFailures extends Notifier<Set<String>> {
 /// never ends a newer sign-in to the same phone system.
 typedef EndedSession = ({String sessionId, String keyId});
 
+/// The phone systems with a call up here now (the call service sets it).
+final systemsInCallProvider = NotifierProvider<SystemsInCall, Set<String>>(SystemsInCall.new);
+
+class SystemsInCall extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void set(Set<String> ids) => state = ids;
+}
+
 /// The phone systems on this phone and the active one.
 final phoneSystemsProvider = AsyncNotifierProvider<PhoneSystemsController, PhoneSystems>(PhoneSystemsController.new);
 
@@ -288,8 +298,17 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   PhoneSystemsRepository get _repo => ref.read(phoneSystemsRepositoryProvider);
   final _signingOut = <String, Future<void>>{};
 
+  /// Automatic sign-outs waiting for the last call of their system to end.
+  final _afterCall = <String, ({AppSignOutReason reason, EndedSession? session})>{};
+
   @override
   Future<PhoneSystems> build() async {
+    ref.listen(systemsInCallProvider, (_, inCall) {
+      for (final id in _afterCall.keys.where((id) => !inCall.contains(id)).toList()) {
+        final waiting = _afterCall.remove(id)!;
+        unawaited(_markSignedOut(id, reason: waiting.reason, session: waiting.session));
+      }
+    });
     final loaded = await _repo.load();
     // Deletes the keyring refused before (a sign-out, a removed system).
     unawaited(_repo.retryDeletes());
@@ -586,14 +605,35 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final ended = appSession == null
         ? await _sessionOf(id)
         : (sessionId: appSession.sessionId, keyId: appSession.keyId);
+    _afterCall.remove(id);
     await _markSignedOut(id, reason: AppSignOutReason.none, session: ended, onServer: appSession);
   }
 
   /// The server ended or refused the session: wipe credentials, install key
   /// and cached account data here. Only for [session], or the one signed in
   /// when this starts: a newer sign-in to the same system stays.
-  Future<void> markSignedOut(String id, {AppSignOutReason reason = AppSignOutReason.none, EndedSession? session}) =>
-      _markSignedOut(id, reason: reason, session: session);
+  ///
+  /// One the app finds by itself (a refused renewal, a revoked session)
+  /// never ends a call: while a call is up on the system, it keeps its call
+  /// engine and its connection, says that the person signs in again after
+  /// the call, and signs out once the last call has ended. One the person
+  /// asks for ([byPerson]) goes at once.
+  Future<void> markSignedOut(
+    String id, {
+    AppSignOutReason reason = AppSignOutReason.none,
+    EndedSession? session,
+    bool byPerson = false,
+  }) async {
+    if (!byPerson && ref.read(systemsInCallProvider).contains(id)) {
+      _afterCall[id] ??= (reason: reason, session: session);
+      ref
+          .read(systemReachabilityProvider.notifier)
+          .setBlock(id, const AppReachabilityBlock(kind: AppReachabilityKind.signInAfterCall));
+      return;
+    }
+    _afterCall.remove(id);
+    return _markSignedOut(id, reason: reason, session: session);
+  }
 
   Future<void> _markSignedOut(
     String id, {

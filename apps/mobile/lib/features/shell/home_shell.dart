@@ -342,6 +342,7 @@ String phoneSystemReachabilityText(AppLocalizations l10n, AppReachabilityBlock b
   AppReachabilityKind.addressBlocked => l10n.errorAddressBlocked,
   AppReachabilityKind.rateLimited => l10n.errorRateLimited,
   AppReachabilityKind.serverError => l10n.errorServer,
+  AppReachabilityKind.signInAfterCall => l10n.signInSessionAfterCall,
 };
 
 /// One sentence explaining why a phone system was signed out, or null when

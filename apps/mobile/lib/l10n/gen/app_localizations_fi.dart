@@ -3489,6 +3489,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get signInScanQr => 'Skannaa QR-koodi';
 
   @override
+  String get signInSessionAfterCall => 'Istuntosi päättyi. Kirjaudu uudelleen tämän puhelun jälkeen.';
+
+  @override
   String get signInSessionEnded => 'Istuntosi päättyi palvelimella, joten sinun on kirjauduttava uudelleen.';
 
   @override

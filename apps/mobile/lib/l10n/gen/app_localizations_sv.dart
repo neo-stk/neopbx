@@ -3490,6 +3490,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get signInScanQr => 'Skanna QR-kod';
 
   @override
+  String get signInSessionAfterCall => 'Din session har avslutats. Logga in igen efter det här samtalet.';
+
+  @override
   String get signInSessionEnded => 'Din session avslutades på servern, så du behöver logga in igen.';
 
   @override

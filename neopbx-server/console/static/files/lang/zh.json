@@ -6590,6 +6590,7 @@
       "recovery_text": "如果丢失此手机，每个代码可让你登录一次。请妥善保管。它们只在此刻显示。",
       "recovery_title": "保存恢复码",
       "scan_qr": "扫描二维码",
+      "session_after_call": "你的会话已结束。请在此通话结束后重新登录。",
       "session_ended": "你的会话已在服务器上结束，因此需要重新登录。",
       "session_migrated": "应用已更新登录方式，因此需要重新登录。",
       "session_not_saved": "无法保存续期后的会话。请重新登录。",

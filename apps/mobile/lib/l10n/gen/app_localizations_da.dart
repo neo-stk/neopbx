@@ -3483,6 +3483,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get signInScanQr => 'Scan QR-kode';
 
   @override
+  String get signInSessionAfterCall => 'Din session er afsluttet. Log ind igen efter dette opkald.';
+
+  @override
   String get signInSessionEnded => 'Din session sluttede på serveren, så du skal logge ind igen.';
 
   @override

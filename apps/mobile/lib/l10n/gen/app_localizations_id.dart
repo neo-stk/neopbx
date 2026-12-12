@@ -3492,6 +3492,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get signInScanQr => 'Pindai kode QR';
 
   @override
+  String get signInSessionAfterCall => 'Sesi Anda berakhir. Masuk lagi setelah panggilan ini.';
+
+  @override
   String get signInSessionEnded => 'Sesi Anda berakhir di server, sehingga Anda perlu masuk lagi.';
 
   @override

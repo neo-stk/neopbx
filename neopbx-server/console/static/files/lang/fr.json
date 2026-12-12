@@ -6590,6 +6590,7 @@
       "recovery_text": "Chaque code vous connecte une fois si vous perdez ce téléphone. Gardez-les en lieu sûr. Vous ne les voyez que maintenant.",
       "recovery_title": "Enregistrez vos codes de récupération",
       "scan_qr": "Scanner le code QR",
+      "session_after_call": "Votre session est terminée. Reconnectez-vous après cet appel.",
       "session_ended": "Votre session a pris fin sur le serveur, vous devez donc vous reconnecter.",
       "session_migrated": "L’application a mis à jour sa connexion, vous devez donc vous reconnecter.",
       "session_not_saved": "Votre session renouvelée n'a pas pu être enregistrée. Reconnectez-vous.",

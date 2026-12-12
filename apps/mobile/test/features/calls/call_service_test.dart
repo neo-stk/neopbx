@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/api/app_api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
 import 'package:neopbx/core/api/server_address.dart';
@@ -3946,6 +3947,119 @@ void main() {
       await service.onSignedOut!('fernhill', 'sess-app-new');
       expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
     });
+    test(
+      'an emergency call on a computer outlives lost renewal answers: the sign-out waits for its hang-up (#1189)',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final server = _RealDpopSipServer();
+        await server.start();
+        addTearDown(server.close);
+
+        final sys = PhoneSystem(
+          id: 'fernhill',
+          address: server.address,
+          name: 'Fernhill IT',
+          username: 'e2e_owner',
+          extension: '200',
+          signedIn: true,
+          installKeyId: 'key-fernhill',
+        );
+        final (prefs, secrets) = storesWith([sys]);
+        await secrets.write(
+          sys.sessionKey,
+          AppSessionCredentials(
+            sessionId: 'sess-app-1',
+            keyId: 'key-fernhill',
+            accessToken: server.currentAccessToken,
+            refreshToken: server.currentRefreshToken,
+            accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+            refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
+          ).encode(),
+        );
+        final keys = MemoryInstallKeyStore();
+        await keys.ensureKey('key-fernhill');
+        final telecom = tc.FakeTelecom();
+        final uas = <_FakeSipUa>[];
+        final container = ProviderContainer(
+          retry: (_, _) => null,
+          overrides: [
+            appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
+            preferencesProvider.overrideWithValue(prefs),
+            secretStoreProvider.overrideWithValue(secrets),
+            installKeyStoreProvider.overrideWithValue(keys),
+            sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+            connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new)),
+            spentTokenNotesProvider.overrideWithValue(MemorySpentTokenNotes()),
+            telecomProvider.overrideWithValue(telecom),
+            appPermissionsProvider.overrideWithValue(FakeAppPermissions()),
+            phoneDialerProvider.overrideWithValue(FakePhoneDialer(countryIsoValue: 'DE')),
+            connectivityMonitorProvider.overrideWithValue(const ce.StaticConnectivityMonitor()),
+            callTonePlayerProvider.overrideWithValue(FakeCallTonePlayer()),
+            callAudioServiceProvider.overrideWithValue(FakeCallAudioService()),
+            callEngineBuilderProvider.overrideWithValue(
+              (_, config) => ce.CallEngine(
+                ce.CallEngineConfig(
+                  socketBase: config.socketBase,
+                  credentialProvider: config.credentialProvider,
+                  iceServerProvider: config.iceServerProvider,
+                  connectivityMonitor: config.connectivityMonitor,
+                  audioRouteController: config.audioRouteController,
+                  noiseSuppressionController: config.noiseSuppressionController,
+                  mergeDelegate: config.mergeDelegate,
+                  mediaEngine: _FakeMediaEngine(),
+                  userAgentFactory: (uaCfg) {
+                    final ua = _FakeSipUa(uaCfg);
+                    uas.add(ua);
+                    return ua;
+                  },
+                  clock: config.clock,
+                  statisticsInterval: const Duration(hours: 1),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(() async {
+          container.dispose();
+          await telecom.dispose();
+        });
+
+        await container.read(phoneSystemsProvider.future);
+        final service = container.read(mobileCallServiceProvider);
+        await server.waitUntil(() => service.registrationStateOf('fernhill') == ce.RegistrationState.registered);
+
+        // The emergency call goes through the phone system on a computer.
+        await service.call('112');
+        await server.waitUntil(() => uas.isNotEmpty && uas.last.sessions.isNotEmpty);
+        expect(uas.last.dialedTargets.single, contains('112'));
+        await uas.last.sessions.single.simulateRemoteAnswer();
+        await server.waitUntil(() => service.current?.phase == CallPhase.active);
+
+        // Its renewal's answer is lost, and its retry's too.
+        server.loseRefreshAnswers = 2;
+        final conn = (await container.read(connectionProvider('fernhill').future))!;
+        await expectLater((conn.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshCalls, 2);
+        await server.waitUntil(
+          () => container.read(systemReachabilityProvider)['fernhill']?.kind == AppReachabilityKind.signInAfterCall,
+        );
+
+        // The call is up, on the same engine; the system waits signed in.
+        expect(service.current?.phase, CallPhase.active);
+        expect(uas.last.sessions.single.hungUp, isFalse);
+        expect(telecom.activeCalls, hasLength(1), reason: 'the system\'s call is not ended');
+        expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+
+        // Hung up: now the system signs out, for the reason found.
+        service.hangUp();
+        await server.waitUntil(() => !container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn);
+        expect(
+          container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedOutReason,
+          AppSignOutReason.renewalNotSaved,
+        );
+      },
+    );
 
     test('4401 on /ws/sip keeps install key and tokens on 403 address_not_allowed, recovers on resume, and signs out on 401 token_invalid', () async {
       final server = _RealDpopSipServer();
@@ -4083,6 +4197,9 @@ class _RealDpopSipServer {
   bool _accessExpired = false;
   bool ipBlocked = false;
   (int, String, String)? refreshFailure;
+
+  /// How many of the next refresh answers are lost on the way back.
+  int loseRefreshAnswers = 0;
 
   int sipCredentialCalls = 0;
   int sipUpgrades = 0;
@@ -4245,6 +4362,11 @@ class _RealDpopSipServer {
     final rawBody = await utf8.decodeStream(req);
     if (req.method == 'POST' && path == '/api/app/refresh') {
       refreshCalls++;
+      if (loseRefreshAnswers > 0) {
+        loseRefreshAnswers--;
+        (await req.response.detachSocket(writeHeaders: false)).destroy();
+        return;
+      }
       if (!_verifyDpop(req, requireAccessToken: false) || req.headers.value('X-NeoPBX-App-Version') != '1') {
         return _error(req, 401, 'token_invalid', 'Bad proof');
       }

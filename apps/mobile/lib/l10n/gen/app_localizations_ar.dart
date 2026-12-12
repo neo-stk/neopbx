@@ -3469,6 +3469,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signInScanQr => 'مسح رمز QR';
 
   @override
+  String get signInSessionAfterCall => 'انتهت جلستك. سجّل الدخول مرة أخرى بعد هذه المكالمة.';
+
+  @override
   String get signInSessionEnded => 'انتهت جلستك على الخادم، لذا تحتاج إلى تسجيل الدخول مجددًا.';
 
   @override

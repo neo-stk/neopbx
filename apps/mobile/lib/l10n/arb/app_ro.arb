@@ -1043,6 +1043,7 @@
   "signInRecoveryText": "Fiecare cod te autentifică o dată dacă pierzi acest telefon. Păstrează-le într-un loc sigur. Le vezi doar acum.",
   "signInRecoveryTitle": "Salvează codurile de recuperare",
   "signInScanQr": "Scanează codul QR",
+  "signInSessionAfterCall": "Sesiunea s-a încheiat. Autentifică-te din nou după acest apel.",
   "signInSessionEnded": "Sesiunea ta s-a încheiat pe server, așa că trebuie să te conectezi din nou.",
   "signInSessionMigrated": "Aplicația a actualizat modul de conectare, așa că trebuie să te conectezi din nou.",
   "signInSessionNotSaved": "Sesiunea reînnoită nu a putut fi salvată. Conectează-te din nou.",

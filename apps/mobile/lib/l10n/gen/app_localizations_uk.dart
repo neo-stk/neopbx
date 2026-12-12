@@ -3487,6 +3487,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get signInScanQr => 'Сканувати QR-код';
 
   @override
+  String get signInSessionAfterCall => 'Ваш сеанс завершено. Увійдіть знову після цього дзвінка.';
+
+  @override
   String get signInSessionEnded => 'Твою сесію завершено на сервері, тому потрібно увійти ще раз.';
 
   @override

@@ -1043,6 +1043,7 @@
   "signInRecoveryText": "Hver kode logger dig ind én gang, hvis du mister denne telefon. Opbevar dem et sikkert sted. Du ser dem kun nu.",
   "signInRecoveryTitle": "Gem dine gendannelseskoder",
   "signInScanQr": "Scan QR-kode",
+  "signInSessionAfterCall": "Din session er afsluttet. Log ind igen efter dette opkald.",
   "signInSessionEnded": "Din session sluttede på serveren, så du skal logge ind igen.",
   "signInSessionMigrated": "Appen har opdateret måden at logge ind på, så du skal logge ind igen.",
   "signInSessionNotSaved": "Din fornyede session kunne ikke gemmes. Log ind igen.",

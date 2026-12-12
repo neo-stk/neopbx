@@ -1043,6 +1043,7 @@
   "signInRecoveryText": "Bu telefonu kaybedersen her kod seni bir kez oturum açtırır. Onları güvenli bir yerde sakla. Onları yalnızca şimdi görürsün.",
   "signInRecoveryTitle": "Kurtarma kodlarını kaydet",
   "signInScanQr": "QR kodu tara",
+  "signInSessionAfterCall": "Oturumunuz sona erdi. Bu aramadan sonra yeniden oturum açın.",
   "signInSessionEnded": "Oturumun sunucuda sona erdiği için tekrar oturum açman gerekiyor.",
   "signInSessionMigrated": "Uygulama oturum açma yöntemini güncellediği için tekrar oturum açman gerekiyor.",
   "signInSessionNotSaved": "Yenilenen oturumun kaydedilemedi. Lütfen yeniden oturum aç.",

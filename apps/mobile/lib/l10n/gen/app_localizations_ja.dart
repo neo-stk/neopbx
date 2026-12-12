@@ -3433,6 +3433,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signInScanQr => 'QR コードをスキャン';
 
   @override
+  String get signInSessionAfterCall => 'セッションが終了しました。この通話の後でもう一度サインインしてください。';
+
+  @override
   String get signInSessionEnded => 'サーバー上でセッションが終了したため、もう一度サインインする必要があります。';
 
   @override

@@ -1043,6 +1043,7 @@
   "signInRecoveryText": "Ogni codice ti fa accedere una volta se perdi questo telefono. Conservali in un posto sicuro. Li vedi solo ora.",
   "signInRecoveryTitle": "Salva i codici di recupero",
   "signInScanQr": "Scansiona codice QR",
+  "signInSessionAfterCall": "La sessione è terminata. Accedi di nuovo dopo questa chiamata.",
   "signInSessionEnded": "La tua sessione è terminata sul server, quindi devi accedere di nuovo.",
   "signInSessionMigrated": "L’app ha aggiornato il metodo di accesso, quindi devi accedere di nuovo.",
   "signInSessionNotSaved": "Non è stato possibile salvare la sessione rinnovata. Accedi di nuovo.",

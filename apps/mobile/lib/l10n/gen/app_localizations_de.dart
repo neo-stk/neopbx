@@ -3505,6 +3505,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get signInScanQr => 'QR-Code scannen';
 
   @override
+  String get signInSessionAfterCall => 'Deine Sitzung ist beendet. Melde dich nach diesem Anruf wieder an.';
+
+  @override
   String get signInSessionEnded => 'Deine Sitzung wurde auf dem Server beendet, melde dich bitte neu an.';
 
   @override

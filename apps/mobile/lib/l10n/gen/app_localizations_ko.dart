@@ -3434,6 +3434,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get signInScanQr => 'QR 코드 스캔';
 
   @override
+  String get signInSessionAfterCall => '세션이 종료되었습니다. 이 통화가 끝나면 다시 로그인하세요.';
+
+  @override
   String get signInSessionEnded => '서버에서 세션이 종료되어 다시 로그인해야 합니다.';
 
   @override

@@ -3433,6 +3433,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInScanQr => '扫描二维码';
 
   @override
+  String get signInSessionAfterCall => '你的会话已结束。请在此通话结束后重新登录。';
+
+  @override
   String get signInSessionEnded => '你的会话已在服务器上结束，因此需要重新登录。';
 
   @override
@@ -7576,6 +7579,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get signInScanQr => '掃描 QR 碼';
+
+  @override
+  String get signInSessionAfterCall => '你的工作階段已結束。請在這通電話結束後重新登入。';
 
   @override
   String get signInSessionEnded => '你的工作階段已在伺服器上結束，因此需要重新登入。';

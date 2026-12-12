@@ -1043,6 +1043,7 @@
   "signInRecoveryText": "Ha elveszíted ezt a telefont, minden kód egyszer bejelentkeztet. Tartsd őket biztonságos helyen. Csak most látod őket.",
   "signInRecoveryTitle": "Mentsd el a helyreállító kódokat",
   "signInScanQr": "QR-kód beolvasása",
+  "signInSessionAfterCall": "A munkameneted véget ért. A hívás után jelentkezz be újra.",
   "signInSessionEnded": "A munkameneted véget ért a szerveren, ezért újra be kell jelentkezned.",
   "signInSessionMigrated": "Az alkalmazás frissítette a bejelentkezés módját, ezért újra be kell jelentkezned.",
   "signInSessionNotSaved": "A megújított munkamenetedet nem sikerült menteni. Jelentkezz be újra.",

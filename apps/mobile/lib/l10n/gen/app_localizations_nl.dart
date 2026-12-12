@@ -3497,6 +3497,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get signInScanQr => 'QR-code scannen';
 
   @override
+  String get signInSessionAfterCall => 'Je sessie is beëindigd. Meld je na dit gesprek opnieuw aan.';
+
+  @override
   String get signInSessionEnded => 'Je sessie is op de server beëindigd, dus je moet je opnieuw aanmelden.';
 
   @override
