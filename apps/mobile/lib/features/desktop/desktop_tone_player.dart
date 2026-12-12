@@ -40,31 +40,45 @@ abstract interface class SoundPlayer {
   /// The outputs a sound can be played on; empty where the system does not
   /// say.
   Future<List<SoundDevice>> devices();
+
+  /// True while the last sound played on the system's own output because
+  /// the chosen one was not there or would not play.
+  ValueListenable<bool> get fellBack;
 }
 
 /// Windows: `PlaySound` in the runner (`windows/runner/desktop_sound.cpp`).
 class WindowsSoundPlayer implements SoundPlayer {
-  const WindowsSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel;
+  WindowsSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel;
 
   static const defaultChannel = MethodChannel('org.neopbx.app/desktop_sound');
   final MethodChannel _channel;
+  final _fellBack = ValueNotifier(false);
+
+  @override
+  ValueListenable<bool> get fellBack => _fellBack;
 
   @override
   Future<void> play(String path, {required bool loop, String? device}) async {
     try {
-      await _channel.invokeMethod<void>('play', {'path': path, 'loop': loop, 'device': ?device});
+      final answer = await _channel.invokeMethod<Object?>('play', {'path': path, 'loop': loop, 'device': ?device});
+      _fellBack.value = answer is Map && answer['fallback'] == true;
     } on MissingPluginException {
       // A host without the runner: silent.
     }
   }
 
-  /// The outputs `waveOut` knows, by name (an index changes when a device
-  /// comes or goes; the runner finds the name again when it plays).
+  /// The outputs `waveOut` knows, by their endpoint ID (an index changes
+  /// when a device comes or goes, and two outputs can share a name; the
+  /// runner finds the endpoint again when it plays).
   @override
   Future<List<SoundDevice>> devices() async {
     try {
-      final names = await _channel.invokeListMethod<String>('devices') ?? const [];
-      return [for (final n in names) SoundDevice(n, n)];
+      final list = await _channel.invokeListMethod<Object?>('devices') ?? const [];
+      return [
+        for (final d in list)
+          if (d is Map && d['id'] is String && d['name'] is String)
+            SoundDevice(d['id']! as String, d['name']! as String),
+      ];
     } on MissingPluginException {
       return const [];
     } on PlatformException {
@@ -102,6 +116,15 @@ class LinuxSoundPlayer implements SoundPlayer {
   int _generation = 0;
   String? _found;
 
+  final _fellBack = ValueNotifier(false);
+
+  @override
+  ValueListenable<bool> get fellBack => _fellBack;
+
+  /// Players that started but could not play on the system's own output:
+  /// the next one is tried, so a call never rings silently while one works.
+  final Set<String> _broken = {};
+
   /// The player's own way of naming the output: PulseAudio's sink name for
   /// paplay and pw-play; aplay speaks ALSA, so it plays on the default.
   static List<String> deviceArguments(String player, String? device) => device == null
@@ -112,13 +135,13 @@ class LinuxSoundPlayer implements SoundPlayer {
           _ => const [],
         };
 
-  Future<Process?> _launch(String path, String? device) async {
+  Future<(Process, String)?> _launch(String path, String? device) async {
     final known = _found;
-    for (final p in known != null ? [known] : players) {
+    for (final p in known != null ? [known] : players.where((p) => !_broken.contains(p))) {
       try {
         final process = await _start(p, [...deviceArguments(p, device), path]);
         _found = p;
-        return process;
+        return (process, p);
       } on ProcessException {
         // Not installed: the next one.
       }
@@ -131,12 +154,14 @@ class LinuxSoundPlayer implements SoundPlayer {
     await stop();
     final generation = ++_generation;
     var on = device;
+    _fellBack.value = false;
     Future<void> once() async {
-      final process = await _launch(path, on);
-      if (process == null || generation != _generation) {
-        process?.kill();
+      final launched = await _launch(path, on);
+      if (launched == null || generation != _generation) {
+        launched?.$1.kill();
         return;
       }
+      final (process, player) = launched;
       _process = process;
       unawaited(process.stdout.drain<void>());
       unawaited(process.stderr.drain<void>());
@@ -145,6 +170,14 @@ class LinuxSoundPlayer implements SoundPlayer {
       if (code != 0 && on != null) {
         // The device is gone (unplugged, renamed): the system's own output.
         on = null;
+        _fellBack.value = true;
+        await once();
+        return;
+      }
+      if (code != 0) {
+        // This player cannot play here at all: the next one there is.
+        _broken.add(player);
+        _found = null;
         await once();
         return;
       }
@@ -227,30 +260,61 @@ class DesktopTonePlayer implements CallTonePlayer {
   // still being written wins over the play it overtook.
   int _generation = 0;
 
-  Future<void> _play(String key, Uint8List Function() build, {required bool loop, String? device}) async {
-    _playing = key;
+  /// The tones wanted now, by kind; one plays at a time, the one first in
+  /// [_order]. A call's ringing goes over everything, the call-waiting tone
+  /// over ring-back, and Settings' preview and test tone only when no call
+  /// tone is wanted; a call tone that comes ends them.
+  final Map<String, _Wanted> _wanted = {};
+  static const _order = ['ring', 'call_waiting', 'ringback', 'preview', 'test'];
+
+  Future<void> _want(String kind, _Wanted tone) async {
+    if (kind == 'ring' || kind == 'call_waiting' || kind == 'ringback') {
+      _wanted.remove('preview');
+      _wanted.remove('test');
+    } else if (_wanted.keys.any((k) => _order.indexOf(k) < _order.indexOf('preview'))) {
+      // A call's tone plays: no preview over it.
+      return;
+    }
+    _wanted[kind] = tone;
+    // A tone played once starts again when asked again.
+    if (!tone.loop) _playing = null;
+    await _apply();
+  }
+
+  Future<void> _unwant(String kind) async {
+    if (_wanted.remove(kind) == null) return;
+    await _apply();
+  }
+
+  Future<void> _apply() async {
+    final kind = _order.where(_wanted.containsKey).firstOrNull;
+    final tone = kind == null ? null : _wanted[kind];
+    if (tone == null) {
+      if (_playing == null) return;
+      _playing = null;
+      _generation++;
+      await _player.stop();
+      return;
+    }
+    // The kind too: the preview and a call's ringing can be the same tone.
+    final what = '$kind:${tone.key}';
+    if (_playing == what) return;
+    _playing = what;
     final generation = ++_generation;
-    final path = await _file(key, build);
+    final path = await _file(tone.key, tone.build);
     if (generation != _generation) return;
-    await _player.play(path, loop: loop, device: device);
+    await _player.play(path, loop: tone.loop, device: tone.device);
   }
 
-  Future<void> _stop(bool Function(String key) which) async {
-    final playing = _playing;
-    if (playing == null || !which(playing)) return;
-    _playing = null;
-    _generation++;
-    await _player.stop();
-  }
-
+  /// What plays now, as `kind:key` (`ring:ring_chord`).
   @visibleForTesting
   String? get playing => _playing;
 
   @override
-  Future<void> playRingback() => _play('ringback', CallToneGenerator.ringbackWav, loop: true);
+  Future<void> playRingback() => _want('ringback', _Wanted('ringback', CallToneGenerator.ringbackWav, loop: true));
 
   @override
-  Future<void> stopRingback() => _stop((k) => k == 'ringback');
+  Future<void> stopRingback() => _unwant('ringback');
 
   // The phones' system plays the busy and ended tones; the call engine's
   // audio carries what the phone system sends meanwhile.
@@ -261,26 +325,40 @@ class DesktopTonePlayer implements CallTonePlayer {
   Future<void> stopEndTone() async {}
 
   @override
-  Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) =>
-      _play('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: loop, device: _ringDevice());
+  Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) => _want(
+    'ring',
+    _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: loop, device: _ringDevice()),
+  );
 
   @override
-  Future<void> stopRingtone() => _stop((k) => k.startsWith('ring_'));
+  Future<void> stopRingtone() => _unwant('ring');
 
   @override
-  Future<void> playCallWaiting() => _play('call_waiting', CallToneGenerator.callWaitingWav, loop: true);
+  Future<void> playRingtonePreview(RingToneChoice tone) => _want(
+    'preview',
+    _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: false, device: _ringDevice()),
+  );
 
   @override
-  Future<void> stopCallWaiting() => _stop((k) => k == 'call_waiting');
+  Future<void> stopRingtonePreview() => _unwant('preview');
 
   @override
-  Future<void> playTestTone() => _play('test_tone', CallToneGenerator.testToneWav, loop: false, device: _ringDevice());
+  Future<void> playCallWaiting() =>
+      _want('call_waiting', _Wanted('call_waiting', CallToneGenerator.callWaitingWav, loop: true));
 
   @override
-  Future<void> stopTestTone() => _stop((k) => k == 'test_tone');
+  Future<void> stopCallWaiting() => _unwant('call_waiting');
+
+  @override
+  Future<void> playTestTone() =>
+      _want('test', _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: _ringDevice()));
+
+  @override
+  Future<void> stopTestTone() => _unwant('test');
 
   @override
   Future<void> dispose() async {
+    _wanted.clear();
     _playing = null;
     _generation++;
     await _player.stop();
@@ -290,4 +368,15 @@ class DesktopTonePlayer implements CallTonePlayer {
       // Left for the system to clear.
     }
   }
+}
+
+/// A tone to play: its file's key and content, looped or once, on which
+/// output (null: the system's own).
+class _Wanted {
+  const _Wanted(this.key, this.build, {required this.loop, this.device});
+
+  final String key;
+  final Uint8List Function() build;
+  final bool loop;
+  final String? device;
 }

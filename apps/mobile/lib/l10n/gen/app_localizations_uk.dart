@@ -1673,6 +1673,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopRingDevice => 'Дзвонити на';
 
   @override
+  String get desktopRingDeviceGone => 'Не під’єднано: дзвонить на виході комп’ютера';
+
+  @override
   String get desktopRingToneSystem => 'Типовий';
 
   @override
@@ -3202,6 +3205,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Видалити $name?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac дзвонить на власному звуковому виході.';
 
   @override
   String get settingsRingTone => 'Мелодія дзвінка';

@@ -2441,6 +2441,10 @@
   "@desktopRingDevice": {
     "description": "Product key mobile.desktop.ring_device"
   },
+  "desktopRingDeviceGone": "Not connected: rings on the computer's output",
+  "@desktopRingDeviceGone": {
+    "description": "Product key mobile.desktop.ring_device_gone"
+  },
   "desktopRingToneSystem": "Default",
   "@desktopRingToneSystem": {
     "description": "Product key mobile.desktop.ring_tone_system"
@@ -4604,6 +4608,10 @@
         "type": "String"
       }
     }
+  },
+  "settingsRingMacOutput": "A Mac rings on its own sound output.",
+  "@settingsRingMacOutput": {
+    "description": "Product key mobile.settings.ring_mac_output"
   },
   "settingsRingTone": "Ring tone",
   "@settingsRingTone": {

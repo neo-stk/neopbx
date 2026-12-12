@@ -1669,6 +1669,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopRingDevice => 'الرنين على';
 
   @override
+  String get desktopRingDeviceGone => 'غير متصل: يرن على مخرج الكمبيوتر';
+
+  @override
   String get desktopRingToneSystem => 'افتراضي';
 
   @override
@@ -3188,6 +3191,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'إزالة $name؟';
   }
+
+  @override
+  String get settingsRingMacOutput => 'يرن جهاز Mac على مخرج الصوت الخاص به.';
 
   @override
   String get settingsRingTone => 'نغمة الرنين';

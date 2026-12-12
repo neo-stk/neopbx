@@ -1677,6 +1677,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopRingDevice => 'Squilla su';
 
   @override
+  String get desktopRingDeviceGone => 'Non collegato: squilla sull’uscita del computer';
+
+  @override
   String get desktopRingToneSystem => 'Predefinito';
 
   @override
@@ -3213,6 +3216,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Rimuovere $name?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Un Mac squilla sulla propria uscita audio.';
 
   @override
   String get settingsRingTone => 'Suoneria';

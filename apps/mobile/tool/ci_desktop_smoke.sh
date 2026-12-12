@@ -69,3 +69,13 @@ if [ "$device" = linux ]; then
     --target=integration_test/desktop_server_argument_test.dart \
     -a --server=https://pbx.fernhill.example
 fi
+
+# The ring output's choice on Windows, built with the app (windows/runner).
+if [ "$device" = windows ]; then
+  sound_test="$(find build/windows -name desktop_sound_test.exe | head -1)"
+  if [ -z "$sound_test" ]; then
+    echo "ci_desktop_smoke.sh: desktop_sound_test.exe was not built" >&2
+    exit 1
+  fi
+  "$sound_test"
+fi

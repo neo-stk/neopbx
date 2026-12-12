@@ -1671,6 +1671,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopRingDevice => 'Ring on';
 
   @override
+  String get desktopRingDeviceGone => 'Not connected: rings on the computer\'s output';
+
+  @override
   String get desktopRingToneSystem => 'Default';
 
   @override
@@ -3194,6 +3197,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Remove $name?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'A Mac rings on its own sound output.';
 
   @override
   String get settingsRingTone => 'Ring tone';

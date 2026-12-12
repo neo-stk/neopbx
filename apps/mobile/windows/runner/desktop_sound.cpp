@@ -1,4 +1,5 @@
 #include "desktop_sound.h"
+#include "desktop_sound_outputs.h"
 
 // clang-format off
 #include <windows.h>
@@ -42,15 +43,33 @@ std::string Utf8(const wchar_t* wide) {
   return out;
 }
 
-// The outputs waveOut knows, by name, in its order.
-std::vector<std::string> OutputNames() {
-  std::vector<std::string> names;
-  UINT count = waveOutGetNumDevs();
-  for (UINT i = 0; i < count; i++) {
-    WAVEOUTCAPSW caps{};
-    if (waveOutGetDevCapsW(i, &caps, sizeof(caps)) == MMSYSERR_NOERROR) names.push_back(Utf8(caps.szPname));
-  }
-  return names;
+// DRV_QUERYFUNCTIONINSTANCEID(SIZE): the endpoint ID of a waveOut device.
+constexpr UINT kQueryEndpointSize = DRV_RESERVED + 18;
+constexpr UINT kQueryEndpoint = DRV_RESERVED + 17;
+
+// The outputs waveOut knows now, each with its endpoint ID and real index.
+std::vector<SoundOutput> Outputs() {
+  return SoundOutputs(
+      waveOutGetNumDevs(),
+      [](unsigned i) -> std::optional<std::wstring> {
+        ULONG size = 0;
+        auto device = reinterpret_cast<HWAVEOUT>(static_cast<UINT_PTR>(i));
+        if (waveOutMessage(device, kQueryEndpointSize, reinterpret_cast<DWORD_PTR>(&size), 0) != MMSYSERR_NOERROR ||
+            size == 0) {
+          return std::nullopt;
+        }
+        std::wstring id(size / sizeof(wchar_t), L'\0');
+        if (waveOutMessage(device, kQueryEndpoint, reinterpret_cast<DWORD_PTR>(id.data()), size) != MMSYSERR_NOERROR) {
+          return std::nullopt;
+        }
+        id.resize(wcsnlen(id.c_str(), id.size()));
+        return id;
+      },
+      [](unsigned i) -> std::optional<std::wstring> {
+        WAVEOUTCAPSW caps{};
+        if (waveOutGetDevCapsW(i, &caps, sizeof(caps)) != MMSYSERR_NOERROR) return std::nullopt;
+        return std::wstring(caps.szPname);
+      });
 }
 
 // A sound on a chosen output (#1291): the WAV's samples through waveOut,
@@ -136,16 +155,16 @@ void RegisterDesktopSoundChannel(flutter::BinaryMessenger* messenger) {
       PlaySoundW(nullptr, nullptr, 0);
       StopOutput();
       g_path = Wide(std::get<std::string>(path->second));
-      // A chosen output that is still there plays it; one that is gone, or
-      // a file it will not take, rings on the default: never silent.
+      // A chosen output that is still there plays it, found by its endpoint
+      // ID; one that is gone, or a file it will not take, rings on the
+      // system's own output, never silent, and the answer says so.
       auto device = args->find(EncodableValue("device"));
-      if (device != args->end() && std::holds_alternative<std::string>(device->second)) {
-        const auto names = OutputNames();
-        for (UINT i = 0; i < names.size(); i++) {
-          if (names[i] == std::get<std::string>(device->second) && PlayOnOutput(g_path, i, looped)) {
-            result->Success();
-            return;
-          }
+      bool chosen = device != args->end() && std::holds_alternative<std::string>(device->second);
+      if (chosen) {
+        auto index = FindSoundOutput(Outputs(), Wide(std::get<std::string>(device->second)));
+        if (index && PlayOnOutput(g_path, *index, looped)) {
+          result->Success(EncodableValue(EncodableMap{{EncodableValue("fallback"), EncodableValue(false)}}));
+          return;
         }
       }
       DWORD flags = SND_FILENAME | SND_ASYNC | SND_NODEFAULT | (looped ? SND_LOOP : 0);
@@ -153,14 +172,19 @@ void RegisterDesktopSoundChannel(flutter::BinaryMessenger* messenger) {
         result->Error("play_failed", "PlaySound refused the file");
         return;
       }
-      result->Success();
+      result->Success(EncodableValue(EncodableMap{{EncodableValue("fallback"), EncodableValue(chosen)}}));
     } else if (call.method_name() == "stop") {
       PlaySoundW(nullptr, nullptr, 0);
       StopOutput();
       result->Success();
     } else if (call.method_name() == "devices") {
       flutter::EncodableList list;
-      for (const auto& name : OutputNames()) list.push_back(EncodableValue(name));
+      const auto outputs = Outputs();
+      const auto labels = SoundOutputLabels(outputs);
+      for (size_t i = 0; i < outputs.size(); i++) {
+        list.push_back(EncodableValue(EncodableMap{{EncodableValue("id"), EncodableValue(Utf8(outputs[i].id.c_str()))},
+                                                   {EncodableValue("name"), EncodableValue(Utf8(labels[i].c_str()))}}));
+      }
       result->Success(EncodableValue(list));
     } else {
       result->NotImplemented();

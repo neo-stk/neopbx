@@ -1673,6 +1673,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopRingDevice => 'इस पर रिंग करें';
 
   @override
+  String get desktopRingDeviceGone => 'जुड़ा नहीं है: कंप्यूटर के आउटपुट पर बजता है';
+
+  @override
   String get desktopRingToneSystem => 'डिफ़ॉल्ट';
 
   @override
@@ -3196,6 +3199,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name हटाएँ?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac अपने ही साउंड आउटपुट पर बजता है।';
 
   @override
   String get settingsRingTone => 'रिंग टोन';

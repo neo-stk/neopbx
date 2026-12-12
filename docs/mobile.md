@@ -1042,13 +1042,24 @@ Who else can use the install key and the session on the same computer:
   like the ringer (#1289). A phone's call system plays its own.
 - **Ring on** (Settings, Calls; Windows and Linux, #1291): the output the ringer and the test tone
   play on, "Same as the computer" by default, so a loudspeaker can ring while the headset talks.
-  Ring-back and the call-waiting tone belong to the call and play where it plays. Linux lists
-  PulseAudio's sinks (`pactl -f json list sinks`, also PipeWire's) and passes the sink to `paplay
-  --device` or `pw-play --target` (`aplay` plays on the default); Windows lists `waveOut`'s outputs
-  by name and plays on the named one (`windows/runner/desktop_sound.cpp`). An output that is gone
-  rings on the default, never silently. macOS plays the tones through `just_audio`, which cannot
-  pick an output, so the row is not shown there; where the system lists no outputs it is not
-  shown either.
+  Ring-back and the call-waiting tone belong to the call and play where it plays. The list is read
+  again each time the picker opens, so an output plugged in since Settings opened is in it.
+  - Linux lists PulseAudio's sinks (`pactl -f json list sinks`, also PipeWire's) and passes the
+    sink to `paplay --device` or `pw-play --target`; `aplay` plays on the default. A player that
+    fails on the chosen sink plays again on the default; a player that fails there too is left out
+    for the next one.
+  - Windows keeps the output's endpoint ID, which stays the same when other devices come and go,
+    and looks up its `waveOut` index each time it plays (`windows/runner/desktop_sound_outputs.cpp`,
+    checked by `desktop_sound_test.exe` in the Windows smoke test). Two outputs with the same name
+    are numbered in the picker.
+  - An output that is gone, or that would not play, rings on the system's own output, never
+    silently, and the row says "Not connected: rings on the computer's output".
+  - One tone plays at a time, in this order: the ringer, the call-waiting tone, ring-back, then
+    Settings' preview and test tone. A ring tone preview never stops a call's ringing, and ring-back
+    waits while the call-waiting tone plays.
+  - macOS plays the tones through `just_audio`, which cannot pick an output, so the row is not
+    shown there and the ring tone sheet says so; where the system lists no outputs the row is not
+    shown either.
 - **The incoming-call window** (`incomingPopupProvider`, `IncomingPopup`): while the app is in the
   tray, a ringing call turns the window into concept C's small window, 360 by 104, at the lower
   corner on the strip's side, on top of other programs and without taking the keyboard: who

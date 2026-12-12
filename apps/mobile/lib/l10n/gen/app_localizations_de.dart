@@ -1681,6 +1681,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopRingDevice => 'Klingeln auf';
 
   @override
+  String get desktopRingDeviceGone => 'Nicht verbunden: klingelt am Ausgang des Computers';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override
@@ -3219,6 +3222,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name entfernen?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Ein Mac klingelt an seinem eigenen Tonausgang.';
 
   @override
   String get settingsRingTone => 'Klingelton';

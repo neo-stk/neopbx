@@ -56,11 +56,27 @@ final connectivityMonitorProvider = Provider<ce.ConnectivityMonitor>((ref) {
 /// and the outputs they can ring on); none elsewhere.
 final soundPlayerProvider = Provider<SoundPlayer?>(
   (ref) => switch (defaultTargetPlatform) {
-    TargetPlatform.windows => const WindowsSoundPlayer(),
+    TargetPlatform.windows => WindowsSoundPlayer(),
     TargetPlatform.linux => LinuxSoundPlayer(),
     _ => null,
   },
 );
+
+/// Whether the last tone played on the computer's own output because the
+/// chosen one was not there (#1291).
+final soundFellBackProvider = NotifierProvider<SoundFellBack, bool>(SoundFellBack.new);
+
+class SoundFellBack extends Notifier<bool> {
+  @override
+  bool build() {
+    final player = ref.watch(soundPlayerProvider);
+    if (player == null) return false;
+    void follow() => state = player.fellBack.value;
+    player.fellBack.addListener(follow);
+    ref.onDispose(() => player.fellBack.removeListener(follow));
+    return player.fellBack.value;
+  }
+}
 
 /// The outputs a computer can ring on; none where there is no list.
 final soundDevicesProvider = FutureProvider<List<SoundDevice>>((ref) async {
@@ -69,14 +85,18 @@ final soundDevicesProvider = FutureProvider<List<SoundDevice>>((ref) async {
 });
 
 /// Ringback, ringtone and speaker test tone player.
+/// The tone player of Windows and Linux: the system's own sound player, the
+/// ringer on the output picked in Settings.
+DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
+  ref.read(soundPlayerProvider)!,
+  ringDevice: () => ref.read(callSettingsProvider).value?.ringDevice,
+);
+
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
   // just_audio plays on Android, iOS and macOS; Windows and Linux play the
   // tones with the system's own player.
   final fallback = switch (defaultTargetPlatform) {
-    TargetPlatform.windows || TargetPlatform.linux => DesktopTonePlayer(
-      ref.read(soundPlayerProvider)!,
-      ringDevice: () => ref.read(callSettingsProvider).value?.ringDevice,
-    ),
+    TargetPlatform.windows || TargetPlatform.linux => desktopTonePlayer(ref),
     _ => JustAudioCallTonePlayer(),
   };
   final player = TelecomCallTonePlayer(telecom: ref.watch(telecomProvider), fallback: fallback);

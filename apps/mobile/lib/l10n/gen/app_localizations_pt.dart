@@ -1677,6 +1677,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopRingDevice => 'Tocar em';
 
   @override
+  String get desktopRingDeviceGone => 'Não ligado: toca na saída do computador';
+
+  @override
   String get desktopRingToneSystem => 'Predefinido';
 
   @override
@@ -3214,6 +3217,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Remover $name?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Um Mac toca na sua própria saída de som.';
 
   @override
   String get settingsRingTone => 'Toque';

@@ -1667,6 +1667,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopRingDevice => 'เสียงเรียกเข้าออกที่';
 
   @override
+  String get desktopRingDeviceGone => 'ไม่ได้เชื่อมต่อ: ดังที่เอาต์พุตของคอมพิวเตอร์';
+
+  @override
   String get desktopRingToneSystem => 'ค่าเริ่มต้น';
 
   @override
@@ -3185,6 +3188,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'ลบ $name หรือไม่';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac จะดังที่เอาต์พุตเสียงของตัวเอง';
 
   @override
   String get settingsRingTone => 'เสียงเรียกเข้า';

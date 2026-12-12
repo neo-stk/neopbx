@@ -1677,6 +1677,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopRingDevice => 'Sonar en';
 
   @override
+  String get desktopRingDeviceGone => 'No conectado: suena en la salida del ordenador';
+
+  @override
   String get desktopRingToneSystem => 'Predeterminado';
 
   @override
@@ -3213,6 +3216,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '¿Quitar $name?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Un Mac suena en su propia salida de sonido.';
 
   @override
   String get settingsRingTone => 'Tono de llamada';

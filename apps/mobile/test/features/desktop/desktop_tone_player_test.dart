@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
@@ -18,6 +18,10 @@ class _Recorder implements SoundPlayer {
     played.add((path, loop));
     devicesUsed.add(device);
   }
+
+  @override
+  ValueListenable<bool> get fellBack => fallback;
+  final fallback = ValueNotifier(false);
 
   @override
   Future<void> stop() async => stops++;
@@ -88,6 +92,7 @@ void main() {
     await tones.playRingtone(RingToneChoice.classic);
     expect(sound.played.last.$1, endsWith('ring_classic.wav'));
     expect(sound.played.last.$2, isTrue);
+    await tones.stopRingtone();
     await tones.playTestTone();
     expect(sound.played.last.$2, isFalse);
 
@@ -175,9 +180,13 @@ void main() {
       String? device = 'alsa_output.usb-speaker';
       final tones = DesktopTonePlayer(sound, folder: () async => dir, ringDevice: () => device);
       await tones.playRingtone(RingToneChoice.chord);
+      await tones.stopRingtone();
       await tones.playTestTone();
+      await tones.stopTestTone();
       await tones.playRingback();
+      await tones.stopRingback();
       await tones.playCallWaiting();
+      await tones.stopCallWaiting();
       expect(sound.devicesUsed, ['alsa_output.usb-speaker', 'alsa_output.usb-speaker', null, null]);
       device = null;
       await tones.playRingtone(RingToneChoice.chord);
@@ -209,6 +218,79 @@ void main() {
     processes.single.finish(1); // paplay: no such sink
     await _until(() => started.length >= 2);
     expect(started[1], ['paplay', '/tmp/ring.wav']);
+    await player.stop();
+  });
+
+  test('a ring tone preview never silences a call that rings, and its stop stops only itself', () async {
+    final sound = _Recorder();
+    final tones = DesktopTonePlayer(sound, folder: () async => dir);
+    await tones.playRingtonePreview(RingToneChoice.chord);
+    expect(tones.playing, 'preview:ring_chord');
+    expect(sound.played.last.$2, isFalse, reason: 'a preview plays once');
+
+    // A call comes while the preview plays: its ringing, looped.
+    await tones.playRingtone(RingToneChoice.chord);
+    expect(tones.playing, 'ring:ring_chord');
+    expect(sound.played.last.$2, isTrue);
+    final plays = sound.played.length;
+    final stops = sound.stops;
+
+    // The person closes the sheet: the call goes on ringing.
+    await tones.stopRingtonePreview();
+    await tones.playRingtonePreview(RingToneChoice.classic);
+    expect(tones.playing, 'ring:ring_chord');
+    expect(sound.played, hasLength(plays));
+    expect(sound.stops, stops);
+
+    await tones.stopRingtone();
+    expect(tones.playing, isNull);
+    // A preview after the call plays again, also the same one twice.
+    await tones.playRingtonePreview(RingToneChoice.classic);
+    await tones.playRingtonePreview(RingToneChoice.classic);
+    expect(sound.played.length, plays + 2);
+  });
+
+  test('ring-back that comes during the call-waiting tone waits for it', () async {
+    final sound = _Recorder();
+    final tones = DesktopTonePlayer(sound, folder: () async => dir);
+    await tones.playCallWaiting();
+    await tones.playRingback();
+    expect(tones.playing, 'call_waiting:call_waiting');
+    expect(sound.played, hasLength(1));
+    await tones.stopCallWaiting();
+    expect(tones.playing, 'ringback:ringback');
+    await tones.stopRingback();
+    expect(tones.playing, isNull);
+    expect(sound.stops, greaterThan(0));
+  });
+
+  test('Linux: a player that cannot play on the default either: the next one, never silent', () async {
+    final started = <List<String>>[];
+    final processes = <_FakeProcess>[];
+    final player = LinuxSoundPlayer(
+      start: (exe, args) async {
+        started.add([exe, ...args]);
+        final p = _FakeProcess();
+        processes.add(p);
+        return p;
+      },
+    );
+    await player.play('/tmp/ring.wav', loop: true, device: 'unplugged');
+    await _until(() => started.isNotEmpty);
+    processes.last.finish(1); // paplay: no such sink
+    await _until(() => started.length >= 2);
+    expect(started[1], ['paplay', '/tmp/ring.wav']);
+    processes.last.finish(1); // paplay: no sound server at all
+    await _until(() => started.length >= 3);
+    expect(started[2], ['pw-play', '/tmp/ring.wav'], reason: 'the next player, not paplay again');
+    processes.last.finish(); // played to its end
+    await _until(() => started.length >= 4);
+    expect(started[3], ['pw-play', '/tmp/ring.wav'], reason: 'it rings on with the one that works');
+
+    // The next ring starts with the one that works.
+    await player.play('/tmp/ring.wav', loop: false);
+    await _until(() => started.length >= 5);
+    expect(started[4].first, 'pw-play');
     await player.stop();
   });
 

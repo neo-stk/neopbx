@@ -84,8 +84,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// The output a computer rings on (#1291): the system's own, or one of
   /// the outputs the system names.
-  Future<void> _pickRingDevice(BuildContext anchor, CallSettings current, List<SoundDevice> devices) async {
+  Future<void> _pickRingDevice(BuildContext anchor, CallSettings current, List<SoundDevice> known) async {
     final l10n = context.l10n;
+    // The outputs as they are now: a speaker plugged in since Settings opened.
+    ref.invalidate(soundDevicesProvider);
+    final devices = await ref.read(soundDevicesProvider.future).catchError((Object _) => known);
+    if (!mounted || !anchor.mounted) return;
     var selected = current.ringDevice;
     void pick(String? id) =>
         unawaited(ref.read(callSettingsProvider.notifier).updateSettings((s) => s.copyWith(ringDevice: () => id)));
@@ -140,6 +144,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // A Mac cannot pick the output it rings on (#1502).
+              if (defaultTargetPlatform == TargetPlatform.macOS)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: NeoSpace.s2),
+                  child: Text(
+                    l10n.settingsRingMacOutput,
+                    key: const ValueKey('ring-mac-output'),
+                    style: NeoText.caption.copyWith(color: context.neo.ink2),
+                  ),
+                ),
               const Hairline(),
               for (final tone in RingToneChoice.values)
                 OptionRow(
@@ -402,6 +416,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final locale = ref.watch(localeProvider).value;
     final callSettings = ref.watch(callSettingsProvider).value ?? const CallSettings();
     final ringDevices = ref.watch(soundDevicesProvider).value ?? const <SoundDevice>[];
+    final ringFellBack = ref.watch(soundFellBackProvider);
     final notifySettings = ref.watch(notificationSettingsProvider).value ?? const NotificationSettings();
     final appLock = ref.watch(appLockSettingsProvider).value ?? const AppLockSettings();
     final permissions = ref.watch(permissionsProvider).value;
@@ -497,9 +512,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             wrap: true,
             leading: const Icon(NeoIcons.audio),
             title: l10n.desktopRingDevice,
-            subtitle:
-                ringDevices.where((d) => d.id == callSettings.ringDevice).firstOrNull?.name ??
-                l10n.desktopSameAsComputer,
+            subtitle: switch (callSettings.ringDevice) {
+              null => l10n.desktopSameAsComputer,
+              // Chosen, but not there or not playing: the computer's own rings.
+              final id when ringFellBack || !ringDevices.any((d) => d.id == id) => l10n.desktopRingDeviceGone,
+              final id => ringDevices.firstWhere((d) => d.id == id).name,
+            },
             trailing: const Icon(NeoIcons.next),
             onPressed: () => _pickRingDevice(anchor, callSettings, ringDevices),
           ),
