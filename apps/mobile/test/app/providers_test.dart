@@ -492,11 +492,16 @@ void main() {
     );
     expect(container.read(activeReachabilityBlockProvider)?.kind, AppReachabilityKind.serverError);
     expect(await keys.hasKey('key-kanzlei'), isTrue);
+    // A gateway's answer may have lost a renewal: on a phone the token's note
+    // is in the app's preferences (#1189).
+    bool noted() => prefs.values.keys.any((k) => k.startsWith('spent_notes.'));
+    expect(noted(), isTrue);
 
     // 4. Returning to 200 rotates tokens and clears activeReachabilityBlockProvider.
     refreshStatus = 200;
     await conn.caller.json('GET', '/api/me');
     expect(container.read(activeReachabilityBlockProvider), isNull);
+    expect(noted(), isFalse, reason: 'the renewed pair is stored');
 
     // 5. 401 token_invalid wipes ONLY kanzlei and leaves fernhill's key, tokens and drafts intact!
     await secrets.write(

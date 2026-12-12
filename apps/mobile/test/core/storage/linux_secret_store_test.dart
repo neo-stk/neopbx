@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +10,7 @@ import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/storage/linux_secret_store.dart';
 
 import '../../support/memory_install_key.dart';
+import '../../support/refresh_server.dart';
 
 const _service = 'org.freedesktop.secrets';
 
@@ -328,13 +328,13 @@ void main() {
   });
 
   group('a token refresh while the keyring locks (#1157)', () {
-    late _RotatingServer server;
+    late RefreshServer server;
     late AppSessionManager manager;
     var revoked = false;
     var now = DateTime.utc(2026, 12, 10, 9);
 
     setUp(() async {
-      server = _RotatingServer(() => now);
+      server = RefreshServer(() => now);
       final keys = MemoryInstallKeyStore();
       await keys.ensureKey('key-1');
       revoked = false;
@@ -346,7 +346,10 @@ void main() {
         initialSession: first,
         keyStore: keys,
         readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-1')),
-        writeStored: (next) => store.write('session.sys-1', next.encode()),
+        writeStored: (next) async {
+          await store.write('session.sys-1', next.encode());
+          return true;
+        },
         onRevoked: (_, _) async => revoked = true,
         sendRaw: server.send,
         clock: () => now,
@@ -395,7 +398,10 @@ void main() {
         initialSession: first,
         keyStore: keys,
         readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-3')),
-        writeStored: (next) => store.write('session.sys-3', next.encode()),
+        writeStored: (next) async {
+          await store.write('session.sys-3', next.encode());
+          return true;
+        },
         storeUnlocked: store.isUnlocked,
         onRevoked: (_, _) async {},
         sendRaw: server.send,
@@ -476,6 +482,7 @@ void main() {
         writeStored: (next) async {
           await hold.future;
           writes.add(next.refreshToken);
+          return true;
         },
         onRevoked: (_, _) async {},
         sendRaw: server.send,
@@ -523,7 +530,10 @@ void main() {
           initialSession: AppSessionCredentials.decode(await store.read('session.sys-1'))!,
           keyStore: keys,
           readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-1')),
-          writeStored: (next) => store.write('session.sys-1', next.encode()),
+          writeStored: (next) async {
+            await store.write('session.sys-1', next.encode());
+            return true;
+          },
           onRevoked: (reason, _) async => reasons.add(reason),
           sendRaw: server.send,
           clock: () => now,
@@ -547,7 +557,7 @@ void main() {
         await first.refresh();
         expect(first.hasUnsavedSession, isTrue);
         // Both tokens before the newest are spent, and both are noted so.
-        final noted = notes.notes['sys-1']!;
+        final noted = notes.notes[('sys-1', 'app-sess-1')]!;
         expect(noted.keys, unorderedEquals([spentTokenHash(onDisk.refreshToken), spentTokenHash(second.refreshToken)]));
         expect(noted.values.every((n) => n.rotated), isTrue);
         first.dispose(); // the app quits before the keyring opens
@@ -565,7 +575,11 @@ void main() {
         expect(server.refreshes, sent, reason: 'nothing was sent');
         expect(server.reuse, isFalse);
         expect(reasons, [AppSignOutReason.renewalNotSaved]);
-        expect(notes.notes['sys-1'], isNotEmpty, reason: 'the note stays until the sign-out cleaned up');
+        expect(
+          notes.notes[('sys-1', 'app-sess-1')],
+          isNotEmpty,
+          reason: 'the note stays until the sign-out cleaned up',
+        );
       });
 
       test('a renewed pair the keyring took leaves no note, and the next start renews as usual', () async {
@@ -589,7 +603,8 @@ void main() {
           final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
           final first = await start();
           server.loseAnswers = 1;
-          server.onRefresh = () => expect(notes.notes['sys-1']!.keys, [spentTokenHash(onDisk.refreshToken)]);
+          server.onRefresh = () =>
+              expect(notes.notes[('sys-1', 'app-sess-1')]!.keys, [spentTokenHash(onDisk.refreshToken)]);
           now = now.add(const Duration(minutes: 11));
           final renewed = await first.refresh();
           expect(server.refreshes, 2, reason: 'once more, inside the grace window');
@@ -607,7 +622,7 @@ void main() {
         await expectLater(first.refresh(), throwsA(isA<ApiException>()));
         expect(server.refreshes, 2);
         expect(reasons, [AppSignOutReason.renewalNotSaved]);
-        expect(notes.notes['sys-1']!.values.single.retried, isTrue);
+        expect(notes.notes[('sys-1', 'app-sess-1')]!.values.single.retried, isTrue);
         first.dispose();
 
         reasons.clear();
@@ -627,7 +642,7 @@ void main() {
           server.send('POST', '/api/app/refresh', body: ApiBody.json({'refresh_token': onDisk.refreshToken})),
           throwsA(isA<ApiException>()),
         );
-        await notes.put('sys-1', spentTokenHash(onDisk.refreshToken), SpentNote(now.subtract(ago)));
+        await notes.put('sys-1', 'app-sess-1', spentTokenHash(onDisk.refreshToken), SpentNote(now.subtract(ago)));
       }
 
       test('a restart inside the grace window sends the token once more and renews', () async {
@@ -653,118 +668,49 @@ void main() {
 
       test('a request that never left spends nothing: no note, and the next try renews', () async {
         final first = await start();
-        server.unreachable = true;
+        server.failBeforeSending = const ApiException(ApiFailure.network, message: 'no route', maybeArrived: false);
         now = now.add(const Duration(minutes: 11));
         await expectLater(first.refresh(), throwsA(isA<ApiException>()));
         expect(notes.notes, isEmpty);
         expect(reasons, isEmpty);
 
-        server.unreachable = false;
+        server.failBeforeSending = null;
         await first.refresh();
         expect(reasons, isEmpty);
         expect(server.reuse, isFalse);
       });
 
-      test('no note can be written: the token is not sent', () async {
+      test(
+        'notes that can\'t be written sign nobody out: the renewal goes without them, a lost answer is not tried again',
+        () async {
+          final first = await start();
+          notes.refuseWrites = true;
+          // Every ten minutes, as the app renews: no sign-out at any of them.
+          for (var i = 0; i < 3; i++) {
+            now = now.add(const Duration(minutes: 11));
+            await first.refresh();
+          }
+          expect(reasons, isEmpty);
+          expect(server.refreshes, 3);
+
+          server.loseAnswers = 1;
+          now = now.add(const Duration(minutes: 11));
+          await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+          expect(server.refreshes, 4, reason: 'no retry without a note');
+          expect(reasons, isEmpty, reason: 'as before the notes: nobody is signed out for it');
+        },
+      );
+
+      test('notes that can\'t be read sign nobody out either', () async {
         final first = await start();
-        notes.refuseWrites = true;
-        now = now.add(const Duration(minutes: 11));
-        await expectLater(first.refresh(), throwsA(isA<ApiException>()));
-        expect(server.refreshes, 0);
-        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        notes.refuseReads = true;
+        for (var i = 0; i < 3; i++) {
+          now = now.add(const Duration(minutes: 11));
+          await first.refresh();
+        }
+        expect(reasons, isEmpty);
+        expect(server.reuse, isFalse);
       });
     });
   });
-}
-
-/// The server's side of `/api/app/refresh`: each refresh token works once;
-/// a spent one is reuse, which ends the session.
-class _RotatingServer {
-  _RotatingServer(this.clock);
-
-  final DateTime Function() clock;
-  var _n = 0;
-  String current = '';
-  final spent = <String>{};
-  bool reuse = false;
-
-  /// Runs as the server answers a refresh (the keyring locks meanwhile).
-  void Function()? onRefresh;
-
-  /// How many of the next answers with a new pair are lost on the way back
-  /// (the server renewed all the same).
-  int loseAnswers = 0;
-
-  /// The token before [current] and until when the server takes it again
-  /// (its grace window of 20 seconds), answered with the current pair.
-  String grace = '';
-  DateTime graceUntil = DateTime.utc(2000);
-  AppSessionCredentials? last;
-
-  /// The request never reaches the server (no connection).
-  bool unreachable = false;
-
-  /// Refresh requests that reached the server.
-  int refreshes = 0;
-
-  AppSessionCredentials pair() {
-    _n++;
-    current = 'npr_${'$_n' * 64}'.substring(0, 68);
-    final now = clock().toUtc();
-    return AppSessionCredentials(
-      sessionId: 'app-sess-1',
-      keyId: 'key-1',
-      accessToken: 'npa_${'$_n' * 64}'.substring(0, 68),
-      refreshToken: current,
-      accessExpiresAt: now.add(const Duration(minutes: 10)),
-      refreshExpiresAt: now.add(const Duration(days: 90)),
-    );
-  }
-
-  Future<ApiResponse> send(
-    String method,
-    String path, {
-    Map<String, String>? headers,
-    ApiBody? body,
-    Duration? timeout,
-  }) async {
-    if (unreachable) throw const ApiException(ApiFailure.network, message: 'no route to host');
-    refreshes++;
-    final token = (jsonDecode(utf8.decode(body!.bytes)) as Map<String, Object?>)['refresh_token'];
-    AppSessionCredentials next;
-    if (token == grace && clock().toUtc().isBefore(graceUntil)) {
-      // Inside the grace window: the pair already given.
-      next = last!;
-    } else if (token != current) {
-      if (spent.contains(token)) reuse = true;
-      return _json(401, {'success': false, 'code': 'token_invalid', 'error': 'Refresh reuse detected.'});
-    } else {
-      spent.add(current);
-      grace = current;
-      graceUntil = clock().toUtc().add(const Duration(seconds: 20));
-      onRefresh?.call();
-      next = last = pair();
-    }
-    if (loseAnswers > 0) {
-      loseAnswers--;
-      throw const ApiException(ApiFailure.network, message: 'timeout', maybeArrived: true);
-    }
-    return _json(200, {
-      'success': true,
-      'data': {
-        'session_id': next.sessionId,
-        'token_type': 'DPoP',
-        'access_token': next.accessToken,
-        'refresh_token': next.refreshToken,
-        'access_expires_at': next.accessExpiresAt.toIso8601String(),
-        'refresh_expires_at': next.refreshExpiresAt.toIso8601String(),
-      },
-    });
-  }
-
-  static ApiResponse _json(int status, Object body) => ApiResponse(
-    status: status,
-    headers: const {'content-type': 'application/json'},
-    body: Uint8List.fromList(utf8.encode(jsonEncode(body))),
-  );
 }

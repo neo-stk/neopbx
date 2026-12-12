@@ -249,7 +249,7 @@ class HttpConnectionFactory implements ConnectionFactory {
     required AppSessionCredentials session,
     required InstallKeyStore keyStore,
     required Future<AppSessionCredentials?> Function() readStored,
-    required Future<void> Function(AppSessionCredentials next) writeStored,
+    required Future<bool> Function(AppSessionCredentials next) writeStored,
     required Future<void> Function(AppSignOutReason reason, ApiException? error) onRevoked,
     void Function(AppReachabilityBlock? block)? onReachabilityChanged,
     SessionRefreshLock? lock,

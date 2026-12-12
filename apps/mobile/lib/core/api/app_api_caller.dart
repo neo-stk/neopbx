@@ -324,7 +324,8 @@ Future<ApiResponse> sendHttpRequest({
   int maxBytes = HttpApiCaller.defaultMaxJsonBytes,
 }) async {
   final uri = address.resolve(path, query);
-  // Whether the request may have reached the server: from when it is sent.
+  // Whether the request may have reached the server: from when the
+  // connection stands (opening it connects and does the TLS handshake).
   var sent = false;
   try {
     final request = await client.openUrl(method, uri).timeout(timeout);
@@ -348,9 +349,9 @@ Future<ApiResponse> sendHttpRequest({
     response.headers.forEach((name, values) => map[name.toLowerCase()] = values.join(', '));
     return ApiResponse(status: response.statusCode, headers: map, body: bytes);
   } on HandshakeException catch (e) {
-    throw ApiException(ApiFailure.certificate, message: e.message);
+    throw ApiException(ApiFailure.certificate, message: e.message, maybeArrived: sent);
   } on TlsException catch (e) {
-    throw ApiException(ApiFailure.certificate, message: e.message);
+    throw ApiException(ApiFailure.certificate, message: e.message, maybeArrived: sent);
   } on TimeoutException {
     throw ApiException(ApiFailure.network, message: 'timeout', maybeArrived: sent);
   } on SocketException catch (e) {

@@ -73,7 +73,7 @@ class ApiException implements Exception {
     this.code = '',
     this.message = '',
     this.retryAfter,
-    this.maybeArrived = false,
+    this.maybeArrived = true,
   });
 
   final ApiFailure failure;
@@ -90,9 +90,10 @@ class ApiException implements Exception {
   /// From a 429's Retry-After.
   final Duration? retryAfter;
 
-  /// A [ApiFailure.network] failure after the request went out (a timeout
-  /// or a broken connection while waiting for the answer): the server may
-  /// have acted on it. False when it never left (no connection).
+  /// Whether the request may have reached the server: true unless the
+  /// transport knows it never left (no connection, the name not found, the
+  /// connection or its TLS handshake refused). The server may have acted on
+  /// one that may have reached it.
   final bool maybeArrived;
 
   /// The session ended or is missing: sign in again.

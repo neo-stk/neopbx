@@ -3762,7 +3762,10 @@ void main() {
         session: stored,
         keyStore: keys,
         readStored: () async => stored,
-        writeStored: (next) async => stored = next,
+        writeStored: (next) async {
+          stored = next;
+          return true;
+        },
         onRevoked: (reason, _) async => revokedReasons.add(reason),
         onReachabilityChanged: reachabilityBlocks.add,
         lock: MemorySessionRefreshLock(),
@@ -3969,7 +3972,10 @@ void main() {
         session: stored,
         keyStore: keys,
         readStored: () async => stored,
-        writeStored: (next) async => stored = next,
+        writeStored: (next) async {
+          stored = next;
+          return true;
+        },
         onRevoked: (reason, _) async => revokedReasons.add(reason),
         onReachabilityChanged: reachabilityBlocks.add,
         lock: MemorySessionRefreshLock(),

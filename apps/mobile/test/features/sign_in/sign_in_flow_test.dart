@@ -1097,7 +1097,7 @@ void main() {
     }
 
     test('the next start sends no spent token, signs out with the reason and cleans up', () async {
-      final (first, onDisk, labStored) = await renewThenEnd();
+      final (first, _, labStored) = await renewThenEnd();
       secrets.refuseWrites = false;
       final sent = refreshes();
       final sessions = server.activeAppSessionIds.toSet();
@@ -1120,7 +1120,6 @@ void main() {
       expect(notesDir().listSync(), isEmpty, reason: 'cleaned up with the sign-out');
       expect(await secrets.read('session.lab'), labStored, reason: 'the other account is untouched');
       expect(c.read(phoneSystemsProvider).value!.byId('lab')!.signedIn, isTrue);
-      expect(onDisk.refreshToken, isNotEmpty);
     });
 
     test('a note stays while the cleanup fails, and goes with the next sign-in', () async {
