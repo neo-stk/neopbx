@@ -41,7 +41,8 @@
 	let { fax: f, store, images, side, start = 1, zoom = false, autofocus = false }: Props = $props();
 
 	const uid = $props.id();
-	const count = $derived(images ? images.small.length : (f?.pages ?? 0));
+	// A fax coming in counts its pages before its document is written: no pictures until it is
+	const count = $derived(images ? images.small.length : f?.has_document ? f.pages : 0);
 	const draws = $derived(images ? true : (store?.drawsPages ?? true));
 	// svelte-ignore state_referenced_locally
 	let current = $state(Math.min(Math.max(start, 1), Math.max(count, 1)));

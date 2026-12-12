@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} primește faxuri în {box}.",
     "switch_person_label_one": "Primește faxuri pe numărul său",
     "switch_person_label_other": "Primește faxuri pe numerele sale",
-    "tab_boxes": "Căsuțe",
-    "tabs_label": "Liste de faxuri",
     "unknown_number": "Număr necunoscut"
   },
   "forwarding": {
@@ -9200,6 +9198,7 @@
       "entry_people": "Persoane",
       "extensions": "Interioare",
       "fax": "Fax",
+      "fax_boxes": "Căsuțe de fax",
       "faxes": "Faxuri",
       "hot_desking": "Birouri partajate",
       "integrations": "Integrări",
@@ -9692,7 +9691,7 @@
       "detect_new_all": "Fiecare număr nou",
       "detect_new_direct": "Doar numărul direct al unei persoane",
       "detect_new_numbers": "Numerele noi primesc faxuri",
-      "detect_new_numbers_help": "Un număr care primește faxuri răspunde imediat la fiecare apel, deci apelantul plătește din prima secundă, chiar dacă nu răspunde nimeni.",
+      "detect_new_numbers_help": "Un număr care primește faxuri răspunde imediat la fiecare apel. Apelantul plătește de la prima secundă chiar dacă nu răspunde nimeni, o redirecționare la lipsă de răspuns sau o căsuță vocală la operatorul tău pentru acest număr nu pornește niciodată, iar un număr gratuit te costă fiecare apel.",
       "detect_new_off": "Niciunul",
       "detect_seconds": "Timp de ascultare în secunde",
       "detect_seconds_help": "Cât timp ascultă un număr după un fax după ce răspunde. Telefoanele sună imediat.",

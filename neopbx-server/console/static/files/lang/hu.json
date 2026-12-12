@@ -4361,8 +4361,6 @@
     "switch_on_done": "A(z) {number} faxot fogad ide: {box}.",
     "switch_person_label_one": "Faxot fogad a saját számán",
     "switch_person_label_other": "Faxot fogad a saját számain",
-    "tab_boxes": "Dobozok",
-    "tabs_label": "Faxlisták",
     "unknown_number": "Ismeretlen szám"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Személyek",
       "extensions": "Mellékek",
       "fax": "Fax",
+      "fax_boxes": "Faxdobozok",
       "faxes": "Faxok",
       "hot_desking": "Közös munkaállomások",
       "integrations": "Integrációk",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Minden új szám",
       "detect_new_direct": "Csak egy személy közvetlen száma",
       "detect_new_numbers": "Az új számok faxot fogadnak",
-      "detect_new_numbers_help": "A faxot fogadó szám minden hívást azonnal fogad, így a hívó az első másodperctől fizet, akkor is, ha senki sem veszi fel.",
+      "detect_new_numbers_help": "A faxot fogadó szám minden hívást azonnal fogad. A hívó az első másodperctől fizet akkor is, ha senki nem veszi fel, a szolgáltatódnál erre a számra beállított átirányítás nem fogadott hívásra vagy hangposta sosem indul el, és egy ingyenes szám minden hívásért neked kerül pénzbe.",
       "detect_new_off": "Egyik sem",
       "detect_seconds": "Figyelési idő másodpercben",
       "detect_seconds_help": "A szám a hívás fogadása után ennyi ideig figyel faxgépre. A telefonok azonnal csörögnek.",

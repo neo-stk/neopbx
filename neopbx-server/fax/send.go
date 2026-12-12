@@ -869,6 +869,56 @@ func (s *Service) hangUpAndWait(ctx context.Context, sender Sender, id int64, wa
 	}
 }
 
+// RetryCheck is what Retry checks before it queues a fax again, without
+// queuing it: a sent fax that failed or was cancelled, whose sender could
+// send it at the next try (senderCanSend) and whose pages are still
+// there. nil means Retry would go through; the fax answers' retryable
+// comes from it (#1576).
+func (s *Service) RetryCheck(ctx context.Context, f Fax, by int64) error {
+	return s.retryCheck(f, func() error { return s.senderCanSend(ctx, f, by) })
+}
+
+// RetryChecks is RetryCheck for the faxes of one answer: each sender is
+// asked about each box once (senderCanSend reads the account, its boxes
+// and its extension), so a list of 200 failed faxes costs a few queries
+// per sender and box instead of per fax.
+func (s *Service) RetryChecks(by int64) func(ctx context.Context, f Fax) error {
+	type key struct{ box, sender int64 }
+	seen := map[key]error{}
+	return func(ctx context.Context, f Fax) error {
+		return s.retryCheck(f, func() error {
+			k := key{box: f.BoxID, sender: -1}
+			if f.SentBy != nil {
+				k.sender = *f.SentBy
+			}
+			err, ok := seen[k]
+			if !ok {
+				err = s.senderCanSend(ctx, f, by)
+				seen[k] = err
+			}
+			return err
+		})
+	}
+}
+
+// retryCheck is RetryCheck with the sender's check given.
+func (s *Service) retryCheck(f Fax, sender func() error) error {
+	if f.Direction != DirectionOut || (f.Status != StatusFailed && f.Status != StatusCancelled) {
+		return ErrNotRetryable
+	}
+	if err := sender(); err != nil {
+		return err
+	}
+	dir := s.folder(f.file)
+	if dir == "" {
+		return ErrNotRetryable
+	}
+	if _, err := os.Stat(filepath.Join(dir, tifName)); err != nil {
+		return ErrNotRetryable
+	}
+	return nil
+}
+
 // Retry queues a fax that failed or was cancelled again, with a fresh set
 // of tries, while its pages are still there. by is who asks. A fax whose
 // sender could not send it at the start of the next try is refused here
@@ -876,18 +926,8 @@ func (s *Service) hangUpAndWait(ctx context.Context, sender Sender, id int64, wa
 // anyone else ErrSenderLeft, as the queue would fail it with no_extension
 // or sender_left.
 func (s *Service) Retry(ctx context.Context, f Fax, by int64, audit func(tx *store.Tx) error) (Fax, error) {
-	if f.Direction != DirectionOut || (f.Status != StatusFailed && f.Status != StatusCancelled) {
-		return Fax{}, ErrNotRetryable
-	}
-	if err := s.senderCanSend(ctx, f, by); err != nil {
+	if err := s.RetryCheck(ctx, f, by); err != nil {
 		return Fax{}, err
-	}
-	dir := s.folder(f.file)
-	if dir == "" {
-		return Fax{}, ErrNotRetryable
-	}
-	if _, err := os.Stat(filepath.Join(dir, tifName)); err != nil {
-		return Fax{}, ErrNotRetryable
 	}
 	now := s.now()
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {

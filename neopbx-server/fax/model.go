@@ -141,6 +141,12 @@ type Fax struct {
 	PagesDone int    `json:"pages_done"`
 	Page      int    `json:"page"`
 
+	// Retryable says whether Send again (POST /api/faxes/{id}/retry)
+	// would go through for the request that read the fax, from the same
+	// checks the route runs (#1576). The console's routes set it; it is
+	// absent where nobody asks (events, webhooks).
+	Retryable *bool `json:"retryable,omitempty"`
+
 	file string
 }
 

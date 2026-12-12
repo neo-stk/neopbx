@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} はファクスを {box} に受信します。",
     "switch_person_label_one": "自分の番号でファクスを受信",
     "switch_person_label_other": "自分の番号でファクスを受信",
-    "tab_boxes": "ボックス",
-    "tabs_label": "ファクス一覧",
     "unknown_number": "不明な番号"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "メンバー",
       "extensions": "内線",
       "fax": "FAX",
+      "fax_boxes": "ファクスボックス",
       "faxes": "FAX",
       "hot_desking": "ホットデスク",
       "integrations": "連携",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "すべての新しい番号",
       "detect_new_direct": "個人の直通番号のみ",
       "detect_new_numbers": "新しい番号でファクスを受信",
-      "detect_new_numbers_help": "ファクスを受信する番号はすべての着信にすぐ応答するため、誰も出なくても発信者は最初の 1 秒から料金を払います。",
+      "detect_new_numbers_help": "FAXを受信する番号は、すべての着信にすぐ応答します。誰も出なくても発信者は最初の1秒から料金を払い、通信事業者でこの番号に設定した不在時転送や留守番電話は作動せず、フリーダイヤルでは着信ごとに料金がかかります。",
       "detect_new_off": "なし",
       "detect_seconds": "聞き分け時間（秒）",
       "detect_seconds_help": "応答後、番号がファクス機を聞き取る時間です。電話はすぐに鳴ります。",

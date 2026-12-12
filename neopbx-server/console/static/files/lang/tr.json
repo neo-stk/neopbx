@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} faksları {box} kutusuna alır.",
     "switch_person_label_one": "Kendi numarasında faks alır",
     "switch_person_label_other": "Kendi numaralarında faks alır",
-    "tab_boxes": "Kutular",
-    "tabs_label": "Faks listeleri",
     "unknown_number": "Bilinmeyen numara"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Kişiler",
       "extensions": "Dahililer",
       "fax": "Faks",
+      "fax_boxes": "Faks kutuları",
       "faxes": "Fakslar",
       "hot_desking": "Ortak masalar",
       "integrations": "Entegrasyonlar",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Her yeni numara",
       "detect_new_direct": "Yalnızca bir kişinin doğrudan numarası",
       "detect_new_numbers": "Yeni numaralar faks alır",
-      "detect_new_numbers_help": "Faks alan bir numara her aramayı hemen yanıtlar, bu yüzden arayan kişi kimse açmasa da ilk saniyeden ödeme yapar.",
+      "detect_new_numbers_help": "Faks alan bir numara her aramayı hemen yanıtlar. Arayan, kimse açmasa bile ilk saniyeden ücret öder, operatörünüzde bu numara için ayarlı yanıtsız yönlendirme veya sesli mesaj kutusu hiç devreye girmez ve ücretsiz bir numara her arama için size maliyet çıkarır.",
       "detect_new_off": "Hiçbiri",
       "detect_seconds": "Saniye cinsinden dinleme süresi",
       "detect_seconds_help": "Bir numaranın yanıtladıktan sonra faks makinesini ne kadar dinlediği. Telefonlar hemen çalar.",

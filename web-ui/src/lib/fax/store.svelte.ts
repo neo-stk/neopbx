@@ -20,6 +20,7 @@ import {
 	getFax,
 	getLimits,
 	everyBox,
+	forwardFax,
 	listFaxes,
 	markRead,
 	markUnread,
@@ -88,6 +89,14 @@ export interface FaxScope {
 	/** What the scope allows with a fax beyond its state; absent or undefined leaves it to the state */
 	allows?: (f: Fax, action: FaxAction) => boolean | undefined;
 }
+
+/** Refusals of an action that say the page offered it from out of date facts (#1545) */
+const STALE_CODES = new Set([
+	'fax_sender_left',
+	'fax_no_extension',
+	'fax_forward_off',
+	'not_while_impersonating'
+]);
 
 export class FaxStore {
 	boxes = $state.raw<FaxBox[]>([]);
@@ -183,6 +192,9 @@ export class FaxStore {
 	allows(f: Fax, action: FaxAction): boolean {
 		const said = this.scope.allows?.(f, action);
 		if (said !== undefined) return said;
+		// Send again: the server says per fax whether it goes through, also for a colleague's
+		// sender who lost their extension (#1576); the reason still decides whether a new try can work
+		if (action === 'retry' && f.retryable !== undefined) return f.retryable && this.triesAgain(f);
 		return this.allowedByBox(f, action) && this.allowedByState(f, action);
 	}
 
@@ -211,6 +223,19 @@ export class FaxStore {
 		}
 	}
 
+	/**
+	 * A sent fax that stopped where a new try can get through: not for a refused number, a sender who
+	 * left or a bad document
+	 */
+	private triesAgain(f: Fax): boolean {
+		const p = this.progressFor(f);
+		return (
+			f.direction === 'out' &&
+			!isLive(f, p) &&
+			(f.status === 'cancelled' || (isFailed(f, p) && retryable(f.error)))
+		);
+	}
+
 	/** What the fax's state permits */
 	private allowedByState(f: Fax, action: FaxAction): boolean {
 		const p = this.progressFor(f);
@@ -219,16 +244,10 @@ export class FaxStore {
 			case 'cancel':
 				return live && f.direction === 'out';
 			case 'retry':
-				// Only where a new try can get through: not for a refused number, a sender who left or a bad document
-				// and for who may send: a person without an extension reads their box but sends nothing.
-				// A fax whose sender is gone (no sent_by) the server refuses up front (#1530)
-				return (
-					f.direction === 'out' &&
-					!live &&
-					this.canSend &&
-					f.sent_by !== null &&
-					(f.status === 'cancelled' || (isFailed(f, p) && retryable(f.error)))
-				);
+				// Without the fax's retryable (an older server): only for who may send, since a person
+				// without an extension reads their box but sends nothing, and a fax whose sender is gone
+				// (no sent_by) the server refuses up front (#1530)
+				return this.triesAgain(f) && this.canSend && f.sent_by !== null;
 			case 'answer':
 				return f.direction === 'in' && !!f.remote_number && this.canSend;
 			case 'forward':
@@ -365,7 +384,53 @@ export class FaxStore {
 	async unreadAgain(f: Fax): Promise<void> {
 		this.replace({ ...f, read_at: null });
 		if (this.openId === f.id) this.openId = null;
-		this.replace(await markUnread(f.id));
+		try {
+			this.replace(await markUnread(f.id));
+		} catch (err) {
+			this.replace(f);
+			throw await this.refused(err, [f.id]);
+		}
+	}
+
+	/** Mails a fax as PDF; the server decides where it may go (P109) */
+	async forwardByMail(f: Fax, to: string[]): Promise<string[]> {
+		try {
+			return (await forwardFax(f.id, to)).to;
+		} catch (err) {
+			throw await this.refused(err, [f.id]);
+		}
+	}
+
+	/**
+	 * After the server refused an action the page offered, the page was out of date: a permission
+	 * was taken away, the sender of a fax lost their extension, forwarding was turned off, the fax
+	 * is gone (#1545). The boxes' allowed and the faxes are read again, so the action is offered
+	 * no more; the error goes back to the caller unchanged, so the server's own sentence shows.
+	 */
+	private async refused(err: unknown, ids: readonly string[]): Promise<unknown> {
+		if (
+			!(err instanceof ApiError) ||
+			!(err.status === 403 || err.status === 404 || STALE_CODES.has(err.code ?? ''))
+		) {
+			return err;
+		}
+		await this.loadBoxes();
+		// Several faxes (a bulk delete of up to 500): the list once, not each fax
+		if (ids.length > 1) {
+			await this.load();
+			return err;
+		}
+		for (const id of ids) {
+			try {
+				this.replace(await getFax(id));
+			} catch (e) {
+				if (e instanceof ApiError && e.status === 404) {
+					this.items = this.items.filter((x) => x.id !== id);
+					if (this.openId === id) this.openId = null;
+				}
+			}
+		}
+		return err;
 	}
 
 	/** Deletes several faxes at once (POST /api/faxes/delete); the answer says how many went */
@@ -380,7 +445,7 @@ export class FaxStore {
 			return (await deleteFaxes([...ids])).deleted;
 		} catch (err) {
 			this.items = before;
-			throw err;
+			throw await this.refused(err, ids);
 		}
 	}
 
@@ -396,12 +461,16 @@ export class FaxStore {
 		} catch (err) {
 			this.items = before;
 			if (wasOpen) this.openId = f.id;
-			throw err;
+			throw await this.refused(err, [f.id]);
 		}
 	}
 
 	async retry(f: Fax): Promise<void> {
-		this.replace(await retryFax(f.id));
+		try {
+			this.replace(await retryFax(f.id));
+		} catch (err) {
+			throw await this.refused(err, [f.id]);
+		}
 	}
 
 	/**
@@ -414,7 +483,9 @@ export class FaxStore {
 			this.replace(await cancelFax(f.id));
 			return true;
 		} catch (err) {
-			if (!(err instanceof ApiError && err.status === 409 && err.code === 'fax_not_cancellable')) throw err;
+			if (!(err instanceof ApiError && err.status === 409 && err.code === 'fax_not_cancellable')) {
+				throw await this.refused(err, [f.id]);
+			}
 			const now = await getFax(f.id).catch(() => null);
 			if (now) this.replace(now);
 			return false;

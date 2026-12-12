@@ -109,6 +109,39 @@ describe('what the fax store offers', () => {
 		expect(store.allows(failed, 'delete')).toBe(true);
 	});
 
+	test("offers Send again as the fax's retryable says, with the reason still deciding (#1576)", () => {
+		const store = new FaxStore({ mine: false });
+		const allowed = {
+			read: true,
+			send: false,
+			retry: true,
+			cancel: true,
+			delete: true,
+			unread: true,
+			forward: true,
+			edit: true
+		};
+		store.boxes = [{ id: '2', allowed } as unknown as FaxStore['boxes'][number]];
+		// A colleague's sender lost their extension: the box allows retry, the server says no for this fax
+		expect(
+			store.allows(fax({ direction: 'out', status: 'failed', error: 'busy', retryable: false }), 'retry')
+		).toBe(false);
+		// An admin with fax.edit and no extension of their own: the server says yes
+		store.canSend = false;
+		expect(
+			store.allows(fax({ direction: 'out', status: 'failed', error: 'busy', retryable: true }), 'retry')
+		).toBe(true);
+		// A refused number is not tried again, whatever the member says
+		expect(
+			store.allows(
+				fax({ direction: 'out', status: 'failed', error: 'number_not_allowed', retryable: true }),
+				'retry'
+			)
+		).toBe(false);
+		// Without the member (an older server): who may send, as before
+		expect(store.allows(fax({ direction: 'out', status: 'failed', error: 'busy' }), 'retry')).toBe(false);
+	});
+
 	test("takes the scope's answer over the state", () => {
 		const store = new FaxStore({
 			mine: false,

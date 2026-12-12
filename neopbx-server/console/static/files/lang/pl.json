@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} przyjmuje faksy do {box}.",
     "switch_person_label_one": "Przyjmuje faksy na swoim numerze",
     "switch_person_label_other": "Przyjmuje faksy na swoich numerach",
-    "tab_boxes": "Skrzynki",
-    "tabs_label": "Listy faksów",
     "unknown_number": "Nieznany numer"
   },
   "forwarding": {
@@ -9201,6 +9199,7 @@
       "entry_people": "Osoby",
       "extensions": "Numery wewnętrzne",
       "fax": "Faks",
+      "fax_boxes": "Skrzynki faksowe",
       "faxes": "Faksy",
       "hot_desking": "Wspólne biurka",
       "integrations": "Integracje",
@@ -9693,7 +9692,7 @@
       "detect_new_all": "Każdy nowy numer",
       "detect_new_direct": "Tylko numer bezpośredni osoby",
       "detect_new_numbers": "Nowe numery przyjmują faksy",
-      "detect_new_numbers_help": "Numer, który przyjmuje faksy, odbiera każde połączenie od razu, więc dzwoniący płaci od pierwszej sekundy, także gdy nikt nie odbierze.",
+      "detect_new_numbers_help": "Numer, który przyjmuje faksy, odbiera każde połączenie od razu. Dzwoniący płaci od pierwszej sekundy, nawet gdy nikt nie odbierze, przekierowanie przy braku odpowiedzi ani poczta głosowa u twojego operatora dla tego numeru nigdy nie zadziałają, a numer bezpłatny kosztuje cię każde połączenie.",
       "detect_new_off": "Żaden",
       "detect_seconds": "Czas nasłuchu w sekundach",
       "detect_seconds_help": "Jak długo numer po odebraniu nasłuchuje faksu. Telefony dzwonią od razu.",

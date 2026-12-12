@@ -184,7 +184,7 @@ func (h *handlers) markUnread(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read fax", err)
 		return
 	}
-	kit.OK(w, r, h.s.Overlay(got))
+	h.answerFax(w, r, http.StatusOK, got)
 }
 
 // forward mails a fax's PDF to addresses the person types (fax.Forward

@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} tar emot fax i {box}.",
     "switch_person_label_one": "Tar emot fax på sitt nummer",
     "switch_person_label_other": "Tar emot fax på sina nummer",
-    "tab_boxes": "Lådor",
-    "tabs_label": "Faxlistor",
     "unknown_number": "Okänt nummer"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Personer",
       "extensions": "Anknytningar",
       "fax": "Fax",
+      "fax_boxes": "Faxlådor",
       "faxes": "Fax",
       "hot_desking": "Flexplatser",
       "integrations": "Integrationer",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Varje nytt nummer",
       "detect_new_direct": "Bara en persons direktnummer",
       "detect_new_numbers": "Nya nummer tar emot fax",
-      "detect_new_numbers_help": "Ett nummer som tar emot fax svarar på varje samtal direkt, så den som ringer betalar från första sekunden, även när ingen svarar.",
+      "detect_new_numbers_help": "Ett nummer som tar emot fax svarar på varje samtal direkt. Den som ringer betalar från första sekunden även när ingen svarar, en vidarekoppling vid inget svar eller en röstbrevlåda hos din operatör för numret startar aldrig, och ett gratisnummer kostar dig varje samtal.",
       "detect_new_off": "Inga",
       "detect_seconds": "Lyssningstid i sekunder",
       "detect_seconds_help": "Hur länge ett nummer lyssnar efter en faxmaskin efter att det har svarat. Telefonerna ringer direkt.",

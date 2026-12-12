@@ -71,6 +71,17 @@ a route runs, so on its boxes only `read` is true. The shared fax store
 of the console and the web caller offers an action when the box's `allowed` and the fax's state both
 permit it.
 
+Every fax answer of the fax routes (`GET /api/faxes`, `GET /api/faxes/{id}`, and the answers of
+sending, reading, marking unread, Send again and Stop) carries `retryable`: whether
+`POST /api/faxes/{id}/retry` would go through for the request. It comes from the checks the route
+runs (`fax.Service.RetryCheck` after the box's `mayResend`): a sent fax that failed or was
+cancelled, whose sender may still send from the box and has an extension, and whose pages are
+still there. It is true only for a request that may send the fax again itself, so it tells nobody
+about a sender more than Send again would. Events and webhooks do not carry it. The shared store
+offers Send again when `retryable` and the fax's reason (a new try can work) both permit it;
+`console/fax_retryable_routes_test.go` compares it with the route for the sender and `fax.edit`
+while the sender has an extension, loses it, and leaves.
+
 Deleting a fax, received or sent, follows the same rule as sending: `fax.edit` in the box's
 department, or reading the box. The boxes one reads are a session's to change; an API token deletes
 from them only when it holds `fax.send`, so a token made to read faxes deletes none.
@@ -217,7 +228,9 @@ caller sends audio only once the call is answered: with detection on, a call tha
 progress (183 with early media) for ten seconds was never detected, and the same call answered was
 detected 0.44 seconds later (against Asterisk 24 and the carrier simulator's fax peer). So the
 caller pays from the first second, also for a voice call that nobody answers, and the call log of
-the caller's provider shows it as answered.
+the caller's provider shows it as answered. For the same reason a forward on no answer or a mailbox
+that the company set at its provider for the number never starts, and a freephone number costs the
+company every call (decision P104). The help under **New numbers take faxes** names all three.
 
 **What the caller hears** is the destination's own sound, played into the answered call: the
 ringing tone while phones ring (the same as after a voice menu), the queue's music and
@@ -1050,7 +1063,7 @@ folder. `GET /api/fax/mail-to-fax/me` gives the signed-in person their address w
 
 | Route | What it does |
 |---|---|
-| `GET/POST /api/fax/boxes`, `GET/PATCH/DELETE /api/fax/boxes/{id}` | Boxes, department boxes first, then shared boxes, then people's own, each by name without case (compared by the server, so the order is the same whatever the database's collation) (`sendable=true` lists the ones one may send from: those one reads, unless the request is an API token without `fax.send`, one's own only while one has an extension, and the department and shared boxes where `fax.send` reaches together with `fax.view` or `fax.edit`); deleting one deletes its faxes and clears the destinations that pointed at it, and waits while one of its faxes is being sent or received (`fax_box_in_use`); an automatic box is not deleted (`fax_box_automatic`) |
+| `GET/POST /api/fax/boxes`, `GET/PATCH/DELETE /api/fax/boxes/{id}` | Boxes, department boxes first, then shared boxes, then people's own, each by name without case and accents (Ä with A, é with e, ß as ss; compared by the server, so the order is the same whatever the database's collation; names in other scripts such as Cyrillic or Chinese come after the Latin ones, by code point) (`sendable=true` lists the ones one may send from: those one reads, unless the request is an API token without `fax.send`, one's own only while one has an extension, and the department and shared boxes where `fax.send` reaches together with `fax.view` or `fax.edit`); deleting one deletes its faxes and clears the destinations that pointed at it, and waits while one of its faxes is being sent or received (`fax_box_in_use`); an automatic box is not deleted (`fax_box_automatic`) |
 | `GET /api/faxes` | Faxes of the boxes one sees, by `direction`, `box_id`, `status` and `unread`, a page at a time, each with its stage and page ([Progress](#progress)); `mine=true` (also on `GET /api/fax/boxes`) leaves out what `fax.view` and `fax.edit` reach, as the web caller's Fax tab lists only the boxes one reads oneself |
 | `POST /api/faxes` | Send a fax (multipart, one or more files) |
 | `POST /api/faxes/preview` | The pages of a fax before it is sent, with the refusals of sending; without `box_id` from one's own box, like sending |

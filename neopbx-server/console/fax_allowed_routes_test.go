@@ -58,80 +58,7 @@ func TestAFaxBoxSaysWhatTheRoutesAllow(t *testing.T) {
 		as.do("POST", "/api/impersonation/start", map[string]string{"user_id": w.tinaID, "reason": "help with a fax"}).want(t, 200, "sign in as tina")
 		clients["as-tina"] = as
 
-		// Every box gets a fax in, a fax sent (retry and cancel find it not
-		// retryable, once the rule let them through) and one being sent
-		// (delete finds it in use)
-		boxes := owner.do("GET", "/api/fax/boxes?limit=500", nil).want(t, 200, "every box").items()
-		type probe struct{ in, out, busy string }
-		probes := map[string]probe{}
-		now := store.TimeValue(time.Now())
-		for _, it := range boxes {
-			b := it.(map[string]any)
-			id := b["id"].(string)
-			add := func(direction, status string) string {
-				fx, err := db.Insert(t.Context(), `INSERT INTO faxes (box_id, department_id, direction, status, remote_number, created_at)
-					SELECT id, department_id, ?, ?, '03023125950', ? FROM fax_boxes WHERE id = ?`, direction, status, now, id)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return fmt.Sprint(fx)
-			}
-			probes[id] = probe{in: add("in", "received"), out: add("out", "sent"), busy: add("out", "sending")}
-		}
-
-		// What a route answered: let through (true), refused (false)
-		through := func(a answer) bool {
-			if a.status == 403 || a.status == 404 {
-				return false
-			}
-			// Sending needs an extension of one's own as well
-			return a.code() != "fax_no_extension"
-		}
-		var report []string
-		for name, c := range clients {
-			seen := map[string]bool{}
-			for _, it := range c.do("GET", "/api/fax/boxes?limit=500", nil).want(t, 200, name+"'s boxes").items() {
-				b := it.(map[string]any)
-				id := b["id"].(string)
-				seen[id] = true
-				allowed, ok := b["allowed"].(map[string]any)
-				if !ok {
-					t.Fatalf("%s: box %s answers no allowed: %v", name, id, b)
-				}
-				p := probes[id]
-				got := map[string]bool{
-					"read": through(c.do("GET", "/api/fax/boxes/"+id, nil)),
-					// The Sales box's internal number: past the extension's check, and no fax goes out without a file
-					"send":    through(c.faxForm("/api/faxes", map[string]string{"box_id": id, "number": "888"})),
-					"retry":   through(c.do("POST", "/api/faxes/"+p.out+"/retry", nil)),
-					"cancel":  through(c.do("POST", "/api/faxes/"+p.out+"/cancel", nil)),
-					"delete":  through(c.do("DELETE", "/api/faxes/"+p.busy, nil)),
-					"unread":  through(c.do("POST", "/api/faxes/"+p.in+"/unread", nil)),
-					"forward": through(c.do("POST", "/api/faxes/"+p.in+"/forward", map[string]any{"to": []string{}})),
-					"edit":    through(c.do("PATCH", "/api/fax/boxes/"+id, map[string]any{})),
-				}
-				for action, route := range got {
-					if allowed[action] != route {
-						t.Errorf("%s on %s (%s): allowed says %v, the route %v", name, b["name"], id, allowed[action], route)
-					}
-				}
-				var yes []string
-				for _, a := range []string{"read", "send", "retry", "cancel", "delete", "unread", "forward", "edit"} {
-					if allowed[a] == true {
-						yes = append(yes, a)
-					}
-				}
-				report = append(report, fmt.Sprintf("%s %s: %s", name, b["name"], strings.Join(yes, " ")))
-			}
-			// It adds no knowledge: a box not listed answers 404
-			for id := range probes {
-				if !seen[id] {
-					if a := c.do("GET", "/api/fax/boxes/"+id, nil); a.status != 404 {
-						t.Errorf("%s reads box %s it does not see: %d", name, id, a.status)
-					}
-				}
-			}
-		}
+		report, probes := compareAllowed(t, db, owner, clients, "888")
 		sort.Strings(report)
 		got := strings.Join(report, "\n") + "\n"
 
@@ -175,6 +102,180 @@ func TestAFaxBoxSaysWhatTheRoutesAllow(t *testing.T) {
 				if a := c.do("POST", "/api/faxes/"+probes[id].in+"/forward", map[string]any{"to": []string{"a@example.com"}}); through(a) {
 					t.Errorf("%s forwards from %s while it is off: %d", name, b["name"], a.status)
 				}
+			}
+		}
+	})
+}
+
+// faxProbe are the faxes of a box the comparison tries the routes on.
+type faxProbe struct{ in, out, busy string }
+
+// through is what a route answered: let through (true), refused (false).
+func through(a answer) bool {
+	if a.status == 403 || a.status == 404 {
+		return false
+	}
+	// Sending needs an extension of one's own as well
+	return a.code() != "fax_no_extension"
+}
+
+// compareAllowed gives every box a fax in, a fax sent (retry and cancel
+// find it not retryable, once the rule let them through) and one being
+// sent (delete finds it in use), then for each client and each box it
+// lists tries every action against its route and fails where `allowed`
+// says otherwise. A box or a fax of a box a client does not list answers
+// it 404. sendTo is the internal number of a box, which a sender
+// without an extension reaches too. It returns one line per client and box with what `allowed`
+// says yes to, and the probes.
+func compareAllowed(t *testing.T, db *store.DB, owner *client, clients map[string]*client, sendTo string) ([]string, map[string]faxProbe) {
+	t.Helper()
+	// Every box gets a fax in, a fax sent (retry and cancel find it not
+	// retryable, once the rule let them through) and one being sent
+	// (delete finds it in use)
+	boxes := owner.do("GET", "/api/fax/boxes?limit=500", nil).want(t, 200, "every box").items()
+	probes := map[string]faxProbe{}
+	now := store.TimeValue(time.Now())
+	for _, it := range boxes {
+		b := it.(map[string]any)
+		id := b["id"].(string)
+		add := func(direction, status string) string {
+			fx, err := db.Insert(t.Context(), `INSERT INTO faxes (box_id, department_id, direction, status, remote_number, created_at)
+				SELECT id, department_id, ?, ?, '03023125950', ? FROM fax_boxes WHERE id = ?`, direction, status, now, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fmt.Sprint(fx)
+		}
+		probes[id] = faxProbe{in: add("in", "received"), out: add("out", "sent"), busy: add("out", "sending")}
+	}
+
+	var report []string
+	for name, c := range clients {
+		seen := map[string]bool{}
+		for _, it := range c.do("GET", "/api/fax/boxes?limit=500", nil).want(t, 200, name+"'s boxes").items() {
+			b := it.(map[string]any)
+			id := b["id"].(string)
+			seen[id] = true
+			allowed, ok := b["allowed"].(map[string]any)
+			if !ok {
+				t.Fatalf("%s: box %s answers no allowed: %v", name, id, b)
+			}
+			p := probes[id]
+			got := map[string]bool{
+				"read": through(c.do("GET", "/api/fax/boxes/"+id, nil)),
+				// A box's internal number: past the extension's check, and no fax goes out without a file
+				"send":    through(c.faxForm("/api/faxes", map[string]string{"box_id": id, "number": sendTo})),
+				"retry":   through(c.do("POST", "/api/faxes/"+p.out+"/retry", nil)),
+				"cancel":  through(c.do("POST", "/api/faxes/"+p.out+"/cancel", nil)),
+				"delete":  through(c.do("DELETE", "/api/faxes/"+p.busy, nil)),
+				"unread":  through(c.do("POST", "/api/faxes/"+p.in+"/unread", nil)),
+				"forward": through(c.do("POST", "/api/faxes/"+p.in+"/forward", map[string]any{"to": []string{}})),
+				"edit":    through(c.do("PATCH", "/api/fax/boxes/"+id, map[string]any{})),
+			}
+			for action, route := range got {
+				if allowed[action] != route {
+					t.Errorf("%s on %s (%s): allowed says %s %v, the route %v", name, b["name"], id, action, allowed[action], route)
+				}
+			}
+			var yes []string
+			for _, a := range []string{"read", "send", "retry", "cancel", "delete", "unread", "forward", "edit"} {
+				if allowed[a] == true {
+					yes = append(yes, a)
+				}
+			}
+			report = append(report, fmt.Sprintf("%s %s: %s", name, b["name"], strings.Join(yes, " ")))
+		}
+		// It adds no knowledge: a box not listed and its faxes answer 404
+		for id, p := range probes {
+			if seen[id] {
+				continue
+			}
+			if a := c.do("GET", "/api/fax/boxes/"+id, nil); a.status != 404 {
+				t.Errorf("%s reads box %s it does not see: %d", name, id, a.status)
+			}
+			for _, fx := range []string{p.in, p.out} {
+				if a := c.do("GET", "/api/faxes/"+fx, nil); a.status != 404 {
+					t.Errorf("%s reads fax %s of box %s it does not see: %d", name, fx, id, a.status)
+				}
+			}
+		}
+	}
+	return report, probes
+}
+
+// In multi-company mode each department is a company (#1546): the same
+// comparison of `allowed` with the routes, with a company admin, a system
+// admin, a person with a system role, a front desk and a person in each
+// of two companies, and a team box in each. The company's people list no
+// box of the other company, and such a box and its faxes answer them 404;
+// a system role belongs to the host and reaches both.
+func TestAFaxBoxSaysWhatTheRoutesAllowInMultiCompanyMode(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		companies := map[string]string{"sales": s.department(owner, "Sales"), "support": s.department(owner, "Support")}
+		owner.do("PATCH", "/api/departments/"+companies["sales"], map[string]any{"number_range_start": "200", "number_range_end": "299"}).want(t, 200, "sales range")
+		owner.do("PATCH", "/api/departments/"+companies["support"], map[string]any{"number_range_start": "300", "number_range_end": "399"}).want(t, 200, "support range")
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company on")
+
+		clients := map[string]*client{"owner": owner}
+		company := map[string]string{}
+		ip := 40
+		for name, dept := range companies {
+			first := map[string]int{"sales": 200, "support": 300}[name]
+			var members []string
+			for i, role := range []string{"group_admin", "system_admin", "receptionist", "user"} {
+				user := name + "-" + role
+				id := s.addUser(owner, user, dept, map[string]string{"system_admin": "user"}[role]+map[bool]string{true: role}[role != "system_admin"])
+				if role == "system_admin" {
+					// A person of the company who holds the system role
+					owner.do("PUT", "/api/users/"+id+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, user+"'s system role")
+				}
+				owner.do("POST", "/api/extensions", map[string]any{"number": fmt.Sprint(first + 1 + i), "name": user, "account_id": id, "department_id": dept}).
+					want(t, 201, user+"'s extension")
+				ip++
+				clients[user] = s.login(user, user+"-password", fmt.Sprintf("192.0.2.%d", ip))
+				company[user] = dept
+				members = append(members, id)
+			}
+			owner.do("POST", "/api/fax/boxes", map[string]any{"name": name + " team", "kind": "shared", "department_id": dept, "member_ids": members[2:],
+				"number": fmt.Sprint(first + 50)}).
+				want(t, 201, name+"'s team box")
+		}
+		owner.do("GET", "/api/fax/boxes", nil).want(t, 200, "make the boxes")
+
+		report, _ := compareAllowed(t, db, owner, clients, "250")
+		sort.Strings(report)
+		got := strings.Join(report, "\n") + "\n"
+		for _, line := range []string{
+			// A company admin manages the company's boxes, a person's own included
+			"sales-group_admin sales-user: read retry cancel delete unread forward edit\n",
+			// A member of a team box reads it
+			"support-user support team: read",
+		} {
+			if !strings.Contains(got, line) {
+				t.Errorf("want %q in\n%s", line, got)
+			}
+		}
+		// An internal number of the other company is no box to fax to
+		if a := clients["support-receptionist"].sendFax(map[string]string{"number": "250"}, faxPNG()); a.status == 201 {
+			t.Errorf("support faxes the sales team box: %d %s", a.status, a.raw)
+		}
+		// A company's people list no box of the other company; a system
+		// role belongs to the host and reaches every company (docs/chat.md)
+		for name, c := range clients {
+			others := 0
+			for _, it := range c.do("GET", "/api/fax/boxes?limit=500", nil).want(t, 200, name+"'s boxes").items() {
+				if b := it.(map[string]any); b["department_id"] != company[name] {
+					others++
+					if name != "owner" && !strings.HasSuffix(name, "-system_admin") {
+						t.Errorf("%s lists %s of another company", name, b["name"])
+					}
+				}
+			}
+			if strings.HasSuffix(name, "-system_admin") && others == 0 {
+				t.Errorf("%s, a host role, lists no box of the other company", name)
 			}
 		}
 	})

@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} 將傳真接收到 {box}。",
     "switch_person_label_one": "在自己的號碼上接收傳真",
     "switch_person_label_other": "在自己的號碼上接收傳真",
-    "tab_boxes": "傳真箱",
-    "tabs_label": "傳真清單",
     "unknown_number": "未知號碼"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "人員",
       "extensions": "分機",
       "fax": "傳真",
+      "fax_boxes": "傳真箱",
       "faxes": "傳真",
       "hot_desking": "共用座位",
       "integrations": "整合",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "每個新號碼",
       "detect_new_direct": "僅個人直撥號碼",
       "detect_new_numbers": "新號碼接收傳真",
-      "detect_new_numbers_help": "接收傳真的號碼會立即接聽每通來電，因此即使無人接聽，來電方也從第一秒開始付費。",
+      "detect_new_numbers_help": "接收傳真的號碼會立即接聽每通來電。即使無人接聽，來電者也從第一秒開始付費，你在電信業者為此號碼設定的無應答轉接或語音信箱不會觸發，免付費號碼的每通來電都由你付費。",
       "detect_new_off": "無",
       "detect_seconds": "監聽時間（秒）",
       "detect_seconds_help": "號碼接聽後偵聽傳真機的時長。電話會立即響鈴。",

@@ -47501,7 +47501,7 @@
           "fax"
         ],
         "summary": "List fax boxes",
-        "description": "Department boxes first, then shared boxes, then people's own, each by name without case and then by id, the same on both databases: the boxes one reads (one's own, those of one's departments, the shared ones one is a member of), the department and shared boxes of the departments fax.view reaches, and every box of the departments fax.edit reaches. A person's own box is read by that person and fax.edit only. With sendable=true, the boxes one may send from instead: the ones one reads (for an API token only when it holds fax.send; one's own box only while one has an extension) and the department and shared boxes of the departments where fax.send reaches together with fax.view or fax.edit.",
+        "description": "Department boxes first, then shared boxes, then people's own, each by name without case and accents (Ä with A, é with e, ß as ss; names in other scripts after the Latin ones) and then by id, the same on both databases: the boxes one reads (one's own, those of one's departments, the shared ones one is a member of), the department and shared boxes of the departments fax.view reaches, and every box of the departments fax.edit reaches. A person's own box is read by that person and fax.edit only. With sendable=true, the boxes one may send from instead: the ones one reads (for an API token only when it holds fax.send; one's own box only while one has an extension) and the department and shared boxes of the departments where fax.send reaches together with fax.view or fax.edit.",
         "security": [
           {
             "session": []
@@ -84857,6 +84857,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "The page going over now, 1 for the first; 0 when none does. A sent fax's page never goes past pages."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether Send again (POST /api/faxes/{id}/retry) would go through for this request: a sent fax that failed or was cancelled, which the request may send again (whoever may send from its box, and fax.edit in its department), whose sender may still send from the box and has an extension, and whose pages are still there. From the same checks the route runs. Set on the answers of the fax routes; absent elsewhere, such as in events."
           }
         },
         "description": "A fax received or sent."

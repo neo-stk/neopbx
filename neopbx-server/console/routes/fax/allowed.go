@@ -3,6 +3,9 @@ package fax
 import (
 	"net/http"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 )
@@ -102,4 +105,71 @@ func (h *handlers) withAllowed(r *http.Request, boxes []fax.Box) error {
 		boxes[i].Allowed = allowedOn(r, boxes[i], set, reads[boxes[i].ID], ext)
 	}
 	return nil
+}
+
+// withRetryable sets retryable on faxes the request reads: true where
+// POST /api/faxes/{id}/retry would go through, from the same checks
+// (writes, mayResend on the box as the route runs it, then
+// fax.RetryCheck, each sender and box asked once).
+// Whether a colleague who sent a fax may still send is told only to a
+// request that may send the fax again itself, which the retry route
+// would tell it too (#1576).
+func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, error) {
+	ctx := r.Context()
+	boxes := map[int64]*fax.Box{}
+	resend := map[int64]bool{}
+	check := h.s.RetryChecks(accountID(r))
+	for i := range faxes {
+		f := &faxes[i]
+		yes := false
+		f.Retryable = &yes
+		// A read-only token is refused the route before it runs
+		if !writes(r) || f.Direction != fax.DirectionOut || (f.Status != fax.StatusFailed && f.Status != fax.StatusCancelled) {
+			continue
+		}
+		may, seen := resend[f.BoxID]
+		if !seen {
+			b, ok := boxes[f.BoxID]
+			if !ok {
+				got, err := fax.GetBox(ctx, h.d.Store, f.BoxID)
+				if err != nil {
+					return nil, err
+				}
+				b = &got
+				boxes[f.BoxID] = b
+			}
+			may = mayResend(r, *b, false)
+			if !may {
+				reads, err := fax.Reads(ctx, h.d.Store, accountID(r), *b)
+				if err != nil {
+					return nil, err
+				}
+				may = mayResend(r, *b, reads)
+			}
+			resend[f.BoxID] = may
+		}
+		if !may {
+			continue
+		}
+		err := check(ctx, *f)
+		if _, refused := fax.AsProblem(err); err != nil && !refused {
+			return nil, err
+		}
+		yes = err == nil
+	}
+	return faxes, nil
+}
+
+// answerFax answers a fax with its live state and retryable.
+func (h *handlers) answerFax(w http.ResponseWriter, r *http.Request, status int, f fax.Fax) {
+	list, err := h.withRetryable(r, []fax.Fax{h.s.Overlay(f)})
+	if err != nil {
+		routeutil.Internal(w, r, "read fax", err)
+		return
+	}
+	if status == http.StatusCreated {
+		kit.Created(w, r, list[0])
+		return
+	}
+	kit.OK(w, r, list[0])
 }

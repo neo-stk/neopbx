@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number}은(는) 팩스를 {box}(으)로 받습니다.",
     "switch_person_label_one": "본인 번호로 팩스 받음",
     "switch_person_label_other": "본인 번호로 팩스 받음",
-    "tab_boxes": "팩스함",
-    "tabs_label": "팩스 목록",
     "unknown_number": "알 수 없는 번호"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "구성원",
       "extensions": "내선",
       "fax": "팩스",
+      "fax_boxes": "팩스함",
       "faxes": "팩스",
       "hot_desking": "공유 데스크",
       "integrations": "통합",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "모든 새 번호",
       "detect_new_direct": "개인 직통 번호만",
       "detect_new_numbers": "새 번호로 팩스 받기",
-      "detect_new_numbers_help": "팩스를 받는 번호는 모든 전화에 바로 응답하므로, 아무도 받지 않아도 거는 사람은 첫 1초부터 요금을 냅니다.",
+      "detect_new_numbers_help": "팩스를 받는 번호는 모든 전화에 즉시 응답합니다. 아무도 받지 않아도 발신자는 첫 초부터 요금을 내고, 통신사에서 이 번호에 설정한 무응답 착신 전환이나 음성사서함은 작동하지 않으며, 수신자 부담 번호는 모든 통화 요금이 회사에 청구됩니다.",
       "detect_new_off": "없음",
       "detect_seconds": "감지 시간(초)",
       "detect_seconds_help": "번호가 응답한 뒤 팩스기를 감지하는 시간입니다. 전화는 바로 울립니다.",

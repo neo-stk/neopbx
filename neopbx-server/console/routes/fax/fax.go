@@ -497,7 +497,12 @@ func (h *handlers) listFaxes(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list faxes", err)
 		return
 	}
-	kit.OK(w, r, kit.Page[fax.Fax]{Items: h.s.OverlayAll(items), Total: total, Limit: limit, Offset: offset})
+	items, err = h.withRetryable(r, h.s.OverlayAll(items))
+	if err != nil {
+		routeutil.Internal(w, r, "list faxes", err)
+		return
+	}
+	kit.OK(w, r, kit.Page[fax.Fax]{Items: items, Total: total, Limit: limit, Offset: offset})
 }
 
 // fax reads a fax whose box the request may see.
@@ -542,7 +547,7 @@ func (h *handlers) pathFax(w http.ResponseWriter, r *http.Request) (fax.Fax, fax
 
 func (h *handlers) getFax(w http.ResponseWriter, r *http.Request) {
 	if f, _, ok := h.pathFax(w, r); ok {
-		kit.OK(w, r, h.s.Overlay(f))
+		h.answerFax(w, r, http.StatusOK, f)
 	}
 }
 
@@ -686,7 +691,7 @@ func (h *handlers) markRead(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read fax", err)
 		return
 	}
-	kit.OK(w, r, h.s.Overlay(got))
+	h.answerFax(w, r, http.StatusOK, got)
 }
 
 // sendsOwnBoxes reports whether the request may send from the boxes its
@@ -825,7 +830,7 @@ func (h *handlers) send(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "send fax", err)
 		return
 	}
-	kit.Created(w, r, f)
+	h.answerFax(w, r, http.StatusCreated, f)
 }
 
 // formFields are the text fields POST /api/faxes and its preview take,
@@ -932,7 +937,7 @@ func (h *handlers) retry(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "retry fax", err)
 		return
 	}
-	kit.OK(w, r, got)
+	h.answerFax(w, r, http.StatusOK, got)
 }
 
 func (h *handlers) cancel(w http.ResponseWriter, r *http.Request) {
@@ -948,7 +953,7 @@ func (h *handlers) cancel(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "cancel fax", err)
 		return
 	}
-	kit.OK(w, r, got)
+	h.answerFax(w, r, http.StatusOK, got)
 }
 
 // Limits, detection, settings.

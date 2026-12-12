@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} 将传真接收到 {box}。",
     "switch_person_label_one": "在自己的号码上接收传真",
     "switch_person_label_other": "在自己的号码上接收传真",
-    "tab_boxes": "传真箱",
-    "tabs_label": "传真列表",
     "unknown_number": "未知号码"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "人员",
       "extensions": "分机",
       "fax": "传真",
+      "fax_boxes": "传真箱",
       "faxes": "传真",
       "hot_desking": "共享工位",
       "integrations": "集成",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "每个新号码",
       "detect_new_direct": "仅个人直拨号码",
       "detect_new_numbers": "新号码接收传真",
-      "detect_new_numbers_help": "接收传真的号码会立即接听每个来电，因此即使无人接听，来电方也从第一秒开始付费。",
+      "detect_new_numbers_help": "接收传真的号码会立即接听每个来电。即使无人接听，来电者也从第一秒开始付费，你在运营商处为此号码设置的无应答转移或语音信箱不会触发，免费电话号码的每次来电都由你付费。",
       "detect_new_off": "无",
       "detect_seconds": "监听时间（秒）",
       "detect_seconds_help": "号码接听后侦听传真机的时长。电话会立即响铃。",

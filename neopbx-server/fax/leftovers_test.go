@@ -159,7 +159,8 @@ func TestForwardDomainsMatchInEitherForm(t *testing.T) {
 
 // The list of boxes has one order on both databases, whatever their
 // collation (#1515): department boxes, then shared boxes, then people's
-// own, each by name without case, then by id.
+// own, each by name without case and accents (#1556), then by id. A
+// name in a script without such folding sorts after the Latin ones.
 func TestTheBoxListHasOneOrder(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
@@ -167,6 +168,11 @@ func TestTheBoxListHasOneOrder(t *testing.T) {
 			{DepartmentID: f.sales, Name: "zeta shared", Kind: KindShared},
 			{DepartmentID: f.sales, Name: "Alpha shared", Kind: KindShared},
 			{DepartmentID: f.sales, Name: "Ärzte", Kind: KindShared},
+			{DepartmentID: f.sales, Name: "Éditions", Kind: KindShared},
+			{DepartmentID: f.sales, Name: "Straße", Kind: KindShared},
+			{DepartmentID: f.sales, Name: "Strasse", Kind: KindShared},
+			{DepartmentID: f.sales, Name: "Склад", Kind: KindShared},
+			{DepartmentID: f.sales, Name: "zeta Shared", Kind: KindShared},
 			{DepartmentID: f.sales, Name: "beta", Kind: KindDepartment},
 		} {
 			f.box(b)
@@ -185,13 +191,13 @@ func TestTheBoxListHasOneOrder(t *testing.T) {
 			names = append(names, b.Name)
 		}
 		// Sales has a department box already, so the server made none.
-		want := []string{"beta", "Main", "Alpha shared", "zeta shared", "Ärzte", "Anna", "berta", "ole"}
+		want := []string{"beta", "Main", "Alpha shared", "Ärzte", "Éditions", "Strasse", "Straße", "zeta Shared", "zeta shared", "Склад", "Anna", "berta", "ole"}
 		if !slices.Equal(names, want) || total != len(want) {
 			t.Fatalf("order %q (%d), want %q", names, total, want)
 		}
 		// Pages follow the same order.
 		page, _, _ := ListBoxes(f.ctx, db, BoxFilter{Scope: access.Scope{All: true}, EditScope: access.Scope{All: true}}, 3, 3)
-		if len(page) != 3 || page[0].Name != "zeta shared" || page[2].Name != "Anna" {
+		if len(page) != 3 || page[0].Name != "Ärzte" || page[2].Name != "Strasse" {
 			t.Fatalf("page %+v", page)
 		}
 	})

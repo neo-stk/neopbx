@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} nimmt Faxe in {box} an.",
     "switch_person_label_one": "Nimmt Faxe auf der eigenen Nummer an",
     "switch_person_label_other": "Nimmt Faxe auf den eigenen Nummern an",
-    "tab_boxes": "Postfächer",
-    "tabs_label": "Faxlisten",
     "unknown_number": "Unbekannte Nummer"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Personen",
       "extensions": "Nebenstellen",
       "fax": "Fax",
+      "fax_boxes": "Faxpostfächer",
       "faxes": "Faxe",
       "hot_desking": "Hot Desking",
       "integrations": "Integrationen",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Jede neue Nummer",
       "detect_new_direct": "Nur die Durchwahl einer Person",
       "detect_new_numbers": "Neue Nummern nehmen Faxe an",
-      "detect_new_numbers_help": "Eine Nummer, die Faxe annimmt, nimmt jeden Anruf sofort an. Der Anrufer zahlt also ab der ersten Sekunde, auch wenn niemand abhebt.",
+      "detect_new_numbers_help": "Eine Nummer, die Faxe annimmt, nimmt jeden Anruf sofort an. Der Anrufer zahlt ab der ersten Sekunde, auch wenn niemand abhebt, eine Weiterleitung bei Nichtmelden oder eine Mailbox bei deinem Anbieter für diese Nummer greift nie, und eine kostenlose Rufnummer kostet dich jeden Anruf.",
       "detect_new_off": "Keine",
       "detect_seconds": "Horchzeit in Sekunden",
       "detect_seconds_help": "Wie lange eine Nummer nach der Annahme auf ein Faxgerät horcht. Die Telefone klingeln sofort.",

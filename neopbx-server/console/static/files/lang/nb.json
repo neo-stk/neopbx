@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} tar imot faks i {box}.",
     "switch_person_label_one": "Tar imot faks på nummeret sitt",
     "switch_person_label_other": "Tar imot faks på numrene sine",
-    "tab_boxes": "Bokser",
-    "tabs_label": "Fakslister",
     "unknown_number": "Ukjent nummer"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Personer",
       "extensions": "Internnumre",
       "fax": "Faks",
+      "fax_boxes": "Faksbokser",
       "faxes": "Fakser",
       "hot_desking": "Hot desking",
       "integrations": "Integrasjoner",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Hvert nytt nummer",
       "detect_new_direct": "Bare en persons direktenummer",
       "detect_new_numbers": "Nye numre tar imot faks",
-      "detect_new_numbers_help": "Et nummer som tar imot faks, svarer hvert anrop med en gang, så den som ringer betaler fra første sekund, også når ingen tar telefonen.",
+      "detect_new_numbers_help": "Et nummer som tar imot faks, svarer på hvert anrop med en gang. Den som ringer, betaler fra første sekund også når ingen tar telefonen, en viderekobling ved ubesvart anrop eller en talepostkasse hos leverandøren din for nummeret starter aldri, og et gratisnummer koster deg hvert anrop.",
       "detect_new_off": "Ingen",
       "detect_seconds": "Lyttetid i sekunder",
       "detect_seconds_help": "Hvor lenge et nummer lytter etter en faksmaskin etter at det har svart. Telefonene ringer med en gang.",

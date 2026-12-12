@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { documentURL, forwardFax, type Fax } from '#lib/api/fax.ts';
+	import { documentURL, type Fax } from '#lib/api/fax.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -103,7 +103,7 @@
 		forwarding = true;
 		forwardError = '';
 		try {
-			await forwardFax(f.id, to);
+			await callerFax.forwardByMail(f, to);
 			forwardOpen = false;
 			forwardTo = '';
 			ui.say(tn('caller.fax.forwarded_one', 'caller.fax.forwarded_other', to.length));

@@ -19,9 +19,10 @@ test("a row's name is 44 px high on touch, with one line or two (#488)", async (
 });
 
 test('a tab with a short label is 44 px wide on touch (#561)', async ({ page }) => {
-	// "Boxes" on the fax page is narrower than 44 px by its label alone
-	await page.goto(`${UI}/supervisor/calls/faxes`);
-	const tab = page.getByRole('tab', { name: 'Boxes', exact: true });
+	// The fax page's "Boxes" tab that was narrower than 44 px by its label alone is gone (#1548):
+	// the reports page's tabs follow the same rule
+	await page.goto(`${UI}/supervisor/reports`);
+	const tab = page.getByRole('tab', { name: 'Reports', exact: true });
 	await expect(tab).toBeVisible();
 	const box = await tab.boundingBox();
 	expect(box?.width).toBeGreaterThanOrEqual(44);

@@ -88,7 +88,7 @@ func writeFaxFile(pdf, tif []byte) (string, error) {
 func seedFax(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	d := s.departments
 	var accounts = map[string]int64{}
-	for _, name := range []string{"e2e_owner", "e2e_manager", "e2e_user"} {
+	for _, name := range []string{"e2e_owner", "e2e_manager", "e2e_user", "e2e_receptionist"} {
 		var id int64
 		if err := tx.QueryRow(ctx, `SELECT id FROM accounts WHERE username = ?`, name).Scan(&id); err != nil {
 			return "", fmt.Errorf("%s: %w", name, err)
@@ -202,7 +202,8 @@ func seedFax(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 			attempts: 1, maxAttempts: 3, done: 1, rate: 14400, sentBy: "e2e_user", letter: true,
 			text: "Proof for the new letterhead\n\nPlease check the colours"},
 		{box: 0, direction: "out", status: "failed", remote: "03023125998", name: "Archive service", subj: "Contracts", ago: 30 * time.Hour,
-			attempts: 3, maxAttempts: 3, done: 1, rate: 9600, errCode: "line_dropped", detail: "The call dropped prematurely", sentBy: "e2e_user", letter: true,
+			// Sent by the front desk, who may send from the office box (P107), so Send again goes through
+			attempts: 3, maxAttempts: 3, done: 1, rate: 9600, errCode: "line_dropped", detail: "The call dropped prematurely", sentBy: "e2e_receptionist", letter: true,
 			text: "Contracts 2026\n\nFernhill IT"},
 		{box: 1, direction: "out", status: "failed", remote: "03023125999", name: "Reception", subj: "Visitor list", ago: 2 * 24 * time.Hour,
 			attempts: 1, maxAttempts: 3, errCode: "not_a_fax", detail: "Timed out waiting for initial communication", sentBy: "e2e_user",

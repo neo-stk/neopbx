@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} modtager faxer i {box}.",
     "switch_person_label_one": "Modtager faxer på sit nummer",
     "switch_person_label_other": "Modtager faxer på sine numre",
-    "tab_boxes": "Bokse",
-    "tabs_label": "Faxlister",
     "unknown_number": "Ukendt nummer"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Personer",
       "extensions": "Lokalnumre",
       "fax": "Fax",
+      "fax_boxes": "Faxbokse",
       "faxes": "Faxer",
       "hot_desking": "Hot desking",
       "integrations": "Integrationer",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Hvert nyt nummer",
       "detect_new_direct": "Kun en persons direkte nummer",
       "detect_new_numbers": "Nye numre modtager faxer",
-      "detect_new_numbers_help": "Et nummer, der modtager faxer, besvarer hvert opkald med det samme, så den, der ringer, betaler fra første sekund, også når ingen tager den.",
+      "detect_new_numbers_help": "Et nummer, der modtager faxer, besvarer alle opkald med det samme. Den, der ringer, betaler fra første sekund, også når ingen tager den, en viderestilling ved intet svar eller en telefonsvarer hos din udbyder for nummeret starter aldrig, og et gratisnummer koster dig hvert opkald.",
       "detect_new_off": "Ingen",
       "detect_seconds": "Lyttetid i sekunder",
       "detect_seconds_help": "Hvor længe et nummer lytter efter en faxmaskine, efter det har svaret. Telefonerne ringer med det samme.",

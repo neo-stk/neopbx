@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} recibe faxes en {box}.",
     "switch_person_label_one": "Recibe faxes en su número",
     "switch_person_label_other": "Recibe faxes en sus números",
-    "tab_boxes": "Buzones",
-    "tabs_label": "Listas de fax",
     "unknown_number": "Número desconocido"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Personas",
       "extensions": "Extensiones",
       "fax": "Fax",
+      "fax_boxes": "Buzones de fax",
       "faxes": "Faxes",
       "hot_desking": "Puesto compartido",
       "integrations": "Integraciones",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Cada número nuevo",
       "detect_new_direct": "Solo el número directo de una persona",
       "detect_new_numbers": "Los números nuevos reciben faxes",
-      "detect_new_numbers_help": "Un número que recibe faxes contesta cada llamada al momento, así que quien llama paga desde el primer segundo, aunque nadie conteste.",
+      "detect_new_numbers_help": "Un número que recibe faxes contesta cada llamada al instante. Quien llama paga desde el primer segundo aunque nadie conteste, un desvío por no respuesta o un buzón de voz de tu operador para este número nunca se activa, y un número gratuito te cuesta cada llamada.",
       "detect_new_off": "Ninguno",
       "detect_seconds": "Tiempo de escucha en segundos",
       "detect_seconds_help": "Cuánto tiempo escucha un número si llama un fax después de contestar. Los teléfonos suenan al momento.",

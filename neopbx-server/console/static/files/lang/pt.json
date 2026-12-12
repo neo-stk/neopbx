@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} recebe faxes em {box}.",
     "switch_person_label_one": "Recebe faxes no próprio número",
     "switch_person_label_other": "Recebe faxes nos próprios números",
-    "tab_boxes": "Caixas",
-    "tabs_label": "Listas de fax",
     "unknown_number": "Número desconhecido"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Pessoas",
       "extensions": "Extensões",
       "fax": "Fax",
+      "fax_boxes": "Caixas de fax",
       "faxes": "Faxes",
       "hot_desking": "Posto partilhado",
       "integrations": "Integrações",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Todo número novo",
       "detect_new_direct": "Só o número direto de uma pessoa",
       "detect_new_numbers": "Números novos recebem faxes",
-      "detect_new_numbers_help": "Um número que recebe faxes atende cada chamada na hora, então quem liga paga desde o primeiro segundo, mesmo quando ninguém atende.",
+      "detect_new_numbers_help": "Um número que recebe faxes atende cada chamada de imediato. Quem liga paga desde o primeiro segundo mesmo que ninguém atenda, um reencaminhamento sem resposta ou uma caixa de correio do seu operador para este número nunca dispara e um número gratuito custa-lhe cada chamada.",
       "detect_new_off": "Nenhum",
       "detect_seconds": "Tempo de escuta em segundos",
       "detect_seconds_help": "Por quanto tempo um número escuta um aparelho de fax depois de atender. Os telefones tocam na hora.",

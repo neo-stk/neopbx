@@ -168,7 +168,7 @@ var navigation = []navAreaDef{
 			},
 			{id: "wallboard", href: "/supervisor/wallboard", textKey: "server.nav.wallboard", keywords: "kiosk screen display queue", permission: "queue.view", panel: "queues"},
 			{
-				id: "calls", textKey: "server.nav.entry_calls", keywords: "call log history cdr recordings transcripts faxes",
+				id: "calls", textKey: "server.nav.entry_calls", keywords: "call log history cdr recordings transcripts faxes fax boxes",
 				tabs: []navTabDef{
 					{
 						id: "call-log", href: "/supervisor/calls", textKey: "server.nav.call_log", keywords: "history cdr export recordings transcripts speech summary",
@@ -179,11 +179,20 @@ var navigation = []navAreaDef{
 						},
 					},
 					{
-						id: "faxes", href: "/supervisor/calls/faxes", textKey: "server.nav.faxes", keywords: "fax pdf send receive boxes",
+						id: "faxes", href: "/supervisor/calls/faxes", textKey: "server.nav.faxes", keywords: "fax pdf send receive",
 						anyOf: []navCheck{
 							{permission: "fax.view", panel: "fax"},
 							// fax.edit is no level of the fax panel; Has still
 							// follows the panel's cap
+							{permission: "fax.edit"},
+						},
+					},
+					{
+						// The boxes are a view of the fax page: one row of tabs
+						// for the entry, no second row on the page (#1548)
+						id: "fax-boxes", href: "/supervisor/calls/faxes?tab=boxes", textKey: "server.nav.fax_boxes", keywords: "fax box mailbox members numbers",
+						anyOf: []navCheck{
+							{permission: "fax.view", panel: "fax"},
 							{permission: "fax.edit"},
 						},
 					},

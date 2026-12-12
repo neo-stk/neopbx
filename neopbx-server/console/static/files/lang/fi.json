@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} ottaa fakseja vastaan laatikkoon {box}.",
     "switch_person_label_one": "Ottaa fakseja vastaan omassa numerossaan",
     "switch_person_label_other": "Ottaa fakseja vastaan omissa numeroissaan",
-    "tab_boxes": "Laatikot",
-    "tabs_label": "Faksiluettelot",
     "unknown_number": "Tuntematon numero"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Henkilöt",
       "extensions": "Alanumerot",
       "fax": "Faksi",
+      "fax_boxes": "Faksilaatikot",
       "faxes": "Faksit",
       "hot_desking": "Vuorotyöpisteet",
       "integrations": "Integraatiot",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Jokainen uusi numero",
       "detect_new_direct": "Vain henkilön suora numero",
       "detect_new_numbers": "Uudet numerot ottavat fakseja vastaan",
-      "detect_new_numbers_help": "Faksit vastaanottava numero vastaa jokaiseen puheluun heti, joten soittaja maksaa ensimmäisestä sekunnista, vaikka kukaan ei vastaisi.",
+      "detect_new_numbers_help": "Fakseja vastaanottava numero vastaa jokaiseen puheluun heti. Soittaja maksaa ensimmäisestä sekunnista, vaikka kukaan ei vastaisi, operaattorisi tälle numerolle asetettu soitonsiirto tai vastaaja ei käynnisty koskaan, ja maksuton numero maksaa sinulle jokaisen puhelun.",
       "detect_new_off": "Ei mikään",
       "detect_seconds": "Kuunteluaika sekunteina",
       "detect_seconds_help": "Kuinka kauan numero kuuntelee faksilaitetta vastattuaan. Puhelimet soivat heti.",

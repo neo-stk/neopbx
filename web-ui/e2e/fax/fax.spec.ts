@@ -272,7 +272,13 @@ test.describe('fax as the owner', () => {
 			await open(page, '/settings?tab=fax', 'Settings');
 			// On top: new numbers (on for a new server), keeping, the cover page
 			await expect(page.getByLabel('New numbers take faxes')).toHaveValue('all');
-			await expect(page.getByText(/so the caller pays from the first second/)).toBeVisible();
+			// The three costs of a number that listens (decision P104, #1547)
+			const cost = page.locator('#fax-detect-new-numbers');
+			await expect(cost).toContainText('The caller pays from the first second even when nobody picks up');
+			await expect(cost).toContainText(
+				'a forward on no answer or a mailbox at your provider for this number never starts'
+			);
+			await expect(cost).toContainText('a freephone number costs you every call');
 			await expect(page.getByLabel('Keep faxes for days')).toBeVisible();
 			// Advanced is closed, and says nothing while all is at its default
 			await expect(page.getByLabel('Tries per fax')).toBeHidden();

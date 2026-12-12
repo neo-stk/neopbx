@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { documentURL, forwardFax, type Fax } from '#lib/api/fax.ts';
+	import { documentURL, type Fax } from '#lib/api/fax.ts';
 	import FaxState from '#lib/fax/FaxState.svelte';
 	import type { FaxStore } from '#lib/fax/store.svelte.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
@@ -104,7 +104,7 @@
 		forwarding = true;
 		forwardError = '';
 		try {
-			await forwardFax(f.id, to);
+			await store.forwardByMail(f, to);
 			forwardOpen = false;
 			forwardTo = '';
 			toast.success(tn('caller.fax.forwarded_one', 'caller.fax.forwarded_other', to.length));

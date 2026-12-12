@@ -169,8 +169,18 @@ test.describe('taking faxes as the owner', () => {
 		await expect(page.getByRole('link', { name: 'Fax numbers' })).toHaveCount(0);
 		await page.goto(`${UI}/admin/incoming-calls/fax`);
 		await expect(page).toHaveURL(/\/supervisor\/calls\/faxes\?tab=boxes$/);
-		await expect(page.getByRole('tab', { name: 'Boxes', selected: true })).toBeVisible();
-		await expect(page.getByRole('link', { name: 'Faxes' })).toBeVisible();
+		// One row of tabs, the entry's: Call log, Faxes, Fax boxes (#1548)
+		const tabs = page.getByRole('navigation', { name: 'Calls' });
+		await expect(tabs.getByRole('link', { name: 'Fax boxes' })).toHaveAttribute('aria-current', 'page');
+		await expect(tabs.getByRole('link', { name: 'Faxes', exact: true })).toBeVisible();
+		await expect(tabs.getByRole('link', { name: 'Call log' })).toBeVisible();
+		await expect(page.getByRole('tab')).toHaveCount(0);
+		await tabs.getByRole('link', { name: 'Faxes', exact: true }).click();
+		await expect(page).toHaveURL(/\/supervisor\/calls\/faxes$/);
+		await expect(tabs.getByRole('link', { name: 'Faxes', exact: true })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
 	});
 });
 

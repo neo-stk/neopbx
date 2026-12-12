@@ -4361,8 +4361,6 @@
     "switch_on_done": "{number} nhận fax vào {box}.",
     "switch_person_label_one": "Nhận fax trên số của họ",
     "switch_person_label_other": "Nhận fax trên các số của họ",
-    "tab_boxes": "Hộp",
-    "tabs_label": "Danh sách fax",
     "unknown_number": "Số không xác định"
   },
   "forwarding": {
@@ -9199,6 +9197,7 @@
       "entry_people": "Nhân sự",
       "extensions": "Số máy lẻ",
       "fax": "Fax",
+      "fax_boxes": "Hộp fax",
       "faxes": "Fax",
       "hot_desking": "Bàn làm việc chung",
       "integrations": "Tích hợp",
@@ -9691,7 +9690,7 @@
       "detect_new_all": "Mọi số mới",
       "detect_new_direct": "Chỉ số trực tiếp của một người",
       "detect_new_numbers": "Số mới nhận fax",
-      "detect_new_numbers_help": "Số nhận fax trả lời mọi cuộc gọi ngay, nên người gọi trả tiền từ giây đầu tiên, kể cả khi không ai nhấc máy.",
+      "detect_new_numbers_help": "Số nhận fax trả lời mọi cuộc gọi ngay lập tức. Người gọi trả tiền từ giây đầu tiên kể cả khi không ai nhấc máy, chuyển tiếp khi không trả lời hoặc hộp thư thoại tại nhà cung cấp của bạn cho số này không bao giờ chạy, và số miễn phí khiến bạn trả tiền cho mọi cuộc gọi.",
       "detect_new_off": "Không có",
       "detect_seconds": "Thời gian nghe tính bằng giây",
       "detect_seconds_help": "Thời gian một số nghe máy fax sau khi trả lời. Điện thoại đổ chuông ngay.",

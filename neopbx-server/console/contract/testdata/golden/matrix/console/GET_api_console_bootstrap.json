@@ -1499,7 +1499,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -1510,8 +1510,14 @@
            {
             "href": "/supervisor/calls/faxes",
             "id": "<id>",
-            "keywords": "fax pdf send receive boxes",
+            "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -2389,7 +2395,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -2400,8 +2406,14 @@
            {
             "href": "/supervisor/calls/faxes",
             "id": "<id>",
-            "keywords": "fax pdf send receive boxes",
+            "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -3468,7 +3480,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -3479,8 +3491,14 @@
            {
             "href": "/supervisor/calls/faxes",
             "id": "<id>",
-            "keywords": "fax pdf send receive boxes",
+            "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -4582,7 +4600,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -4593,8 +4611,14 @@
            {
             "href": "/supervisor/calls/faxes",
             "id": "<id>",
-            "keywords": "fax pdf send receive boxes",
+            "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -5401,7 +5425,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -5412,8 +5436,14 @@
            {
             "href": "/supervisor/calls/faxes",
             "id": "<id>",
-            "keywords": "fax pdf send receive boxes",
+            "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"

@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"golang.org/x/text/unicode/norm"
 )
 
 func init() {
@@ -298,6 +299,7 @@ func ListBoxes(ctx context.Context, q store.Querier, f BoxFilter, limit, offset 
 			keys.Close()
 			return nil, 0, err
 		}
+		k.sort = sortName(k.name)
 		order = append(order, k)
 	}
 	keys.Close()
@@ -349,27 +351,58 @@ func ListBoxes(ctx context.Context, q store.Querier, f BoxFilter, limit, offset 
 type boxKey struct {
 	id         int64
 	kind, name string
+	// sort is sortName(name)
+	sort string
 }
 
 // kindRank puts department boxes first, then shared boxes, then people's
 // own.
 var kindRank = map[string]int{KindDepartment: 0, KindShared: 1, KindUser: 2}
 
-// boxOrder is the order of the list of boxes: by kind, then by name
-// without case (Unicode lower case, compared byte for byte), then by id.
-// It is computed here and not by the database, whose order of names
-// depends on its collation.
+// boxOrder is the order of the list of boxes: by kind, then by name as
+// sortName folds it, then by the name itself, then by id. It is computed
+// here and not by the database, whose order of names depends on its
+// collation, so it is the same on SQLite and on PostgreSQL with any
+// collation (#1515, #1556).
 func boxOrder(a, b boxKey) int {
 	if c := cmp.Compare(kindRank[a.kind], kindRank[b.kind]); c != 0 {
 		return c
 	}
-	if c := strings.Compare(strings.ToLower(a.name), strings.ToLower(b.name)); c != 0 {
+	if c := strings.Compare(a.sort, b.sort); c != 0 {
 		return c
 	}
 	if c := strings.Compare(a.name, b.name); c != 0 {
 		return c
 	}
 	return cmp.Compare(a.id, b.id)
+}
+
+// sortName is a name as the list of boxes sorts it: without case and
+// without accents, so "Ärger" sorts with the a and "Éditions" with the e
+// (#1556), and with the letters that are two in a plain spelling as two
+// (ß as ss, æ as ae). It is compared byte for byte, so letters of scripts
+// without such folding (Cyrillic, Greek, Chinese) sort by their code
+// point after every Latin name, each script together, Cyrillic before
+// Chinese.
+func sortName(s string) string {
+	var b strings.Builder
+	for _, r := range norm.NFKD.String(s) {
+		if unicode.Is(unicode.Mn, r) {
+			continue
+		}
+		r = unicode.ToLower(r)
+		if x, ok := letterFolds[r]; ok {
+			b.WriteString(x)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// letterFolds are the Latin letters that no decomposition takes apart.
+var letterFolds = map[rune]string{
+	'ß': "ss", 'æ': "ae", 'œ': "oe", 'ø': "o", 'ł': "l", 'đ': "d", 'ð': "d", 'þ': "th", 'ı': "i",
 }
 
 // GetBox reads a box.
