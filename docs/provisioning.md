@@ -1012,12 +1012,18 @@ hand. No new permission names were needed.
 | `GET /api/desk-phones` | Every desk phone, provisioned or set up by hand, with its registration |
 | `GET /api/devices/{id}/sip` | What to type into a phone set up by hand, without the password |
 | `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings |
+| `PUT`, `DELETE /api/phones/{id}/handsets/{slot}` | Assign or remove a handset's extension |
 | `GET /api/phones/{id}/provisioning`, `/provisioning/qr`, `POST .../rotate`, `POST .../window` | The URL, the QR code, a new URL, the window |
 | `GET /api/phones/{id}/config` | The files the phone gets next, passwords and the URL's token replaced, with warnings |
 | `POST /api/phones/{id}/resync`, `/reboot` | SIP NOTIFY through Asterisk |
 | `POST`, `DELETE /api/phones/{id}/redirect` | The vendor's redirect service |
 | `GET /api/phones/{id}/fetches`, `GET /api/provisioning/fetches` | The fetch log |
 | `GET /api/provisioning/discovered` | Phones that asked over SIP PnP (system roles) |
+
+When editing a phone (`PATCH`) or assigning or removing a handset (`PUT`, `DELETE`), send the
+phone's `updated_at` from the form you opened in `If-Match`. If the phone has changed, the server
+returns 412 `changed_meanwhile` without saving. Load the phone again before retrying. The console
+sends this header. API clients that omit it keep their previous behavior.
 
 A phone uses a device of the kind desk phone, adapter or SIP; a web caller or app device is
 refused (`device_kind`, #468), because its credentials end after 12 hours and a second endpoint

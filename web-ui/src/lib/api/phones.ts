@@ -332,9 +332,8 @@ export function createPhone(input: PhoneInput): Promise<Phone> {
 	return api(wrapped(Phone), '/api/phones', { method: 'POST', body: input });
 }
 
-/** The If-Match header of a change made on the copy of version (its updated_at) */
-function ifMatch(version?: string) {
-	return version ? { headers: { 'If-Match': `"${version}"` } } : {};
+function ifMatch(version: string) {
+	return { 'If-Match': `"${version}"` };
 }
 
 /**
@@ -342,8 +341,12 @@ function ifMatch(version?: string) {
  * made on, the server refuses it with 412 changed_meanwhile when the phone
  * changed since (#1383).
  */
-export function updatePhone(id: string, input: PhoneInput, version?: string): Promise<Phone> {
-	return api(wrapped(Phone), `/api/phones/${enc(id)}`, { method: 'PATCH', body: input, ...ifMatch(version) });
+export function updatePhone(id: string, input: PhoneInput, version: string): Promise<Phone> {
+	return api(wrapped(Phone), `/api/phones/${enc(id)}`, {
+		method: 'PATCH',
+		body: input,
+		headers: ifMatch(version)
+	});
 }
 
 export function deletePhone(id: string, keepRedirect = false): Promise<unknown> {
@@ -384,13 +387,20 @@ export function setHandset(
 	id: string,
 	slot: number,
 	input: { device_id: string } | { new_device: { extension_id: string; name?: string } },
-	version?: string
+	version: string
 ): Promise<Phone> {
-	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, { method: 'PUT', body: input, ...ifMatch(version) });
+	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, {
+		method: 'PUT',
+		body: input,
+		headers: ifMatch(version)
+	});
 }
 
-export function removeHandset(id: string, slot: number, version?: string): Promise<Phone> {
-	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, { method: 'DELETE', ...ifMatch(version) });
+export function removeHandset(id: string, slot: number, version: string): Promise<Phone> {
+	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, {
+		method: 'DELETE',
+		headers: ifMatch(version)
+	});
 }
 
 export function setRedirect(id: string, on: boolean): Promise<Phone> {

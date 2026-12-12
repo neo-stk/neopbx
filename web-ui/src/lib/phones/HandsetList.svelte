@@ -49,6 +49,7 @@
 	});
 
 	async function remove(slot: number, number: string) {
+		const { id, updated_at } = phone;
 		const ok = await confirm({
 			// A handset whose extension is in another department shows no
 			// number (#1118)
@@ -62,7 +63,7 @@
 		if (!ok) return;
 		busy = slot;
 		try {
-			const saved = await removeHandset(phone.id, slot, phone.updated_at);
+			const saved = await removeHandset(id, slot, updated_at);
 			toast.success(t('phones.handset_removed_done', { slot: String(slot) }));
 			if (saved.resync_error) toast.info(t('phones.handset_next_fetch'));
 			onchanged(saved);

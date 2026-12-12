@@ -62,10 +62,11 @@
 		onstale?: () => void;
 	}
 
-	let { phone, models, vendors, onclose, onsaved, onbyhand, onstale }: Props = $props();
+	let { phone: currentPhone, models, vendors, onclose, onsaved, onbyhand, onstale }: Props = $props();
+	const phone = untrack(() => currentPhone);
 	/** The vendor choice of a phone NeoPBX does not provision */
 	const OTHER = 'other';
-	const adding = untrack(() => phone === null);
+	const adding = phone === null;
 
 	let extensions = $state.raw<Extension[]>([]);
 	let devices = $state.raw<Device[]>([]);

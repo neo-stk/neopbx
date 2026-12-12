@@ -39,7 +39,8 @@
 		onsaved: (phone: Phone) => void;
 	}
 
-	let { phone, slot, pick, onclose, onsaved, onstale }: Props = $props();
+	let { phone: currentPhone, slot, pick, onclose, onsaved, onstale }: Props = $props();
+	const phone = untrack(() => currentPhone);
 
 	let extensions = $state.raw<Extension[]>([]);
 	let devices = $state.raw<Device[]>([]);
