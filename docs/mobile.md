@@ -1018,38 +1018,40 @@ Who else can use the install key and the session on the same computer:
 - **Notes of spent tokens** (#1189): before a refresh token goes to the server, the app notes its
   SHA-256 (no secret) with the time and two marks: whether its one retry went out, and whether the
   server answered with the pair after it. Each session has notes of its own: on a computer a file
-  per session in `session-notes` in the app's folder (`FileSpentTokenNotes`, replaced as a whole;
-  on Linux and macOS the folder is 700 and each file 600), on a phone a preference per session
+  per session in `session-notes` in the app's folder (`FileSpentTokenNotes`, replaced as a whole; on
+  Linux and macOS the folder is 700 and each file 600), on a phone a preference per session
   (`PreferencesSpentTokenNotes`). A note stays until the pair after its token is stored; a renewed
   pair of a session that ended here is not stored, and its notes go with the sign-out's cleanup,
   after a delete that went through, under the refresh lock. A new sign-in drops the notes of the
-  sessions it replaces.
-  Only a request that may have reached the server counts as sent: one that provably never left (no
-  connection, the name not found, a refused connection or TLS handshake, a proof the key store would
-  not sign, a refused keyring read) gives its note back. The server takes a token again only inside
-  its 20-second grace window after the first request with it, so a token whose answer was lost (a
-  timeout or a broken connection after the request went out, a non-JSON answer, a success without a
-  pair), or whose sender ended before the answer, goes out once more only while that retry can still
-  arrive: it leaves by 15 seconds after the first request and gives up 1 second before the window
-  ends. In one run the monotonic clock counts, and the wall clock when it says more (a phone's
-  monotonic clock stops while it sleeps); after a restart the wall clock, and a time behind the
-  note's (a clock stepped back) is outside the window. A gateway's 504 (it had the server on the
-  line) keeps the note: the next renewal is the retry. A 502 or 503 (the server restarting behind
-  its proxy, for an update) counts as not arrived: the note goes back and the next renewal renews as
-  usual. The token never goes out a second time, never after the window,
-  and never once the server answered with the pair after it; then the app asks to sign in again
-  ("Your renewed session could not be saved."), since sending it would read as a stolen token and
-  end the session with a reuse entry in the audit log.
-  Notes it can't make sense of are put aside (`.damaged-<time>`) and the session starts with none;
-  notes that can't be read or written sign nobody out: the renewal goes without them and a lost
-  answer is not tried again. Both go to the log (`session_notes`) and to the diagnostics, in words.
-  The refresh keeps the per-system refresh lock until the new pair is stored, and the sign-out's
-  cleanup takes the same lock, so neither reads a pair whose token is spent while its successor is
-  on its way. A refresh while that write still waits goes on with the new pair in memory.
+  sessions it replaces. Only a request that may have reached the server counts as sent: one that
+  provably never left (no connection, the name not found, a refused connection or TLS handshake, a
+  proof the key store would not sign, a refused keyring read) gives its note back. The server takes
+  a token again only inside its 20-second grace window after the first request with it, so a token
+  whose answer was lost (a timeout or a broken connection after the request went out, a non-JSON
+  answer, a success without a pair), or whose sender ended before the answer, goes out once more
+  only while that retry can still arrive: it leaves by 15 seconds after the first request and gives
+  up 1 second before the window ends. In one run the monotonic clock counts, and the wall clock when
+  it says more (a phone's monotonic clock stops while it sleeps); after a restart the wall clock,
+  and a time behind the note's (a clock stepped back) is outside the window. A gateway's answer is
+  told by its status before its body (a proxy writes the body as it likes). A 504 (it had the server
+  on the line) keeps the note: the next renewal is the retry. A 502 or 503 (the server restarting
+  behind its proxy, for an update) counts as not arrived: the note goes back and the next renewal
+  renews as usual. A renewed pair held in memory while a new sign-in's write waits at the keyring is
+  not stored, so its notes stay. The token never goes out a second time, never after the window, and
+  never once the server answered with the pair after it; then the app asks to sign in again ("Your
+  renewed session could not be saved."), since sending it would read as a stolen token and end the
+  session with a reuse entry in the audit log. Notes it can't make sense of are put aside
+  (`.damaged-<time>`) and the session starts with none; notes that can't be read or written sign
+  nobody out: the renewal goes without them and a lost answer is not tried again. Both go to the log
+  (`session_notes`) and to the diagnostics, in words. The refresh keeps the per-system refresh lock
+  until the new pair is stored, and the sign-out's cleanup takes the same lock, so neither reads a
+  pair whose token is spent while its successor is on its way. A refresh while that write still
+  waits goes on with the new pair in memory.
 - **A sign-out the app finds by itself never ends a call** (#1189): a renewal that ends in "sign in
   again", a refused refresh or a revoked session, while a call is up on that phone system, leaves
   the system its call engine and connection, says "Your session ended. Sign in again after this
-  call.", and signs out once the last call there has ended
+  call." for the call's own system (the call window and, under the call's time, the strip on a
+  computer; the call screen on a phone), and signs out once the last call there has ended
   (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). On a computer that
   keeps an emergency call up. One the person asks for (Sign out, ending this device's session in
   Sessions and devices, Sign out everywhere) goes at once.
