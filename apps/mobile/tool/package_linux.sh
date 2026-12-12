@@ -37,6 +37,8 @@ out="$PWD/build/packages"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
+# The fax printer program of this commit next to the app (docs/desktop-fax.md)
+bash tool/fax_printer.sh "$bundle" linux
 
 name=neopbx-desktop
 summary="NeoPBX phone for the desktop"

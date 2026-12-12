@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+out="${1:?the folder next to the program of the app}"
+system="${2:?linux, windows or macos}"
+app="$(cd "$(dirname "$0")/.." && pwd)"
+server="$app/../../neopbx-server"
+go="${GO:-go}"
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+
+build() {
+  local goos="$1" goarch="$2" file="$3"
+  (cd "$server" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" "$go" build -trimpath -ldflags='-s -w' \
+    -o "$file" ./cmd/neopbx-fax-printer)
+}
+
+case "$system" in
+  linux)
+    case "$(uname -m)" in
+      aarch64 | arm64) arch=arm64 ;;
+      *) arch=amd64 ;;
+    esac
+    build linux "$arch" "$out/neopbx-fax-printer"
+    ;;
+  windows)
+    build windows amd64 "$out/neopbx-fax-printer.exe"
+    ;;
+  macos)
+    work="$(mktemp -d)"
+    trap 'rm -rf "$work"' EXIT
+    build darwin arm64 "$work/arm64"
+    build darwin amd64 "$work/amd64"
+    lipo -create -output "$out/neopbx-fax-printer" "$work/arm64" "$work/amd64"
+    ;;
+  *) echo "fax_printer.sh: no printer for $system" >&2; exit 2 ;;
+esac
+
+icons="$out/fax-printer-icons"
+mkdir -p "$icons"
+cp "$app/tool/fax_printer_icon_48.png" "$icons/48x48.png"
+cp "$app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_128.png" "$icons/128x128.png"
+cp "$app/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png" "$icons/512x512.png"

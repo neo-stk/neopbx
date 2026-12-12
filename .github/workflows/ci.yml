@@ -71,7 +71,8 @@
 #   mobile-calling-android  apps/mobile, @calls
 #   desktop-app             apps/mobile, @calls
 #   desktop-app-macos       @macos, (not for shared files)
-#   desktop-packages        apps/mobile
+#   desktop-packages        apps/mobile, neopbx-server/faxprinter,
+#                           neopbx-server/cmd/neopbx-fax-printer
 #   mobile-car-e2e-android  apps/mobile, @calls
 #   sip-core-linux          apps/mobile/packages/sip_core,
 #                           neopbx-server/calls, neopbx-server/phonefarm
@@ -114,6 +115,11 @@
 #                           apps/mobile/tool/ci_desktop_smoke.sh,
 #                           apps/mobile/tool/fake_server.dart,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
+#                           apps/mobile/tool/fax_printer.sh,
+#                           apps/mobile/tool/check_fax_printer.sh,
+#                           apps/mobile/tool/fax_printer_icon_48.png,
+#                           neopbx-server/faxprinter,
+#                           neopbx-server/cmd/neopbx-fax-printer,
 #                           apps/mobile/tool/package_macos.sh,
 #                           apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
@@ -3194,7 +3200,12 @@ jobs:
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
-            apps/mobile/tool/ci_desktop_packages.sh
+            apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neopbx-server/go.mod
+          cache-dependency-path: neopbx-server/go.mod
 
       - uses: ./.github/actions/flutter
         with:
@@ -3872,6 +3883,11 @@ jobs:
       - name: Packages
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neopbx-server/go.mod
+          cache-dependency-path: neopbx-server/go.mod
 
       - name: Smoke test on macOS
         working-directory: apps/mobile
