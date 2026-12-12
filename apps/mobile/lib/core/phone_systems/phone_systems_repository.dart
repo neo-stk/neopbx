@@ -60,11 +60,34 @@ class PhoneSystemsRepository {
     return store is SecretStoreLock ? store.isUnlocked() : true;
   }
 
+  /// Counts saves and sign-outs, so a write that waited for the keyring
+  /// knows whether a sign-out of the same system came after it.
+  int _step = 0;
+  final _lastSave = <String, int>{};
+  final _lastForget = <String, int>{};
+  final _newest = <String, AppSessionCredentials>{};
+
   Future<void> saveAppSession(PhoneSystem system, AppSessionCredentials session) async {
     final key = system.sessionKey;
+    final step = _lastSave[key] = ++_step;
     _unsaved[key] = session;
+    _newest[key] = session;
     await secrets.write(key, session.encode());
     if (identical(_unsaved[key], session)) _unsaved.remove(key);
+    // A write that waited for the keyring's unlock prompt can land after
+    // newer things happened to this system (#1191):
+    final forgot = _lastForget[key] ?? 0;
+    final last = _lastSave[key] ?? 0;
+    if (forgot > step && last < forgot) {
+      // the person signed out, and the server has ended that session: its
+      // pair goes again;
+      await secrets.delete(key);
+    } else if (last > step) {
+      // a newer pair was saved (a refresh, a sign-in after a sign-out): it
+      // stays the stored one, not this older pair.
+      final newest = _newest[key];
+      if (newest != null) await secrets.write(key, newest.encode());
+    }
   }
 
   Future<CookieJar> session(PhoneSystem system) async => CookieJar.decode(await secrets.read(system.sessionKey));
@@ -80,6 +103,8 @@ class PhoneSystemsRepository {
 
   Future<void> forgetSession(PhoneSystem system) {
     _unsaved.remove(system.sessionKey);
+    _lastForget[system.sessionKey] = ++_step;
+    _newest.remove(system.sessionKey);
     return secrets.delete(system.sessionKey);
   }
 }

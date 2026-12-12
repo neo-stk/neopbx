@@ -986,7 +986,10 @@ Who else can use the install key and the session on the same computer:
   property, `SecretStoreLock`), so a dismissed unlock prompt comes up again only with the next
   refresh, not on the timer (#1190). A refresh waits at most five seconds for the store in all, and an unlock
   prompt nobody answers is dismissed after two minutes. If the app quits before the keyring
-  opens, the next start has only the spent token, and the person signs in again.
+  opens, the next start has only the spent token, and the person signs in again. A write that
+  waited for the unlock prompt and lands after the person signed out of that system deletes its
+  item again; one that lands after a newer pair was saved (a refresh, a new sign-in) writes the
+  newer pair back, so the keyring never keeps an ended session's tokens (#1191).
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes

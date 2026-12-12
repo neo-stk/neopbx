@@ -71,4 +71,29 @@ void main() {
     await expectLater(writing, throwsStateError);
     expect(await repo.appSession(system), isNull, reason: 'the refused pair of a signed-out system is gone');
   });
+
+  test('a write that waited for the keyring and lands after the sign-out leaves no item behind (#1191)', () async {
+    keyring.hold = Completer<void>();
+    final writing = repo.saveAppSession(system, _pair(2));
+    await repo.forgetSession(system);
+    keyring.hold!.complete();
+    await writing;
+    expect(keyring.values.containsKey(system.sessionKey), isFalse, reason: 'the keyring opened after the sign-out');
+    expect(await repo.appSession(system), isNull);
+  });
+
+  test('a sign-in after the sign-out keeps its pair, also when the older write lands last', () async {
+    keyring.hold = Completer<void>();
+    final old = repo.saveAppSession(system, _pair(2));
+    await repo.forgetSession(system);
+    final hold = keyring.hold!;
+    keyring.hold = null;
+    await repo.saveAppSession(system, _pair(3)); // signed in again
+    hold.complete();
+    await old;
+    // The older write landed last: the new sign-in's pair stays the stored
+    // one, not the signed-out session's.
+    expect(AppSessionCredentials.decode(keyring.values[system.sessionKey])!.refreshToken, 'npr_3');
+    expect((await repo.appSession(system))!.refreshToken, 'npr_3');
+  });
 }
