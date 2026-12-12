@@ -1122,6 +1122,24 @@ void main() {
       expect(c.read(phoneSystemsProvider).value!.byId('lab')!.signedIn, isTrue);
     });
 
+    test('a note stays while the cleanup fails, and goes once the delete goes through on its retry', () async {
+      final (first, _, _) = await renewThenEnd();
+      secrets
+        ..refuseWrites = false
+        ..refuseDeletes = true;
+
+      final c = start();
+      final connection = (await c.read(connectionProvider(first.id).future))!;
+      await expectLater((connection.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
+      await untilSignedOut(c, first.id);
+      expect(notesDir().listSync(), hasLength(1), reason: 'the spent pair is still in the keyring');
+
+      secrets.refuseDeletes = false;
+      await c.read(phoneSystemsRepositoryProvider).retryDeletes();
+      expect(await secrets.read(first.sessionKey), isNull);
+      expect(notesDir().listSync(), isEmpty, reason: 'the pair is gone, and its notes with it');
+    });
+
     test('a note stays while the cleanup fails, and goes with the next sign-in', () async {
       final (first, _, _) = await renewThenEnd();
       secrets
