@@ -1225,25 +1225,37 @@ class SignInFlow extends Notifier<SignInState> {
       temp.close();
     }
 
-    await ref
-        .read(phoneSystemsProvider.notifier)
-        .addAppSession(
-          PhoneSystem(
-            id: id,
-            address: address,
-            name: name,
-            version: version,
-            username: user,
-            displayName: displayName,
-            extension: extension,
-            signedIn: true,
-            installKeyId: keyId,
-          ),
-          current,
-        );
-    // The key now belongs to the stored phone system; do not delete on dispose.
+    // The key goes to the phone systems before the store is written: leaving
+    // this flow while the keyring holds the write deletes nothing the phone
+    // systems then commit. A write that fails hands it back.
+    final pendingInstall = _pendingInstall;
     _pendingKeyId = null;
     _pendingInstall = null;
+    final systems = ref.read(phoneSystemsProvider.notifier);
+    try {
+      await systems.addAppSession(
+        PhoneSystem(
+          id: id,
+          address: address,
+          name: name,
+          version: version,
+          username: user,
+          displayName: displayName,
+          extension: extension,
+          signedIn: true,
+          installKeyId: keyId,
+        ),
+        current,
+      );
+    } on Object {
+      if (ref.mounted) {
+        _pendingKeyId = keyId;
+        _pendingInstall = pendingInstall;
+      } else {
+        await _deleteKeyBestEffort(keyId);
+      }
+      rethrow;
+    }
     _challenge = '';
     _closeConnection();
     if (!ref.mounted) return;

@@ -969,6 +969,27 @@ void main() {
     expect(container.read(sessionDeleteFailuresProvider), isEmpty);
   });
 
+  test('leaving the sign-in while the keyring holds its write deletes nothing the phone systems then commit', () async {
+    await flow().checkAddress(url);
+    secrets.holdWrites = Completer<void>();
+    final signingIn = flow().signIn('e2e_owner', server.password);
+    await _until(() => secrets.heldWrites > 0);
+    final keyId = keys.keyIds.single;
+
+    // The person closes the sign-in screen while the keyring asks.
+    signInListener.close();
+    await pumpEventQueue();
+    secrets.holdWrites!.complete();
+    secrets.holdWrites = null;
+    await signingIn.then((_) {}, onError: (Object _) {});
+    await pumpEventQueue();
+
+    final now = container.read(phoneSystemsProvider).value!.active!;
+    expect(now.signedIn, isTrue);
+    expect(now.installKeyId, keyId);
+    expect(await keys.hasKey(keyId), isTrue, reason: 'the stored sign-in keeps its install key');
+  });
+
   test('an install key made for a sign-in the person already left is deleted', () async {
     await flow().checkAddress(url);
     keys.hold = Completer<void>();

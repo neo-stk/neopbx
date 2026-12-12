@@ -580,12 +580,13 @@ void main() {
   testWidgets('sessions screen lists app and browser sessions, marks this phone, and allows ending this phone', (
     tester,
   ) async {
+    // The server names this phone's session by the id stored here.
     final securityRepo = FakeAccountSecurityRepository(
       initial: FakeAccountSecurityRepository.defaultSnapshot(
-        currentAppSessionId: 'app-this',
+        currentAppSessionId: 'sess-1',
         appSessions: const [
           AppSession(
-            id: 'app-this',
+            id: 'sess-1',
             name: 'NeoPBX on Pixel 9',
             kind: 'mobile',
             createdAt: '2026-12-01T08:00:00.000Z',
@@ -627,12 +628,12 @@ void main() {
     expect(find.text('NeoPBX on ThinkPad'), findsNothing);
 
     // End this phone's own app session: confirms and signs out locally.
-    await tester.tap(find.byKey(const ValueKey('end-app-session-app-this')));
+    await tester.tap(find.byKey(const ValueKey('end-app-session-sess-1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('signs this phone out'), findsOneWidget);
     await tester.tap(find.text('End').last);
     await tester.pumpAndSettle();
-    expect(securityRepo.endedAppSessionIds, ['app-desktop', 'app-this']);
+    expect(securityRepo.endedAppSessionIds, ['app-desktop', 'sess-1']);
     expect(container.read(phoneSystemsProvider).value!.active!.signedIn, isFalse);
   });
 

@@ -13,6 +13,9 @@ class _Keyring extends MemorySecretStore implements SecretStoreLock {
   bool locked = false;
   bool refuseDeletes = false;
 
+  /// How many of the next writes the keyring refuses.
+  int refuseWrites = 0;
+
   /// Held writes and deletes, in the order they came; each waits for its
   /// own completer.
   final holds = <Completer<void>>[];
@@ -32,6 +35,10 @@ class _Keyring extends MemorySecretStore implements SecretStoreLock {
   Future<void> write(String key, String value) async {
     await _hold();
     if (locked) throw StateError('keyring locked');
+    if (refuseWrites > 0) {
+      refuseWrites--;
+      throw StateError('unlock prompt dismissed');
+    }
     log.add('write ${AppSessionCredentials.decode(value)?.refreshToken}');
     await super.write(key, value);
   }
@@ -215,6 +222,140 @@ void main() {
     final again = PhoneSystemsRepository(preferences: prefs, secrets: keyring);
     addTearDown(again.dispose);
     await again.retryDeletes();
+    expect(stored(), 'npr_10');
+  });
+
+  test('a session ended here is never read again, also by a new start, while its item is still there', () async {
+    keyring.refuseDeletes = true;
+    await expectLater(repo.forgetSession(system), throwsA(isA<SessionDeleteFailed>()));
+    expect(stored(), 'npr_1', reason: 'the keyring kept it');
+    expect(await repo.appSession(system), isNull);
+    final again = PhoneSystemsRepository(preferences: prefs, secrets: keyring);
+    addTearDown(again.dispose);
+    expect(await again.appSession(system), isNull, reason: 'a new start reads the ended session as gone');
+    expect(await again.saveAppSession(system, _pair(2)), isFalse);
+  });
+
+  test('the session is marked ended before the first delete reaches the keyring', () async {
+    keyring.holding = true;
+    final signingOut = repo.forgetSession(system);
+    await _settle();
+    expect(keyring.holds, hasLength(1), reason: 'the delete waits at the keyring');
+    expect(await prefs.getString(PhoneSystemsRepository.pendingDeletesKey), '{"session.sys-1":"app-sess-1"}');
+    // The app ends here (a crash, a power cut) before the delete lands.
+    final again = PhoneSystemsRepository(preferences: prefs, secrets: keyring);
+    addTearDown(again.dispose);
+    expect(await again.appSession(system), isNull);
+    keyring.holding = false;
+    keyring.holds.removeAt(0).complete();
+    await signingOut;
+  });
+
+  test('the ended mark stays until a new sign-in\'s write has gone through', () async {
+    keyring.refuseDeletes = true;
+    await expectLater(repo.forgetSession(system), throwsA(isA<SessionDeleteFailed>()));
+    keyring.locked = true;
+    await expectLater(repo.signInAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2')), throwsStateError);
+    expect(await prefs.getString(PhoneSystemsRepository.pendingDeletesKey), '{"session.sys-1":"app-sess-1"}');
+    expect(await repo.appSession(system), isNull);
+    keyring.locked = false;
+    await repo.signInAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2'));
+    expect(await prefs.getString(PhoneSystemsRepository.pendingDeletesKey), '{}');
+    expect((await repo.appSession(system))!.refreshToken, 'npr_10');
+  });
+
+  test('a keyring call that does not answer counts as refused, and the queue goes on', () async {
+    final timed = PhoneSystemsRepository(
+      preferences: prefs,
+      secrets: keyring,
+      storeDeadline: const Duration(milliseconds: 50),
+    );
+    addTearDown(timed.dispose);
+    keyring.holding = true;
+    expect(
+      await timed.saveAppSession(system, _pair(2)).then((_) => 'stored', onError: (Object e) => '$e'),
+      contains('TimeoutException'),
+    );
+    keyring.holding = false;
+    expect(await timed.saveAppSession(system, _pair(3)), isTrue, reason: 'the next write is not stuck behind it');
+    expect(stored(), 'npr_3');
+    keyring.holds.removeAt(0).complete();
+  });
+
+  test('a delete past the deadline fails with a fixed reason and is tried again', () async {
+    final timed = PhoneSystemsRepository(
+      preferences: prefs,
+      secrets: keyring,
+      storeDeadline: const Duration(milliseconds: 50),
+    );
+    addTearDown(timed.dispose);
+    keyring.holding = true;
+    final failure = await timed.forgetSession(system).then<Object?>((_) => null, onError: (Object e) => e);
+    expect(failure, isA<SessionDeleteFailed>());
+    expect((failure! as SessionDeleteFailed).reason, SessionDeleteFailed.storeTimedOut);
+    expect('$failure', 'SessionDeleteFailed: store_timed_out');
+    expect(timed.deleteFailures.value, {'sys-1'});
+    keyring.holding = false;
+    keyring.holds.removeAt(0).complete();
+    keyring.refuseDeletes = true;
+    final refused = await timed.forgetSession(system).then<Object?>((_) => null, onError: (Object e) => e);
+    expect('$refused', 'SessionDeleteFailed: store_refused', reason: 'never the store\'s own text');
+  });
+
+  test('a new sign-in\'s pair is handed out only when it is committed; the one before stays until then', () async {
+    keyring.holding = true;
+    final next = _pair(10, session: 'app-sess-2', key: 'key-2');
+    final staging = repo.stageAppSession(system, next);
+    await _settle();
+    expect((await repo.appSession(system))!.refreshToken, 'npr_1', reason: 'the open connection keeps its pair');
+    expect(repo.boundKeyId(system), 'key-1');
+    // The open connection renews meanwhile: readers get it, and it does not
+    // land on the new pair in the store.
+    expect(await repo.saveAppSession(system, _pair(2)), isTrue);
+    expect((await repo.appSession(system))!.refreshToken, 'npr_2');
+    keyring.holding = false;
+    keyring.holds.removeAt(0).complete();
+    await staging;
+    expect(stored(), 'npr_10');
+    expect((await repo.appSession(system))!.refreshToken, 'npr_2', reason: 'not committed yet');
+    await repo.commitAppSession(system, next);
+    expect((await repo.appSession(system))!.refreshToken, 'npr_10');
+    expect(repo.boundKeyId(system), 'key-2');
+    expect(await repo.saveAppSession(system, _pair(3)), isFalse);
+  });
+
+  test('a new sign-in\'s write the keyring refuses leaves the session before complete', () async {
+    expect(await repo.saveAppSession(system, _pair(2)), isTrue);
+    keyring.holding = true;
+    final staging = repo.stageAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2'));
+    await _settle();
+    expect(await repo.saveAppSession(system, _pair(3)), isTrue);
+    keyring.refuseWrites = 1;
+    keyring.holding = false;
+    keyring.holds.removeAt(0).complete();
+    await expectLater(staging, throwsStateError);
+    expect((await repo.appSession(system))!.refreshToken, 'npr_3');
+    expect(repo.boundKeyId(system), 'key-1');
+    await _settle();
+    expect(stored(), 'npr_3', reason: 'the renewal made while it waited is stored');
+  });
+
+  test('a sign-out of the session before, during a new sign-in\'s write, leaves the new pair', () async {
+    keyring.holding = true;
+    final next = _pair(10, session: 'app-sess-2', key: 'key-2');
+    final staging = repo.stageAppSession(system, next);
+    await _settle();
+    final signingOut = repo.forgetSession(system, sessionId: 'app-sess-1');
+    await _settle();
+    expect(await repo.appSession(system), isNull);
+    keyring.holding = false;
+    keyring.holds.removeAt(0).complete();
+    await staging;
+    await signingOut;
+    await repo.commitAppSession(system, next);
+    expect(stored(), 'npr_10');
+    expect((await repo.appSession(system))!.refreshToken, 'npr_10');
+    await repo.retryDeletes();
     expect(stored(), 'npr_10');
   });
 
