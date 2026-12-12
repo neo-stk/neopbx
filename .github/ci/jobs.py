@@ -291,7 +291,8 @@ JOBS = {
     "mobile-telecom-android": ["!", "apps/mobile/packages/telecom/**"],
     "mobile-telecom-ios": ["!", "apps/mobile/packages/telecom/**"],
     # The app's tests read the server's country plans (emergency forms) and
-    # the console's number fixtures (smart paste) beside the golden cases
+    # the console's number fixtures (smart paste) beside the golden cases,
+    # and the desktop app's update check holds the server's release key
     "mobile": [
         APP,
         "neopbx-server/console/contract/testdata/golden/cases/**",
@@ -299,6 +300,7 @@ JOBS = {
         FORMS,
         "web-ui/tests/fixtures/smart-paste.json",
         "@sign-in",
+        "neopbx-server/updater/release-key.pub",
     ],
     "mobile-ios": ["!", "@ios"],
     "mobile-calling-android": [APP, "@calls"],

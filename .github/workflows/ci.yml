@@ -66,7 +66,8 @@
 #                           neopbx-server/console/contract/testdata/golden/cases,
 #                           neopbx-server/numbering/countries,
 #                           neopbx-server/numbering/testdata/emergency_forms.json,
-#                           web-ui/tests/fixtures/smart-paste.json, @sign-in
+#                           web-ui/tests/fixtures/smart-paste.json, @sign-in,
+#                           neopbx-server/updater/release-key.pub
 #   mobile-ios              @ios, (not for shared files)
 #   mobile-calling-android  apps/mobile, @calls
 #   desktop-app             apps/mobile, @calls, neopbx-server/faxprinter,
