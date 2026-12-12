@@ -308,9 +308,14 @@ Future<String?> readMachineServer({ProgramRunner? run}) async {
   }
 }
 
+/// Runs `reg` for [machineServerProvider] (tests give their own).
+final machineServerRunnerProvider = Provider<ProgramRunner>((ref) => runProgram);
+
 /// [readMachineServer] on Windows; null elsewhere.
 final machineServerProvider = FutureProvider<String?>(
-  (ref) async => defaultTargetPlatform == TargetPlatform.windows ? readMachineServer() : null,
+  (ref) async => defaultTargetPlatform == TargetPlatform.windows
+      ? readMachineServer(run: ref.watch(machineServerRunnerProvider))
+      : null,
 );
 
 /// The phone system to set up on the first start: the policy file's, else

@@ -216,6 +216,36 @@ void main() {
       expect(await msiOnly.read(presetServerProvider.future), (server: msi, source: PresetSource.policy));
     });
 
+    test('the MSI\'s server reaches the sign-in preset through the app\'s own lookup, on Windows only', () async {
+      final asked = <String>[];
+      for (final platform in [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final c = ProviderContainer(
+          overrides: [
+            desktopLinksProvider.overrideWithValue(_Links(const Stream.empty())),
+            policyReaderProvider.overrideWithValue(() async => PolicyFile.none),
+            machineServerRunnerProvider.overrideWithValue((exe, args) async {
+              asked.add('${platform.name} $exe');
+              return (exitCode: 0, stdout: '    Server    REG_SZ    https://pbx.fernhill.example\r\n');
+            }),
+            preferencesProvider.overrideWithValue(prefs),
+            secretStoreProvider.overrideWithValue(MemorySecretStore()),
+          ],
+        );
+        addTearDown(c.dispose);
+        final preset = await c.read(presetServerProvider.future);
+        expect(
+          preset,
+          platform == TargetPlatform.windows
+              ? (server: 'https://pbx.fernhill.example', source: PresetSource.policy)
+              : null,
+          reason: platform.name,
+        );
+      }
+      expect(asked, ['windows reg'], reason: 'the registry is asked on Windows only');
+    });
+
     test('Windows: the MSI\'s value read from the 64-bit registry, https only', () async {
       final asked = <List<String>>[];
       Future<String?> read(int code, String out) => readMachineServer(
