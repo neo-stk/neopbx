@@ -36,24 +36,24 @@ func TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt(t *testing.T) {
 		a := owner.do("GET", "/api/phones/"+base+"/provisioning", nil).want(t, 200, "the base's provisioning")
 		for _, p := range []string{basePass, handPass} {
 			if strings.Contains(string(a.raw), p) {
-				t.Errorf("the base's provisioning holds a SIP password: %s", a.raw)
+				t.Error("the base's provisioning holds a SIP password")
 			}
 		}
 		manual := a.data()["manual"].(map[string]any)
 		hs := manual["handsets"].([]any)
 		if _, has := manual["password"]; has || manual["device_id"] != baseDev || len(hs) != 1 {
-			t.Fatalf("the base's manual values: %v", manual)
+			t.Fatal("unexpected manual fields for the base")
 		}
 		if h := hs[0].(map[string]any); h["device_id"] != handDev || h["user"] != "dev-"+handDev || h["password"] != nil {
-			t.Errorf("handset 2: %v", h)
+			t.Error("unexpected manual fields for handset 2")
 		}
 		rot := owner.do("POST", "/api/phones/"+desk+"/provisioning/rotate", nil).want(t, 200, "rotate")
 		if strings.Contains(string(rot.raw), deskPass) || rot.data()["manual"].(map[string]any)["device_id"] != deskDev {
-			t.Errorf("the rotate answer: %s", rot.raw)
+			t.Error("unexpected manual fields after rotation")
 		}
 
 		// One limit across departments, the session and a token: 10 reveals
-		// in Sales, 10 new passwords in Support, 7 reveals by a token
+		// in Sales, 10 new passwords in Support, 9 reveals by a token
 		reveal := func(c *client, dev string) answer {
 			return c.do("POST", "/api/devices/"+dev+"/password/reveal", nil)
 		}
@@ -68,17 +68,16 @@ func TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt(t *testing.T) {
 			want(t, 201, "token").data()["token"].(string)
 		script := s.client("192.0.2.70")
 		script.bearer = tok
-		// Making the base, its handset and the desk phone put three logins
-		// into files with open windows: counted too (decision P98); the
-		// URLs above showed nothing new
-		for i := 0; i < callingroutes.RevealsPerHour-23; i++ {
+		// The owner just created both devices. Only assigning the handset
+		// counted toward the login limit (decision P102).
+		for i := 0; i < callingroutes.RevealsPerHour-21; i++ {
 			reveal(script, baseDev).want(t, 200, "a reveal by the token")
 		}
 		if a := reveal(script, baseDev); a.status != 429 || a.code() != "password_reveal_limited" || strings.Contains(string(a.raw), "sip_password") {
-			t.Errorf("the token past the owner's limit: %d %s", a.status, a.raw)
+			t.Errorf("the token past the owner's limit: %d %s", a.status, a.code())
 		}
 		if a := renew(owner, deskDev); a.status != 429 || a.code() != "password_reveal_limited" || strings.Contains(string(a.raw), "sip_password") {
-			t.Errorf("New password past the limit: %d %s", a.status, a.raw)
+			t.Errorf("New password past the limit: %d %s", a.status, a.code())
 		}
 
 		// Signed in as mia, no password leaves at all (no step-up while
@@ -89,7 +88,7 @@ func TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt(t *testing.T) {
 		owner.headers["X-NeoPBX-Viewing-As"] = "1"
 		for _, a := range []answer{reveal(owner, handDev), renew(owner, handDev), owner.do("GET", "/api/phones/"+base+"/provisioning", nil)} {
 			if a.status != 403 || strings.Contains(string(a.raw), handPass) {
-				t.Errorf("a password while signed in as mia: %d %s", a.status, a.raw)
+				t.Errorf("a password while signed in as mia: %d %s", a.status, a.code())
 			}
 		}
 		owner.do("POST", "/api/impersonation/stop", nil).want(t, 200, "stop signing in as mia")
@@ -97,7 +96,7 @@ func TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt(t *testing.T) {
 		mia := s.login("mia", "mia-password", "192.0.2.71")
 		mia.stepUp("mia-password")
 		if got := reveal(mia, handDev).want(t, 200, "mia's own reveal").data()["sip_password"]; got != handPass {
-			t.Errorf("mia's reveal: %v", got)
+			t.Error("mia did not receive the expected password")
 		}
 		mia.do("POST", "/api/devices/"+deskDev+"/password/reveal", nil).want(t, 404, "Support's password from Sales")
 
