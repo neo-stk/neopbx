@@ -153,13 +153,16 @@ windows() {
   program_files="$(cygpath -u "$PROGRAMFILES")/NeoPBX"
   [ -f "$program_files/neopbx.exe" ] || fail "the MSI put no neopbx.exe in $program_files"
   [ "$(tr -d '\r\n' <"$program_files/package-kind")" = msi ] || fail "the MSI's package kind is not msi"
-  local args
-  args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
-  [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
+  # The server where the app reads it at every start, for administrators only.
+  reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 | grep -q 'https://pbx.fernhill.example' ||
+    fail "the MSI did not keep the preset server"
   start "$program_files/neopbx.exe" MSI
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
   [ ! -e "$program_files" ] || fail "$program_files is still there after uninstalling the MSI"
+  if reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 >/dev/null 2>&1; then
+    fail "the preset server is still there after uninstalling the MSI"
+  fi
   echo "MSI: installed with a preset server, started and removed"
 }
 

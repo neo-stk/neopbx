@@ -112,12 +112,14 @@ void main() {
     ProviderContainer start(
       String? policy, {
       String? startServer,
+      String? machineServer,
       DesktopIntegration? integration,
       GlobalShortcuts? shortcuts,
     }) {
       final c = ProviderContainer(
         overrides: [
           desktopLinksProvider.overrideWithValue(_Links(const Stream.empty(), server: startServer)),
+          machineServerProvider.overrideWith((ref) async => machineServer),
           if (shortcuts != null) globalShortcutsProvider.overrideWithValue(shortcuts),
           preferencesProvider.overrideWithValue(prefs),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
@@ -201,6 +203,35 @@ void main() {
       ));
       final none = start(null);
       expect(await none.read(presetServerProvider.future), isNull);
+    });
+
+    test('Windows: the MSI\'s server is the administrator\'s, after the file\'s and before --server=', () async {
+      const msi = 'https://pbx.fernhill.example';
+      final fileWins = start('{"server": "https://pbx.example.com"}', machineServer: msi);
+      expect(await fileWins.read(presetServerProvider.future), (
+        server: 'https://pbx.example.com',
+        source: PresetSource.policy,
+      ));
+      final msiOnly = start(null, machineServer: msi, startServer: 'https://cli.example.com');
+      expect(await msiOnly.read(presetServerProvider.future), (server: msi, source: PresetSource.policy));
+    });
+
+    test('Windows: the MSI\'s value read from the 64-bit registry, https only', () async {
+      final asked = <List<String>>[];
+      Future<String?> read(int code, String out) => readMachineServer(
+        run: (exe, args) async {
+          asked.add([exe, ...args]);
+          return (exitCode: code, stdout: out);
+        },
+      );
+      const answer =
+          '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\NeoPBX\r\n    Server    REG_SZ    https://pbx.fernhill.example\r\n\r\n';
+      expect(await read(0, answer), 'https://pbx.fernhill.example');
+      expect(asked.single, ['reg', 'query', r'HKLM\SOFTWARE\NeoPBX', '/v', 'Server', '/reg:64']);
+      expect(await read(0, answer.replaceFirst('https://', 'http://')), isNull, reason: 'plain http is not taken');
+      expect(await read(1, ''), isNull, reason: 'no MSI, no value');
+      expect(await read(0, '    Server    REG_SZ    \r\n'), isNull);
+      expect(await readMachineServer(run: (_, _) async => throw const ProcessException('reg', [])), isNull);
     });
 
     test(

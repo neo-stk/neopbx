@@ -295,6 +295,8 @@ Future<ProviderContainer> pumpApp(
     // No policy file: the real lookup runs on an isolate of its own, which a
     // widget test's clock does not wait for (tests that need one override it).
     policyReaderProvider.overrideWithValue(() async => PolicyFile.none),
+    // No MSI on a test host: the real `reg` is not asked.
+    machineServerProvider.overrideWith((ref) async => null),
   ];
   final explicit = {for (final o in overrides) o.origin};
   final container = ProviderContainer(

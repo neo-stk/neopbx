@@ -66,19 +66,9 @@ class DesktopPolicy {
       return null;
     }
 
-    String? server;
     final s = raw['server'];
-    if (s is String && s.trim().isNotEmpty) {
-      final text = s.trim();
-      final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
-      if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) {
-        server = text;
-      } else {
-        problems.add('server_not_https');
-      }
-    } else if (s != null) {
-      problems.add('server_not_https');
-    }
+    final server = administratorServer(s);
+    if (server == null && s != null) problems.add('server_not_https');
 
     final shortcuts = <ShortcutAction, Hotkey?>{};
     final keys = raw['shortcuts'];
@@ -287,15 +277,51 @@ final desktopPolicyProvider = FutureProvider<DesktopPolicy>((ref) async {
 });
 
 /// Where the server preset at the first start came from.
+/// [policy]: an administrator's, from the policy file or, on Windows, the
+/// value the MSI wrote ([readMachineServer]); the sign-in screen says so.
 enum PresetSource { policy, commandLine }
 
-/// The phone system to set up on the first start: the policy's, else
-/// `--server=` of the start.
+/// A server as an administrator gives it: https only (a bare host is https),
+/// else null.
+String? administratorServer(Object? raw) {
+  if (raw is! String || raw.trim().isEmpty) return null;
+  final text = raw.trim();
+  final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty ? text : null;
+}
+
+/// Where the MSI puts `SERVER=` (windows/packaging/neopbx.wxs): a key only
+/// administrators can write.
+const machineServerKey = r'HKLM\SOFTWARE\NeoPBX';
+
+/// The server the MSI wrote on this Windows computer, null without one or
+/// when it is not https.
+Future<String?> readMachineServer({ProgramRunner? run}) async {
+  try {
+    // The 64-bit view, where the 64-bit MSI writes.
+    final r = await (run ?? runProgram)('reg', ['query', machineServerKey, '/v', 'Server', '/reg:64']);
+    if (r.exitCode != 0) return null;
+    final m = RegExp(r'^\s*Server\s+REG_SZ\s+(.*?)\s*$', multiLine: true, caseSensitive: false).firstMatch(r.stdout);
+    return administratorServer(m?[1]);
+  } on Object {
+    return null;
+  }
+}
+
+/// [readMachineServer] on Windows; null elsewhere.
+final machineServerProvider = FutureProvider<String?>(
+  (ref) async => defaultTargetPlatform == TargetPlatform.windows ? readMachineServer() : null,
+);
+
+/// The phone system to set up on the first start: the policy file's, else
+/// the one the MSI wrote (Windows), else `--server=` of the start.
 final presetServerProvider = FutureProvider<({String server, PresetSource source})?>((ref) async {
   if (!isDesktopPlatform) return null;
   final policy = await ref.watch(desktopPolicyProvider.future);
   final fromPolicy = policy.server;
   if (fromPolicy != null) return (server: fromPolicy, source: PresetSource.policy);
+  final fromMachine = await ref.watch(machineServerProvider.future);
+  if (fromMachine != null) return (server: fromMachine, source: PresetSource.policy);
   final fromStart = await ref.watch(desktopLinksProvider).startServer();
   return fromStart == null ? null : (server: fromStart, source: PresetSource.commandLine);
 });

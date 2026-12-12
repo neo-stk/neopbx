@@ -1,8 +1,10 @@
 <!--
   The desktop app's MSI for roll-out to every person on a computer
   (tool/package_windows.sh, docs/mobile.md "Packages"): the release build in
-  C:\Program Files\NeoPBX and a Start menu entry for everyone. With SERVER the
-  entry starts the app with that phone system preset on its first start:
+  C:\Program Files\NeoPBX and a Start menu entry for everyone. With SERVER it
+  writes that phone system under HKLM\SOFTWARE\NeoPBX ("Server"), which only
+  administrators can change; the app sets it up on its first start, however
+  it is started (a policy file's server wins):
 
     msiexec /i neopbx-desktop-X.Y.Z-windows-x64.msi /qn SERVER=https://pbx.example.com
 
@@ -18,9 +20,8 @@
     <Property Id="ARPPRODUCTICON" Value="NeoPBX.ico" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
-    <!-- The phone system to preset, for the Start menu entry's command line. -->
+    <!-- The phone system to preset, kept where the app reads it at every start. -->
     <Property Id="SERVER" Secure="yes" />
-    <SetProperty Id="SHORTCUTARGS" Value="--server=[SERVER]" Before="CostFinalize" Condition="SERVER" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NeoPBX">
@@ -34,10 +35,14 @@
 
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuEntry" Guid="*">
-        <Shortcut Id="NeoPBX" Name="NeoPBX" Target="[INSTALLFOLDER]neopbx.exe" Arguments="[SHORTCUTARGS]"
+        <Shortcut Id="NeoPBX" Name="NeoPBX" Target="[INSTALLFOLDER]neopbx.exe"
                   WorkingDirectory="INSTALLFOLDER" Icon="NeoPBX.ico" />
         <RegistryValue Root="HKLM" Key="Software\NeoPBX" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
+
+    <Component Id="PresetServer" Directory="INSTALLFOLDER" Guid="93225375-27D5-4EFC-A501-55834DE1800C" Condition="SERVER" Bitness="always64">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\NeoPBX" Name="Server" Type="string" Value="[SERVER]" KeyPath="yes" />
+    </Component>
   </Package>
 </Wix>
