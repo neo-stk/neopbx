@@ -1045,6 +1045,7 @@
   "signInScanQr": "QR-Code scannen",
   "signInSessionEnded": "Deine Sitzung wurde auf dem Server beendet, melde dich bitte neu an.",
   "signInSessionMigrated": "Die Anmeldung in dieser App wurde aktualisiert, melde dich bitte neu an.",
+  "signInSessionStoreLocked": "Der Schlüsselbund war gesperrt, als deine Sitzung erneuert wurde. Melde dich bitte neu an.",
   "signInSetupNewPassword": "Neues Passwort",
   "signInSetupPasskey": "Passkey auf diesem Telefon verwenden",
   "signInSetupPasswordMismatch": "Die beiden Passwörter sind verschieden.",

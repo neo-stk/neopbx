@@ -3439,6 +3439,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signInSessionMigrated => '应用已更新登录方式，因此需要重新登录。';
 
   @override
+  String get signInSessionStoreLocked => '续期会话时密钥环处于锁定状态，因此需要重新登录。';
+
+  @override
   String get signInSetupNewPassword => '新密码';
 
   @override
@@ -7579,6 +7582,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get signInSessionMigrated => 'App 已更新登入方式，因此需要重新登入。';
+
+  @override
+  String get signInSessionStoreLocked => '續期工作階段時鑰匙圈處於鎖定狀態，因此需要重新登入。';
 
   @override
   String get signInSetupNewPassword => '新密碼';

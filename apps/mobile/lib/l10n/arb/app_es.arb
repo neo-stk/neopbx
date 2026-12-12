@@ -1045,6 +1045,7 @@
   "signInScanQr": "Escanear código QR",
   "signInSessionEnded": "Tu sesión terminó en el servidor, así que debes iniciar sesión de nuevo.",
   "signInSessionMigrated": "Esta app actualizó el inicio de sesión, así que debes iniciar sesión de nuevo.",
+  "signInSessionStoreLocked": "El llavero estaba bloqueado cuando se renovó tu sesión, así que debes iniciar sesión de nuevo.",
   "signInSetupNewPassword": "Contraseña nueva",
   "signInSetupPasskey": "Usar una llave de acceso en este teléfono",
   "signInSetupPasswordMismatch": "Las dos contraseñas no coinciden.",

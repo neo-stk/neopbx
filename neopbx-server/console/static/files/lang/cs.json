@@ -6592,6 +6592,7 @@
       "scan_qr": "Naskenovat QR kód",
       "session_ended": "Tvoje relace na serveru skončila, přihlas se prosím znovu.",
       "session_migrated": "Aplikace změnila způsob přihlašování, přihlas se prosím znovu.",
+      "session_store_locked": "Klíčenka byla zamčená, když se tvoje relace obnovovala. Přihlas se prosím znovu.",
       "setup_new_password": "Nové heslo",
       "setup_passkey": "Použít přístupový klíč v tomto telefonu",
       "setup_password_mismatch": "Hesla se liší.",

@@ -6592,6 +6592,7 @@
       "scan_qr": "Scan QR code",
       "session_ended": "Your session ended on the server, so you need to sign in again.",
       "session_migrated": "This app updated how sign-in works, so you need to sign in again.",
+      "session_store_locked": "The keyring was locked when your session was renewed, so you need to sign in again.",
       "setup_new_password": "New password",
       "setup_passkey": "Use a passkey on this phone",
       "setup_password_mismatch": "The two passwords differ.",

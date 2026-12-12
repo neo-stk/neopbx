@@ -1045,6 +1045,7 @@
   "signInScanQr": "QR kodu tara",
   "signInSessionEnded": "Oturumun sunucuda sona erdiği için tekrar oturum açman gerekiyor.",
   "signInSessionMigrated": "Uygulama oturum açma yöntemini güncellediği için tekrar oturum açman gerekiyor.",
+  "signInSessionStoreLocked": "Oturumun yenilenirken anahtarlık kilitliydi, bu yüzden tekrar oturum açman gerekiyor.",
   "signInSetupNewPassword": "Yeni parola",
   "signInSetupPasskey": "Bu telefonda geçiş anahtarı kullan",
   "signInSetupPasswordMismatch": "İki parola farklı.",

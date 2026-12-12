@@ -3483,6 +3483,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInSessionMigrated => 'This app updated how sign-in works, so you need to sign in again.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'The keyring was locked when your session was renewed, so you need to sign in again.';
+
+  @override
   String get signInSetupNewPassword => 'New password';
 
   @override

@@ -3440,6 +3440,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get signInSessionMigrated => '앱의 로그인 방식이 업데이트되어 다시 로그인해야 합니다.';
 
   @override
+  String get signInSessionStoreLocked => '세션이 갱신될 때 키링이 잠겨 있어 다시 로그인해야 합니다.';
+
+  @override
   String get signInSetupNewPassword => '새 비밀번호';
 
   @override

@@ -3475,6 +3475,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get signInSessionMigrated => 'حدّث التطبيق طريقة تسجيل الدخول، لذا تحتاج إلى تسجيل الدخول مجددًا.';
 
   @override
+  String get signInSessionStoreLocked => 'كانت حلقة المفاتيح مقفلة عند تجديد جلستك، لذا تحتاج إلى تسجيل الدخول مجددًا.';
+
+  @override
   String get signInSetupNewPassword => 'كلمة المرور الجديدة';
 
   @override

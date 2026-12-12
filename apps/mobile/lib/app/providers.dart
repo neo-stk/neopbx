@@ -492,6 +492,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
           readStored: () => _repo.appSession(system),
           writeStored: (next) => _repo.saveAppSession(system, next),
           storeUnlocked: _repo.secretsUnlocked,
+          spentNotes: ref.read(spentTokenNotesProvider),
           onRevoked: (_, _) async {},
           lock: ref.read(sessionRefreshLockProvider),
         );
@@ -729,6 +730,7 @@ final connectionProvider = FutureProvider.family<ServerConnection?, String>((ref
     readStored: () => repo.appSession(system),
     writeStored: (next) => repo.saveAppSession(system, next),
     storeUnlocked: repo.secretsUnlocked,
+    spentNotes: ref.read(spentTokenNotesProvider),
     onRevoked: (reason, _) async {
       if (!ref.mounted) return;
       await ref
@@ -762,3 +764,12 @@ final activeConnectionProvider = FutureProvider<ServerConnection?>((ref) async {
 /// Reads a typed address with the build's http rule.
 (ServerAddress?, AddressProblem?) parseAddress(Ref ref, String input) =>
     ServerAddress.parse(input, allowPlainHttp: ref.read(appConfigProvider).allowPlainHttp);
+
+/// Notes of spent refresh tokens whose successor waits for a locked keyring
+/// (#1189), in the app's folder on a computer; none on a phone, whose
+/// store does not lock under a running app.
+final spentTokenNotesProvider = Provider<SpentTokenNotes?>((ref) {
+  if (!isDesktopPlatform) return null;
+  final dir = desktopAppDirectory();
+  return dir == null ? null : FileSpentTokenNotes('$dir/session-notes');
+});

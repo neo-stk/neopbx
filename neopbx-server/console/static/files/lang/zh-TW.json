@@ -6592,6 +6592,7 @@
       "scan_qr": "掃描 QR 碼",
       "session_ended": "你的工作階段已在伺服器上結束，因此需要重新登入。",
       "session_migrated": "App 已更新登入方式，因此需要重新登入。",
+      "session_store_locked": "續期工作階段時鑰匙圈處於鎖定狀態，因此需要重新登入。",
       "setup_new_password": "新密碼",
       "setup_passkey": "在此手機上使用密碼金鑰",
       "setup_password_mismatch": "兩次輸入的密碼不一致。",

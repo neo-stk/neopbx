@@ -5011,6 +5011,10 @@
   "@signInSessionMigrated": {
     "description": "Product key mobile.sign_in.session_migrated"
   },
+  "signInSessionStoreLocked": "The keyring was locked when your session was renewed, so you need to sign in again.",
+  "@signInSessionStoreLocked": {
+    "description": "Product key mobile.sign_in.session_store_locked"
+  },
   "signInSetupNewPassword": "New password",
   "@signInSetupNewPassword": {
     "description": "Product key mobile.sign_in.setup_new_password"

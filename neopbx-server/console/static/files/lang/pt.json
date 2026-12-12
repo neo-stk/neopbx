@@ -6592,6 +6592,7 @@
       "scan_qr": "Ler código QR",
       "session_ended": "A tua sessão terminou no servidor, por isso tens de iniciar sessão novamente.",
       "session_migrated": "Esta app atualizou o início de sessão, por isso tens de iniciar sessão novamente.",
+      "session_store_locked": "O porta-chaves estava bloqueado quando a tua sessão foi renovada, por isso tens de iniciar sessão novamente.",
       "setup_new_password": "Nova senha",
       "setup_passkey": "Usar uma chave de acesso neste telefone",
       "setup_password_mismatch": "As duas senhas são diferentes.",

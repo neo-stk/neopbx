@@ -6592,6 +6592,7 @@
       "scan_qr": "Zeskanuj kod QR",
       "session_ended": "Twoja sesja zakończyła się na serwerze, więc musisz zalogować się ponownie.",
       "session_migrated": "Aplikacja zaktualizowała sposób logowania, więc musisz zalogować się ponownie.",
+      "session_store_locked": "Pęk kluczy był zablokowany podczas odnawiania Twojej sesji, więc musisz zalogować się ponownie.",
       "setup_new_password": "Nowe hasło",
       "setup_passkey": "Użyj klucza dostępu na tym telefonie",
       "setup_password_mismatch": "Hasła się różnią.",

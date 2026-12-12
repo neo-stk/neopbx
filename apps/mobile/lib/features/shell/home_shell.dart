@@ -351,6 +351,7 @@ String? phoneSystemSignedOutReason(AppLocalizations l10n, AppSignOutReason reaso
   AppSignOutReason.refreshRefused => l10n.signInSessionEnded,
   AppSignOutReason.updateRequired => l10n.addErrorAppTooOld,
   AppSignOutReason.sessionMigrated => l10n.signInSessionMigrated,
+  AppSignOutReason.storeLocked => l10n.signInSessionStoreLocked,
 };
 
 /// "Clara Fernhill, extension 200", or "Signed out".

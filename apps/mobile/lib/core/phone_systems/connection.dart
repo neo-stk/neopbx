@@ -256,6 +256,7 @@ class HttpConnectionFactory implements ConnectionFactory {
     RefreshGate? refreshGate,
     DateTime Function()? clock,
     Future<bool> Function()? storeUnlocked,
+    SpentTokenNotes? spentNotes,
   }) {
     final http = _client();
     late final AppSessionManager manager;
@@ -268,6 +269,7 @@ class HttpConnectionFactory implements ConnectionFactory {
       readStored: readStored,
       writeStored: writeStored,
       storeUnlocked: storeUnlocked,
+      spentNotes: spentNotes,
       onRevoked: onRevoked,
       onReachabilityChanged: onReachabilityChanged,
       sendRaw: (method, path, {headers, body, timeout}) =>

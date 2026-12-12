@@ -3496,6 +3496,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get signInSessionMigrated => 'Appen har uppdaterat inloggningen, så du behöver logga in igen.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'Nyckelringen var låst när din session förnyades, så du behöver logga in igen.';
+
+  @override
   String get signInSetupNewPassword => 'Nytt lösenord';
 
   @override

@@ -1045,6 +1045,7 @@
   "signInScanQr": "สแกนคิวอาร์โค้ด",
   "signInSessionEnded": "เซสชันของคุณสิ้นสุดบนเซิร์ฟเวอร์แล้ว จึงต้องเข้าสู่ระบบอีกครั้ง",
   "signInSessionMigrated": "แอปอัปเดตวิธีเข้าสู่ระบบแล้ว จึงต้องเข้าสู่ระบบอีกครั้ง",
+  "signInSessionStoreLocked": "พวงกุญแจถูกล็อกอยู่ขณะต่ออายุเซสชันของคุณ จึงต้องเข้าสู่ระบบอีกครั้ง",
   "signInSetupNewPassword": "รหัสผ่านใหม่",
   "signInSetupPasskey": "ใช้พาสคีย์บนโทรศัพท์นี้",
   "signInSetupPasswordMismatch": "รหัสผ่านทั้งสองไม่ตรงกัน",

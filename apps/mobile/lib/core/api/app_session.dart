@@ -27,7 +27,11 @@ enum AppSignOutReason {
   updateRequired('update_required'),
 
   /// An older cookie session could not be carried over to app sessions.
-  sessionMigrated('session_migrated');
+  sessionMigrated('session_migrated'),
+
+  /// The app ended while a renewed token pair waited for a locked keyring:
+  /// the stored refresh token was already spent, so it is not sent (#1189).
+  storeLocked('store_locked');
 
   const AppSignOutReason(this.code);
 
@@ -302,6 +306,74 @@ class AppSessionCredentials {
       'AppSessionCredentials(sessionId: $sessionId, keyId: $keyId, accessExpiresAt: ${accessExpiresAt.toIso8601String()})';
 }
 
+/// Where the app notes that the server has spent a refresh token whose
+/// successor is not stored yet (a locked keyring, #1189): outside the
+/// secret store, and only a hash of the token, no secret.
+abstract interface class SpentTokenNotes {
+  Future<String?> read(String systemId);
+
+  Future<void> write(String systemId, String tokenHash);
+
+  Future<void> clear(String systemId);
+}
+
+/// A token's hash for [SpentTokenNotes].
+String spentTokenHash(String token) => sha256.convert(utf8.encode(token)).toString();
+
+/// [SpentTokenNotes] in memory: tests, and where nothing outlives the app.
+class MemorySpentTokenNotes implements SpentTokenNotes {
+  final notes = <String, String>{};
+
+  @override
+  Future<String?> read(String systemId) async => notes[systemId];
+
+  @override
+  Future<void> write(String systemId, String tokenHash) async => notes[systemId] = tokenHash;
+
+  @override
+  Future<void> clear(String systemId) async => notes.remove(systemId);
+}
+
+/// [SpentTokenNotes] as one small file per phone system in [directory].
+class FileSpentTokenNotes implements SpentTokenNotes {
+  FileSpentTokenNotes(this.directory);
+
+  final String directory;
+
+  File _file(String systemId) =>
+      File('$directory${Platform.pathSeparator}spent-${spentTokenHash(systemId).substring(0, 16)}');
+
+  @override
+  Future<String?> read(String systemId) async {
+    try {
+      final f = _file(systemId);
+      return f.existsSync() ? (await f.readAsString()).trim() : null;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> write(String systemId, String tokenHash) async {
+    try {
+      await Directory(directory).create(recursive: true);
+      await _file(systemId).writeAsString(tokenHash, flush: true);
+    } on FileSystemException {
+      // No note: the next start behaves as before.
+    }
+  }
+
+  @override
+  Future<void> clear(String systemId) async {
+    try {
+      final f = _file(systemId);
+      if (f.existsSync()) await f.delete();
+    } on FileSystemException {
+      // A note that stays names a token the store no longer holds.
+    }
+  }
+}
+
 /// Gate invoked before using the refresh token. Returns true if refresh may
 /// proceed, false if app lock denied or cancelled unlock.
 typedef RefreshGate = Future<bool> Function();
@@ -542,6 +614,7 @@ class AppSessionManager {
     this.storeWait = const Duration(seconds: 5),
     this.storeRetry = const Duration(seconds: 30),
     this.storeUnlocked,
+    this.spentNotes,
   }) : _session = initialSession,
        _lock = lock ?? MemorySessionRefreshLock(),
        _clock = clock ?? DateTime.now,
@@ -575,6 +648,10 @@ class AppSessionManager {
   /// next refresh, which needs the pair anyway, asks once more. Null: the
   /// store never asks.
   final Future<bool> Function()? storeUnlocked;
+
+  /// Notes a spent refresh token until its successor is stored (#1189);
+  /// null: no notes.
+  final SpentTokenNotes? spentNotes;
   final DpopProofBuilder _proofBuilder;
 
   AppSessionCredentials _session;
@@ -746,6 +823,17 @@ class AppSessionManager {
       await _triggerRevoked(AppSignOutReason.refreshRefused, null);
       throw const ApiException(ApiFailure.refused, status: 401, code: 'token_invalid');
     }
+    // The app ended while the pair after this one waited for a locked
+    // keyring: the server has spent this refresh token, and sending it would
+    // read as a stolen token and end the session with a reuse entry in the
+    // audit log. Signed out here instead, with its own reason (#1189).
+    final notes = spentNotes;
+    if (notes != null && _unsaved == null && await notes.read(systemId) == spentTokenHash(stored.refreshToken)) {
+      await notes.clear(systemId);
+      clearReachabilityBlock();
+      await _triggerRevoked(AppSignOutReason.storeLocked, null);
+      throw const ApiException(ApiFailure.refused, status: 401, code: 'token_invalid');
+    }
     if (stored.refreshToken != _session.refreshToken &&
         (failedAccessToken == null || stored.accessToken != failedAccessToken) &&
         serverNow.isBefore(stored.accessExpiresAt.subtract(proactiveRefreshMargin))) {
@@ -846,6 +934,8 @@ class AppSessionManager {
         // the old refresh token is spent, so they stay in memory and are
         // stored again later.
         _unsaved = next;
+        // Until the new pair is stored, the stored refresh token is spent.
+        await spentNotes?.write(systemId, spentTokenHash(oldRefreshToken));
         await _storeBounded(storeWaited);
         _session = next;
         clearReachabilityBlock();
@@ -933,6 +1023,7 @@ class AppSessionManager {
         _storeFailures = 0;
         _storeTimer?.cancel();
         _storeTimer = null;
+        await spentNotes?.clear(systemId);
       }
       return _unsaved == null;
     });

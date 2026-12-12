@@ -1015,6 +1015,7 @@ Who else can use the install key and the session on the same computer:
   next start, unless a new sign-in stored its own pair since. The system's other secrets (its
   calling device sign-in) are deleted the same way. An install key made for a sign-in the person
   left meanwhile is deleted once it exists.
+- **SPENT-NOTES-DOCS**
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes

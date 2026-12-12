@@ -1045,6 +1045,7 @@
   "signInScanQr": "Naskenovat QR kód",
   "signInSessionEnded": "Tvoje relace na serveru skončila, přihlas se prosím znovu.",
   "signInSessionMigrated": "Aplikace změnila způsob přihlašování, přihlas se prosím znovu.",
+  "signInSessionStoreLocked": "Klíčenka byla zamčená, když se tvoje relace obnovovala. Přihlas se prosím znovu.",
   "signInSetupNewPassword": "Nové heslo",
   "signInSetupPasskey": "Použít přístupový klíč v tomto telefonu",
   "signInSetupPasswordMismatch": "Hesla se liší.",

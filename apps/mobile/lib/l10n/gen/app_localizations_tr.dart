@@ -3492,6 +3492,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get signInSessionMigrated => 'Uygulama oturum açma yöntemini güncellediği için tekrar oturum açman gerekiyor.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'Oturumun yenilenirken anahtarlık kilitliydi, bu yüzden tekrar oturum açman gerekiyor.';
+
+  @override
   String get signInSetupNewPassword => 'Yeni parola';
 
   @override

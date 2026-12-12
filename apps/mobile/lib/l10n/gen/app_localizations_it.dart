@@ -3504,6 +3504,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get signInSessionMigrated => 'L’app ha aggiornato il metodo di accesso, quindi devi accedere di nuovo.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'Il portachiavi era bloccato quando la tua sessione è stata rinnovata, quindi devi accedere di nuovo.';
+
+  @override
   String get signInSetupNewPassword => 'Nuova password';
 
   @override

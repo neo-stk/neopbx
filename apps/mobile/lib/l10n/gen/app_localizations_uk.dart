@@ -3493,6 +3493,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get signInSessionMigrated => 'У застосунку оновлено спосіб входу, тому потрібно увійти ще раз.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'В’язку ключів було заблоковано, коли твоя сесія оновлювалася, тому потрібно увійти ще раз.';
+
+  @override
   String get signInSetupNewPassword => 'Новий пароль';
 
   @override

@@ -3503,6 +3503,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get signInSessionMigrated => 'De app heeft het aanmelden vernieuwd, dus je moet je opnieuw aanmelden.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'De sleutelbos was vergrendeld toen je sessie werd vernieuwd, dus je moet je opnieuw aanmelden.';
+
+  @override
   String get signInSetupNewPassword => 'Nieuw wachtwoord';
 
   @override

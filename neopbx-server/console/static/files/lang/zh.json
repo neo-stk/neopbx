@@ -6592,6 +6592,7 @@
       "scan_qr": "扫描二维码",
       "session_ended": "你的会话已在服务器上结束，因此需要重新登录。",
       "session_migrated": "应用已更新登录方式，因此需要重新登录。",
+      "session_store_locked": "续期会话时密钥环处于锁定状态，因此需要重新登录。",
       "setup_new_password": "新密码",
       "setup_passkey": "在此手机上使用通行密钥",
       "setup_password_mismatch": "两次输入的密码不一致。",

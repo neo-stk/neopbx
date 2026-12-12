@@ -6592,6 +6592,7 @@
       "scan_qr": "QR-kód beolvasása",
       "session_ended": "A munkameneted véget ért a szerveren, ezért újra be kell jelentkezned.",
       "session_migrated": "Az alkalmazás frissítette a bejelentkezés módját, ezért újra be kell jelentkezned.",
+      "session_store_locked": "A kulcstartó zárolva volt, amikor a munkameneted megújult, ezért újra be kell jelentkezned.",
       "setup_new_password": "Új jelszó",
       "setup_passkey": "Azonosítókulcs ezen a telefonon",
       "setup_password_mismatch": "A két jelszó eltér.",

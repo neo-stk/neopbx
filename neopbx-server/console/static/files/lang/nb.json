@@ -6592,6 +6592,7 @@
       "scan_qr": "Skann QR-kode",
       "session_ended": "Økten din ble avsluttet på serveren, så du må logge inn igjen.",
       "session_migrated": "Appen har oppdatert hvordan innlogging fungerer, så du må logge inn igjen.",
+      "session_store_locked": "Nøkkelringen var låst da økten din ble fornyet, så du må logge inn igjen.",
       "setup_new_password": "Nytt passord",
       "setup_passkey": "Bruk en passnøkkel på denne telefonen",
       "setup_password_mismatch": "De to passordene er ulike.",

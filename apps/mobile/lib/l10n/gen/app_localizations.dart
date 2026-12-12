@@ -6409,6 +6409,12 @@ abstract class AppLocalizations {
   /// **'This app updated how sign-in works, so you need to sign in again.'**
   String get signInSessionMigrated;
 
+  /// Product key mobile.sign_in.session_store_locked
+  ///
+  /// In en, this message translates to:
+  /// **'The keyring was locked when your session was renewed, so you need to sign in again.'**
+  String get signInSessionStoreLocked;
+
   /// Product key mobile.sign_in.setup_new_password
   ///
   /// In en, this message translates to:

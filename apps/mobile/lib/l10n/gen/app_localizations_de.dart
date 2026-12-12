@@ -3511,6 +3511,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get signInSessionMigrated => 'Die Anmeldung in dieser App wurde aktualisiert, melde dich bitte neu an.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'Der Schlüsselbund war gesperrt, als deine Sitzung erneuert wurde. Melde dich bitte neu an.';
+
+  @override
   String get signInSetupNewPassword => 'Neues Passwort';
 
   @override

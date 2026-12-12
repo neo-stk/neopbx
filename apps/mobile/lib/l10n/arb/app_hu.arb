@@ -1045,6 +1045,7 @@
   "signInScanQr": "QR-kód beolvasása",
   "signInSessionEnded": "A munkameneted véget ért a szerveren, ezért újra be kell jelentkezned.",
   "signInSessionMigrated": "Az alkalmazás frissítette a bejelentkezés módját, ezért újra be kell jelentkezned.",
+  "signInSessionStoreLocked": "A kulcstartó zárolva volt, amikor a munkameneted megújult, ezért újra be kell jelentkezned.",
   "signInSetupNewPassword": "Új jelszó",
   "signInSetupPasskey": "Azonosítókulcs ezen a telefonon",
   "signInSetupPasswordMismatch": "A két jelszó eltér.",

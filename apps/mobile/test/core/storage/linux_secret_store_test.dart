@@ -495,6 +495,86 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(writes, [second.refreshToken]);
     });
+
+    test(
+      'the app ends while the renewed pair waits for the keyring: the next start sends no spent token (#1189)',
+      () async {
+        manager.dispose();
+        final notes = MemorySpentTokenNotes();
+        final reasons = <AppSignOutReason>[];
+        final keys = MemoryInstallKeyStore();
+        await keys.ensureKey('key-1');
+        final stored = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
+        AppSessionManager make() => AppSessionManager(
+          systemId: 'sys-1',
+          address: ServerAddress.stored('https://pbx.example.com')!,
+          initialSession: stored,
+          keyStore: keys,
+          readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-1')),
+          writeStored: (next) => store.write('session.sys-1', next.encode()),
+          onRevoked: (reason, _) async => reasons.add(reason),
+          sendRaw: server.send,
+          clock: () => now,
+          storeWait: const Duration(milliseconds: 300),
+          spentNotes: notes,
+        );
+        final first = make();
+        now = now.add(const Duration(minutes: 11));
+        server.onRefresh = () => fake
+          ..lockedItems = true
+          ..dismissPrompts = true;
+        await first.refresh();
+        expect(first.hasUnsavedSession, isTrue);
+        expect(notes.notes['sys-1'], spentTokenHash(stored.refreshToken), reason: 'the stored token is spent');
+        first.dispose(); // the app quits before the keyring opens
+
+        server.onRefresh = null;
+        fake
+          ..lockedItems = false
+          ..dismissPrompts = false;
+        final next = make();
+        addTearDown(next.dispose);
+        now = now.add(const Duration(minutes: 11));
+        await expectLater(next.refresh(), throwsA(isA<ApiException>()));
+        expect(server.reuse, isFalse, reason: 'the spent token was not sent');
+        expect(reasons, [AppSignOutReason.storeLocked]);
+        expect(notes.notes, isEmpty);
+      },
+    );
+
+    test('a renewed pair the keyring took leaves no note, and the next start renews as usual', () async {
+      manager.dispose();
+      final notes = MemorySpentTokenNotes();
+      final reasons = <AppSignOutReason>[];
+      final keys = MemoryInstallKeyStore();
+      await keys.ensureKey('key-1');
+      Future<AppSessionManager> make() async => AppSessionManager(
+        systemId: 'sys-1',
+        address: ServerAddress.stored('https://pbx.example.com')!,
+        initialSession: AppSessionCredentials.decode(await store.read('session.sys-1'))!,
+        keyStore: keys,
+        readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-1')),
+        writeStored: (next) => store.write('session.sys-1', next.encode()),
+        onRevoked: (reason, _) async => reasons.add(reason),
+        sendRaw: server.send,
+        clock: () => now,
+        storeWait: const Duration(milliseconds: 300),
+        spentNotes: notes,
+      );
+      final first = await make();
+      now = now.add(const Duration(minutes: 11));
+      await first.refresh();
+      expect(first.hasUnsavedSession, isFalse);
+      expect(notes.notes, isEmpty, reason: 'the keyring took the pair');
+      first.dispose();
+
+      final next = await make();
+      addTearDown(next.dispose);
+      now = now.add(const Duration(minutes: 11));
+      await next.refresh();
+      expect(reasons, isEmpty);
+      expect(server.reuse, isFalse);
+    });
   });
 }
 

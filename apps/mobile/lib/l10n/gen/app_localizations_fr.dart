@@ -3516,6 +3516,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get signInSessionMigrated => 'L’application a mis à jour sa connexion, vous devez donc vous reconnecter.';
 
   @override
+  String get signInSessionStoreLocked =>
+      'Le trousseau était verrouillé lors du renouvellement de votre session, vous devez donc vous reconnecter.';
+
+  @override
   String get signInSetupNewPassword => 'Nouveau mot de passe';
 
   @override

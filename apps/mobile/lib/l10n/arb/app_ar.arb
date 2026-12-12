@@ -1045,6 +1045,7 @@
   "signInScanQr": "مسح رمز QR",
   "signInSessionEnded": "انتهت جلستك على الخادم، لذا تحتاج إلى تسجيل الدخول مجددًا.",
   "signInSessionMigrated": "حدّث التطبيق طريقة تسجيل الدخول، لذا تحتاج إلى تسجيل الدخول مجددًا.",
+  "signInSessionStoreLocked": "كانت حلقة المفاتيح مقفلة عند تجديد جلستك، لذا تحتاج إلى تسجيل الدخول مجددًا.",
   "signInSetupNewPassword": "كلمة المرور الجديدة",
   "signInSetupPasskey": "استخدم مفتاح مرور على هذا الهاتف",
   "signInSetupPasswordMismatch": "كلمتا المرور مختلفتان.",

@@ -1045,6 +1045,7 @@
   "signInScanQr": "QR कोड स्कैन करें",
   "signInSessionEnded": "सर्वर पर आपका सत्र समाप्त हो गया है, इसलिए आपको फिर से साइन इन करना होगा.",
   "signInSessionMigrated": "इस ऐप में साइन-इन का तरीका अपडेट हुआ है, इसलिए आपको फिर से साइन इन करना होगा.",
+  "signInSessionStoreLocked": "आपका सत्र नवीनीकृत होते समय कीरिंग लॉक थी, इसलिए आपको फिर से साइन इन करना होगा.",
   "signInSetupNewPassword": "नया पासवर्ड",
   "signInSetupPasskey": "इस फ़ोन पर पासकी इस्तेमाल करें",
   "signInSetupPasswordMismatch": "दोनों पासवर्ड अलग हैं।",
