@@ -152,6 +152,28 @@ void main() {
       expect(reasons, isEmpty);
     });
 
+    test('a restart at 16 s with an instant connect sends nothing: past the 15 s leave-by', () async {
+      await endedAfterSending();
+      pass(const Duration(seconds: 16));
+      final sent = server.refreshes;
+      await expectLater(start().refresh(), throwsA(isA<ApiException>()));
+      expect(server.refreshes, sent, reason: 'a retry leaves by 15 s after the first request');
+      expect(reasons, [AppSignOutReason.renewalNotSaved]);
+    });
+
+    test(
+      'a restart at 15 s whose request takes 4.5 s gives up before 19 s: it never reaches the server at 19.5 s',
+      () async {
+        await endedAfterSending();
+        pass(const Duration(seconds: 15));
+        server.arrival = const Duration(milliseconds: 4500);
+        final sent = server.refreshes;
+        await expectLater(start().refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, sent, reason: 'the retry gives up 1 s before the window ends');
+        expect(server.reuse, isFalse);
+      },
+    );
+
     test('a restart after the clock stepped back sends nothing', () async {
       await endedAfterSending();
       // 30 s later by the server; the computer's clock went back a minute.

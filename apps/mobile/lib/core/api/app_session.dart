@@ -1344,6 +1344,27 @@ class AppSessionManager {
         rethrow;
       }
 
+      // A gateway's answer is told by its status before its body, which a
+      // proxy writes as it likes (Caddy empty, nginx HTML, Traefik text).
+      // 502 or 503: the server is down behind its proxy (restarting for an
+      // update), so nothing reached it: the note goes back and the next
+      // refresh renews as usual. A rotation in the very moment the
+      // connection broke then costs one sign-in. 504: the proxy had the
+      // server on the line and gave up waiting, so it may have rotated: the
+      // note stays, nothing goes out again now, and the next refresh is the
+      // token's one retry inside the window, or asks to sign in after it.
+      if (const {502, 503, 504}.contains(response.status)) {
+        final error = readEnvelope(response) ?? ApiException(ApiFailure.refused, status: response.status);
+        if (response.status == 504) {
+          outcomeUnknown = true;
+        } else {
+          await giveBack();
+        }
+        final block = AppReachabilityBlock.fromRefreshError(error);
+        if (block != null) recordReachabilityBlock(block);
+        throw error;
+      }
+
       final error = readEnvelope(response);
       if (error == null) {
         observeServerDate(response.headers['date']);
@@ -1373,20 +1394,6 @@ class AppSessionManager {
       // gateway responses without wiping credentials.
       if (error.failure == ApiFailure.badAnswer) {
         if (await lostAnswer()) continue;
-        final block = AppReachabilityBlock.fromRefreshError(error);
-        if (block != null) recordReachabilityBlock(block);
-        throw error;
-      }
-
-      // A gateway that timed out waiting for the server (504) had it on the
-      // line: it may have rotated, so the note stays. Nothing goes out again
-      // now; the next refresh is the token's one retry, inside the window,
-      // or asks to sign in after it. A 502 or 503 (the server restarting
-      // behind its proxy, for an update) counts as not arrived below: the
-      // note goes back and the next refresh renews as usual. A rotation the
-      // moment the connection broke then costs one sign-in.
-      if (error.status == 504) {
-        outcomeUnknown = true;
         final block = AppReachabilityBlock.fromRefreshError(error);
         if (block != null) recordReachabilityBlock(block);
         throw error;
