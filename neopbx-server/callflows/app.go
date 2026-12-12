@@ -35,10 +35,14 @@ const (
 	stDone                   // the flow is over
 )
 
+type flowTime struct {
+	used, limit time.Duration
+}
+
 // app is one call in one flow.
 type app struct {
-	// callLimited says the flow's time ends at the call's deadline over all
-	// its flows rather than at the flow's own max_seconds.
+	entered     time.Time
+	budget      flowTime
 	callLimited bool
 	r           *Runtime
 	run         *Running
@@ -130,29 +134,13 @@ func (a *app) Enter(c *engine.Call) {
 	}
 	a.loops = map[string]int{}
 	a.languages = a.chooseLanguages(c)
-	// One time limit over all the call's flows (#1268): each flow's own
-	// max_seconds starts at its entry, so a call sent round flows that wait
-	// would get each of them anew; counted from the first entry, the call
-	// gets the longest max_seconds of the flows it entered, no more
 	own := time.Duration(a.p.Limits.MaxSeconds) * time.Second
-	now := c.Now()
-	first, ok := c.Value(valueFirstEntry).(time.Time)
-	if !ok {
-		first = now
-		c.SetValue(valueFirstEntry, now)
-	}
-	deadline := first.Add(own)
-	if d, ok := c.Value(valueDeadline).(time.Time); ok && d.After(deadline) {
-		deadline = d
-	}
-	c.SetValue(valueDeadline, deadline)
-	left := deadline.Sub(now)
+	a.entered = c.Now()
+	a.budget, _ = c.Value(valueFlowTime).(flowTime)
+	a.budget.limit = max(a.budget.limit, own)
+	left := a.budget.limit - a.budget.used
 	if left <= 0 {
-		c.Logger().Warn("call flow reached a limit", "flow", a.ref.ID, "limit", "call_seconds")
-		a.st = stDone
-		a.trace(c, "end", "", ResultLimit+": call_seconds")
-		a.closeSegment(c, ResultLimit)
-		a.sayThenEnd(c, "flow.not_available")
+		a.limit(c, "call_seconds")
 		return
 	}
 	a.callLimited = left < own
@@ -865,6 +853,10 @@ func (a *app) stopPlayback(c *engine.Call) {
 }
 
 func (a *app) Leave(c *engine.Call) {
+	if a.p != nil {
+		a.budget.used += c.Now().Sub(a.entered)
+		c.SetValue(valueFlowTime, a.budget)
+	}
 	a.stopPlayback(c)
 	kept := ""
 	if a.recording != "" && a.st == stRecording {

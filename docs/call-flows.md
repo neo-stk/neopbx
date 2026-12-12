@@ -57,10 +57,11 @@ whose way on can send the call back (`transfer_round`): another flow's published
 group's no-answer destination, a queue's overflow, a voice menu's keys and office hours, a route
 point's fallback, a voicemail box's operator, an extension's forwarding, and so on from there.
 
-A call's time in flows ends too: each flow's `max_seconds` counts from the call's first entry
-into a flow, so a call that goes round flows that wait gets the longest of them once, not each
-of them anew. At that limit only a fallback that is not a call flow takes the call; otherwise the
-caller hears that the service is not available.
+Each flow has its own `max_seconds` limit. The total time a call can spend in flows is the
+longest of those limits. Time outside flows, such as waiting in a queue or talking to a person,
+does not count. For example, after 60 seconds in a flow and two minutes in a queue, a fallback
+flow with a 90-second limit has 30 seconds left. At the total limit only a fallback that is not
+a call flow takes the call; otherwise the caller hears that the service is not available.
 
 ## Components
 

@@ -9,8 +9,62 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 )
+
+func TestQueueWaitDoesNotUseTheFallbackFlowsTime(t *testing.T) {
+	t.Parallel()
+	flow := func(id int64, kind string, config any) *callflows.Running {
+		data, err := json.Marshal(config)
+		must(t, err)
+		doc := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
+			Limits: callflows.Limits{MaxSeconds: 5},
+			Nodes: []callflows.Node{{ID: "start", Type: callflows.TypeStart, Config: json.RawMessage(`{}`)},
+				{ID: "action", Type: kind, Config: data}},
+			Edges: []callflows.Edge{{From: "start", Port: "next", To: "action"}}}
+		program, findings := callflows.Check(doc, callflows.Env{})
+		if callflows.HasErrors(findings) {
+			t.Fatalf("flow %d: %+v", id, findings)
+		}
+		return &callflows.Running{Flow: callflows.Flow{ID: id, DepartmentID: 1, PublishedVersion: 1}, Program: program}
+	}
+	runtime := &callflows.Runtime{Flows: flowStore{
+		1: flow(1, callflows.TypeTransfer, callflows.TransferConfig{Target: "number", Number: "801"}),
+		2: flow(2, callflows.TypeDisconnect, callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}}),
+	}, Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{
+		"general.goodbye": flowByeTone, "flow.not_available": flowInputTone,
+	}}}
+	setup := outsideSetup(func(routing *engine.Routing) {
+		did := routing.DIDs[carriersim.RegistrationDID(1)]
+		did.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
+		routing.DIDs[did.Number] = did
+	})
+	_, attach := withQueues(t, support(func(queue *queues.Queue) {
+		queue.Agents = []queues.Agent{{ExtensionID: "bob", Skill: 1}}
+		queue.MaxWait = 7 * time.Second
+		queue.Timeout = engine.Ref{Kind: callflows.Kind, ID: "2"}
+	}))
+	setup.RunInEngine = func(config *engine.Config) func(*engine.Engine) {
+		start := attach(config)
+		config.Destinations.Register(callflows.Kind, runtime)
+		return start
+	}
+	pbx := startWith(t, setup, runtime)
+	ctx := pbx.Context()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	call, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	must(t, err)
+	must(t, call.WaitAnswered(ctx))
+	must(t, call.Hears(ctx, calls.MusicOnHoldTones[0]))
+	must(t, call.Hears(ctx, flowByeTone))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.AssertIdle(ctx)
+}
 
 // A call's time in flows on the real Asterisk (#1268): two flows that wait
 // for a key and send the call to each other at their limit, 6 and 10

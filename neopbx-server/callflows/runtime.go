@@ -263,12 +263,7 @@ const (
 	valueCallSteps = "callflow.steps"
 	// valueLimitFallback says the call took a fallback at the visit limit.
 	valueLimitFallback = "callflow.limit_fallback"
-	// valueDeadline is when the call's time in flows ends (#1268): counted
-	// from its first entry into a flow, as long as the longest max_seconds
-	// of the flows it entered.
-	valueDeadline = "callflow.deadline"
-	// valueFirstEntry is when the call first entered a flow.
-	valueFirstEntry = "callflow.first_entry"
+	valueFlowTime      = "callflow.time"
 )
 
 // Resolve makes the application of a flow.

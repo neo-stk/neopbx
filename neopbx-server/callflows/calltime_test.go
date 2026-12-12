@@ -6,7 +6,42 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 )
+
+func TestQueueWaitPausesButDoesNotResetTheFlowLimit(t *testing.T) {
+	first := waitingFlow(60, "2")
+	first.Fallback = &calling.Destination{Kind: queues.Kind, ID: "1"}
+	harness := newHarness(t, first, waitingFlow(90, "1"))
+	manager := queues.New(queues.Options{})
+	manager.Register(harness.dests)
+	if err := manager.Attach(t.Context(), harness.eng); err != nil {
+		t.Fatal(err)
+	}
+	queue := queues.Queue{ID: "1", Number: "801", Name: "Support", Strategy: queues.Hunt,
+		Ring: 15 * time.Second, StatsReset: queues.ResetNever, MaxWait: 120 * time.Second,
+		Agents: []queues.Agent{{ExtensionID: "bob", Skill: 1}}, Timeout: engine.Ref{Kind: Kind, ID: "2"}}
+	if err := manager.Load(t.Context(), queues.Snapshot{Queues: []queues.Queue{queue}}); err != nil {
+		t.Fatal(err)
+	}
+	harness.callIn()
+	harness.advance(179 * time.Second)
+	before := len(harness.plays())
+	harness.advance(2 * time.Second)
+	if played := harness.plays()[before:]; !slices.Contains(played, "1000") {
+		t.Fatalf("fallback did not play its menu after the queue: %v", played)
+	}
+	harness.advance(28 * time.Second)
+	if harness.trunk.Calls() == 0 {
+		t.Fatal("the fallback got less than its remaining 30 seconds")
+	}
+	harness.advance(5 * time.Second)
+	if harness.trunk.Calls() != 0 {
+		t.Fatal("the queue reset the time already spent in the first flow")
+	}
+	harness.clean()
+}
 
 // waitingFlow asks for a key without end and sends the call to the other
 // flow when its time is up.
