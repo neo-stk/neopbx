@@ -231,6 +231,7 @@ jobs:
     outputs:
       jobs: ${{ steps.jobs.outputs.jobs }}
       native_systems: ${{ steps.jobs.outputs.native_systems }}
+      mobile_parts: ${{ steps.jobs.outputs.mobile_parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -245,7 +246,8 @@ jobs:
           : >"$RUNNER_TEMP/changed.txt"
           base=()
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            git diff --name-only HEAD^1 HEAD >"$RUNNER_TEMP/changed.txt"
+            # Both paths of a rename: the old one's jobs may read it too
+            git diff --name-only --no-renames HEAD^1 HEAD >"$RUNNER_TEMP/changed.txt"
             # ci.yml and the language files as the base has them: a change
             # of the workflow runs the jobs whose part changed, a change of
             # texts the jobs that show them
@@ -258,7 +260,7 @@ jobs:
             # takes every job a merge may run.
             green=$(gh run list --workflow ci.yml --branch main --event push --status success -L 1 --json headSha -q '.[0].headSha' || true)
             if [ -n "$green" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/compare/$green...$GITHUB_SHA" --jq '.files[].filename' >"$RUNNER_TEMP/changed.txt" || : >"$RUNNER_TEMP/changed.txt"
+              gh api "repos/$GITHUB_REPOSITORY/compare/$green...$GITHUB_SHA" --jq '.files[] | .filename, (.previous_filename // empty)' >"$RUNNER_TEMP/changed.txt" || : >"$RUNNER_TEMP/changed.txt"
               if [ "$(wc -l <"$RUNNER_TEMP/changed.txt")" -ge 300 ]; then
                 : >"$RUNNER_TEMP/changed.txt"
               fi
@@ -270,6 +272,13 @@ jobs:
           cat "$RUNNER_TEMP/jobs.txt"
           echo "jobs=$(python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))' <"$RUNNER_TEMP/jobs.txt")" >>"$GITHUB_OUTPUT"
           echo "native_systems=$(python3 -I .github/ci/jobs.py --native-systems --event "$GITHUB_EVENT_NAME" <"$RUNNER_TEMP/changed.txt")" >>"$GITHUB_OUTPUT"
+          # The server's release key alone: the app's checks compare it with
+          # the app's copy, and no build of the app needs it
+          if [ -s "$RUNNER_TEMP/changed.txt" ] && ! grep -qvx 'neopbx-server/updater/release-key.pub' "$RUNNER_TEMP/changed.txt"; then
+            echo 'mobile_parts=[{"part":"checks","os":"ubuntu-latest"}]' >>"$GITHUB_OUTPUT"
+          else
+            echo 'mobile_parts=[{"part":"checks","os":"ubuntu-latest"},{"part":"android","os":"ubuntu-latest"}]' >>"$GITHUB_OUTPUT"
+          fi
 
   static:
     needs: changes
@@ -2320,9 +2329,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # On main (after a merge) the checks part alone:
-        # unit and golden tests
-        include: ${{ fromJSON(github.event_name == 'push' && '[{"part":"checks","os":"ubuntu-latest"}]' || '[{"part":"checks","os":"ubuntu-latest"},{"part":"android","os":"ubuntu-latest"}]') }}
+        # On main (after a merge) the checks part alone: unit and golden
+        # tests; on a pull request also android, unless the server's release
+        # key is all that changed
+        include: ${{ fromJSON(github.event_name == 'push' && '[{"part":"checks","os":"ubuntu-latest"}]' || needs.changes.outputs.mobile_parts) }}
     defaults:
       run:
         shell: bash
