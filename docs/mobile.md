@@ -201,7 +201,7 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
   cookies, CSRF tokens or an `Origin` header (`docs/app-sign-in.md`). Refreshes are serialised per
   phone system inside an isolate and across isolates (`FileSessionRefreshLock`), the new pair is
   stored before it is used, a lost network answer retries once with the previous refresh token
-  inside the 20-second grace window, and clock skew is calibrated from the server's `Date` header.
+  while it can still arrive inside the 20-second grace window (see notes of spent tokens below), and clock skew is calibrated from the server's `Date` header.
   A refresh refused with `401 token_invalid` (or `400 app_update_required`) signs only that phone
   system out with one sentence explaining why and deletes its tokens and install key; `403
   address_not_allowed`, `429` rate limits and `5xx` server errors keep the key and tokens intact
@@ -1017,23 +1017,40 @@ Who else can use the install key and the session on the same computer:
   left meanwhile is deleted once it exists.
 - **Notes of spent tokens** (#1189): before a refresh token goes to the server, the app notes its
   SHA-256 (no secret) with the time and two marks: whether its one retry went out, and whether the
-  server answered with the pair after it. On a computer the notes are a file per phone system in
-  `session-notes` in the app's folder (`FileSpentTokenNotes`, replaced as a whole); on a phone they
-  are a preference (`PreferencesSpentTokenNotes`). A note stays until the pair after its token is
-  stored, so after several renewals while the keyring is locked every token still on disk has one.
-  The server takes a token again only inside its 20-second grace window after the first request
-  with it. So a token whose answer was lost (a timeout or a broken connection after the request
-  went out), or whose sender ended before the answer, goes out once more inside that window,
-  counted from the first request and also after a restart. It never goes out a second time, never
-  after the window, and never once the server has answered with the pair after it. Then the app
-  signs out of that phone system and says "Your renewed session could not be saved. Please sign in
-  again.": sending it would read as a stolen token and end the session with a reuse entry in the
-  audit log. A request that never left (no connection) spends nothing, and its note goes again or
-  gets its retry back. The note also goes once the sign-out deleted the stored pair, or a new
-  sign-in replaced it; if the delete fails it stays. The refresh keeps the per-system refresh lock
-  until the new pair is stored, and the sign-out's cleanup takes the same lock, so neither reads a
-  pair whose token is spent while its successor is on its way. A refresh while that write still
-  waits goes on with the new pair in memory after the store wait.
+  server answered with the pair after it. Each session has notes of its own: on a computer a file
+  per session in `session-notes` in the app's folder (`FileSpentTokenNotes`, replaced as a whole;
+  on Linux and macOS the folder is 700 and each file 600), on a phone a preference per session
+  (`PreferencesSpentTokenNotes`). A note stays until the pair after its token is stored; a renewed
+  pair of a session that ended here is not stored, and its notes go with the sign-out's cleanup,
+  after a delete that went through, under the refresh lock. A new sign-in drops the notes of the
+  sessions it replaces.
+  Only a request that may have reached the server counts as sent: one that provably never left (no
+  connection, the name not found, a refused connection or TLS handshake, a proof the key store would
+  not sign, a refused keyring read) gives its note back. The server takes a token again only inside
+  its 20-second grace window after the first request with it, so a token whose answer was lost (a
+  timeout or a broken connection after the request went out, a non-JSON answer, a success without a
+  pair), or whose sender ended before the answer, goes out once more only while that retry can still
+  arrive: it leaves by 15 seconds after the first request and gives up 1 second before the window
+  ends. In one run the monotonic clock counts, and the wall clock when it says more (a phone's
+  monotonic clock stops while it sleeps); after a restart the wall clock, and a time behind the
+  note's (a clock stepped back) is outside the window. A gateway's 502, 503 or 504 keeps the note:
+  the next renewal is the retry. The token never goes out a second time, never after the window,
+  and never once the server answered with the pair after it; then the app asks to sign in again
+  ("Your renewed session could not be saved."), since sending it would read as a stolen token and
+  end the session with a reuse entry in the audit log.
+  Notes it can't make sense of are put aside (`.damaged-<time>`) and the session starts with none;
+  notes that can't be read or written sign nobody out: the renewal goes without them and a lost
+  answer is not tried again. Both go to the log (`session_notes`) and to the diagnostics, in words.
+  The refresh keeps the per-system refresh lock until the new pair is stored, and the sign-out's
+  cleanup takes the same lock, so neither reads a pair whose token is spent while its successor is
+  on its way. A refresh while that write still waits goes on with the new pair in memory.
+- **A sign-out the app finds by itself never ends a call** (#1189): a renewal that ends in "sign in
+  again", a refused refresh or a revoked session, while a call is up on that phone system, leaves
+  the system its call engine and connection, says "Your session ended. Sign in again after this
+  call.", and signs out once the last call there has ended
+  (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). On a computer that
+  keeps an emergency call up. One the person asks for (Sign out, ending this device's session in
+  Sessions and devices, Sign out everywhere) goes at once.
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes
