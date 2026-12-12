@@ -529,50 +529,7 @@ test("the elevated step removes the account's own printer", async () => {
 	const dir = path.join(userData(), 'fax-printer');
 	// Remove the printer in Settings when the account's own rights do not do it: the elevated step finds the
 	// account's own security descriptor on the printer and takes it out
-	// What the elevated step reads, checked the same way without elevation, so a refusal says why in the log
-	const port = path.join(dir, 'spool', 'printout.pdf');
-	console.log(
-		ps(
-			[
-				"$ErrorActionPreference = 'Continue'",
-				'$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
-				"$key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\' + $sid",
-				"'profile: ' + (Get-ItemProperty -LiteralPath $key).ProfileImagePath",
-				"$path = (Get-ItemProperty -LiteralPath $key).ProfileImagePath",
-				"foreach ($part in @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')) { $path = Join-Path $path $part; $i = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue; 'folder: ' + $path + ' ' + $(if ($i) { $i.Attributes } else { 'missing' }) }",
-				`foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq '${port}' })) {`,
-				"  'printer: ' + $p.Name + ' | ' + $p.PermissionSDDL",
-				'  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($p.PermissionSDDL)',
-				"  $sd.DiscretionaryAcl | ForEach-Object { 'ace: ' + $_.AceType + ' ' + $_.AceFlags + ' ' + $_.SecurityIdentifier + ' 0x' + $_.AccessMask.ToString('x') + $(if ($_.SecurityIdentifier.Value -eq $sid) { ' (this account)' }) }",
-				'}'
-			].join('\n')
-		)
-	);
-	const out = (() => {
-		try {
-			return execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
-		} catch (e) {
-			return String((e as { stdout?: string }).stdout ?? e);
-		}
-	})();
-	console.log(out);
-	if (!out.includes('"state":"off"')) {
-		// The elevated step's own output does not come back: the same steps, one by one (the runner is an administrator)
-		console.log(
-			ps(
-				[
-					"$ErrorActionPreference = 'Stop'",
-					`$port = '${port}'`,
-					'$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
-					"foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
-					"  try { $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($p.PermissionSDDL); 'acl: ' + @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq $sid -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count } catch { 'acl failed: ' + $_.Exception.Message }",
-					"  try { Remove-Printer -Name $p.Name; 'printer removed' } catch { 'Remove-Printer failed: ' + $_.Exception.Message }",
-					'}',
-					"try { Remove-PrinterPort -Name $port; 'port removed' } catch { 'Remove-PrinterPort failed: ' + $_.Exception.Message }"
-				].join('\n')
-			)
-		);
-	}
+	const out = execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
 	expect(out).toContain('"state":"off"');
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	// Signing out and in again puts it back with its state written, for the uninstaller
