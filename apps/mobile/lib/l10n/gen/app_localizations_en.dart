@@ -221,6 +221,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Works once the call is answered';
 
   @override
+  String callMicChanged(String name) {
+    return 'Microphone changed to $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Microphone changed to the computer\'s default';
+
+  @override
   String get callMicMissing => 'Your microphone is off: the other side can\'t hear you.';
 
   @override

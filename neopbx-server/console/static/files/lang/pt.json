@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Volta a funcionar quando a chamada voltar",
       "key_off_two_calls": "Funciona com uma chamada: junte ou termine a outra primeiro",
       "key_off_until_answered": "Funciona quando a chamada for atendida",
+      "mic_changed": "Microfone alterado para {name}",
+      "mic_changed_unnamed": "Microfone alterado para o predefinido do computador",
       "mic_missing": "O seu microfone está desligado: o outro lado não o ouve.",
       "mic_open": "Abrir as definições do telefone",
       "mic_text": "O NeoPBX precisa do microfone para fazer e atender chamadas. Ativa Microfone para o NeoPBX nas definições do telefone e volta.",

@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "通話が復帰すると再び使えます",
       "key_off_two_calls": "通話が1件のときに使えます。先にもう一方を統合するか終了してください",
       "key_off_until_answered": "通話がつながると使えます",
+      "mic_changed": "マイクを {name} に切り替えました",
+      "mic_changed_unnamed": "マイクをコンピューターの既定に切り替えました",
       "mic_missing": "マイクがオフです。相手にはあなたの声が聞こえません。",
       "mic_open": "電話の設定を開く",
       "mic_text": "NeoPBX で通話するにはマイクが必要です。電話の設定で NeoPBX のマイクをオンにしてから戻ってください。",

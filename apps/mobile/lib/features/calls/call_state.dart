@@ -235,6 +235,7 @@ class CallViewState {
     this.audioRouteItems = const [],
     this.notice,
     this.microphoneMissing = false,
+    this.microphoneChangedTo,
     this.others = const [],
     this.fax,
     this.takeFaxAllowed = false,
@@ -329,6 +330,10 @@ class CallViewState {
   /// An emergency call runs without the microphone (off or not allowed):
   /// the other side hears nothing until it is turned on.
   final bool microphoneMissing;
+
+  /// The microphone the call took when its own went away ('' without a
+  /// name); null while it has its first.
+  final String? microphoneChangedTo;
 
   /// Everyone else in a call of three or more, after Join: the call screen
   /// names them all instead of [party]. Empty for a call of two.

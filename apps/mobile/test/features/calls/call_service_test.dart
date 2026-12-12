@@ -34,11 +34,16 @@ import '../../support/memory_install_key.dart';
 // ---------------------------------------------------------------------------
 
 class _FakeMediaTrack implements ce.LocalAudioTrack {
+  _FakeMediaTrack([this.deviceId]);
+
   bool _enabled = true;
   bool disposed = false;
 
   @override
   String get id => 'fake-track-1';
+
+  @override
+  final String? deviceId;
 
   @override
   bool get enabled => _enabled;
@@ -110,16 +115,45 @@ class _FakePeerConnection implements ce.CallPeerConnection {
   }
 }
 
+class _FakeMicWatch implements ce.MicrophoneWatch {
+  _FakeMicWatch(this.inputs, this.names);
+
+  List<String> inputs;
+  final Map<String, String> names;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<List<String>> microphones() async => List.of(inputs);
+
+  @override
+  Future<String?> nameOf(String deviceId) async => names[deviceId];
+
+  void set(List<String> next) {
+    inputs = next;
+    _changes.add(null);
+  }
+}
+
 class _FakeMediaEngine implements ce.MediaEngine {
   final List<_FakePeerConnection> peerConnections = <_FakePeerConnection>[];
   final List<ce.AudioCaptureConfig> openedConfigs = <ce.AudioCaptureConfig>[];
   ce.CallEngineErrorCode? failMicWith;
 
+  /// The system's microphones, as on a computer; null: none watched.
+  _FakeMicWatch? watch;
+
+  @override
+  ce.MicrophoneWatch? get microphoneWatch => watch;
+
   @override
   Future<ce.LocalAudioTrack> openMicrophone(ce.AudioCaptureConfig config) async {
     openedConfigs.add(config);
     if (failMicWith != null) throw ce.CallEngineException(failMicWith!, 'mic error');
-    return _FakeMediaTrack();
+    final inputs = watch?.inputs;
+    return _FakeMediaTrack(inputs == null || inputs.isEmpty ? null : inputs.first);
   }
 
   @override
@@ -1505,6 +1539,60 @@ void main() {
       );
       expect(await placedWithoutMicrophone(c, '+99 555'), isTrue);
       expect(await placedWithoutMicrophone(c, '17'), isFalse);
+    });
+
+    test('on a computer, the microphone in use goes and the call takes the system\'s: the call says which', () async {
+      final localTelecom = tc.FakeTelecom();
+      final localUas = <String, _FakeSipUa>{};
+      media.watch = _FakeMicWatch(['headset', 'webcam'], {'headset': 'Jabra Evolve2 65', 'webcam': 'Logitech C920'});
+      final desktop = MobileCallService(
+        telecom: localTelecom,
+        permissions: permissions,
+        phoneDialer: dialer,
+        connectivity: connectivity,
+        tonePlayer: tones,
+        emergencyToPhoneDialer: false,
+        engineBuilder: (systemId, config) => ce.CallEngine(
+          ce.CallEngineConfig(
+            socketBase: config.socketBase,
+            credentialProvider: config.credentialProvider,
+            iceServerProvider: config.iceServerProvider,
+            connectivityMonitor: config.connectivityMonitor,
+            audioRouteController: config.audioRouteController,
+            noiseSuppressionController: config.noiseSuppressionController,
+            mergeDelegate: config.mergeDelegate,
+            mediaEngine: media,
+            userAgentFactory: (uaCfg) {
+              final ua = _FakeSipUa(uaCfg);
+              localUas[systemId] = ua;
+              return ua;
+            },
+            clock: config.clock,
+            statisticsInterval: const Duration(hours: 1),
+          ),
+        ),
+      );
+      addTearDown(() async {
+        await desktop.dispose();
+        await localTelecom.dispose();
+      });
+      final s1 = _system('fernhill');
+      await desktop.syncSystems(
+        [s1],
+        activeSystemId: 'fernhill',
+        connectionFor: (_) async => _conn(s1, _FakeApiCaller()),
+      );
+      await _pumpMicrotasks();
+      await desktop.call('201');
+      await _pumpMicrotasks();
+      await localUas['fernhill']!.sessions.single.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(desktop.current?.microphoneChangedTo, isNull);
+
+      media.watch!.set(['webcam']);
+      await _pumpMicrotasks(12);
+      expect(desktop.current?.microphoneChangedTo, 'Logitech C920');
+      expect(desktop.current?.microphoneMissing, isFalse);
     });
 
     // The server's list readable, and a computer as it is: no country of

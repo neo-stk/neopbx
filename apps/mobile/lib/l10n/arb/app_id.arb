@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Berfungsi lagi setelah panggilan tersambung kembali",
   "callKeyOffTwoCalls": "Berfungsi dengan satu panggilan: gabungkan atau akhiri yang lain dulu",
   "callKeyOffUntilAnswered": "Berfungsi setelah panggilan dijawab",
+  "callMicChanged": "Mikrofon diganti ke {name}",
+  "callMicChangedUnnamed": "Mikrofon diganti ke bawaan komputer",
   "callMicMissing": "Mikrofon Anda mati: pihak lain tidak dapat mendengar Anda.",
   "callMicOpen": "Buka pengaturan telepon",
   "callMicText": "NeoPBX memerlukan mikrofon untuk melakukan dan menerima panggilan. Aktifkan Mikrofon untuk NeoPBX di pengaturan telepon, lalu kembali.",

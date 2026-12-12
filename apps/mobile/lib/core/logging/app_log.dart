@@ -6,6 +6,8 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
+import '../platform/windows_paths.dart';
+
 /// What a field of the log may hold. A value that is not of its kind is
 /// written as `"?"`: the log never holds text a call site did not mean to
 /// put there.
@@ -109,14 +111,20 @@ String? logLine(DateTime at, String event, Map<String, Object?> fields) {
 /// The numbers of the system's version and nothing else of it (a kernel's
 /// release can carry a site's name): major, minor, and the build where
 /// Windows and macOS say one.
-Map<String, int> osVersionFields(String version) {
-  final m = RegExp(r'(\d{1,6})\.(\d{1,6})').firstMatch(version);
-  final build = RegExp(r'Build (\d{1,9})\b').firstMatch(version) ?? RegExp(r'\d+\.\d+\.(\d{1,9})').firstMatch(version);
-  return {
-    if (m != null) 'os_major': int.parse(m[1]!),
-    if (m != null) 'os_minor': int.parse(m[2]!),
-    if (build != null) 'os_build': int.parse(build[1]!),
+Map<String, int> osVersionFields(String version, TargetPlatform platform) {
+  // Where each system puts its numbers (`Platform.operatingSystemVersion`):
+  // Linux `Linux 6.8.0-137-generic #...` (the kernel's release first),
+  // Windows `"Windows 10 Pro" 10.0 (Build 19045)` (the edition in quotes
+  // first), macOS `Version 14.2 (Build 23C64)`. Numbers anywhere else, or a
+  // text of another shape, give nothing.
+  final m = switch (platform) {
+    TargetPlatform.linux => RegExp(r'^Linux (\d{1,6})\.(\d{1,6})(?:\.(\d{1,9}))?(?![\d.])').firstMatch(version),
+    TargetPlatform.windows => RegExp(r'^"[^"]{0,120}" (\d{1,6})\.(\d{1,6}) \(Build (\d{1,9})\)').firstMatch(version),
+    TargetPlatform.macOS => RegExp(r'^Version (\d{1,6})\.(\d{1,6})(?:\.(\d{1,9}))? \(Build ').firstMatch(version),
+    _ => null,
   };
+  if (m == null) return const {};
+  return {'os_major': int.parse(m[1]!), 'os_minor': int.parse(m[2]!), 'os_build': ?int.tryParse(m[3] ?? '')};
 }
 
 /// The libraries of Flutter's error reports the log names in `where`;
@@ -139,12 +147,12 @@ const _errorPlaces = {
 /// its own idea of its type, or its stack.
 Map<String, Object?> errorFields(Object error, {String? where}) {
   final (String type, String? code) = switch (error) {
-    FileSystemException(:final osError) => ('FileSystemException', osError == null ? null : 'os_${osError.errorCode}'),
-    SocketException(:final osError) => ('SocketException', osError == null ? null : 'os_${osError.errorCode}'),
+    FileSystemException() => ('FileSystemException', 'file'),
+    SocketException() => ('SocketException', 'socket'),
     HttpException() => ('HttpException', 'http'),
     TimeoutException() => ('TimeoutException', 'timeout'),
     FormatException() => ('FormatException', 'format'),
-    PlatformException() => ('PlatformException', null),
+    PlatformException() => ('PlatformException', 'platform'),
     StateError() => ('StateError', 'state'),
     // A RangeError is an ArgumentError too: asked first.
     RangeError() => ('RangeError', 'range'),
@@ -154,8 +162,7 @@ Map<String, Object?> errorFields(Object error, {String? where}) {
     UnsupportedError() => ('UnsupportedError', 'unsupported'),
     OutOfMemoryError() => ('OutOfMemoryError', 'memory'),
     StackOverflowError() => ('StackOverflowError', 'stack'),
-    Exception() => ('Exception', null),
-    Error() => ('Error', null),
+    // Any other, the app's own exceptions too: what they hold is theirs.
     _ => ('unknown', null),
   };
   return {'type': type, 'code': ?code, 'where': ?_errorPlaces[where]};
@@ -173,8 +180,15 @@ Map<String, Object?> errorFields(Object error, {String? where}) {
 /// files are written on an isolate of their own; at most [maxQueued] lines
 /// wait, and a write that fails switches the log off.
 class AppLog {
-  AppLog(this.directory, {this.maxBytes = 1024 * 1024, this.keep = 3, this.maxQueued = 256, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  AppLog(
+    this.directory, {
+    this.maxBytes = 1024 * 1024,
+    this.keep = 3,
+    this.maxQueued = 256,
+    DateTime Function()? clock,
+    @visibleForTesting this.stallWriter = Duration.zero,
+    @visibleForTesting this.stallAfterStart = Duration.zero,
+  }) : _clock = clock ?? DateTime.now;
 
   final String directory;
   final int maxBytes;
@@ -182,12 +196,20 @@ class AppLog {
   final int maxQueued;
   final DateTime Function() _clock;
 
+  /// How long the writer waits before it starts: tests make it stall.
+  final Duration stallWriter;
+
+  /// How long the writer waits after it answered, before it writes: tests
+  /// make it stall there too.
+  final Duration stallAfterStart;
+
   String get path => '$directory${Platform.pathSeparator}neopbx.log';
 
   bool _off = false;
   int _queued = 0;
   Future<SendPort?>? _writer;
   ReceivePort? _replies;
+  Isolate? _isolate;
   final _flushes = <int, Completer<void>>{};
   int _flushId = 0;
 
@@ -212,35 +234,47 @@ class AppLog {
   }
 
   /// Waits until the lines logged so far are written or dropped, at most
-  /// [limit].
-  Future<void> flush({Duration limit = const Duration(seconds: 10)}) async {
-    // Nothing was ever sent: no writer to start for it.
-    if (_off || _writer == null) return;
-    final id = ++_flushId;
-    final done = _flushes[id] = Completer<void>();
-    try {
-      await _send(['flush', id]).timeout(limit);
-      if (_off) return;
-      await done.future.timeout(limit);
-    } on TimeoutException {
-      _flushes.remove(id);
-    }
-  }
+  /// [limit] in all; a writer that has not answered by then is ended and
+  /// the log is off.
+  Future<void> flush({Duration limit = const Duration(seconds: 10)}) => _drain(DateTime.now().add(limit));
 
-  /// Writes what waits, for at most [limit], and ends the writer: for a
-  /// quit the app controls.
+  /// Writes what waits, for at most [limit] in all, and ends the writer:
+  /// for a quit the app controls.
   Future<void> close({Duration limit = const Duration(milliseconds: 500)}) async {
-    await flush(limit: limit);
+    await _drain(DateTime.now().add(limit));
     final writer = _writer;
-    if (writer != null) {
-      try {
-        (await writer.timeout(limit))?.send(['close']);
-      } on TimeoutException {
-        // Never started: nothing to end.
-      }
+    _writer = null;
+    if (writer != null && !_off) {
+      // Ready by now, or the drain ended it.
+      unawaited(writer.then((port) => port?.send(['close'])));
     }
     _replies?.close();
     _switchOff();
+  }
+
+  Future<void> _drain(DateTime until) async {
+    // Nothing was ever sent: no writer to start for it.
+    if (_off || _writer == null) return;
+    Duration left() {
+      final d = until.difference(DateTime.now());
+      return d.isNegative ? Duration.zero : d;
+    }
+
+    final id = ++_flushId;
+    final done = _flushes[id] = Completer<void>();
+    try {
+      await _send(['flush', id]).timeout(left());
+      if (_off) return;
+      await done.future.timeout(left());
+    } on TimeoutException {
+      _flushes.remove(id);
+      // A writer that does not answer in time is ended, not waited for.
+      _isolate?.kill(priority: Isolate.immediate);
+      problem ??= 'writer_stalled';
+      _writer = null;
+      _replies?.close();
+      _switchOff();
+    }
   }
 
   Future<void> _send(List<Object> message) async {
@@ -277,7 +311,7 @@ class AppLog {
       }
     });
     try {
-      await Isolate.spawn(
+      _isolate = await Isolate.spawn(
         _writerMain,
         _WriterSetup(
           replies.sendPort,
@@ -287,6 +321,8 @@ class AppLog {
           keep,
           windows: defaultTargetPlatform == TargetPlatform.windows,
           mac: defaultTargetPlatform == TargetPlatform.macOS,
+          stall: stallWriter,
+          stallAfterStart: stallAfterStart,
         ),
         debugName: 'app log',
         onExit: replies.sendPort,
@@ -317,6 +353,8 @@ class _WriterSetup {
     this.keep, {
     required this.windows,
     required this.mac,
+    required this.stall,
+    required this.stallAfterStart,
   });
 
   final SendPort replies;
@@ -326,12 +364,15 @@ class _WriterSetup {
   final int keep;
   final bool windows;
   final bool mac;
+  final Duration stall;
+  final Duration stallAfterStart;
 }
 
 /// The writer isolate: makes the folder the account's alone, then appends
 /// the lines it gets. The first failure ends it and says so.
 Future<void> _writerMain(_WriterSetup setup) async {
   final inbox = ReceivePort();
+  if (setup.stall > Duration.zero) await Future<void>.delayed(setup.stall);
   final writer = _Writer(setup);
   final problem = await writer.prepare();
   if (problem != null) {
@@ -340,6 +381,7 @@ Future<void> _writerMain(_WriterSetup setup) async {
     return;
   }
   setup.replies.send(inbox.sendPort);
+  if (setup.stallAfterStart > Duration.zero) await Future<void>.delayed(setup.stallAfterStart);
   await for (final message in inbox) {
     final list = message as List<Object?>;
     switch (list.first) {
@@ -370,17 +412,26 @@ class _Writer {
   Future<String?> prepare() async {
     try {
       final dir = setup.directory;
-      if (FileSystemEntity.typeSync(dir, followLinks: false) == FileSystemEntityType.link) return 'folder_link';
-      Directory(dir).createSync(recursive: true);
-      if (FileSystemEntity.typeSync(dir, followLinks: false) != FileSystemEntityType.directory) {
-        return 'folder_not_made';
+      // Windows: the script tells a link from a cloud file and checks the
+      // folder before it touches the log's files.
+      if (setup.windows) {
+        Directory(dir).createSync(recursive: true);
+        final problem = await _ownerOnlyWindows(dir, _files);
+        if (problem != null) return problem;
+      } else {
+        if (FileSystemEntity.typeSync(dir, followLinks: false) == FileSystemEntityType.link) return 'folder_link';
+        Directory(dir).createSync(recursive: true);
+        if (FileSystemEntity.typeSync(dir, followLinks: false) != FileSystemEntityType.directory) {
+          return 'folder_not_made';
+        }
+        if (!_private(dir, '700')) return 'folder_mode';
+        for (final file in _files) {
+          final type = FileSystemEntity.typeSync(file, followLinks: false);
+          if (type == FileSystemEntityType.notFound) continue;
+          if (type != FileSystemEntityType.file) return 'file_not_plain';
+          if (!_private(file, '600')) return 'file_mode';
+        }
       }
-      for (final file in _files) {
-        final type = FileSystemEntity.typeSync(file, followLinks: false);
-        if (type != FileSystemEntityType.notFound && type != FileSystemEntityType.file) return 'file_not_plain';
-      }
-      final problem = setup.windows ? await _ownerOnlyWindows(dir) : _ownerOnlyPosix(dir);
-      if (problem != null) return problem;
       _dropUnfinishedLine();
       return null;
     } on Object {
@@ -388,30 +439,56 @@ class _Writer {
     }
   }
 
-  /// Mode 700 for the folder and 600 for the files, with no access list on
-  /// macOS (`chmod -N`), checked after.
-  String? _ownerOnlyPosix(String dir) {
-    if (!_private(dir, '700')) return 'folder_mode';
-    for (final file in _files) {
-      if (FileSystemEntity.typeSync(file, followLinks: false) == FileSystemEntityType.notFound) continue;
-      if (!_private(file, '600')) return 'file_mode';
-    }
-    return null;
-  }
-
+  /// Mode [mode] with no access list on macOS (`chmod -N`), checked after.
   bool _private(String path, String mode) {
     if (setup.mac && Process.runSync('chmod', ['-N', path]).exitCode != 0) return false;
     if (Process.runSync('chmod', [mode, path]).exitCode != 0) return false;
     return FileStat.statSync(path).mode & 0x3f == 0;
   }
 
-  /// The access lists on Windows. The folder first: protected (nothing
-  /// inherited), owned by the account, and the account's full control its
-  /// only entry, by SID and rights. Then each file from before takes the
-  /// folder's list again and is checked the same way. It answers `OK` or a
-  /// code.
+  /// The access lists on Windows. The folder first: not a link (a cloud
+  /// file's placeholder is fine), owned by the account, its list written
+  /// in place without passing it to what is in the folder, and checked:
+  /// protected, the account's full control its only entry, by SID and
+  /// rights. Then only the log's own files: each takes the folder's list
+  /// and is checked again. It answers `OK` or a code.
   static const _windowsScript = r'''
 $ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class NeoPbxLogAcl {
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern bool SetFileSecurityW(string path, uint info, byte[] descriptor);
+  // DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, written
+  // on this object only: no inheritance is passed on.
+  public static void ProtectedDacl(string path, byte[] descriptor) {
+    if (!SetFileSecurityW(path, 0x80000004u, descriptor)) throw new Win32Exception(Marshal.GetLastWin32Error());
+  }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct FindData {
+    public uint Attributes; public uint C1, C2, A1, A2, W1, W2; public uint SizeHigh, SizeLow;
+    public uint Reserved0, Reserved1;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string Alternate;
+  }
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern IntPtr FindFirstFileW(string path, out FindData data);
+  [DllImport("kernel32.dll")]
+  static extern bool FindClose(IntPtr handle);
+  // 0 for a plain file or folder, 1 for a cloud file's placeholder, 2 for a
+  // link, a junction or any other redirection.
+  public static int Redirect(string path) {
+    FindData d;
+    IntPtr h = FindFirstFileW(path, out d);
+    if (h == new IntPtr(-1)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    FindClose(h);
+    if ((d.Attributes & 0x400) == 0) return 0;
+    return (d.Reserved0 & 0xFFFF0FFFu) == 0x9000001Au ? 1 : 2;
+  }
+}
+"@
 $dir = $env:NEOPBX_LOG_DIR
 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 $sid = [System.Security.Principal.SecurityIdentifier]
@@ -426,46 +503,51 @@ function Only-Me($path, $protected) {
   if ($r.IdentityReference.Value -ne $me.Value -or $r.AccessControlType -ne 'Allow' -or ($r.FileSystemRights -band $full) -ne $full) { return 'acl_others' }
   return $null
 }
+if ([NeoPbxLogAcl]::Redirect($dir) -eq 2) { 'folder_link'; exit 0 }
 $item = Get-Item -LiteralPath $dir -Force
-if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { 'folder_link'; exit 0 }
 $owner = $item.GetAccessControl('Owner')
 if ($owner.GetOwner($sid).Value -ne $me.Value) { $owner.SetOwner($me); $item.SetAccessControl($owner) }
-$acl = $item.GetAccessControl('Access')
-$acl.SetAccessRuleProtection($true, $false)
-foreach ($rule in @($acl.GetAccessRules($true, $false, $sid))) { [void]$acl.RemoveAccessRuleAll($rule) }
+$acl = New-Object System.Security.AccessControl.DirectorySecurity
 $inherit = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
 $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($me, $full, $inherit, 'None', 'Allow')))
-$item.SetAccessControl($acl)
+[NeoPbxLogAcl]::ProtectedDacl($dir, $acl.GetSecurityDescriptorBinaryForm())
 $bad = Only-Me $dir $true
 if ($bad) { $bad; exit 0 }
-foreach ($file in @(Get-ChildItem -LiteralPath $dir -Force -File)) {
-  if ($file.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { 'file_not_plain'; exit 0 }
+foreach ($path in ($env:NEOPBX_LOG_FILES -split '\|')) {
+  if (-not [System.IO.File]::Exists($path) -and -not [System.IO.Directory]::Exists($path)) { continue }
+  if ([System.IO.Directory]::Exists($path) -or [NeoPbxLogAcl]::Redirect($path) -eq 2) { 'file_not_plain'; exit 0 }
+  $file = Get-Item -LiteralPath $path -Force
   $fo = $file.GetAccessControl('Owner')
   if ($fo.GetOwner($sid).Value -ne $me.Value) { $fo.SetOwner($me); $file.SetAccessControl($fo) }
   $fa = $file.GetAccessControl('Access')
   foreach ($rule in @($fa.GetAccessRules($true, $false, $sid))) { [void]$fa.RemoveAccessRuleAll($rule) }
   $fa.SetAccessRuleProtection($false, $false)
   $file.SetAccessControl($fa)
-  $bad = Only-Me $file.FullName $false
+  $bad = Only-Me $path $false
   if ($bad) { $bad; exit 0 }
 }
 'OK'
 ''';
 
-  static Future<String?> _ownerOnlyWindows(String dir) async {
+  static Future<String?> _ownerOnlyWindows(String dir, List<String> files) async {
+    // PowerShell from Windows' own folder, never from the environment's.
+    final powershell = windowsPowerShell();
+    if (powershell == null) return 'acl_error';
     final r = await Process.run(
-      'powershell',
+      powershell,
       ['-NoProfile', '-NonInteractive', '-Command', _windowsScript],
-      environment: {'NEOPBX_LOG_DIR': dir},
+      environment: {...windowsHelperEnvironment(), 'NEOPBX_LOG_DIR': dir, 'NEOPBX_LOG_FILES': files.join('|')},
     );
     final out = '${r.stdout}'.trim();
     if (r.exitCode != 0) return 'acl_error';
     if (out == 'OK') return null;
-    return RegExp(r'^[a-z_]{1,32}$').hasMatch(out) ? out : 'acl_error';
+    final last = out.split('\n').last.trim();
+    return RegExp(r'^[a-z_]{1,32}$').hasMatch(last) ? last : 'acl_error';
   }
 
   /// A line the last run could not finish (a full disk) goes, so the next
-  /// one starts on a line of its own.
+  /// one starts on a line of its own: back to the last line break, however
+  /// far, or the whole file.
   void _dropUnfinishedLine() {
     final file = File(setup.path);
     if (!file.existsSync()) return;
@@ -473,12 +555,21 @@ foreach ($file in @(Get-ChildItem -LiteralPath $dir -Force -File)) {
     try {
       final length = raf.lengthSync();
       if (length == 0) return;
-      final from = length > 4096 ? length - 4096 : 0;
-      raf.setPositionSync(from);
-      final tail = raf.readSync(length - from);
-      if (tail.last == 0x0a) return;
-      final lastBreak = tail.lastIndexOf(0x0a);
-      raf.truncateSync(lastBreak < 0 ? (from == 0 ? 0 : from) : from + lastBreak + 1);
+      raf.setPositionSync(length - 1);
+      if (raf.readSync(1).single == 0x0a) return;
+      var end = length;
+      while (end > 0) {
+        final from = end > 4096 ? end - 4096 : 0;
+        raf.setPositionSync(from);
+        final chunk = raf.readSync(end - from);
+        final lastBreak = chunk.lastIndexOf(0x0a);
+        if (lastBreak >= 0) {
+          raf.truncateSync(from + lastBreak + 1);
+          return;
+        }
+        end = from;
+      }
+      raf.truncateSync(0);
     } finally {
       raf.closeSync();
     }

@@ -225,6 +225,14 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'A hívás fogadása után működik';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofon átváltva: $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon átváltva a számítógép alapértelmezettjére';
+
+  @override
   String get callMicMissing => 'A mikrofonod ki van kapcsolva: a másik fél nem hall téged.';
 
   @override

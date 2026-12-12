@@ -220,6 +220,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callKeyOffUntilAnswered => '接通后可用';
 
   @override
+  String callMicChanged(String name) {
+    return '麦克风已切换为 $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => '麦克风已切换为电脑的默认设备';
+
+  @override
   String get callMicMissing => '麦克风已关闭：对方听不到你的声音。';
 
   @override
@@ -4340,6 +4348,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callKeyOffUntilAnswered => '接通後可用';
+
+  @override
+  String callMicChanged(String name) {
+    return '麥克風已切換為 $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => '麥克風已切換為電腦的預設裝置';
 
   @override
   String get callMicMissing => '麥克風已關閉：對方聽不到你的聲音。';

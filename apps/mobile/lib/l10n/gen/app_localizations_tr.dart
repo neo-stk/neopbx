@@ -222,6 +222,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Arama yanıtlanınca çalışır';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofon $name olarak değişti';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon bilgisayarın varsayılanına değişti';
+
+  @override
   String get callMicMissing => 'Mikrofonun kapalı: karşı taraf seni duyamıyor.';
 
   @override

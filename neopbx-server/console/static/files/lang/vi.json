@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Dùng lại được khi cuộc gọi kết nối lại",
       "key_off_two_calls": "Dùng được khi chỉ có một cuộc gọi: hãy gộp hoặc kết thúc cuộc kia trước",
       "key_off_until_answered": "Dùng được khi cuộc gọi được trả lời",
+      "mic_changed": "Đã đổi micrô sang {name}",
+      "mic_changed_unnamed": "Đã đổi micrô sang mặc định của máy tính",
       "mic_missing": "Micrô của bạn đang tắt: bên kia không nghe thấy bạn.",
       "mic_open": "Mở cài đặt điện thoại",
       "mic_text": "NeoPBX cần micrô để gọi và nhận cuộc gọi. Hãy bật Micrô cho NeoPBX trong cài đặt của điện thoại rồi quay lại.",

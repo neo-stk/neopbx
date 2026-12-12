@@ -1,5 +1,7 @@
 #include "desktop_window.h"
 
+#include "../../native/close_flow.h"
+
 #include <flutter/method_channel.h>
 #include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
@@ -21,6 +23,8 @@ using flutter::EncodableValue;
 constexpr UINT kAppBarMessage = WM_APP + 0x4E;
 // Places the strip again once a shown window is up.
 constexpr UINT kPlaceMessage = WM_APP + 0x4D;
+// Closes the window if the app has not answered "beforeQuit" in time.
+constexpr UINT_PTR kQuitTimer = 0x4E51;
 
 struct State {
   HWND window = nullptr;
@@ -32,6 +36,8 @@ struct State {
   LONG_PTR ex_style = 0;
   // The tray is there: closing the window hides it instead.
   bool close_to_tray = false;
+  // Closing without the tray: the app writes its log first (close_flow.h).
+  CloseFlow close;
   // Hidden while docked: the edge is given back until it shows again.
   bool hidden_docked = false;
   // The small incoming-call window over other programs.
@@ -317,6 +323,7 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       result->Success();
     } else if (method == "quit") {
       g_state.close_to_tray = false;
+      g_state.close.OnQuit();
       result->Success();
       // Through WM_DESTROY, which gives the edge back and ends the loop.
       PostMessage(g_state.window, WM_CLOSE, 0, 0);
@@ -390,6 +397,36 @@ std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPA
             nullptr,
             [hide](const std::string&, const std::string&, const EncodableValue*) { hide(); },
             [hide]() { hide(); }));
+    return 0;
+  }
+  if (message == WM_CLOSE) {
+    // Without the tray a close quits: the app first writes what its log
+    // still holds (lib/core/platform/desktop_window.dart), at most 1.5 s.
+    // A second close while it writes waits for the same answer.
+    switch (g_state.close.OnRequest()) {
+      case CloseStep::kWait:
+        return 0;
+      case CloseStep::kClose:
+        return std::nullopt;
+      case CloseStep::kAskApp:
+        break;
+    }
+    HWND hwnd = window;
+    auto close = [hwnd]() {
+      if (g_state.close.OnWritten()) PostMessage(hwnd, WM_CLOSE, 0, 0);
+    };
+    SetTimer(window, kQuitTimer, 1500, nullptr);
+    g_channel->InvokeMethod(
+        "beforeQuit", nullptr,
+        std::make_unique<flutter::MethodResultFunctions<EncodableValue>>(
+            [close](const EncodableValue*) { close(); },
+            [close](const std::string&, const std::string&, const EncodableValue*) { close(); },
+            [close]() { close(); }));
+    return 0;
+  }
+  if (message == WM_TIMER && wparam == kQuitTimer) {
+    KillTimer(window, kQuitTimer);
+    if (g_state.close.OnWritten()) PostMessage(window, WM_CLOSE, 0, 0);
     return 0;
   }
   if (message == WM_SHOWWINDOW && lparam == 0) {

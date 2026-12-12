@@ -165,6 +165,9 @@ class PlatformDesktopWindow implements DesktopWindow {
       // Answered at once: the runner hides the window itself only when
       // nobody answers.
       if (call.method == 'onClose') _closes.add(null);
+      // A close without the tray quits: what the log still holds goes to its
+      // file first (the runner closes after the answer, or after 1.5 s).
+      if (call.method == 'beforeQuit') await appLog?.close();
     });
   }
 

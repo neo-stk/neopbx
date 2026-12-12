@@ -226,6 +226,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Disponible dès que l\'appel est décroché';
 
   @override
+  String callMicChanged(String name) {
+    return 'Micro changé pour $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Micro changé pour celui par défaut de l\'ordinateur';
+
+  @override
   String get callMicMissing => 'Votre micro est coupé : votre interlocuteur ne vous entend pas.';
 
   @override

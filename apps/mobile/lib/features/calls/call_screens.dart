@@ -737,6 +737,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
     }
     final notes = [
       if (state.microphoneMissing && !moved) (l10n.callMicMissing, c.amber),
+      if (state.microphoneChangedTo != null && !state.microphoneMissing && !moved)
+        (
+          state.microphoneChangedTo!.isEmpty
+              ? l10n.callMicChangedUnnamed
+              : l10n.callMicChanged(state.microphoneChangedTo!),
+          c.ink2,
+        ),
       if (state.remoteHeld && !reconnecting && !held && !outgoing) (l10n.callStateRemoteHeld, c.ink2),
       if (weak) (weakQualityText(l10n, state), c.amber),
       if (state.notice != null && state.notice!.isNotEmpty) (state.notice!, c.ink2),

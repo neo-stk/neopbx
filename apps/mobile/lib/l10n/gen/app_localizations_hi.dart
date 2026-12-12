@@ -222,6 +222,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'कॉल उठाए जाने पर काम करता है';
 
   @override
+  String callMicChanged(String name) {
+    return 'माइक्रोफ़ोन बदलकर $name किया गया';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'माइक्रोफ़ोन बदलकर कंप्यूटर का डिफ़ॉल्ट किया गया';
+
+  @override
   String get callMicMissing => 'आपका माइक्रोफ़ोन बंद है: दूसरी ओर आपको सुना नहीं जा सकता।';
 
   @override

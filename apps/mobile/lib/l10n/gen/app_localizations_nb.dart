@@ -222,6 +222,14 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Virker når samtalen er besvart';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofonen er byttet til $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofonen er byttet til datamaskinens standard';
+
+  @override
   String get callMicMissing => 'Mikrofonen din er av: den andre parten hører deg ikke.';
 
   @override

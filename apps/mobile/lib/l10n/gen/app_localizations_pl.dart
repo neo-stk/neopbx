@@ -225,6 +225,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Działa po odebraniu połączenia';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofon zmieniony na $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon zmieniony na domyślny mikrofon komputera';
+
+  @override
   String get callMicMissing => 'Mikrofon jest wyłączony: druga strona cię nie słyszy.';
 
   @override

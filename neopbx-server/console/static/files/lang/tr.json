@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Arama geri gelince yeniden çalışır",
       "key_off_two_calls": "Tek aramayla çalışır: önce diğerini birleştir veya sonlandır",
       "key_off_until_answered": "Arama yanıtlanınca çalışır",
+      "mic_changed": "Mikrofon {name} olarak değişti",
+      "mic_changed_unnamed": "Mikrofon bilgisayarın varsayılanına değişti",
       "mic_missing": "Mikrofonun kapalı: karşı taraf seni duyamıyor.",
       "mic_open": "Telefonun ayarlarını aç",
       "mic_text": "NeoPBX arama yapmak ve almak için mikrofona ihtiyaç duyar. Telefonun ayarlarında NeoPBX için Mikrofon’u aç, sonra geri dön.",

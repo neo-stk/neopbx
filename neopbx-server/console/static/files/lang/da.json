@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Virker igen, når opkaldet er tilbage",
       "key_off_two_calls": "Virker med ét opkald: saml eller afslut det andet først",
       "key_off_until_answered": "Virker, når opkaldet er besvaret",
+      "mic_changed": "Mikrofonen er skiftet til {name}",
+      "mic_changed_unnamed": "Mikrofonen er skiftet til computerens standard",
       "mic_missing": "Din mikrofon er slået fra: den anden part kan ikke høre dig.",
       "mic_open": "Åbn telefonens indstillinger",
       "mic_text": "NeoPBX skal bruge mikrofonen for at foretage og tage opkald. Slå Mikrofon til for NeoPBX i telefonens indstillinger, og kom så tilbage.",

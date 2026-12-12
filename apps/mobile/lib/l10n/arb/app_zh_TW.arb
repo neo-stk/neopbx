@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "通話恢復後可再次使用",
   "callKeyOffTwoCalls": "僅一通通話時可用：請先合併或結束另一通",
   "callKeyOffUntilAnswered": "接通後可用",
+  "callMicChanged": "麥克風已切換為 {name}",
+  "callMicChangedUnnamed": "麥克風已切換為電腦的預設裝置",
   "callMicMissing": "麥克風已關閉：對方聽不到你的聲音。",
   "callMicOpen": "開啟手機設定",
   "callMicText": "NeoPBX 需要麥克風來撥打和接聽電話。請在手機設定中為 NeoPBX 開啟麥克風，然後返回。",

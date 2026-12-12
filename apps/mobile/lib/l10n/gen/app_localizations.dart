@@ -523,6 +523,18 @@ abstract class AppLocalizations {
   /// **'Works once the call is answered'**
   String get callKeyOffUntilAnswered;
 
+  /// Product key mobile.call.mic_changed
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone changed to {name}'**
+  String callMicChanged(String name);
+
+  /// Product key mobile.call.mic_changed_unnamed
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone changed to the computer\'s default'**
+  String get callMicChangedUnnamed;
+
   /// Product key mobile.call.mic_missing
   ///
   /// In en, this message translates to:

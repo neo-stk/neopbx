@@ -2932,7 +2932,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
-            -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh
+            -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh \
+            apps/mobile/tool/policy_probe_check.sh
 
       - uses: ./.github/actions/flutter
         with:

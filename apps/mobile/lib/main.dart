@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,17 +25,7 @@ Future<void> main() async {
   // it does not jump (P87).
   if (isDesktopPlatform) {
     final window = container.read(desktopWindowProvider);
-    final screens = await window.screens();
-    appLog?.log('start', {
-      'version': appVersion,
-      'os': Platform.operatingSystem,
-      ...osVersionFields(Platform.operatingSystemVersion),
-      'screens': [
-        for (final s in screens)
-          '${s.bounds.left.round()},${s.bounds.top.round()},${s.bounds.width.round()}x${s.bounds.height.round()}'
-              '@${s.scale}${s.primary ? '*' : ''}',
-      ].join(' '),
-    });
+    await logStart(window, version: appVersion);
     await placeWindowAtStart(window, container.read(preferencesProvider));
     // Window or docked strip is known before the first frame: no switch.
     await Future.wait<Object?>([
@@ -45,7 +35,15 @@ Future<void> main() async {
   }
   runApp(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
   if (isDesktopPlatform) {
-    AppLifecycleListener(onStateChange: (state) => appLog?.log('lifecycle', {'state': state.name}));
+    AppLifecycleListener(
+      onStateChange: (state) => appLog?.log('lifecycle', {'state': state.name}),
+      // Quitting from the system (macOS Cmd-Q, the last window closed): what
+      // the log still holds goes to its file first.
+      onExitRequested: () async {
+        await appLog?.close();
+        return AppExitResponse.exit;
+      },
+    );
     // From the value there is already: the systems can load before this.
     container.listen(phoneSystemsProvider, (_, next) {
       final systems = next.value?.systems;

@@ -221,6 +221,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Funguje, jakmile je hovor přijat';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofon změněn na $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon změněn na výchozí mikrofon počítače';
+
+  @override
   String get callMicMissing => 'Mikrofon je vypnutý: druhá strana vás neslyší.';
 
   @override

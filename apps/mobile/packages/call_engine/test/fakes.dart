@@ -1131,10 +1131,13 @@ class _ServerDialog {
 
 /// Fake microphone track recording mute state and disposal.
 class FakeLocalAudioTrack implements LocalAudioTrack {
-  FakeLocalAudioTrack(this.id, this.captureConfig);
+  FakeLocalAudioTrack(this.id, this.captureConfig, {this.deviceId});
 
   @override
   final String id;
+
+  @override
+  final String? deviceId;
 
   final AudioCaptureConfig captureConfig;
 
@@ -1197,6 +1200,9 @@ class FakePeerConnection implements CallPeerConnection {
     }
   }
 
+  /// The sender refuses a new microphone track.
+  bool refuseTrack = false;
+
   @override
   Future<void> addAudioTransceiver() async {
     transceiverAdded = true;
@@ -1205,6 +1211,9 @@ class FakePeerConnection implements CallPeerConnection {
   @override
   Future<void> attachLocalTrack(LocalAudioTrack? track) async {
     _throwIfClosed('attachLocalTrack');
+    if (track != null && refuseTrack) {
+      throw StateError('the sender does not take the track');
+    }
     attachedTrack = track;
     attachedHistory.add(track);
   }
@@ -1334,6 +1343,12 @@ class FakeMediaEngine implements MediaEngine {
   final List<FakePeerConnection> createdPeers = <FakePeerConnection>[];
   int _trackCounter = 1;
 
+  /// Set to watch the microphones, as on a computer.
+  FakeMicrophoneWatch? watch;
+
+  @override
+  MicrophoneWatch? get microphoneWatch => watch;
+
   @override
   Future<LocalAudioTrack> openMicrophone(AudioCaptureConfig config) async {
     final gate = microphoneGate;
@@ -1346,7 +1361,12 @@ class FakeMediaEngine implements MediaEngine {
         'Simulated microphone denial',
       );
     }
-    final track = FakeLocalAudioTrack('mic-${_trackCounter++}', config);
+    final inputs = watch?.inputs;
+    final track = FakeLocalAudioTrack(
+      'mic-${_trackCounter++}',
+      config,
+      deviceId: inputs == null || inputs.isEmpty ? null : inputs.first,
+    );
     openedTracks.add(track);
     return track;
   }
@@ -1364,6 +1384,36 @@ class FakeMediaEngine implements MediaEngine {
     nextPeerAnswerGate = null;
     createdPeers.add(pc);
     return pc;
+  }
+}
+
+/// Controllable [MicrophoneWatch]: the microphones a computer lists.
+class FakeMicrophoneWatch implements MicrophoneWatch {
+  FakeMicrophoneWatch([List<String> inputs = const <String>['headset']])
+      : inputs = List<String>.of(inputs);
+
+  List<String> inputs;
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<List<String>> microphones() async => List<String>.of(inputs);
+
+  /// The names the system gives the microphones, by device ID.
+  Map<String, String> names = <String, String>{};
+
+  @override
+  Future<String?> nameOf(String deviceId) async => names[deviceId];
+
+  /// Whether the engine listens to the device changes now.
+  bool get listened => _changes.hasListener;
+
+  /// The system lists [next] now and says so.
+  void set(List<String> next) {
+    inputs = List<String>.of(next);
+    _changes.add(null);
   }
 }
 

@@ -223,6 +223,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Toimii, kun puheluun on vastattu';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofoni vaihdettu: $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofoni vaihdettu tietokoneen oletukseen';
+
+  @override
   String get callMicMissing => 'Mikrofonisi on pois päältä: toinen osapuoli ei kuule sinua.';
 
   @override

@@ -304,6 +304,19 @@
   "@callKeyOffUntilAnswered": {
     "description": "Product key mobile.call.key_off_until_answered"
   },
+  "callMicChanged": "Microphone changed to {name}",
+  "@callMicChanged": {
+    "description": "Product key mobile.call.mic_changed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callMicChangedUnnamed": "Microphone changed to the computer's default",
+  "@callMicChangedUnnamed": {
+    "description": "Product key mobile.call.mic_changed_unnamed"
+  },
   "callMicMissing": "Your microphone is off: the other side can't hear you.",
   "@callMicMissing": {
     "description": "Product key mobile.call.mic_missing"

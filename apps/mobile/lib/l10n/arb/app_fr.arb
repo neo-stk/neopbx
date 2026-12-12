@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Disponible dès que l'appel est rétabli",
   "callKeyOffTwoCalls": "Disponible avec un seul appel : réunissez ou terminez l'autre d'abord",
   "callKeyOffUntilAnswered": "Disponible dès que l'appel est décroché",
+  "callMicChanged": "Micro changé pour {name}",
+  "callMicChangedUnnamed": "Micro changé pour celui par défaut de l'ordinateur",
   "callMicMissing": "Votre micro est coupé : votre interlocuteur ne vous entend pas.",
   "callMicOpen": "Ouvrir les réglages du téléphone",
   "callMicText": "NeoPBX a besoin du microphone pour passer et recevoir des appels. Activez Microphone pour NeoPBX dans les réglages du téléphone, puis revenez.",

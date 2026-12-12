@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "通話が復帰すると再び使えます",
   "callKeyOffTwoCalls": "通話が1件のときに使えます。先にもう一方を統合するか終了してください",
   "callKeyOffUntilAnswered": "通話がつながると使えます",
+  "callMicChanged": "マイクを {name} に切り替えました",
+  "callMicChangedUnnamed": "マイクをコンピューターの既定に切り替えました",
   "callMicMissing": "マイクがオフです。相手にはあなたの声が聞こえません。",
   "callMicOpen": "電話の設定を開く",
   "callMicText": "NeoPBX で通話するにはマイクが必要です。電話の設定で NeoPBX のマイクをオンにしてから戻ってください。",

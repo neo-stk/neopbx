@@ -222,6 +222,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Dùng được khi cuộc gọi được trả lời';
 
   @override
+  String callMicChanged(String name) {
+    return 'Đã đổi micrô sang $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Đã đổi micrô sang mặc định của máy tính';
+
+  @override
   String get callMicMissing => 'Micrô của bạn đang tắt: bên kia không nghe thấy bạn.';
 
   @override

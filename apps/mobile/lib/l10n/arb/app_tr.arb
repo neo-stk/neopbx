@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Arama geri gelince yeniden çalışır",
   "callKeyOffTwoCalls": "Tek aramayla çalışır: önce diğerini birleştir veya sonlandır",
   "callKeyOffUntilAnswered": "Arama yanıtlanınca çalışır",
+  "callMicChanged": "Mikrofon {name} olarak değişti",
+  "callMicChangedUnnamed": "Mikrofon bilgisayarın varsayılanına değişti",
   "callMicMissing": "Mikrofonun kapalı: karşı taraf seni duyamıyor.",
   "callMicOpen": "Telefonun ayarlarını aç",
   "callMicText": "NeoPBX arama yapmak ve almak için mikrofona ihtiyaç duyar. Telefonun ayarlarında NeoPBX için Mikrofon’u aç, sonra geri dön.",

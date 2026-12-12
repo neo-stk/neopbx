@@ -220,6 +220,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callKeyOffUntilAnswered => '통화가 연결되면 사용할 수 있습니다';
 
   @override
+  String callMicChanged(String name) {
+    return '마이크가 $name(으)로 바뀌었습니다';
+  }
+
+  @override
+  String get callMicChangedUnnamed => '마이크가 컴퓨터 기본값으로 바뀌었습니다';
+
+  @override
   String get callMicMissing => '마이크가 꺼져 있습니다. 상대방이 내 목소리를 들을 수 없습니다.';
 
   @override

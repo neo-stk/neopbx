@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_platform.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
-import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_diagnostics.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
 
@@ -53,6 +52,10 @@ class _Throwing extends FileSystemException {
   OSError? get osError => throw StateError(_secretText);
 }
 
+/// How long a test waits for the lines it logged: as long as a busy disk
+/// needs (each line goes to the disk before the next), not the app's limit.
+const _wait = Duration(minutes: 2);
+
 void main() {
   late Directory dir;
 
@@ -84,6 +87,8 @@ void main() {
     FlutterError.onError!(
       FlutterErrorDetails(exception: _Sneaky(), library: '/home/greta.hansen/project', stack: StackTrace.current),
     );
+    // Logging fails on Flutter's side too: the handler from before runs.
+    FlutterError.onError!(const FlutterErrorDetails(exception: _Throwing(), library: 'rendering library'));
     final platform = PlatformDispatcher.instance.onError!;
     expect(platform(StateError(_secretText), StackTrace.current), isTrue);
     platform(FormatException(_secretText, '{"name":"Greta Hansen"}'), StackTrace.current);
@@ -92,22 +97,38 @@ void main() {
     // Logging itself fails: the handler from before still runs.
     platform(const _Throwing(), StackTrace.current);
     platform(_secretText, StackTrace.current);
-    await log.flush();
+    await log.flush(limit: _wait);
 
-    expect(seen, ['flutter', 'flutter', 'platform', 'platform', 'platform', 'platform', 'platform', 'platform']);
+    expect(seen, [
+      'flutter',
+      'flutter',
+      'flutter',
+      'platform',
+      'platform',
+      'platform',
+      'platform',
+      'platform',
+      'platform',
+    ]);
     final text = File(log.path).readAsStringSync();
     for (final s in [..._secrets, 'app_log_test', 'project', 'Sneaky']) {
       expect(text, isNot(contains(s)), reason: 'the log holds "$s"');
     }
+    // A plain Exception, the sneaky one and a String are of no named type:
+    // unknown. A file error's code is the type's, never its own number.
     expect(_plain(log.path), [
-      {'event': 'error', 'type': 'Exception', 'where': 'widgets'},
-      {'event': 'error', 'type': 'Exception'},
+      {'event': 'error', 'type': 'unknown', 'where': 'widgets'},
+      {'event': 'error', 'type': 'unknown'},
+      {'event': 'error', 'type': 'FileSystemException', 'code': 'file', 'where': 'rendering'},
       {'event': 'error', 'type': 'StateError', 'code': 'state'},
       {'event': 'error', 'type': 'FormatException', 'code': 'format'},
       {'event': 'error', 'type': 'RangeError', 'code': 'range'},
-      {'event': 'error', 'type': 'FileSystemException', 'code': 'os_13'},
+      {'event': 'error', 'type': 'FileSystemException', 'code': 'file'},
+      {'event': 'error', 'type': 'FileSystemException', 'code': 'file'},
       {'event': 'error', 'type': 'unknown'},
     ]);
+    // Without the times, which may hold any digits.
+    expect(jsonEncode(_plain(log.path)), isNot(contains('13')), reason: 'no number of the error\'s own');
     await log.close();
   });
 
@@ -116,7 +137,7 @@ void main() {
     log.log('signed in', {'refresh_token': _token});
     log.log('dock', {'on': true, 'edge': 'Greta Hansen', 'screen': '0,0,1920,1080', 'password': 'hunter2'});
     log.log('call_state', {'call': 'c1', 'state': 'answered', 'sip': '+49 30 23125 417', 'reason': 'ext 2042'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(_plain(log.path), [
       {'event': 'dock', 'on': true, 'edge': '?', 'screen': '0,0,1920,1080'},
       {'event': 'call_state', 'call': 'c1', 'state': 'answered', 'sip': '?', 'reason': '?'},
@@ -124,34 +145,59 @@ void main() {
     await log.close();
   });
 
-  test('the system: its version\'s numbers only, never the rest of what it says about itself', () async {
-    expect(osVersionFields('Linux 6.8.0-137-greta-hansen-site #142-Ubuntu SMP'), {
+  test('the system: its version\'s numbers from where each system puts them, nothing else', () async {
+    const linux = TargetPlatform.linux, windows = TargetPlatform.windows, mac = TargetPlatform.macOS;
+    expect(osVersionFields('Linux 6.8.0-137-greta-hansen-site #142-Ubuntu SMP', linux), {
       'os_major': 6,
       'os_minor': 8,
       'os_build': 0,
     });
-    expect(osVersionFields('"Windows 10 Pro" 10.0 (Build 19045)'), {'os_major': 10, 'os_minor': 0, 'os_build': 19045});
-    expect(osVersionFields('Version 14.2 (Build 23C64)'), {'os_major': 14, 'os_minor': 2});
-    expect(osVersionFields('Fernhill special'), isEmpty);
+    // Numbers further on are not the version.
+    expect(osVersionFields('Linux 6.8 #1 Build 2042 10.11.12', linux), {'os_major': 6, 'os_minor': 8});
+    expect(osVersionFields('"Windows 10 Pro" 10.0 (Build 19045)', windows), {
+      'os_major': 10,
+      'os_minor': 0,
+      'os_build': 19045,
+    });
+    expect(osVersionFields('"Windows 2042.7 Fernhill" 10.0 (Build 19045)', windows), {
+      'os_major': 10,
+      'os_minor': 0,
+      'os_build': 19045,
+    });
+    expect(osVersionFields('Version 14.2 (Build 23C64)', mac), {'os_major': 14, 'os_minor': 2});
+    expect(osVersionFields('Version 14.2.1 (Build 23C71)', mac), {'os_major': 14, 'os_minor': 2, 'os_build': 1});
+    for (final (text, platform) in [
+      ('Fernhill 2042.7', linux),
+      ('Version 14.2 (Build 23C64)', linux),
+      ('Linux 6.8.0', windows),
+      ('Site 3.1 Version 14.2 (Build 23C64)', mac),
+    ]) {
+      expect(osVersionFields(text, platform), isEmpty, reason: text);
+    }
+  });
 
-    final log = AppLog(dir.path);
-    log.log('start', {
+  test('the start as the app writes it: version, system numbers, screens', () async {
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() => appLog = null);
+    await logStart(
+      FixedDesktopWindow(),
+      version: '0.1.0-preview.4624e14',
+      os: 'linux',
+      osVersion: 'Linux 6.8.0-137-greta-hansen-site #142-Ubuntu SMP',
+      platform: TargetPlatform.linux,
+    );
+    await log.flush(limit: _wait);
+    final records = _plain(log.path);
+    expect(records, hasLength(1));
+    expect({...records.single}..remove('screens'), {
+      'event': 'start',
       'version': '0.1.0-preview.4624e14',
       'os': 'linux',
-      ...osVersionFields('Linux 6.8.0-137-greta-hansen-site #142-Ubuntu SMP'),
-      'os_version': 'Linux 6.8.0-137-greta-hansen-site',
+      'os_major': 6,
+      'os_minor': 8,
+      'os_build': 0,
     });
-    await log.flush();
-    expect(_plain(log.path), [
-      {
-        'event': 'start',
-        'version': '0.1.0-preview.4624e14',
-        'os': 'linux',
-        'os_major': 6,
-        'os_minor': 8,
-        'os_build': 0,
-      },
-    ]);
+    expect(File(log.path).readAsStringSync(), isNot(contains('greta')));
     await log.close();
   });
 
@@ -164,9 +210,11 @@ void main() {
       at = at.add(const Duration(seconds: 20));
       diagnostics.statistics('k', ce.CallStatistics(sampledAt: at, codec: codec, rttMs: 40));
     }
-    await log.flush();
-    expect([for (final r in _records(log.path)) r['codec']], ['opus', 'pcma', 'other', 'other']);
-    expect(_plain(log.path).last, {'event': 'rtp_stats', 'call': 'c1', 'codec': 'other', 'rtt_ms': 40});
+    await log.flush(limit: _wait);
+    expect(_plain(log.path), [
+      for (final codec in ['opus', 'pcma', 'other', 'other'])
+        {'event': 'rtp_stats', 'call': 'c1', 'codec': codec, 'rtt_ms': 40},
+    ]);
     expect(File(log.path).readAsStringSync(), isNot(contains('fernhill')));
     await log.close();
   });
@@ -175,7 +223,7 @@ void main() {
     final log = AppLog(dir.path);
     log.log('start', {'screens': '0,0\n1x1'});
     log.log('lifecycle', {'state': 'resumed\n{"event":"x"}'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(File(log.path).readAsLinesSync(), hasLength(2));
     expect(_plain(log.path), [
       {'event': 'start', 'screens': '?'},
@@ -184,27 +232,59 @@ void main() {
     await log.close();
   });
 
-  test('no file passes its size in bytes; a line longer than a file may be is not written at all', () async {
-    for (var max = 300; max <= 520; max += 20) {
-      final at = Directory('${dir.path}/$max')..createSync();
-      final log = AppLog(at.path, maxBytes: max, keep: 2);
-      for (var i = 0; i < 30; i++) {
-        log.log('start', {'screens': '0,0,1920x1080@1.0* 1920,0,2560x1440@1.25', 'version': '1.0.$i'});
+  test(
+    'no file passes its size in bytes; a line longer than a file may be is not written at all',
+    () async {
+      for (var max = 300; max <= 520; max += 20) {
+        final at = Directory('${dir.path}/$max')..createSync();
+        final log = AppLog(at.path, maxBytes: max, keep: 2);
+        for (var i = 0; i < 30; i++) {
+          log.log('start', {'screens': '0,0,1920x1080@1.0* 1920,0,2560x1440@1.25', 'version': '1.0.$i'});
+        }
+        await log.flush(limit: _wait);
+        for (final p in [log.path, '${log.path}.1', '${log.path}.2']) {
+          expect(File(p).existsSync(), isTrue, reason: p);
+          expect(File(p).lengthSync(), lessThanOrEqualTo(max), reason: '$p in bytes');
+        }
+        expect(File('${log.path}.3').existsSync(), isFalse, reason: 'two older files kept');
+        expect(_records(log.path).last['version'], '1.0.29');
+        await log.close();
       }
-      await log.flush();
-      for (final p in [log.path, '${log.path}.1', '${log.path}.2']) {
-        expect(File(p).existsSync(), isTrue, reason: p);
-        expect(File(p).lengthSync(), lessThanOrEqualTo(max), reason: '$p in bytes');
-      }
-      expect(File('${log.path}.3').existsSync(), isFalse, reason: 'two older files kept');
-      expect(_records(log.path).last['version'], '1.0.29');
-      await log.close();
-    }
 
-    final tiny = AppLog('${dir.path}/tiny', maxBytes: 120);
-    tiny.log('start', {'screens': List.filled(20, '0,0,1920x1080@1.0').join(' ')});
-    await tiny.flush();
-    expect(Directory('${dir.path}/tiny').existsSync(), isFalse, reason: 'dropped before the file is opened');
+      final tiny = AppLog('${dir.path}/tiny', maxBytes: 120);
+      tiny.log('start', {'screens': List.filled(20, '0,0,1920x1080@1.0').join(' ')});
+      await tiny.flush(limit: _wait);
+      expect(Directory('${dir.path}/tiny').existsSync(), isFalse, reason: 'dropped before the file is opened');
+    },
+    // Twelve logs of thirty lines, each line to the disk before the next:
+    // more than the default 30 s when the disk is busy.
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test('an unfinished line longer than one read goes whole', () async {
+    final logs = Directory('${dir.path}/logs')..createSync();
+    File('${logs.path}/neopbx.log').writeAsStringSync(
+      '{"t":"x","event":"lifecycle","state":"paused"}\n{"t":"x","event":"start","screens":"${'1' * 10000}',
+    );
+    final log = AppLog(logs.path);
+    log.log('lifecycle', {'state': 'resumed'});
+    await log.flush(limit: _wait);
+    expect(_plain(log.path), [
+      {'event': 'lifecycle', 'state': 'paused'},
+      {'event': 'lifecycle', 'state': 'resumed'},
+    ]);
+    await log.close();
+
+    // No line break at all: nothing of it is kept.
+    final other = Directory('${dir.path}/logs2')..createSync();
+    File('${other.path}/neopbx.log').writeAsStringSync('{"t":"x",${'2' * 9000}');
+    final again = AppLog(other.path);
+    again.log('lifecycle', {'state': 'resumed'});
+    await again.flush(limit: _wait);
+    expect(_plain(again.path), [
+      {'event': 'lifecycle', 'state': 'resumed'},
+    ]);
+    await again.close();
   });
 
   test('a line the last run did not finish goes; the lines before it stay', () async {
@@ -212,7 +292,7 @@ void main() {
     File('${logs.path}/neopbx.log').writeAsStringSync('{"t":"x","event":"lifecycle","state":"paused"}\n{"t":"x","ev');
     final log = AppLog(logs.path);
     log.log('lifecycle', {'state': 'resumed'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(_plain(log.path), [
       {'event': 'lifecycle', 'state': 'paused'},
       {'event': 'lifecycle', 'state': 'resumed'},
@@ -229,7 +309,7 @@ void main() {
     await Process.run('chmod', ['666', older.path]);
     final log = AppLog(logs.path);
     log.log('lifecycle', {'state': 'resumed'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(log.on, isTrue);
     expect(FileStat.statSync(logs.path).mode & 0x1ff, 0x1c0, reason: 'rwx------');
     expect(FileStat.statSync(log.path).mode & 0x1ff, 0x180, reason: 'rw-------');
@@ -242,7 +322,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       small.log('lifecycle', {'state': 'resumed'});
     }
-    await small.flush();
+    await small.flush(limit: _wait);
     expect(FileStat.statSync(small.path).mode & 0x1ff, 0x180);
     expect(FileStat.statSync('${small.path}.1').mode & 0x1ff, 0x180);
     await small.close();
@@ -253,7 +333,7 @@ void main() {
     Link('${dir.path}/logs').createSync(elsewhere.path);
     final log = AppLog('${dir.path}/logs');
     log.log('lifecycle', {'state': 'resumed'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(log.on, isFalse);
     expect(log.problem, 'folder_link');
     expect(elsewhere.listSync(), isEmpty);
@@ -263,7 +343,7 @@ void main() {
     Link('${logs.path}/neopbx.log').createSync(target.path);
     final linked = AppLog(logs.path);
     linked.log('lifecycle', {'state': 'resumed'});
-    await linked.flush();
+    await linked.flush(limit: _wait);
     expect(linked.problem, 'file_not_plain');
     expect(target.readAsStringSync(), isEmpty);
   }, skip: Platform.isWindows);
@@ -273,37 +353,40 @@ void main() {
     await Process.run('chmod', ['500', dir.path]);
     final log = AppLog('${dir.path}/logs');
     log.log('lifecycle', {'state': 'resumed'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(log.on, isFalse);
     expect(log.problem, 'folder_error');
 
     // The right is back: the log stays off and writes nothing.
     await Process.run('chmod', ['700', dir.path]);
     log.log('lifecycle', {'state': 'paused'});
-    await log.flush();
+    await log.flush(limit: _wait);
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(Directory('${dir.path}/logs').existsSync(), isFalse);
   }, skip: Platform.isWindows);
 
   test('a write that fails switches the log off for good', () async {
-    final log = AppLog('${dir.path}/logs');
+    final log = AppLog('${dir.path}/logs', maxBytes: 200);
     log.log('lifecycle', {'state': 'resumed'});
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(log.on, isTrue);
-    // The file may no longer be written: a real write error.
-    await Process.run('chmod', ['400', log.path]);
-    log.log('lifecycle', {'state': 'paused'});
-    await log.flush();
+    // The file stays writable, the folder no longer: the next rotation
+    // fails with a real error from the system, after the file was opened.
+    await Process.run('chmod', ['500', '${dir.path}/logs']);
+    for (var i = 0; i < 5; i++) {
+      log.log('lifecycle', {'state': 'paused'});
+    }
+    await log.flush(limit: _wait);
     expect(log.on, isFalse);
     expect(log.problem, 'write');
 
-    await Process.run('chmod', ['600', log.path]);
+    await Process.run('chmod', ['700', '${dir.path}/logs']);
+    final before = File(log.path).readAsStringSync();
     log.log('lifecycle', {'state': 'inactive'});
-    await log.flush();
+    await log.flush(limit: _wait);
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(_plain(log.path), [
-      {'event': 'lifecycle', 'state': 'resumed'},
-    ]);
+    expect(File(log.path).readAsStringSync(), before, reason: 'off for good');
+    expect(File('${log.path}.1').existsSync(), isFalse);
   }, skip: Platform.isWindows);
 
   test('at most so many lines wait for the writer; the first ones are kept', () async {
@@ -311,18 +394,36 @@ void main() {
     for (var i = 0; i < 200; i++) {
       log.log('sip_awake', {'system': i});
     }
-    await log.flush();
+    await log.flush(limit: _wait);
     expect([for (final r in _records(log.path)) r['system']], [0, 1, 2, 3, 4]);
     await log.close();
   });
 
-  test('flush and close have a limit', () async {
-    final log = AppLog(dir.path);
+  test('a writer that does not answer: flush ends at its limit in all, and the writer with it', () async {
+    // The writer answers after 700 ms, then waits 1.5 s before it writes.
+    // One budget of 1 s covers both waits: two would take 1.7 s. Ended at
+    // the limit, the writer never writes the line it got.
+    final log = AppLog(
+      dir.path,
+      stallWriter: const Duration(milliseconds: 700),
+      stallAfterStart: const Duration(milliseconds: 1500),
+    );
     log.log('lifecycle', {'state': 'resumed'});
     final watch = Stopwatch()..start();
-    await log.close(limit: const Duration(milliseconds: 200));
-    expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    await log.flush(limit: const Duration(seconds: 1));
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 1500)), reason: 'one budget in all');
     expect(log.on, isFalse);
+    expect(log.problem, 'writer_stalled');
+    // Past the time the writer would have written: nothing.
+    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    expect(File(log.path).existsSync(), isFalse, reason: 'the writer was ended, not left to finish');
+
+    final closing = AppLog('${dir.path}/2', stallWriter: const Duration(seconds: 20));
+    closing.log('lifecycle', {'state': 'resumed'});
+    watch.reset();
+    await closing.close(limit: const Duration(milliseconds: 300));
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 900)));
+    expect(closing.on, isFalse);
   });
 
   test('the SIP registration, a call\'s state and the audio route reach the file, without the caller', () async {
@@ -344,7 +445,7 @@ void main() {
         ),
       )
       ..route(null, 2);
-    await log.flush();
+    await log.flush(limit: _wait);
     expect(_plain(log.path), [
       {'event': 'sip_registration', 'system': 1, 'state': 'registered'},
       {'event': 'sip_asleep', 'system': 1},
@@ -357,21 +458,6 @@ void main() {
         'sip': 486,
       },
       {'event': 'audio_route', 'current': 'none', 'available': 2},
-    ]);
-    await log.close();
-  });
-
-  test('a saved dock: the start says the strip docked', () async {
-    final log = appLog = AppLog(dir.path);
-    addTearDown(() => appLog = null);
-    final prefs = MemoryPreferencesStore();
-    await prefs.setString('desktop.dock', 'true');
-    await placeWindowAtStart(FixedDesktopWindow(const DockCapabilities(DockMode.appBar)), prefs);
-    await placeWindowAtStart(FixedDesktopWindow(const DockCapabilities(DockMode.window)), MemoryPreferencesStore());
-    await log.flush();
-    expect(_plain(log.path), [
-      {'event': 'window', 'placed': false, 'docked': true},
-      {'event': 'window', 'placed': false},
     ]);
     await log.close();
   });

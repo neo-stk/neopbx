@@ -221,6 +221,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'ใช้ได้เมื่อรับสายแล้ว';
 
   @override
+  String callMicChanged(String name) {
+    return 'เปลี่ยนไมโครโฟนเป็น $name แล้ว';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'เปลี่ยนไมโครโฟนเป็นค่าเริ่มต้นของคอมพิวเตอร์แล้ว';
+
+  @override
   String get callMicMissing => 'ไมโครโฟนของคุณปิดอยู่: ปลายสายไม่ได้ยินเสียงคุณ';
 
   @override

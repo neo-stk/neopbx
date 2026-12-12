@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -453,6 +454,17 @@ void main() {
     }
     expect(macAccessListProblem(const [' 1: group:staff inherited allow add_file,delete_child']), 'file_access_list');
     expect(macAccessListProblem(const ['something else']), 'file_access_list', reason: 'what it cannot read');
+    // A folder's add_file and add_subdirectory only add entries.
+    expect(macAccessListProblem(const [' 0: group:staff allow list,add_file,search,add_subdirectory']), isNull);
+    // Names with a space.
+    expect(macAccessListProblem(const [' 0: group:Domain Users allow list,search,readattr']), isNull);
+    expect(
+      macAccessListProblem(const [' 0: group:Domain Users inherited allow add_file,delete_child']),
+      'file_access_list',
+    );
+    expect(macAccessListProblem(const [' 0: user:Clara Fernhill allow write']), 'file_access_list');
+    expect(macAccessListProblem(const [' 0: group:Domain Users deny write,delete']), isNull, reason: 'a deny entry');
+    expect(macAccessListProblem(const [' 0: group:wheel allow write,delete_child']), isNull, reason: 'root\'s group');
   });
 
   testWidgets('Settings say the administrator set the server', (tester) async {
@@ -589,6 +601,38 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     });
 
+    test('the worker of a lookup past its deadline is ended, not left running', () async {
+      final path = await place('{}');
+      final exited = ReceivePort();
+      addTearDown(exited.close);
+      final r = await readPolicyFile(
+        path,
+        platform: TargetPlatform.linux,
+        trustedFrom: dir.path,
+        trustedUid: uid,
+        deadline: const Duration(milliseconds: 300),
+        stall: const Duration(seconds: 20),
+        onWorker: (worker) => worker.addOnExitListener(exited.sendPort),
+      );
+      expect(r.problem, 'file_timeout');
+      await exited.first.timeout(const Duration(seconds: 2));
+    });
+
+    test('the worker takes the file apart as JSON too', () async {
+      final path = await place('{"server": "pbx.example.com", "shortcuts": {"show": "Ctrl+Shift+Space"}}');
+      final r = await readPolicyFile(path, platform: TargetPlatform.linux, trustedFrom: dir.path, trustedUid: uid);
+      expect(r.json, {
+        'server': 'pbx.example.com',
+        'shortcuts': {'show': 'Ctrl+Shift+Space'},
+      });
+      expect(DesktopPolicy.parse(r.text!, json: r.json).server, 'pbx.example.com');
+
+      final broken = await place('{"server": ');
+      final b = await readPolicyFile(broken, platform: TargetPlatform.linux, trustedFrom: dir.path, trustedUid: uid);
+      expect(b.json, same(PolicyFile.notJson));
+      expect(DesktopPolicy.parse(b.text!, json: b.json).problems, ['not_json']);
+    });
+
     test('a folder that cannot be looked into is not taken for no file', () async {
       final path = await place('{}');
       expect(
@@ -656,11 +700,17 @@ void main() {
       expect(started, isEmpty, reason: 'without a file PowerShell is not started');
 
       final there = File('${dir.path}/policy.json')..writeAsStringSync('{}');
-      Future<PolicyFile> win(PolicyRunner run) =>
-          readPolicyFile(there.path, platform: TargetPlatform.windows, run: run);
+      Future<PolicyFile> win(PolicyRunner run) => readPolicyFile(
+        there.path,
+        platform: TargetPlatform.windows,
+        run: run,
+        systemDirectory: r'D:\Windows\System32',
+        environment: const {'SystemRoot': r'C:\Users\clara\fake'},
+      );
       final ok = base64.encode(utf8.encode('{"server":"pbx.example.com"}'));
       expect((await win(answering('OK $ok\r\n'))).text, '{"server":"pbx.example.com"}');
-      expect(started.single, endsWith(r'\System32\WindowsPowerShell\v1.0\powershell.exe'));
+      // PowerShell from the folder Windows names, not from the environment.
+      expect(started.single, r'D:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe');
       expect((await win(answering('REFUSED file_writable\r\n'))).problem, 'file_writable');
       expect((await win(answering('REFUSED <script>\r\n'))).problem, 'file_unreadable');
       final huge = base64.encode(List.filled(maxPolicyBytes + 1, 32));
@@ -668,6 +718,11 @@ void main() {
       // Constrained Language mode stops the helper; PowerShell missing.
       expect((await win(answering('Cannot add type.', code: 1))).problem, 'file_unchecked');
       expect((await win((_, _) async => throw const ProcessException('powershell.exe', []))).problem, 'file_unchecked');
+      // Windows does not name its folder (off Windows here): not checked.
+      expect(
+        (await readPolicyFile(there.path, platform: TargetPlatform.windows, run: answering('OK $ok'))).problem,
+        'file_unchecked',
+      );
     });
   }, skip: Platform.isWindows);
 }

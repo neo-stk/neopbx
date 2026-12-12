@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Dùng lại được khi cuộc gọi kết nối lại",
   "callKeyOffTwoCalls": "Dùng được khi chỉ có một cuộc gọi: hãy gộp hoặc kết thúc cuộc kia trước",
   "callKeyOffUntilAnswered": "Dùng được khi cuộc gọi được trả lời",
+  "callMicChanged": "Đã đổi micrô sang {name}",
+  "callMicChangedUnnamed": "Đã đổi micrô sang mặc định của máy tính",
   "callMicMissing": "Micrô của bạn đang tắt: bên kia không nghe thấy bạn.",
   "callMicOpen": "Mở cài đặt điện thoại",
   "callMicText": "NeoPBX cần micrô để gọi và nhận cuộc gọi. Hãy bật Micrô cho NeoPBX trong cài đặt của điện thoại rồi quay lại.",

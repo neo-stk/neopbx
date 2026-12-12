@@ -62,6 +62,7 @@ class CallSnapshot {
     this.takeCallId,
     this.statistics,
     this.microphoneMissing = false,
+    this.microphoneChangedTo,
   });
 
   final String id;
@@ -94,6 +95,10 @@ class CallSnapshot {
   /// True while a call placed with the microphone optional (an emergency
   /// number) runs without one: the other side hears nothing from here.
   final bool microphoneMissing;
+
+  /// The name of the microphone the call took when its own went away (''
+  /// without a name); null while it has its first.
+  final String? microphoneChangedTo;
 
   bool get isEnded => state == CallState.ended;
 
@@ -129,6 +134,7 @@ class CallSnapshot {
     CallStatistics? statistics,
     bool clearStatistics = false,
     bool? microphoneMissing,
+    String? Function()? microphoneChangedTo,
   }) {
     return CallSnapshot(
       id: id ?? this.id,
@@ -148,6 +154,7 @@ class CallSnapshot {
       takeCallId: takeCallId ?? this.takeCallId,
       statistics: clearStatistics ? null : (statistics ?? this.statistics),
       microphoneMissing: microphoneMissing ?? this.microphoneMissing,
+      microphoneChangedTo: microphoneChangedTo == null ? this.microphoneChangedTo : microphoneChangedTo(),
     );
   }
 
@@ -173,7 +180,8 @@ class CallSnapshot {
         other.merged == merged &&
         other.takeCallId == takeCallId &&
         other.statistics == statistics &&
-        other.microphoneMissing == microphoneMissing;
+        other.microphoneMissing == microphoneMissing &&
+        other.microphoneChangedTo == microphoneChangedTo;
   }
 
   @override
@@ -195,6 +203,7 @@ class CallSnapshot {
         takeCallId,
         statistics,
         microphoneMissing,
+        microphoneChangedTo,
       );
 
   @override

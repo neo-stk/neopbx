@@ -220,6 +220,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callKeyOffUntilAnswered => '通話がつながると使えます';
 
   @override
+  String callMicChanged(String name) {
+    return 'マイクを $name に切り替えました';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'マイクをコンピューターの既定に切り替えました';
+
+  @override
   String get callMicMissing => 'マイクがオフです。相手にはあなたの声が聞こえません。';
 
   @override

@@ -17,6 +17,18 @@ cd "$(dirname "$0")/.."
 # written it, so write it first (docs/mobile.md)
 dart run tool/gen_api.dart
 
+# The runners' close flow (native/close_flow.h), checked on its own.
+if [ "$(uname -s)" = Linux ]; then
+  close_test="$(mktemp)"
+  c++ -std=c++17 -Wall -Wextra -Werror -o "$close_test" native/close_flow_test.cpp
+  "$close_test"
+  rm -f "$close_test"
+fi
+
+# Windows: the policy check takes PowerShell from the folder Windows names
+# (tool/policy_probe_check.sh).
+if [ "$device" = windows ]; then bash tool/policy_probe_check.sh; fi
+
 # A new person's folders on Linux: the app starts signed out, whatever ran
 # before in this session.
 if [ "$(uname -s)" = Linux ]; then
@@ -39,8 +51,21 @@ if [ -z "$password" ]; then
   exit 1
 fi
 
+# Root's policy file is made through sudo where the runner allows it
+# without a password: there the smoke test must make and read it.
+root_policy=optional
+if [ "$device" != windows ] && sudo -n true 2>/dev/null; then root_policy=required; fi
+
 flutter test integration_test/desktop_smoke_test.dart -d "$device" \
   --dart-define=NEOPBX_ALLOW_HTTP=true \
   --dart-define="NEOPBX_TEST_URL=http://127.0.0.1:$port" \
   --dart-define="NEOPBX_TEST_PASSWORD=$password" \
-  --dart-define="NEOPBX_TEST_AUDIO=$audio"
+  --dart-define="NEOPBX_TEST_AUDIO=$audio" \
+  --dart-define="NEOPBX_TEST_ROOT_POLICY=$root_policy"
+
+# The runner hands --server= of the start to the app.
+if [ "$device" = linux ]; then
+  flutter drive -d linux --driver=test_driver/integration_test.dart \
+    --target=integration_test/desktop_server_argument_test.dart \
+    -a --server=https://pbx.fernhill.example
+fi

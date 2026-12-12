@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Virker igen, når opkaldet er tilbage",
   "callKeyOffTwoCalls": "Virker med ét opkald: saml eller afslut det andet først",
   "callKeyOffUntilAnswered": "Virker, når opkaldet er besvaret",
+  "callMicChanged": "Mikrofonen er skiftet til {name}",
+  "callMicChangedUnnamed": "Mikrofonen er skiftet til computerens standard",
   "callMicMissing": "Din mikrofon er slået fra: den anden part kan ikke høre dig.",
   "callMicOpen": "Åbn telefonens indstillinger",
   "callMicText": "NeoPBX skal bruge mikrofonen for at foretage og tage opkald. Slå Mikrofon til for NeoPBX i telefonens indstillinger, og kom så tilbage.",

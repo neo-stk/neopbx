@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Disponible dès que l'appel est rétabli",
       "key_off_two_calls": "Disponible avec un seul appel : réunissez ou terminez l'autre d'abord",
       "key_off_until_answered": "Disponible dès que l'appel est décroché",
+      "mic_changed": "Micro changé pour {name}",
+      "mic_changed_unnamed": "Micro changé pour celui par défaut de l'ordinateur",
       "mic_missing": "Votre micro est coupé : votre interlocuteur ne vous entend pas.",
       "mic_open": "Ouvrir les réglages du téléphone",
       "mic_text": "NeoPBX a besoin du microphone pour passer et recevoir des appels. Activez Microphone pour NeoPBX dans les réglages du téléphone, puis revenez.",

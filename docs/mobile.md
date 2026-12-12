@@ -968,7 +968,8 @@ Who else can use the install key and the session on the same computer:
     no call (#1184).
 - **Start and links in Settings** ("Start and phone links", on a computer only): start at sign-in
   (the `Run` key on Windows, a launch agent on macOS, an XDG autostart entry on Linux, each with
-  `--hidden`, which starts the window minimised) and "Open phone links with NeoPBX"
+  `--hidden`, which starts the window minimised; on Windows the app reads the whole `Run` key, so a
+  key it can't read leaves the state unknown, not off) and "Open phone links with NeoPBX"
   (`DesktopIntegration`). A release build takes `neopbx` and `org.neopbx.app` at every start, and
   `tel`, `callto` and `sip` when the setting is on: `HKCU\Software\Classes` on Windows,
   `LSSetDefaultHandlerForURLScheme` on macOS, a desktop entry in `~/.local/share/applications`
@@ -993,7 +994,20 @@ Who else can use the install key and the session on the same computer:
   to its own dialer. An emergency call is never refused because the microphone is off or not allowed
   (P84): it is placed with the microphone optional (`CallEngine.dial(microphoneOptional:)`), the
   control centre gets the number and can call back, and the call screen says the microphone is off
-  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. Which
+  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. On a
+  computer the same holds for every call whose microphone goes away during it (#1259): the engine
+  watches the system's microphones and the sound the call captures (`MediaEngine.microphoneWatch`,
+  the `media-source` statistics). When the one in use is unplugged and another is left, the call
+  goes on with the system's own and says so in the call strip ("Microphone changed to" with its
+  name); when none is left, or no sound arrives for three samples (6 s), the call says the
+  microphone is off and offers no Mute, and the engine opens it again when the devices change and
+  every 2 s for 2 minutes, until the call is heard capturing sound again: a sample without a
+  capture report changes nothing. Nothing is sampled while the call is muted, on hold or held by
+  the other side (it sends no sound then), and the count starts from zero when it sends again. A
+  new microphone a call does not take leaves it with the one it had. A retry or a switch belongs to
+  the calls it started for: one that finishes after the last call ended closes what it opened, so
+  no microphone stays open between calls. None of this ends a call or puts it on hold, an
+  emergency call included. Which
   numbers are emergency numbers: the phone system's (`GET /api/emergency/numbers`, which every
   signed-in person may read: the country, its numbers and every form the server takes them in) and
   the phone's country. The app reads the list when a phone system starts, again when the server
@@ -1128,12 +1142,14 @@ Who else can use the install key and the session on the same computer:
   the file, nor delete, rename, re-permission or take a folder (adding files to the folder is
   fine); none is a junction or other reparse point. Linux and macOS: root owns the file and every
   folder above it, none lets group or others write or is a link, and an access list (Linux: any;
-  macOS: one that lets another account write, append, delete or change it) is refused. The check
-  and the read run off the app's thread within five seconds, and a file over 64 KiB is not used.
-  The window does not wait for them: the managed values apply when the check answers. On Windows
-  the check starts PowerShell only when a file is there; where it cannot run (PowerShell's
-  Constrained Language mode, no PowerShell), Settings says the file could not be checked on this
-  computer.
+  macOS: one that lets an account other than root, wheel or admin write, append, delete or change
+  it; a folder's add_file and add_subdirectory only add entries and are fine) is refused. The
+  check, the read and taking the JSON apart run on an isolate of their own within five seconds,
+  which is ended when the time is up, and a file over 64 KiB is not used. The window does not wait
+  for them: the managed values apply when the check answers. On Windows the check starts
+  PowerShell only when a file is there, from the system folder Windows names (not from the
+  environment, which each person can set); where it cannot run (PowerShell's Constrained Language
+  mode, no PowerShell), Settings says the file could not be checked on this computer.
   A file that is there and not used shows one line in Settings with the reason
   ("A policy file was found but is not used: its owner is not an administrator"), and the
   diagnostics carry its code (`file_owner`, `file_writable`, `file_link`, `file_too_large`,
@@ -1193,8 +1209,8 @@ Who else can use the install key and the session on the same computer:
   `%LOCALAPPDATA%\NeoPBX`, macOS `~/Library/Application Support/org.neopbx.app`, Linux
   `$XDG_STATE_HOME/neopbx`), one JSON object per line, rotated at 1 MiB (counted in bytes) with
   three older files kept. It holds the start with the version, the system's version numbers and
-  the screens with their bounds and scaling, the window's place or that the strip docked, docking,
-  lifecycle changes, how many phone systems are signed in, the SIP registration, the calls' states
+  the screens with their bounds and scaling, the window's place, one record each time the strip
+  docks or stops docking (written by the strip's window, `stripWindowProvider`), lifecycle changes, how many phone systems are signed in, the SIP registration, the calls' states
   and statistics (the call diagnostics, which hand the log typed fields, not their text) and
   uncaught errors. Only the events and fields of `logEvents` go in, each value of its kind (a
   number, on or off, an app's own code such as a state's name, a place on the screen, a codec of
@@ -1204,12 +1220,16 @@ Who else can use the install key and the session on the same computer:
   handlers from before run also when logging fails. The folder is the account's alone, also when
   it was there before: mode 700 and its files 600 on Linux and macOS (with any access list taken
   off on macOS), on Windows owned by the account, nothing inherited, the account's full control
-  the only entry, and each file from before taking the folder's list again, all checked after. A
+  the only entry, and each file from before taking the folder's list again, all checked after (by
+  PowerShell from the folder Windows names, `windowsPowerShell`, never from the environment's
+  SystemRoot). A
   folder or file that is a link, or one the app cannot make so, leaves the log off, and the
   diagnostics' code says why (`log.problem`). The files are written on an isolate of their own;
   at most 256 lines wait; the first write that fails switches the log off until the app starts
   again; a line the last run could not finish goes; on a quit the app controls, what waits is
-  written for at most half a second. Settings, About, "Open log folder" shows the folder.
+  written for at most half a second. Without the tray, closing the window first lets the app
+  write what waits (at most 1.5 s, `native/close_flow.h`); a second close while it writes waits
+  for the same answer on Windows and Linux. Settings, About, "Open log folder" shows the folder.
 - **Docked to a screen edge** (Settings, "Dock to the screen edge", off by default): the strip
   alone at the edge, which opens into the column on a call, when the person types or picks a
   section, and folds 2.5 s after the last call and on Esc. Turned on, it docks at an outer edge

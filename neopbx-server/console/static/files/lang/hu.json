@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Újra működik, amint a hívás helyreáll",
       "key_off_two_calls": "Egy hívással működik: előbb kapcsold össze vagy fejezd be a másikat",
       "key_off_until_answered": "A hívás fogadása után működik",
+      "mic_changed": "Mikrofon átváltva: {name}",
+      "mic_changed_unnamed": "Mikrofon átváltva a számítógép alapértelmezettjére",
       "mic_missing": "A mikrofonod ki van kapcsolva: a másik fél nem hall téged.",
       "mic_open": "Telefon beállításainak megnyitása",
       "mic_text": "A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Kapcsold be a NeoPBX Mikrofon engedélyét a telefon beállításaiban, majd térj vissza.",

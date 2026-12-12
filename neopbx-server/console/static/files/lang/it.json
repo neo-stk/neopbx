@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Funziona di nuovo quando la chiamata torna",
       "key_off_two_calls": "Funziona con una chiamata: unisci o chiudi prima l'altra",
       "key_off_until_answered": "Funziona quando la chiamata viene risposta",
+      "mic_changed": "Microfono cambiato in {name}",
+      "mic_changed_unnamed": "Microfono cambiato in quello predefinito del computer",
       "mic_missing": "Il microfono è spento: l'altra parte non ti sente.",
       "mic_open": "Apri le impostazioni del telefono",
       "mic_text": "NeoPBX ha bisogno del microfono per fare e ricevere chiamate. Attiva Microfono per NeoPBX nelle impostazioni del telefono, poi torna qui.",

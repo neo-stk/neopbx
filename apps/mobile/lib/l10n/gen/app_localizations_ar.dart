@@ -221,6 +221,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'يعمل بعد الرد على المكالمة';
 
   @override
+  String callMicChanged(String name) {
+    return 'تم تغيير الميكروفون إلى $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'تم تغيير الميكروفون إلى الميكروفون الافتراضي للكمبيوتر';
+
+  @override
   String get callMicMissing => 'الميكروفون مغلق: لا يسمعك الطرف الآخر.';
 
   @override

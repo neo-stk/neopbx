@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Volta a funcionar quando a chamada voltar",
   "callKeyOffTwoCalls": "Funciona com uma chamada: junte ou termine a outra primeiro",
   "callKeyOffUntilAnswered": "Funciona quando a chamada for atendida",
+  "callMicChanged": "Microfone alterado para {name}",
+  "callMicChangedUnnamed": "Microfone alterado para o predefinido do computador",
   "callMicMissing": "O seu microfone está desligado: o outro lado não o ouve.",
   "callMicOpen": "Abrir as definições do telefone",
   "callMicText": "O NeoPBX precisa do microfone para fazer e atender chamadas. Ativa Microfone para o NeoPBX nas definições do telefone e volta.",

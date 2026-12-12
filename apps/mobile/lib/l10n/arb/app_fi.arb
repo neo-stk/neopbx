@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Toimii taas, kun puhelu palaa",
   "callKeyOffTwoCalls": "Toimii yhdellä puhelulla: yhdistä tai lopeta toinen ensin",
   "callKeyOffUntilAnswered": "Toimii, kun puheluun on vastattu",
+  "callMicChanged": "Mikrofoni vaihdettu: {name}",
+  "callMicChangedUnnamed": "Mikrofoni vaihdettu tietokoneen oletukseen",
   "callMicMissing": "Mikrofonisi on pois päältä: toinen osapuoli ei kuule sinua.",
   "callMicOpen": "Avaa puhelimen asetukset",
   "callMicText": "NeoPBX tarvitsee mikrofonin puheluiden soittamiseen ja vastaanottamiseen. Ota NeoPBX:n Mikrofoni käyttöön puhelimen asetuksista ja palaa sitten.",

@@ -224,6 +224,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Funcționează după ce apelul este preluat';
 
   @override
+  String callMicChanged(String name) {
+    return 'Microfon schimbat la $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Microfon schimbat la cel implicit al computerului';
+
+  @override
   String get callMicMissing => 'Microfonul este oprit: cealaltă parte nu te aude.';
 
   @override

@@ -223,6 +223,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Berfungsi setelah panggilan dijawab';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofon diganti ke $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon diganti ke bawaan komputer';
+
+  @override
   String get callMicMissing => 'Mikrofon Anda mati: pihak lain tidak dapat mendengar Anda.';
 
   @override

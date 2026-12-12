@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Funcționează din nou după ce apelul revine",
   "callKeyOffTwoCalls": "Funcționează cu un singur apel: unește sau încheie mai întâi celălalt",
   "callKeyOffUntilAnswered": "Funcționează după ce apelul este preluat",
+  "callMicChanged": "Microfon schimbat la {name}",
+  "callMicChangedUnnamed": "Microfon schimbat la cel implicit al computerului",
   "callMicMissing": "Microfonul este oprit: cealaltă parte nu te aude.",
   "callMicOpen": "Deschide setările telefonului",
   "callMicText": "NeoPBX are nevoie de microfon ca să facă și să primească apeluri. Activează Microfon pentru NeoPBX în setările telefonului, apoi revino.",

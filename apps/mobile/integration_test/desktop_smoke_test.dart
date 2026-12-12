@@ -74,6 +74,17 @@ void main() {
     return future;
   }
 
+  // The app takes the policy file the smoke test made: phone links off and
+  // fixed by the administrator.
+  Future<void> expectApplied(WidgetTester tester, ProviderContainer container) async {
+    container.invalidate(desktopPolicyProvider);
+    final policy = await pumpWhileWaiting(tester, container.read(desktopPolicyProvider.future));
+    expect(policy.openPhoneLinks, isFalse, reason: 'problems: ${policy.problems}');
+    final settings = await pumpWhileWaiting(tester, container.read(desktopSettingsProvider.future));
+    expect(settings.openPhoneLinks, isFalse);
+    debugPrint('desktop smoke: the app applied the policy file');
+  }
+
   testWidgets('desktop: signs in with the system key store, takes a second start\'s link, carries audio over WebRTC', (
     tester,
   ) async {
@@ -374,6 +385,7 @@ void main() {
       debugPrint('desktop smoke: the policy file made by hand: ${made.problem ?? 'read'}');
       expect(made.problem, isNull);
       expect(made.text, '{"open_phone_links": false}');
+      await expectApplied(tester, container);
 
       // Every user may change the file.
       await run('icacls', [file.path, '/grant', '*S-1-5-32-545:(M)']);
@@ -430,6 +442,7 @@ void main() {
         final read = await readIt();
         debugPrint('desktop smoke: root\'s policy file: ${read.problem ?? 'read'}');
         expect(read.text, '{"open_phone_links": false}');
+        await expectApplied(tester, container);
         if (mac) {
           final user = Platform.environment['USER'] ?? 'runner';
           expect((await sudo(['chmod', '+a', 'user:$user allow write', path])).exitCode, 0);
@@ -440,6 +453,11 @@ void main() {
         }
       } else {
         debugPrint('desktop smoke: no root\'s policy file made on this runner');
+        expect(
+          const String.fromEnvironment('NEOPBX_TEST_ROOT_POLICY'),
+          isNot('required'),
+          reason: 'this runner allows sudo: root\'s policy file must be made and read',
+        );
       }
     }
 

@@ -222,6 +222,14 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callKeyOffUntilAnswered => 'Virker, når opkaldet er besvaret';
 
   @override
+  String callMicChanged(String name) {
+    return 'Mikrofonen er skiftet til $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofonen er skiftet til computerens standard';
+
+  @override
   String get callMicMissing => 'Din mikrofon er slået fra: den anden part kan ikke høre dig.';
 
   @override

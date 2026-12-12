@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "通話恢復後可再次使用",
       "key_off_two_calls": "僅一通通話時可用：請先合併或結束另一通",
       "key_off_until_answered": "接通後可用",
+      "mic_changed": "麥克風已切換為 {name}",
+      "mic_changed_unnamed": "麥克風已切換為電腦的預設裝置",
       "mic_missing": "麥克風已關閉：對方聽不到你的聲音。",
       "mic_open": "開啟手機設定",
       "mic_text": "NeoPBX 需要麥克風來撥打和接聽電話。請在手機設定中為 NeoPBX 開啟麥克風，然後返回。",

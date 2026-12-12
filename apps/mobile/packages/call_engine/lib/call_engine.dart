@@ -28,8 +28,10 @@ export 'src/media/media_engine.dart'
         CallPeerConnection,
         LocalAudioTrack,
         MediaEngine,
+        MicrophoneWatch,
         PeerIceState;
-export 'src/media/quality_stats.dart' show RtcStatEntry, parseCallStatistics;
+export 'src/media/quality_stats.dart'
+    show RtcStatEntry, capturedAudioSeconds, parseCallStatistics;
 export 'src/media/sdp.dart'
     show
         SdpDirection,

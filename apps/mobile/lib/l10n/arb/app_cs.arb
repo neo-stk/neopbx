@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Bude fungovat, až se hovor obnoví",
   "callKeyOffTwoCalls": "Funguje s jedním hovorem: nejprve druhý spojte nebo ukončete",
   "callKeyOffUntilAnswered": "Funguje, jakmile je hovor přijat",
+  "callMicChanged": "Mikrofon změněn na {name}",
+  "callMicChangedUnnamed": "Mikrofon změněn na výchozí mikrofon počítače",
   "callMicMissing": "Mikrofon je vypnutý: druhá strana vás neslyší.",
   "callMicOpen": "Otevřít nastavení telefonu",
   "callMicText": "NeoPBX potřebuje mikrofon, aby mohl volat a přijímat hovory. Zapni Mikrofon pro NeoPBX v nastavení telefonu a vrať se.",

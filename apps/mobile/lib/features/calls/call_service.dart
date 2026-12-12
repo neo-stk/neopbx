@@ -2846,6 +2846,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       audioRouteItems: routeItems,
       notice: _inlineNotice,
       microphoneMissing: snap.microphoneMissing,
+      microphoneChangedTo: snap.microphoneChangedTo,
     );
   }
 

@@ -185,7 +185,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get callFaxTaken => 'Das Fax geht in deine Faxbox.';
+  String get callFaxTaken => 'Das Fax geht in dein Faxpostfach.';
 
   @override
   String get callFindColleague => 'Kollegen suchen';
@@ -223,6 +223,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'Geht, sobald der Anruf angenommen ist';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Mikrofon gewechselt zu $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon gewechselt zum Standard des Computers';
 
   @override
   String get callMicMissing => 'Dein Mikrofon ist aus: Die Gegenseite hört dich nicht.';
@@ -1907,10 +1915,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxApiRecipientHelpLine => 'Faxe gehen nie an Hilfetelefone. Ruf die Nummer stattdessen an.';
 
   @override
-  String get faxApiRecipientInternal => 'Diese interne Nummer ist keine Faxbox. Gib eine Faxnummer ein.';
+  String get faxApiRecipientInternal => 'Diese interne Nummer ist kein Faxpostfach. Gib eine Faxnummer ein.';
 
   @override
-  String get faxApiRecipientOwnBox => 'Das ist die eigene Nummer der Faxbox. Gib die Faxnummer des Empfängers ein.';
+  String get faxApiRecipientOwnBox =>
+      'Das ist die eigene Nummer des Faxpostfachs. Gib die Faxnummer des Empfängers ein.';
 
   @override
   String get faxBack => 'Zurück zu den Faxen';
@@ -1939,7 +1948,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxDeleteAsk => 'Löschen…';
 
   @override
-  String get faxDeleteMessage => 'Das Fax wird für alle entfernt, die diese Faxbox lesen.';
+  String get faxDeleteMessage => 'Das Fax wird für alle entfernt, die dieses Faxpostfach lesen.';
 
   @override
   String faxDeleteTitle(String name) {
@@ -2015,7 +2024,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxErrorRefused => 'Anrufe an diese Nummer werden abgewiesen.';
 
   @override
-  String get faxErrorSenderLeft => 'Der Absender darf aus dieser Box nicht mehr senden.';
+  String get faxErrorSenderLeft => 'Der Absender darf aus diesem Postfach nicht mehr senden.';
 
   @override
   String get faxErrorTimeout => 'Das Fax hat zu lange gedauert.';
@@ -2100,10 +2109,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get faxNewTo => 'Neues Fax an diese Nummer';
 
   @override
-  String get faxNoBoxText => 'Frag eine Administratorin oder einen Administrator nach einer Faxbox.';
+  String get faxNoBoxText => 'Frag eine Administratorin oder einen Administrator nach einem Faxpostfach.';
 
   @override
-  String get faxNoBoxTitle => 'Keine Faxbox';
+  String get faxNoBoxTitle => 'Kein Faxpostfach';
 
   @override
   String get faxNoCamera => 'Dieses Gerät hat keine Kamera zum Scannen.';

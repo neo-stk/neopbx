@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "通话恢复后可再次使用",
   "callKeyOffTwoCalls": "仅一路通话时可用：请先合并或结束另一路",
   "callKeyOffUntilAnswered": "接通后可用",
+  "callMicChanged": "麦克风已切换为 {name}",
+  "callMicChangedUnnamed": "麦克风已切换为电脑的默认设备",
   "callMicMissing": "麦克风已关闭：对方听不到你的声音。",
   "callMicOpen": "打开手机设置",
   "callMicText": "NeoPBX 需要麦克风来拨打和接听电话。请在手机设置中为 NeoPBX 打开麦克风，然后返回。",

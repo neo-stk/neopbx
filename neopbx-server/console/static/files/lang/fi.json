@@ -6129,6 +6129,8 @@
       "key_off_reconnecting": "Toimii taas, kun puhelu palaa",
       "key_off_two_calls": "Toimii yhdellä puhelulla: yhdistä tai lopeta toinen ensin",
       "key_off_until_answered": "Toimii, kun puheluun on vastattu",
+      "mic_changed": "Mikrofoni vaihdettu: {name}",
+      "mic_changed_unnamed": "Mikrofoni vaihdettu tietokoneen oletukseen",
       "mic_missing": "Mikrofonisi on pois päältä: toinen osapuoli ei kuule sinua.",
       "mic_open": "Avaa puhelimen asetukset",
       "mic_text": "NeoPBX tarvitsee mikrofonin puheluiden soittamiseen ja vastaanottamiseen. Ota NeoPBX:n Mikrofoni käyttöön puhelimen asetuksista ja palaa sitten.",

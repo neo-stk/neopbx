@@ -81,8 +81,11 @@ class DesktopIntegration {
   Future<bool> autostartEnabled() async {
     switch (_platform) {
       case TargetPlatform.windows:
-        final r = await _run('reg', ['query', _runKey, '/v', 'NeoPBX']);
-        return r.exitCode == 0;
+        // The whole Run key: it is always there, so a failed query means
+        // the system did not answer (not known), never "off".
+        final r = await _run('reg', ['query', _runKey]);
+        if (r.exitCode != 0) throw const FileSystemException('the Run key could not be read');
+        return RegExp(r'^\s+NeoPBX\s+REG_', multiLine: true, caseSensitive: false).hasMatch(r.stdout);
       case TargetPlatform.macOS:
         final f = macLaunchAgent;
         return f != null && File(f).existsSync();

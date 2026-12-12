@@ -64,6 +64,8 @@
   "callKeyOffReconnecting": "Újra működik, amint a hívás helyreáll",
   "callKeyOffTwoCalls": "Egy hívással működik: előbb kapcsold össze vagy fejezd be a másikat",
   "callKeyOffUntilAnswered": "A hívás fogadása után működik",
+  "callMicChanged": "Mikrofon átváltva: {name}",
+  "callMicChangedUnnamed": "Mikrofon átváltva a számítógép alapértelmezettjére",
   "callMicMissing": "A mikrofonod ki van kapcsolva: a másik fél nem hall téged.",
   "callMicOpen": "Telefon beállításainak megnyitása",
   "callMicText": "A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Kapcsold be a NeoPBX Mikrofon engedélyét a telefon beállításaiban, majd térj vissza.",
