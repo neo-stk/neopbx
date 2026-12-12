@@ -1045,7 +1045,7 @@
   "signInScanQr": "扫描二维码",
   "signInSessionEnded": "你的会话已在服务器上结束，因此需要重新登录。",
   "signInSessionMigrated": "应用已更新登录方式，因此需要重新登录。",
-  "signInSessionStoreLocked": "续期会话时密钥环处于锁定状态，因此需要重新登录。",
+  "signInSessionNotSaved": "无法保存续期后的会话。请重新登录。",
   "signInSetupNewPassword": "新密码",
   "signInSetupPasskey": "在此手机上使用通行密钥",
   "signInSetupPasswordMismatch": "两次输入的密码不一致。",

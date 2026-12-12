@@ -3439,7 +3439,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get signInSessionMigrated => 'アプリのサインイン方式が更新されたため、もう一度サインインする必要があります。';
 
   @override
-  String get signInSessionStoreLocked => 'セッションの更新時にキーリングがロックされていたため、もう一度サインインする必要があります。';
+  String get signInSessionNotSaved => '更新されたセッションを保存できませんでした。もう一度サインインしてください。';
 
   @override
   String get signInSetupNewPassword => '新しいパスワード';

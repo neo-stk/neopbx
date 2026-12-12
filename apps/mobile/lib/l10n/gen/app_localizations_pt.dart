@@ -3507,8 +3507,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta app atualizou o início de sessão, por isso tens de iniciar sessão novamente.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'O porta-chaves estava bloqueado quando a tua sessão foi renovada, por isso tens de iniciar sessão novamente.';
+  String get signInSessionNotSaved => 'Não foi possível guardar a sessão renovada. Inicie sessão novamente.';
 
   @override
   String get signInSetupNewPassword => 'Nova senha';

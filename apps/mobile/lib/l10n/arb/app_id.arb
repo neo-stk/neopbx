@@ -1045,7 +1045,7 @@
   "signInScanQr": "Pindai kode QR",
   "signInSessionEnded": "Sesi Anda berakhir di server, sehingga Anda perlu masuk lagi.",
   "signInSessionMigrated": "Aplikasi ini memperbarui cara masuk, sehingga Anda perlu masuk lagi.",
-  "signInSessionStoreLocked": "Keyring terkunci saat sesi Anda diperbarui, sehingga Anda perlu masuk lagi.",
+  "signInSessionNotSaved": "Sesi yang diperbarui tidak dapat disimpan. Silakan masuk lagi.",
   "signInSetupNewPassword": "Kata sandi baru",
   "signInSetupPasskey": "Gunakan passkey di ponsel ini",
   "signInSetupPasswordMismatch": "Kedua kata sandi berbeda.",

@@ -3486,8 +3486,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get signInSessionMigrated => 'इस ऐप में साइन-इन का तरीका अपडेट हुआ है, इसलिए आपको फिर से साइन इन करना होगा.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'आपका सत्र नवीनीकृत होते समय कीरिंग लॉक थी, इसलिए आपको फिर से साइन इन करना होगा.';
+  String get signInSessionNotSaved => 'आपका नवीनीकृत सत्र सहेजा नहीं जा सका। कृपया फिर से साइन इन करें।';
 
   @override
   String get signInSetupNewPassword => 'नया पासवर्ड';

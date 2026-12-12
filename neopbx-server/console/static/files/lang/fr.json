@@ -6592,7 +6592,7 @@
       "scan_qr": "Scanner le code QR",
       "session_ended": "Votre session a pris fin sur le serveur, vous devez donc vous reconnecter.",
       "session_migrated": "L’application a mis à jour sa connexion, vous devez donc vous reconnecter.",
-      "session_store_locked": "Le trousseau était verrouillé lors du renouvellement de votre session, vous devez donc vous reconnecter.",
+      "session_not_saved": "Votre session renouvelée n'a pas pu être enregistrée. Reconnectez-vous.",
       "setup_new_password": "Nouveau mot de passe",
       "setup_passkey": "Utiliser une clé d'accès sur ce téléphone",
       "setup_password_mismatch": "Les deux mots de passe sont différents.",

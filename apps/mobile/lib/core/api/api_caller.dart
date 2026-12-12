@@ -67,7 +67,14 @@ enum ApiFailure {
 
 /// A failed request.
 class ApiException implements Exception {
-  const ApiException(this.failure, {this.status = 0, this.code = '', this.message = '', this.retryAfter});
+  const ApiException(
+    this.failure, {
+    this.status = 0,
+    this.code = '',
+    this.message = '',
+    this.retryAfter,
+    this.maybeArrived = false,
+  });
 
   final ApiFailure failure;
 
@@ -82,6 +89,11 @@ class ApiException implements Exception {
 
   /// From a 429's Retry-After.
   final Duration? retryAfter;
+
+  /// A [ApiFailure.network] failure after the request went out (a timeout
+  /// or a broken connection while waiting for the answer): the server may
+  /// have acted on it. False when it never left (no connection).
+  final bool maybeArrived;
 
   /// The session ended or is missing: sign in again.
   bool get signedOut =>

@@ -1045,7 +1045,7 @@
   "signInScanQr": "Skannaa QR-koodi",
   "signInSessionEnded": "Istuntosi päättyi palvelimella, joten sinun on kirjauduttava uudelleen.",
   "signInSessionMigrated": "Sovellus päivitti kirjautumistavan, joten sinun on kirjauduttava uudelleen.",
-  "signInSessionStoreLocked": "Avainnippu oli lukittu, kun istuntosi uusittiin, joten sinun on kirjauduttava uudelleen.",
+  "signInSessionNotSaved": "Uusittua istuntoasi ei voitu tallentaa. Kirjaudu sisään uudelleen.",
   "signInSetupNewPassword": "Uusi salasana",
   "signInSetupPasskey": "Käytä pääsyavainta tässä puhelimessa",
   "signInSetupPasswordMismatch": "Salasanat eroavat toisistaan.",

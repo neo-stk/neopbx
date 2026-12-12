@@ -3489,7 +3489,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get signInSessionMigrated => 'Ứng dụng đã cập nhật cách đăng nhập nên bạn cần đăng nhập lại.';
 
   @override
-  String get signInSessionStoreLocked => 'Chùm khóa bị khóa khi phiên của bạn được gia hạn nên bạn cần đăng nhập lại.';
+  String get signInSessionNotSaved => 'Không thể lưu phiên đã gia hạn. Vui lòng đăng nhập lại.';
 
   @override
   String get signInSetupNewPassword => 'Mật khẩu mới';

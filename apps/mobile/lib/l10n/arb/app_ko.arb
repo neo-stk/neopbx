@@ -1045,7 +1045,7 @@
   "signInScanQr": "QR 코드 스캔",
   "signInSessionEnded": "서버에서 세션이 종료되어 다시 로그인해야 합니다.",
   "signInSessionMigrated": "앱의 로그인 방식이 업데이트되어 다시 로그인해야 합니다.",
-  "signInSessionStoreLocked": "세션이 갱신될 때 키링이 잠겨 있어 다시 로그인해야 합니다.",
+  "signInSessionNotSaved": "갱신된 세션을 저장하지 못했습니다. 다시 로그인하세요.",
   "signInSetupNewPassword": "새 비밀번호",
   "signInSetupPasskey": "이 휴대폰에서 패스키 사용",
   "signInSetupPasswordMismatch": "두 비밀번호가 다릅니다.",

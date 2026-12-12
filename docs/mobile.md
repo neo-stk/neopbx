@@ -1015,7 +1015,22 @@ Who else can use the install key and the session on the same computer:
   next start, unless a new sign-in stored its own pair since. The system's other secrets (its
   calling device sign-in) are deleted the same way. An install key made for a sign-in the person
   left meanwhile is deleted once it exists.
-- **SPENT-NOTES-DOCS**
+- **Notes of spent tokens** (on a computer, #1189): before a refresh token goes to the server, the
+  app notes its SHA-256 (no secret) in `session-notes` in the app's folder (`FileSpentTokenNotes`,
+  one file per phone system, replaced as a whole). The note stays until the pair after it is in the
+  keyring, so after several renewals while the keyring is locked every token still on disk has one.
+  A token with a note is never sent: the server would read it as a stolen token and end the session
+  with a reuse entry in the audit log. The app signs out of that phone system here instead and says
+  "Your renewed session could not be saved. Please sign in again." This covers the app ending before
+  the keyring took the new pair, and a renewal whose answer may have been lost (a timeout or a broken
+  connection after the request went out): that token is not sent again either. A request that never
+  left (no connection) spends nothing, and its note goes. The note also goes once the sign-out deleted
+  the stored pair, or a new sign-in replaced it; if the delete fails it stays. The refresh keeps the
+  per-system refresh lock until the new pair is stored, and the sign-out's cleanup takes the same
+  lock, so neither reads a pair whose token is spent while its successor is on its way. A refresh
+  while that write still waits goes on with the new pair in memory after the store wait. A phone,
+  whose store does not lock under a running app, keeps no notes and tries a lost answer once more
+  inside the server's 20-second grace window.
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes

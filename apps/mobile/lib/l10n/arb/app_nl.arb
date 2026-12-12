@@ -1045,7 +1045,7 @@
   "signInScanQr": "QR-code scannen",
   "signInSessionEnded": "Je sessie is op de server beëindigd, dus je moet je opnieuw aanmelden.",
   "signInSessionMigrated": "De app heeft het aanmelden vernieuwd, dus je moet je opnieuw aanmelden.",
-  "signInSessionStoreLocked": "De sleutelbos was vergrendeld toen je sessie werd vernieuwd, dus je moet je opnieuw aanmelden.",
+  "signInSessionNotSaved": "Je vernieuwde sessie kon niet worden opgeslagen. Meld je opnieuw aan.",
   "signInSetupNewPassword": "Nieuw wachtwoord",
   "signInSetupPasskey": "Een passkey op deze telefoon gebruiken",
   "signInSetupPasswordMismatch": "De twee wachtwoorden verschillen.",

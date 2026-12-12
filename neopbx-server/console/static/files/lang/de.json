@@ -6592,7 +6592,7 @@
       "scan_qr": "QR-Code scannen",
       "session_ended": "Deine Sitzung wurde auf dem Server beendet, melde dich bitte neu an.",
       "session_migrated": "Die Anmeldung in dieser App wurde aktualisiert, melde dich bitte neu an.",
-      "session_store_locked": "Der Schlüsselbund war gesperrt, als deine Sitzung erneuert wurde. Melde dich bitte neu an.",
+      "session_not_saved": "Deine erneuerte Sitzung konnte nicht gespeichert werden. Melde dich bitte neu an.",
       "setup_new_password": "Neues Passwort",
       "setup_passkey": "Passkey auf diesem Telefon verwenden",
       "setup_password_mismatch": "Die beiden Passwörter sind verschieden.",

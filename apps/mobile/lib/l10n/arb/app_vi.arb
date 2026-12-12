@@ -1045,7 +1045,7 @@
   "signInScanQr": "Quét mã QR",
   "signInSessionEnded": "Phiên của bạn đã kết thúc trên máy chủ nên bạn cần đăng nhập lại.",
   "signInSessionMigrated": "Ứng dụng đã cập nhật cách đăng nhập nên bạn cần đăng nhập lại.",
-  "signInSessionStoreLocked": "Chùm khóa bị khóa khi phiên của bạn được gia hạn nên bạn cần đăng nhập lại.",
+  "signInSessionNotSaved": "Không thể lưu phiên đã gia hạn. Vui lòng đăng nhập lại.",
   "signInSetupNewPassword": "Mật khẩu mới",
   "signInSetupPasskey": "Dùng khóa truy cập trên điện thoại này",
   "signInSetupPasswordMismatch": "Hai mật khẩu không khớp.",

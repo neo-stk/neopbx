@@ -8,20 +8,32 @@ void main() {
   setUp(() => dir = Directory.systemTemp.createTempSync('neopbx-notes'));
   tearDown(() => dir.deleteSync(recursive: true));
 
-  test('a note on disk holds the hash of the token, never the token, one per phone system (#1189)', () async {
+  test('notes on disk: every noted hash, one file per phone system, kept across a new start (#1189)', () async {
     final notes = FileSpentTokenNotes('${dir.path}/session-notes');
-    const token = 'npr_this-is-a-refresh-token-value';
-    await notes.write('sys-1', spentTokenHash(token));
-    expect(await notes.read('sys-1'), spentTokenHash(token));
-    expect(await notes.read('sys-2'), isNull);
+    final a = spentTokenHash('npr_first');
+    final b = spentTokenHash('npr_second');
+    await notes.add('sys-1', a);
+    await notes.add('sys-1', b);
+    expect(await notes.read('sys-1'), {a, b});
+    expect(await notes.read('sys-2'), isEmpty);
     final files = Directory('${dir.path}/session-notes').listSync().whereType<File>().toList();
     expect(files, hasLength(1));
-    expect(files.single.readAsStringSync(), isNot(contains(token)));
     expect(files.single.path, isNot(contains('sys-1')), reason: 'no phone system id in the name either');
+    expect(files.single.readAsStringSync(), '${([a, b]..sort()).join('\n')}\n');
 
     // A new run of the app reads what the last one left.
-    expect(await FileSpentTokenNotes('${dir.path}/session-notes').read('sys-1'), spentTokenHash(token));
-    await notes.clear('sys-1');
-    expect(await notes.read('sys-1'), isNull);
+    final again = FileSpentTokenNotes('${dir.path}/session-notes');
+    expect(await again.read('sys-1'), {a, b});
+    await again.retain('sys-1', {b});
+    expect(await notes.read('sys-1'), {b});
+    await again.retain('sys-1', const {});
+    expect(await notes.read('sys-1'), isEmpty);
+    expect(Directory('${dir.path}/session-notes').listSync(), isEmpty, reason: 'no file without notes');
+  });
+
+  test('a note that can not be written says so', () async {
+    final blocked = File('${dir.path}/session-notes')..writeAsStringSync('a file where the folder goes');
+    final notes = FileSpentTokenNotes(blocked.path);
+    await expectLater(notes.add('sys-1', spentTokenHash('npr_x')), throwsA(isA<FileSystemException>()));
   });
 }

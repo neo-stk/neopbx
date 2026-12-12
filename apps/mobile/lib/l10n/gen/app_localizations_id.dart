@@ -3498,7 +3498,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get signInSessionMigrated => 'Aplikasi ini memperbarui cara masuk, sehingga Anda perlu masuk lagi.';
 
   @override
-  String get signInSessionStoreLocked => 'Keyring terkunci saat sesi Anda diperbarui, sehingga Anda perlu masuk lagi.';
+  String get signInSessionNotSaved => 'Sesi yang diperbarui tidak dapat disimpan. Silakan masuk lagi.';
 
   @override
   String get signInSetupNewPassword => 'Kata sandi baru';

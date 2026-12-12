@@ -1044,7 +1044,7 @@
   "signInScanQr": "mobile.sign_in.scan_qr",
   "signInSessionEnded": "mobile.sign_in.session_ended",
   "signInSessionMigrated": "mobile.sign_in.session_migrated",
-  "signInSessionStoreLocked": "mobile.sign_in.session_store_locked",
+  "signInSessionNotSaved": "mobile.sign_in.session_not_saved",
   "signInSetupNewPassword": "mobile.sign_in.setup_new_password",
   "signInSetupPasskey": "mobile.sign_in.setup_passkey",
   "signInSetupPasswordMismatch": "mobile.sign_in.setup_password_mismatch",

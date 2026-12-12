@@ -6592,7 +6592,7 @@
       "scan_qr": "Scan QR-kode",
       "session_ended": "Din session sluttede på serveren, så du skal logge ind igen.",
       "session_migrated": "Appen har opdateret måden at logge ind på, så du skal logge ind igen.",
-      "session_store_locked": "Nøgleringen var låst, da din session blev fornyet, så du skal logge ind igen.",
+      "session_not_saved": "Din fornyede session kunne ikke gemmes. Log ind igen.",
       "setup_new_password": "Ny adgangskode",
       "setup_passkey": "Brug en adgangsnøgle på denne telefon",
       "setup_password_mismatch": "De to adgangskoder er forskellige.",

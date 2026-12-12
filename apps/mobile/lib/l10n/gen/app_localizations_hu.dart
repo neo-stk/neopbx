@@ -3504,8 +3504,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'Az alkalmazás frissítette a bejelentkezés módját, ezért újra be kell jelentkezned.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'A kulcstartó zárolva volt, amikor a munkameneted megújult, ezért újra be kell jelentkezned.';
+  String get signInSessionNotSaved => 'A megújított munkamenetedet nem sikerült menteni. Jelentkezz be újra.';
 
   @override
   String get signInSetupNewPassword => 'Új jelszó';

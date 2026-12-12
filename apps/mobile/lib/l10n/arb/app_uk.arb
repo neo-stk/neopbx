@@ -1045,7 +1045,7 @@
   "signInScanQr": "Сканувати QR-код",
   "signInSessionEnded": "Твою сесію завершено на сервері, тому потрібно увійти ще раз.",
   "signInSessionMigrated": "У застосунку оновлено спосіб входу, тому потрібно увійти ще раз.",
-  "signInSessionStoreLocked": "В’язку ключів було заблоковано, коли твоя сесія оновлювалася, тому потрібно увійти ще раз.",
+  "signInSessionNotSaved": "Не вдалося зберегти оновлений сеанс. Увійдіть ще раз.",
   "signInSetupNewPassword": "Новий пароль",
   "signInSetupPasskey": "Використати ключ доступу на цьому телефоні",
   "signInSetupPasswordMismatch": "Паролі не збігаються.",

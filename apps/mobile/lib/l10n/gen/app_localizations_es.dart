@@ -3504,8 +3504,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signInSessionMigrated => 'Esta app actualizó el inicio de sesión, así que debes iniciar sesión de nuevo.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'El llavero estaba bloqueado cuando se renovó tu sesión, así que debes iniciar sesión de nuevo.';
+  String get signInSessionNotSaved => 'No se pudo guardar tu sesión renovada. Vuelve a iniciar sesión.';
 
   @override
   String get signInSetupNewPassword => 'Contraseña nueva';

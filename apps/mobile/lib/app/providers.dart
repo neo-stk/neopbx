@@ -5,10 +5,12 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/api/api_caller.dart';
 import '../core/api/app_session.dart';
 import '../core/api/cookie_jar.dart';
 import '../core/api/server_address.dart';
@@ -317,10 +319,34 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   /// Ends [system]'s session here; a delete the store refuses is tried
   /// again by the repository and shown in Settings.
   Future<bool> _forgetQuietly(PhoneSystem system, {String? sessionId}) async {
+    // Under the refresh lock: a token pair still on its way to the keyring
+    // (its spent token noted, #1189) lands before the delete, and the notes
+    // go only once the delete went through.
+    Future<bool> forget() async {
+      try {
+        final ours = await _repo.forgetSession(system, sessionId: sessionId);
+        if (ours) await _dropSpentNotes(system.id);
+        return ours;
+      } on SessionDeleteFailed {
+        return true;
+      }
+    }
+
     try {
-      return await _repo.forgetSession(system, sessionId: sessionId);
-    } on SessionDeleteFailed {
-      return true;
+      return await ref.read(sessionRefreshLockProvider).runExclusive(system.id, forget);
+    } on ApiException {
+      // The lock did not come in time (an unlock prompt held by a refresh):
+      // the keyring queue still keeps the write and the delete in order.
+      return forget();
+    }
+  }
+
+  /// No token of [systemId]'s ended or replaced session is on disk any more.
+  Future<void> _dropSpentNotes(String systemId) async {
+    try {
+      await ref.read(spentTokenNotesProvider)?.retain(systemId, const {});
+    } on Object {
+      // A note that stays names a token nobody sends again.
     }
   }
 
@@ -770,6 +796,10 @@ final activeConnectionProvider = FutureProvider<ServerConnection?>((ref) async {
 /// store does not lock under a running app.
 final spentTokenNotesProvider = Provider<SpentTokenNotes?>((ref) {
   if (!isDesktopPlatform) return null;
-  final dir = desktopAppDirectory();
-  return dir == null ? null : FileSpentTokenNotes('$dir/session-notes');
+  final dir = ref.watch(desktopAppDirectoryProvider);
+  return dir == null ? null : FileSpentTokenNotes('$dir${Platform.pathSeparator}session-notes');
 });
+
+/// The app's own folder on a computer (its log, the notes of spent tokens);
+/// null on a phone.
+final desktopAppDirectoryProvider = Provider<String?>((ref) => isDesktopPlatform ? desktopAppDirectory() : null);

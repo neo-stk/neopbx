@@ -6592,7 +6592,7 @@
       "scan_qr": "Skannaa QR-koodi",
       "session_ended": "Istuntosi päättyi palvelimella, joten sinun on kirjauduttava uudelleen.",
       "session_migrated": "Sovellus päivitti kirjautumistavan, joten sinun on kirjauduttava uudelleen.",
-      "session_store_locked": "Avainnippu oli lukittu, kun istuntosi uusittiin, joten sinun on kirjauduttava uudelleen.",
+      "session_not_saved": "Uusittua istuntoasi ei voitu tallentaa. Kirjaudu sisään uudelleen.",
       "setup_new_password": "Uusi salasana",
       "setup_passkey": "Käytä pääsyavainta tässä puhelimessa",
       "setup_password_mismatch": "Salasanat eroavat toisistaan.",

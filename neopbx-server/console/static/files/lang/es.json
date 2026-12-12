@@ -6592,7 +6592,7 @@
       "scan_qr": "Escanear código QR",
       "session_ended": "Tu sesión terminó en el servidor, así que debes iniciar sesión de nuevo.",
       "session_migrated": "Esta app actualizó el inicio de sesión, así que debes iniciar sesión de nuevo.",
-      "session_store_locked": "El llavero estaba bloqueado cuando se renovó tu sesión, así que debes iniciar sesión de nuevo.",
+      "session_not_saved": "No se pudo guardar tu sesión renovada. Vuelve a iniciar sesión.",
       "setup_new_password": "Contraseña nueva",
       "setup_passkey": "Usar una llave de acceso en este teléfono",
       "setup_password_mismatch": "Las dos contraseñas no coinciden.",

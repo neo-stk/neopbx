@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/api/app_api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/dpop.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' hide Provider;
@@ -17,9 +20,12 @@ import 'package:neopbx/core/platform/install_key.dart';
 import 'package:neopbx/core/platform/passkey_sign_in.dart';
 import 'package:neopbx/core/storage/linux_secret_store.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/shell/home_shell.dart';
 import 'package:neopbx/features/sign_in/provider_sign_in.dart';
 import 'package:neopbx/features/sign_in/provider_step_up.dart';
 import 'package:neopbx/features/sign_in/sign_in_controller.dart';
+
+import 'package:neopbx/l10n/gen/app_localizations.dart';
 
 import '../../../tool/src/fake_server.dart';
 import '../../../tool/src/paths.dart';
@@ -102,6 +108,7 @@ class _BrokenRead extends MemorySecretStore {
 class _Keyring extends MemorySecretStore {
   Completer<void>? holdWrites;
   bool refuseDeletes = false;
+  bool refuseWrites = false;
   int heldWrites = 0;
 
   @override
@@ -111,6 +118,7 @@ class _Keyring extends MemorySecretStore {
       heldWrites++;
       await hold.future;
     }
+    if (refuseWrites && key.startsWith('session.')) throw StateError('unlock prompt dismissed');
     await super.write(key, value);
   }
 
@@ -1005,5 +1013,133 @@ void main() {
     await pumpEventQueue();
     expect(keys.keyIds, isEmpty);
     expect(server.requests, isNot(contains('POST /api/app/sign-in/password')));
+  });
+
+  group('on a computer, a renewed pair the keyring refused (#1189)', () {
+    late Directory appDir;
+    late MemoryPreferencesStore prefs;
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      appDir = Directory.systemTemp.createTempSync('neopbx-app');
+      prefs = MemoryPreferencesStore();
+    });
+    tearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      appDir.deleteSync(recursive: true);
+    });
+
+    /// The desktop app as it starts, with its own folder for the notes.
+    ProviderContainer start() {
+      final c = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
+          secretStoreProvider.overrideWithValue(secrets),
+          preferencesProvider.overrideWithValue(prefs),
+          installKeyStoreProvider.overrideWithValue(keys),
+          sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+          desktopAppDirectoryProvider.overrideWithValue(appDir.path),
+          browserSignInProvider.overrideWithValue(browser),
+          passkeySignInProvider.overrideWithValue(passkey),
+          enrolmentPlatformProvider.overrideWithValue(enrolment),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(signInProvider, (_, _) {});
+      return c;
+    }
+
+    Directory notesDir() => Directory('${appDir.path}${Platform.pathSeparator}session-notes');
+    int refreshes() => server.requests.where((r) => r == 'POST /api/app/refresh').length;
+
+    /// Signs in to the fake server and adds a second account; renews the
+    /// first while the keyring refuses the new pair; the app ends.
+    Future<(PhoneSystem, AppSessionCredentials, String?)> renewThenEnd() async {
+      final c = start();
+      await c.read(signInProvider.notifier).checkAddress(url);
+      await c.read(signInProvider.notifier).signIn('e2e_owner', server.password);
+      final first = c.read(phoneSystemsProvider).value!.active!;
+      final lab = PhoneSystem(
+        id: 'lab',
+        address: ServerAddress.parse('pbx.lab.fernhill.example').$1!,
+        name: 'Fernhill IT lab',
+        signedIn: true,
+      );
+      await c
+          .read(phoneSystemsProvider.notifier)
+          .addAppSession(lab, testAppSession(systemId: 'lab', sessionId: 'sess-lab'));
+      await c.read(phoneSystemsProvider.notifier).setActive(first.id);
+      final labStored = await secrets.read(lab.sessionKey);
+      final onDisk = AppSessionCredentials.decode(await secrets.read(first.sessionKey))!;
+
+      final connection = (await c.read(connectionProvider(first.id).future))!;
+      secrets.refuseWrites = true; // the unlock prompt is dismissed
+      final renewed = await (connection.caller as AppApiCaller).sessionManager.refresh();
+      expect(renewed.refreshToken, isNot(onDisk.refreshToken));
+      expect(AppSessionCredentials.decode(await secrets.read(first.sessionKey))!.refreshToken, onDisk.refreshToken);
+
+      // On disk: the spent token's hash, never the token.
+      final files = notesDir().listSync().whereType<File>().toList();
+      expect(files, hasLength(1));
+      final bytes = files.single.readAsStringSync();
+      expect(bytes, '${spentTokenHash(onDisk.refreshToken)}\n');
+      expect(bytes, isNot(contains(onDisk.refreshToken)));
+      c.dispose(); // the app quits before the keyring opens
+      return (first, onDisk, labStored);
+    }
+
+    Future<void> untilSignedOut(ProviderContainer c, String id) async {
+      for (var i = 0; i < 200 && (c.read(phoneSystemsProvider).value?.byId(id)?.signedIn ?? true); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    test('the next start sends no spent token, signs out with the reason and cleans up', () async {
+      final (first, onDisk, labStored) = await renewThenEnd();
+      secrets.refuseWrites = false;
+      final sent = refreshes();
+      final sessions = server.activeAppSessionIds.toSet();
+
+      final c = start();
+      final connection = (await c.read(connectionProvider(first.id).future))!;
+      await expectLater((connection.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
+      await untilSignedOut(c, first.id);
+
+      expect(refreshes(), sent, reason: 'the spent token was not sent');
+      expect(server.activeAppSessionIds.toSet(), sessions, reason: 'no reuse ended the session on the server');
+      final now = c.read(phoneSystemsProvider).value!.byId(first.id)!;
+      expect(now.signedIn, isFalse);
+      expect(now.signedOutReason, AppSignOutReason.renewalNotSaved);
+      expect(
+        phoneSystemSignedOutReason(lookupAppLocalizations(const Locale('en')), now.signedOutReason),
+        'Your renewed session could not be saved. Please sign in again.',
+      );
+      expect(await secrets.read(first.sessionKey), isNull);
+      expect(notesDir().listSync(), isEmpty, reason: 'cleaned up with the sign-out');
+      expect(await secrets.read('session.lab'), labStored, reason: 'the other account is untouched');
+      expect(c.read(phoneSystemsProvider).value!.byId('lab')!.signedIn, isTrue);
+      expect(onDisk.refreshToken, isNotEmpty);
+    });
+
+    test('a note stays while the cleanup fails, and goes with the next sign-in', () async {
+      final (first, _, _) = await renewThenEnd();
+      secrets
+        ..refuseWrites = false
+        ..refuseDeletes = true;
+
+      final c = start();
+      final connection = (await c.read(connectionProvider(first.id).future))!;
+      await expectLater((connection.caller as AppApiCaller).sessionManager.refresh(), throwsA(isA<ApiException>()));
+      await untilSignedOut(c, first.id);
+      expect(c.read(phoneSystemsProvider).value!.byId(first.id)!.signedIn, isFalse);
+      expect(notesDir().listSync(), hasLength(1), reason: 'the spent pair is still in the keyring');
+
+      secrets.refuseDeletes = false;
+      await c.read(signInProvider.notifier).checkAddress(url);
+      await c.read(signInProvider.notifier).signIn('e2e_owner', server.password);
+      expect(c.read(phoneSystemsProvider).value!.byId(first.id)!.signedIn, isTrue);
+      expect(notesDir().listSync(), isEmpty, reason: 'the new sign-in replaced the spent pair');
+    });
   });
 }

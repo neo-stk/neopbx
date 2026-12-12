@@ -3499,8 +3499,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get signInSessionMigrated => 'Aplikacja zaktualizowała sposób logowania, więc musisz zalogować się ponownie.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'Pęk kluczy był zablokowany podczas odnawiania Twojej sesji, więc musisz zalogować się ponownie.';
+  String get signInSessionNotSaved => 'Nie udało się zapisać odnowionej sesji. Zaloguj się ponownie.';
 
   @override
   String get signInSetupNewPassword => 'Nowe hasło';

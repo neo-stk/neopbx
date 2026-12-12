@@ -3504,8 +3504,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Aplicația a actualizat modul de conectare, așa că trebuie să te conectezi din nou.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'Inelul de chei era blocat când sesiunea ta a fost reînnoită, așa că trebuie să te conectezi din nou.';
+  String get signInSessionNotSaved => 'Sesiunea reînnoită nu a putut fi salvată. Conectează-te din nou.';
 
   @override
   String get signInSetupNewPassword => 'Parolă nouă';

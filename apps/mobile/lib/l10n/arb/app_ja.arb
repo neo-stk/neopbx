@@ -1045,7 +1045,7 @@
   "signInScanQr": "QR コードをスキャン",
   "signInSessionEnded": "サーバー上でセッションが終了したため、もう一度サインインする必要があります。",
   "signInSessionMigrated": "アプリのサインイン方式が更新されたため、もう一度サインインする必要があります。",
-  "signInSessionStoreLocked": "セッションの更新時にキーリングがロックされていたため、もう一度サインインする必要があります。",
+  "signInSessionNotSaved": "更新されたセッションを保存できませんでした。もう一度サインインしてください。",
   "signInSetupNewPassword": "新しいパスワード",
   "signInSetupPasskey": "このスマートフォンでパスキーを使う",
   "signInSetupPasswordMismatch": "2つのパスワードが一致しません。",

@@ -484,31 +484,43 @@ void main() {
       );
       now = now.add(const Duration(minutes: 11));
       final second = await signOut.refresh();
+
+      // While its write waits, the next refresh goes on with that pair and
+      // sends nothing: the lock stays with the write.
+      final sent = server.refreshes;
       now = now.add(const Duration(minutes: 11));
-      final third = await signOut.refresh();
-      expect(third.refreshToken, isNot(second.refreshToken));
+      final again = await signOut.refresh();
+      expect(again.refreshToken, second.refreshToken);
+      expect(server.refreshes, sent);
 
       // The person signs out, then unlocks: the write that was already
-      // running lands (the repository's wipe covers it), nothing after it.
+      // running lands (the repository's queue deletes it after), nothing
+      // after it.
       signOut.dispose();
       hold.complete();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(writes, [second.refreshToken]);
     });
 
-    test(
-      'the app ends while the renewed pair waits for the keyring: the next start sends no spent token (#1189)',
-      () async {
+    group('notes of spent tokens (#1189)', () {
+      late MemorySpentTokenNotes notes;
+      late List<AppSignOutReason> reasons;
+      late MemoryInstallKeyStore keys;
+
+      setUp(() async {
         manager.dispose();
-        final notes = MemorySpentTokenNotes();
-        final reasons = <AppSignOutReason>[];
-        final keys = MemoryInstallKeyStore();
+        notes = MemorySpentTokenNotes();
+        reasons = [];
+        keys = MemoryInstallKeyStore();
         await keys.ensureKey('key-1');
-        final stored = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
-        AppSessionManager make() => AppSessionManager(
+      });
+
+      /// The app as it starts: the pair the keyring holds.
+      Future<AppSessionManager> start() async {
+        final m = AppSessionManager(
           systemId: 'sys-1',
           address: ServerAddress.stored('https://pbx.example.com')!,
-          initialSession: stored,
+          initialSession: AppSessionCredentials.decode(await store.read('session.sys-1'))!,
           keyStore: keys,
           readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-1')),
           writeStored: (next) => store.write('session.sys-1', next.encode()),
@@ -518,62 +530,101 @@ void main() {
           storeWait: const Duration(milliseconds: 300),
           spentNotes: notes,
         );
-        final first = make();
-        now = now.add(const Duration(minutes: 11));
+        addTearDown(m.dispose);
+        return m;
+      }
+
+      test('two renewals while the keyring is locked, then the app ends: neither spent token is sent', () async {
+        final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
+        final first = await start();
         server.onRefresh = () => fake
           ..lockedItems = true
           ..dismissPrompts = true;
+        now = now.add(const Duration(minutes: 11));
+        final second = await first.refresh();
+        now = now.add(const Duration(minutes: 11));
         await first.refresh();
         expect(first.hasUnsavedSession, isTrue);
-        expect(notes.notes['sys-1'], spentTokenHash(stored.refreshToken), reason: 'the stored token is spent');
+        // Both tokens before the newest are spent, and both are noted.
+        expect(notes.notes['sys-1'], {spentTokenHash(onDisk.refreshToken), spentTokenHash(second.refreshToken)});
         first.dispose(); // the app quits before the keyring opens
 
         server.onRefresh = null;
         fake
           ..lockedItems = false
           ..dismissPrompts = false;
-        final next = make();
-        addTearDown(next.dispose);
+        final sent = server.refreshes;
+        final next = await start();
         now = now.add(const Duration(minutes: 11));
         await expectLater(next.refresh(), throwsA(isA<ApiException>()));
-        expect(server.reuse, isFalse, reason: 'the spent token was not sent');
-        expect(reasons, [AppSignOutReason.storeLocked]);
-        expect(notes.notes, isEmpty);
-      },
-    );
+        expect(server.refreshes, sent, reason: 'nothing was sent');
+        expect(server.reuse, isFalse);
+        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        expect(notes.notes['sys-1'], isNotEmpty, reason: 'the note stays until the sign-out cleaned up');
+      });
 
-    test('a renewed pair the keyring took leaves no note, and the next start renews as usual', () async {
-      manager.dispose();
-      final notes = MemorySpentTokenNotes();
-      final reasons = <AppSignOutReason>[];
-      final keys = MemoryInstallKeyStore();
-      await keys.ensureKey('key-1');
-      Future<AppSessionManager> make() async => AppSessionManager(
-        systemId: 'sys-1',
-        address: ServerAddress.stored('https://pbx.example.com')!,
-        initialSession: AppSessionCredentials.decode(await store.read('session.sys-1'))!,
-        keyStore: keys,
-        readStored: () async => AppSessionCredentials.decode(await store.read('session.sys-1')),
-        writeStored: (next) => store.write('session.sys-1', next.encode()),
-        onRevoked: (reason, _) async => reasons.add(reason),
-        sendRaw: server.send,
-        clock: () => now,
-        storeWait: const Duration(milliseconds: 300),
-        spentNotes: notes,
+      test('a renewed pair the keyring took leaves no note, and the next start renews as usual', () async {
+        final first = await start();
+        now = now.add(const Duration(minutes: 11));
+        await first.refresh();
+        expect(first.hasUnsavedSession, isFalse);
+        expect(notes.notes, isEmpty, reason: 'the keyring took the pair');
+        first.dispose();
+
+        final next = await start();
+        now = now.add(const Duration(minutes: 11));
+        await next.refresh();
+        expect(reasons, isEmpty);
+        expect(server.reuse, isFalse);
+      });
+
+      test(
+        'the token is noted before it goes out: the server renewed, the answer was lost, nothing is sent again',
+        () async {
+          final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
+          final first = await start();
+          server.loseAnswer = true;
+          server.onRefresh = () => expect(notes.notes['sys-1'], {spentTokenHash(onDisk.refreshToken)});
+          now = now.add(const Duration(minutes: 11));
+          await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+          expect(server.refreshes, 1, reason: 'not asked again with the same token');
+          expect(reasons, [AppSignOutReason.renewalNotSaved]);
+          expect(server.reuse, isFalse);
+
+          // Nor after a new start.
+          server.loseAnswer = false;
+          server.onRefresh = null;
+          reasons.clear();
+          final next = await start();
+          now = now.add(const Duration(minutes: 11));
+          await expectLater(next.refresh(), throwsA(isA<ApiException>()));
+          expect(server.refreshes, 1);
+          expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        },
       );
-      final first = await make();
-      now = now.add(const Duration(minutes: 11));
-      await first.refresh();
-      expect(first.hasUnsavedSession, isFalse);
-      expect(notes.notes, isEmpty, reason: 'the keyring took the pair');
-      first.dispose();
 
-      final next = await make();
-      addTearDown(next.dispose);
-      now = now.add(const Duration(minutes: 11));
-      await next.refresh();
-      expect(reasons, isEmpty);
-      expect(server.reuse, isFalse);
+      test('a request that never left spends nothing: no note, and the next try renews', () async {
+        final first = await start();
+        server.unreachable = true;
+        now = now.add(const Duration(minutes: 11));
+        await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+        expect(notes.notes, isEmpty);
+        expect(reasons, isEmpty);
+
+        server.unreachable = false;
+        await first.refresh();
+        expect(reasons, isEmpty);
+        expect(server.reuse, isFalse);
+      });
+
+      test('no note can be written: the token is not sent', () async {
+        final first = await start();
+        notes.refuseWrites = true;
+        now = now.add(const Duration(minutes: 11));
+        await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, 0);
+        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+      });
     });
   });
 }
@@ -591,6 +642,15 @@ class _RotatingServer {
 
   /// Runs as the server answers a refresh (the keyring locks meanwhile).
   void Function()? onRefresh;
+
+  /// The server renews, and its answer is lost on the way back.
+  bool loseAnswer = false;
+
+  /// The request never reaches the server (no connection).
+  bool unreachable = false;
+
+  /// Refresh requests that reached the server.
+  int refreshes = 0;
 
   AppSessionCredentials pair() {
     _n++;
@@ -613,6 +673,8 @@ class _RotatingServer {
     ApiBody? body,
     Duration? timeout,
   }) async {
+    if (unreachable) throw const ApiException(ApiFailure.network, message: 'no route to host');
+    refreshes++;
     final token = (jsonDecode(utf8.decode(body!.bytes)) as Map<String, Object?>)['refresh_token'];
     if (token != current) {
       if (spent.contains(token)) reuse = true;
@@ -621,6 +683,7 @@ class _RotatingServer {
     spent.add(current);
     onRefresh?.call();
     final next = pair();
+    if (loseAnswer) throw const ApiException(ApiFailure.network, message: 'timeout', maybeArrived: true);
     return _json(200, {
       'success': true,
       'data': {

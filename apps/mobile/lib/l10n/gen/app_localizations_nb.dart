@@ -3490,7 +3490,7 @@ class AppLocalizationsNb extends AppLocalizations {
   String get signInSessionMigrated => 'Appen har oppdatert hvordan innlogging fungerer, så du må logge inn igjen.';
 
   @override
-  String get signInSessionStoreLocked => 'Nøkkelringen var låst da økten din ble fornyet, så du må logge inn igjen.';
+  String get signInSessionNotSaved => 'Den fornyede økten kunne ikke lagres. Logg på igjen.';
 
   @override
   String get signInSetupNewPassword => 'Nytt passord';

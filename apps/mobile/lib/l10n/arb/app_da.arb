@@ -1045,7 +1045,7 @@
   "signInScanQr": "Scan QR-kode",
   "signInSessionEnded": "Din session sluttede på serveren, så du skal logge ind igen.",
   "signInSessionMigrated": "Appen har opdateret måden at logge ind på, så du skal logge ind igen.",
-  "signInSessionStoreLocked": "Nøgleringen var låst, da din session blev fornyet, så du skal logge ind igen.",
+  "signInSessionNotSaved": "Din fornyede session kunne ikke gemmes. Log ind igen.",
   "signInSetupNewPassword": "Ny adgangskode",
   "signInSetupPasskey": "Brug en adgangsnøgle på denne telefon",
   "signInSetupPasswordMismatch": "De to adgangskoder er forskellige.",

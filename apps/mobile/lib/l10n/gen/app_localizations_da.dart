@@ -3489,8 +3489,7 @@ class AppLocalizationsDa extends AppLocalizations {
   String get signInSessionMigrated => 'Appen har opdateret måden at logge ind på, så du skal logge ind igen.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'Nøgleringen var låst, da din session blev fornyet, så du skal logge ind igen.';
+  String get signInSessionNotSaved => 'Din fornyede session kunne ikke gemmes. Log ind igen.';
 
   @override
   String get signInSetupNewPassword => 'Ny adgangskode';

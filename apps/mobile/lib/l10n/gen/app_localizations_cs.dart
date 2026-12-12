@@ -3486,8 +3486,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get signInSessionMigrated => 'Aplikace změnila způsob přihlašování, přihlas se prosím znovu.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'Klíčenka byla zamčená, když se tvoje relace obnovovala. Přihlas se prosím znovu.';
+  String get signInSessionNotSaved => 'Tvoji obnovenou relaci se nepodařilo uložit. Přihlas se prosím znovu.';
 
   @override
   String get signInSetupNewPassword => 'Nové heslo';

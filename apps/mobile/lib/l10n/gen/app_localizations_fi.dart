@@ -3495,8 +3495,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get signInSessionMigrated => 'Sovellus päivitti kirjautumistavan, joten sinun on kirjauduttava uudelleen.';
 
   @override
-  String get signInSessionStoreLocked =>
-      'Avainnippu oli lukittu, kun istuntosi uusittiin, joten sinun on kirjauduttava uudelleen.';
+  String get signInSessionNotSaved => 'Uusittua istuntoasi ei voitu tallentaa. Kirjaudu sisään uudelleen.';
 
   @override
   String get signInSetupNewPassword => 'Uusi salasana';

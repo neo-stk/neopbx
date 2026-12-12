@@ -1045,7 +1045,7 @@
   "signInScanQr": "Scanează codul QR",
   "signInSessionEnded": "Sesiunea ta s-a încheiat pe server, așa că trebuie să te conectezi din nou.",
   "signInSessionMigrated": "Aplicația a actualizat modul de conectare, așa că trebuie să te conectezi din nou.",
-  "signInSessionStoreLocked": "Inelul de chei era blocat când sesiunea ta a fost reînnoită, așa că trebuie să te conectezi din nou.",
+  "signInSessionNotSaved": "Sesiunea reînnoită nu a putut fi salvată. Conectează-te din nou.",
   "signInSetupNewPassword": "Parolă nouă",
   "signInSetupPasskey": "Folosește o cheie de acces pe acest telefon",
   "signInSetupPasswordMismatch": "Cele două parole diferă.",

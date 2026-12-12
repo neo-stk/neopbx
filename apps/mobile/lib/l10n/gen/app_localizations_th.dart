@@ -3469,7 +3469,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get signInSessionMigrated => 'แอปอัปเดตวิธีเข้าสู่ระบบแล้ว จึงต้องเข้าสู่ระบบอีกครั้ง';
 
   @override
-  String get signInSessionStoreLocked => 'พวงกุญแจถูกล็อกอยู่ขณะต่ออายุเซสชันของคุณ จึงต้องเข้าสู่ระบบอีกครั้ง';
+  String get signInSessionNotSaved => 'ไม่สามารถบันทึกเซสชันที่ต่ออายุได้ โปรดลงชื่อเข้าใช้อีกครั้ง';
 
   @override
   String get signInSetupNewPassword => 'รหัสผ่านใหม่';
