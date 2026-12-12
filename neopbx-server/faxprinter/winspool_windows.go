@@ -162,9 +162,37 @@ func (p *spoolPrinter) ControlJob(id, command uint32) error {
 	return nil
 }
 
-// deletePrinter deletes a printer with nothing but the right to delete it.
-func deletePrinter(name string) error {
-	p, err := openSpoolPrinter(name, accessDelete)
+func (printer *spoolPrinter) checkAccount(account string) error {
+	sid, err := windows.StringToSid(account)
+	if err != nil {
+		return err
+	}
+	descriptor, err := windows.GetSecurityInfo(printer.h, windows.SE_PRINTER, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return err
+	}
+	acl, _, err := descriptor.DACL()
+	if err != nil {
+		return err
+	}
+	const required = printerAccessUse | accessDelete
+	if acl != nil {
+		for index := uint32(0); index < uint32(acl.AceCount); index++ {
+			var entry *windows.ACCESS_ALLOWED_ACE
+			if err := windows.GetAce(acl, index, &entry); err != nil {
+				return err
+			}
+			if entry.Header.AceType == windows.ACCESS_ALLOWED_ACE_TYPE && entry.Header.AceFlags&windows.INHERIT_ONLY_ACE == 0 &&
+				entry.Mask&required == required && sid.Equals((*windows.SID)(unsafe.Pointer(&entry.SidStart))) {
+				return nil
+			}
+		}
+	}
+	return errors.New("faxprinter: the printer does not belong to this account")
+}
+
+func deletePrinter(name, account string) error {
+	p, err := openSpoolPrinter(name, accessDelete|windows.READ_CONTROL)
 	if err != nil {
 		if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 			return ErrNeedsAdmin
@@ -172,6 +200,9 @@ func deletePrinter(name string) error {
 		return err
 	}
 	defer p.Close()
+	if err := p.checkAccount(account); err != nil {
+		return err
+	}
 	if r, _, e := procDeletePrinter.Call(uintptr(p.h)); r == 0 {
 		if errors.Is(e, windows.ERROR_ACCESS_DENIED) {
 			return ErrNeedsAdmin

@@ -175,8 +175,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - On Windows the printouts go into the account's own folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the
-  folder. The account may delete its printer but not change it. The second one to set up gets the
-  name "NeoPBX Fax (<account>)".
+  folder. The account may delete its printer but not change it. Even when run by an administrator,
+  removal checks that the printer grants the requesting account both print and delete rights
+  directly. The second account to set up gets the name "NeoPBX Fax (<account>)".
 - The secret is never on a command line or in a log: the app keeps it sealed with the system's key
   store and hands it to the program on its standard input, CUPS gets it over its socket, and the
   admin step on its standard input (on macOS in a file of the account's that it reads once and

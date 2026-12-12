@@ -319,7 +319,7 @@ func (w Windows) Remove(r Registration) error {
 	if p == nil {
 		return nil
 	}
-	if err := deletePrinter(p.Name); err != nil {
+	if err := deletePrinter(p.Name, r.SID); err != nil {
 		return err
 	}
 	if w.mine(w.list(), r) != nil {
