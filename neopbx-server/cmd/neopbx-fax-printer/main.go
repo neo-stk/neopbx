@@ -62,8 +62,7 @@ func usage() {
 
 // control keeps the printer of a folder in the system. On Linux and macOS
 // CUPS's queue carries the secret in its address: a new one each time the
-// queue goes in (made by fresh, served at once through serve, and handed to
-// the app, which keeps it), none while it is out.
+// queue goes in, none while it is out.
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
 	c := &faxprinter.Control{Setup: setup(dir), Reg: reg, Manage: manage,
 		OnRegistered: func(in bool, queue string) {
@@ -75,12 +74,8 @@ func control(dir string, st *faxprinter.State, reg faxprinter.Registration, mana
 	if runtime.GOOS == "windows" || !manage {
 		return c
 	}
-	c.Fresh = func() string {
-		secret := fresh()
-		serve(secret)
-		return secret
-	}
-	c.Forget = func() { serve("") }
+	c.Fresh = fresh
+	c.SetSecret = serve
 	if !st.Registered {
 		c.Reg.Secret = ""
 	}
@@ -263,6 +258,7 @@ func runCmd(args []string) int {
 	for attempt := 0; ; attempt++ {
 		s = newServer(st, secret, *media, *iconDir, jobs, jobs.Add)
 		s.Debug = *debug
+		s.Control = control(*dir, &st, registration(st, secret), *manage, s.SetSecret, faxprinter.NewSecret)
 		port, err = s.Listen(st.Port)
 		if err == nil {
 			break
@@ -275,7 +271,6 @@ func runCmd(args []string) int {
 		st.Port = faxprinter.RandomPort()
 		_ = faxprinter.SaveState(*dir, st)
 	}
-	s.Control = control(*dir, &st, registration(st, secret), *manage, s.SetSecret, faxprinter.NewSecret)
 	stopSpool := func() {}
 	if runtime.GOOS == "windows" {
 		// Windows' printer writes PDFs into the account's folder, one job at a time (faxprinter.Spool)

@@ -315,6 +315,48 @@ func TestTheServerListensOnLoopbackAndTakesPrintoutsOnlyWithTheSecret(t *testing
 	}
 }
 
+func TestFailedSetupDoesNotReplaceTheSavedQueueSecret(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print"}
+	delete(queues.admins, "clara")
+	server, _ := startServer(t, 10<<20)
+	server.SetSecret("")
+	server.takeSecretChange()
+	control := server.Control
+	control.Manage = true
+	control.Setup = adminsOf(queues, socket)
+	control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax"}
+	control.Fresh = NewSecret
+	control.SetSecret = server.SetSecret
+	apply := func(want bool, state string, changed bool) {
+		t.Helper()
+		body := []byte(fmt.Sprintf(`{"want":%t}`, want))
+		response := post(t, server, "/app/printer", body, map[string]string{"Authorization": "Bearer " + server.AppToken})
+		var answer struct {
+			State         string
+			Secret        string
+			SecretChanged bool `json:"secret_changed"`
+		}
+		if err := json.NewDecoder(response.Body).Decode(&answer); err != nil {
+			t.Fatal(err)
+		}
+		if answer.State != state || answer.SecretChanged != changed || (answer.Secret != "") != (changed && want) {
+			t.Fatalf("got %s, secret_changed=%t, has secret=%t", answer.State, answer.SecretChanged, answer.Secret != "")
+		}
+		if changed && (answer.Secret != server.secret() || answer.Secret != control.Reg.Secret) {
+			t.Fatal("the printer and the app have different secrets")
+		}
+	}
+	apply(true, StateNeedsAdmin, false)
+	apply(true, StateNeedsAdmin, false)
+	queues.mu.Lock()
+	queues.admins["clara"] = true
+	queues.mu.Unlock()
+	apply(true, StateReady, true)
+	apply(true, StateReady, false)
+	apply(false, StateOff, true)
+}
+
 func TestKeptQueueWaitsWhileTheAppStillHoldsPrintouts(t *testing.T) {
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = &fakeSetup{in: true}

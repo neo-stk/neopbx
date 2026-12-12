@@ -403,12 +403,11 @@ func TestTheSecretIsNewEachTimeTheQueueGoesInAndGoneWhenItIsOut(t *testing.T) {
 	var made []string
 	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456}, Manage: true,
 		Fresh: func() string {
-			kept = NewSecret()
-			made = append(made, kept)
-			s.SetSecret(kept)
-			return kept
+			secret := NewSecret()
+			made = append(made, secret)
+			return secret
 		},
-		Forget: func() { kept = ""; s.SetSecret("") }}
+		SetSecret: func(secret string) { kept = secret; s.SetSecret(secret) }}
 	doc := request(opPrintJob, []Attr{aName("job-name", "Offer")}, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
 	basic := func(secret string) map[string]string {
 		return map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("fax:"+secret))}

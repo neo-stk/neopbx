@@ -192,7 +192,7 @@ func TestTheAdminStepRefusesRoot(t *testing.T) {
 	root := *u
 	root.Uid = "0"
 	rs.Requester = func() (*user.User, error) { return &root, nil }
-	if err := rs.Add(dir, strings.NewReader(testSecret+"\n"), &bytes.Buffer{}); err == nil || len(f.queues) != 0 {
+	if err := rs.Add(dir, strings.NewReader(testSecret+"\n"), &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "not an account") || len(f.queues) != 0 {
 		t.Fatalf("root: %v, queues %v", err, f.queues)
 	}
 }
