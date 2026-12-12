@@ -6,6 +6,7 @@ import 'package:call_engine/call_engine.dart' as ce;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
@@ -3744,9 +3745,14 @@ void main() {
   });
 
   group('MobileCallService over real DPoP app sessions (#760)', () {
+    // Real sockets here; the tests after this group get flutter_test's
+    // stand-in back, so their connections never reach the network.
+    HttpOverrides? before;
     setUp(() {
+      before = HttpOverrides.current;
       HttpOverrides.global = null;
     });
+    tearDown(() => HttpOverrides.global = before);
 
     test('registers via POST /api/app/sip-credentials and DPoP /ws/sip without Origin or cookies, and rotates expired access token on reconnect', () async {
       final server = _RealDpopSipServer();
@@ -4196,11 +4202,16 @@ void main() {
   group('a session that ends during a call: the screen says to sign in again after it (#1189)', () {
     const sentence = 'Your session ended. Sign in again after this call.';
 
-    Future<(ProviderContainer, List<_FakeSipUa>)> pumpWithCalls(WidgetTester tester, {required bool desktop}) async {
+    Future<(ProviderContainer, List<_FakeSipUa>)> pumpWithCalls(
+      WidgetTester tester, {
+      required bool desktop,
+      Locale? locale,
+    }) async {
       final uas = <_FakeSipUa>[];
       final container = await pumpApp(
         tester,
         size: desktop ? const Size(416, 720) : const Size(390, 844),
+        locale: locale,
         extraPrefs: desktop ? const {'desktop.dock': 'true'} : const {},
         overrides: [
           callEngineBuilderProvider.overrideWithValue(
@@ -4307,6 +4318,105 @@ void main() {
       expect(find.text(sentence), findsNothing);
       expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
     }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android, TargetPlatform.iOS}));
+
+    for (final (lang, short, whole) in [
+      ('en', 'Sign in again', 'Your session ended. Sign in again after this call.'),
+      ('de', 'Erneut anmelden', 'Deine Sitzung ist beendet. Melde dich nach diesem Anruf wieder an.'),
+    ]) {
+      testWidgets('$lang, on a computer: the strip shows "$short" under the call time, the call window the sentence', (
+        tester,
+      ) async {
+        final (container, uas) = await pumpWithCalls(tester, desktop: true, locale: Locale(lang));
+        final service = await callThenSessionEnds(tester, container, uas, '112');
+        final strip = find.byKey(const ValueKey('strip-live'));
+        final line = find.descendant(of: strip, matching: find.text(short));
+        expect(line, findsOneWidget);
+        final time = find.descendant(of: strip, matching: find.textContaining(RegExp(r'^\d\d:\d\d$')));
+        expect(time, findsOneWidget);
+        expect(tester.getTopLeft(line).dy, greaterThan(tester.getTopLeft(time).dy), reason: 'under the time');
+        await tester.tap(strip);
+        await settle(tester);
+        expect(find.descendant(of: find.byType(ActiveCallScreen), matching: find.text(whole)), findsOneWidget);
+        service.hangUp();
+        await settle(tester);
+        expect(find.text(whole), findsNothing);
+        expect(find.text(short), findsNothing);
+      }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux}));
+
+      testWidgets('$lang, on a phone: the call screen says the sentence', (tester) async {
+        final (container, uas) = await pumpWithCalls(tester, desktop: false, locale: Locale(lang));
+        final service = await callThenSessionEnds(tester, container, uas, '203');
+        expect(find.descendant(of: find.byType(ActiveCallScreen), matching: find.text(whole)), findsOneWidget);
+        service.hangUp();
+        await settle(tester);
+      }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));
+    }
+
+    testWidgets('the line comes at once when the session ends, not with the call clock\'s next second', (tester) async {
+      final (container, uas) = await pumpWithCalls(tester, desktop: false);
+      final service = container.read(mobileCallServiceProvider);
+      unawaited(service.call('203'));
+      await settle(tester);
+      await uas.last.sessions.single.simulateRemoteAnswer();
+      await settle(tester);
+      unawaited(
+        container
+            .read(phoneSystemsProvider.notifier)
+            .markSignedOut(
+              'fernhill',
+              reason: AppSignOutReason.renewalNotSaved,
+              session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+            ),
+      );
+      // No time passes: the call's clock does not tick in between.
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(sentence), findsOneWidget);
+      service.hangUp();
+      await settle(tester);
+    }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));
+
+    testWidgets('another system\'s deferred sign-out puts no line on this call', (tester) async {
+      final (container, uas) = await pumpWithCalls(tester, desktop: false);
+      final service = container.read(mobileCallServiceProvider);
+      unawaited(service.call('203'));
+      await settle(tester);
+      await uas.last.sessions.single.simulateRemoteAnswer();
+      await settle(tester);
+      container
+          .read(systemReachabilityProvider.notifier)
+          .setBlock('nordlicht', const AppReachabilityBlock(kind: AppReachabilityKind.signInAfterCall));
+      await settle(tester);
+      expect(find.text('Your session ended. Sign in again after this call.'), findsNothing);
+      // The same block for the call's own system does show.
+      container
+          .read(systemReachabilityProvider.notifier)
+          .setBlock('fernhill', const AppReachabilityBlock(kind: AppReachabilityKind.signInAfterCall));
+      await settle(tester);
+      expect(find.text('Your session ended. Sign in again after this call.'), findsOneWidget);
+      service.hangUp();
+      await settle(tester);
+      // Timers the ended call leaves (its end tone, its clean-up) run out.
+      await tester.pump(const Duration(seconds: 11));
+    }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));
+
+    testWidgets('a sign-out the person asks for during a call shows no line', (tester) async {
+      final (container, uas) = await pumpWithCalls(tester, desktop: false);
+      final service = container.read(mobileCallServiceProvider);
+      unawaited(service.call('203'));
+      await settle(tester);
+      await uas.last.sessions.single.simulateRemoteAnswer();
+      await settle(tester);
+      unawaited(container.read(phoneSystemsProvider.notifier).signOut('fernhill'));
+      await settle(tester);
+      expect(find.text('Your session ended. Sign in again after this call.'), findsNothing);
+      expect(container.read(systemReachabilityProvider)['fernhill'], isNull);
+      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+      service.hangUp();
+      await settle(tester);
+      // The server's answer to the sign-out has a deadline of its own.
+      await tester.pump(const Duration(seconds: 11));
+    }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android}));
   });
 }
 
