@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +113,17 @@ Future<void> _settle() async {
 }
 
 void main() {
+  // The same on the phones and on a computer.
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.linux]) {
+    group(platform.name, () {
+      setUp(() => debugDefaultTargetPlatformOverride = platform);
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+      _tests();
+    });
+  }
+}
+
+void _tests() {
   late _Keyring keyring;
   late MemoryPreferencesStore prefs;
   late MemoryInstallKeyStore keys;
@@ -135,34 +147,37 @@ void main() {
     return c;
   }
 
-  test('a sign-out is signed out in the list before anything is deleted, and does not wait for a renewal at the keyring', () async {
-    final c = containerWith([fernhill()]);
-    await keys.ensureKey('key-fernhill');
-    await c.read(phoneSystemsProvider.future);
-    final repo = c.read(phoneSystemsRepositoryProvider);
+  test(
+    'a sign-out is signed out in the list before anything is deleted, and does not wait for a renewal at the keyring',
+    () async {
+      final c = containerWith([fernhill()]);
+      await keys.ensureKey('key-fernhill');
+      await c.read(phoneSystemsProvider.future);
+      final repo = c.read(phoneSystemsRepositoryProvider);
 
-    // A renewal's write waits for the keyring's unlock prompt.
-    keyring.holding = true;
-    final renewing = repo.saveAppSession(fernhill(), testAppSession(refreshToken: 'npr_${'c' * 64}'));
-    await _settle();
-    expect(keyring.holds, hasLength(1));
+      // A renewal's write waits for the keyring's unlock prompt.
+      keyring.holding = true;
+      final renewing = repo.saveAppSession(fernhill(), testAppSession(refreshToken: 'npr_${'c' * 64}'));
+      await _settle();
+      expect(keyring.holds, hasLength(1));
 
-    final signingOut = c.read(phoneSystemsProvider.notifier).signOut('fernhill');
-    await _settle();
-    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
-    expect(await repo.appSession(fernhill()), isNull);
-    expect(await keys.hasKey('key-fernhill'), isTrue, reason: 'nothing deleted while the keyring holds the write');
-    final saved = PhoneSystemsRepository(preferences: prefs, secrets: MemorySecretStore());
-    addTearDown(saved.dispose);
-    expect((await saved.load()).byId('fernhill')!.signedIn, isFalse, reason: 'the signed-out list is saved first');
+      final signingOut = c.read(phoneSystemsProvider.notifier).signOut('fernhill');
+      await _settle();
+      expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+      expect(await repo.appSession(fernhill()), isNull);
+      expect(await keys.hasKey('key-fernhill'), isTrue, reason: 'nothing deleted while the keyring holds the write');
+      final saved = PhoneSystemsRepository(preferences: prefs, secrets: MemorySecretStore());
+      addTearDown(saved.dispose);
+      expect((await saved.load()).byId('fernhill')!.signedIn, isFalse, reason: 'the signed-out list is saved first');
 
-    keyring.holding = false;
-    keyring.holds.removeAt(0).complete();
-    await renewing;
-    await signingOut;
-    expect(keyring.log, ['write sess-1', 'delete ${fernhill().sessionKey}']);
-    expect(await keys.hasKey('key-fernhill'), isFalse);
-  });
+      keyring.holding = false;
+      keyring.holds.removeAt(0).complete();
+      await renewing;
+      await signingOut;
+      expect(keyring.log, ['write sess-1', 'delete ${fernhill().sessionKey}']);
+      expect(await keys.hasKey('key-fernhill'), isFalse);
+    },
+  );
 
   test('a sign-out whose keyring read fails ends signed out all the same', () async {
     final c = containerWith([fernhill()]);
@@ -215,29 +230,32 @@ void main() {
     expect(await keys.hasKey('key-fernhill'), isFalse);
   });
 
-  test('ending this phone\'s app session in Sessions and Devices signs out the system it was for, also after a switch', () async {
-    final security = _HeldSecurity(
-      initial: FakeAccountSecurityRepository.defaultSnapshot(currentAppSessionId: 'sess-1'),
-    );
-    final c = containerWith(
-      [fernhill(), _oakridge()],
-      more: [accountSecurityRepositoryProvider.overrideWithValue(security)],
-    );
-    await keys.ensureKey('key-fernhill');
-    await keys.ensureKey('key-oakridge');
-    await c.read(phoneSystemsProvider.future);
-    await c.read(sessionsAndDevicesProvider.future);
+  test(
+    'ending this phone\'s app session in Sessions and Devices signs out the system it was for, also after a switch',
+    () async {
+      final security = _HeldSecurity(
+        initial: FakeAccountSecurityRepository.defaultSnapshot(currentAppSessionId: 'sess-1'),
+      );
+      final c = containerWith(
+        [fernhill(), _oakridge()],
+        more: [accountSecurityRepositoryProvider.overrideWithValue(security)],
+      );
+      await keys.ensureKey('key-fernhill');
+      await keys.ensureKey('key-oakridge');
+      await c.read(phoneSystemsProvider.future);
+      await c.read(sessionsAndDevicesProvider.future);
 
-    final ending = c.read(sessionsAndDevicesProvider.notifier).endAppSession('sess-1');
-    await security.asked.future;
-    await c.read(phoneSystemsProvider.notifier).setActive('oakridge');
-    security.answer.complete();
-    expect(await ending, isTrue);
+      final ending = c.read(sessionsAndDevicesProvider.notifier).endAppSession('sess-1');
+      await security.asked.future;
+      await c.read(phoneSystemsProvider.notifier).setActive('oakridge');
+      security.answer.complete();
+      expect(await ending, isTrue);
 
-    final list = c.read(phoneSystemsProvider).value!;
-    expect(list.byId('fernhill')!.signedIn, isFalse);
-    expect(list.byId('oakridge')!.signedIn, isTrue, reason: 'the system switched to stays signed in');
-    expect(await keys.hasKey('key-oakridge'), isTrue);
-    expect(await keys.hasKey('key-fernhill'), isFalse);
-  });
+      final list = c.read(phoneSystemsProvider).value!;
+      expect(list.byId('fernhill')!.signedIn, isFalse);
+      expect(list.byId('oakridge')!.signedIn, isTrue, reason: 'the system switched to stays signed in');
+      expect(await keys.hasKey('key-oakridge'), isTrue);
+      expect(await keys.hasKey('key-fernhill'), isFalse);
+    },
+  );
 }
