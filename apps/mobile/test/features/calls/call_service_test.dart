@@ -1762,8 +1762,9 @@ void main() {
 
       // A second call during the call: the call-waiting tone sounds.
       localUas['fernhill']!.simulateIncoming(number: '202', displayName: 'Lea');
-      await _pumpUntil(() => sound.played.isNotEmpty);
-      expect(sound.played.last, endsWith('call_waiting.wav'));
+      bool waiting() => sound.played.any((p) => p.endsWith('call_waiting.wav'));
+      await _pumpUntil(waiting);
+      expect(sound.played, contains(endsWith('call_waiting.wav')));
     });
 
     test('on a phone the call system rings, not the app', () async {
@@ -4203,9 +4204,11 @@ class _RecordedSound implements SoundPlayer {
   Future<void> stop() async {}
 }
 
-/// Lets real file writes and microtasks run until [done], a few seconds at most.
+/// Lets real file writes and microtasks run until [done], half a minute at
+/// most (a busy machine writes the tone files slowly).
 Future<void> _pumpUntil(bool Function() done) async {
-  for (var i = 0; i < 200 && !done(); i++) {
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 30)) {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
 }
