@@ -216,6 +216,11 @@ GROUPS = {
         "apps/mobile/tool/ci_desktop_smoke.sh",
         "apps/mobile/tool/fake_server.dart",
         "apps/mobile/tool/ci_desktop_packages.sh",
+        "apps/mobile/tool/fax_printer.sh",
+        "apps/mobile/tool/check_fax_printer.sh",
+        "apps/mobile/tool/fax_printer_icon_48.png",
+        "neopbx-server/faxprinter/**",
+        "neopbx-server/cmd/neopbx-fax-printer/**",
         "apps/mobile/tool/package_macos.sh",
     ]
     + APPLE,
@@ -302,7 +307,7 @@ JOBS = {
     "desktop-app-macos": ["!", "@macos"],
     # The desktop app's packages for Linux: built, installed, started and
     # removed for every change of the app.
-    "desktop-packages": [APP],
+    "desktop-packages": [APP, "neopbx-server/faxprinter/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
     "mobile-car-e2e-android": [APP, "@calls"],
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/**", "neopbx-server/phonefarm/**"],
     "sip-core-macos": ["!", "apps/mobile/packages/sip_core/**"],

@@ -84,6 +84,7 @@ linux() {
   sudo apt-get install -y "$deb" >/dev/null
   [ "$(cat /opt/neopbx/package-kind)" = deb ] || fail "the deb's package kind is not deb"
   [ -f /usr/share/applications/neopbx.desktop ] || fail "the deb has no menu entry"
+  bash tool/check_fax_printer.sh /opt/neopbx
   start /usr/bin/neopbx deb
   sudo apt-get remove -y neopbx-desktop >/dev/null
   for p in /opt/neopbx /usr/bin/neopbx /usr/share/applications/neopbx.desktop; do
@@ -93,14 +94,18 @@ linux() {
 
   # The AppImage, as it is downloaded.
   chmod +x "$appimage"
+  (cd "$packages" && "$appimage" --appimage-extract 'usr/*' >/dev/null)
+  bash tool/check_fax_printer.sh "$packages/squashfs-root/usr"
+  rm -rf "$packages/squashfs-root"
   start "$appimage" AppImage
 
   # The rpm, with dnf on Fedora: installed, its kind, removed.
-  docker run --rm -v "$packages:/packages:ro" fedora:41 bash -c "
+  docker run --rm -v "$packages:/packages:ro" -v "$PWD/tool/check_fax_printer.sh:/check.sh:ro" fedora:41 bash -c "
     set -e
     dnf -q install -y /packages/$(basename "$rpm") >/dev/null
     [ \"\$(cat /opt/neopbx/package-kind)\" = rpm ]
     [ -x /opt/neopbx/neopbx ] && [ -L /usr/bin/neopbx ]
+    bash /check.sh /opt/neopbx
     dnf -q remove -y neopbx-desktop >/dev/null
     [ ! -e /opt/neopbx ] && [ ! -L /usr/bin/neopbx ]
   "
@@ -119,6 +124,7 @@ windows() {
   # person's first start.
   start() {
     local program="$1" label="$2" home
+    bash tool/check_fax_printer.sh "$(dirname "$program")" .exe
     home="$(mktemp -d)"
     LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$program" >"$home/out.log" 2>&1 &
     local pid=$!
@@ -174,6 +180,7 @@ macos() {
   hdiutil detach -quiet "$mount"
   [ "$(cat "$app/Contents/MacOS/package-kind")" = dmg ] || fail "the disk image's package kind is not dmg"
   codesign --verify --deep "$app" || fail "the app's signature does not hold"
+  bash tool/check_fax_printer.sh "$app/Contents/MacOS"
 
   # Started as a new person (its folder in HOME).
   local home
