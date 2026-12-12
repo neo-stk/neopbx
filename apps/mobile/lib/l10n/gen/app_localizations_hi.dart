@@ -3255,6 +3255,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get settingsSignInAgain => 'फिर से साइन इन करें';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'साइन आउट हो गया। सहेजा गया साइन-इन अभी इस डिवाइस से हटाया नहीं जा सका। NeoPBX फिर से कोशिश करेगा।';
+
+  @override
   String get settingsSignOutPhone => 'इस फ़ोन से साइन आउट करें';
 
   @override

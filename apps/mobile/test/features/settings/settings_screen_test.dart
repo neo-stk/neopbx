@@ -18,6 +18,7 @@ import 'package:neopbx/core/platform/app_security.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/design/widgets/buttons.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
@@ -44,7 +45,51 @@ final _secondSystem = PhoneSystem(
   signedIn: true,
 );
 
+/// A keyring that refuses to delete a session (a dismissed unlock prompt).
+class _RefusingDeletes extends MemorySecretStore {
+  _RefusingDeletes(super.values);
+
+  bool refuse = true;
+
+  @override
+  Future<void> delete(String key) async {
+    if (refuse && key.startsWith('session.')) throw StateError('unlock prompt dismissed');
+    await super.delete(key);
+  }
+}
+
 void main() {
+  testWidgets('a sign-out the keyring would not delete: signed out, and the row says it is tried again', (
+    tester,
+  ) async {
+    final (_, stored) = storesWith([fernhill()]);
+    final keyring = _RefusingDeletes(stored.values);
+    final container = await pumpApp(tester, overrides: [secretStoreProvider.overrideWithValue(keyring)]);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NeoButton, 'Sign out').first);
+    // The server's sign-out goes out on the real clock, the app's own steps
+    // on the test's.
+    bool signedIn() => container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn;
+    for (var i = 0; i < 100 && signedIn(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    expect(find.text('Sign in again'), findsOneWidget);
+    const notice = 'Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.';
+    expect(find.text(notice), findsOneWidget);
+    expect(keyring.values[fernhill().sessionKey], isNotNull);
+
+    keyring.refuse = false;
+    await container.read(phoneSystemsRepositoryProvider).retryDeletes();
+    await tester.pumpAndSettle();
+    expect(find.text(notice), findsNothing);
+    expect(keyring.values[fernhill().sessionKey], isNull);
+  });
+
   testWidgets('phone systems can be renamed, reordered and removed with per-system data cleanup', (tester) async {
     final container = await pumpApp(tester, systems: [fernhill(), _secondSystem]);
     final prefs = container.read(preferencesProvider);

@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Bu işlem bu telefonu bu telefon sisteminden çıkarır. Daha sonra tekrar oturum açabilirsin.",
       "sessions_this_phone": "Bu telefon",
       "sign_in_again": "Yeniden oturum aç",
+      "sign_out_not_deleted": "Oturum kapatıldı. Kayıtlı oturum açma bilgisi bu cihazdan henüz silinemedi. NeoPBX yeniden deneyecek.",
       "sign_out_phone": "Bu telefondan çıkış yap",
       "sign_out_phone_confirm": "Tekrar giriş yapana kadar bu telefonda {name} üzerinden arama almayacaksın.",
       "smart_paste": "Akıllı yapıştırma",

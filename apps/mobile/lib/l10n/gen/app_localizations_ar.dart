@@ -3247,6 +3247,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsSignInAgain => 'تسجيل الدخول مرة أخرى';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'تم تسجيل الخروج. تعذّر حذف بيانات تسجيل الدخول المحفوظة من هذا الجهاز حتى الآن. سيحاول NeoPBX مرة أخرى.';
+
+  @override
   String get settingsSignOutPhone => 'تسجيل الخروج من هذا الهاتف';
 
   @override

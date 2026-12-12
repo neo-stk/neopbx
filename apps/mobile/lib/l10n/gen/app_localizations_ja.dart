@@ -3221,6 +3221,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSignInAgain => 'もう一度サインイン';
 
   @override
+  String get settingsSignOutNotDeleted => 'サインアウトしました。保存されたサインイン情報をこのデバイスからまだ削除できていません。NeoPBX が再試行します。';
+
+  @override
   String get settingsSignOutPhone => 'この端末からサインアウト';
 
   @override

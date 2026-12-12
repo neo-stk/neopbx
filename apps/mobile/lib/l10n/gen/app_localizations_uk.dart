@@ -3261,6 +3261,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get settingsSignInAgain => 'Увійти знову';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Ви вийшли. Збережений вхід поки не вдалося видалити з цього пристрою. NeoPBX спробує ще раз.';
+
+  @override
   String get settingsSignOutPhone => 'Вийти на цьому телефоні';
 
   @override

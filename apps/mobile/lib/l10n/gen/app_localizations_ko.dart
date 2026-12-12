@@ -3221,6 +3221,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsSignInAgain => '다시 로그인';
 
   @override
+  String get settingsSignOutNotDeleted => '로그아웃했습니다. 저장된 로그인 정보를 아직 이 기기에서 삭제하지 못했습니다. NeoPBX가 다시 시도합니다.';
+
+  @override
   String get settingsSignOutPhone => '이 기기에서 로그아웃';
 
   @override

@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "الجلسات والأجهزة",
   "settingsSessionsThisPhone": "هذا الهاتف",
   "settingsSignInAgain": "تسجيل الدخول مرة أخرى",
+  "settingsSignOutNotDeleted": "تم تسجيل الخروج. تعذّر حذف بيانات تسجيل الدخول المحفوظة من هذا الجهاز حتى الآن. سيحاول NeoPBX مرة أخرى.",
   "settingsSignOutPhone": "تسجيل الخروج من هذا الهاتف",
   "settingsSignOutPhoneConfirm": "لن تتلقى مكالمات من {name} على هذا الهاتف حتى تسجّل الدخول مرة أخرى.",
   "settingsSmartPaste": "اللصق الذكي",

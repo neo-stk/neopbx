@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Munkamenetek és eszközök",
   "settingsSessionsThisPhone": "Ez a telefon",
   "settingsSignInAgain": "Bejelentkezés újra",
+  "settingsSignOutNotDeleted": "Kijelentkezve. A mentett bejelentkezést még nem sikerült törölni erről az eszközről. A NeoPBX újra megpróbálja.",
   "settingsSignOutPhone": "Kijelentkezés ezen a telefonon",
   "settingsSignOutPhoneConfirm": "Amíg újra be nem jelentkezel, nem kapsz hívásokat innen: {name}.",
   "settingsSmartPaste": "Intelligens beillesztés",

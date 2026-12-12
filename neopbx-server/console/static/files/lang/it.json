@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Questo disconnette questo telefono da questo centralino. Puoi accedere di nuovo più tardi.",
       "sessions_this_phone": "Questo telefono",
       "sign_in_again": "Accedi di nuovo",
+      "sign_out_not_deleted": "Disconnesso. L'accesso salvato non è ancora stato eliminato da questo dispositivo. NeoPBX riproverà.",
       "sign_out_phone": "Disconnetti da questo telefono",
       "sign_out_phone_confirm": "Non riceverai più chiamate da {name} su questo telefono finché non accedi di nuovo.",
       "smart_paste": "Incolla intelligente",

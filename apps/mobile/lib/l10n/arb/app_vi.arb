@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Phiên và thiết bị",
   "settingsSessionsThisPhone": "Điện thoại này",
   "settingsSignInAgain": "Đăng nhập lại",
+  "settingsSignOutNotDeleted": "Đã đăng xuất. Chưa thể xóa thông tin đăng nhập đã lưu khỏi thiết bị này. NeoPBX sẽ thử lại.",
   "settingsSignOutPhone": "Đăng xuất khỏi điện thoại này",
   "settingsSignOutPhoneConfirm": "Bạn sẽ không nhận được cuộc gọi từ {name} trên điện thoại này cho đến khi đăng nhập lại.",
   "settingsSmartPaste": "Dán thông minh",

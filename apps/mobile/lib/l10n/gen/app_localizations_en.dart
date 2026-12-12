@@ -3253,6 +3253,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSignInAgain => 'Sign in again';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.';
+
+  @override
   String get settingsSignOutPhone => 'Sign out of this phone';
 
   @override

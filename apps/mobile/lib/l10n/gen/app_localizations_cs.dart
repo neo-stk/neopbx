@@ -3257,6 +3257,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get settingsSignInAgain => 'Znovu se přihlásit';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Odhlášeno. Uložené přihlášení se z tohoto zařízení zatím nepodařilo smazat. NeoPBX to zkusí znovu.';
+
+  @override
   String get settingsSignOutPhone => 'Odhlásit se v tomto telefonu';
 
   @override

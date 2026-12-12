@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sessioner och enheter",
   "settingsSessionsThisPhone": "Den här telefonen",
   "settingsSignInAgain": "Logga in igen",
+  "settingsSignOutNotDeleted": "Utloggad. Den sparade inloggningen kunde ännu inte tas bort från den här enheten. NeoPBX försöker igen.",
   "settingsSignOutPhone": "Logga ut från den här telefonen",
   "settingsSignOutPhoneConfirm": "Du får inga fler samtal från {name} på den här telefonen förrän du loggar in igen.",
   "settingsSmartPaste": "Smart inklistring",

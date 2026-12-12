@@ -878,6 +878,14 @@ class _SystemRow extends ConsumerWidget {
             padding: const EdgeInsets.only(top: NeoSpace.s2),
             child: NoticeBox(text: signedOutReason, icon: NeoIcons.problem),
           ),
+        // Signed out, but the keyring refused to delete the sign-in: the app
+        // tries again.
+        if (!system.signedIn && ref.watch(sessionDeleteFailuresProvider).contains(system.id))
+          Padding(
+            key: const ValueKey('sign-out-not-deleted'),
+            padding: const EdgeInsets.only(top: NeoSpace.s2),
+            child: NoticeBox(text: l10n.settingsSignOutNotDeleted, icon: NeoIcons.problem),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
           child: Wrap(

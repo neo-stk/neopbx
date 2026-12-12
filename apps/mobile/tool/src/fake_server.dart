@@ -277,6 +277,10 @@ class FakeNeoPbx {
   /// "METHOD /path" of every request, in order.
   final requests = <String>[];
 
+  /// Requests that wait before they are answered, by "METHOD /path" prefix:
+  /// the request is answered once its future completes.
+  final holds = <String, Future<void>>{};
+
   late Uri address;
 
   Future<Uri> start({int port = 0, InternetAddress? host}) async {
@@ -619,6 +623,9 @@ class FakeNeoPbx {
   Future<void> _handle(HttpRequest r) async {
     final path = r.uri.path;
     requests.add('${r.method} $path');
+    for (final MapEntry(key: prefix, value: hold) in holds.entries) {
+      if ('${r.method} $path'.startsWith(prefix)) await hold;
+    }
     final isAppRoute = path.startsWith('/api/app/');
     final isDpop = _isDpopAuth(r);
     if ((isAppRoute || isDpop) && r.headers.value(HttpHeaders.cookieHeader) != null) {

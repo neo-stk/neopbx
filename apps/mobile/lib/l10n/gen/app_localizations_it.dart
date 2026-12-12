@@ -3272,6 +3272,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsSignInAgain => 'Accedi di nuovo';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Disconnesso. L\'accesso salvato non è ancora stato eliminato da questo dispositivo. NeoPBX riproverà.';
+
+  @override
   String get settingsSignOutPhone => 'Disconnetti da questo telefono';
 
   @override

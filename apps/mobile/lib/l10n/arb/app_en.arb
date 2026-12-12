@@ -4691,6 +4691,10 @@
   "@settingsSignInAgain": {
     "description": "Product key mobile.settings.sign_in_again"
   },
+  "settingsSignOutNotDeleted": "Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.",
+  "@settingsSignOutNotDeleted": {
+    "description": "Product key mobile.settings.sign_out_not_deleted"
+  },
   "settingsSignOutPhone": "Sign out of this phone",
   "@settingsSignOutPhone": {
     "description": "Product key mobile.settings.sign_out_phone"

@@ -3266,6 +3266,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsSignInAgain => 'Masuk lagi';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Sudah keluar. Info masuk yang tersimpan belum bisa dihapus dari perangkat ini. NeoPBX akan mencoba lagi.';
+
+  @override
   String get settingsSignOutPhone => 'Keluar dari ponsel ini';
 
   @override

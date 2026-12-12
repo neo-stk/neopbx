@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Isto termina a sessão deste telefone nesta central. Podes iniciar sessão novamente mais tarde.",
       "sessions_this_phone": "Este telefone",
       "sign_in_again": "Iniciar sessão de novo",
+      "sign_out_not_deleted": "Sessão terminada. Ainda não foi possível apagar o início de sessão guardado deste dispositivo. O NeoPBX vai tentar novamente.",
       "sign_out_phone": "Terminar sessão neste telefone",
       "sign_out_phone_confirm": "Deixas de receber chamadas de {name} neste telefone até iniciares sessão novamente.",
       "smart_paste": "Colagem inteligente",

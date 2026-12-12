@@ -3271,6 +3271,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsSignInAgain => 'Conectează-te din nou';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Deconectat. Autentificarea salvată nu a putut fi ștearsă încă de pe acest dispozitiv. NeoPBX încearcă din nou.';
+
+  @override
   String get settingsSignOutPhone => 'Deconectează-te de pe acest telefon';
 
   @override

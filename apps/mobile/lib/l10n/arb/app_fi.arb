@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Istunnot ja laitteet",
   "settingsSessionsThisPhone": "Tämä puhelin",
   "settingsSignInAgain": "Kirjaudu uudelleen",
+  "settingsSignOutNotDeleted": "Kirjauduttu ulos. Tallennettua kirjautumista ei vielä voitu poistaa tältä laitteelta. NeoPBX yrittää uudelleen.",
   "settingsSignOutPhone": "Kirjaudu ulos tästä puhelimesta",
   "settingsSignOutPhoneConfirm": "Et saa enää puheluita järjestelmästä {name} tähän puhelimeen ennen kuin kirjaudut uudelleen sisään.",
   "settingsSmartPaste": "Älykäs liittäminen",

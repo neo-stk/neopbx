@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "この端末はこの電話システムからサインアウトされます。あとでもう一度サインインできます。",
       "sessions_this_phone": "この端末",
       "sign_in_again": "もう一度サインイン",
+      "sign_out_not_deleted": "サインアウトしました。保存されたサインイン情報をこのデバイスからまだ削除できていません。NeoPBX が再試行します。",
       "sign_out_phone": "この端末からサインアウト",
       "sign_out_phone_confirm": "再度サインインするまで、この端末で {name} からの着信を受けられなくなります。",
       "smart_paste": "スマート貼り付け",

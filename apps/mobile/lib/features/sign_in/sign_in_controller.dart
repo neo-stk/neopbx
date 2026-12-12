@@ -310,8 +310,13 @@ class SignInFlow extends Notifier<SignInState> {
   ServerConnection? _setupConnection;
   AppSessionCredentials? _setupSession;
 
+  /// Read once: the key of a sign-in the person left is deleted after this
+  /// flow is gone, when it can no longer read providers.
+  late InstallKeyStore _keys;
+
   @override
   SignInState build() {
+    _keys = ref.read(installKeyStoreProvider);
     ref.onDispose(_disposeResources);
     return const SignInState();
   }
@@ -349,7 +354,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   Future<void> _deleteKeyBestEffort(String keyId) async {
     try {
-      await ref.read(installKeyStoreProvider).deleteKey(keyId);
+      await _keys.deleteKey(keyId);
     } on Object {
       // Best-effort cleanup when platform bindings are unavailable.
     }
@@ -512,15 +517,20 @@ class SignInFlow extends Notifier<SignInState> {
   /// Lazily generates this sign-in's hardware P-256 install key on first use
   /// and binds it to the active [PublicAppApiCaller].
   Future<(String keyId, AppInstall install)> _ensureSigningReady(ServerConnection connection) async {
-    final keyStore = ref.read(installKeyStoreProvider);
+    final keyStore = _keys;
     var keyId = _pendingKeyId;
     var install = _pendingInstall;
     if (keyId == null || install == null) {
-      keyId = _newKeyId();
+      keyId = _pendingKeyId ??= _newKeyId();
       await keyStore.ensureKey(keyId);
+      if (!ref.mounted) {
+        // The person left while the key was made: leaving deleted it
+        // maybe before it existed, so it goes again now.
+        await _deleteKeyBestEffort(keyId);
+        throw StateError('sign-in left');
+      }
       final rawName = await keyStore.installName();
       install = AppInstall(name: sanitizeInstallName(rawName), kind: installKind);
-      _pendingKeyId = keyId;
       _pendingInstall = install;
     }
     final caller = connection.caller;

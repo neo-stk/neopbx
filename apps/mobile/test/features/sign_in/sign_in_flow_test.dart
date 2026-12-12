@@ -10,8 +10,10 @@ import 'package:neopbx/core/api/dpop.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' hide Provider;
 import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/browser_sign_in.dart';
 import 'package:neopbx/core/platform/enrolment_platform.dart';
+import 'package:neopbx/core/platform/install_key.dart';
 import 'package:neopbx/core/platform/passkey_sign_in.dart';
 import 'package:neopbx/core/storage/linux_secret_store.dart';
 import 'package:neopbx/core/storage/stores.dart';
@@ -95,13 +97,61 @@ class _BrokenRead extends MemorySecretStore {
   Future<String?> read(String key) async => throw StateError('keystore');
 }
 
+/// A keyring whose writes of a session can be held, and whose deletes it
+/// can refuse (a dismissed unlock prompt).
+class _Keyring extends MemorySecretStore {
+  Completer<void>? holdWrites;
+  bool refuseDeletes = false;
+  int heldWrites = 0;
+
+  @override
+  Future<void> write(String key, String value) async {
+    final hold = holdWrites;
+    if (hold != null && key.startsWith('session.')) {
+      heldWrites++;
+      await hold.future;
+    }
+    await super.write(key, value);
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    if (refuseDeletes && key.startsWith('session.')) throw StateError('unlock prompt dismissed');
+    await super.delete(key);
+  }
+}
+
+/// Install keys whose making can be held.
+class _SlowKeys extends MemoryInstallKeyStore {
+  _SlowKeys({super.deviceLabel});
+
+  Completer<void>? hold;
+  int making = 0;
+
+  @override
+  Future<InstallPublicKey> ensureKey(String keyId) async {
+    making++;
+    await hold?.future;
+    return super.ensureKey(keyId);
+  }
+}
+
+/// Waits until [done] holds, a short while at most.
+Future<void> _until(bool Function() done) async {
+  for (var i = 0; i < 500 && !done(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+  expect(done(), isTrue);
+}
+
 void main() {
   late FakeNeoPbx server;
   late String url;
   late ProviderContainer container;
-  late MemorySecretStore secrets;
-  late MemoryInstallKeyStore keys;
+  late _Keyring secrets;
+  late _SlowKeys keys;
   late _FakeBrowser browser;
+  late ProviderSubscription<SignInState> signInListener;
   late _FakePasskey passkey;
   late FakeEnrolmentPlatform enrolment;
 
@@ -109,8 +159,8 @@ void main() {
     HttpOverrides.global = null;
     server = FakeNeoPbx(goldenDir: goldenCasesDir);
     url = (await server.start()).toString();
-    secrets = MemorySecretStore();
-    keys = MemoryInstallKeyStore();
+    secrets = _Keyring();
+    keys = _SlowKeys();
     browser = _FakeBrowser();
     passkey = _FakePasskey();
     enrolment = FakeEnrolmentPlatform();
@@ -127,7 +177,7 @@ void main() {
         enrolmentPlatformProvider.overrideWithValue(enrolment),
       ],
     );
-    container.listen(signInProvider, (_, _) {});
+    signInListener = container.listen(signInProvider, (_, _) {});
   });
   tearDown(() async {
     await enrolment.dispose();
@@ -394,7 +444,7 @@ void main() {
   test(
     'identity provider confirmation page shows recognizable install name and treats sign_in_cancelled as cancel',
     () async {
-      keys = MemoryInstallKeyStore(deviceLabel: 'NeoPBX on Pixel 9');
+      keys = _SlowKeys(deviceLabel: 'NeoPBX on Pixel 9');
       container = ProviderContainer(
         overrides: [
           appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
@@ -830,5 +880,109 @@ void main() {
     expect(tampered.outcome, ProviderStepUpOutcome.failed);
     expect(server.steppedUpAppSessions, hasLength(1));
     browser.tamper = null;
+  });
+
+  test('a sign-out still waiting for the server leaves alone the sign-in made in the meantime (#1191)', () async {
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_owner', server.password);
+    final first = container.read(phoneSystemsProvider).value!.active!;
+    final firstSession = server.activeAppSessionIds.single;
+
+    final release = Completer<void>();
+    server.holds['DELETE /api/me/app-sessions/'] = release.future;
+    final signingOut = container.read(phoneSystemsProvider.notifier).signOut(first.id);
+    await _until(() => server.requests.contains('DELETE /api/me/app-sessions/$firstSession'));
+
+    // Signed in again while the server has not answered the sign-out yet.
+    container.invalidate(signInProvider);
+    container.listen(signInProvider, (_, _) {});
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_owner', server.password);
+    final second = container.read(phoneSystemsProvider).value!.active!;
+    expect(second.id, first.id);
+    expect(second.installKeyId, isNot(first.installKeyId));
+
+    release.complete();
+    await signingOut;
+    final now = container.read(phoneSystemsProvider).value!.active!;
+    expect(now.signedIn, isTrue, reason: 'the old sign-out ended only its own session');
+    expect(now.installKeyId, second.installKeyId);
+    expect(await keys.hasKey(second.installKeyId), isTrue);
+    expect(await keys.hasKey(first.installKeyId), isFalse);
+    final stored = AppSessionCredentials.decode(await secrets.read(now.sessionKey))!;
+    expect(stored.keyId, second.installKeyId);
+    expect(server.activeAppSessionIds, isNot(contains(firstSession)));
+    expect(await container.read(connectionProvider(now.id).future), isNotNull);
+  });
+
+  test('a sign-in that waits for the keyring goes into the list as it is when it lands', () async {
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_owner', server.password);
+    final systems = container.read(phoneSystemsProvider.notifier);
+    final first = container.read(phoneSystemsProvider).value!.active!;
+    final lab = PhoneSystem(
+      id: 'lab',
+      address: ServerAddress.parse('pbx.lab.fernhill.example').$1!,
+      name: 'Fernhill IT lab',
+      signedIn: true,
+    );
+    await systems.addAppSession(lab, testAppSession(systemId: 'lab', sessionId: 'sess-lab'));
+    await systems.markSignedOut('lab');
+
+    secrets.holdWrites = Completer<void>();
+    container.invalidate(signInProvider);
+    container.listen(signInProvider, (_, _) {});
+    await flow().checkAddress(url);
+    final signingIn = flow().signIn('e2e_owner', server.password);
+    await _until(() => secrets.heldWrites > 0);
+
+    // Removed while the sign-in waits for the keyring.
+    await systems.remove('lab');
+    secrets.holdWrites!.complete();
+    secrets.holdWrites = null;
+    await signingIn;
+
+    final now = container.read(phoneSystemsProvider).value!;
+    expect(now.systems.map((s) => s.id), [first.id]);
+    expect(now.active!.signedIn, isTrue);
+  });
+
+  test('a sign-out whose delete the keyring refuses: signed out, said at the system, deleted on the retry', () async {
+    await flow().checkAddress(url);
+    await flow().signIn('e2e_owner', server.password);
+    final first = container.read(phoneSystemsProvider).value!.active!;
+    container.listen(sessionDeleteFailuresProvider, (_, _) {});
+
+    secrets.refuseDeletes = true;
+    await container.read(phoneSystemsProvider.notifier).signOut(first.id);
+    final now = container.read(phoneSystemsProvider).value!.active!;
+    expect(now.signedIn, isFalse);
+    expect(server.activeAppSessionIds, isEmpty);
+    expect(container.read(sessionDeleteFailuresProvider), {first.id});
+    expect(await container.read(phoneSystemsRepositoryProvider).appSession(now), isNull);
+    expect(await container.read(connectionProvider(now.id).future), isNull);
+    expect(await secrets.read(now.sessionKey), isNotNull, reason: 'still in the keyring');
+
+    secrets.refuseDeletes = false;
+    await container.read(phoneSystemsRepositoryProvider).retryDeletes();
+    expect(await secrets.read(now.sessionKey), isNull);
+    expect(container.read(sessionDeleteFailuresProvider), isEmpty);
+  });
+
+  test('an install key made for a sign-in the person already left is deleted', () async {
+    await flow().checkAddress(url);
+    keys.hold = Completer<void>();
+    final signingIn = flow().signIn('e2e_owner', server.password);
+    await _until(() => keys.making > 0);
+
+    // The person leaves the sign-in while the key is being made: the
+    // screen goes, and with it the flow.
+    signInListener.close();
+    await pumpEventQueue();
+    keys.hold!.complete();
+    await signingIn;
+    await pumpEventQueue();
+    expect(keys.keyIds, isEmpty);
+    expect(server.requests, isNot(contains('POST /api/app/sign-in/password')));
   });
 }

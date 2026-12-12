@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Hiermee meld je deze telefoon af bij deze telefooncentrale. Je kunt je later opnieuw aanmelden.",
       "sessions_this_phone": "Deze telefoon",
       "sign_in_again": "Opnieuw aanmelden",
+      "sign_out_not_deleted": "Afgemeld. De opgeslagen aanmelding kon nog niet van dit apparaat worden verwijderd. NeoPBX probeert het opnieuw.",
       "sign_out_phone": "Uitloggen op deze telefoon",
       "sign_out_phone_confirm": "Je ontvangt geen oproepen meer van {name} op deze telefoon totdat je weer inlogt.",
       "smart_paste": "Slim plakken",

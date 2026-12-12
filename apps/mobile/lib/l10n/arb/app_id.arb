@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sesi dan perangkat",
   "settingsSessionsThisPhone": "Ponsel ini",
   "settingsSignInAgain": "Masuk lagi",
+  "settingsSignOutNotDeleted": "Sudah keluar. Info masuk yang tersimpan belum bisa dihapus dari perangkat ini. NeoPBX akan mencoba lagi.",
   "settingsSignOutPhone": "Keluar dari ponsel ini",
   "settingsSignOutPhoneConfirm": "Anda tidak akan menerima panggilan dari {name} di ponsel ini hingga masuk kembali.",
   "settingsSmartPaste": "Tempel cerdas",

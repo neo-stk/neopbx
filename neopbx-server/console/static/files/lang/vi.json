@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Thao tác này sẽ đăng xuất điện thoại này khỏi hệ thống điện thoại này. Bạn có thể đăng nhập lại sau.",
       "sessions_this_phone": "Điện thoại này",
       "sign_in_again": "Đăng nhập lại",
+      "sign_out_not_deleted": "Đã đăng xuất. Chưa thể xóa thông tin đăng nhập đã lưu khỏi thiết bị này. NeoPBX sẽ thử lại.",
       "sign_out_phone": "Đăng xuất khỏi điện thoại này",
       "sign_out_phone_confirm": "Bạn sẽ không nhận được cuộc gọi từ {name} trên điện thoại này cho đến khi đăng nhập lại.",
       "smart_paste": "Dán thông minh",
