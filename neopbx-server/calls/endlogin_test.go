@@ -87,6 +87,17 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	})
 	must(t, err)
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, nil)
+	dropBob := func() {
+		t.Helper()
+		endpoints := []string{astconf.DeviceEndpoint("b1")}
+		removed, err := svc.DropContacts(ctx, endpoints)
+		must(t, err)
+		contacts, err := p.Asterisk.CLI(ctx, "database show registrar/contact")
+		must(t, err)
+		if removed != 1 || len(pbx.ContactKeys(contacts, endpoints)) != 0 {
+			t.Fatal("expected Bob's one contact to be removed during the call")
+		}
+	}
 
 	// Up on the old registration when the contacts go
 	out, err := a1.Dial(ctx, "202")
@@ -95,8 +106,7 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	must(t, err)
 	must(t, in.Answer(ctx))
 	must(t, out.HearsOnly(ctx, b1.Tone()))
-	_, err = svc.DropContacts(ctx, []string{astconf.DeviceEndpoint("b1")})
-	must(t, err)
+	dropBob()
 	must(t, out.HearsOnly(ctx, b1.Tone()))
 	must(t, in.HearsOnly(ctx, a1.Tone()))
 	must(t, in.Hangup(ctx))
@@ -118,8 +128,7 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	must(t, err)
 	ring, err := b1new.WaitCall(ctx)
 	must(t, err)
-	_, err = svc.DropContacts(ctx, []string{astconf.DeviceEndpoint("b1")})
-	must(t, err)
+	dropBob()
 	must(t, ring.Answer(ctx))
 	must(t, out.HearsOnly(ctx, b1new.Tone()))
 	must(t, ring.HearsOnly(ctx, a1.Tone()))
