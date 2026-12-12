@@ -15,7 +15,7 @@ import { homePlan, PLANS } from './plans.ts';
 import { scriptMatches } from './sites.ts';
 import { load } from './storage.ts';
 import { answer, ask, callFromPage, pendingCall, type AskDeps } from './ask.ts';
-import { isEmergencyCall, refreshEmergencyList } from './emergency.ts';
+import { isEmergencyCallNow, refreshEmergencyList } from './emergency.ts';
 import { callNumber } from './calling.ts';
 import { t } from './texts.ts';
 import { showToast } from './toast.ts';
@@ -93,7 +93,7 @@ const asking: AskDeps = {
 	call: (number) => callNumber(number, t),
 	newId: () => crypto.randomUUID(),
 	now: () => Date.now(),
-	emergency: (number) => isEmergencyCall(number)
+	emergency: (number) => isEmergencyCallNow(number, fetch)
 };
 
 /** The origin of the page a message or a menu click came from, "" when it has none. */
@@ -114,7 +114,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 		return;
 	}
 	// The person chose the selection, but an emergency number always asks
-	void isEmergencyCall(number).then((emergency) => {
+	void isEmergencyCallNow(number, fetch).then((emergency) => {
 		if (emergency) return ask(number, siteOf(tab?.url), tab?.id ?? -1, asking);
 		return callNumber(number, t).then((r) => toast(tab?.id, r.text, r.ok));
 	});

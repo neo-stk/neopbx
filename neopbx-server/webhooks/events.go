@@ -2,6 +2,7 @@ package webhooks
 
 import (
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -49,6 +50,17 @@ const (
 	// TypeVoicemailReceived is a new voicemail message: the audit entry
 	// voicemail.message_received with the box and the call.
 	TypeVoicemailReceived = "voicemail.received"
+	// The fax events (docs/fax.md): each carries the fax as GET
+	// /api/faxes/{id} answers it. Received, sent, failed and cancelled are
+	// its end; progress is each change of its stage (dialling, connected,
+	// sending, waiting for a retry); page is the start of each page, for
+	// whoever wants that many.
+	TypeFaxReceived  = fax.EventReceived
+	TypeFaxSent      = fax.EventSent
+	TypeFaxFailed    = fax.EventFailed
+	TypeFaxCancelled = fax.EventCancelled
+	TypeFaxProgress  = fax.EventProgress
+	TypeFaxPage      = fax.EventPage
 	// TypeWebhookPaused tells the other webhooks that one was paused.
 	TypeWebhookPaused = "webhook.paused"
 	// TypeWebhookTest is what the test button sends, to one webhook.
@@ -64,6 +76,7 @@ const (
 	groupQueues      = "queues"
 	groupRoutePoints = "route_points"
 	groupVoicemail   = "voicemail"
+	groupFax         = "fax"
 	groupAccounts    = "accounts"
 	groupSecurity    = "security"
 	groupAudit       = "audit"
@@ -126,6 +139,12 @@ var Catalogue = []EventType{
 	}},
 	{TypeRoutePointOffered, groupRoutePoints, true, func() any { return exampleOffer() }},
 	{TypeVoicemailReceived, groupVoicemail, true, func() any { return exampleAudit("voicemail.message_received", "voicemail_box", "6") }},
+	{TypeFaxReceived, groupFax, true, func() any { return exampleFax(fax.DirectionIn, fax.StatusReceived, fax.StageDone, 0) }},
+	{TypeFaxSent, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusSent, fax.StageDone, 0) }},
+	{TypeFaxFailed, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusFailed, fax.StageFailed, 0) }},
+	{TypeFaxCancelled, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusCancelled, fax.StageCancelled, 0) }},
+	{TypeFaxProgress, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusQueued, fax.StageRetryWait, 0) }},
+	{TypeFaxPage, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusSending, fax.StageSending, 3) }},
 	{TypeAccountCreated, groupAccounts, true, func() any { return exampleAudit("account.created", "account", "14") }},
 	{TypeAccountUpdated, groupAccounts, true, func() any { return exampleAudit("account.updated", "account", "14") }},
 	{TypeAccountDisabled, groupAccounts, true, func() any { return exampleAudit("account.disabled", "account", "14") }},
@@ -274,7 +293,7 @@ func exampleRecord() calling.Call {
 		ID: exampleCallID, DepartmentID: "2", Direction: "inbound", FromNumber: exampleOutside, ToNumber: exampleDID,
 		ToName: "Ben Schulz", ToExtensionID: "6", AnsweredExtensionID: "6", AnsweredDeviceID: "9", TrunkID: "1", DID: exampleDID,
 		CallerIDReceived: exampleOutside, StartedAt: httpx.TimeOf(start), AnsweredAt: &answered, EndedAt: &ended,
-		RingMS: 6000, TalkMS: 83000, Outcome: "answered", EndedBy: "caller", Cause: 16,
+		RingMS: 6000, TalkMS: 83000, Outcome: "answered", EndedBy: "caller", Cause: 16, Kind: "voice",
 		Legs: []calling.CallLeg{
 			{ChannelID: exampleCallID + "-1", Role: "caller", TrunkID: "1", Number: exampleOutside, StartedAt: httpx.TimeOf(start),
 				AnsweredAt: &answered, EndedAt: &ended, Result: "hung_up", Cause: 16},
@@ -296,6 +315,33 @@ func exampleOffer() RoutePointCall {
 	c.To = live.Party{Number: "250"}
 	c.State = "ringing"
 	return RoutePointCall{RoutePointID: "1", RoutePointNumber: "250", TimeoutAt: httpx.TimeOf(exampleTime.Add(10 * time.Second)), Call: c}
+}
+
+// exampleFax is a fax of the Fernhill office's box in a stage.
+func exampleFax(direction, status, stage string, page int) fax.Fax {
+	sentBy := int64(6)
+	f := fax.Fax{ID: 41, BoxID: 3, BoxName: "Office", DepartmentID: 2, Direction: direction, Status: status, Stage: stage,
+		RemoteNumber: "+493023125950", RemoteName: "Hamburg office", RemoteStationID: "+49 30 23125950", Subject: "Offer",
+		Pages: 7, PagesDone: 7, RateBPS: 14400, ECM: true, T38: true, CallID: exampleCallID, FileBytes: 48210, HasDocument: true,
+		Attempts: 1, MaxAttempts: 3, CreatedAt: httpx.TimeOf(exampleTime.Add(-3 * time.Minute)),
+		StartedAt: httpx.TimeOf(exampleTime.Add(-2 * time.Minute)), FinishedAt: httpx.TimeOf(exampleTime)}
+	switch stage {
+	case fax.StageSending:
+		f.Page, f.PagesDone, f.FinishedAt = page, page-1, httpx.Time{}
+	case fax.StageFailed:
+		f.PagesDone, f.Error, f.Detail, f.Attempts = 2, "line_dropped", "The call dropped prematurely", 3
+	case fax.StageCancelled:
+		f.PagesDone = 2
+	case fax.StageRetryWait:
+		f.PagesDone, f.Error, f.Detail, f.FinishedAt = 0, "busy", "BUSY", httpx.Time{}
+		f.NextAttemptAt = httpx.TimeOf(exampleTime.Add(5 * time.Minute))
+	}
+	if direction == fax.DirectionOut {
+		f.SentBy = &sentBy
+	} else {
+		f.Subject, f.RemoteName, f.Attempts, f.MaxAttempts = "", "", 0, 1
+	}
+	return f
 }
 
 func exampleAudit(action, targetType, targetID string) auditlog.Row {

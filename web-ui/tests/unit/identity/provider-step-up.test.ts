@@ -143,7 +143,7 @@ describe('StepUpHost for a provider account', () => {
 		);
 		expect(screen.getByRole('link', { name: 'See the docs' })).toHaveAttribute(
 			'href',
-			'https://neopbx.org/docs/administration/identity#confirm-protected-changes'
+			'https://neopbx.org/docs/administration/provider-check#what-neopbx-asks-for'
 		);
 		expect(stepUpRequest.open).toBe(true);
 		await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -280,6 +280,36 @@ test('a provider account is not told it needs its password', async () => {
 	void stepUpRequest.ask();
 	await screen.findByRole('button', { name: 'Continue' });
 	expect(screen.queryByText('This change needs your password again.')).toBeNull();
+});
+
+test('a provider that sent no sign-in time is named for it, with the docs of that provider', async () => {
+	server.reply(
+		'GET /api/me',
+		ok({
+			...me.data,
+			identity_source: 'oidc',
+			identity_provider_id: '1',
+			identity_provider_name: 'Fernhill Entra',
+			identity_provider_kind: 'microsoft_entra_id'
+		})
+	);
+	render(StepUpHost);
+	const proven = stepUpRequest.ask();
+	await fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+	await windowAnswers('no_sign_in_time');
+	const alert = await screen.findByRole('alert');
+	expect(alert).toHaveTextContent(
+		'Fernhill Entra confirmed it is you but did not say when you signed in, so NeoPBX cannot accept it. An administrator has to let Fernhill Entra send the sign-in time.'
+	);
+	expect(alert).not.toHaveTextContent('did not ask you to sign in again');
+	// Another try would fail the same way until an administrator changes the provider
+	expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+	expect(screen.getByRole('link', { name: 'See the docs' })).toHaveAttribute(
+		'href',
+		'https://neopbx.org/docs/administration/provider-check#microsoft-entra-id'
+	);
+	await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+	await expect(proven).resolves.toBe(false);
 });
 
 test('signed out while the window was at the provider: the dialog says so and leads to the sign-in page', async () => {

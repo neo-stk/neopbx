@@ -11,6 +11,7 @@ import '../calls/call_providers.dart';
 import '../calls/call_state.dart';
 import '../push/push_providers.dart';
 import '../settings/settings_providers.dart';
+import 'strip/strip_state.dart';
 
 /// What the person did with a call's notification.
 enum CallNotificationAction { answer, decline }
@@ -312,14 +313,17 @@ final callNotificationsProvider = Provider<void>((ref) {
       if (party.number.isNotEmpty && party.number != party.name) party.number,
       if ((call.line ?? '').isNotEmpty) call.line!,
     ].join(', ');
-    unawaited(
-      notifier.showIncoming(
+    unawaited(() async {
+      // Hidden in the tray, the small incoming-call window shows the call
+      // instead (incomingPopupProvider).
+      if (!await ref.read(desktopWindowProvider).visible()) return;
+      await notifier.showIncoming(
         title: party.name.isEmpty ? l10n.desktopIncomingTitle : party.name,
         body: body.isEmpty ? l10n.desktopIncomingTitle : body,
         answer: l10n.answer,
         decline: l10n.decline,
-      ),
-    );
+      );
+    }());
   }
 
   ref.listen<CallViewState?>(currentCallProvider.select((c) => c.value), (prev, next) {

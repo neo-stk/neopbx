@@ -196,7 +196,11 @@ class ServerStatusRepository implements StatusRepository {
 
   final Future<ServerConnection?> Function() getConnection;
   final DateTime Function() _now;
-  final void Function()? onSignedOut;
+
+  /// The live connection says the session ended: with that connection's
+  /// session, so only it is signed out.
+  final void Function(String? sessionId)? onSignedOut;
+  String? _liveSessionId;
 
   final _updates = StreamController<MyStatusSnapshot>.broadcast();
   LiveEventLease? _liveLease;
@@ -284,6 +288,7 @@ class ServerStatusRepository implements StatusRepository {
     _socketSub = socket.messages.listen(_onLiveMessage);
     _stateSub = socket.states.listen(_onLiveState);
     _liveLease = conn.acquireLiveEvents();
+    _liveSessionId = conn.appSessionId;
     _onLiveState(socket.state);
   }
 
@@ -291,7 +296,7 @@ class ServerStatusRepository implements StatusRepository {
     if (_disposed || state.status != LiveStatus.signedOut) return;
     _cancelExpiry();
     _extensionId = null;
-    onSignedOut?.call();
+    onSignedOut?.call(_liveSessionId);
   }
 
   void _onLiveMessage(LiveMessage message) {
@@ -529,7 +534,11 @@ final statusRepositoryProvider = Provider<StatusRepository>((ref) {
     now: ref.watch(statusClockProvider),
     onSignedOut: systemId == null
         ? null
-        : () => unawaited(ref.read(phoneSystemsProvider.notifier).markSignedOut(systemId)),
+        : (sessionId) => unawaited(
+            ref
+                .read(phoneSystemsProvider.notifier)
+                .markSignedOut(systemId, session: sessionId == null ? null : (sessionId: sessionId, keyId: '')),
+          ),
   );
   ref.onDispose(repo.dispose);
   return repo;

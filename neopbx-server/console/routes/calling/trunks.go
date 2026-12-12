@@ -269,10 +269,8 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 		if id, err = h.s.CreateTrunk(r.Context(), tx, t, password); err != nil {
 			return err
 		}
-		for _, n := range in.Numbers {
-			if _, err := h.s.CreateDID(r.Context(), tx, calling.DID{Number: n, TrunkID: id, DepartmentID: dept}); err != nil {
-				return err
-			}
+		if _, err := h.s.CreateDIDs(r.Context(), tx, in.Numbers, calling.DID{TrunkID: id, DepartmentID: dept}); err != nil {
+			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "trunk.created", TargetType: "trunk", TargetID: idText(id),
 			Details: map[string]any{"name": t.Name, "template": t.TemplateID, "numbers": len(in.Numbers)}})
@@ -514,7 +512,7 @@ func (h *handlers) listDIDs(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "list", err)
 		return
 	}
-	kit.OK(w, r, page(items, total, limit, offset))
+	h.answerDIDs(w, r, items, total, limit, offset)
 }
 
 type didFields struct {
@@ -597,7 +595,7 @@ func (h *handlers) createDID(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	kit.Created(w, r, created)
+	h.answerDID(w, r, created, http.StatusCreated)
 }
 
 func (h *handlers) did(w http.ResponseWriter, r *http.Request, need string) (calling.DID, bool) {
@@ -615,7 +613,7 @@ func (h *handlers) did(w http.ResponseWriter, r *http.Request, need string) (cal
 
 func (h *handlers) getDID(w http.ResponseWriter, r *http.Request) {
 	if d, ok := h.did(w, r, "number.view"); ok {
-		kit.OK(w, r, d)
+		h.answerDID(w, r, d, http.StatusOK)
 	}
 }
 
@@ -654,7 +652,7 @@ func (h *handlers) updateDID(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	kit.OK(w, r, d)
+	h.answerDID(w, r, d, http.StatusOK)
 }
 
 func (h *handlers) deleteDID(w http.ResponseWriter, r *http.Request) {

@@ -23,8 +23,9 @@ var globalFlagHelp = []NameHelp{
 	{"-f key=value", "add a text field to the request body"},
 	{"-F key=json", "add a JSON value to the request body: a number, true or false, a list"},
 	{"--data JSON", "the whole request body, or @file.json"},
-	{"--file PATH", "the file to upload, for commands that take one"},
+	{"--file PATH", "the file to upload, for commands that take one; repeat it where a command takes several"},
 	{"-y, --yes", "do not ask before deleting or ending something"},
+	{"--follow", "for a command that can (neopbx fax show): print the record each time it changes, until it ended"},
 	{"--insecure", "do not check the server's certificate"},
 	{"--ca-cert FILE", "trust this CA certificate for the server (or " + EnvCACert + ")"},
 	{"--allow-http", "allow plain HTTP to another machine (or " + EnvAllowHTTP + "=1); the token is not encrypted then"},
@@ -233,6 +234,9 @@ func needsLines(c *Command) []string {
 	}
 	if c.Destructive {
 		out = append(out, "Deletes or ends something for good: asks first, or pass --yes.")
+	}
+	if c.Follow != nil {
+		out = append(out, "Takes --follow: prints each change of "+c.Follow.Field+" until it is "+strings.Join(c.Follow.Done, ", ")+".")
 	}
 	if c.Exec {
 		out = append(out, "Runs something on the server or a phone (neopbx mcp offers it only with --allow-exec).")

@@ -7,8 +7,11 @@ import 'api_caller.dart';
 import 'cookie_jar.dart';
 import 'server_address.dart';
 
-/// The app's version, sent in the User-Agent.
-const appVersion = '0.0.1';
+/// The app's version, sent in the User-Agent and shown in Settings: the
+/// release's, which its packages are built with
+/// (`--dart-define=NEOPBX_VERSION=X.Y.Z`, tool/package_linux.sh); 0.0.1 for
+/// a build without it.
+const appVersion = String.fromEnvironment('NEOPBX_VERSION', defaultValue: '0.0.1');
 
 /// An HTTP client for the app: only valid certificates (the platform's
 /// trust store decides; there is no switch to accept others), no redirects.

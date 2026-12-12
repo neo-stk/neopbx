@@ -37,6 +37,7 @@ class LinuxSecretStore implements SecretStoreLock {
     DBusClient Function()? client,
     this.application = 'org.neopbx.app',
     this.promptTimeout = const Duration(minutes: 2),
+    this.callDeadline = const Duration(seconds: 20),
   }) : _newClient = client ?? DBusClient.session;
 
   final DBusClient Function() _newClient;
@@ -46,6 +47,19 @@ class LinuxSecretStore implements SecretStoreLock {
   /// is dismissed and the keyring counts as locked, so nothing that waits
   /// for a secret (a token refresh holds its lock) waits without end.
   final Duration promptTimeout;
+
+  /// How long one call to the secret service may take, apart from the
+  /// person's answer to a prompt. A service that does not answer in time
+  /// counts as a refusal, so a queue of secret writes goes on.
+  final Duration callDeadline;
+
+  Future<T> _call<T>(Future<T> call) => call.timeout(
+    callDeadline,
+    onTimeout: () {
+      _session = null;
+      throw const SecretStoreException(SecretStoreFailure.locked, 'no answer from the secret service');
+    },
+  );
 
   static const _serviceName = 'org.freedesktop.secrets';
   static const _serviceIface = 'org.freedesktop.Secret.Service';
@@ -88,10 +102,12 @@ class LinuxSecretStore implements SecretStoreLock {
     if (existing != null) return existing;
     // "plain": the secret travels over the person's own session bus, which
     // only their processes reach.
-    final r = await _service.callMethod(_serviceIface, 'OpenSession', [
-      const DBusString('plain'),
-      const DBusVariant(DBusString('')),
-    ], replySignature: DBusSignature('vo'));
+    final r = await _call(
+      _service.callMethod(_serviceIface, 'OpenSession', [
+        const DBusString('plain'),
+        const DBusVariant(DBusString('')),
+      ], replySignature: DBusSignature('vo')),
+    );
     return _session = r.returnValues[1].asObjectPath();
   }
 
@@ -113,7 +129,7 @@ class LinuxSecretStore implements SecretStoreLock {
       signature: DBusSignature('bv'),
     );
     final done = completed.first;
-    await object.callMethod(_promptIface, 'Prompt', [const DBusString('')], replySignature: DBusSignature(''));
+    await _call(object.callMethod(_promptIface, 'Prompt', [const DBusString('')], replySignature: DBusSignature('')));
     final DBusSignal signal;
     try {
       signal = await done.timeout(promptTimeout);
@@ -131,17 +147,17 @@ class LinuxSecretStore implements SecretStoreLock {
 
   Future<void> _unlock(List<DBusObjectPath> paths) async {
     if (paths.isEmpty) return;
-    final r = await _service.callMethod(_serviceIface, 'Unlock', [
-      DBusArray.objectPath(paths),
-    ], replySignature: DBusSignature('aoo'));
+    final r = await _call(
+      _service.callMethod(_serviceIface, 'Unlock', [DBusArray.objectPath(paths)], replySignature: DBusSignature('aoo')),
+    );
     await _prompt(r.returnValues[1].asObjectPath());
   }
 
   /// The items that hold [key], unlocked.
   Future<List<DBusObjectPath>> _find(String key) async {
-    final r = await _service.callMethod(_serviceIface, 'SearchItems', [
-      _attributes(key),
-    ], replySignature: DBusSignature('aoao'));
+    final r = await _call(
+      _service.callMethod(_serviceIface, 'SearchItems', [_attributes(key)], replySignature: DBusSignature('aoao')),
+    );
     final unlocked = r.returnValues[0].asObjectPathArray().toList();
     final locked = r.returnValues[1].asObjectPathArray().toList();
     await _unlock(locked);
@@ -153,12 +169,16 @@ class LinuxSecretStore implements SecretStoreLock {
   @override
   Future<bool> isUnlocked() async {
     try {
-      final r = await _service.callMethod(_serviceIface, 'ReadAlias', [
-        const DBusString('default'),
-      ], replySignature: DBusSignature('o'));
+      final r = await _call(
+        _service.callMethod(_serviceIface, 'ReadAlias', [
+          const DBusString('default'),
+        ], replySignature: DBusSignature('o')),
+      );
       final collection = r.returnValues[0].asObjectPath();
       if (collection == _none) return false;
-      final locked = await _object(collection).getProperty(_collectionIface, 'Locked', signature: DBusSignature('b'));
+      final locked = await _call(
+        _object(collection).getProperty(_collectionIface, 'Locked', signature: DBusSignature('b')),
+      );
       return !locked.asBoolean();
     } on Object {
       return false;
@@ -166,22 +186,28 @@ class LinuxSecretStore implements SecretStoreLock {
   }
 
   Future<DBusObjectPath> _defaultCollection() async {
-    final r = await _service.callMethod(_serviceIface, 'ReadAlias', [
-      const DBusString('default'),
-    ], replySignature: DBusSignature('o'));
+    final r = await _call(
+      _service.callMethod(_serviceIface, 'ReadAlias', [
+        const DBusString('default'),
+      ], replySignature: DBusSignature('o')),
+    );
     var collection = r.returnValues[0].asObjectPath();
     if (collection == _none) {
       // A keyring without a default collection asks the person for one.
-      final made = await _service.callMethod(_serviceIface, 'CreateCollection', [
-        DBusDict.stringVariant({'org.freedesktop.Secret.Collection.Label': const DBusString('Login')}),
-        const DBusString('default'),
-      ], replySignature: DBusSignature('oo'));
+      final made = await _call(
+        _service.callMethod(_serviceIface, 'CreateCollection', [
+          DBusDict.stringVariant({'org.freedesktop.Secret.Collection.Label': const DBusString('Login')}),
+          const DBusString('default'),
+        ], replySignature: DBusSignature('oo')),
+      );
       collection = made.returnValues[0].asObjectPath();
       if (collection == _none) {
         collection = (await _prompt(made.returnValues[1].asObjectPath())).asObjectPath();
       }
     }
-    final locked = await _object(collection).getProperty(_collectionIface, 'Locked', signature: DBusSignature('b'));
+    final locked = await _call(
+      _object(collection).getProperty(_collectionIface, 'Locked', signature: DBusSignature('b')),
+    );
     if (locked.asBoolean()) await _unlock([collection]);
     return collection;
   }
@@ -191,8 +217,9 @@ class LinuxSecretStore implements SecretStoreLock {
     final items = await _find(key);
     if (items.isEmpty) return null;
     final session = await _openSession();
-    final r = await _object(items.first)
-        .callMethod(_itemIface, 'GetSecret', [session], replySignature: DBusSignature('(oayays)'));
+    final r = await _call(
+      _object(items.first).callMethod(_itemIface, 'GetSecret', [session], replySignature: DBusSignature('(oayays)')),
+    );
     final secret = r.returnValues[0].asStruct();
     return utf8.decode(secret[2].asByteArray().toList());
   });
@@ -201,26 +228,30 @@ class LinuxSecretStore implements SecretStoreLock {
   Future<void> write(String key, String value) => _guard(() async {
     final collection = await _defaultCollection();
     final session = await _openSession();
-    final r = await _object(collection).callMethod(_collectionIface, 'CreateItem', [
-      DBusDict.stringVariant({
-        'org.freedesktop.Secret.Item.Label': DBusString('NeoPBX $key'),
-        'org.freedesktop.Secret.Item.Attributes': _attributes(key),
-      }),
-      DBusStruct([
-        session,
-        DBusArray.byte(const []),
-        DBusArray.byte(utf8.encode(value)),
-        const DBusString('text/plain; charset=utf8'),
-      ]),
-      const DBusBoolean(true),
-    ], replySignature: DBusSignature('oo'));
+    final r = await _call(
+      _object(collection).callMethod(_collectionIface, 'CreateItem', [
+        DBusDict.stringVariant({
+          'org.freedesktop.Secret.Item.Label': DBusString('NeoPBX $key'),
+          'org.freedesktop.Secret.Item.Attributes': _attributes(key),
+        }),
+        DBusStruct([
+          session,
+          DBusArray.byte(const []),
+          DBusArray.byte(utf8.encode(value)),
+          const DBusString('text/plain; charset=utf8'),
+        ]),
+        const DBusBoolean(true),
+      ], replySignature: DBusSignature('oo')),
+    );
     await _prompt(r.returnValues[1].asObjectPath());
   });
 
   @override
   Future<void> delete(String key) => _guard(() async {
     for (final item in await _find(key)) {
-      final r = await _object(item).callMethod(_itemIface, 'Delete', const [], replySignature: DBusSignature('o'));
+      final r = await _call(
+        _object(item).callMethod(_itemIface, 'Delete', const [], replySignature: DBusSignature('o')),
+      );
       await _prompt(r.returnValues[0].asObjectPath());
     }
   });

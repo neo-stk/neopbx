@@ -522,6 +522,11 @@ func entries(w *World, statuses map[int64]Status, calls []engine.CallSnapshot, o
 		return n, err == nil && id != ""
 	}
 	for _, c := range calls {
+		// A fax call has no phone of a person in it: the sender of a fax
+		// is the call's From, but is neither calling nor talking (#1523)
+		if c.Fax != nil {
+			continue
+		}
 		held := map[int64]bool{}
 		if h := c.HeldBy; c.Held && h != nil {
 			if x, ok := extID(h.ExtensionID); ok {

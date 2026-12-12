@@ -8,6 +8,10 @@
 #
 # Usage: run.sh [go test flags...]     for example: run.sh -count=20 -failfast
 #
+# CALLS_PART splits the run in two for CI, whose job runs them side by side
+# (#1465): "fax" runs only the fax tests (package calls/faxcalls), "rest"
+# runs everything else. Unset runs both.
+#
 # The image is NEOPBX_ASTERISK_IMAGE, by default neopbx-asterisk:dev
 # (docker/asterisk/get.sh makes it).
 set -euo pipefail
@@ -16,8 +20,25 @@ here=$(cd "$(dirname "$0")" && pwd)
 cd "$here/../../neopbx-server"
 export NEOPBX_ASTERISK_IMAGE=${NEOPBX_ASTERISK_IMAGE:-neopbx-asterisk:dev}
 go=${GO:-go}
+part=${CALLS_PART:-}
 
-"$go" test -race -count=1 -tags calls "$@" ./calls/... ./carriersim/... ./provisioning/...
+case "$part" in
+fax)
+	exec "$go" test -race -count=1 -tags calls "$@" ./calls/faxcalls/
+	;;
+rest | "") ;;
+*)
+	echo "run.sh: CALLS_PART is fax, rest or unset, not $part" >&2
+	exit 2
+	;;
+esac
+
+calls=$("$go" list -tags calls ./calls/...)
+if [ "$part" = rest ]; then
+	calls=$(echo "$calls" | grep -v '/calls/faxcalls$')
+fi
+# shellcheck disable=SC2086 # one package per word
+"$go" test -race -count=1 -tags calls "$@" $calls ./carriersim/... ./provisioning/...
 # Only the phone farm's test through Asterisk: CI's job "phone farm" runs
 # its self-tests.
 "$go" test -race -count=1 -tags calls -run '^TestAsterisk' "$@" ./phonefarm/

@@ -130,7 +130,7 @@ describe('ProviderSheet', () => {
 		server.reply(`PUT ${path}`, ok(icon));
 		server.reply(`DELETE ${path}`, ok());
 		render(DialogHost);
-		render(ProviderSheet, { provider: p, onclose: vi.fn(), onsaved: vi.fn(), oniconchange });
+		render(ProviderSheet, { provider: p as never, onclose: vi.fn(), onsaved: vi.fn(), oniconchange });
 		const input = screen.getByLabelText('Sign-in button icon');
 		const file = new File(['image'], 'icon.svg', { type: 'image/svg+xml' });
 		await fireEvent.change(input, { target: { files: [file] } });
@@ -159,7 +159,9 @@ describe('ProviderSheet', () => {
 				userinfo_endpoint: 'u',
 				jwks_uri: 'j',
 				end_session_endpoint: '',
-				signing_keys: 2
+				signing_keys: 2,
+				kind: 'keycloak',
+				asks_auth_time: true
 			}),
 			{
 				status: 502,
@@ -183,5 +185,55 @@ describe('ProviderSheet', () => {
 		).toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: 'Test discovery' }));
 		expect(await screen.findByText('The server may not connect to this address.')).toBeInTheDocument();
+	});
+
+	test('Test discovery of Microsoft Entra ID says to add auth_time, with the docs', async () => {
+		server.reply(
+			'POST /api/settings/oidc/discover',
+			ok({
+				issuer: 'https://login.microsoftonline.com/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/v2.0',
+				authorization_endpoint: 'a',
+				token_endpoint: 't',
+				userinfo_endpoint: 'u',
+				jwks_uri: 'j',
+				end_session_endpoint: '',
+				signing_keys: 3,
+				kind: 'microsoft_entra_id',
+				asks_auth_time: false
+			})
+		);
+		render(ProviderSheet, { provider: null, onclose: vi.fn(), onsaved: vi.fn() });
+		expect(screen.queryByText(/optional claim auth_time/)).toBeNull();
+		await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Fernhill Entra');
+		await userEvent.type(
+			screen.getByRole('textbox', { name: /^Issuer URL/ }),
+			'https://login.microsoftonline.com/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/v2.0'
+		);
+		await fireEvent.click(screen.getByRole('button', { name: 'Test discovery' }));
+		expect(
+			await screen.findByText(
+				/Microsoft Entra ID sends the sign-in time only after you add the optional claim auth_time to the ID token of this app registration\. Without it, nobody can confirm a protected change through Fernhill Entra\./
+			)
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'How to change it' })).toHaveAttribute(
+			'href',
+			'https://neopbx.org/docs/administration/provider-check#microsoft-entra-id'
+		);
+	});
+
+	test('a provider whose last sign-in carried no auth_time says so on its sheet', async () => {
+		const p = { ...providers.data.items[0]!, auth_time_claim: 'missing' as const, kind: '' };
+		render(ProviderSheet, { provider: p, onclose: vi.fn(), onsaved: vi.fn() });
+		expect(
+			await screen.findByText(
+				new RegExp(
+					`The last sign-in through ${p.name} carried no sign-in time, so nobody can confirm a protected change through it\\. Let ${p.name} send auth_time in the ID token\\.`
+				)
+			)
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'How to change it' })).toHaveAttribute(
+			'href',
+			'https://neopbx.org/docs/administration/provider-check#what-neopbx-asks-for'
+		);
 	});
 });

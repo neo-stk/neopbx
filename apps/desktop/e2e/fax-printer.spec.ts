@@ -1,10 +1,10 @@
 /**
  * Print to fax on Linux, like a customer: the app from dist/ in Electron
- * with two phone systems (the seeded server of the test stack and the fake
- * one of fake-pbx.ts), the printer put into a real CUPS, documents printed
- * with lp, the fax window driven like a person, and the faxes checked where
- * they arrive: page by page in the server's PDF of the fax, and in the fake
- * system's copy of what was sent.
+ * with two phone systems (the seeded server of the test stack, whose web
+ * caller is the branch's, and the fake one of fake-pbx.ts, which keeps the
+ * printer while Ben is signed out of the stack), the printer put into a
+ * real CUPS, documents printed with lp, the web caller's fax sender driven
+ * like a person, and the faxes checked page by page in the server's PDF.
  *
  *   node build.ts
  *   NEOPBX_URL=... E2E_SECRETS_DIR=... FAX_E2E=cups xvfb-run -a npx playwright test e2e/fax-printer.spec.ts
@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFakePbx } from './fake-pbx.ts';
-import { barAt, pdfImages, testPdf } from './fax-docs.ts';
+import { barAt, pdfImages, testPdf, type PdfPage } from './fax-docs.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appDir = path.resolve(here, '..');
@@ -58,11 +58,28 @@ const lpstat = () => {
 	}
 };
 
+/** The jobs CUPS still holds for the account's queue: "" once the printer program took them all. */
+const jobs = () => {
+	const [bin, ...pre] = cmd('FAX_E2E_LPSTAT', 'lpstat');
+	try {
+		return execFileSync(bin!, [...pre, '-o', ours().queue], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+	} catch {
+		return '';
+	}
+};
+
+/** The rows of a page in the server's PDF, every fourth, with their longest black run in millimetres. */
+function rows(p: PdfPage): { y: number; mm: number }[] {
+	const out: { y: number; mm: number }[] = [];
+	for (let y = 0; y < p.height; y += 4) out.push({ y, mm: barAt(p, (y * 25.4) / 196, ((y + 1) * 25.4) / 196) });
+	return out;
+}
+
 /** The height in millimetres between the first and the last row with a long black run (the frame's top and bottom). */
-function frameHeightMm(p: { bars: number[]; yres: number }): number {
-	const long = p.bars.map((b, i) => (b > 100 ? i : -1)).filter((i) => i >= 0);
+function frameHeightMm(p: PdfPage): number {
+	const long = rows(p).filter((r) => r.mm > 100);
 	if (!long.length) return 0;
-	return ((long[long.length - 1]! - long[0]!) * 4 * 25.4) / p.yres;
+	return ((long[long.length - 1]!.y - long[0]!.y) * 25.4) / 196;
 }
 
 let app: ElectronApplication;
@@ -126,12 +143,20 @@ test.beforeAll(async () => {
 	const origin = new URL(server).origin;
 	await expect.poll(() => app.windows().some((w) => w.url().startsWith(origin)), { timeout: 60_000 }).toBe(true);
 	phone = app.windows().find((w) => w.url().startsWith(origin))!;
+	await signIn();
+});
+
+async function signIn(): Promise<void> {
 	await phone.waitForURL(/\/login/);
 	await phone.getByLabel('Username').fill('e2e_user');
 	await phone.getByLabel('Password', { exact: false }).first().fill(fs.readFileSync(path.join(secrets, 'e2e_password'), 'utf8').trim());
 	await phone.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await phone.waitForURL(/\/phone/);
-});
+	// The first sign-in on a device asks to test the audio
+	const audio = phone.getByRole('heading', { level: 1, name: 'Test your audio' });
+	await expect(audio.or(phone.getByRole('link', { name: 'Fax', exact: true }).first())).toBeVisible({ timeout: 30_000 });
+	if (await audio.isVisible()) await phone.getByRole('button', { name: 'Start' }).click();
+}
 
 test.afterAll(async () => {
 	await app?.close();
@@ -141,106 +166,134 @@ test.afterAll(async () => {
 
 const notes = () => app.evaluate(() => (globalThis as unknown as { notes: { title: string; body: string }[] }).notes);
 
-/** Waits for the window to go after a send (it closes when nothing else waits). */
-const gone = () => expect.poll(() => app.windows().some((x) => !x.isClosed() && x.url().endsWith('/fax.html')), { timeout: 60_000 }).toBe(false);
+/** The web caller's sender */
+const sheet = () => phone.getByRole('dialog', { name: 'New fax' });
+const documents = () => sheet().getByRole('list', { name: 'Documents' }).getByRole('listitem');
+const previewPages = () => sheet().getByRole('img', { name: /^Page \d+ of \d+$/ });
 
-async function faxWindow(): Promise<Page> {
-	const find = () => app.windows().filter((w) => !w.isClosed() && w.url().endsWith('/fax.html')).pop();
-	await expect.poll(() => !!find(), { timeout: 60_000 }).toBe(true);
-	const w = find()!;
-	await expect(w.getByRole('heading', { level: 1, name: 'Send as fax' })).toBeVisible();
-	return w;
+/**
+ * Printouts that come right after the printer program started are ones the
+ * print system kept while it was away (fax-handoff.ts): they are offered,
+ * not opened. A test of a printout made now starts after that.
+ */
+let quietAt = 0;
+async function afterBacklog(): Promise<void> {
+	const wait = quietAt - Date.now();
+	if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 }
 
-test('the printer goes into CUPS once Ben is signed in, its secret hidden', async () => {
-	await expect.poll(ourLine, { timeout: 60_000 }).not.toBe('');
-	const line = ourLine();
-	expect(line).toMatch(/^device for NeoPBX_Fax[A-Za-z0-9_]*: ipp:\/\/127\.0\.0\.1:\d+\/ipp\/print$/);
-	expect(line).not.toContain('fax:');
-});
-
-test('a document printed with lp opens the window with its pages', async () => {
-	fake.state.signedIn = true;
-	lp(path.join(docs, 'letter-2.pdf'));
-	const w = await faxWindow();
-	await expect(w.locator('.fax-pages img')).toHaveCount(2);
-	await expect(w.getByText(/2 pages/)).toBeVisible();
-	await expect(w.getByLabel('Phone system')).toHaveValue(STACK_ID);
-});
-
-test('a page opens large enough to read, page by page, and closing it keeps the fax', async () => {
-	const w = await faxWindow();
-	// Drawn at the fax's own resolution, shown wider than a column of thumbnails
-	const first = w.locator('.fax-pages img').first();
-	await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1728);
-	expect((await first.boundingBox())!.width).toBeGreaterThan(450);
-	await w.getByRole('button', { name: 'Page 1 of 2' }).click();
-	const viewer = w.getByRole('dialog', { name: 'Page 1 of 2' });
-	await expect(viewer).toBeVisible();
-	const big = w.locator('#viewer-img');
-	const width = await w.evaluate(() => window.innerWidth);
-	expect((await big.boundingBox())!.width).toBeGreaterThan(width * 0.8);
-	if (process.env.FAX_SHOTS_DIR) {
-		for (const colorScheme of ['light', 'dark'] as const) {
-			await w.emulateMedia({ colorScheme });
-			await w.screenshot({ path: path.join(process.env.FAX_SHOTS_DIR, `viewer-${colorScheme}.png`) });
-		}
-		await w.emulateMedia({ colorScheme: null });
-	}
-	await w.keyboard.press('ArrowRight');
-	await expect(w.getByRole('dialog', { name: 'Page 2 of 2' })).toBeVisible();
-	await expect(w.getByRole('button', { name: 'Next page' })).toBeDisabled();
-	await w.getByRole('button', { name: 'Whole page' }).click();
-	const box = (await big.boundingBox())!;
-	expect(box.y + box.height).toBeLessThanOrEqual(await w.evaluate(() => window.innerHeight));
-	await w.keyboard.press('Escape');
-	await expect(w.locator('#viewer')).toBeHidden();
-	if (process.env.FAX_SHOTS_DIR) {
-		for (const colorScheme of ['light', 'dark'] as const) {
-			await w.emulateMedia({ colorScheme });
-			await w.screenshot({ path: path.join(process.env.FAX_SHOTS_DIR, `window-${colorScheme}.png`) });
-		}
-		await w.emulateMedia({ colorScheme: null });
-	}
-	await expect(w.getByRole('heading', { level: 1, name: 'Send as fax' })).toBeVisible();
-	await expect(w.locator('.fax-pages img')).toHaveCount(2);
-});
-
-test('the number is checked as the server checks it', async () => {
-	const w = await faxWindow();
-	await w.getByLabel('Fax number').fill('fax the hotel');
-	await w.getByRole('button', { name: 'Send fax' }).click();
-	await expect(w.getByText('A fax number has digits, and a + only at the start.')).toBeVisible();
-	await w.getByLabel('Fax number').fill('');
-	await w.getByRole('button', { name: 'Send fax' }).click();
-	await expect(w.getByText('Enter a fax number.')).toBeVisible();
-});
-
-test('a second printout waits behind the first and joins it when asked', async () => {
-	const w = await faxWindow();
-	lp(path.join(docs, 'note-1.pdf'));
-	await expect(w.getByText('Another printout is waiting.')).toBeVisible({ timeout: 60_000 });
-	await w.getByRole('button', { name: 'Add its pages to this fax' }).click();
-	await expect(w.locator('.fax-pages img')).toHaveCount(3);
-	await expect(w.getByText('Another printout is waiting.')).toBeHidden();
-});
-
-test('the fax goes to the phone system with every page as printed', async () => {
-	const w = await faxWindow();
-	await w.getByLabel('Fax number').fill('+49 30 23125 941');
-	await w.getByLabel('Note on a cover page').fill('Please sign and send back.');
-	await w.getByRole('button', { name: 'Send fax' }).click();
-	await gone();
-	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125941', body: 'Waiting to be sent.' });
-	// The server keeps the fax as it will send it: the cover page, then the printed pages
-	const sent = await phone.evaluate(async () => {
-		const list = (await (await fetch('/api/faxes?direction=out&limit=1')).json()) as { data: { items: { id: string; pages: number; remote_number: string; cover: boolean }[] } };
+/** The newest fax Ben sent, with its document as the server keeps it */
+async function lastSent(): Promise<{ id: string; pages: number; remote_number: string; cover: boolean; pdf: string }> {
+	return phone.evaluate(async () => {
+		const list = (await (await fetch('/api/faxes?direction=out&limit=1')).json()) as {
+			data: { items: { id: string; pages: number; remote_number: string; cover: boolean }[] };
+		};
 		const f = list.data.items[0]!;
 		const pdf = new Uint8Array(await (await fetch(`/api/faxes/${f.id}/document`)).arrayBuffer());
 		let bin = '';
 		for (const b of pdf) bin += String.fromCharCode(b);
 		return { ...f, pdf: btoa(bin) };
 	});
+}
+
+test('the printer goes into CUPS once Ben is signed in, its secret hidden', async () => {
+	await expect.poll(ourLine, { timeout: 60_000 }).not.toBe('');
+	// The printer program runs from here on
+	quietAt = Date.now() + 47_000;
+	const line = ourLine();
+	expect(line).toMatch(/^device for NeoPBX_Fax[A-Za-z0-9_]*: ipp:\/\/127\.0\.0\.1:\d+\/ipp\/print$/);
+	expect(line).not.toContain('fax:');
+});
+
+test('a printout the print system kept until the printer program ran is offered with how many and since when, never opened by itself', async () => {
+	fake.state.signedIn = true;
+	const said = phone.getByText(/^1 printout waiting since \d/).first().waitFor({ timeout: 60_000 });
+	lp(path.join(docs, 'letter-2.pdf'));
+	await said;
+	// Not opened, so said outside the page too: the window may be in the tray
+	await expect.poll(notes).toContainEqual({ title: '1 printout waiting', body: 'Open the Fax tab to send or discard them.' });
+	quietAt = Math.max(quietAt, Date.now() + 22_000);
+	await phone.waitForTimeout(2000);
+	await expect(sheet()).toBeHidden();
+	await phone.getByRole('link', { name: 'Fax', exact: true }).first().click();
+	await phone.getByRole('button', { name: 'Open', exact: true }).click();
+	await expect(sheet()).toBeVisible();
+	await expect(documents()).toHaveCount(1);
+	await expect(documents().first()).toContainText('.tif');
+});
+
+test("the sender shows the printout's pages as the recipient gets them and checks the number as the server does", async () => {
+	// Nothing typed yet: the To field says what goes there, and no pages are drawn
+	await expect(sheet().getByLabel('To')).toHaveValue('');
+	await expect(sheet().getByLabel('To')).toHaveAttribute('placeholder', 'Fax number or name');
+	await expect(previewPages()).toHaveCount(0);
+	await expect(sheet().getByRole('button', { name: /^Send/ })).toBeDisabled();
+	await sheet().getByLabel('To').fill('fax the hotel 0');
+	await expect(sheet().getByText('This is not a fax number. Check it and type it again.')).toBeVisible({ timeout: 30_000 });
+	await sheet().getByLabel('To').fill('+49 30 23125 941');
+	await expect(previewPages()).toHaveCount(2, { timeout: 30_000 });
+	await expect(sheet().getByRole('button', { name: 'Send 2 pages' })).toBeEnabled();
+	if (process.env.FAX_SHOTS_DIR) {
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await phone.emulateMedia({ colorScheme });
+			// The colours change with a short transition
+			await phone.waitForTimeout(600);
+			await phone.screenshot({ path: path.join(process.env.FAX_SHOTS_DIR, `sender-${colorScheme}.png`) });
+		}
+		await phone.emulateMedia({ colorScheme: null });
+	}
+});
+
+test('a page of the printout opens large enough to read, page by page, and going back keeps the fax', async () => {
+	await sheet().getByRole('button', { name: 'Page 1 of 2' }).click();
+	const reader = sheet().getByRole('region', { name: 'Page 1 of 2' });
+	await expect(reader).toBeVisible();
+	const big = reader.locator('.big img');
+	// Drawn for the viewer's width, larger than the preview's 640 pixels, and shown across most of the sender
+	await expect.poll(() => big.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 30_000 }).toBeGreaterThan(640);
+	const sheetBox = (await sheet().boundingBox())!;
+	expect((await big.boundingBox())!.width).toBeGreaterThan(sheetBox.width * 0.6);
+	if (process.env.FAX_SHOTS_DIR) {
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await phone.emulateMedia({ colorScheme });
+			// The colours change with a short transition
+			await phone.waitForTimeout(600);
+			await phone.screenshot({ path: path.join(process.env.FAX_SHOTS_DIR, `viewer-${colorScheme}.png`) });
+		}
+		await phone.emulateMedia({ colorScheme: null });
+	}
+	await reader.focus();
+	await phone.keyboard.press('ArrowRight');
+	await expect(sheet().getByRole('region', { name: 'Page 2 of 2' })).toBeVisible();
+	await sheet().getByRole('button', { name: 'Page 1', exact: true }).click();
+	await expect(sheet().getByRole('region', { name: 'Page 1 of 2' })).toBeVisible();
+	// Escape goes back to the sender, not out of it, with nothing lost
+	await phone.keyboard.press('Escape');
+	await expect(sheet().getByRole('region', { name: /^Page \d of 2$/ })).toBeHidden();
+	await expect(sheet()).toBeVisible();
+	await expect(sheet().getByLabel('To')).toHaveValue('+49 30 23125 941');
+	await expect(documents()).toHaveCount(1);
+	await expect(previewPages()).toHaveCount(2);
+});
+
+test('a second printout waits behind the first and joins it when asked', async () => {
+	await afterBacklog();
+	lp(path.join(docs, 'note-1.pdf'));
+	await expect(sheet().getByText('1 more printout waiting')).toBeVisible({ timeout: 60_000 });
+	await sheet().getByRole('button', { name: 'Add its pages to this fax' }).click();
+	await expect(documents()).toHaveCount(2);
+	await expect(previewPages()).toHaveCount(3, { timeout: 30_000 });
+	await expect(sheet().getByText('1 more printout waiting')).toBeHidden();
+});
+
+test('the fax goes to the phone system with every page as printed', async () => {
+	await sheet().getByRole('switch', { name: 'Cover page' }).click();
+	await sheet().getByPlaceholder('A note for the recipient').fill('Please sign and send back.');
+	await sheet().getByRole('button', { name: 'Send 4 pages' }).click({ timeout: 30_000 });
+	await expect(sheet()).toBeHidden({ timeout: 60_000 });
+	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125941', body: 'Waiting to be sent.' });
+	// The server keeps the fax as it will send it: the cover page, then the printed pages
+	const sent = await lastSent();
 	expect(sent.remote_number).toBe('+493023125941');
 	expect(sent.cover).toBe(true);
 	expect(sent.pages).toBe(4);
@@ -257,55 +310,102 @@ test('the fax goes to the phone system with every page as printed', async () => 
 	}
 });
 
-test('a landscape page and a US Letter page arrive whole, upright and within the fax line', async () => {
+test('a printout opens the sender with its pages while the web caller shows another tab, and brings the window up from the tray', async () => {
+	await phone.getByRole('link', { name: 'Team', exact: true }).first().click();
+	await phone.waitForURL(/\/phone\/team$/);
+	// To the tray: the window is hidden, as when its close button was clicked
+	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.hide()));
+	await afterBacklog();
 	lp(path.join(docs, 'landscape-1.pdf'));
-	let w = await faxWindow();
-	await w.getByLabel('Phone system').selectOption(FAKE_ID);
-	await expect(w.getByLabel('Phone system')).toHaveValue(FAKE_ID);
-	await w.getByLabel('Fax number').fill('+49 30 23125 942');
-	await w.getByRole('button', { name: 'Send fax' }).click();
-	await expect.poll(() => fake.faxes.length, { timeout: 60_000 }).toBe(1);
-	await gone();
-	const land = fake.faxes[0]!.pages[0]!;
+	await expect(sheet()).toBeVisible({ timeout: 60_000 });
+	expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible()))).toBe(true);
+	await expect(phone).toHaveURL(/\/phone\/fax$/);
+	await expect(documents()).toHaveCount(1);
+	await sheet().getByLabel('To').fill('+49 30 23125 942');
+	await sheet().getByRole('button', { name: 'Send 1 page' }).click({ timeout: 30_000 });
+	await expect(sheet()).toBeHidden({ timeout: 60_000 });
+	const land = pdfImages(Buffer.from((await lastSent()).pdf, 'base64'))[0]!;
 	expect(land.width).toBe(1728);
 	// Upright: the frame runs most of the fax page's height; a page left on its side would be shrunk to the width (about 150 mm)
 	expect(frameHeightMm(land)).toBeGreaterThan(170);
-	expect(Math.max(...land.bars)).toBeGreaterThan(170);
+	expect(barAt(land, 0, 300)).toBeGreaterThan(170);
+});
 
+test('a US Letter page arrives whole, upright and within the fax line', async () => {
 	lp(path.join(docs, 'us-letter-1.pdf'), 'Letter');
-	w = await faxWindow();
-	await w.getByLabel('Phone system').selectOption(FAKE_ID);
-	await w.getByLabel('Fax number').fill('+49 30 23125 943');
-	await w.getByRole('button', { name: 'Send fax' }).click();
-	await expect.poll(() => fake.faxes.length, { timeout: 60_000 }).toBe(2);
-	await gone();
-	const letter = fake.faxes[1]!.pages[0]!;
+	await expect(sheet()).toBeVisible({ timeout: 60_000 });
+	await sheet().getByLabel('To').fill('+49 30 23125 943');
+	await sheet().getByRole('button', { name: 'Send 1 page' }).click({ timeout: 30_000 });
+	await expect(sheet()).toBeHidden({ timeout: 60_000 });
+	const sent = await lastSent();
+	expect(sent.remote_number).toBe('+493023125943');
+	const letter = pdfImages(Buffer.from(sent.pdf, 'base64'))[0]!;
 	expect(letter.width).toBe(1728);
 	// The whole frame came through: 30 mm less than Letter's 11 inches high, and nearly the fax line's width
 	expect(Math.abs(frameHeightMm(letter) - (279.4 - 30))).toBeLessThanOrEqual(6);
-	expect(Math.max(...letter.bars)).toBeGreaterThan(180);
+	expect(barAt(letter, 0, 300)).toBeGreaterThan(180);
 });
 
-test('a phone system the person is signed out of asks to sign in and keeps the pages', async () => {
-	fake.state.signedIn = false;
+test('a printout made while Ben is signed out waits, and is offered at his sign-in with how many and since when', async () => {
+	await phone.evaluate(async () => {
+		const st = (await (await fetch('/api/auth/state')).json()) as { data: { csrf_token: string } };
+		await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': st.data.csrf_token } });
+	});
+	await phone.reload();
+	await phone.waitForURL(/\/login/);
+	// The branch office keeps the printer: the printout reaches the printer program and waits there
+	const waitingNotes = async () => (await notes()).filter((n) => n.title === '1 printout waiting').length;
+	const before = await waitingNotes();
 	lp(path.join(docs, 'note-1.pdf'));
-	const w = await faxWindow();
-	await w.getByLabel('Phone system').selectOption(FAKE_ID);
-	await expect(w.getByText('Sign in to Branch office to send this fax. The pages stay here.')).toBeVisible();
-	await expect(w.getByRole('button', { name: 'Send fax' })).toBeDisabled();
-	await w.getByRole('button', { name: 'Sign in' }).click();
-	const branch = app.windows().find((x) => x.url().startsWith(fake.url))!;
-	await expect(branch.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-	// Signed in again: the same printout goes
-	fake.state.signedIn = true;
-	await w.getByLabel('Phone system').selectOption(STACK_ID);
-	await w.getByLabel('Phone system').selectOption(FAKE_ID);
-	await expect(w.getByRole('button', { name: 'Send fax' })).toBeEnabled();
-	await w.getByLabel('Fax number').fill('+49 30 23125 944');
-	await w.getByRole('button', { name: 'Send fax' }).click();
-	await expect.poll(() => fake.faxes.length, { timeout: 60_000 }).toBe(3);
-	expect(fake.faxes[2]!.pages).toHaveLength(1);
-	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125944', body: 'Sent, 1 page.' });
+	await expect.poll(jobs, { timeout: 60_000 }).toBe('');
+	// No page listens (the sign-in page): said outside the page
+	await expect.poll(waitingNotes, { timeout: 30_000 }).toBe(before + 1);
+	await phone.waitForTimeout(3000);
+	const said = phone.getByText(/^1 printout waiting since \d/).first().waitFor({ timeout: 60_000 });
+	await signIn();
+	await said;
+	await phone.waitForTimeout(2000);
+	await expect(sheet()).toBeHidden();
+	await phone.getByRole('link', { name: 'Fax', exact: true }).first().click();
+	await expect(phone.getByText(/^1 printout waiting since \d/).first()).toBeVisible();
+	if (process.env.FAX_SHOTS_DIR) {
+		await expect(phone.getByText(/^1 printout waiting since \d/)).toHaveCount(1);
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await phone.emulateMedia({ colorScheme });
+			// The colours change with a short transition
+			await phone.waitForTimeout(600);
+			await phone.screenshot({ path: path.join(process.env.FAX_SHOTS_DIR, `waiting-${colorScheme}.png`) });
+		}
+		await phone.emulateMedia({ colorScheme: null });
+	}
+	// A script on the page cannot take it: taking needs a click (#1550). Playwright's evaluate counts as
+	// one, so the page's script asks only once that activation ran out (Chromium keeps it 5 seconds).
+	expect(
+		await phone.evaluate(async () => {
+			await new Promise((r) => setTimeout(r, 6000));
+			const activation = navigator.userActivation.isActive;
+			const taken = await (
+				window as unknown as { neopbxDesktop: { takeFaxPrintout(): Promise<unknown> } }
+			).neopbxDesktop.takeFaxPrintout();
+			return { activation, taken };
+		})
+	).toEqual({ activation: false, taken: null });
+	await expect(phone.getByText(/^1 printout waiting since \d/).first()).toBeVisible();
+	// Closing the sender without Send loses nothing: the printout is offered again (#1549)
+	await phone.getByRole('button', { name: 'Open', exact: true }).click();
+	await expect(documents()).toHaveCount(1);
+	await sheet().getByRole('button', { name: 'Close', exact: true }).click();
+	await expect(sheet()).toBeHidden();
+	await expect(phone.getByText(/^1 printout waiting since \d/).first()).toBeVisible();
+	await phone.getByRole('button', { name: 'Open', exact: true }).click();
+	await expect(documents()).toHaveCount(1);
+	await sheet().getByLabel('To').fill('+49 30 23125 944');
+	await sheet().getByRole('button', { name: 'Send 1 page' }).click({ timeout: 30_000 });
+	await expect(sheet()).toBeHidden({ timeout: 60_000 });
+	const sent = await lastSent();
+	expect(sent.remote_number).toBe('+493023125944');
+	expect(sent.pages).toBe(1);
+	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125944', body: 'Waiting to be sent.' });
 });
 
 test('signing out of every phone system takes the printer out of CUPS', async () => {
@@ -315,6 +415,8 @@ test('signing out of every phone system takes the printer out of CUPS', async ()
 		await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': st.data.csrf_token } });
 	});
 	const { queue } = ours();
-	await phone.reload();
+	// The web caller may go to its sign-in page by itself and abort the reload
+	await phone.reload().catch(() => undefined);
+	await phone.waitForURL(/\/login/);
 	await expect.poll(() => lpstat().includes(`device for ${queue}:`), { timeout: 60_000 }).toBe(false);
 });

@@ -24,6 +24,8 @@ export interface KeyState {
 	onButton: boolean;
 	ringing: boolean;
 	inCall: boolean;
+	/** The call is a fax: the machines talk, so no key mutes, holds or sends tones; Escape twice still hangs up */
+	fax?: boolean;
 	/** The dial pad takes keys: its tab is shown, or the desktop's left column */
 	dialing: boolean;
 	hasNumber: boolean;
@@ -70,6 +72,7 @@ export function keyAction(e: KeyInput, s: KeyState): KeyAction {
 	if (s.typing) return { do: 'none' };
 	if (s.ringing && !s.inCall) return e.key === 'Enter' && !s.onButton ? { do: 'answer' } : { do: 'none' };
 	if (s.inCall) {
+		if (s.fax) return { do: 'none' };
 		const k = e.key.toLowerCase();
 		if (k === 'm') return { do: 'mute' };
 		if (k === 'h') return { do: 'hold' };

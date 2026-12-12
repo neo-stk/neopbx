@@ -58,8 +58,8 @@ class SipEngineConfig {
 
   final String? userAgent;
 
-  /// A PEM file of the authorities to trust. Null trusts none yet, so a TLS
-  /// account cannot register until the system's store is loaded (#1353).
+  /// A PEM file of the authorities to trust in place of the system's. Null
+  /// trusts the system's.
   final String? caFile;
   final bool verifyServer;
 

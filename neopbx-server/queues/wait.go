@@ -464,6 +464,14 @@ func (a *waitApp) Leave(c *engine.Call) {
 		return
 	}
 	if !cl.gone {
+		if c.FaxCall() && a.why == "" {
+			// A fax machine took the place: no caller of the queue, so
+			// it counts in none of its numbers (docs/fax.md).
+			if cl.q.stats.Calls > 0 {
+				cl.q.stats.Calls--
+			}
+			a.why = "fax"
+		}
 		if a.why == "" {
 			a.why = "left"
 		}

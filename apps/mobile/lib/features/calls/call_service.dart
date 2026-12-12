@@ -113,6 +113,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// disturb is on (the call still shows, silently).
   final Future<bool> Function()? mayRing;
   bool _ringing = false;
+  bool _waiting = false;
 
   void _syncOwnRinging() {
     if (!ringsItself) return;
@@ -120,17 +121,35 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final ringing = live.any((c) => c.snapshot.state == ce.CallState.ringingIn);
     final talking = live.any((c) => c.snapshot.state != ce.CallState.ringingIn);
     final ring = ringing && !talking;
-    if (ring == _ringing) return;
-    _ringing = ring;
-    if (ring) {
-      unawaited(
-        () async {
-          if (mayRing != null && !await mayRing!.call().catchError((Object _) => true)) return;
-          if (_ringing && !_disposed) await _tonePlayer.playRingtone(_settings.ringTone);
-        }().catchError((Object _) {}),
-      );
-    } else {
-      unawaited(_tonePlayer.stopRingtone().catchError((Object _) {}));
+    if (ring != _ringing) {
+      _ringing = ring;
+      if (ring) {
+        unawaited(
+          () async {
+            if (mayRing != null && !await mayRing!.call().catchError((Object _) => true)) return;
+            if (_ringing && !_disposed) await _tonePlayer.playRingtone(_settings.ringTone);
+          }().catchError((Object _) {}),
+        );
+      } else {
+        unawaited(_tonePlayer.stopRingtone().catchError((Object _) {}));
+      }
+    }
+    // A second call during a call: the call-waiting tone, which a phone's
+    // call system plays and a computer has none of (#1289). Silent under do
+    // not disturb, as the ringer is.
+    final waiting = ringing && talking;
+    if (waiting != _waiting) {
+      _waiting = waiting;
+      if (waiting) {
+        unawaited(
+          () async {
+            if (mayRing != null && !await mayRing!.call().catchError((Object _) => true)) return;
+            if (_waiting && !_disposed) await _tonePlayer.playCallWaiting();
+          }().catchError((Object _) {}),
+        );
+      } else {
+        unawaited(_tonePlayer.stopCallWaiting().catchError((Object _) {}));
+      }
     }
   }
 
@@ -209,7 +228,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   final Future<void> Function()? onOpenMicrophoneSettings;
 
   /// Invoked if SIP credentials or `/ws/sip` report the session ended.
-  final Future<void> Function(String systemId)? onSignedOut;
+  /// The session of a phone system ended: its id and the session the
+  /// slot's connection was signed in with, so a newer sign-in stays.
+  final Future<void> Function(String systemId, String? sessionId)? onSignedOut;
 
   /// Optional UI hook showing a one-sentence reason before requesting a system
   /// permission. Returns true to continue with the OS request.
@@ -529,7 +550,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       for (final slot in _slots.values) {
         if (!slot.sleeping) continue;
         slot.sleeping = false;
-        diagnostics.record('sip_awake', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}');
+        diagnostics.record('sip_awake', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}', {
+          'system': _slots.keys.toList().indexOf(slot.system.id) + 1,
+        });
         unawaited(slot.engine.start());
       }
     } else {
@@ -569,7 +592,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       if (_disposed || !_idle) return;
       for (final slot in _slots.values.where(_canSleep).toList(growable: false)) {
         slot.sleeping = true;
-        diagnostics.record('sip_asleep', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}');
+        diagnostics.record('sip_asleep', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}', {
+          'system': _slots.keys.toList().indexOf(slot.system.id) + 1,
+        });
         unawaited(slot.engine.stop());
       }
     });
@@ -605,6 +630,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     if (message.type == LiveMessage.resync || message.type.startsWith('call.') || message.type.startsWith('device.')) {
       unawaited(_refreshSlotOwnState(systemId));
       unawaited(_refreshConference(systemId));
+    }
+    // Another country, or a socket that was away while it changed: read the
+    // emergency numbers again (#1362).
+    if (message.type == LiveMessage.emergencyChanged || message.type == LiveMessage.resync) {
+      final slot = _slots[systemId];
+      if (slot != null) unawaited(_loadEmergencyNumbers(slot));
     }
   }
 
@@ -651,7 +682,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
 
     // Bring up SIP registration if not already registered.
-    final registered = await _waitForRegistration(slot, timeout: wakeRegistrationTimeout);
+    final registered = await _waitForRegistration(slot, timeout: wakeRegistrationTimeout, confirm: true);
     if (_disposed || !identical(_slots[systemId], slot)) {
       await _endProvisional(provisionalCallId, tc.TelecomEndReason.failed);
       return const WakeAnswerResult(accepted: false, errorCode: 'signed_out');
@@ -948,9 +979,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
   }
 
-  Future<bool> _waitForRegistration(_SystemSlot slot, {required Duration timeout}) async {
+  Future<bool> _waitForRegistration(_SystemSlot slot, {required Duration timeout, bool confirm = false}) async {
+    var reconnecting = false;
     if (slot.engine.state.registration == ce.RegistrationState.registered && slot.deviceId != null) {
-      return true;
+      // A wake must not trust a socket that may be half-open: the server
+      // would send the call's INVITE where nobody reads it (#1296)
+      if (!confirm || await slot.engine.confirmRegistered()) {
+        return true;
+      }
+      // The engine opens a new socket by itself
+      reconnecting = true;
     }
     final completer = Completer<bool>();
     late final StreamSubscription<ce.CallEngineState> sub;
@@ -973,7 +1011,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     if (slot.engine.state.registration == ce.RegistrationState.off ||
         slot.engine.state.registration == ce.RegistrationState.failed) {
       unawaited(slot.engine.start());
-    } else {
+    } else if (!reconnecting) {
       unawaited(slot.engine.reconnectNow());
     }
     try {
@@ -1522,7 +1560,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       } else {
         _emitRegistrationError(state.error);
         if (state.error == ce.CallEngineErrorCode.signedOut) {
-          unawaited(onSignedOut?.call(slot.system.id));
+          unawaited(onSignedOut?.call(slot.system.id, slot.connection.appSessionId));
         }
       }
     }
@@ -1564,7 +1602,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       unawaited(slot.engine.stop());
     }
     _emitRegistrationError(ce.CallEngineErrorCode.signedOut);
-    await onSignedOut?.call(slot.system.id);
+    await onSignedOut?.call(slot.system.id, slot.connection.appSessionId);
   }
 
   void _processCallSnapshot(_SystemSlot slot, ce.CallSnapshot snap) {
@@ -2397,6 +2435,74 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   }
 
   @override
+  void takeAsFax() {
+    final primary = _primaryCall();
+    // One request per call: a second press while the first runs does nothing.
+    if (primary == null || !_takingAsFax.add(primary.key)) return;
+    unawaited(_takeAsFax(primary).whenComplete(() => _takingAsFax.remove(primary.key)));
+  }
+
+  /// The calls whose "Take as fax" request runs.
+  final _takingAsFax = <String>{};
+
+  Future<void> _takeAsFax(_LiveCallRef call) async {
+    final slot = call.slot;
+    final id = _ownServerCall(slot, call.snapshot)?.id ?? await _resolveServerCallId(slot, call.snapshot);
+    if (id == null) {
+      _emitNotice(const CallNotice(kind: CallNoticeKind.faxTakeFailed));
+      return;
+    }
+    try {
+      await slot.connection.api.takeCallAsFax(id: id);
+      _emitNotice(const CallNotice(kind: CallNoticeKind.faxTaken));
+    } on ApiException catch (e) {
+      _emitNotice(CallNotice(kind: CallNoticeKind.faxTakeFailed, detail: e.message.isEmpty ? null : e.message));
+    } on Object {
+      _emitNotice(const CallNotice(kind: CallNoticeKind.faxTakeFailed));
+    }
+  }
+
+  /// The person's own call on the server that is [snap] on this device, from
+  /// the last `GET /api/me/calls`; null when it cannot be told.
+  api.OwnCall? _ownServerCall(_SystemSlot slot, ce.CallSnapshot snap) {
+    final mine = slot.deviceId;
+    if (mine == null) return null;
+    final here = slot.ownCalls.where((c) => c.deviceId == mine && c.state != 'ended').toList();
+    if (here.isEmpty) return null;
+    final norm = EmergencyNumbers.normalize(snap.remote.number);
+    final byRemote = here.where((c) => EmergencyNumbers.normalize(c.remote.number) == norm).toList();
+    if (byRemote.length == 1) return byRemote.single;
+    return here.length == 1 ? here.single : null;
+  }
+
+  /// The fax of a call that became one, with its box's name once known.
+  CallFax? _faxOf(_SystemSlot slot, api.OwnCall? own) {
+    final fax = own?.fax;
+    if (own == null || own.kind != 'fax' || fax == null) return null;
+    if (!slot.faxBoxesAsked) {
+      slot.faxBoxesAsked = true;
+      unawaited(() async {
+        try {
+          final boxes = await slot.connection.api.listFaxBoxes(mine: 'true', limit: 200);
+          slot.faxBoxNames = {for (final b in boxes.items) b.id: b.name};
+          _rebuildAndEmit();
+        } on Object {
+          // The screen says "Fax" without the box's name.
+        }
+      }());
+    }
+    return CallFax(
+      incoming: fax.direction != 'out',
+      boxId: fax.boxId,
+      boxName: slot.faxBoxNames[fax.boxId] ?? '',
+      stage: fax.stage,
+      page: fax.page,
+      pagesDone: fax.pagesDone,
+      pageCount: fax.pageCount,
+    );
+  }
+
+  @override
   void holdAndAnswer() {
     final waiting = _waitingIncoming();
     if (waiting == null) return;
@@ -2691,7 +2797,21 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
 
     final conference = _joinedKeys.contains(primary.key) ? _conferenceNames[slot.system.id] : null;
     final party = meta?.displayParty ?? _partyFromSnapshot(snap);
+    final own = _ownServerCall(slot, snap);
+    final fax = _faxOf(slot, own);
+    // Take as fax only where it can work: an answered call of two with
+    // someone from outside (another extension's device is no fax machine).
+    final fromOutside = own != null && own.remote.extension.isEmpty && own.remote.trunkId.isNotEmpty;
+    final takeFaxAllowed =
+        fax == null &&
+        fromOutside &&
+        snap.state == ce.CallState.answered &&
+        onHold == null &&
+        waiting == null &&
+        conference == null;
     return CallViewState(
+      fax: fax,
+      takeFaxAllowed: takeFaxAllowed,
       party: conference != null && conference.length == 1 ? CallParty(name: conference.single) : party,
       others: conference != null && conference.length >= 2 ? conference : const [],
       phase: phase,
@@ -2728,6 +2848,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       audioRouteItems: routeItems,
       notice: _inlineNotice,
       microphoneMissing: snap.microphoneMissing,
+      microphoneChangedTo: snap.microphoneChangedTo,
     );
   }
 
@@ -3260,6 +3381,10 @@ class _SystemSlot {
   String mobileNumber = '';
   List<api.OwnDevice> devices = const <api.OwnDevice>[];
   List<api.OwnCall> ownCalls = const <api.OwnCall>[];
+
+  /// The names of the fax boxes the person reads, for a fax call's screen.
+  Map<String, String> faxBoxNames = const {};
+  bool faxBoxesAsked = false;
   List<String> emergencyNumbers = const <String>[];
 
   /// The phone system's country (`GET /api/emergency/numbers`), whose

@@ -801,13 +801,15 @@ Who attacks, and what holds them off:
 | Someone on the network path | reads the files in transit | files with a password go out only over HTTPS (directly or through a trusted proxy); over plain HTTP only the empty placeholder files. The file encryption documented by the vendors requires a key on the phone first |
 | Someone who reads the database or a backup | takes the URLs | the store has no token; SIP passwords and admin passwords are sealed by the store with the server's secret (the device model's job) |
 | An admin of another department | reads or moves another department's phone | every route checks `device.view` or `device.edit` in the department of the phone's device; a phone it does not reach is 404; phones without a device only for system roles |
-| Someone with console access | quietly reads URLs or SIP passwords | reading a URL, a QR code or the admin password writes `phone.secrets_viewed` to the audit log. No answer about a phone carries a SIP password: each comes from Show password for one device, audited and counted (decision P91, below) |
+| Someone with console access or an API token | quietly reads URLs or SIP passwords | no answer about a phone carries a SIP password: each comes from Show password for one device. Every way to a working login counts against one hourly limit of the account that acts and goes into the audit log: Show password, New password, a phone's URL and QR code, its window, a login put into its file, and adding a device has a limit of its own (decisions P91 and P98, "SIP logins from the console" below) |
+| Someone on a phone's known address | fetches the phone's file with a made-up User-Agent | outside a window a person opened, a request must identify itself as the phone did at its last fetch (form of its User-Agent, model, MAC, firmware line), and a phone that once proved itself with its factory certificate always needs it ("Identity outside the window" below) |
 
 Every request of a phone goes into the fetch log: time, address, User-Agent, file, answer, the
 reason (`config`, `bootstrap`, `placeholder`, `address_locked`, `rate_limited`, `unknown_phone`,
 `wrong_token`, `unknown_file`, `user_agent_mismatch`, `mac_mismatch`, `certificate_invalid`,
-`certificate_required`, `needs_https`, `first_contact`, `not_ready`, `error`, `tls_refused`), whether it
-came over HTTPS and what the device certificate was. On the phones' own HTTPS listener a connection
+`certificate_required`, `needs_https`, `first_contact`, `not_ready`, `identity_changed`, `error`,
+`tls_refused`), whether it came over HTTPS, what the device certificate was, and whether the phone
+identified itself differently from its last fetch (`identity_changed`, shown under the answer). On the phones' own HTTPS listener a connection
 that ends before its TLS handshake did is a `tls_refused` line with the address and nothing else: the
 client sent no request, so there is no file, User-Agent or phone. That is a firmware without TLS 1.2
 or the listener's cipher suites, or a phone that does not trust the server's certificate. The
@@ -852,6 +854,24 @@ put back when the NOTIFY fails; the audit entry names the window it opened.
 A valid device certificate passes the rule in both cases. An IPv6 address counts as its /64. A phone
 keeps its last eight addresses.
 
+### Identity outside the window
+
+A known address is often a whole office's, and a resync's window is bound to the address the phone
+registers from. So outside a window a person opened (when it is added, by hand, with a redirect), a
+request is served only when it identifies itself as the phone did at its last fetch:
+
+- the User-Agent parses with the phone's maker and names the phone's model;
+- it names the same MAC address, or none when the last one named none;
+- the firmware line is the same: the version's parts but the last, two at most (96.86 of Yealink's
+  96.86.0.100, 11 of Panasonic's 11.190), so an update within the line keeps the identity, and so
+  does the version the phone's own firmware setting tells it to install;
+- the User-Agent with its version and MAC address taken out is the same text.
+
+Any other request is refused with `identity_changed`, which does not count against the address, so
+one phone after a firmware update to another line cannot lock its office out: open its window once.
+Every fetch whose identification changed is marked in the fetch log, also the ones a window lets in.
+A valid device certificate passes without the check.
+
 Behind a reverse proxy that `NEOPBX_TRUST_PROXY` does not name, every phone's request comes from the
 proxy's address. The handler notices it (the client's address is the socket's, and the request has a
 forwarding header or comes from the loopback address) and fails closed: neither the window nor a
@@ -866,7 +886,15 @@ last time it happened (`untrusted_proxy_seen_at`), and the console warns with it
 Snom builds a certificate with the phone's MAC address into every phone, issued by Snom's
 authority. When a phone sends it in the TLS handshake, NeoPBX checks that it chains to the authority
 in `vendors/snom/ca/` and names the phone's MAC address; a certificate that does not is refused.
-With `client_certificates = require`, a phone of a vendor with a known authority must send one.
+With `client_certificates = require`, a phone of a vendor with a known authority must send one. A
+phone that once fetched with a valid certificate needs it from then on, in its window too, whatever
+the setting says: a phone does not lose its certificate. The server keeps the MAC address it was
+proven for (`certified_mac`), so another phone on the same entry starts without the rule. A
+certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
+signatures, and counts as no certificate rather than a forged one.
+
+The other makers in the catalogue publish no authority for their phones' certificates (the
+vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way.
 
 A listener that also serves browsers must not ask for client certificates (a browser would offer
 the person's own), so phones get listeners of their own:
@@ -883,6 +911,40 @@ connection's: forwarding headers are not read, also when `NEOPBX_TRUST_PROXY` tr
 phone-facing routes stay on the console's listener too, for setups behind a reverse proxy; there the
 proxy ends TLS and NeoPBX sees no certificate, so `client_certificates = require` refuses a Snom
 phone that comes that way.
+
+## SIP logins from the console
+
+A working SIP login leaves the server in these ways, and all of them count against one limit of 30
+an hour (`siplogins.LoginsPerHour`) of the account that acts: the account of a session, the owner of
+an API token, the admin during "sign in as" (a sign-in-as session gets no step-up, so it reaches
+none of those that need one):
+
+| Way | Counts |
+|---|---|
+| Show password, `POST /api/devices/{id}/password/reveal` | 1 |
+| New password, `POST /api/devices/{id}/password` | 1 |
+| A phone's URL or QR code, `GET /api/phones/{id}/provisioning` and `/qr`, and the new URL of a rotation | one per device the phone's file can hold: its own and a DECT base's handsets, also one that is switched off for now (a base with six handsets: 6) |
+| A phone's window, `POST /api/phones/{id}/provisioning/window`, a redirect, and a new phone with a device | the same |
+| A login put into a phone's file: a handset on a base, another device on a phone | 1 |
+
+A device whose login the account got through a phone in its current hour does not count again; a
+device the phone gained since does. The window is an hour from the account's first counted login. Past the limit the answer
+is 429 `password_reveal_limited` with `Retry-After` and a sentence that says what the person can do
+and in how many minutes; the audit log gets `device.password_reveal_refused` or
+`phone.secrets_refused` with `what` (`show_password`, `new_password`, `phone_url`, `phone_window`,
+`phone_line`) and `lines`. A rotation stops the old URL also past the limit, and answers the new one
+only within it. The counted answers name their lines in the audit log (`phone.secrets_viewed`,
+`phone.window_opened`, `phone.created`).
+
+Adding a device, `POST /api/devices`, answers a new working login once. It has its own limit of 100
+an hour per account (`siplogins.DevicesPerHour`, 429 `device_add_limited`, audit entry
+`device.add_refused`): a new device carries no one else's login, so the limit is set for rolling out
+a floor of phones in one go, and a token that leaks still makes at most 100 new identities an hour.
+Adding a person with a desk phone and making a phone with a new device answer no password, and
+there is no bulk import that does.
+
+A phone's own fetch of its file is no such login and is not counted. Counts live in the server's
+memory and start again with a restart.
 
 ## Resync and reboot
 
@@ -1049,12 +1111,7 @@ roles reach it.
 and shows what to type into a phone set up by hand, each with Copy: the server, the port of the device's transport, the transport, the user name
 (also the authentication name) from `GET /api/devices/{id}/sip`, and the password only after **Show
 password** (`device.edit`, a step-up, audited as `device.password_revealed`, the same route as on a
-person's page and in the provisioning dialog). One account gets at most 30 SIP passwords an hour,
-Show password and New password together, through its sessions and its API tokens; during "sign in
-as" the admin who acts counts (and a sign-in-as session gets no step-up, so it reads none). More get
-429 `password_reveal_limited` and the audit entry `device.password_reveal_refused`, which names
-`show_password` or `new_password` (decision P91). A phone's own fetch of its file is no reveal and
-does not count. NeoPBX's devices register at the server directly, so there is no outbound proxy to
+person's page and in the provisioning dialog), counted as below. NeoPBX's devices register at the server directly, so there is no outbound proxy to
 give. For a model NeoPBX knows, **Set up automatically** takes the model and the MAC address and
 makes a provisioned phone on the same device (`POST /api/phones` with `device_id`): the extension,
 the device's keys and its history stay. When the model holds fewer keys than the device has, the

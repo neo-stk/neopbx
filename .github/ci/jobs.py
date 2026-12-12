@@ -109,7 +109,10 @@ LANG_JOBS = [
 # The phone app's jobs, which take only the keys of apps/mobile/l10n/keys.json
 # and show the server's error messages (api_errors, server): a change of other
 # texts cannot reach them.
-APP_JOBS = ["mobile", "mobile-calling-android", "mobile-car-e2e-android", "mobile-push-android", "desktop-app"]
+APP_JOBS = [
+    "mobile", "mobile-calling-android", "mobile-car-e2e-android", "mobile-push-android", "desktop-app",
+    "desktop-packages",
+]
 SERVER_TEXTS = ("api_errors.", "server.")
 # A .github file no job's block names (another workflow, the JavaScript
 # allow list): the repo checks, which run the repository tool's tests that
@@ -212,6 +215,8 @@ GROUPS = {
         "apps/mobile/integration_test/desktop_smoke_test.dart",
         "apps/mobile/tool/ci_desktop_smoke.sh",
         "apps/mobile/tool/fake_server.dart",
+        "apps/mobile/tool/ci_desktop_packages.sh",
+        "apps/mobile/tool/package_macos.sh",
     ]
     + APPLE,
     "@calls": [
@@ -295,6 +300,9 @@ JOBS = {
     # on Linux go through the server's calling stack like the emulator's.
     "desktop-app": [APP, "@calls"],
     "desktop-app-macos": ["!", "@macos"],
+    # The desktop app's packages for Linux: built, installed, started and
+    # removed for every change of the app.
+    "desktop-packages": [APP],
     "mobile-car-e2e-android": [APP, "@calls"],
     "sip-core-linux": ["apps/mobile/packages/sip_core/**", "neopbx-server/calls/**", "neopbx-server/phonefarm/**"],
     "sip-core-macos": ["!", "apps/mobile/packages/sip_core/**"],

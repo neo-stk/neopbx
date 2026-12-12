@@ -15,7 +15,8 @@
 				"result": "refused",
 				"reason": "user_agent_mismatch",
 				"secure": true,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": false
 			},
 			{
 				"id": "4",
@@ -30,7 +31,8 @@
 				"result": "served",
 				"reason": "config",
 				"secure": true,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": false
 			},
 			{
 				"id": "3",
@@ -45,7 +47,8 @@
 				"result": "served",
 				"reason": "config",
 				"secure": true,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": false
 			}
 		],
 		"total": 3,

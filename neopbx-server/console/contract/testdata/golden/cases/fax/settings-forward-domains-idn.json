@@ -1,0 +1,74 @@
+{
+ "id": "fax/settings-forward-domains-idn",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/fax/settings",
+  "body": {
+   "forward": "domains",
+   "forward_domains": [
+    "Fernhill.Example",
+    "Bücher.example.",
+    "xn--mnchen-3ya.example"
+   ]
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:forward_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "adapter_t38": true,
+      "attempts": 3,
+      "cover_template": "",
+      "detect_new_numbers": "all",
+      "detect_seconds": 5,
+      "ecm": true,
+      "forward": "domains",
+      "forward_addresses": 5,
+      "forward_domains": [
+       "fernhill.example",
+       "bücher.example",
+       "münchen.example"
+      ],
+      "forwards_per_hour": 20,
+      "max_faxes_per_10_minutes": 30,
+      "max_pages": 50,
+      "max_rate_bps": 14400,
+      "max_upload_bytes": 20000000,
+      "min_rate_bps": 2400,
+      "resolution": "fine",
+      "retention_days": 365,
+      "retry_minutes": 5,
+      "t38": true
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

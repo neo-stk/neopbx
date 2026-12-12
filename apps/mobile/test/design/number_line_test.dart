@@ -43,4 +43,14 @@ void main() {
     expect(find.text('Acme'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('where only the number fits, the word beside it goes instead of leaving a gap', (tester) async {
+    // Room for the number and two or three letters more: no stub of the company.
+    await pumpLine(tester, 150, const NumberLine(before: 'Sophie Albers GmbH', number: '+49 30 23125 230'));
+    expect(find.text('+49 30 23125 230'), findsOneWidget);
+    expect(find.textContaining('Sophie'), findsNothing);
+    final number = tester.getRect(find.text('+49 30 23125 230'));
+    final line = tester.getRect(find.byType(NumberLine));
+    expect(number.left, line.left, reason: 'the number starts the line');
+  });
 }

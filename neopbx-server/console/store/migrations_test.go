@@ -14,6 +14,34 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
+// Every migration changes something. A file that only runs SELECT 1 holds
+// another pull request's number until that one is merged (a branch that
+// needs a later number); it must never reach main, where a database would
+// record the number as applied and never run the real file.
+func TestNoMigrationIsAStandIn(t *testing.T) {
+	for _, d := range []store.Dialect{store.SQLite, store.Postgres} {
+		ms, err := store.Migrations(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ms {
+			stmts := store.SplitStatements(m.SQL)
+			for i, s := range stmts {
+				var kept []string
+				for _, line := range strings.Split(s, "\n") {
+					if l := strings.TrimSpace(line); l != "" && !strings.HasPrefix(l, "--") {
+						kept = append(kept, l)
+					}
+				}
+				stmts[i] = strings.ToUpper(strings.Join(kept, " "))
+			}
+			if len(stmts) == 0 || (len(stmts) == 1 && stmts[0] == "SELECT 1") {
+				t.Errorf("%s migration %04d_%s changes nothing: merge the pull request that brings the real file first", d, m.Version, m.Name)
+			}
+		}
+	}
+}
+
 // Both folders hold the same numbers with the same names.
 func TestBothDialectsHaveTheSameMigrations(t *testing.T) {
 	lite, err := store.Migrations(store.SQLite)

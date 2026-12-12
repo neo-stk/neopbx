@@ -202,6 +202,13 @@ class FakeNeoPbx {
   /// When non-null, `/api/app/sign-in/provider/browser` returns `#error=<val>&state=...`.
   String? providerBrowserError;
 
+  /// When non-null, `/api/app/step-up/provider/browser` returns
+  /// `#error=<val>&state=...`: one of the server's step-up answers.
+  String? stepUpBrowserError;
+
+  /// The app sessions a confirmation at the provider stepped up.
+  final steppedUpAppSessions = <String>[];
+
   /// Optional override for `browser_url` returned by `/api/app/sign-in/provider/start`.
   String? providerBrowserUrlOverride;
 
@@ -241,6 +248,8 @@ class FakeNeoPbx {
   final _appChallenges = <String, _AppChallenge>{};
   final _providerTickets = <String, _ProviderFlow>{};
   final _providerCodes = <String, _ProviderFlow>{};
+  final _stepUpTickets = <String, ({String session, String returnUrl, String state, String challenge})>{};
+  final _stepUpCodes = <String, ({String session, String returnUrl, String state, String challenge})>{};
   final _passkeyCeremonies = <String, _PasskeyCeremony>{};
   final _enrolments = <String, _EnrolmentGrant>{};
   final _invitations = <String, _InvitationGrant>{};
@@ -267,6 +276,10 @@ class FakeNeoPbx {
 
   /// "METHOD /path" of every request, in order.
   final requests = <String>[];
+
+  /// Requests that wait before they are answered, by "METHOD /path" prefix:
+  /// the request is answered once its future completes.
+  final holds = <String, Future<void>>{};
 
   late Uri address;
 
@@ -367,13 +380,89 @@ class FakeNeoPbx {
 
   /// The recorded body of [name] for [role], with its placeholders filled.
   (int, Object?) _answer(String name, String role, {Map<String, String> fill = const {}}) {
+    final (status, body) = _recorded(name, role);
+    return (status, _fill(body, fill));
+  }
+
+  /// The recorded body of [name] for [role], placeholders and all.
+  (int, Object?) _recorded(String name, String role) {
     final answers = (_case(name)['answers']! as List<Object?>).cast<Map<String, Object?>>();
     final answer = answers.firstWhere(
       (a) => (a['roles']! as List<Object?>).contains(role),
       orElse: () => answers.first,
     );
-    final body = (answer['body']! as Map<String, Object?>)['json'];
-    return (answer['status']! as int, _fill(body, fill));
+    return (answer['status']! as int, (answer['body']! as Map<String, Object?>)['json']);
+  }
+
+  /// The lists the app shows beside the strip (calls, voicemail, contacts,
+  /// queues, departments), answered with the contract goldens of the
+  /// person's role, so a walkthrough against this server shows them filled
+  /// (#1323). Several goldens of one list are joined into one page.
+  Future<bool> _lists(HttpRequest r, String path, FakeAccount? who) async {
+    final cases = switch (path) {
+      '/api/calls' => const ['calling/calls', 'calllog/calls-missed', 'calllog/calls-recorded', 'calllog/calls-by-end'],
+      '/api/calls/filters' => const ['calllog/filters'],
+      '/api/overview' => const ['calllog/overview'],
+      '/api/me/queues' => const ['queues/my-queues'],
+      '/api/voicemail/my-boxes' => const ['voicemail/mine'],
+      '/api/phonebook' => const ['phonebook/list'],
+      '/api/departments' => const ['departments/list'],
+      _ when RegExp(r'^/api/voicemail/boxes/[^/]+/messages$').hasMatch(path) => const ['voicemail/owner-messages'],
+      _ => const <String>[],
+    };
+    if (cases.isEmpty) return false;
+    await r.drain<void>();
+    if (who == null) {
+      _fail(r, 401, 'unauthorized', 'Sign in first.');
+      return true;
+    }
+    Object? first;
+    var status = 200;
+    final items = <Object?>[];
+    final seen = <String>{};
+    for (final name in cases) {
+      final (s, body) = _recorded(name, who.role);
+      if (s != 200) continue;
+      final filled = _uniqueIds(body);
+      first ??= filled;
+      status = s;
+      final data = filled is Map<String, Object?> ? filled['data'] : null;
+      if (data is Map<String, Object?> && data['items'] is List<Object?>) {
+        for (final item in data['items']! as List<Object?>) {
+          // The same call recorded in two goldens shows once.
+          final key = jsonEncode(item is Map<String, Object?> ? ({...item}..remove('id')) : item);
+          if (seen.add(key)) items.add(item);
+        }
+      }
+    }
+    if (first == null) {
+      _fail(r, 403, 'forbidden', 'Not for this role.');
+      return true;
+    }
+    final data = first is Map<String, Object?> ? first['data'] : null;
+    if (data is Map<String, Object?> && data['items'] is List<Object?>) {
+      data['items'] = items;
+      data['total'] = items.length;
+      data['offset'] = 0;
+    }
+    _send(r, status, first);
+    return true;
+  }
+
+  // Placeholders of the goldens' ids: each `<id>` a new id, so list items
+  // differ; each named one (`{ownerbox}`) the same id every time, so a box
+  // and its messages match.
+  final _namedIds = <String, String>{};
+  int _nextId = 1000;
+
+  Object? _uniqueIds(Object? value) {
+    if (value is Map<String, Object?>) return value.map((k, v) => MapEntry(k, _uniqueIds(v)));
+    if (value is List<Object?>) return value.map(_uniqueIds).toList();
+    if (value == '<id>') return '${_nextId++}';
+    if (value is String && RegExp(r'^\{[a-z0-9_]+\}$').hasMatch(value)) {
+      return _namedIds.putIfAbsent(value, () => '${_nextId++}');
+    }
+    return _fill(value, const {});
   }
 
   Object? _fill(Object? value, Map<String, String> fill) {
@@ -534,6 +623,9 @@ class FakeNeoPbx {
   Future<void> _handle(HttpRequest r) async {
     final path = r.uri.path;
     requests.add('${r.method} $path');
+    for (final MapEntry(key: prefix, value: hold) in holds.entries) {
+      if ('${r.method} $path'.startsWith(prefix)) await hold;
+    }
     final isAppRoute = path.startsWith('/api/app/');
     final isDpop = _isDpopAuth(r);
     if ((isAppRoute || isDpop) && r.headers.value(HttpHeaders.cookieHeader) != null) {
@@ -726,6 +818,70 @@ class FakeNeoPbx {
         }
         final created = _createAppSession(accounts.first, thumbprint, flow.installName, flow.installKind);
         return _send(r, 200, {'success': true, 'data': created.toPairJson()});
+      case ('POST', '/api/app/step-up/provider/start'):
+        final body = await _jsonBody(r);
+        if (!_checkAppVersion(r)) return;
+        if (appSession == null) return _fail(r, 403, 'token_not_allowed', 'Only an app can do this.');
+        if (body is! Map<String, Object?>) return _fail(r, 400, 'bad_request', 'Invalid request.');
+        final returnUrl = body['return_url'];
+        final state = body['state'];
+        final challenge = body['code_challenge'];
+        if (returnUrl is! String || !returnUrls.contains(returnUrl)) {
+          return _fail(r, 400, 'app_return_invalid', 'Invalid return URL.');
+        }
+        if (state is! String || state.length < 16 || state.length > 128 || challenge is! String || challenge.isEmpty) {
+          return _fail(r, 400, 'app_provider_invalid', 'Invalid provider request.');
+        }
+        final ticket = _token(16);
+        _stepUpTickets[ticket] = (session: appSession.id, returnUrl: returnUrl, state: state, challenge: challenge);
+        return _send(r, 200, {
+          'success': true,
+          'data': {'browser_url': '${address.origin}/api/app/step-up/provider/browser?ticket=$ticket'},
+        });
+      case ('GET', '/api/app/step-up/provider/browser'):
+        final ticket = r.uri.queryParameters['ticket'];
+        final flow = ticket == null ? null : _stepUpTickets.remove(ticket);
+        if (flow == null) {
+          r.response
+            ..statusCode = HttpStatus.found
+            ..headers.set(HttpHeaders.locationHeader, '/login?error=sign_in_ended');
+          return r.response.close();
+        }
+        final String fragment;
+        if (stepUpBrowserError case final err?) {
+          fragment = 'error=${Uri.encodeQueryComponent(err)}&state=${Uri.encodeQueryComponent(flow.state)}';
+        } else {
+          final code = _token(16);
+          _stepUpCodes[code] = flow;
+          fragment = 'code=${Uri.encodeQueryComponent(code)}&state=${Uri.encodeQueryComponent(flow.state)}';
+        }
+        r.response
+          ..statusCode = HttpStatus.found
+          ..headers.set('Referrer-Policy', 'no-referrer')
+          ..headers.set(HttpHeaders.locationHeader, '${flow.returnUrl}#$fragment');
+        return r.response.close();
+      case ('POST', '/api/app/step-up'):
+        final body = await _jsonBody(r);
+        if (!_checkAppVersion(r)) return;
+        if (appSession == null) return _fail(r, 403, 'token_not_allowed', 'Only an app can do this.');
+        final proof = body is Map<String, Object?> ? body['provider'] : null;
+        if (proof is! Map<String, Object?>) return _fail(r, 403, 'step_up_failed', 'That did not confirm it is you.');
+        final code = proof['code'];
+        final verifier = proof['code_verifier'];
+        final flow = code is String ? _stepUpCodes.remove(code) : null;
+        if (flow == null ||
+            verifier is! String ||
+            flow.session != appSession.id ||
+            flow.state != proof['state'] ||
+            flow.returnUrl != proof['return_url'] ||
+            _s256(verifier) != flow.challenge) {
+          return _fail(r, 403, 'step_up_failed', 'That did not confirm it is you.');
+        }
+        steppedUpAppSessions.add(appSession.id);
+        return _send(r, 200, {
+          'success': true,
+          'data': {'step_up_until': _clock().toUtc().add(const Duration(minutes: 5)).toIso8601String()},
+        });
       case ('POST', '/api/app/sign-in/passkey/options'):
         final body = await _jsonBody(r);
         if (!_checkAppVersion(r)) return;
@@ -1137,6 +1293,7 @@ class FakeNeoPbx {
         );
       return r.response.close();
     }
+    if (r.method == 'GET' && await _lists(r, path, who)) return;
     if (await chat.handle(
       r,
       signedIn: who != null,

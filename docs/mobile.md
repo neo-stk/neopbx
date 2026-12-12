@@ -461,6 +461,79 @@ the voicemail tab branch in `router.dart`.
   mailboxes and messages on `voicemail.*` events, `call.ended` with `outcome` `"voicemail"` and
   `resync`.
 
+## Fax
+
+`lib/features/fax/` is fax in the app (docs/fax.md has the server's side). On a phone the Voicemail
+tab holds both: a switch "Voicemail / Fax" at its top (`MessagesSwitch`, shown on the two lists)
+and one count on the tab that adds new voicemails and unread faxes; the bar keeps its six tabs
+(P67). On a tablet and in the desktop window Fax is an entry of its own next to Voicemail (the
+tablet's list tabs, the strip's `StripSection.fax`). Fax is a branch of the router of its own,
+`/fax`, with `/fax/new?to=&name=` (the sender) and `/fax/:id` (a fax); on a phone both lie over the
+tabs (the root navigator), on a computer they stay in the column. An account without NeoPBX's API
+(a plain SIP account, P81) has no fax: `faxRepositoryProvider` is null and every entry, switch,
+action and setting is left out.
+
+- **The list** (`FaxScreen`, `FaxController`): received and sent faxes of the boxes the person
+  reads (`GET /api/faxes?mine=true`), newest first, unread marked, a search over the name, the
+  subject, the box and three or more digits of the number in either form, and a box filter only
+  for someone who reads more than one box. Wider than 720 px the opened fax sits beside the list.
+- **Live**: `faxLiveChangesProvider` takes `fax.changed` from the live socket. A known fax takes
+  the members the message carries (its stage, page, speed, tries); a new fax of one of the
+  person's own boxes, and one read or unread elsewhere, is read whole (the socket also brings faxes
+  that `fax.view` and `fax.edit` reach, which the list leaves out); `resync` loads the list again
+  and reads each fax the person follows in the sending line. The unread count reloads after
+  every message that is no page.
+- **Progress** (`fax_progress.dart`): one line drawn from the stage model alone, in the web
+  caller's words: "Waiting to be sent", "Dialling", "Connected", "Sending page 3 of 7, 14,4
+  kbit/s" (a received fax knows only its page), "Busy, trying again at 14:05 (2 of 3)", "Not
+  sent." with the reason of `fax.error.<code>` (the refusals of a number in the API's words), and
+  a thin meter under a fax whose pages move. A server without the stage model gets one from the
+  status. `FaxSendingStrip` keeps a fax the person sent in sight above every other page of the
+  phone until it ends.
+- **The reader** (`FaxReader`): one page at a time from `GET /api/faxes/{id}/pages/{n}?width=`
+  at the server's next width step, swipe and pinch on a phone; where there is room a strip of
+  pages beside it and the arrow keys. Opening a received fax marks it read. Answer by fax, Call,
+  Share PDF, and under More: Download as PDF, Forward by mail, Mark unread, Delete. Forward by mail
+  follows the server's setting from `GET /api/fax/limits` (`forward`): left out when it is `off`;
+  with `domains` the sheet names `forward_domains` under the address; a refused address shows the
+  server's words. Limits the app names in its own words (pages, size) come from that answer only;
+  until it is there, a refusal shows the server's words. Stop on a fax
+  that runs, Send again on one that failed or was stopped. Share PDF opens the phone's share sheet
+  (the chat channel's `shareFile`: `ACTION_SEND` on Android, the activity sheet on iOS), not a
+  viewer. Share PDF and Download write the PDF to
+  the app's cache (`fax/` in the chat's cache folder, which no backup takes); only the latest stays,
+  and signing out of any phone system removes it. Pages and scans stay in memory.
+- **The sender** (`FaxSenderScreen`): a number, or a phonebook contact with a fax number found by
+  name; the box when the person may send from more than one; PDFs and pictures from the files
+  (`FaxFilePlatform`: the chat's pickers on a phone, the system's file dialog on a computer),
+  photos, and scans, in an order the person changes; an optional cover page with a note. Every
+  change asks `POST /api/faxes/preview`, which shows the pages as the recipient gets them and every
+  refusal before anything is dialled, in words that say what to do. An emergency number is refused
+  in the app and never handed to the phone's dialer. A person who may send from no box (no
+  extension) is told so once. A printout (`faxSenderSeedProvider`) opens the sender with its pages.
+- **The scan** (`fax_scan.dart`, `fax_image.dart`): behind `FaxScanner`. On iOS VisionKit's
+  document camera (`org.neopbx.app/fax_scanner` in `AppDelegate.swift`) takes several pages and
+  straightens them; elsewhere, and where VisionKit is not supported (the simulator), the phone's
+  default camera app takes a photo (the chat's `takePhoto`, Android's `ACTION_IMAGE_CAPTURE`), the
+  page's edges are found (the largest bright region on a darker ground), the person can move its
+  corners, and the page is straightened (a homography). On Android the app asks for the camera
+  permission first (`CameraGate.kt`), since the app declares it for the QR scan and Android then
+  refuses the camera app without it; refused once or for good, the sender and the chat say that
+  the camera is off for NeoPBX and offer **Open phone settings**. Every
+  page then becomes black and white against its neighbourhood (an adaptive threshold), so shadows
+  turn white and strokes stay black, and goes up as PNG. Android's own document scanner is part
+  of Google Play services under Google's terms, which the app's licence rules leave out.
+- **Calls**: a call that became a fax (`kind: fax` of `GET /api/me/calls`) carries `CallFax`: the
+  call screen shows the fax mark, "Incoming fax, <box>" and the page, and no key but Hang up; the
+  car screens show "Fax" and Hang up only. An answered call of two with someone from outside has
+  "Take as fax", a round key like the others (`POST /api/calls/{id}/fax`). Recent marks fax calls
+  with the fax icon and a missed call the server marks `missed_as_fax` with "Missed call, sounded
+  like a fax machine".
+- **Notifications**: a fax wake (below) shows "New fax", or that a fax the person sent went out or
+  why it was not sent; a tap opens Fax. Settings, Notifications, Faxes turns them off. Where no push
+  reaches the app (a computer) the end of a fax sent from it is a notification while the app is in
+  the background.
+
 ## Contacts, recent calls, team, queues and dial pad
 
 - **Contacts** (`lib/features/contacts/`): `ServerContactsRepository` loads the active phone
@@ -549,8 +622,14 @@ PushKit and Android self-managed `ConnectionService`).
   The server keeps only a device's newest socket and closes the older one with `4000`, which
   also ends reconnecting, so a system never has two SIP sockets open or opening: a reconnect
   asked for during a handshake (the app coming to the front, a network change) waits for it and
-  then opens the next one. A handshake still open 3 seconds after such a request is taken as
-  stuck on a network that went away, and the next socket opens without it.
+  then opens the next one. During the first handshake after a start only a network change does
+  that; the app coming to the front or a wake keeps that handshake. A handshake still open 3
+  seconds after such a request is taken as stuck on a network that went away, and the next socket
+  opens without it. When such a left handshake still opens later, the server keeps it and
+  closes the newer socket with `4000`; the app closes the late one and connects again. Each left
+  handshake excuses one `4000`, from the time it is left until 5 seconds after it opened or
+  failed. Any other `4000` stays final, so two apps that hold the same device do not take it from
+  each other without end.
 - **Emergency numbers**: `EmergencyNumbers` (`emergency_numbers.dart`) matches universal (`110`,
   `112`, `911`), country-specific and the phone system's (`GET /api/emergency/numbers`) emergency numbers
   across plain digits, spaces, international prefixes (`+49 112`, `0049 112`), outside-line `0`
@@ -682,6 +761,12 @@ second-factor challenges, the provider sign-in for apps and the live event socke
 in the test (`test/features/sign_in/sign_in_flow_test.dart`); `dart run tool/fake_server.dart`
 runs it alone for an emulator. A route the app starts to use gets an answer here from its golden
 case.
+
+Signed in, it also fills the lists beside the strip: calls, contacts, voicemail boxes and their
+messages, the person's queues and departments, from the goldens of the person's role, several of
+one list joined into a page, each `<id>` a new id and each named id (`{ownerbox}`) the same every
+time (`test/tool/fake_server_lists_test.dart`). The chat and the team come from
+`tool/src/fake_chat.dart`.
 
 ## Tests and CI
 
@@ -856,6 +941,14 @@ Who else can use the install key and the session on the same computer:
   client kind `desktop` (the device kind is `web`, as for the Electron app and browsers).
 - There is no QR scanner on a computer: the sign-in starts with the server address, a setup
   file below it.
+- What a computer does not have is not offered there (#1194): no push, so no first-run step and
+  no Settings page for calls while the app is closed (the app in the tray takes them); no address
+  book the app reads or writes, so Contacts is the phonebook alone and a call in Recent has no
+  "Add to contacts". Contacts, like Team, is searched with the column's own field, which filters
+  the list in place; Enter calls the first contact shown.
+- The dial pad on a computer has no line "Type a name or number" of its own: the column's field
+  above it says that. A number typed on the pad is drawn smaller to fit rather than cut, and the
+  status and the extension above the pad go on two lines where both do not fit on one.
 - **One app per session, and links.** A second start hands its command line to the running app
   and ends: on Windows over `WM_COPYDATA` to the window, guarded by the mutex
   `Local\org.neopbx.app` (`windows/runner/single_instance.cpp`); on Linux through GApplication's
@@ -875,7 +968,8 @@ Who else can use the install key and the session on the same computer:
     no call (#1184).
 - **Start and links in Settings** ("Start and phone links", on a computer only): start at sign-in
   (the `Run` key on Windows, a launch agent on macOS, an XDG autostart entry on Linux, each with
-  `--hidden`, which starts the window minimised) and "Open phone links with NeoPBX"
+  `--hidden`, which starts the window minimised; on Windows the app reads the whole `Run` key, so a
+  key it can't read leaves the state unknown, not off) and "Open phone links with NeoPBX"
   (`DesktopIntegration`). A release build takes `neopbx` and `org.neopbx.app` at every start, and
   `tel`, `callto` and `sip` when the setting is on: `HKCU\Software\Classes` on Windows,
   `LSSetDefaultHandlerForURLScheme` on macOS, a desktop entry in `~/.local/share/applications`
@@ -893,6 +987,34 @@ Who else can use the install key and the session on the same computer:
   refresh, not on the timer (#1190). A refresh waits at most five seconds for the store in all, and an unlock
   prompt nobody answers is dismissed after two minutes. If the app quits before the keyring
   opens, the next start has only the spent token, and the person signs in again.
+- **Writes and deletes of a sign-in** (`PhoneSystemsRepository`, #1191): each phone system has one
+  queue of keyring writes and deletes, run in the order they came, so a write that waits for the
+  unlock prompt can't land after the sign-out, and a sign-out's delete can't land after the next
+  sign-in. Every call to the keyring has a deadline (3 minutes in the queue; on Linux 20 seconds for
+  each D-Bus call, the person's answer to a prompt aside); one past it counts as refused and the
+  queue goes on. Each phone system knows the session it is signed in with here: a sign-in sets it, a
+  sign-out ends it. A sign-out marks the session ended in the preferences
+  (`phone_systems.pending_deletes`) before anything is deleted, and from then on no read hands its
+  pair out again, also after a new start, whether or not the keyring still holds it; the mark goes
+  only after a new sign-in's pair was written or the delete went through; a delete that waits
+  because a new sign-in's pair is on its way to the keyring keeps it and is tried again. Then the
+  system is saved signed out in the list, the server is told (at most 10 seconds), and the pair, the
+  install key and the system's data are deleted. A renewed pair of a session that ended is not
+  stored. A sign-out, a refused refresh, a removal, ending this device's session in Sessions and
+  devices or Sign out everywhere captures its phone system and session when it starts and acts only
+  on them: a newer sign-in to the same system keeps its tokens, install key and data, and a switch
+  to another system leaves that one alone. A new sign-in's pair goes to the keyring first and
+  becomes the system's session in one step with the list, its install key included; until then an
+  open connection keeps its pair and key, and a write the keyring refuses leaves everything as it
+  was. A renewal the open connection makes meanwhile goes to readers but is not stored
+  (`SessionPairHeld`): the connection keeps it and writes it again. The sign-in hands its install
+  key to the phone systems before that write, so leaving it while the keyring asks deletes nothing.
+  When the keyring refuses a delete (a dismissed unlock prompt), the system is signed out all the
+  same, Settings says at the system that the saved sign-in could not be deleted yet, and the app
+  tries again when the keyring is unlocked: after 30 seconds, doubling up to ten minutes, and at the
+  next start, unless a new sign-in stored its own pair since. The system's other secrets (its
+  calling device sign-in) are deleted the same way. An install key made for a sign-in the person
+  left meanwhile is deleted once it exists.
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes
@@ -900,11 +1022,27 @@ Who else can use the install key and the session on the same computer:
   to its own dialer. An emergency call is never refused because the microphone is off or not allowed
   (P84): it is placed with the microphone optional (`CallEngine.dial(microphoneOptional:)`), the
   control centre gets the number and can call back, and the call screen says the microphone is off
-  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. Which
+  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. On a
+  computer the same holds for every call whose microphone goes away during it (#1259): the engine
+  watches the system's microphones and the sound the call captures (`MediaEngine.microphoneWatch`,
+  the `media-source` statistics). When the one in use is unplugged and another is left, the call
+  goes on with the system's own and says so in the call strip ("Microphone changed to" with its
+  name); when none is left, or no sound arrives for three samples (6 s), the call says the
+  microphone is off and offers no Mute, and the engine opens it again when the devices change and
+  every 2 s for 2 minutes, until the call is heard capturing sound again: a sample without a
+  capture report changes nothing. Nothing is sampled while the call is muted, on hold or held by
+  the other side (it sends no sound then), and the count starts from zero when it sends again. A
+  new microphone a call does not take leaves it with the one it had. A retry or a switch belongs to
+  the calls it started for: one that finishes after the last call ended closes what it opened, so
+  no microphone stays open between calls. None of this ends a call or puts it on hold, an
+  emergency call included. Which
   numbers are emergency numbers: the phone system's (`GET /api/emergency/numbers`, which every
   signed-in person may read: the country, its numbers and every form the server takes them in) and
-  the phone's country. The app keeps each phone system's list in its preferences, so it holds while
-  the server cannot be reached; on a German server 15, 17 and 18 are then ordinary extensions.
+  the phone's country. The app reads the list when a phone system starts, again when the server
+  says its country changed (`emergency.changed`) or the live socket comes back (`resync`), and keeps
+  it in its preferences, so it holds while the server cannot be reached; on a German server 15, 17
+  and 18 are then ordinary extensions. A list of more than 64 numbers, 5,000 forms or a form over
+  40 characters counts as none and is not kept (`EmergencyNumbers.listFits`).
   Only as long as one of the person's phone systems has given no list yet, every emergency number
   of the countries a server can be in counts (Germany, Austria, Switzerland, France, Italy,
   Luxembourg), on a computer and on a phone, in every form the server takes (`+43 133`, `00112`,
@@ -940,7 +1078,45 @@ Who else can use the install key and the session on the same computer:
   `just_audio`. There is no audio engine of the app's; devices come with the call engine.
 - Ringing: a phone's call system rings (CallKit, the Android ringer); a computer has none, so the
   app rings itself while a call rings and no other call runs (`MobileCallService.ringsItself`).
-- **A ringing call while the app is not in front** (`callNotificationsProvider`,
+  A call that rings during a call plays the call-waiting tone instead (425 Hz, twice 0.2 s, then
+  5 s quiet, low under the call; `CallToneGenerator.callWaitingWav`), silent under do not disturb
+  like the ringer (#1289). A phone's call system plays its own.
+- **Ring on** (Settings, Calls; Windows and Linux, #1291): the output the ringer and the test tone
+  play on, "Same as the computer" by default, so a loudspeaker can ring while the headset talks.
+  Ring-back and the call-waiting tone belong to the call and play where it plays. The list is read
+  again each time the picker opens, so an output plugged in since Settings opened is in it. A call
+  that rings right after the start waits for the saved settings (at most a second), so it rings on
+  the chosen output too.
+  - Linux lists PulseAudio's sinks (`pactl -f json list sinks`, also PipeWire's) and passes the
+    sink to `paplay --device` or `pw-play --target`. `aplay` can't name a sink: with an output
+    chosen it rings on the default and the row says so. A player that fails on the chosen sink
+    plays again on the default; one that fails there too is left out for the rest of that ring,
+    and tried again at the next.
+  - Windows keeps the output's endpoint ID, which stays the same when other devices come and go,
+    and looks up its `waveOut` index each time it plays (`windows/runner/desktop_sound_outputs.cpp`,
+    checked by `desktop_sound_test.exe` in the Windows smoke test). Two outputs with the same name
+    are numbered in the picker. While a ring plays on the chosen output, the runner looks every
+    second whether the output is still there and still takes the sound; when not, the ring goes
+    on on the system's own output and the row says so (a check on real hardware: #1581). When
+    the system's own output refuses it too, the log says so with the system's code
+    (`ring_failed`).
+  - An output that is gone, or that would not play, rings on the system's own output, never
+    silently, and the row says "Not connected: rings on the computer's output".
+  - One tone plays at a time, in this order: the ringer, the call-waiting tone, ring-back, then
+    Settings' preview and test tone. A ring tone preview never stops a call's ringing, and ring-back
+    waits while the call-waiting tone plays. On a computer the app plays the call-waiting tone
+    itself (a phone's call system plays its own).
+  - macOS plays the tones through `just_audio`, which cannot pick an output, so the row is not
+    shown there and the ring tone sheet says so; where the system lists no outputs the row is not
+    shown either. A preview whose sound is still being prepared when a call rings does not start.
+- **The incoming-call window** (`incomingPopupProvider`, `IncomingPopup`): while the app is in the
+  tray, a ringing call turns the window into concept C's small window, 360 by 104, at the lower
+  corner on the strip's side, on top of other programs and without taking the keyboard: who
+  calls, their number, the line, Decline and Answer. Answer brings the strip back with the call;
+  Decline, or the call ending, puts the app back in the tray. The runners place it (`popup` on
+  `org.neopbx.app/desktop_window`); GNOME on Wayland places windows itself, so there it opens where
+  GNOME puts it.
+- **A ringing call while the window is on the screen but not in front** (`callNotificationsProvider`,
   `lib/features/desktop/call_notifications.dart`): on Linux a notification of the freedesktop
   service with Answer and Decline, critical so it stays until the call is answered or ends; on
   macOS a notification of the Notification Center with the same two actions
@@ -951,6 +1127,113 @@ Who else can use the install key and the session on the same computer:
   names; a click on a notification the call outran does nothing. A call that began ringing with the window in
   front gets its notification (or the flash) once the window leaves the front, and it goes when the
   window is back (`appFrontChangesProvider`, #1290).
+- **The tray** (`trayProvider`, `lib/features/desktop/tray/`): the mono mark with a lamp (lime in a
+  call, red and blinking while one rings) and the count of missed calls, unheard voicemail and
+  unread chat. Its menu is concept C's: the state, "Call from" per phone system, Available, Away
+  and Do not disturb, the last three people to call back, Show NeoPBX, Settings and Quit. A click
+  on the icon shows the app (on macOS it opens the menu, as every menu bar item does). Windows:
+  `Shell_NotifyIcon` (`windows/runner/desktop_tray.cpp`); macOS: an `NSStatusItem` drawn from its
+  shape (`TrayPlugin`); Linux: a StatusNotifierItem with a dbusmenu menu over D-Bus
+  (`LinuxSystemTray`), which KDE Plasma, Xfce, Cinnamon, MATE, LXQt, the wlroots bars and GNOME
+  with the AppIndicator extension show. On Linux the mark is the dark one on a light panel and the
+  light one on a dark panel: GNOME's top bar is dark, elsewhere the desktop's colour scheme (the
+  settings portal) or a GTK theme named dark decides, light when nothing says (`linuxTrayTone`).
+  Where docking can be done right, the menu also has "Dock to the screen edge", checked while
+  docked. While the tray is there, the runner hands a close of
+  the window to the app (`onClose` on `org.neopbx.app/desktop_window`; without an answer it hides
+  the window): the first close asks once, "Keep running in the tray when you close the window",
+  with Keep running and Quit, and the answer becomes the setting of that name (Settings, on by
+  default, P87); after that the setting decides without asking. A start at sign-in goes straight to the tray. Where there is no tray (GNOME
+  without the extension) the window closes and starts as usual, and the setting is not shown.
+- **The badge** (`badgeProvider`, `lib/features/desktop/badge.dart`): the tray's count on the
+  app's icon. Windows: an overlay icon on the taskbar button the app draws
+  (`ITaskbarList3::SetOverlayIcon`); macOS: the dock icon's badge; Linux: the
+  `com.canonical.Unity.LauncherEntry` signal, which KDE Plasma, Ubuntu's dock and Dash to Dock
+  show.
+- **Shortcuts outside the window** (`shortcutsProvider`, `lib/features/desktop/shortcuts/`): Show
+  NeoPBX (Ctrl+Shift+Space, the column opens with the field ready), call the selected number
+  (Ctrl+Shift+D: the selection on Linux, else the clipboard; without a number the field opens),
+  Answer (Ctrl+Shift+A) and Hang up (Ctrl+Shift+E, declines a ringing call). Settings, Keyboard,
+  changes them: a click on a row waits for the keys, Backspace takes the shortcut away, Esc keeps
+  it; keys another action had move to the new one. Keys another program holds show as such.
+  Windows: `RegisterHotKey` (`windows/runner/desktop_shortcuts.cpp`); macOS: Carbon's
+  `RegisterEventHotKey` (`ShortcutsPlugin`), which needs no accessibility rights; X11: key grabs on
+  the root window (`linux/runner/desktop_shortcuts.cc`). Wayland gives no app keys while another
+  program is in front, so Settings says so there instead of the rows.
+- **The policy file** (`DesktopPolicy`, `lib/features/desktop/policy.dart`): what an
+  administrator sets for every person on the computer, in `/etc/neopbx/policy.json` (Linux),
+  `%ProgramData%\NeoPBX\policy.json` (Windows) or `/Library/Application Support/NeoPBX/policy.json`
+  (macOS); an installer, Intune, a group policy or a configuration tool writes it (#529):
+
+  ```json
+  {
+    "server": "https://pbx.example.com",
+    "start_at_sign_in": true,
+    "open_phone_links": true,
+    "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" },
+    "call_page": { "url": "https://crm.example.com/search?number={number}", "when": "ringing" }
+  }
+  ```
+
+  Every key is optional. `server` (https only) is set up on the first start without asking, as
+  `--server=https://pbx.example.com` on the command line does; for the file's server the sign-in
+  screen says "Your administrator set this server" with the host, while it checks the server and
+  beside the password and the second factor, and Settings says it too (a server from the command
+  line is not said to be the administrator's). The other keys are fixed: Settings shows them disabled, says the
+  administrator set them, and start at sign-in follows the file at every start. An empty shortcut
+  means none; keys the file gives one action leave the person's other action, and keys it gives
+  two actions go to neither (both have none while the file holds). With the file gone, the person's own choices come back: start at
+  sign-in as it was before the file (kept in `desktop.autostart_before_policy` until the system
+  says it is back, tried again at the next start otherwise; an unknown earlier state is left as
+  it is), phone links and shortcuts as set. With phone links off, a link the system still hands over is not taken, and
+  on macOS the phone links this app has go to another program that takes them. What the app does
+  not understand it leaves out and names by a code (`unknown_key:colour`, `shortcut_twice:answer`)
+  in the diagnostics.
+
+  The file is used only when it is an administrator's file that no standard user can change or
+  replace (`readPolicyFile`). A file made by hand by an administrator, or by Intune or a group
+  policy, with the access its folder gives by default, is used as it is. Windows: the file and
+  each folder above it up to ProgramData belong to Administrators, SYSTEM, TrustedInstaller or a
+  member of the local Administrators group; nobody else may change, delete, re-permission or take
+  the file, nor delete, rename, re-permission or take a folder (adding files to the folder is
+  fine); none is a junction or other reparse point. Linux and macOS: root owns the file and every
+  folder above it, none lets group or others write or is a link, and an access list (Linux: any;
+  macOS: one that lets an account other than root, wheel or admin write, append, delete or change
+  it; a folder's add_file and add_subdirectory only add entries and are fine) is refused. The
+  check, the read and taking the JSON apart run on an isolate of their own within five seconds,
+  which is ended when the time is up, and a file over 64 KiB is not used. The window does not wait
+  for them: the managed values apply when the check answers. On Windows the check starts
+  PowerShell only when a file is there, from the system folder Windows names (not from the
+  environment, which each person can set); where it cannot run (PowerShell's Constrained Language
+  mode, no PowerShell), Settings says the file could not be checked on this computer.
+  A file that is there and not used shows one line in Settings with the reason
+  ("A policy file was found but is not used: its owner is not an administrator"), and the
+  diagnostics carry its code (`file_owner`, `file_writable`, `file_link`, `file_too_large`,
+  `not_json`, ...). For the owner on Windows: `icacls "%ProgramData%\NeoPBX" /setowner
+  *S-1-5-32-544 /T`.
+- **The page for incoming calls** (`callPageProvider`, `lib/features/desktop/call_page.dart`): a
+  web address with `{number}` (Settings, or `call_page` in the policy file), such as a search in a
+  customer system, opens in the default browser once per incoming call, when it rings or when it
+  is answered, as set. Only https (http only to this computer), `{number}` once, and the page must
+  stay on the address's own site whatever the number holds (#528).
+- **Awake during calls** (`keepAwakeWhileCallingProvider`): while a call rings or runs the computer
+  does not go to sleep: `SetThreadExecutionState` on Windows, an IOKit power assertion on macOS,
+  systemd-logind's sleep and idle inhibitor on Linux.
+- **Diagnostics** (`desktopDiagnosticsProvider`, `DesktopDiagnosticsExporter`): Settings, Save
+  diagnostics, writes the redacted report where the person says in the system's save dialog, with
+  a Desktop part: how the window sits, whether the tray took its icon, the shortcuts (set, held by
+  another program, or not offered by the desktop), what the policy file sets and what in it the app
+  did not understand, and whether the system's do not disturb is on.
+- **A headset's buttons** (`headsetProvider`, `lib/features/desktop/headset/`, #1482): while a
+  call rings or runs, the call button (play/pause) answers a ringing call and hangs up a running
+  one, stop declines or hangs up, and the microphone button mutes and unmutes a running call. The
+  rest of the time the buttons belong to the music player. Windows: `WM_APPCOMMAND` while the
+  window is in front and the shell hook's `HSHELL_APPCOMMAND` while another program is and leaves
+  them (`windows/runner/desktop_headset.cpp`); macOS: `MPRemoteCommandCenter`, the app "playing"
+  only during the call (`HeadsetPlugin`); Linux: a media player on the session bus,
+  `org.mpris.MediaPlayer2.neopbx`, which GNOME and KDE send the media keys to. The player shows
+  "NeoPBX" and never the caller, since it can show on the lock screen. Linux and macOS have no
+  microphone button of their own; headsets that send the HID telephony page only are not read.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as
@@ -965,8 +1248,12 @@ Who else can use the install key and the session on the same computer:
   and Enter calls the first match (`StripController`, `stripMatchesProvider`). The strip's words scale
   down to fit its 76 px in every language and text size, and rows of Settings wrap instead of being
   cut off (`NeoRow(wrap:)`). In the lists a phone number in a row's second line is whole or not
-  there (`NumberLine`), the words beside it are cut at their end, a name has its full text on hover,
-  and no row says in words what its icon shows (Recent's arrows).
+  there (`NumberLine`), the words beside it are cut at their end, a number that is a row's whole
+  title or second line is drawn smaller where the room ends instead of being cut, a name has its
+  full text on hover, and no row says in words what its icon shows (Recent's arrows).
+  `test/features/desktop/list_rows_test.dart` opens every list at the window's smallest width in
+  all 26 languages, and at a large text size in the languages with the longest words, and fails
+  when a row runs over or a number is cut.
 - **Where the window opens** (`lib/features/desktop/window/`): the first time on the screen the
   pointer is on, fully inside its work area; after that where it was, kept per screen layout
   (`layoutKey`), brought back on screen when a monitor is gone (`bringOnScreen`). The rules are
@@ -974,6 +1261,31 @@ Who else can use the install key and the session on the same computer:
   The runner reports its screens, the pointer and the frame (`screens`, `pointer`, `frame`,
   `setFrame` on `org.neopbx.app/desktop_window`); on Wayland it reports none and the system
   places the window.
+- **The log** (`lib/core/logging/app_log.dart`): `logs/neopbx.log` in the app's folder (Windows
+  `%LOCALAPPDATA%\NeoPBX`, macOS `~/Library/Application Support/org.neopbx.app`, Linux
+  `$XDG_STATE_HOME/neopbx`), one JSON object per line, rotated at 1 MiB (counted in bytes) with
+  three older files kept. It holds the start with the version, the system's version numbers and
+  the screens with their bounds and scaling, the window's place, one record each time the strip
+  docks or stops docking (written by the strip's window, `stripWindowProvider`), lifecycle changes, how many phone systems are signed in, the SIP registration, the calls' states
+  and statistics (the call diagnostics, which hand the log typed fields, not their text) and
+  uncaught errors. Only the events and fields of `logEvents` go in, each value of its kind (a
+  number, on or off, an app's own code such as a state's name, a place on the screen, a codec of
+  `logCodecs` or `other`); any other value is written as `?`, and a line over 1 KiB is not
+  written. An uncaught error is written as one of a fixed set of type names and codes, `unknown`
+  for any other (`errorFields`), never by its text, its own idea of its type or its stack; the
+  handlers from before run also when logging fails. The folder is the account's alone, also when
+  it was there before: mode 700 and its files 600 on Linux and macOS (with any access list taken
+  off on macOS), on Windows owned by the account, nothing inherited, the account's full control
+  the only entry, and each file from before taking the folder's list again, all checked after (by
+  PowerShell from the folder Windows names, `windowsPowerShell`, never from the environment's
+  SystemRoot). A
+  folder or file that is a link, or one the app cannot make so, leaves the log off, and the
+  diagnostics' code says why (`log.problem`). The files are written on an isolate of their own;
+  at most 256 lines wait; the first write that fails switches the log off until the app starts
+  again; a line the last run could not finish goes; on a quit the app controls, what waits is
+  written for at most half a second. Without the tray, closing the window first lets the app
+  write what waits (at most 1.5 s, `native/close_flow.h`); a second close while it writes waits
+  for the same answer on Windows and Linux. Settings, About, "Open log folder" shows the folder.
 - **Docked to a screen edge** (Settings, "Dock to the screen edge", off by default): the strip
   alone at the edge, which opens into the column on a call, when the person types or picks a
   section, and folds 2.5 s after the last call and on Esc. Turned on, it docks at an outer edge
@@ -1019,8 +1331,44 @@ The CI job `desktop app` proves it on each system:
   `tel:` link and checks that the running app shows it; then opens the microphone and carries its
   audio between two peer connections over ICE and DTLS-SRTP. A runner without an audio input
   device says so in the log. It also checks that the folded window is the strip's 76 px where the
-  system docks, and on X11 that `_NET_WM_STRUT_PARTIAL` keeps the right edge. Windows and macOS
+  system docks, and on X11 that `_NET_WM_STRUT_PARTIAL` keeps the right edge, that the tray takes its icon (Windows and macOS), and that pressing Ctrl+Shift+Space
+  for real (xdotool on X11, SendInput on Windows) opens the folded column. Windows and macOS
   runners have no Docker for Asterisk, so this is their test.
+
+### Packages
+
+The desktop app's packages are built in CI, unsigned, with the release's version
+(`VERSION`), which the build carries as `--dart-define=NEOPBX_VERSION` and `--build-name` and
+shows in Settings and the log's start line.
+
+- Linux (`tool/package_linux.sh`): a deb and an rpm named `neopbx-desktop`, which install the
+  release build in `/opt/neopbx` with `/usr/bin/neopbx`, the menu entry `neopbx.desktop` and the
+  icons as `org.neopbx.app`, and an AppImage that holds the same build. Next to the program each
+  has a file `package-kind` (`deb`, `rpm`, `appimage`) that says which package it came from.
+  appimagetool and the AppImage runtime are pinned by their SHA-256 in CI. The files are
+  `neopbx-desktop-<version>-linux-<arch>.<deb|rpm|AppImage>`.
+- Windows (`tool/package_windows.sh`, `windows/packaging/`): an installer for one person
+  (NSIS) that puts the build in `%LOCALAPPDATA%\Programs\NeoPBX` without administrator rights, adds a
+  Start menu entry and an uninstaller that Apps & features lists (`/S` installs and removes it
+  without asking; uninstalling also takes back the app's start at sign-in and the link handlers
+  that point to this install), and an MSI (WiX 5) for roll-out that puts it in
+  `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
+  /qn SERVER=https://pbx.example.com` makes the Start menu entry start the app with `--server=`,
+  which sets that phone system up on the first start; for a server the person cannot change, use
+  the policy file. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
+- macOS (`tool/package_macos.sh`): a disk image with `NeoPBX.app` (both processor types) and a
+  link to Applications. Its `package-kind` (`dmg`) is next to the program inside the app, which is
+  then signed again ad hoc, for no developer ID: a downloaded copy needs the owner's signature and
+  notarisation before Gatekeeper opens it without a warning.
+- The job `desktop-packages` (`tool/ci_desktop_packages.sh`) builds and packages the app, then
+  installs the deb with apt, starts it as a new person under its own X server and checks the log's
+  start line for the version, and removes it again, nothing left behind. The AppImage is started
+  the same way; the rpm is installed and removed with dnf on Fedora. On Windows it installs the
+  installer silently, checks Apps & features and starts the app with a folder of its own, then
+  uninstalls it; it installs the MSI with a preset server, checks the Start menu entry's
+  `--server=`, starts the app and removes the MSI, nothing left behind.
+  The macOS job `desktop-app-macos` does the same with the disk image: copies its app to
+  Applications, checks its kind and signature, starts it as a new person and deletes it.
 
 ## Push
 
@@ -1107,13 +1455,16 @@ the question takes, while ringing both costs nothing: the app shows a SIP call a
 the same caller as one, and Answer on the push call waits for the SIP call when the server says it
 rings this device already (`answer_in_progress`).
 
-### Message and voicemail wakes
+### Message, voicemail and fax wakes
 
-Both read their item the same way. A chat message goes to `ChatNotificationHandler.handleIncomingWake`,
+All three read their item the same way. A chat message goes to `ChatNotificationHandler.handleIncomingWake`,
 which updates the cache and shows a notification with reply, or with "New message" only when
 previews are hidden. Settings, Notifications, Messages off shows nothing. A voicemail shows "New
 voicemail" without the caller and without reply; tapping it opens the Voicemail tab. Voicemail
 off in the settings shows nothing.
+A fax wake (kind `fax`) reads the fax under the session: "New fax" without the sender for one
+that arrived, "The fax to <name> went out." or why it was not sent for one the person sent;
+tapping it opens Fax, and Faxes off in the settings shows nothing.
 
 ### Locked phones, Doze and Do Not Disturb
 

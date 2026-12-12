@@ -51,7 +51,16 @@ var numberNames = struct {
 func RegisterNumberNames(kind, table string) {
 	numberNames.Lock()
 	defer numberNames.Unlock()
-	numberNames.tables[kind] = table
+	numberNames.tables[kind] = `(SELECT x.name FROM ` + table + ` x WHERE x.id = n.owner_id)`
+}
+
+// RegisterNumberNameSQL names what owns a number of kind with a
+// subquery of its own, for a kind whose name is not one column: it reads
+// the owner's id from n.owner_id. A package calls it from init.
+func RegisterNumberNameSQL(kind, subquery string) {
+	numberNames.Lock()
+	defer numberNames.Unlock()
+	numberNames.tables[kind] = subquery
 }
 
 // numberNameSQL is the expression ListNumbers and Lookup use for the name
@@ -69,7 +78,7 @@ func numberNameSQL() string {
 	slices.Sort(kinds)
 	expr := `CASE`
 	for _, k := range kinds {
-		expr += ` WHEN n.kind = '` + k + `' THEN (SELECT x.name FROM ` + numberNames.tables[k] + ` x WHERE x.id = n.owner_id)`
+		expr += ` WHEN n.kind = '` + k + `' THEN ` + numberNames.tables[k]
 	}
 	return `COALESCE(` + expr + ` ELSE e.name END, '')`
 }

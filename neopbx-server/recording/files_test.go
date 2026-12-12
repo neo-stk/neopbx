@@ -85,7 +85,7 @@ func TestMergeLinesTracksUpByTheirOffsets(t *testing.T) {
 	a := writeMono(t, dir, "a.wav", []int16{1, 2, 3, 4})
 	b := writeMono(t, dir, "b.wav", []int16{9, 9})
 	var out bytes.Buffer
-	ms, ch, err := mergeTracks(&out, []track{{Path: a}, {Path: b, OffsetMS: 1}}) // 1 ms = 8 samples at 8 kHz
+	ms, ch, err := mergeTracks(&out, []track{{Path: a}, {Path: b, OffsetMS: 1}}, 0) // 1 ms = 8 samples at 8 kHz
 	if err != nil {
 		t.Fatal(err)
 	}

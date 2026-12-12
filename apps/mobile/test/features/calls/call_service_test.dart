@@ -4,8 +4,11 @@ import 'dart:io';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
@@ -16,17 +19,20 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_quality.dart';
 import 'package:neopbx/features/calls/call_service.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
 import 'package:neopbx/features/calls/emergency_numbers.dart';
+import 'package:neopbx/features/desktop/desktop_tone_player.dart';
 import 'package:neopbx/features/push/push_api.dart';
 import 'package:neopbx/features/push/push_service.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
 import 'package:neopbx/features/settings/settings_providers.dart';
 import 'package:telecom/telecom.dart' as tc;
 
+import '../../support/harness.dart';
 import '../../support/memory_install_key.dart';
 
 // ---------------------------------------------------------------------------
@@ -34,11 +40,16 @@ import '../../support/memory_install_key.dart';
 // ---------------------------------------------------------------------------
 
 class _FakeMediaTrack implements ce.LocalAudioTrack {
+  _FakeMediaTrack([this.deviceId]);
+
   bool _enabled = true;
   bool disposed = false;
 
   @override
   String get id => 'fake-track-1';
+
+  @override
+  final String? deviceId;
 
   @override
   bool get enabled => _enabled;
@@ -110,16 +121,45 @@ class _FakePeerConnection implements ce.CallPeerConnection {
   }
 }
 
+class _FakeMicWatch implements ce.MicrophoneWatch {
+  _FakeMicWatch(this.inputs, this.names);
+
+  List<String> inputs;
+  final Map<String, String> names;
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<List<String>> microphones() async => List.of(inputs);
+
+  @override
+  Future<String?> nameOf(String deviceId) async => names[deviceId];
+
+  void set(List<String> next) {
+    inputs = next;
+    _changes.add(null);
+  }
+}
+
 class _FakeMediaEngine implements ce.MediaEngine {
   final List<_FakePeerConnection> peerConnections = <_FakePeerConnection>[];
   final List<ce.AudioCaptureConfig> openedConfigs = <ce.AudioCaptureConfig>[];
   ce.CallEngineErrorCode? failMicWith;
 
+  /// The system's microphones, as on a computer; null: none watched.
+  _FakeMicWatch? watch;
+
+  @override
+  ce.MicrophoneWatch? get microphoneWatch => watch;
+
   @override
   Future<ce.LocalAudioTrack> openMicrophone(ce.AudioCaptureConfig config) async {
     openedConfigs.add(config);
     if (failMicWith != null) throw ce.CallEngineException(failMicWith!, 'mic error');
-    return _FakeMediaTrack();
+    final inputs = watch?.inputs;
+    return _FakeMediaTrack(inputs == null || inputs.isEmpty ? null : inputs.first);
   }
 
   @override
@@ -273,6 +313,32 @@ class _FakeSipUa implements ce.SipUserAgent {
   void updateCredentials({required String password, Map<String, String>? socketHeaders}) {}
 
   @override
+  void reconnectIfStuck() {}
+
+  // A half-open socket: the check finds no answer and the engine connects
+  // again, which then registers
+  bool alive = true;
+  int aliveChecks = 0;
+  void Function()? whenRegisteredAgain;
+
+  @override
+  Future<bool> checkAlive(Duration timeout) async {
+    aliveChecks++;
+    if (stopped) return false;
+    if (alive) return true;
+    alive = true;
+    onUnregistered?.call();
+    onDisconnected?.call(1006, 'half-open');
+    Future<void>.delayed(const Duration(milliseconds: 5), () {
+      if (stopped) return;
+      whenRegisteredAgain?.call();
+      onConnected?.call();
+      onRegistered?.call();
+    });
+    return false;
+  }
+
+  @override
   void reconnectNow() {
     reconnectCalls++;
     if (!stopped) {
@@ -367,6 +433,10 @@ class _FakeApiCaller implements ApiCaller {
 
   List<Map<String, Object?>> ownDevices = <Map<String, Object?>>[];
   List<Map<String, Object?>> ownCalls = <Map<String, Object?>>[];
+
+  /// The person's fax boxes by id, for a fax call's screen.
+  Map<String, String> faxBoxes = <String, String>{};
+  ApiException? takeFaxError;
   List<Map<String, Object?>> liveCalls = <Map<String, Object?>>[];
   Map<String, String> phonebookNames = <String, String>{};
 
@@ -453,6 +523,39 @@ class _FakeApiCaller implements ApiCaller {
     }
     if (method == 'GET' && path == '/api/me/calls') {
       return <String, Object?>{'items': ownCalls, 'total': ownCalls.length, 'limit': 20, 'offset': 0};
+    }
+    if (method == 'POST' && path.startsWith('/api/calls/') && path.endsWith('/fax')) {
+      if (takeFaxError != null) throw takeFaxError!;
+      return null;
+    }
+    if (method == 'GET' && path == '/api/fax/boxes') {
+      return <String, Object?>{
+        'items': [
+          for (final e in faxBoxes.entries)
+            <String, Object?>{
+              'id': e.key,
+              'department_id': '1',
+              'name': e.value,
+              'kind': 'user',
+              'extension_id': null,
+              'number': '',
+              'fax_number': '',
+              'station_id': '',
+              'header': '',
+              'mail_to': <Object?>[],
+              'mail_members': false,
+              'member_ids': <Object?>[],
+              'automatic': true,
+              'user_id': null,
+              'unread': 0,
+              'created_at': '2026-12-01T00:00:00.000Z',
+              'updated_at': '2026-12-01T00:00:00.000Z',
+            },
+        ],
+        'total': faxBoxes.length,
+        'limit': 200,
+        'offset': 0,
+      };
     }
     if (method == 'GET' && path == '/api/calls/live') {
       return <String, Object?>{'items': liveCalls, 'total': liveCalls.length, 'limit': 50, 'offset': 0};
@@ -609,6 +712,10 @@ class _FakePushAlerts implements PushAlertSink {
       voicemails.add((systemId, messageId));
 
   final List<String> endedOffline = [];
+  final List<(String, String)> faxes = [];
+
+  @override
+  Future<void> fax({required String systemId, required String faxId}) async => faxes.add((systemId, faxId));
 
   @override
   Future<void> callEndedOffline({required String systemId}) async => endedOffline.add(systemId);
@@ -920,7 +1027,7 @@ void main() {
         wakeRegistrationTimeout: const Duration(seconds: 2),
         idleUnregisterAfter: const Duration(milliseconds: 40),
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
-        onSignedOut: (sysId) async => signedOutSystems.add(sysId),
+        onSignedOut: (sysId, _) async => signedOutSystems.add(sysId),
         onVibrate: () async => vibrateCount++,
         engineBuilder: (systemId, config) => ce.CallEngine(
           ce.CallEngineConfig(
@@ -1399,6 +1506,23 @@ void main() {
       expect(await placedWithoutMicrophone(none, '17'), isTrue);
     });
 
+    for (final type in ['emergency.changed', 'resync']) {
+      test(
+        'the server turns French: on $type the app reads the list again and 17 is an emergency number (#1362)',
+        () async {
+          final caller = _FakeApiCaller();
+          final c = await computerOn(caller, prefs: MemoryPreferencesStore());
+          expect(await placedWithoutMicrophone(c, '17'), isFalse);
+          caller
+            ..emergencyCountry = 'FR'
+            ..emergencyNumbers = const ['112', '15', '17', '18'];
+          c.$1.handleLiveMessage('fernhill', LiveMessage(type, DateTime.utc(2026, 12, 11), const <String, Object?>{}));
+          await _pumpMicrotasks();
+          expect(await placedWithoutMicrophone(c, '17'), isTrue);
+        },
+      );
+    }
+
     test('a list over the limits counts as none and is not kept (#1363)', () async {
       final prefs = MemoryPreferencesStore();
       final c = await computerOn(
@@ -1421,6 +1545,60 @@ void main() {
       );
       expect(await placedWithoutMicrophone(c, '+99 555'), isTrue);
       expect(await placedWithoutMicrophone(c, '17'), isFalse);
+    });
+
+    test('on a computer, the microphone in use goes and the call takes the system\'s: the call says which', () async {
+      final localTelecom = tc.FakeTelecom();
+      final localUas = <String, _FakeSipUa>{};
+      media.watch = _FakeMicWatch(['headset', 'webcam'], {'headset': 'Jabra Evolve2 65', 'webcam': 'Logitech C920'});
+      final desktop = MobileCallService(
+        telecom: localTelecom,
+        permissions: permissions,
+        phoneDialer: dialer,
+        connectivity: connectivity,
+        tonePlayer: tones,
+        emergencyToPhoneDialer: false,
+        engineBuilder: (systemId, config) => ce.CallEngine(
+          ce.CallEngineConfig(
+            socketBase: config.socketBase,
+            credentialProvider: config.credentialProvider,
+            iceServerProvider: config.iceServerProvider,
+            connectivityMonitor: config.connectivityMonitor,
+            audioRouteController: config.audioRouteController,
+            noiseSuppressionController: config.noiseSuppressionController,
+            mergeDelegate: config.mergeDelegate,
+            mediaEngine: media,
+            userAgentFactory: (uaCfg) {
+              final ua = _FakeSipUa(uaCfg);
+              localUas[systemId] = ua;
+              return ua;
+            },
+            clock: config.clock,
+            statisticsInterval: const Duration(hours: 1),
+          ),
+        ),
+      );
+      addTearDown(() async {
+        await desktop.dispose();
+        await localTelecom.dispose();
+      });
+      final s1 = _system('fernhill');
+      await desktop.syncSystems(
+        [s1],
+        activeSystemId: 'fernhill',
+        connectionFor: (_) async => _conn(s1, _FakeApiCaller()),
+      );
+      await _pumpMicrotasks();
+      await desktop.call('201');
+      await _pumpMicrotasks();
+      await localUas['fernhill']!.sessions.single.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(desktop.current?.microphoneChangedTo, isNull);
+
+      media.watch!.set(['webcam']);
+      await _pumpMicrotasks(12);
+      expect(desktop.current?.microphoneChangedTo, 'Logitech C920');
+      expect(desktop.current?.microphoneMissing, isFalse);
     });
 
     // The server's list readable, and a computer as it is: no country of
@@ -1576,13 +1754,33 @@ void main() {
       await _pumpMicrotasks();
       expect(localTones.ringtonePlaying, isNull, reason: 'answered');
 
-      // A second call while talking does not ring over the call.
+      // A second call while talking does not ring over the call; the
+      // call-waiting tone says it is there (#1289), until its caller gives up.
       final starts = localTones.ringtoneStarts;
       final second = localUas['fernhill']!.simulateIncoming(number: '202', displayName: 'Lea');
       await _pumpMicrotasks();
       expect(localTones.ringtoneStarts, starts);
-      desktop.hangUp();
+      expect(localTones.callWaitingPlaying, isTrue, reason: 'a computer has no call system that plays it');
       second.simulateRemoteEnd(statusCode: 487, cause: 'cancelled');
+      await _pumpMicrotasks();
+      expect(localTones.callWaitingPlaying, isFalse, reason: 'the second caller gave up');
+
+      // Declined, it stops too.
+      localUas['fernhill']!.simulateIncoming(number: '205', displayName: 'Jonas');
+      await _pumpMicrotasks();
+      expect(localTones.callWaitingPlaying, isTrue);
+      desktop.decline();
+      await _pumpMicrotasks();
+      expect(localTones.callWaitingPlaying, isFalse, reason: 'declined');
+
+      // Under do not disturb the second call shows, silently.
+      doNotDisturb = true;
+      final third = localUas['fernhill']!.simulateIncoming(number: '206', displayName: 'Mira');
+      await _pumpMicrotasks();
+      expect(localTones.callWaitingPlaying, isFalse);
+      doNotDisturb = false;
+      desktop.hangUp();
+      third.simulateRemoteEnd(statusCode: 487, cause: 'cancelled');
       await _pumpMicrotasks();
 
       // Do not disturb: the call shows, silently.
@@ -1591,6 +1789,71 @@ void main() {
       await _pumpMicrotasks();
       expect(desktop.current?.phase, CallPhase.incoming);
       expect(localTones.ringtonePlaying, isNull);
+    });
+
+    test('a computer plays the call-waiting tone through the app\'s own tone player (#1289)', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final sound = _RecordedSound();
+      final localTelecom = tc.FakeTelecom();
+      final container = ProviderContainer(
+        overrides: [
+          soundPlayerProvider.overrideWithValue(sound),
+          telecomProvider.overrideWithValue(localTelecom),
+          preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+        ],
+      );
+      addTearDown(container.dispose);
+      // The tone player the app uses on a computer, as the app makes it.
+      final productionTones = container.read(callTonePlayerProvider);
+      final localUas = <String, _FakeSipUa>{};
+      final desktop = MobileCallService(
+        telecom: localTelecom,
+        permissions: permissions,
+        phoneDialer: dialer,
+        connectivity: connectivity,
+        tonePlayer: productionTones,
+        ringsItself: true,
+        engineBuilder: (systemId, config) => ce.CallEngine(
+          ce.CallEngineConfig(
+            socketBase: config.socketBase,
+            credentialProvider: config.credentialProvider,
+            iceServerProvider: config.iceServerProvider,
+            connectivityMonitor: config.connectivityMonitor,
+            audioRouteController: config.audioRouteController,
+            noiseSuppressionController: config.noiseSuppressionController,
+            mergeDelegate: config.mergeDelegate,
+            mediaEngine: media,
+            userAgentFactory: (uaCfg) {
+              final ua = _FakeSipUa(uaCfg);
+              localUas[systemId] = ua;
+              return ua;
+            },
+            clock: config.clock,
+            statisticsInterval: const Duration(hours: 1),
+          ),
+        ),
+      );
+      addTearDown(desktop.dispose);
+      final s1 = _system('fernhill');
+      await desktop.syncSystems(
+        [s1],
+        activeSystemId: 'fernhill',
+        connectionFor: (_) async => _conn(s1, _FakeApiCaller()),
+      );
+      await _pumpMicrotasks();
+
+      localUas['fernhill']!.simulateIncoming(number: '203', displayName: 'Lukas');
+      await _pumpUntil(() => sound.played.isNotEmpty);
+      desktop.answer();
+      await _pumpMicrotasks();
+      sound.played.clear();
+
+      // A second call during the call: the call-waiting tone sounds.
+      localUas['fernhill']!.simulateIncoming(number: '202', displayName: 'Lea');
+      bool waiting() => sound.played.any((p) => p.endsWith('call_waiting.wav'));
+      await _pumpUntil(waiting);
+      expect(sound.played, contains(endsWith('call_waiting.wav')));
     });
 
     test('on a phone the call system rings, not the app', () async {
@@ -2010,6 +2273,130 @@ void main() {
       expect(service.current?.moveAllowed, isFalse);
     });
 
+    Map<String, Object?> ownCall({
+      required String id,
+      String extension = '',
+      String trunk = 'tr-1',
+      String number = '+493023125417',
+      Map<String, Object?>? fax,
+    }) => <String, Object?>{
+      'id': id,
+      'state': 'answered',
+      'direction': 'outbound',
+      'device_id': 'dev-app-1',
+      'device_name': 'Phone app on Pixel 8',
+      'ringing_device_ids': <Object?>[],
+      'remote': <String, Object?>{
+        'extension_id': '',
+        'extension': extension,
+        'name': 'Nordlicht Bäckerei',
+        'device_id': '',
+        'number': number,
+        'trunk_id': trunk,
+      },
+      'on_hold': false,
+      'emergency': false,
+      'help_line': false,
+      'movable': false,
+      'started_at': now.toIso8601String(),
+      'kind': fax == null ? 'voice' : 'fax',
+      'fax': fax,
+    };
+
+    test('Take as fax: offered on an answered call from outside, and asks the server for it', () async {
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [ownCall(id: 'srv-fax-1', number: '201')];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      expect(service.current?.takeFaxAllowed, isTrue);
+      expect(service.current?.fax, isNull);
+      // A second press while the first request runs asks nothing more.
+      service.takeAsFax();
+      service.takeAsFax();
+      await _pumpMicrotasks();
+      expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-fax-1/fax'), hasLength(1));
+    });
+
+    test('Take as fax is not offered on a call on hold', () async {
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [ownCall(id: 'srv-fax-4', number: '201')];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      expect(service.current?.takeFaxAllowed, isTrue);
+      service.setHeld(true);
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.held);
+      expect(service.current?.takeFaxAllowed, isFalse);
+    });
+
+    test('Take as fax is not offered for a colleague', () async {
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..ownCalls = [ownCall(id: 'srv-fax-2', extension: '201', trunk: '', number: '201')];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      expect(service.current?.takeFaxAllowed, isFalse);
+    });
+
+    test('a call that became a fax shows as one, with its box and page', () async {
+      final api = _FakeApiCaller()
+        ..deviceId = 'dev-app-1'
+        ..faxBoxes = {'7': 'Clara Fernhill'}
+        ..ownCalls = [ownCall(id: 'srv-fax-3', number: '201')];
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      api.ownCalls = [
+        ownCall(
+          id: 'srv-fax-3',
+          number: '201',
+          fax: <String, Object?>{
+            'box_id': '7',
+            'direction': 'in',
+            'stage': 'connected',
+            'page': 2,
+            'pages_done': 1,
+            'page_count': 0,
+            'rate_bps': 9600,
+            't38': true,
+          },
+        ),
+      ];
+      service.handleLiveMessage('fernhill', LiveMessage('call.fax', now, const {'type': 'call.fax'}));
+      // The box's name comes with a request of its own.
+      for (var i = 0; i < 50 && (service.current?.fax?.boxName ?? '').isEmpty; i++) {
+        await _pumpMicrotasks();
+      }
+      final fax = service.current?.fax;
+      expect(fax, isNotNull);
+      expect(fax!.incoming, isTrue);
+      expect(fax.page, 2);
+      expect(fax.boxName, 'Clara Fernhill');
+      expect(service.current?.takeFaxAllowed, isFalse, reason: 'a fax is a fax already');
+    });
+
     test('second call swap, join, ask-first transfer, move call, take call, and hangup while reconnecting', () async {
       final s1 = _system('fernhill');
       final api = _FakeApiCaller()
@@ -2281,6 +2668,33 @@ void main() {
         expect(telecom.calls['wake-provisional-1']?.state, tc.FakeCallState.active);
       },
     );
+
+    test('a wake over a half-open socket asks to answer only after the app registered again (#1296)', () async {
+      final s1 = _system('fernhill');
+      final api = _FakeApiCaller()..deviceId = 'dev-app-1';
+      callers['fernhill'] = api;
+      await sync([s1]);
+      final ua = uas['fernhill']!;
+      ua.alive = false;
+      int? requestsWhenRegistered;
+      ua.whenRegisteredAgain = () => requestsWhenRegistered = api.requests.length;
+
+      await telecom.reportIncomingCall(const tc.IncomingCallRequest(callId: 'wake-half', handle: 'Incoming call'));
+      final result = await service.handleWake(
+        callId: 'pending-half',
+        systemId: 'fernhill',
+        provisionalCallId: 'wake-half',
+      );
+      expect(result.accepted, isTrue);
+      expect(ua.aliveChecks, 1);
+      final answer = api.requests.indexWhere(
+        (r) => r.method == 'POST' && r.path == '/api/me/calls/pending-half/answer',
+      );
+      expect(requestsWhenRegistered, isNotNull);
+      expect(answer, greaterThanOrEqualTo(requestsWhenRegistered!));
+      // The engine reconnects by itself; the wake asks for no second socket
+      expect(ua.reconnectCalls, 0);
+    });
 
     test('push wake seam handles 409 call_not_ringing by dismissing provisional call cleanly', () async {
       final s1 = _system('fernhill');
@@ -2689,6 +3103,38 @@ void main() {
         expect(telecom.calls[missed]?.endReason, tc.TelecomEndReason.unanswered);
         expect(missedCalls.map((m) => m.$2.name), ['Jonas Weber']);
       });
+
+      // A call fax detection took from the ringing phones (#1488, #1493): the
+      // server closes the woken call when the fax brought a page and makes
+      // it missed when it brought none.
+      for (final (state, reason, missed) in [
+        ('closed', tc.TelecomEndReason.answeredElsewhere, 0),
+        ('missed', tc.TelecomEndReason.unanswered, 1),
+      ]) {
+        test('a woken call taken as a fax ends $state', () async {
+          await sync([_system('fernhill')]);
+          await startPush();
+          pushApi.items['h-fax'] = [_ringing('h-fax', 'pending-fax')];
+          final provisional = await wake('h-fax');
+          expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
+
+          pushApi.items['h-fax'] = [
+            PushItem(
+              handle: 'h-fax',
+              kind: 'incoming_call',
+              itemId: 'pending-fax',
+              state: state,
+              fromName: 'Nordlicht Bäckerei',
+              fromNumber: '+493023125417',
+            ),
+          ];
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          await _pumpMicrotasks();
+          expect(telecom.calls[provisional]?.state, tc.FakeCallState.ended);
+          expect(telecom.calls[provisional]?.endReason, reason);
+          expect(missedCalls, hasLength(missed), reason: 'a fax with a page is no missed call');
+        });
+      }
 
       test('a call that stops ringing while the phone shows it leaves the screen', () async {
         await sync([_system('fernhill')]);
@@ -3334,7 +3780,7 @@ void main() {
         connectivity: const ce.StaticConnectivityMonitor(),
         tonePlayer: tones,
         tickInterval: const Duration(hours: 1),
-        onSignedOut: (id) async => signedOutSystems.add(id),
+        onSignedOut: (id, _) async => signedOutSystems.add(id),
         engineBuilder: (_, config) => ce.CallEngine(
           ce.CallEngineConfig(
             socketBase: config.socketBase,
@@ -3402,6 +3848,102 @@ void main() {
       expect(signedOutSystems, isEmpty);
     });
 
+    test('a session ended that the call service reports for an older sign-in leaves the newer one signed in', () async {
+      final server = _RealDpopSipServer();
+      await server.start();
+      addTearDown(server.close);
+      final sys = PhoneSystem(
+        id: 'fernhill',
+        address: server.address,
+        name: 'Fernhill IT',
+        username: 'e2e_owner',
+        extension: '200',
+        signedIn: true,
+        installKeyId: 'key-fernhill',
+      );
+      final (prefs, secrets) = storesWith([sys]);
+      await secrets.write(
+        sys.sessionKey,
+        AppSessionCredentials(
+          sessionId: 'sess-app-1',
+          keyId: 'key-fernhill',
+          accessToken: server.currentAccessToken,
+          refreshToken: server.currentRefreshToken,
+          accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+          refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
+        ).encode(),
+      );
+      final keys = MemoryInstallKeyStore();
+      await keys.ensureKey('key-fernhill');
+      await keys.ensureKey('key-new');
+      final telecom = tc.FakeTelecom();
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
+          preferencesProvider.overrideWithValue(prefs),
+          secretStoreProvider.overrideWithValue(secrets),
+          installKeyStoreProvider.overrideWithValue(keys),
+          sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+          connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new)),
+          telecomProvider.overrideWithValue(telecom),
+          appPermissionsProvider.overrideWithValue(FakeAppPermissions()),
+          phoneDialerProvider.overrideWithValue(FakePhoneDialer(countryIsoValue: 'DE')),
+          connectivityMonitorProvider.overrideWithValue(const ce.StaticConnectivityMonitor()),
+          callTonePlayerProvider.overrideWithValue(FakeCallTonePlayer()),
+          callAudioServiceProvider.overrideWithValue(FakeCallAudioService()),
+          callEngineBuilderProvider.overrideWithValue(
+            (_, config) => ce.CallEngine(
+              ce.CallEngineConfig(
+                socketBase: config.socketBase,
+                credentialProvider: config.credentialProvider,
+                iceServerProvider: config.iceServerProvider,
+                connectivityMonitor: config.connectivityMonitor,
+                audioRouteController: config.audioRouteController,
+                noiseSuppressionController: config.noiseSuppressionController,
+                mergeDelegate: config.mergeDelegate,
+                mediaEngine: _FakeMediaEngine(),
+                userAgentFactory: _FakeSipUa.new,
+                clock: config.clock,
+                statisticsInterval: const Duration(hours: 1),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await telecom.dispose();
+      });
+      await container.read(phoneSystemsProvider.future);
+      final service = container.read(mobileCallServiceProvider);
+      await server.waitUntil(() => service.registrationStateOf('fernhill') == ce.RegistrationState.registered);
+
+      // The person signs in again; the call service then reports the old
+      // session ended (its connection's register refused).
+      await container
+          .read(phoneSystemsProvider.notifier)
+          .addAppSession(
+            sys,
+            AppSessionCredentials(
+              sessionId: 'sess-app-new',
+              keyId: 'key-new',
+              accessToken: server.currentAccessToken,
+              refreshToken: server.currentRefreshToken,
+              accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+              refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
+            ),
+          );
+      await service.onSignedOut!('fernhill', 'sess-app-1');
+      final now = container.read(phoneSystemsProvider).value!.byId('fernhill')!;
+      expect(now.signedIn, isTrue, reason: 'the newer sign-in stays');
+      expect(now.installKeyId, 'key-new');
+
+      // Its own session reported ended signs it out.
+      await service.onSignedOut!('fernhill', 'sess-app-new');
+      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    });
+
     test('4401 on /ws/sip keeps install key and tokens on 403 address_not_allowed, recovers on resume, and signs out on 401 token_invalid', () async {
       final server = _RealDpopSipServer();
       await server.start();
@@ -3445,7 +3987,7 @@ void main() {
         connectivity: const ce.StaticConnectivityMonitor(),
         tonePlayer: tones,
         tickInterval: const Duration(hours: 1),
-        onSignedOut: (id) async => signedOutSystems.add(id),
+        onSignedOut: (id, _) async => signedOutSystems.add(id),
         engineBuilder: (_, config) => ce.CallEngine(
           ce.CallEngineConfig(
             socketBase: config.socketBase,
@@ -3828,4 +4370,30 @@ class _DelayedCountryPhoneDialer implements PhoneDialer {
 
   @override
   Future<String> deviceModel() async => 'iPhone';
+}
+
+/// The system's sound player as the app's tone player drives it.
+class _RecordedSound implements SoundPlayer {
+  final played = <String>[];
+
+  @override
+  ValueListenable<bool> get fellBack => ValueNotifier(false);
+
+  @override
+  Future<List<SoundDevice>> devices() async => const [];
+
+  @override
+  Future<void> play(String path, {required bool loop, String? device}) async => played.add(path);
+
+  @override
+  Future<void> stop() async {}
+}
+
+/// Lets real file writes and microtasks run until [done], half a minute at
+/// most (a busy machine writes the tone files slowly).
+Future<void> _pumpUntil(bool Function() done) async {
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 30)) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
 }

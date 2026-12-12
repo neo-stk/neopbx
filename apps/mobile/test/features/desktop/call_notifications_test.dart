@@ -6,11 +6,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/call_notifications.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 
 /// A notification daemon on a private bus.
 class _Daemon extends DBusObject {
@@ -183,12 +185,14 @@ void main() {
     late bool inFront;
     late StreamController<bool> frontChanges;
     late ProviderContainer container;
+    late FixedDesktopWindow window;
 
     setUp(() async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       calls = _Calls();
       notifier = _Notifier();
       inFront = false;
+      window = FixedDesktopWindow();
       frontChanges = StreamController<bool>.broadcast();
       container = ProviderContainer(
         overrides: [
@@ -197,6 +201,7 @@ void main() {
           callStateSourceProvider.overrideWithValue(calls),
           callNotifierProvider.overrideWithValue(notifier),
           appInFrontProvider.overrideWithValue(() => inFront),
+          desktopWindowProvider.overrideWithValue(window),
           appFrontChangesProvider.overrideWithValue(frontChanges.stream),
         ],
       );
@@ -317,6 +322,13 @@ void main() {
       notifier.act(CallNotificationAction.decline);
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(calls.done, isEmpty);
+    });
+
+    test('in the tray the incoming-call window shows the call, not a notification', () async {
+      window.shown = false;
+      calls.set(CallSamples.incoming);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(notifier.shown, isEmpty);
     });
 
     test('Decline from the notification declines the call', () async {

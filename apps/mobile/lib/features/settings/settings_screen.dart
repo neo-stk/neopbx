@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/api/app_session.dart';
 import '../../core/api/http_api_caller.dart';
+import '../../core/logging/app_log.dart';
 import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/app_permissions.dart';
 import '../../core/platform/app_security.dart';
@@ -16,7 +17,11 @@ import '../../core/platform/diagnostics_exporter.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
+import '../desktop/desktop_diagnostics.dart';
 import '../desktop/desktop_settings_section.dart';
+import '../desktop/desktop_tone_player.dart';
+import '../fax/fax_providers.dart';
+import '../fax/fax_widgets.dart';
 import '../push/push_providers.dart';
 import '../shell/home_shell.dart';
 import '../status/status_repository.dart';
@@ -77,6 +82,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(appLockSettingsProvider.notifier).setEnabled(true);
   }
 
+  /// The output a computer rings on (#1291): the system's own, or one of
+  /// the outputs the system names.
+  Future<void> _pickRingDevice(BuildContext anchor, CallSettings current, List<SoundDevice> known) async {
+    final l10n = context.l10n;
+    // The outputs as they are now: a speaker plugged in since Settings opened.
+    ref.invalidate(soundDevicesProvider);
+    final devices = await ref.read(soundDevicesProvider.future).catchError((Object _) => known);
+    if (!mounted || !anchor.mounted) return;
+    var selected = current.ringDevice;
+    void pick(String? id) =>
+        unawaited(ref.read(callSettingsProvider.notifier).updateSettings((s) => s.copyWith(ringDevice: () => id)));
+    await showNeoSheet<void>(
+      context: context,
+      anchor: anchor,
+      builder: (context, bottom) => StatefulBuilder(
+        builder: (context, setSheetState) => NeoSheet(
+          key: const ValueKey('ring-device-sheet'),
+          title: l10n.desktopRingDevice,
+          bottom: bottom,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Hairline(),
+              OptionRow(
+                title: l10n.desktopSameAsComputer,
+                selected: selected == null,
+                onPressed: () {
+                  setSheetState(() => selected = null);
+                  pick(null);
+                },
+              ),
+              for (final d in devices)
+                OptionRow(
+                  title: d.name,
+                  selected: selected == d.id,
+                  onPressed: () {
+                    setSheetState(() => selected = d.id);
+                    pick(d.id);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickRingTone(BuildContext anchor, CallSettings current) async {
     final l10n = context.l10n;
     final audio = ref.read(callAudioServiceProvider);
@@ -92,6 +144,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // A Mac cannot pick the output it rings on (#1502).
+              if (defaultTargetPlatform == TargetPlatform.macOS)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: NeoSpace.s2),
+                  child: Text(
+                    l10n.settingsRingMacOutput,
+                    key: const ValueKey('ring-mac-output'),
+                    style: NeoText.caption.copyWith(color: context.neo.ink2),
+                  ),
+                ),
               const Hairline(),
               for (final tone in RingToneChoice.values)
                 OptionRow(
@@ -293,6 +355,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<List<String>> _desktopDiagnostics() async {
+    try {
+      return await ref.read(desktopDiagnosticsProvider)();
+    } on Object catch (e) {
+      return ['desktop details unavailable: ${e.runtimeType}'];
+    }
+  }
+
   Future<void> _saveDiagnostics() async {
     final l10n = context.l10n;
     setState(() {
@@ -312,6 +382,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       appLockSettings: ref.read(appLockSettingsProvider).value ?? const AppLockSettings(),
       permissions: ref.read(permissionsProvider).value,
       recentEvents: await _callDiagnostics(),
+      desktop: isDesktopPlatform ? await _desktopDiagnostics() : const [],
     );
     final stamp = now.toUtc().toIso8601String().replaceAll(':', '-').split('.').first;
     try {
@@ -321,7 +392,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         _exportingDiagnostics = false;
-        _diagnosticsNotice = l10n.settingsDiagnosticsSaved(savedPath);
+        // A closed save dialog (a computer) saved nothing and says nothing.
+        _diagnosticsNotice = savedPath.isEmpty ? null : l10n.settingsDiagnosticsSaved(savedPath);
         _diagnosticsIsError = false;
       });
     } on Object {
@@ -343,6 +415,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final locale = ref.watch(localeProvider).value;
     final callSettings = ref.watch(callSettingsProvider).value ?? const CallSettings();
+    final ringDevices = ref.watch(soundDevicesProvider).value ?? const <SoundDevice>[];
+    final ringFellBack = ref.watch(soundFellBackProvider);
     final notifySettings = ref.watch(notificationSettingsProvider).value ?? const NotificationSettings();
     final appLock = ref.watch(appLockSettingsProvider).value ?? const AppLockSettings();
     final permissions = ref.watch(permissionsProvider).value;
@@ -429,6 +503,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onPressed: () => _pickRingTone(anchor, callSettings),
         ),
       ),
+      // A computer can ring on another output than the call talks on
+      // (#1291), where the system names its outputs.
+      if (ringDevices.isNotEmpty)
+        Builder(
+          builder: (anchor) => NeoRow(
+            key: const ValueKey('ring-device'),
+            wrap: true,
+            leading: const Icon(NeoIcons.audio),
+            title: l10n.desktopRingDevice,
+            subtitle: switch (callSettings.ringDevice) {
+              null => l10n.desktopSameAsComputer,
+              // Chosen, but not there or not playing: the computer's own rings.
+              final id when ringFellBack || !ringDevices.any((d) => d.id == id) => l10n.desktopRingDeviceGone,
+              final id => ringDevices.firstWhere((d) => d.id == id).name,
+            },
+            trailing: const Icon(NeoIcons.next),
+            onPressed: () => _pickRingDevice(anchor, callSettings, ringDevices),
+          ),
+        ),
       // A computer neither vibrates nor has an earpiece.
       if (!isDesktopPlatform)
         LineRow(
@@ -492,13 +585,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
         child: Text(l10n.settingsSmartPasteHint, style: NeoText.caption.copyWith(color: c.ink2)),
       ),
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.call),
-        title: l10n.pushChecksTitle,
-        trailing: const Icon(NeoIcons.next),
-        onPressed: () => context.push('/settings/calls-closed'),
-      ),
+      // A computer has no push: the app in the tray takes its calls (#1194).
+      if (!isDesktopPlatform)
+        NeoRow(
+          wrap: true,
+          leading: const Icon(NeoIcons.call),
+          title: l10n.pushChecksTitle,
+          trailing: const Icon(NeoIcons.next),
+          onPressed: () => context.push('/settings/calls-closed'),
+        ),
       const SizedBox(height: NeoSpace.s2),
       const AudioTestPanel(),
       const SizedBox(height: NeoSpace.s2),
@@ -572,6 +667,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(voicemail: !s.voicemail)),
         ),
       ),
+      if (ref.watch(faxAvailableProvider))
+        LineRow(
+          key: const ValueKey('settings-notify-fax'),
+          icon: FaxIcons.fax,
+          label: l10n.settingsNotifyFax,
+          switchValue: notifySettings.fax,
+          onPressed: () =>
+              unawaited(ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(fax: !s.fax))),
+        ),
       LineRow(
         icon: NeoIcons.missed,
         label: l10n.settingsNotifyMissed,
@@ -670,6 +774,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           padding: const EdgeInsets.only(top: NeoSpace.s2),
           child: NoticeBox(icon: _diagnosticsIsError ? NeoIcons.problem : NeoIcons.check, text: _diagnosticsNotice!),
         ),
+      if (isDesktopPlatform && appLog != null)
+        NeoRow(
+          key: const ValueKey('open-log-folder'),
+          leading: const Icon(NeoIcons.desktop),
+          title: l10n.desktopOpenLogFolder,
+          trailing: const Icon(NeoIcons.next),
+          onPressed: () => unawaited(openFolder(appLog!.directory)),
+        ),
       if (config.showGallery)
         NeoRow(
           wrap: true,
@@ -765,6 +877,14 @@ class _SystemRow extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: NeoSpace.s2),
             child: NoticeBox(text: signedOutReason, icon: NeoIcons.problem),
+          ),
+        // Signed out, but the keyring refused to delete the sign-in: the app
+        // tries again.
+        if (!system.signedIn && ref.watch(sessionDeleteFailuresProvider).contains(system.id))
+          Padding(
+            key: const ValueKey('sign-out-not-deleted'),
+            padding: const EdgeInsets.only(top: NeoSpace.s2),
+            child: NoticeBox(text: l10n.settingsSignOutNotDeleted, icon: NeoIcons.problem),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),

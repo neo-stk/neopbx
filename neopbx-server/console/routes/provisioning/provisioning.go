@@ -23,6 +23,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -39,6 +40,9 @@ type handlers struct {
 	d   *kit.Deps
 	a   *authn.Service
 	svc *prov.Service
+	// logins counts the SIP logins a phone's URL and window hand out
+	// (decision P98)
+	logins *siplogins.Limits
 }
 
 // NewService makes the provisioning engine for the server: the store the
@@ -96,7 +100,7 @@ func auditFetch(ctx context.Context, d *kit.Deps, e prov.AuditEvent) {
 // sign-in: the phone's URL, its user agent and its certificate are its
 // proof (docs/provisioning.md).
 func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
-	h := &handlers{d: d, a: a, svc: svc}
+	h := &handlers{d: d, a: a, svc: svc, logins: siplogins.For(d)}
 	d.Router.Get(prov.URLPrefix+"{id}/{token}/{file}", h.phoneFile)
 	d.Router.Get(prov.URLPrefix+prov.MACFolder+"/{file}", h.phoneFile)
 

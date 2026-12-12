@@ -847,3 +847,81 @@ func TestAForeignCallbackLeavesThePendingStepUp(t *testing.T) {
 		}
 	})
 }
+
+// providerAuthTime is what the provider's settings say of auth_time.
+func providerAuthTime(t *testing.T, owner *client, id string) string {
+	t.Helper()
+	v, _ := owner.do("GET", "/api/settings/oidc/providers/"+id, nil).want(t, 200, "provider").data()["auth_time_claim"].(string)
+	return v
+}
+
+// A provider that sends no auth_time (Microsoft Entra ID until an
+// administrator adds the optional claim): the provider's settings say so
+// after the first sign-in, and a step-up is refused with its own answer,
+// not as a provider that did not ask. The rule stays: no step-up without
+// auth_time.
+func TestAProviderWithoutAuthTimeIsNamedForWhatItIs(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		p.WithoutAuthTime()
+		id := addProvider(t, owner, p, nil)
+		if got := providerAuthTime(t, owner, id); got != "unknown" {
+			t.Errorf("before a sign-in: %q", got)
+		}
+		c := s.client("192.0.2.98")
+		if a := providerSignIn(t, c, p, id, mira); a.header.Get("Location") != "/users" {
+			t.Fatalf("a sign-in needs no auth_time: %s", a.header.Get("Location"))
+		}
+		if got := providerAuthTime(t, owner, id); got != "missing" {
+			t.Errorf("after a sign-in without auth_time: %q", got)
+		}
+		if got := providerStepUp(t, c, p, mira); got != "/admin/settings/server?step_up=no_sign_in_time" {
+			t.Errorf("step-up: %s", got)
+		}
+		if stepUpAt(t, db) != "" {
+			t.Error("a step-up without auth_time counted")
+		}
+		var details string
+		_ = db.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'auth.step_up_failed' ORDER BY id DESC LIMIT 1`).Scan(&details)
+		if !strings.Contains(details, "no_sign_in_time") {
+			t.Errorf("audit: %q", details)
+		}
+		// Once the provider sends it, the settings say so at the next sign-in
+		p2 := idp(t, s)
+		id2 := addProvider(t, owner, p2, map[string]any{"name": "Fernhill Login 2"})
+		providerSignIn(t, s.client("192.0.2.99"), p2, id2, ben)
+		if got := providerAuthTime(t, owner, id2); got != "sent" {
+			t.Errorf("a provider that sends it: %q", got)
+		}
+	})
+}
+
+// A provider that takes the claims parameter (claims_parameter_supported)
+// is asked for auth_time as an essential claim, so one that leaves it out
+// by default sends it, and its step-ups work with no setting.
+func TestTheClaimsParameterGetsAuthTimeWhereTheProviderTakesIt(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		p.WithoutAuthTime()
+		p.TakesClaimsParameter()
+		id := addProvider(t, owner, p, nil)
+		c := s.client("192.0.2.100")
+		providerSignIn(t, c, p, id, mira)
+		if got := providerAuthTime(t, owner, id); got != "sent" {
+			t.Errorf("after a sign-in: %q", got)
+		}
+		if got := providerStepUp(t, c, p, mira); got != "/admin/settings/server?step_up=done" {
+			t.Errorf("step-up: %s", got)
+		}
+		reqs := p.Requests()
+		if q := reqs[len(reqs)-1].Query; q.Get("claims") != `{"id_token":{"auth_time":{"essential":true}}}` {
+			t.Errorf("claims parameter: %q", q.Get("claims"))
+		}
+	})
+}

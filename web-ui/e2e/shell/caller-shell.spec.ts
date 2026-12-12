@@ -36,7 +36,6 @@ const PERSONAL_PAGES: readonly { label: string; path: string; heading: string | 
 	{ label: 'My queues', path: '/phone/queues', heading: 'My queues' },
 	{ label: 'Status and forwarding', path: '/phone/status', heading: 'Status and forwarding' },
 	{ label: 'Voicemail settings', path: '/phone/voicemail/manage', heading: 'Voicemail settings' },
-	{ label: 'Fax', path: '/phone/fax', heading: /^Fax(es)?$/ },
 	{ label: 'Recordings', path: '/phone/recordings', heading: 'Recordings' },
 	{ label: 'Transcripts', path: '/phone/transcripts', heading: 'Transcripts' },
 	{ label: 'Call log', path: '/phone/calls', heading: 'Call log' },

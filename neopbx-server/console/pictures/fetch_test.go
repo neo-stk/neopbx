@@ -2,12 +2,14 @@ package pictures
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -157,5 +159,28 @@ func TestFetchDecodesDataAddressesInPlaceAndRefusesSVG(t *testing.T) {
 	huge := base64.StdEncoding.EncodeToString(make([]byte, MaxFetchBytes+10))
 	if _, err := f.Fetch(context.Background(), "data:image/png;base64,"+huge); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("a huge data address: %v", err)
+	}
+}
+
+// Two pictures fetched at the same moment must not share a TLS
+// configuration that a transport writes to: every fetch gets its own copy.
+func TestFetchLeavesTheSharedTLSConfigurationAlone(t *testing.T) {
+	want := pngOf(t, field(8, 8, red, blue))
+	srv, f := pictureHost(t, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(want) })
+	shared := &tls.Config{RootCAs: f.TLS.RootCAs}
+	f.TLS = shared
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if got, err := f.Fetch(context.Background(), srv.URL+"/me.png"); err != nil || string(got) != string(want) {
+				t.Errorf("fetch: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	if len(shared.NextProtos) != 0 {
+		t.Fatalf("a fetch wrote %v into the shared TLS configuration", shared.NextProtos)
 	}
 }

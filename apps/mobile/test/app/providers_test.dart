@@ -100,6 +100,29 @@ void main() {
     expect(await again.read(secretStoreProvider).read(fernhill().sessionKey), isNull);
   });
 
+  test('a revocation for the session before leaves the sign-in that replaced it', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    await keys.ensureKey('key-new');
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(phoneSystemsProvider.future);
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+
+    // The old connection's refused refresh arrives late.
+    await systems.markSignedOut(
+      'fernhill',
+      reason: AppSignOutReason.refreshRefused,
+      session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+    );
+    final now = c.read(phoneSystemsProvider).value!.byId('fernhill')!;
+    expect(now.signedIn, isTrue);
+    expect(now.installKeyId, 'key-new');
+    expect(await keys.hasKey('key-new'), isTrue);
+    expect(await keys.hasKey('key-fernhill'), isFalse);
+    final stored = await c.read(phoneSystemsRepositoryProvider).appSession(now);
+    expect(stored!.sessionId, 'sess-new');
+  });
+
   test('signing in as another account on the same server reloads connectionProvider and removes the old key', () async {
     final (c, keys) = containerWith([fernhill()]);
     await keys.ensureKey('key-fernhill');

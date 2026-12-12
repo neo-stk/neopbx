@@ -444,17 +444,17 @@ A call from a trunk:
 
 1. The trunk is the endpoint it came in on (`trk-<id>`). A trunk that is off or takes no inbound
    calls refuses it.
-2. The called number is read where the trunk's profile says (Request-URI, To, or a header); a
-   call to the registered contact (`s`, `inbound-calls`) is read from `P-Called-Party-ID` when it
-   holds a number (RFC 3455), else from To. A header holds a `sip:` URI (its user part is read) or
-   a `tel:` URI (its number without parameters and separators; a local number with a
-   `phone-context` that is a global number prefix is that prefix and the number). What To names there is shown and looked up only when
-   it is a number: providers put their account's name there too. The engine keeps what the
-   request, To and `P-Called-Party-ID` carried on each trunk's last 10 calls
+2. The called number is read where the trunk's profile says (Request-URI, To, or a header); a call
+   to the registered contact (`s`, `inbound-calls`) is read from `P-Called-Party-ID` when it holds
+   a number (RFC 3455), else from To. A header holds a `sip:` URI (its user part is read) or a
+   `tel:` URI (its number without parameters and separators; a local number with a `phone-context`
+   that is a global number prefix is that prefix and the number). When To names the account the
+   trunk signs in with (login, digest user, From user, contact user), it is no called number and
+   the call log shows none; providers put it there. Anything else in To shows as it came. The
+   engine keeps what the request, To and `P-Called-Party-ID` carried on each trunk's last 10 calls
    (`GET /api/trunks/{id}/called-places`, `trunk.edit` for every department, since To may hold the
-   account's name). The caller's number is
-   read in the trunk's format and kept in E.164; the devices show it in the national form, which
-   they can dial back.
+   account's name). The caller's number is read in the trunk's format and kept in E.164; the
+   devices show it in the national form, which they can dial back.
 3. A trunk at its call limit refuses the call as busy.
 4. A blocked caller (inbound or both, of the server or the DID's department) is refused.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the

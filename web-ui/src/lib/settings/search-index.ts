@@ -1316,19 +1316,12 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'server.config'
 	],
 	['fax', 'fax-max-pages', 'settings.fax.max_pages', 'settings.fax.sending_title', [], 'server.config'],
-	[
-		'fax',
-		'fax-cover-template',
-		'settings.fax.cover_template',
-		'settings.fax.sending_title',
-		[],
-		'server.config'
-	],
+	['fax', 'fax-cover-template', 'settings.fax.cover_template', 'settings.fax.title', [], 'server.config'],
 	[
 		'fax',
 		'fax-mail-enabled',
 		'settings.fax.mail_enabled',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_enabled_help'],
 		'server.config'
 	],
@@ -1336,7 +1329,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-address',
 		'settings.fax.mail_address',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_address_help'],
 		'server.config'
 	],
@@ -1344,7 +1337,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-number-in',
 		'settings.fax.mail_number_in',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		[],
 		'server.config'
 	],
@@ -1352,7 +1345,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-host',
 		'settings.fax.mail_host',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_host_help'],
 		'server.config'
 	],
@@ -1360,7 +1353,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-authserv-id',
 		'settings.fax.mail_authserv_id',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_authserv_id_help'],
 		'server.config'
 	],
@@ -1368,7 +1361,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-secrets',
 		'settings.fax.mail_secrets',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_secrets_help'],
 		'server.config'
 	],
@@ -1376,7 +1369,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-cover',
 		'settings.fax.mail_cover',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_cover_help'],
 		'server.config'
 	],
@@ -1384,7 +1377,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-max-per-hour',
 		'settings.fax.mail_max_per_hour',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_max_per_hour_help'],
 		'server.config'
 	],
@@ -1392,7 +1385,7 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-mail-delete',
 		'settings.fax.mail_delete',
-		'settings.fax.mail_title',
+		'settings.fax.mail_box_title',
 		['settings.fax.mail_delete_help'],
 		'server.config'
 	],
@@ -1400,8 +1393,16 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-detect-seconds',
 		'settings.fax.detect_seconds',
-		'settings.fax.keeping_title',
+		'settings.fax.limits_title',
 		['settings.fax.detect_seconds_help'],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-max-faxes-per-10-minutes',
+		'settings.fax.max_faxes_per_10_minutes',
+		'settings.fax.limits_title',
+		['settings.fax.max_faxes_per_10_minutes_help'],
 		'server.config'
 	],
 	[
@@ -1587,8 +1588,40 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 		'fax',
 		'fax-retention-days',
 		'settings.fax.retention_days',
-		'settings.fax.keeping_title',
+		'settings.fax.title',
 		['settings.fax.retention_days_help'],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-detect-new-numbers',
+		'settings.fax.detect_new_numbers',
+		'settings.fax.title',
+		['settings.fax.detect_new_numbers_help'],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-forward',
+		'settings.fax.forward',
+		'settings.fax.title',
+		['settings.fax.forward_help'],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-forward-addresses',
+		'settings.fax.forward_addresses',
+		'settings.fax.limits_title',
+		[],
+		'server.config'
+	],
+	[
+		'fax',
+		'fax-forwards-per-hour',
+		'settings.fax.forwards_per_hour',
+		'settings.fax.limits_title',
+		['settings.fax.forwards_per_hour_help'],
 		'server.config'
 	]
 ];
@@ -1615,7 +1648,7 @@ export const TAB_IDS: Readonly<Record<string, string>> = {
 	backups: 'backups-list backup-schedule backup-targets',
 	recordings:
 		'recording-group recording-storage-group recording-archive-group recordings-more recording-rules',
-	fax: 'fax-transfer-group fax-sending-group fax-mail-group fax-keeping-group fax-more',
+	fax: 'fax-settings fax-mail-more fax-mail-group fax-more fax-transfer-group fax-sending-group fax-limits-group',
 	speech:
 		'speech-transcripts-group speech-local-group speech-summaries-group speech-tts-group speech-service-group speech-jobs-group speech-more',
 	media: 'media-more media-ice media-tones media-overrides',

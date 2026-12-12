@@ -299,7 +299,7 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 	if q.Get("error") != "" || q.Get("code") == "" {
 		// The provider said no; the stored sign-in is used up all the same
 		f, ok := h.id.Drop(ctx, state)
-		if ok && f.Purpose == identity.PurposeAppSignIn && h.appComplete != nil {
+		if ok && (f.Purpose == identity.PurposeAppSignIn || f.Purpose == identity.PurposeAppStepUp) && h.appComplete != nil {
 			h.appComplete(w, r, f, identity.ErrRefused)
 			return
 		}
@@ -319,7 +319,7 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 		}
 		securitymail.New(h.d).Wake()
 	}
-	if f.Purpose == identity.PurposeAppSignIn && h.appComplete != nil {
+	if (f.Purpose == identity.PurposeAppSignIn || f.Purpose == identity.PurposeAppStepUp) && h.appComplete != nil {
 		h.appComplete(w, r, f, err)
 		return
 	}
@@ -390,17 +390,24 @@ const (
 	StepUpRefused = "refused"
 	// StepUpUnavailable: the provider could not be reached or is off.
 	StepUpUnavailable = "unavailable"
+	// StepUpNoSignInTime: the provider confirmed but its token says nothing
+	// of when the person signed in (no auth_time).
+	StepUpNoSignInTime = "no_sign_in_time"
 	// StepUpSignedOut: the session the step-up was for ended before the
-	// provider answered, or this browser has another one now.
+	// provider answered, or this browser has another one now. An app's
+	// step-up answers it when its app session ended.
 	StepUpSignedOut = "signed_out"
 )
 
-// stepUpAnswer is the answer of a failed step-up, "" for an error that is
-// none of the known refusals.
-func stepUpAnswer(err error) string {
+// StepUpAnswer is the answer of a failed step-up, "" for an error that is
+// none of the known refusals. The apps' step-up through the provider
+// answers with the same words.
+func StepUpAnswer(err error) string {
 	switch {
 	case errors.Is(err, identity.ErrNotAgain):
 		return StepUpNotAgain
+	case errors.Is(err, identity.ErrNoSignInTime):
+		return StepUpNoSignInTime
 	case errors.Is(err, identity.ErrSessionEnded):
 		return StepUpSignedOut
 	case errors.Is(err, identity.ErrNotYours):
@@ -424,7 +431,7 @@ func (h *handlers) finishStepUp(w http.ResponseWriter, r *http.Request, f identi
 		err = identity.ErrSessionEnded
 	}
 	if err != nil {
-		answer := stepUpAnswer(err)
+		answer := StepUpAnswer(err)
 		if answer == "" {
 			routeutil.Internal(w, r, "provider step-up", err)
 			return

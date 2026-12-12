@@ -47,9 +47,27 @@ class AudioCaptureConfig {
 /// Abstraction of a local microphone audio track.
 abstract interface class LocalAudioTrack {
   String get id;
+
+  /// The microphone the track captures from, as [MicrophoneWatch.microphones]
+  /// names it; null where the platform does not say.
+  String? get deviceId;
   bool get enabled;
   set enabled(bool value);
   Future<void> dispose();
+}
+
+/// The system's microphones, where the engine can watch them (computers,
+/// where a headset is unplugged during a call).
+abstract interface class MicrophoneWatch {
+  /// Fires when the system's audio devices change.
+  Stream<void> get changes;
+
+  /// The microphones the system lists now, by device ID.
+  Future<List<String>> microphones();
+
+  /// The name the system gives the microphone [deviceId], null when it has
+  /// none.
+  Future<String?> nameOf(String deviceId);
 }
 
 /// Abstraction of a WebRTC peer connection for one call.
@@ -118,6 +136,9 @@ abstract interface class MediaEngine {
   /// Throws [CallEngineException] with `microphoneDenied` or
   /// `microphoneUnavailable` when capture fails.
   Future<LocalAudioTrack> openMicrophone(AudioCaptureConfig config);
+
+  /// Watches the microphones; null where they are not watched (phones).
+  MicrophoneWatch? get microphoneWatch;
 
   /// Creates a new peer connection configured with [iceServers] and DTLS-SRTP.
   Future<CallPeerConnection> createPeerConnection({

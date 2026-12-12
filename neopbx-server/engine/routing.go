@@ -70,6 +70,11 @@ type Trunk struct {
 	// which Asterisk sends as 404).
 	Default     Ref
 	RefuseCause asterisk.Cause
+	// AccountUsers are the user names the trunk signs in and registers
+	// with (login, digest user, From user, contact user). A provider that
+	// calls the registered contact may put one of them in To, where it is
+	// no called number.
+	AccountUsers []string
 	// FaxDetect, when set, listens for a fax machine on the trunk's calls
 	// for a number no DID of the trunk knows and sends those to this fax
 	// destination, else to Default, for FaxDetectSeconds (zero means

@@ -63,7 +63,7 @@ func FetchRule() housekeeping.Rule {
 const phoneColumns = `p.id, p.mac, p.model, p.device_id, COALESCE(e.department_id, 0), COALESCE(d.name, ''),
 	COALESCE(e.number, ''), COALESCE(e.name, ''), p.keys, p.settings, p.token_generation,
 	p.window_until, p.window_address, p.known_addresses, p.admin_password, p.redirect, p.last_fetch_at,
-	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.created_at, p.updated_at`
+	p.last_fetch_address, p.last_fetch_user_agent, p.last_fetch_firmware, p.certified_mac, p.created_at, p.updated_at`
 
 const phoneFrom = ` FROM phones p LEFT JOIN devices d ON d.id = p.device_id LEFT JOIN extensions e ON e.id = d.extension_id`
 
@@ -75,7 +75,7 @@ func (s *Store) scanPhone(row interface{ Scan(...any) error }) (prov.Phone, erro
 	var window, lastAt, created, updated httpx.Time
 	var lastAddr, lastUA, lastFW string
 	if err := row.Scan(&id, &p.MAC, &p.Model, &device, &p.DepartmentID, &p.DeviceName, &p.ExtensionNumber, &p.ExtensionName, &keys, &settings, &p.TokenGeneration,
-		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &created, &updated); err != nil {
+		&window, &p.WindowAddress, &known, &sealed, &p.Redirect, &lastAt, &lastAddr, &lastUA, &lastFW, &p.CertifiedMAC, &created, &updated); err != nil {
 		return p, err
 	}
 	p.ID = strconv.FormatInt(id, 10)
@@ -488,9 +488,14 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			known = []string{}
 		}
 		out, _ := json.Marshal(known)
+		certified := 0
+		if last.Certified {
+			certified = 1
+		}
 		_, err = tx.Exec(ctx, `UPDATE phones SET known_addresses = ?, last_fetch_at = ?, last_fetch_address = ?,
-			last_fetch_user_agent = ?, last_fetch_firmware = ? WHERE id = ?`,
-			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, n)
+			last_fetch_user_agent = ?, last_fetch_firmware = ?, certified_mac = CASE WHEN ? = 1 THEN mac ELSE certified_mac END
+			WHERE id = ?`,
+			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, certified, n)
 		return err
 	})
 }
@@ -611,9 +616,13 @@ func (s *Store) RecordFetch(ctx context.Context, f prov.Fetch) error {
 	if at.IsZero() {
 		at = time.Now()
 	}
+	changed := 0
+	if f.IdentityChanged {
+		changed = 1
+	}
 	_, err := s.db.Exec(ctx, `INSERT INTO phone_fetches (at, phone_id, department_id, mac, address, user_agent, file, status,
-		result, reason, secure, certificate) SELECT ?, (SELECT id FROM phones WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`,
-		store.TimeValue(at), phone, dept, f.MAC, f.Address, f.UserAgent, f.File, f.Status, f.Result, f.Reason, secure, cert)
+		result, reason, secure, certificate, identity_changed) SELECT ?, (SELECT id FROM phones WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`,
+		store.TimeValue(at), phone, dept, f.MAC, f.Address, f.UserAgent, f.File, f.Status, f.Result, f.Reason, secure, cert, changed)
 	return err
 }
 
@@ -652,7 +661,7 @@ func (s *Store) Fetches(ctx context.Context, f prov.FetchFilter, limit, offset i
 		return nil, 0, fmt.Errorf("count fetches: %w", err)
 	}
 	rows, err := s.db.Query(ctx, `SELECT id, at, phone_id, COALESCE(department_id, 0), mac, address, user_agent, file, status,
-		result, reason, secure, certificate FROM phone_fetches`+where+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`,
+		result, reason, secure, certificate, identity_changed FROM phone_fetches`+where+` ORDER BY at DESC, id DESC LIMIT ? OFFSET ?`,
 		append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list fetches: %w", err)
@@ -664,12 +673,12 @@ func (s *Store) Fetches(ctx context.Context, f prov.FetchFilter, limit, offset i
 		var id int64
 		var phone sql.NullInt64
 		var at httpx.Time
-		var secure int
+		var secure, changed int
 		if err := rows.Scan(&id, &at, &phone, &x.DepartmentID, &x.MAC, &x.Address, &x.UserAgent, &x.File, &x.Status,
-			&x.Result, &x.Reason, &secure, &x.Certificate); err != nil {
+			&x.Result, &x.Reason, &secure, &x.Certificate, &changed); err != nil {
 			return nil, 0, err
 		}
-		x.ID, x.At, x.Secure = strconv.FormatInt(id, 10), at.Time, secure == 1
+		x.ID, x.At, x.Secure, x.IdentityChanged = strconv.FormatInt(id, 10), at.Time, secure == 1, changed == 1
 		if phone.Valid {
 			x.PhoneID = strconv.FormatInt(phone.Int64, 10)
 		}

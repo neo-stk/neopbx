@@ -234,6 +234,25 @@ void main() {
       expect(s.item('transfer')!.screenId, CarScreenIds.transfer);
     });
 
+    test('a fax call is a fax with hang up only', () {
+      final m = build(
+        withState(
+          sampleState,
+          call: const CarCall(
+            name: 'Nordlicht Bäckerei',
+            number: '+49 30 23125 417',
+            phase: CarCallPhase.active,
+            fax: true,
+          ),
+        ),
+      );
+      final s = m.screen(CarScreenIds.call)!;
+      expect(s.items.map((i) => i.id), ['state', 'hangup']);
+      expect(s.item('state')!.title, 'Fax');
+      expect(actionOf(m, s.id, 'hangup'), const HangUp());
+      expect(m.screen(CarScreenIds.transfer), isNull, reason: 'nobody transfers a fax machine');
+    });
+
     test('transfer targets: favourites and recent numbers, each once, not the caller', () {
       final m = build(
         withState(

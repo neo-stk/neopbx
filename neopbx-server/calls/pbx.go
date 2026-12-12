@@ -190,6 +190,10 @@ type Setup struct {
 	// each start of the engine and gets the engine once it runs: a feature
 	// that runs inside the engine (queues) wires itself in here.
 	RunInEngine func(cfg *engine.Config) func(*engine.Engine)
+	// FaxSessions turns on Asterisk's manager interface with the server's
+	// own manager user and gives the engine the pages of a running fax
+	// from it, as the server does (docs/fax.md).
+	FaxSessions bool
 }
 
 // resolver is the directory of a test with Setup.Resolve in front.
@@ -219,6 +223,9 @@ const (
 type PBX struct {
 	t     *testing.T
 	setup Setup
+
+	amiOnce sync.Once
+	ami     *amiReader
 
 	Sandbox  *sandbox.Sandbox
 	Asterisk *sandbox.Asterisk
@@ -573,6 +580,9 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 	cfg := astconf.Defaults()
 	cfg.Modules = mods
 	cfg.System.ARIPassword = secret()
+	if s.FaxSessions {
+		cfg.System.AMI = astconf.AMIServer{Port: amiPort, Secret: secret()}
+	}
 	// The engine runs in the test process, which reaches Asterisk over
 	// the sandbox network, not over the loopback address. ARI listens
 	// only on the container's address there.
@@ -781,6 +791,7 @@ func (p *PBX) StartEngine() {
 		Features:     features,
 		Routing:      routing,
 		Asterisk:     port,
+		Recordings:   p.port.Recordings(),
 		Directory:    directory,
 		Route:        p.setup.Route,
 		Journal:      p.Journal,
@@ -793,6 +804,9 @@ func (p *PBX) StartEngine() {
 		Companions:   p.setup.Companions,
 		BridgeDTMF:   p.setup.Companions != nil,
 		NewID:        func() string { return fmt.Sprintf("c%d", p.ids.Add(1)) },
+	}
+	if p.setup.FaxSessions {
+		cfg.FaxSessions = p.faxSessions()
 	}
 	if p.setup.Engine != nil {
 		p.setup.Engine(p, &cfg)

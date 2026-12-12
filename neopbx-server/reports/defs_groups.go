@@ -18,7 +18,7 @@ func (q *query) ringGroupVisits() string {
 		MAX(CASE WHEN s.result = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
 		MAX(CASE WHEN s.result = 'answered' THEN s.ended_at END) AS answered_at
 		FROM call_segments s WHERE ` + where + ` GROUP BY s.call_id, s.target_id),
-	g AS (SELECT g0.*, c.talk_ms AS call_talk_ms FROM g0 JOIN calls c ON c.id = g0.call_id AND ` + notCalls + `
+	g AS (SELECT g0.*, c.talk_ms AS call_talk_ms FROM g0 JOIN calls c ON c.id = g0.call_id AND ` + notCalls + ` AND NOT ` + condFaxMachine + `
 		WHERE g0.rang_at < ` + q.to() + `)`
 }
 

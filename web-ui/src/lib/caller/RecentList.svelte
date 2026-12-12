@@ -70,6 +70,7 @@
 		return r.number ? formatPhone(r.number) : t('webcaller.history.hidden_number');
 	}
 	function detail(r: HistoryRow) {
+		if (r.asFax) return t('caller.recent.missed_fax');
 		if (r.line && r.kind !== 'outgoing') return t(KIND_ON[r.kind], { line: r.line });
 		if (!r.name) return t(KIND_ONLY[r.kind]);
 		return t(KIND_LINE[r.kind], { number: inSentence(number(r)) });

@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import {
+	authTimeNote,
 	cleanRules,
 	defaultPort,
 	directoryBody,
@@ -12,6 +13,7 @@ import {
 	fieldOfCode,
 	networkProblem,
 	providerBody,
+	providerCheckHref,
 	providerErrorKey,
 	providerProblems,
 	providerValues,
@@ -55,7 +57,9 @@ const provider: OidcProvider = {
 	linked_accounts: 2,
 	redirect_url: 'https://pbx.fernhill.example/api/auth/oidc/callback',
 	created_at: '2026-12-05T09:00:00.000Z',
-	updated_at: '2026-12-05T09:00:00.000Z'
+	updated_at: '2026-12-05T09:00:00.000Z',
+	auth_time_claim: 'sent',
+	kind: ''
 };
 
 describe('the provider buttons', () => {
@@ -268,5 +272,36 @@ describe('the tabs of Settings', () => {
 			'recordings',
 			'speech'
 		]);
+	});
+});
+
+describe('auth_time, which confirmations need', () => {
+	test('the sheet speaks when the last sign-in had none, or for Microsoft Entra ID before one had it', () => {
+		expect(authTimeNote({ auth_time_claim: 'sent' }, '', 'Fernhill Login')).toBeNull();
+		expect(authTimeNote({ auth_time_claim: 'unknown' }, 'keycloak', 'Fernhill Login')).toBeNull();
+		expect(authTimeNote(null, '', 'Fernhill Login')).toBeNull();
+		expect(authTimeNote({ auth_time_claim: 'missing' }, 'keycloak', 'Fernhill Login')).toEqual({
+			key: 'identity.auth_time_missing',
+			name: 'Fernhill Login',
+			kind: 'keycloak',
+			missing: true
+		});
+		expect(authTimeNote({ auth_time_claim: 'missing' }, 'microsoft_entra_id', 'Entra')?.key).toBe(
+			'identity.auth_time_missing_entra'
+		);
+		expect(authTimeNote({ auth_time_claim: 'unknown' }, 'microsoft_entra_id', 'Entra')).toMatchObject({
+			key: 'identity.auth_time_entra',
+			missing: false
+		});
+		expect(authTimeNote(null, 'microsoft_entra_id', 'Entra')?.key).toBe('identity.auth_time_entra');
+		expect(authTimeNote({ auth_time_claim: 'sent' }, 'microsoft_entra_id', 'Entra')).toBeNull();
+	});
+
+	test('the docs section of each kind of provider', () => {
+		const base = 'https://neopbx.org/docs/administration/provider-check#';
+		expect(providerCheckHref('microsoft_entra_id')).toBe(base + 'microsoft-entra-id');
+		expect(providerCheckHref('keycloak')).toBe(base + 'keycloak');
+		expect(providerCheckHref('authentik')).toBe(base + 'authentik');
+		expect(providerCheckHref('')).toBe(base + 'what-neopbx-asks-for');
 	});
 });

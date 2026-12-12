@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues/queuestore"
@@ -50,6 +51,8 @@ func (s *Service) Bridge(ctx context.Context, bus *events.Bus, o BridgeOptions) 
 	defer bus.Unsubscribe(liveSub)
 	queueSub := bus.SubscribeBuffered(queuestore.EventQueueChanged, 256)
 	defer bus.Unsubscribe(queueSub)
+	faxSub := bus.SubscribeBuffered(fax.BusType, 1024)
+	defer bus.Unsubscribe(faxSub)
 	records := make(chan recordWanted, 1024)
 	go s.followRecords(ctx, records, o.RecordDelay)
 	tick := time.NewTicker(o.AuditEvery)
@@ -71,6 +74,13 @@ func (s *Service) Bridge(ctx context.Context, bus *events.Bus, o BridgeOptions) 
 				return
 			}
 			s.fromQueue(ctx, ev.Data)
+		case ev, ok := <-faxSub.Ch:
+			if !ok {
+				return
+			}
+			if e, ok := ev.Payload.(fax.Event); ok {
+				s.Emit(ctx, e.Type, strconv.FormatInt(e.Fax.DepartmentID, 10), e.Fax)
+			}
 		case <-tick.C:
 			s.FollowAudit(ctx)
 		}

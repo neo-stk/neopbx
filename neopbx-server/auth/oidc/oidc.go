@@ -57,8 +57,12 @@ var (
 	// ErrToken: the ID token did not pass a check.
 	ErrToken = errors.New("oidc: the ID token was refused")
 	// ErrNotSignedInAgain: the sign-in asked for MaxAge and the token's
-	// auth_time is missing or older. It wraps ErrToken.
+	// auth_time is older. It wraps ErrToken.
 	ErrNotSignedInAgain = fmt.Errorf("%w: the provider did not sign the person in again", ErrToken)
+	// ErrNoAuthTime: the sign-in asked for MaxAge and the token says
+	// nothing of when the person signed in (no auth_time). It wraps
+	// ErrToken.
+	ErrNoAuthTime = fmt.Errorf("%w: the provider did not say when the person signed in (no auth_time)", ErrToken)
 )
 
 // Config is one provider as the client needs it.
@@ -90,6 +94,9 @@ type Metadata struct {
 	// ClaimsSupported is the claims the provider says it sends; often
 	// left out.
 	ClaimsSupported []string `json:"claims_supported"`
+	// ClaimsParameterSupported: the provider takes the claims request
+	// parameter (OpenID Connect Core 1.0, 5.5). Left out means no.
+	ClaimsParameterSupported bool `json:"claims_parameter_supported"`
 }
 
 // NeverVerifiesAddresses reports whether the discovery document lists the
@@ -266,12 +273,24 @@ func (c *Client) AuthURL(r AuthRequest) string {
 	if r.Prompt != "" {
 		q.Set("prompt", r.Prompt)
 	}
+	if c.meta.ClaimsParameterSupported {
+		// auth_time as an essential claim: a provider that takes the
+		// claims parameter sends it even where it is not on by default
+		// (OpenID Connect Core 1.0, 5.5.1). Microsoft Entra ID does not
+		// say it takes the parameter; there an administrator adds the
+		// optional claim.
+		q.Set("claims", authTimeClaims)
+	}
 	sep := "?"
 	if strings.Contains(c.meta.AuthorizationEndpoint, "?") {
 		sep = "&"
 	}
 	return c.meta.AuthorizationEndpoint + sep + q.Encode()
 }
+
+// authTimeClaims is the claims request parameter that asks for auth_time
+// in the ID token.
+const authTimeClaims = `{"id_token":{"auth_time":{"essential":true}}}`
 
 // scopes are the configured scopes with openid first.
 func scopes(list []string) []string {
@@ -308,6 +327,8 @@ type Identity struct {
 	// Claims are the ID token's claims, with the userinfo endpoint's on
 	// top when it answered.
 	Claims map[string]any
+	// AuthTime is the ID token's auth_time, zero when it has none.
+	AuthTime time.Time
 }
 
 // ExchangeRequest is the provider's answer and what the sign-in kept.
@@ -372,6 +393,7 @@ func (c *Client) Exchange(ctx context.Context, x ExchangeRequest) (Identity, err
 		return Identity{}, err
 	}
 	id := Identity{Subject: claims["sub"].(string), Claims: claims}
+	id.AuthTime, _ = numericDate(claims["auth_time"])
 	if c.meta.UserinfoEndpoint != "" && tokens.AccessToken != "" {
 		var info map[string]any
 		if err := getJSON(ctx, c.http, c.meta.UserinfoEndpoint, tokens.AccessToken, &info); err != nil {
@@ -504,7 +526,10 @@ func (c *Client) checkClaims(claims map[string]any, nonce string, maxAge time.Du
 	}
 	if maxAge > 0 {
 		at, ok := numericDate(claims["auth_time"])
-		if !ok || now.Sub(at) > maxAge+Leeway {
+		if !ok {
+			return ErrNoAuthTime
+		}
+		if now.Sub(at) > maxAge+Leeway {
 			return ErrNotSignedInAgain
 		}
 	}
@@ -602,4 +627,37 @@ func SigningKeys(ctx context.Context, client *http.Client, jwksURL string) (int,
 		return 0, fmt.Errorf("%w: the key set has no signing key", ErrProvider)
 	}
 	return n, nil
+}
+
+// entraHosts are the sign-in hosts of Microsoft Entra ID: the global
+// cloud, US Government, China and the old v1 issuer.
+var entraHosts = []string{"login.microsoftonline.com", "login.microsoftonline.us", "login.partner.microsoftonline.cn",
+	"login.chinacloudapi.cn", "sts.windows.net"}
+
+// The kinds of provider the console names in its help (ProviderKind).
+const (
+	KindEntraID   = "microsoft_entra_id"
+	KindKeycloak  = "keycloak"
+	KindAuthentik = "authentik"
+)
+
+// ProviderKind tells a few providers apart by their issuer address, for
+// help that names their settings: Microsoft Entra ID
+// (entraHosts), Keycloak (/realms/<name>), authentik
+// (/application/o/<slug>/). "" for any other.
+func ProviderKind(issuer string) string {
+	u, err := url.Parse(strings.TrimSpace(issuer))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	switch {
+	case slices.Contains(entraHosts, host):
+		return KindEntraID
+	case strings.Contains(u.Path, "/realms/"):
+		return KindKeycloak
+	case strings.Contains(u.Path, "/application/o/"):
+		return KindAuthentik
+	}
+	return ""
 }

@@ -315,6 +315,27 @@ func TestTheServerListensOnLoopbackAndTakesPrintoutsOnlyWithTheSecret(t *testing
 	}
 }
 
+func TestKeptQueueWaitsWhileTheAppStillHoldsPrintouts(t *testing.T) {
+	server, _ := startServer(t, 10<<20)
+	server.Control.Setup = &fakeSetup{in: true}
+	server.Control.Manage = true
+	if status := server.Control.Leave(false); status.State != StateKept {
+		t.Fatal(status)
+	}
+	path := "/ipp/print/" + testSecret
+	document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+	if response := post(t, server, path, document, nil); response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("signed out: got %d instead of asking the spooler to retry", response.StatusCode)
+	}
+	if response := app(t, server, http.MethodGet, "/printouts"); response.StatusCode != http.StatusOK {
+		t.Fatalf("held printouts: %d", response.StatusCode)
+	}
+	server.Control.Apply(true, false)
+	if response := post(t, server, path, document, nil); response.StatusCode != http.StatusOK {
+		t.Fatalf("signed back in: %d", response.StatusCode)
+	}
+}
+
 func TestTheAppsChannelNeedsItsTokenAndHandsOutPagesTIFFJoinAndDelete(t *testing.T) {
 	s, jobs := startServer(t, 10<<20)
 	for _, n := range []int{0, 1} {

@@ -91,6 +91,20 @@ func FaxNumber(n int) string { return fmt.Sprintf("+493055581%02d", n) }
 // AudioFaxNumber answers and receives a fax as audio (G.711) only.
 func AudioFaxNumber(n int) string { return fmt.Sprintf("+493055582%02d", n) }
 
+// BusyFaxNumber receives a fax as audio like AudioFaxNumber, and is busy
+// (486) while SetFaxBusy made it busy: a fax machine on another call.
+func BusyFaxNumber(n int) string { return fmt.Sprintf("+493055583%02d", n) }
+
+// SetFaxBusy makes BusyFaxNumber(n) busy or free again.
+func (s *Sim) SetFaxBusy(ctx context.Context, n int, busy bool) error {
+	value := "no"
+	if busy {
+		value = "yes"
+	}
+	q := url.Values{"variable": {fmt.Sprintf("SIM_FAX_BUSY_%02d", n)}, "value": {value}}
+	return s.ari(ctx, http.MethodPost, "/asterisk/variable?"+q.Encode(), nil)
+}
+
 // National writes an E.164 number of Germany the national way: +4930...
 // becomes 030....
 func National(e164 string) string {
@@ -187,6 +201,11 @@ type ProviderTrunk struct {
 	// contact NeoPBX registered. Empty puts the number in the
 	// Request-URI.
 	CalledHeader string
+	// RequestUser, with CalledHeader, is the user of the Request-URI (and
+	// so of To) instead of the registered contact's: digits such as an
+	// account number that are no number of the trunk, so NeoPBX must read
+	// the called number from CalledHeader (#1345).
+	RequestUser string
 }
 
 // ProviderDomain is the provider trunk's SIP domain when the options name
@@ -238,6 +257,7 @@ type providerData struct {
 	// Accepted are the own numbers in the form the provider takes.
 	Accepted     []acceptedForm
 	CalledHeader string
+	RequestUser  string
 }
 
 type acceptedForm struct {
@@ -247,13 +267,16 @@ type acceptedForm struct {
 	Pattern string
 }
 
-var reHeader = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,63}$`)
+var (
+	reHeader      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,63}$`)
+	reRequestUser = regexp.MustCompile(`^[0-9]{1,15}$`)
+)
 
 // provider checks the options of the provider trunk and fills in what the
 // templates need.
 func provider(p ProviderTrunk) (*providerData, error) {
 	d := &providerData{Domain: p.Domain, User: p.User, Password: p.Password, Numbers: p.Numbers,
-		Format: p.CallerIDFormat, CalledHeader: p.CalledHeader}
+		Format: p.CallerIDFormat, CalledHeader: p.CalledHeader, RequestUser: p.RequestUser}
 	if d.Domain == "" {
 		d.Domain = ProviderDomain
 	}
@@ -281,6 +304,9 @@ func provider(p ProviderTrunk) (*providerData, error) {
 	}
 	if d.CalledHeader != "" && !reHeader.MatchString(d.CalledHeader) {
 		return nil, fmt.Errorf("carriersim: %q is no header name", d.CalledHeader)
+	}
+	if d.RequestUser != "" && (d.CalledHeader == "" || !reRequestUser.MatchString(d.RequestUser)) {
+		return nil, fmt.Errorf("carriersim: a request user is 1 to 15 digits and needs a called header, not %q", d.RequestUser)
 	}
 	if len(d.Numbers) == 0 {
 		return nil, errors.New("carriersim: the provider trunk needs its own numbers")

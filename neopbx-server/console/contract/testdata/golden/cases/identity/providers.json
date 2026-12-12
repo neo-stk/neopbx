@@ -108,6 +108,7 @@
         "allowed_networks": [
          "<client-ip>"
         ],
+        "auth_time_claim": "unknown",
         "authorization_url": "",
         "auto_provision": true,
         "claim_email": "email",
@@ -134,6 +135,7 @@
         "id": "<id>",
         "issuer_url": "<volatile>",
         "jwks_url": "",
+        "kind": "",
         "link_by_email": false,
         "linked_accounts": 0,
         "name": "Fernhill Login",

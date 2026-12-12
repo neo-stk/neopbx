@@ -2,6 +2,8 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
@@ -127,6 +130,78 @@ Future<void> _resize(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  testWidgets('a saved dock: the strip docks, and the log says so once', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-dock-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    // The writer started on the real clock: the test's own clock does not
+    // run the isolate it starts.
+    await tester.runAsync(() async {
+      log.log('lifecycle', {'state': 'resumed'});
+      await log.flush(limit: const Duration(minutes: 2));
+    });
+    final (container, window) = await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('strip-call')));
+    await _settle(tester);
+    expect(window.docks, hasLength(greaterThanOrEqualTo(2)), reason: 'docked at the start, wider for the column');
+    final records = await tester.runAsync(() async {
+      // As long as a busy disk needs: the app's limit is not under test.
+      await log.flush(limit: const Duration(minutes: 2));
+      return [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    });
+    expect(
+      [
+        for (final r in records!)
+          if (r['event'] == 'dock') ({...r}..remove('t')),
+      ],
+      [
+        {'event': 'dock', 'on': true, 'edge': 'right'},
+      ],
+    );
+    await tester.runAsync(log.close);
+  }, variant: _desktop);
+
+  testWidgets('docking from Settings writes one record, and undocking one', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-dock-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    // The writer started on the real clock: the test's own clock does not
+    // run the isolate it starts.
+    await tester.runAsync(() async {
+      log.log('lifecycle', {'state': 'resumed'});
+      await log.flush(limit: const Duration(minutes: 2));
+    });
+    final (container, window) = await _pump(tester, docked: false);
+    final settings = container.read(desktopSettingsProvider.notifier);
+    await tester.runAsync(() => settings.setDock(true, edge: DockEdge.left));
+    await _settle(tester);
+    expect(window.docks, isNotEmpty);
+    await tester.runAsync(() => settings.setDock(false));
+    await _settle(tester);
+    final records = await tester.runAsync(() async {
+      // As long as a busy disk needs: the app's limit is not under test.
+      await log.flush(limit: const Duration(minutes: 2));
+      return [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    });
+    expect(
+      [
+        for (final r in records!)
+          if (r['event'] == 'dock') ({...r}..remove('t')),
+      ],
+      [
+        {'event': 'dock', 'on': true, 'edge': 'left'},
+        {'event': 'dock', 'on': false},
+      ],
+    );
+    await tester.runAsync(log.close);
+  }, variant: _desktop);
+
   testWidgets('folded, only the strip; Call opens the column with the field', (tester) async {
     final (container, window) = await _pump(tester);
     expect(find.byKey(const ValueKey('strip')), findsOneWidget);
@@ -662,5 +737,99 @@ void main() {
       await _settle(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/strip/docked-left-light.png'));
     }, variant: _desktop);
+  });
+
+  group('the incoming-call window', () {
+    Future<(ProviderContainer, FixedDesktopWindow, _Calls)> inTray(WidgetTester tester, {bool dark = false}) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, dark: dark, callSource: calls);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      return (container, window, calls);
+    }
+
+    testWidgets('in the tray, a ringing call brings it up; Answer brings the strip back with the call', (tester) async {
+      final (container, window, calls) = await inTray(tester);
+      expect(window.events, ['popup 360x104']);
+      expect(container.read(stripProvider).popup, isTrue);
+      await _resize(tester, popupSize);
+      expect(find.byKey(const ValueKey('incoming-popup')), findsOneWidget);
+      expect(find.text('Nordlicht Bäckerei'), findsOneWidget);
+
+      calls.set(CallSamples.active);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104', 'show']);
+      expect(container.read(stripProvider).popup, isFalse);
+      expect(container.read(stripProvider).section, StripSection.call);
+    }, variant: _desktop);
+
+    testWidgets('declined or ended, the app goes back to the tray', (tester) async {
+      final (_, window, calls) = await inTray(tester);
+      calls.set(null);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104', 'hide']);
+    }, variant: _desktop);
+
+    testWidgets('a caller without a name: the number is whole at a large text size', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls, textScale: 1.6);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      calls.set(
+        const CallViewState(
+          party: CallParty(name: '', number: '+49 30 23125 999'),
+          phase: CallPhase.incoming,
+          line: 'the Support line',
+        ),
+      );
+      await _settle(tester);
+      await _resize(tester, popupSize);
+      final number = tester.renderObject<RenderParagraph>(find.text('+49 30 23125 999'));
+      expect(number.didExceedMaxLines, isFalse);
+      expect(number.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(number.size.width + 0.5));
+      expect(tester.takeException(), isNull);
+    }, variant: _desktop);
+
+    testWidgets('a normal window (P87) in the tray: after the call it is a window again', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls, docked: false);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104']);
+      final undocks = window.undocks;
+      calls.set(CallSamples.active);
+      await _settle(tester);
+      expect(window.undocks, undocks + 1, reason: 'the frame and the window rules come back');
+      expect(window.events.last, 'show');
+      expect(container.read(stripProvider).popup, isFalse);
+    }, variant: _desktop);
+
+    testWidgets('with the window on the screen the strip shows the call, no second window', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      expect(window.events, isEmpty);
+      expect(container.read(stripProvider).popup, isFalse);
+    }, variant: _desktop);
+
+    for (final dark in [false, true]) {
+      testWidgets('incoming window ${dark ? 'dark' : 'light'}', (tester) async {
+        await inTray(tester, dark: dark);
+        await _resize(tester, popupSize);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/strip/incoming-window-${dark ? 'dark' : 'light'}.png'),
+        );
+      }, variant: _desktop);
+    }
   });
 }

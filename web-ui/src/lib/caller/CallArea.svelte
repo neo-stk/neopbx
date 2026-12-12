@@ -7,10 +7,12 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { contactOf } from '#lib/webcaller/contact.ts';
 	import { sameNumber } from '#lib/softphone/owncalls.ts';
 	import { findChatPeer } from './chat-peer.ts';
+	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
 	import { mini } from './mini.svelte.ts';
@@ -20,6 +22,7 @@
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
 	import {
 		callView,
+		faxCallView,
 		moveAway,
 		withFarParty,
 		conferenceName,
@@ -67,7 +70,37 @@
 	const moveNote = $derived(movedTo ? null : moveStatus(currentMove, (id) => caller.deviceName(id)));
 	const moveBusy = $derived(currentMove?.take === false && currentMove.state === 'ringing');
 
+	// A call the phone system knows as a fax (kind fax, call.fax) is drawn as one:
+	// the box, the direction, the page; Take as fax is for answered voice calls from outside
+	const fromOutside = $derived(
+		!!current &&
+			!!current.remote.number &&
+			!caller.colleagues.some((x) => sameNumber(x.number, current.remote.number))
+	);
+	const ownCall = $derived(current ? caller.ownCallOf(current) : null);
+	const faxView = $derived(
+		faxCallView(ownCall, (id) => {
+			const box = callerFax.boxes.find((b) => b.id === id);
+			return box ? callerFax.boxName(box) : '';
+		})
+	);
+	let takingFax = $state(false);
+
+	async function takeFax() {
+		if (!current) return;
+		takingFax = true;
+		try {
+			await caller.takeAsFax(current);
+			ui.say(t('caller.call.fax_taken'));
+		} catch (err) {
+			ui.say(ui.errorText(err));
+		} finally {
+			takingFax = false;
+		}
+	}
+
 	const features = $derived<CallFeatures>({
+		takeFax: !!current?.answered_at && fromOutside && callerFax.hasOwnBox && !faxView,
 		record: caller.profile?.features.record ?? false,
 		join: caller.profile?.features.merge ?? false,
 		noise: null,
@@ -123,6 +156,7 @@
 		call={{
 			...callView(named(current), ctx),
 			movedTo,
+			fax: faxView,
 			...(conference
 				? { name: conferenceName(conference.parties, (n, f) => caller.nameOf(n, f)), meta: '' }
 				: {})
@@ -153,8 +187,10 @@
 			noise: () => undefined,
 			move: (a) => ui.openSheet('move', a),
 			moveBack: () => currentMove && void ui.takeHere(currentMove.call_id, movedTo ?? ''),
-			mini: () => void mini.show()
+			mini: () => void mini.show(),
+			takeFax: () => void takeFax()
 		}}
+		{takingFax}
 	/>
 {:else}
 	{#each ringing.slice(0, 1) as call (call.id)}

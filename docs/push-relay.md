@@ -2,7 +2,7 @@
 
 [Deutsch](push-relay.de.md)
 
-NeoPBX wakes the phone app for calls, chat and voicemail. The app reads the details from the phone
+NeoPBX wakes the phone app for calls, chat, voicemail and faxes. The app reads the details from the phone
 system that sent the wake. NeoPBX selects `https://push.neopbx.org` by default. Change the mode in
 Settings → General → Mobile push. Off stops sending new wakes. Own relay uses an HTTPS origin you
 provide. The Phone system page shows registration and delivery counts since this server started. An own relay in a private network, such as `10.0.0.0/8`, is reached only when that
@@ -14,7 +14,7 @@ other private address for push.
 The relay sees the NeoPBX server's relay id and connection address, the device's push token,
 its platform, a wake kind, and a random handle. Apple and Google receive a device token and an
 opaque wake payload. They can see delivery metadata such as the timing of the push. Callers'
-names, numbers, chat text, voicemail and NeoPBX session credentials stay on the phone system.
+names, numbers, chat text, voicemail, faxes and NeoPBX session credentials stay on the phone system.
 The relay holds each request only while sending it. Logs show a short hash of a failed device
 token. Metrics have platform, wake kind and result labels and carry no device or server id.
 
@@ -32,8 +32,8 @@ After an answer on another device or when the caller hangs up, the relay sends A
 `ended_elsewhere` data wake. iOS uses the alert token with a background notification. iOS can
 coalesce or delay background notifications. The app checks whether the call still rings as soon
 as it connects and follows the live events socket while it shows the call. A VoIP push is for a
-new call that must be reported to CallKit. The relay uses the alert token for iOS chat and
-voicemail too. The system notification has a generic localised label and the app can fetch the
+new call that must be reported to CallKit. The relay uses the alert token for iOS chat,
+voicemail and fax too. The system notification has a generic localised label and the app can fetch the
 text from NeoPBX under its session. Android uses data messages for every wake.
 
 ## Phone system API
@@ -66,8 +66,9 @@ the relay is off or awaiting registration.
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
 to list pending items. It receives `items`, `total`, `limit` and `offset`. A call has `item_id`
-(the call id), `state` (`ringing` or `missed`), `from_name` and `from_number`. Chat and voicemail
-items give the id to fetch through the regular signed-in API. Only the device can read these
+(the call id), `state` (`ringing` or `missed`), `from_name` and `from_number`. Chat, voicemail and
+fax items give the id to fetch through the regular signed-in API. A fax wakes the people who read
+its box when it arrived, and the person who sent it when it went out or failed ([fax.md](fax.md#where-it-goes)). Only the device can read these
 pending items. A mobile push registration and its pending items go away with the sign-in or the
 device. Pending items expire after seven days. The phone can also use
 `DELETE /api/me/devices/{id}/push` with its session and SIP password to remove its registrations.
@@ -155,8 +156,10 @@ POST
 }
 ```
 
-Kinds are `incoming_call`, `ended_elsewhere`, `message` and `voicemail`. `ios_voip` takes
-`incoming_call`. `ios_alert` takes the other three. `android` takes all four. An authenticated
+Kinds are `incoming_call`, `ended_elsewhere`, `message`, `voicemail` and `fax`. `ios_voip` takes
+`incoming_call`. `ios_alert` takes the other four. `android` takes all five. A relay from before
+`fax` refuses such a wake as `invalid_request`: the phone then gets no notice of the fax, and
+calls, chat and voicemail are not affected. An authenticated
 wake admits a timestamp up to 30 seconds old and 5 seconds ahead. Nonces are single use within
 that window. The limits are in [Limits](#limits).
 
@@ -186,12 +189,12 @@ Without it, every phone system behind the proxy shares one source.
 | Wakes of one server id | 30 a second, burst 120 | `NEOPBX_RELAY_SERVER_WAKES_PER_SECOND` |
 | Registrations from one source address | 60 an hour, burst 5 | `NEOPBX_RELAY_SOURCE_REGISTRATIONS_PER_HOUR` |
 | Registrations of the whole relay | 1 a second, burst 60 | fixed |
-| Deliveries in progress | 128, of which chat and voicemail may use 96 | fixed |
+| Deliveries in progress | 128, of which chat, voicemail and fax may use 96 | fixed |
 
 A wake is admitted only when its source, its server id and the whole relay all have room. The
 bursts are four seconds' worth of the rate for a source and a server, and two seconds' worth for
 the whole relay. Calls (`incoming_call` and `ended_elsewhere`) can use every bucket to the end.
-Chat and voicemail wakes leave a quarter of a source's or server's bucket and half of the whole
+Chat, voicemail and fax wakes leave a quarter of a source's or server's bucket and half of the whole
 relay's bucket to calls.
 
 When the whole relay's bucket falls below half, the relay is short and sheds load fairly. It

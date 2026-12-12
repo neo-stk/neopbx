@@ -56,6 +56,7 @@ enum CarText {
   answer('answer', 'Answer', 'Annehmen'),
   decline('decline', 'Decline', 'Ablehnen'),
   hangUp('hang_up', 'Hang up', 'Auflegen'),
+  fax('fax', 'Fax', 'Fax'),
   mute('mute', 'Mute', 'Stummschalten'),
   unmute('unmute', 'Unmute', 'Stummschaltung aus'),
   hold('hold', 'Hold', 'Halten'),

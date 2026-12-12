@@ -82,33 +82,3 @@ if (window === window.top && location.protocol === 'neopbx-app:' && location.hos
 		}
 	});
 }
-
-// The fax window's bridge: the main process answers it only from the fax window
-if (window === window.top && location.protocol === 'neopbx-app:' && location.host === 'pages' && location.pathname === '/fax.html') {
-	const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
-	contextBridge.exposeInMainWorld('neopbxFax', {
-		texts: (): Promise<unknown> => ipcRenderer.invoke('neopbx:texts'),
-		onShow(listener: unknown): void {
-			if (typeof listener !== 'function') return;
-			ipcRenderer.on('neopbx:fax-show', (_e, v: unknown) => {
-				if (v && typeof v === 'object') (listener as (p: unknown) => void)(v);
-			});
-		},
-		send: (v: unknown): Promise<unknown> => {
-			const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-			return ipcRenderer.invoke('neopbx:fax-send', {
-				printoutId: str(o.printoutId, 64),
-				systemId: str(o.systemId, 64),
-				boxId: str(o.boxId, 20),
-				number: str(o.number, 200),
-				cover: str(o.cover, 4000)
-			});
-		},
-		cancel: (id: unknown): Promise<unknown> => ipcRenderer.invoke('neopbx:fax-cancel', str(id, 64)),
-		join: (systemId: unknown): Promise<unknown> => ipcRenderer.invoke('neopbx:fax-join', str(systemId, 64)),
-		signIn: (systemId: unknown): Promise<unknown> => ipcRenderer.invoke('neopbx:fax-sign-in', str(systemId, 64)),
-		system: (systemId: unknown): Promise<unknown> => ipcRenderer.invoke('neopbx:fax-system', str(systemId, 64)),
-		contacts: (systemId: unknown, q: unknown): Promise<unknown> =>
-			ipcRenderer.invoke('neopbx:fax-contacts', str(systemId, 64), str(q, 80))
-	});
-}

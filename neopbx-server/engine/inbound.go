@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -178,10 +179,11 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	if called == "" {
 		called = raw
 	}
-	if fromContact && !isNumber {
-		// To of a call to the registered contact named something that is
-		// no number, such as the provider account's name: it is no called
-		// number to show or to look up.
+	if fromContact && !isNumber && slices.Contains(t.AccountUsers, raw) {
+		// To of a call to the registered contact named the provider
+		// account the trunk signs in with: it is no called number to show
+		// or to look up. Anything else in To, such as short direct-dial
+		// digits, is shown as it came (#1344).
 		called = ""
 	}
 	c.rec.DID = called
@@ -240,14 +242,20 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		return
 	}
 	if !detect.IsZero() && dest.Kind != DestinationFax {
-		// One number for voice and fax: listen first. A trunk without a
-		// default destination still takes faxes; a call without the tone
-		// is then refused after the listening, as it is without detection.
+		// One number for voice and fax: the call is answered, listens for
+		// a fax machine and goes to its destination at once, through the
+		// same routing as without detection (docs/fax.md). A trunk without
+		// a default destination still takes faxes; a call without the tone
+		// is then refused once the listening is over.
+		if err := c.ListenForFax(detect, seconds); err != nil {
+			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+			return
+		}
 		c.save()
-		a := NewFaxDetect(dest, detect, seconds)
-		a.refuse = refuse
-		c.Enter(a)
-		return
+		if dest.IsZero() {
+			c.Enter(&listenOnly{refuse: refuse})
+			return
+		}
 	}
 	c.sendTo(dest)
 }

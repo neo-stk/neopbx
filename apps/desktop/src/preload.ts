@@ -12,8 +12,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import {
 	CHANNEL,
+	clickGate,
 	deviceNameHint,
 	readCallAction,
+	readFaxPrintout,
+	readFaxPrintoutsEvent,
 	readDial,
 	readState,
 	readSystemEvent,
@@ -22,6 +25,8 @@ import {
 	readUserStatus,
 	type CallAction,
 	type DialRequest,
+	type FaxPrintout,
+	type FaxPrintoutsEvent,
 	type SystemLifecycleEvent,
 	type UserStatus
 } from './bridge.ts';
@@ -41,6 +46,9 @@ if (isTopFrame && server && location.origin === server) {
 	const systemsListeners = new Set<(s: SystemsSnapshot) => void>();
 	const statusListeners = new Set<(s: UserStatus) => void>();
 	const eventListeners = new Set<(e: SystemLifecycleEvent) => void>();
+	const printoutListeners = new Set<(e: FaxPrintoutsEvent) => void>();
+	/** A click of the person just now, not yet used for a printout (one call per click) */
+	const clicked = clickGate(window, () => navigator.userActivation?.isActive === true);
 	// A phone link can arrive before the web caller listens: keep the last few
 	const waiting: DialRequest[] = [];
 
@@ -61,6 +69,10 @@ if (isTopFrame && server && location.origin === server) {
 	ipcRenderer.on(CHANNEL.statusChange, (_e, v: unknown) => {
 		const st = readUserStatus(v);
 		if (st) for (const l of statusListeners) l(st);
+	});
+	ipcRenderer.on(CHANNEL.faxPrintout, (_e, v: unknown) => {
+		const ev = readFaxPrintoutsEvent(v);
+		if (ev) for (const l of printoutListeners) l(ev);
 	});
 	ipcRenderer.on(CHANNEL.systemEvent, (_e, v: unknown) => {
 		const ev = readSystemEvent(v);
@@ -119,6 +131,38 @@ if (isTopFrame && server && location.origin === server) {
 		},
 		async getSystemQuiet(): Promise<boolean> {
 			return (await ipcRenderer.invoke(CHANNEL.systemQuietGet)) === true;
+		},
+		// Printouts of the fax printer for the web caller's fax sender: one to
+		// open now, and how many wait. A new listener hears at once what its
+		// sender held and what waits.
+		onFaxPrintouts(listener: unknown): () => void {
+			if (typeof listener !== 'function') return () => undefined;
+			const l = listener as (e: FaxPrintoutsEvent) => void;
+			printoutListeners.add(l);
+			void ipcRenderer.invoke(CHANNEL.faxPrintoutListen).then((v: unknown) => {
+				const ev = readFaxPrintoutsEvent(v);
+				if (ev && printoutListeners.has(l)) l(ev);
+			});
+			return () => {
+				// The last listener went (the web caller unmounted): the app stops counting on this page
+				if (printoutListeners.delete(l) && printoutListeners.size === 0)
+					ipcRenderer.send(CHANNEL.faxPrintoutUnlisten);
+			};
+		},
+		// Open and "Add its pages to this fax": one printout per click, so a
+		// script on the page cannot take waiting printouts by itself
+		async takeFaxPrintout(): Promise<FaxPrintout | null> {
+			if (!clicked()) return null;
+			return readFaxPrintout(await ipcRenderer.invoke(CHANNEL.faxPrintoutTake));
+		},
+		// Discard on the waiting printouts: only from a click; how many went
+		async discardFaxPrintouts(): Promise<number> {
+			if (!clicked()) return 0;
+			const n: unknown = await ipcRenderer.invoke(CHANNEL.faxPrintoutDiscard);
+			return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : 0;
+		},
+		faxPrintoutDone(ids: unknown, result: unknown): void {
+			ipcRenderer.send(CHANNEL.faxPrintoutDone, ids, result);
 		}
 	});
 } else if (

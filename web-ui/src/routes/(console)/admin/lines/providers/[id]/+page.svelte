@@ -9,7 +9,10 @@
   /api/trunks/{id}/history) follow, and for trunk.edit what the places of
   the called number carried on its last calls (GET
   /api/trunks/{id}/called-places), where a line made by hand also picks
-  the place it reads. On and off is the switch in the head;
+  the place it reads. Under the calls for unknown numbers one switch lets
+  them take faxes too (PUT/DELETE /api/fax/detection/lines/{id},
+  number.edit in every department of the line), into the own box of the
+  line's first department unless another is chosen. On and off is the switch in the head;
   Delete is at the end. Changes need trunk.edit from a system role; the
   state follows the live events (trunk.state, trunk.calls, pbx.link).
 -->
@@ -39,6 +42,15 @@
 		type TrunkStatus
 	} from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import {
+		allBoxes,
+		listLineDetection,
+		removeLineDetection,
+		setLineDetection,
+		type DIDFax
+	} from '#lib/api/fax.ts';
+	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
+	import { lineBox, lineNote, type Line } from '#lib/fax/listen.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { changesState, historyKey, lineWords, sinceKey, sinceKind, testWords } from '#lib/lines/lines.ts';
@@ -81,6 +93,10 @@
 	let places = $state.raw<TrunkCalledPlace[]>([]);
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
+	/** The box the line's calls for unknown numbers take faxes into, null when they take none */
+	let fax = $state.raw<DIDFax | null>(null);
+	let faxNote = $state.raw<Line | null>(null);
+	let faxLoaded = $state(false);
 
 	const generic = $derived(trunk?.template_id === GENERIC);
 	const variant = $derived(template?.variants.find((v) => v.id === trunk?.variant) ?? template?.variants[0]);
@@ -235,6 +251,7 @@
 			void loadNumbers();
 			void loadHistory();
 			void loadPlaces();
+			void loadFax();
 			if (tr.template_id !== GENERIC)
 				getProvider(tr.template_id).then(
 					(p) => gen === generation && (template = p),
@@ -245,6 +262,34 @@
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('lines.load_failed');
 		}
+	}
+
+	async function loadFax() {
+		if (!can('number.view')) return;
+		try {
+			const l = (await listLineDetection()).find((x) => x.trunk_id === id);
+			fax = l ? { box_id: l.box_id, box_name: l.box_name } : null;
+			faxNote = lineNote(l);
+			faxLoaded = true;
+		} catch {
+			faxLoaded = false;
+		}
+	}
+
+	/** Turned on without a choice: the own box of the line's first department */
+	async function faxOn(box?: string): Promise<DIDFax> {
+		const tr = trunk;
+		if (!tr) throw new Error(t('fax.action_failed'));
+		const chosen =
+			box ??
+			lineBox(
+				await allBoxes(),
+				tr.departments.map((d) => d.department_id),
+				departments.find((d) => d.is_default)?.id ?? ''
+			);
+		if (!chosen) throw new Error(t('fax.switch_no_box'));
+		const l = await setLineDetection(tr.id, chosen);
+		return { box_id: l.box_id, box_name: l.box_name };
 	}
 
 	async function loadStatus() {
@@ -723,6 +768,23 @@
 				<SaveBar {form} label={t('lines.save')} />
 			{/if}
 		</form>
+
+		{#if faxLoaded}
+			<section class="section" aria-labelledby="line-fax-title">
+				<h2 id="line-fax-title" class="section-title">{t('fax.section')}</h2>
+				<FaxSwitch
+					class="line-fax"
+					label={t('fax.switch_line_label')}
+					bind:value={fax}
+					editable={canWrite('number.edit')}
+					turnOn={faxOn}
+					turnOff={() => removeLineDetection(tr.id).then(() => {})}
+					loadBoxes={() => allBoxes()}
+					note={faxNote ? t(faxNote.key, faxNote.values) : ''}
+					onchange={() => void loadFax()}
+				/>
+			</section>
+		{/if}
 
 		{#if can('number.view')}
 			<section class="section" aria-labelledby="line-dids-title">

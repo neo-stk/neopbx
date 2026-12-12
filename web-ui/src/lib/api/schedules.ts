@@ -194,7 +194,9 @@ export const DID = v.object({
 	destination: v.nullable(Destination),
 	...hoursMembers,
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** The box the number's fax machines go to; null when it does not listen for them */
+	fax_detection: v.nullable(v.object({ box_id: v.string(), box_name: v.string() }))
 });
 export type DID = v.InferOutput<typeof DID>;
 export const DIDPage = pageOf(DID);

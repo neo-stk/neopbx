@@ -10,6 +10,7 @@ import Security
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
+import VisionKit
 import telecom
 
 #if NEOPBX_CARPLAY_ENABLED
@@ -103,6 +104,9 @@ final class AppSecurityState {
     }
     if let registrar = registry.registrar(forPlugin: "DialClipboard") {
       DialClipboardPlugin.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "FaxScanner") {
+      FaxScannerPlugin.register(with: registrar)
     }
   }
 }
@@ -553,6 +557,25 @@ class ChatPlatformPlugin: NSObject, FlutterPlugin, UIDocumentPickerDelegate,
     case "clearTempFiles":
       clearTempFiles()
       result(nil)
+
+    case "shareFile":
+      // The share sheet, not a preview: apps that send the file on
+      guard let args = call.arguments as? [String: Any],
+            let path = args["path"] as? String,
+            let presenter = topViewController()
+      else {
+        result(false)
+        return
+      }
+      let url = URL(fileURLWithPath: path)
+      let fileName = (args["fileName"] as? String) ?? url.lastPathComponent
+      let mimeType = (args["mimeType"] as? String) ?? ""
+      guard Self.isSafeToOpen(fileName: fileName, mimeType: mimeType) else {
+        result(false)
+        return
+      }
+      presentShareSheet(url: url, from: presenter)
+      result(true)
 
     case "saveFile":
       guard let args = call.arguments as? [String: Any],
@@ -2136,5 +2159,83 @@ class DialClipboardPlugin: NSObject, FlutterPlugin {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+}
+
+/// The channel org.neopbx.app/fax_scanner: VisionKit's document camera
+/// (iOS 13 and later), which finds a page's edges, straightens it and takes
+/// several pages in one go. `isSupported` is false where the device has no
+/// camera for it (the simulator); the app then takes photos and crops them
+/// itself. `scan` answers the pages as JPEG files in the temporary folder,
+/// first page first, or an empty list when the person cancelled. The app
+/// turns them into black and white and deletes the files.
+class FaxScannerPlugin: NSObject, FlutterPlugin, VNDocumentCameraViewControllerDelegate {
+  private var pending: FlutterResult?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "org.neopbx.app/fax_scanner", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(FaxScannerPlugin(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "isSupported":
+      result(VNDocumentCameraViewController.isSupported)
+    case "scan":
+      guard VNDocumentCameraViewController.isSupported else {
+        result(FlutterError(code: "camera_unavailable", message: nil, details: nil))
+        return
+      }
+      guard pending == nil, let top = topViewController() else {
+        result(FlutterError(code: "busy", message: nil, details: nil))
+        return
+      }
+      pending = result
+      let camera = VNDocumentCameraViewController()
+      camera.delegate = self
+      top.present(camera, animated: true)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    var top = scenes.flatMap { $0.windows }.first { $0.isKeyWindow }?.rootViewController
+    while let presented = top?.presentedViewController { top = presented }
+    return top
+  }
+
+  private func finish(_ controller: VNDocumentCameraViewController, _ value: Any?) {
+    controller.dismiss(animated: true)
+    pending?(value)
+    pending = nil
+  }
+
+  func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+    var files: [String] = []
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fax-scan", isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    for i in 0..<scan.pageCount {
+      // The page as the camera straightened it; no location or other
+      // metadata: the image is drawn again from its pixels.
+      guard let data = scan.imageOfPage(at: i).jpegData(compressionQuality: 0.9) else { continue }
+      let url = dir.appendingPathComponent("\(UUID().uuidString).jpg")
+      do {
+        try data.write(to: url, options: [.completeFileProtection])
+        files.append(url.path)
+      } catch {
+        continue
+      }
+    }
+    finish(controller, files)
+  }
+
+  func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+    finish(controller, [String]())
+  }
+
+  func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) {
+    finish(controller, FlutterError(code: "scan_failed", message: nil, details: nil))
   }
 }

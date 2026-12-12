@@ -106,9 +106,27 @@ class ServerRecentRepository implements RecentRepository {
       return const RecentCallsPage(items: [], total: 0, offset: 0, noExtension: true);
     }
     await _ensureLookupTables(api);
-    final page = await api.listCalls(extensionId: ownExtId, limit: limit, offset: offset);
+    // The answer as it came, so members the typed client does not know yet
+    // (`missed_as_fax`) are read too.
+    final raw = await conn.caller.json(
+      'GET',
+      '/api/calls',
+      query: {'extension_id': ownExtId, 'limit': '$limit', 'offset': '$offset'},
+    );
+    if (raw is! Map<String, Object?>) {
+      throw const ApiException(ApiFailure.badAnswer, message: 'Unexpected calls answer.');
+    }
+    final page = CallPage.fromJson(raw);
+    final rawItems = raw['items'] is List ? raw['items']! as List<Object?> : const <Object?>[];
     return RecentCallsPage(
-      items: [for (final c in page.items) _mapCall(c, ownExtId)],
+      items: [
+        for (var i = 0; i < page.items.length; i++)
+          _mapCall(
+            page.items[i],
+            ownExtId,
+            missedAsFax: i < rawItems.length && rawItems[i] is Map && (rawItems[i] as Map)['missed_as_fax'] == true,
+          ),
+      ],
       total: page.total,
       offset: page.offset,
     );
@@ -131,7 +149,7 @@ class ServerRecentRepository implements RecentRepository {
       throw const ApiException(ApiFailure.badAnswer, message: 'Unexpected call answer.');
     }
     final call = Call.fromJson(raw);
-    var item = _mapCall(call, ownExtId);
+    var item = _mapCall(call, ownExtId, missedAsFax: raw['missed_as_fax'] == true);
 
     // If the call has a number without a name, ask the phonebook lookup once.
     if (item.name.isEmpty && item.callbackNumber.isNotEmpty) {
@@ -152,6 +170,9 @@ class ServerRecentRepository implements RecentRepository {
             deviceName: item.deviceName,
             anonymous: item.anonymous,
             hasRecording: item.hasRecording,
+            helpLine: item.helpLine,
+            fax: item.fax,
+            missedAsFax: item.missedAsFax,
           );
         }
       } on Object {
@@ -283,7 +304,7 @@ class ServerRecentRepository implements RecentRepository {
     return _mapSpeech(result);
   }
 
-  RecentCallItem _mapCall(Call call, String ownExtId) {
+  RecentCallItem _mapCall(Call call, String ownExtId, {bool missedAsFax = false}) {
     final outgoing = ownExtId.isNotEmpty
         ? call.fromExtensionId == ownExtId
         : (ownExtensionNumber != null && ownExtensionNumber!.isNotEmpty
@@ -357,6 +378,8 @@ class ServerRecentRepository implements RecentRepository {
       anonymous: hidden,
       hasRecording: hasRecording,
       helpLine: helpLine,
+      fax: call.kind == 'fax',
+      missedAsFax: missedAsFax && kind == RecentCallKind.missed,
     );
   }
 }

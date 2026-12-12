@@ -147,6 +147,11 @@ func (f *Fake) answerByPhoneLocked(c *channel) {
 	c.dialing = false
 	f.setStateLocked(c, asterisk.StateUp)
 	f.emitLocked(asterisk.Dial{At: f.at(), Caller: f.snapshotLocked(c.caller), Peer: c.Channel, Status: asterisk.DialAnswer})
+	if !c.inApp {
+		// Answered into the dialplan target it was dialled with: a fax
+		// helper plays its fax.
+		f.maybePlayFaxLocked(c)
+	}
 	if c.behaviour != nil {
 		f.afterAnswerLocked(c, *c.behaviour)
 	} else if c.phone != nil {
@@ -350,6 +355,7 @@ func (f *Fake) Continue(ctx context.Context, id asterisk.ChannelID, to asterisk.
 	}
 	c.dialplan = to
 	f.leaveAppLocked(c)
+	f.maybePlayFaxLocked(c)
 	return nil
 }
 

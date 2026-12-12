@@ -162,7 +162,8 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		dept, _ := routeutil.ParseID(c.DepartmentID)
-		if (c.State == engine.CallRinging || c.State == engine.CallRouting) && !c.Emergency {
+		// A fax call waits for no one: it goes to its box or its number
+		if (c.State == engine.CallRinging || c.State == engine.CallRouting) && !c.Emergency && c.Fax == nil {
 			wc := waitingCall{CallID: c.ID, Kind: "ringing", From: partyOf(c.From), To: partyOf(c.To), DepartmentID: c.DepartmentID,
 				Since: httpx.TimeOf(c.StartedAt), MayDivert: g.HasIn("call.control", dept) || (ownID != "" && c.To.ExtensionID == ownID)}
 			if q, ok := queueByNumber[c.To.Number]; ok && c.To.ExtensionID == "" {
@@ -175,23 +176,8 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 				out.Waiting = append(out.Waiting, wc)
 			}
 		}
-		add := func(ext string, peer engine.Party) {
-			if ext == "" {
-				return
-			}
-			byExt[ext] = append(byExt[ext], boardCall{CallID: c.ID, State: string(c.State), Direction: string(c.Direction),
-				OnHold: c.Held, Emergency: c.Emergency, HelpLine: c.HelpLine, Peer: partyOf(peer), Since: httpx.TimeOf(c.StartedAt)})
-		}
-		if c.State == engine.CallTalking && len(c.Parties) > 0 {
-			for i, p := range c.Parties {
-				peer := c.Parties[(i+1)%len(c.Parties)]
-				add(p.ExtensionID, peer)
-			}
-			continue
-		}
-		add(c.From.ExtensionID, c.To)
-		if c.To.ExtensionID != c.From.ExtensionID {
-			add(c.To.ExtensionID, c.From)
+		for _, row := range rowsOf(c) {
+			byExt[row.ext] = append(byExt[row.ext], row.call)
 		}
 	}
 	for _, e := range entries {

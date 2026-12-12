@@ -14,7 +14,7 @@ with its licence, and [NOTICE.md](NOTICE.md#asterisk) says where their source bu
 |---|---|---|
 | github.com/coder/websocket | ISC | The server's websockets |
 | github.com/quic-go/quic-go | MIT | The tunnel of remote site gateways (neopbx-sbc) over QUIC, on the server and in the gateway |
-| golang.org/x/net | BSD-3-Clause | Part of quic-go |
+| golang.org/x/net | BSD-3-Clause | Part of quic-go; its idna package compares internationalised fax forward domains |
 | github.com/jackc/pgx/v5 | MIT | PostgreSQL |
 | github.com/jackc/pgpassfile, github.com/jackc/pgservicefile, github.com/jackc/puddle/v2 | MIT | Parts of pgx |
 | github.com/prometheus/client_golang, client_model, common, procfs | Apache-2.0 | GET /metrics |
@@ -213,8 +213,8 @@ package.
 ## Native SIP engine (apps/mobile/packages/sip_core)
 
 Built from source at the commits in `native/versions.env` and linked into one library
-(`libsipcore`, `sipcore.dll`). Linux uses the system's OpenSSL 3, Windows ships the OpenSSL DLLs it
-was built against next to the library (#1354), Android, iOS and macOS link OpenSSL 3.5.10 statically.
+(`libsipcore`, `sipcore.dll`). Linux uses the system's OpenSSL 3; Android, iOS, macOS and Windows
+link OpenSSL 3.5.10 statically.
 
 | Component | Licence | Used for |
 |---|---|---|
@@ -223,7 +223,7 @@ was built against next to the library (#1354), Android, iOS and macOS link OpenS
 | Opus 1.6.1 | BSD-3-Clause | The Opus codec |
 | libg722 1.2.0 | Public domain (CMU, Steve Underwood) and BSD-2-Clause (Sippy Software) | The G.722 codec |
 | speexdsp 1.2.1 | BSD-3-Clause | Echo cancellation and noise suppression on the desktops |
-| OpenSSL 3.5.10 (Android, iOS, macOS) or the system's OpenSSL 3 (Linux, Windows) | Apache-2.0 | TLS, DTLS and the SRTP ciphers |
+| OpenSSL 3.5.10 (Android, iOS, macOS, Windows) or the system's OpenSSL 3 (Linux) | Apache-2.0 | TLS, DTLS and the SRTP ciphers |
 | Dart SDK 3.14.2 headers (`native/third_party/dart`) | BSD-3-Clause | The layout of the table that hands the engine `Dart_PostInteger` for its events port |
 | ffi 2.2.0 | BSD-3-Clause | Strings and memory across Dart's FFI |
 

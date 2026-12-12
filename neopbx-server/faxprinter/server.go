@@ -220,6 +220,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.app(w, r)
 		return
 	}
+	if s.Control.Status().State == StateKept {
+		plain(w, http.StatusServiceUnavailable, "The printer is signed out.")
+		return
+	}
 	if r.Method == http.MethodGet {
 		if m := regexp.MustCompile(`^/icon-(\d+)\.png$`).FindStringSubmatch(r.URL.Path); m != nil {
 			size, _ := strconv.Atoi(m[1])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { callFromPage, type AskDeps } from '../../src/ask.ts';
-import { isEmergencyCall, refreshEmergencyList } from '../../src/emergency.ts';
+import { isEmergencyCall, isEmergencyCallNow, refreshEmergencyList } from '../../src/emergency.ts';
 
 /** chrome.storage.local in memory */
 function memoryArea(values: Record<string, unknown> = {}): chrome.storage.StorageArea {
@@ -71,5 +71,24 @@ describe("the paired server's emergency numbers (#1258)", () => {
 		await callFromPage('112', 'https://shop.example', 1, deps);
 		expect(calls).toEqual(['17']);
 		expect(opened).toHaveLength(1);
+	});
+
+	it('reads the list again before a link: a server turned French makes 17 ask (#1362)', async () => {
+		const area = memoryArea({ ...paired });
+		await refreshEmergencyList(answering(200, german), area);
+		const french = { country: 'FR', numbers: ['112', '17'], forms: { '112': '112', '17': '17' } };
+		expect(await isEmergencyCallNow('17', answering(200, french), area)).toBe(true);
+	});
+
+	it('a server that does not answer in time leaves the kept list to decide, quickly', async () => {
+		const area = memoryArea({ ...paired });
+		await refreshEmergencyList(answering(200, german), area);
+		const silent = ((_url: string, init: RequestInit) =>
+			new Promise<Response>((_, reject) =>
+				init.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+			)) as unknown as typeof fetch;
+		const started = Date.now();
+		expect(await isEmergencyCallNow('17', silent, area)).toBe(false);
+		expect(Date.now() - started).toBeLessThan(3_000);
 	});
 });

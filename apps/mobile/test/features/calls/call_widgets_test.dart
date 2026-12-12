@@ -69,6 +69,11 @@ class _SpyActions implements CallActions {
   void join() {}
   @override
   void holdAndAnswer() {}
+
+  int takenAsFax = 0;
+
+  @override
+  void takeAsFax() => takenAsFax++;
   int micSettingsOpened = 0;
 
   @override
@@ -170,6 +175,30 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('call-mic-turn-on')));
     expect(actions.micSettingsOpened, 1);
+  });
+
+  testWidgets('a call that took another microphone says which, and without a name that it is the computer\'s', (
+    tester,
+  ) async {
+    for (final (name, line) in [
+      ('Logitech C920', 'Microphone changed to Logitech C920'),
+      ('', "Microphone changed to the computer's default"),
+    ]) {
+      await pumpLook(
+        tester,
+        CallView(
+          state: CallViewState(
+            party: const CallParty(name: 'Jonas Weber', number: '201'),
+            phase: CallPhase.active,
+            microphoneChangedTo: name,
+          ),
+          actions: _SpyActions(),
+        ),
+        look: Look.light,
+        height: 780,
+      );
+      expect(find.text(line), findsOneWidget);
+    }
   });
 
   testWidgets('Audio sheet lists the routes from telecom, follows the live call and picks by id', (tester) async {

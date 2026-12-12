@@ -261,6 +261,10 @@ type ownCall struct {
 	Move       *live.Move  `json:"move"`
 	StartedAt  httpx.Time  `json:"started_at"`
 	AnsweredAt *httpx.Time `json:"answered_at"`
+	// Kind is "fax" for a fax call and "voice" for every other; Fax says
+	// which box, which way and how far the fax got (docs/fax.md).
+	Kind string        `json:"kind"`
+	Fax  *live.CallFax `json:"fax"`
 }
 
 // remoteOf is the other side of a call for the person's extension.
@@ -312,7 +316,8 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		c := oc.Call
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
 			DeviceName: names[oc.DeviceID], RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), OnHold: c.Held,
-			Emergency: c.Emergency, HelpLine: c.HelpLine, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt)}
+			Emergency: c.Emergency, HelpLine: c.HelpLine, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
+			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if v.RingingDeviceIDs == nil {
 			v.RingingDeviceIDs = []string{}
 		}

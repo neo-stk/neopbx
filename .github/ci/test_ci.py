@@ -23,6 +23,8 @@ OWN = {j for j in jobs.JOBS if jobs.own_paths_only(j)}
 APPLE = {"mobile-ios", "desktop-app-macos", "apps-macos", "mobile-car-ios", "mobile-telecom-ios"}
 # Every change to the app runs its calls on a phone and on the desktop.
 MOBILE_CALLS = {"mobile-calling-android", "mobile-car-e2e-android", "mobile-push-android", "desktop-app"}
+# Every change to the app also builds and tries the desktop packages.
+APP_ONLY = {"desktop-packages"}
 
 
 def run(*files, event="pull_request", workflow=None, keys=None):
@@ -60,16 +62,16 @@ class Rules(unittest.TestCase):
 
     def test_the_phone_app_alone_needs_no_browser_and_no_asterisk_for_browsers(self):
         got = run("apps/mobile/lib/features/calls/call_service.dart")
-        self.assertEqual(got, {"checks", "mobile"} | MOBILE_CALLS)
+        self.assertEqual(got, {"checks", "mobile"} | MOBILE_CALLS | APP_ONLY)
 
     def test_a_mobile_package_runs_its_own_jobs_and_the_app_s(self):
         self.assertEqual(
             run("apps/mobile/packages/car/lib/car.dart"),
-            {"checks", "mobile", "mobile-car-android", "mobile-car-ios"} | MOBILE_CALLS,
+            {"checks", "mobile", "mobile-car-android", "mobile-car-ios"} | MOBILE_CALLS | APP_ONLY,
         )
         self.assertEqual(
             run("apps/mobile/packages/telecom/android/src/main/kotlin/A.kt"),
-            {"checks", "mobile", "mobile-telecom-android", "mobile-telecom-ios"} | MOBILE_CALLS,
+            {"checks", "mobile", "mobile-telecom-android", "mobile-telecom-ios"} | MOBILE_CALLS | APP_ONLY,
         )
         self.assertIn("mobile-call-engine", run("apps/mobile/packages/call_engine/lib/a.dart"))
 

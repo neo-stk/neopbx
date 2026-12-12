@@ -1,14 +1,17 @@
 // Package ami reads events from Asterisk's manager interface (AMI). NeoPBX
-// drives calls over ARI; it uses AMI for one thing ARI does not carry:
+// drives calls over ARI; it uses AMI for two things ARI does not carry:
 // Asterisk's security events (failed SIP authentication, unknown SIP
 // users, refused requests), which the security event framework publishes
-// to AMI's "security" class and to the "security" log channel. The
-// manager user the configuration writer makes may read that class and
-// send no command (asterisk/astconf, AMIServer).
+// to AMI's "security" class and to the "security" log channel, and the
+// state of a running fax (res_fax's FAXSessions and FAXSession actions,
+// docs/fax.md). The manager user the configuration writer makes may read
+// the security class and send the actions of the "call" class, which the
+// fax actions need (asterisk/astconf, AMIServer).
 //
 // The client logs in with "Events: security", reads messages and hands
-// each event to a function. It sends a Ping every PingInterval and
-// connects again with a growing pause when the connection breaks.
+// each event to a function; Action sends an action on the same connection
+// and returns its answer. It sends a Ping every PingInterval and connects
+// again with a growing pause when the connection breaks.
 package ami
 
 import (
@@ -18,7 +21,9 @@ import (
 	"fmt"
 	"net"
 	"net/textproto"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -59,6 +64,103 @@ var ErrLogin = errors.New("ami: login refused")
 type Client struct {
 	cfg       Config
 	connected atomic.Bool
+
+	mu      sync.Mutex
+	conn    net.Conn
+	pending map[string]*pendingAction
+	seq     atomic.Uint64
+}
+
+// pendingAction collects the messages that answer one action.
+type pendingAction struct {
+	msgs []Event
+	done func(Event) bool
+	out  chan []Event
+}
+
+// ErrNotConnected is an action while the client is not logged in.
+var ErrNotConnected = errors.New("ami: not connected")
+
+// ErrAction is an action Asterisk answered with an error.
+var ErrAction = errors.New("ami: action refused")
+
+// Action sends an action with its header lines ("Name: value") and returns
+// the messages that answer it, in order: the response and the events that
+// carry its ActionID, until done reports the last one (nil: the response
+// alone). A response with "Response: Error" ends it with ErrAction.
+func (c *Client) Action(ctx context.Context, action string, done func(Event) bool, lines ...string) ([]Event, error) {
+	id := "a" + strconv.FormatUint(c.seq.Add(1), 10)
+	p := &pendingAction{done: done, out: make(chan []Event, 1)}
+	c.mu.Lock()
+	conn := c.conn
+	if conn == nil {
+		c.mu.Unlock()
+		return nil, ErrNotConnected
+	}
+	if c.pending == nil {
+		c.pending = map[string]*pendingAction{}
+	}
+	c.pending[id] = p
+	_ = conn.SetWriteDeadline(time.Now().Add(c.cfg.DialTimeout))
+	err := write(conn, append([]string{"Action: " + action, "ActionID: " + id}, lines...)...)
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		delete(c.pending, id)
+		c.mu.Unlock()
+	}()
+	if err != nil {
+		return nil, err
+	}
+	select {
+	case msgs := <-p.out:
+		if msgs == nil {
+			// The connection broke before the answer (setConn).
+			return nil, ErrNotConnected
+		}
+		if msgs[0]["Response"] == "Error" {
+			return msgs, fmt.Errorf("%w: %s", ErrAction, msgs[0]["Message"])
+		}
+		return msgs, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// answer hands a message with an ActionID to its action, and reports
+// whether one waited for it.
+func (c *Client) answer(m Event) bool {
+	id := m["ActionID"]
+	if id == "" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p, ok := c.pending[id]
+	if !ok {
+		return false
+	}
+	p.msgs = append(p.msgs, m)
+	last := m["Response"] == "Error" || (p.done == nil && m["Response"] != "") || (p.done != nil && p.done(m))
+	if last {
+		delete(c.pending, id)
+		p.out <- p.msgs
+	}
+	return true
+}
+
+func (c *Client) setConn(conn net.Conn) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.conn = conn
+	if conn == nil {
+		// The actions on their way get no answer: they end with
+		// ErrNotConnected, since a partial answer says nothing.
+		for id, p := range c.pending {
+			delete(c.pending, id)
+			p.out <- nil
+		}
+	}
 }
 
 // New makes a client; Run connects it.
@@ -147,6 +249,8 @@ func (c *Client) session(ctx context.Context, handle func(Event)) error {
 	}
 	c.connected.Store(true)
 	defer c.connected.Store(false)
+	c.setConn(conn)
+	defer c.setConn(nil)
 	if c.cfg.OnState != nil {
 		c.cfg.OnState(nil)
 	}
@@ -161,8 +265,11 @@ func (c *Client) session(ctx context.Context, handle func(Event)) error {
 			case <-ctx.Done():
 				return
 			case <-pings.C:
+				c.mu.Lock()
 				_ = conn.SetWriteDeadline(time.Now().Add(c.cfg.DialTimeout))
-				if err := write(conn, "Action: Ping", "ActionID: ping"); err != nil {
+				err := write(conn, "Action: Ping", "ActionID: ping")
+				c.mu.Unlock()
+				if err != nil {
 					select {
 					case errs <- err:
 					default:
@@ -183,6 +290,9 @@ func (c *Client) session(ctx context.Context, handle func(Event)) error {
 			default:
 			}
 			return err
+		}
+		if c.answer(m) {
+			continue
 		}
 		if m.Name() != "" {
 			handle(m)

@@ -100,14 +100,20 @@ func DIDRange(first, last string) ([]string, error) {
 // or none: the first number that cannot be added refuses the lot.
 func (s *Store) CreateDIDs(ctx context.Context, tx *store.Tx, numbers []string, base DID) ([]int64, error) {
 	ids := make([]int64, 0, len(numbers))
+	made := make([]DID, 0, len(numbers))
 	for _, n := range numbers {
 		d := base
 		d.Number = n
-		id, err := s.CreateDID(ctx, tx, d)
+		id, err := s.insertDID(ctx, tx, d)
 		if err != nil {
 			return nil, err
 		}
+		d.ID = id
 		ids = append(ids, id)
+		made = append(made, d)
 	}
-	return ids, nil
+	if len(made) == 0 {
+		return ids, nil
+	}
+	return ids, s.didsCreated(ctx, tx, made)
 }

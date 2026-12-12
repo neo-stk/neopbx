@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -422,6 +423,17 @@ func (h *handlers) createDevice(w http.ResponseWriter, r *http.Request) {
 	if !reach(w, r, "device.view", "device.edit", x.DepartmentID, calling.ErrExtensionNotFound) {
 		return
 	}
+	// A new device answers a working login: counted with its own limit
+	// (decision P98)
+	if !h.logins.Device(w, r) {
+		if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+			return audit(r, tx, auditlog.Entry{Action: "device.add_refused", TargetType: "extension", TargetID: idText(x.ID),
+				DepartmentID: x.DepartmentID, Details: map[string]any{"per_hour": siplogins.DevicesPerHour}})
+		}); err != nil {
+			logging.Logf("api", "ERROR: audit a refused device: %v", err)
+		}
+		return
+	}
 	dev := calling.Device{ExtensionID: x.ID, Enabled: true, Kind: calling.DeviceSIP}
 	if in.Kind != nil {
 		dev.Kind = *in.Kind
@@ -625,7 +637,7 @@ func (h *handlers) regenerateDevicePassword(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	// A new password hands out a working login too (decision P91)
-	if !h.allowPassword(w, r, dev, "new_password") {
+	if !h.allowPassword(w, r, dev, siplogins.NewPassword) {
 		return
 	}
 	var password string
@@ -660,7 +672,7 @@ func (h *handlers) revealDevicePassword(w http.ResponseWriter, r *http.Request) 
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
 		return
 	}
-	if !h.allowPassword(w, r, dev, "show_password") {
+	if !h.allowPassword(w, r, dev, siplogins.ShowPassword) {
 		return
 	}
 	password, err := h.s.RevealPassword(dev)
@@ -757,8 +769,8 @@ func (h *handlers) lookupNumber(w http.ResponseWriter, r *http.Request) {
 // allowPassword counts a SIP password the request gets against the acting
 // account's limit (RevealsPerHour) and answers 429 password_reveal_limited
 // past it. A burst shows in the audit log, once per refused request.
-func (h *handlers) allowPassword(w http.ResponseWriter, r *http.Request, dev calling.Device, what string) bool {
-	if h.reveals.Allow(w, r) {
+func (h *handlers) allowPassword(w http.ResponseWriter, r *http.Request, dev calling.Device, what siplogins.Action) bool {
+	if h.logins.Logins(w, r, what, 1) {
 		return true
 	}
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {

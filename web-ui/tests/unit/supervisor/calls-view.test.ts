@@ -60,6 +60,7 @@ const T = (key: string, vars?: Record<string, string>) => {
 		'supervisor.path_caller_hung_up': 'Caller hung up',
 		'supervisor.path_fax_detect': 'Listened for a fax machine',
 		'supervisor.path_fax_heard': 'fax machine heard',
+		'supervisor.path_fax_answered': 'a person answered first',
 		'supervisor.path_fax_hung_up': 'caller hung up',
 		'supervisor.path_fax_none': 'no fax machine heard',
 		'supervisor.path_callee_hung_up': 'Callee hung up',
@@ -92,6 +93,7 @@ function sampleCall(overrides: Partial<Call> = {}): Call {
 		anonymous: false,
 		emergency: false,
 		help_line: false,
+		missed_as_fax: false,
 		started_at: '2026-12-07T11:14:02.000Z',
 		answered_at: '2026-12-07T11:14:29.000Z',
 		ended_at: '2026-12-07T11:19:42.000Z',
@@ -169,6 +171,34 @@ describe('call presentation helpers', () => {
 			'Recording',
 			'Transcript'
 		]);
+	});
+
+	test('a fax call says fax, never missed; a call that only sounded like a fax machine is a missed call', () => {
+		const fax = sampleCall({
+			kind: 'fax',
+			fax_box_id: '3',
+			outcome: 'no_answer',
+			answered_at: null,
+			has_recording: false,
+			has_transcript: false
+		});
+		const parts = callRowSummaryParts(fax, NAMES, T);
+		// The direction alone while the box is out of sight, its name when it is known
+		expect(parts).toContain(T('fax.call_in'));
+		expect(
+			callRowSummaryParts(fax, { ...NAMES, faxBox: (id) => (id === '3' ? 'Office fax' : '') }, T)
+		).toContain(T('fax.call_into', { box: 'Office fax' }));
+		expect(parts).not.toContain(T('calls.outcome_no_answer'));
+		const missed = sampleCall({
+			missed_as_fax: true,
+			outcome: 'no_answer',
+			answered_at: null,
+			has_recording: false,
+			has_transcript: false
+		});
+		const missedParts = callRowSummaryParts(missed, NAMES, T);
+		expect(missedParts).toContain(T('caller.recent.missed_fax'));
+		expect(missedParts).not.toContain(T('calls.outcome_no_answer'));
 	});
 
 	test('shows called party as primary on outbound calls and omits callback for anonymous callers', () => {
@@ -333,6 +363,7 @@ describe('buildCallPath', () => {
 		expect(step('none', 5000)?.detail).toBe(`${formatDuration(5)}, no fax machine heard`);
 		expect(step('fax', 2000)?.detail).toBe(`${formatDuration(2)}, fax machine heard`);
 		expect(step('hung_up', 1000)?.detail).toBe(`${formatDuration(1)}, caller hung up`);
+		expect(step('answered', 3000)?.detail).toBe(`${formatDuration(3)}, a person answered first`);
 	});
 
 	test('keeps ring step on missed calls with no talk segment', () => {

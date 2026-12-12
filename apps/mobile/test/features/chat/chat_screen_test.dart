@@ -9,6 +9,7 @@ import 'package:neopbx/core/api/generated/neopbx_api.g.dart' hide Provider;
 import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_state.dart';
@@ -338,6 +339,7 @@ void main() {
       ],
       cameraUnavailable: true,
     );
+    final permissions = FakeAppPermissions();
     final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
     addTearDown(repo.dispose);
 
@@ -345,6 +347,7 @@ void main() {
       tester,
       chatRepositoryFor: (_) => repo,
       chatPlatform: platform,
+      appPermissions: permissions,
       overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
     );
 
@@ -376,6 +379,27 @@ void main() {
     await tester.tap(find.text('Take a photo'));
     await tester.pumpAndSettle();
     expect(find.text('No camera is available on this device.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-camera-settings')), findsNothing);
+
+    // The camera turned off for NeoPBX (Android's permission, refused once or for good):
+    // said as such, with the phone's settings one tap away
+    platform.cameraUnavailable = false;
+    for (final refusal in ['once', 'for_good']) {
+      platform.cameraDenied = refusal;
+      await tester.tap(find.bySemanticsLabel('Attach files'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take a photo'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text("The camera is off for NeoPBX. Turn on Camera for NeoPBX in the phone's settings, then try again."),
+        findsOneWidget,
+      );
+      expect(find.text('No camera is available on this device.'), findsNothing);
+    }
+    await tester.tap(find.byKey(const ValueKey('chat-camera-settings')));
+    await tester.pumpAndSettle();
+    expect(permissions.openedSettingsCount, 1);
+    platform.cameraDenied = null;
 
     // Allowed file fails first upload, then retries and sends.
     platform.nextPickedFiles = const [

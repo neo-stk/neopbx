@@ -128,13 +128,15 @@ func TestTheProviderTrunkIsChecked(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 	for name, change := range map[string]func(*ProviderTrunk){
-		"no numbers":          func(p *ProviderTrunk) { p.Numbers = nil },
-		"a national number":   func(p *ProviderTrunk) { p.Numbers = []string{"03023125010"} },
-		"an unknown header":   func(p *ProviderTrunk) { p.CallerIDHeader = "contact" },
-		"an unknown format":   func(p *ProviderTrunk) { p.CallerIDFormat = "local" },
-		"a login with spaces": func(p *ProviderTrunk) { p.User = "a b" },
-		"a broken header":     func(p *ProviderTrunk) { p.CalledHeader = "X: y" },
-		"a domain with a dot": func(p *ProviderTrunk) { p.Domain = "provider" },
+		"no numbers":                       func(p *ProviderTrunk) { p.Numbers = nil },
+		"a national number":                func(p *ProviderTrunk) { p.Numbers = []string{"03023125010"} },
+		"an unknown header":                func(p *ProviderTrunk) { p.CallerIDHeader = "contact" },
+		"an unknown format":                func(p *ProviderTrunk) { p.CallerIDFormat = "local" },
+		"a login with spaces":              func(p *ProviderTrunk) { p.User = "a b" },
+		"a broken header":                  func(p *ProviderTrunk) { p.CalledHeader = "X: y" },
+		"a domain with a dot":              func(p *ProviderTrunk) { p.Domain = "provider" },
+		"a request user that is no digits": func(p *ProviderTrunk) { p.RequestUser = "login" },
+		"a request user without a header":  func(p *ProviderTrunk) { p.RequestUser, p.CalledHeader = "4711", "" },
 	} {
 		p := good
 		change(&p)
@@ -165,5 +167,21 @@ func TestTheProviderTrunkIsChecked(t *testing.T) {
 		if !strings.Contains(ext, want) {
 			t.Errorf("extensions.conf lacks %q", want)
 		}
+	}
+}
+
+func TestTheProviderSendsItsRequestUserWithTheNumberInAHeader(t *testing.T) {
+	d, err := provider(ProviderTrunk{User: "plusnet-login", Numbers: []string{"+493023125010"}, CallerIDHeader: "pai",
+		CallerIDFormat: "national", CalledHeader: "P-Called-Party-ID", RequestUser: "4711"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Sim{data: templateData{RegistrationUser: RegistrationUser, Network: "172.30.0.0/16", Provider: d}}
+	files, err := s.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Dial(PJSIP/4711@plusnet-login,120,b(carrier-provider-called^s^1(${EXTEN})))"; !strings.Contains(string(files["extensions.conf"]), want) {
+		t.Errorf("extensions.conf lacks %q", want)
 	}
 }

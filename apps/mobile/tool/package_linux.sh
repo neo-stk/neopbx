@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# Packages the Linux build of the desktop app as a deb, an rpm and an
+# AppImage in build/packages/ (docs/mobile.md, "Packages"). Usage, from
+# apps/mobile, after `flutter build linux --release --build-name=<version>
+# --dart-define=NEOPBX_VERSION=<version>`:
+#
+#   tool/package_linux.sh <version> [deb|rpm|appimage ...]
+#
+# Without kinds it makes all three. Each package holds the bundle in
+# /opt/neopbx (the AppImage: in itself), a package-kind file next to the
+# program that the updater reads, the menu entry and the icons. dpkg-deb,
+# rpmbuild and appimagetool (APPIMAGETOOL, or on PATH; its runtime from
+# APPIMAGE_RUNTIME) make them.
+set -euo pipefail
+
+version="${1:?version, such as 0.0.284}"
+shift
+kinds=("$@")
+[ ${#kinds[@]} -gt 0 ] || kinds=(deb rpm appimage)
+if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "package_linux.sh: the version is X.Y.Z, not $version" >&2
+  exit 2
+fi
+
+cd "$(dirname "$0")/.."
+case "$(uname -m)" in
+  x86_64) flutter_arch=x64 deb_arch=amd64 rpm_arch=x86_64 ;;
+  aarch64 | arm64) flutter_arch=arm64 deb_arch=arm64 rpm_arch=aarch64 ;;
+  *) echo "package_linux.sh: no package for $(uname -m)" >&2; exit 2 ;;
+esac
+bundle="build/linux/$flutter_arch/release/bundle"
+if [ ! -x "$bundle/neopbx" ]; then
+  echo "package_linux.sh: no release build in $bundle" >&2
+  exit 1
+fi
+out="$PWD/build/packages"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$out"
+
+name=neopbx-desktop
+summary="NeoPBX phone for the desktop"
+icons=macos/Runner/Assets.xcassets/AppIcon.appiconset
+
+# The tree a package installs, below $1: the bundle in /opt/neopbx with the
+# kind next to the program, /usr/bin/neopbx, the menu entry, the icons.
+tree() {
+  local root="$1" kind="$2"
+  mkdir -p "$root/opt/neopbx" "$root/usr/bin" "$root/usr/share/applications"
+  cp -a "$bundle/." "$root/opt/neopbx/"
+  printf '%s\n' "$kind" >"$root/opt/neopbx/package-kind"
+  ln -s /opt/neopbx/neopbx "$root/usr/bin/neopbx"
+  entry >"$root/usr/share/applications/neopbx.desktop"
+  for size in 16 32 64 128 256 512; do
+    mkdir -p "$root/usr/share/icons/hicolor/${size}x${size}/apps"
+    cp "$icons/app_icon_$size.png" "$root/usr/share/icons/hicolor/${size}x${size}/apps/org.neopbx.app.png"
+  done
+  # Only root changes what is installed, whatever the build's umask.
+  chmod -R u+rwX,go+rX,go-w "$root"
+}
+
+# The menu entry. The app writes its own, hidden one for phone links
+# (DesktopIntegration.registerLinks); this one is the menu's.
+entry() {
+  cat <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=NeoPBX
+Comment=NeoPBX phone for the desktop
+Exec=neopbx %U
+Icon=org.neopbx.app
+Terminal=false
+Categories=Network;Telephony;
+StartupWMClass=org.neopbx.app
+EOF
+}
+
+make_deb() {
+  local root="$work/deb"
+  tree "$root" deb
+  mkdir -p "$root/DEBIAN"
+  local size
+  size="$(du -sk "$root/opt" | cut -f1)"
+  cat >"$root/DEBIAN/control" <<EOF
+Package: $name
+Version: $version
+Architecture: $deb_arch
+Maintainer: NeoPBX <support@neode.sk>
+Installed-Size: $size
+Depends: libgtk-3-0 | libgtk-3-0t64, libsecret-1-0, libpulse0
+Recommends: libayatana-appindicator3-1
+Section: net
+Priority: optional
+Homepage: https://neopbx.org
+Description: $summary
+ Calls, chat, voicemail and fax of a NeoPBX phone system.
+EOF
+  dpkg-deb --root-owner-group --build "$root" "$out/$name-$version-linux-$deb_arch.deb" >/dev/null
+}
+
+make_rpm() {
+  local top="$work/rpm"
+  mkdir -p "$top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS,BUILDROOT}
+  local root="$top/root"
+  tree "$root" rpm
+  cat >"$top/SPECS/$name.spec" <<EOF
+Name: $name
+Version: $version
+Release: 1
+Summary: $summary
+License: AGPL-3.0-or-later
+URL: https://neopbx.org
+Requires: gtk3, libsecret, pulseaudio-libs
+AutoReqProv: no
+%description
+Calls, chat, voicemail and fax of a NeoPBX phone system.
+%install
+mkdir -p %{buildroot}
+cp -a $root/. %{buildroot}/
+%files
+/opt/neopbx
+/usr/bin/neopbx
+/usr/share/applications/neopbx.desktop
+/usr/share/icons/hicolor/*/apps/org.neopbx.app.png
+EOF
+  rpmbuild --quiet --define "_topdir $top" --define "_build_id_links none" --target "$rpm_arch" \
+    -bb "$top/SPECS/$name.spec"
+  cp "$top/RPMS/$rpm_arch/$name-$version-1.$rpm_arch.rpm" "$out/$name-$version-linux-$rpm_arch.rpm"
+}
+
+make_appimage() {
+  local dir="$work/NeoPBX.AppDir"
+  mkdir -p "$dir/usr"
+  cp -a "$bundle/." "$dir/usr/"
+  # The updater tells an AppImage by APPIMAGE, which its runtime sets.
+  printf '%s\n' appimage >"$dir/usr/package-kind"
+  entry >"$dir/org.neopbx.app.desktop"
+  cp "$icons/app_icon_256.png" "$dir/org.neopbx.app.png"
+  cat >"$dir/AppRun" <<'EOF'
+#!/bin/sh
+here="$(dirname "$(readlink -f "$0")")"
+exec "$here/usr/neopbx" "$@"
+EOF
+  chmod 755 "$dir/AppRun"
+  chmod -R u+rwX,go+rX,go-w "$dir"
+  local tool="${APPIMAGETOOL:-appimagetool}"
+  # The runtime from a file (APPIMAGE_RUNTIME): appimagetool would fetch
+  # whatever is newest otherwise.
+  ARCH="$rpm_arch" "$tool" --no-appstream ${APPIMAGE_RUNTIME:+--runtime-file "$APPIMAGE_RUNTIME"} \
+    "$dir" "$out/$name-$version-linux-$rpm_arch.AppImage" >/dev/null
+}
+
+for kind in "${kinds[@]}"; do
+  case "$kind" in
+    deb) make_deb ;;
+    rpm) make_rpm ;;
+    appimage) make_appimage ;;
+    *) echo "package_linux.sh: no package kind $kind" >&2; exit 2 ;;
+  esac
+done
+ls -l "$out"

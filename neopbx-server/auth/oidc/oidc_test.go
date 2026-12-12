@@ -64,8 +64,8 @@ func TestAuthURLSendsMaxAgeInWholeSecondsRoundedUp(t *testing.T) {
 }
 
 // With a MaxAge the token must name an auth_time inside it (and the
-// leeway); without one, or with an older one, the check fails with
-// ErrNotSignedInAgain, which is an ErrToken.
+// leeway): without one the check fails with ErrNoAuthTime, with an older
+// one with ErrNotSignedInAgain; both are an ErrToken.
 func TestAStepUpTokenNeedsAFreshAuthTime(t *testing.T) {
 	now := time.Date(2026, 12, 10, 22, 0, 0, 0, time.UTC)
 	c := &Client{cfg: Config{ClientID: "neopbx"}, meta: Metadata{Issuer: "https://idp.example"}, now: func() time.Time { return now }}
@@ -82,13 +82,63 @@ func TestAStepUpTokenNeedsAFreshAuthTime(t *testing.T) {
 	if err := c.checkClaims(claims(num(now.Add(-4*time.Minute))), "n", maxAge); err != nil {
 		t.Errorf("four minutes old: %v", err)
 	}
-	for name, at := range map[string]any{"none": nil, "ten minutes old": num(now.Add(-10 * time.Minute)), "a text": "recent"} {
-		err := c.checkClaims(claims(at), "n", maxAge)
-		if !errors.Is(err, ErrNotSignedInAgain) || !errors.Is(err, ErrToken) {
+	for name, tc := range map[string]struct {
+		at   any
+		want error
+	}{
+		"none":            {nil, ErrNoAuthTime},
+		"a text":          {"recent", ErrNoAuthTime},
+		"ten minutes old": {num(now.Add(-10 * time.Minute)), ErrNotSignedInAgain},
+	} {
+		err := c.checkClaims(claims(tc.at), "n", maxAge)
+		if !errors.Is(err, tc.want) || !errors.Is(err, ErrToken) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	if errors.Is(ErrNoAuthTime, ErrNotSignedInAgain) || errors.Is(ErrNotSignedInAgain, ErrNoAuthTime) {
+		t.Error("the two refusals must be told apart")
+	}
 	if err := c.checkClaims(claims(nil), "n", 0); err != nil {
 		t.Errorf("a sign-in without MaxAge needs no auth_time: %v", err)
+	}
+}
+
+// A provider whose discovery says it takes the claims parameter is asked
+// for auth_time as an essential claim on every sign-in; one that does not
+// say so (Microsoft Entra ID) gets no claims parameter.
+func TestAuthURLAsksForAuthTimeWhereTheClaimsParameterIsTaken(t *testing.T) {
+	for _, supported := range []bool{false, true} {
+		c := &Client{cfg: Config{ClientID: "neopbx"}, meta: Metadata{AuthorizationEndpoint: "https://idp.example/authorize",
+			ClaimsParameterSupported: supported}}
+		u, _ := url.Parse(c.AuthURL(AuthRequest{RedirectURL: "https://pbx.example/cb", State: "s", Nonce: "n"}))
+		got := u.Query().Get("claims")
+		switch {
+		case supported && got != `{"id_token":{"auth_time":{"essential":true}}}`:
+			t.Errorf("supported: claims %q", got)
+		case !supported && u.Query().Has("claims"):
+			t.Errorf("not supported: claims %q", got)
+		}
+	}
+	var m Metadata
+	if err := json.Unmarshal([]byte(`{"claims_parameter_supported":true}`), &m); err != nil || !m.ClaimsParameterSupported {
+		t.Errorf("discovery: %v %v", m, err)
+	}
+}
+
+func TestProviderKindByIssuer(t *testing.T) {
+	for issuer, want := range map[string]string{
+		"https://login.microsoftonline.com/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/v2.0": KindEntraID,
+		"https://login.microsoftonline.us/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/v2.0":  KindEntraID,
+		"https://sts.windows.net/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/":               KindEntraID,
+		"https://login.chinacloudapi.cn/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b/v2.0":    KindEntraID,
+		"https://id.fernhill.example/realms/fernhill":                                 KindKeycloak,
+		"https://id.fernhill.example/application/o/neopbx/":                           KindAuthentik,
+		"https://login.microsoftonline.com.fernhill.example/v2.0":                     "",
+		"https://accounts.google.com":                                                 "",
+		"not an address":                                                              "",
+	} {
+		if got := ProviderKind(issuer); got != want {
+			t.Errorf("%s: %q, want %q", issuer, got, want)
+		}
 	}
 }

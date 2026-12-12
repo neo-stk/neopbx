@@ -24,10 +24,11 @@ test('the call log filters by chips, advanced filters and search, and opens a ca
 	await expect(callRows(page).first()).toBeVisible();
 	// The count shows only while a filter narrows the list; the pages say how many there are
 	await expect(main(page).getByText(/^\d+ calls$/)).toHaveCount(0);
-	// Only Call log and Faxes tabs remain under Supervisor > Calls
+	// Call log, Faxes and Fax boxes are the tabs under Supervisor > Calls
 	const tabs = page.getByRole('navigation', { name: /Section|Calls/ }).or(page.locator('.entry-tabs'));
 	await expect(tabs.getByRole('link', { name: 'Call log' })).toBeVisible();
-	await expect(tabs.getByRole('link', { name: 'Faxes' })).toBeVisible();
+	await expect(tabs.getByRole('link', { name: 'Faxes', exact: true })).toBeVisible();
+	await expect(tabs.getByRole('link', { name: 'Fax boxes' })).toBeVisible();
 	await expect(tabs.getByRole('link', { name: 'Recordings' })).toHaveCount(0);
 	await expect(tabs.getByRole('link', { name: 'Transcripts' })).toHaveCount(0);
 	await expectNoAxeViolations(page);

@@ -417,6 +417,10 @@ func New(o Options) (*Service, error) {
 		BridgeDTMF:    o.BridgeDTMF,
 		Next:          o.Next,
 	}
+	if r, ok := o.Link.(asterisk.Recordings); ok {
+		// A recording a call drops is removed over the same connection.
+		ecfg.Recordings = r
+	}
 	if o.Tune != nil {
 		o.Tune(&ecfg)
 	}

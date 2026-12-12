@@ -836,11 +836,15 @@ func (a *app) Leave(c *engine.Call) {
 	kept := ""
 	if a.recording != "" && a.st == stRecording {
 		name := a.recording
-		_ = c.Do("stop recording", func(ctx context.Context, p asterisk.Port) error { return p.StopRecording(ctx, name) })
 		// A caller who hangs up ends their message: what they said counts
-		// once it lasted a second (#1021)
-		if _, ok := a.node.Config.(*RecordConfig); ok && c.Caller() != nil && c.Caller().Gone && c.Now().Sub(a.recordStart) >= time.Second {
+		// once it lasted a second (#1021). A call that turned into a fax
+		// keeps nothing of it (docs/fax.md), and neither does a call that
+		// something else took: its recording is discarded with its file.
+		if _, ok := a.node.Config.(*RecordConfig); ok && !c.FaxCall() && c.Caller() != nil && c.Caller().Gone && c.Now().Sub(a.recordStart) >= time.Second {
 			kept = name
+			_ = c.Do("stop recording", func(ctx context.Context, p asterisk.Port) error { return p.StopRecording(ctx, name) })
+		} else {
+			c.DiscardRecording(name)
 		}
 	}
 	a.token++

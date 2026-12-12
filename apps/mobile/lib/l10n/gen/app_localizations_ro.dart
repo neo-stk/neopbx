@@ -169,6 +169,24 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callErrorSignedOut => 'Ai fost deconectat. Autentifică-te din nou ca să primești apeluri.';
 
   @override
+  String callFaxIn(String box) {
+    return 'Fax primit, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return 'Fax trimis, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return 'Pagina $page';
+  }
+
+  @override
+  String get callFaxTaken => 'Faxul ajunge în cutia ta de fax.';
+
+  @override
   String get callFindColleague => 'Caută un coleg';
 
   @override
@@ -204,6 +222,14 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'Funcționează după ce apelul este preluat';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Microfon schimbat la $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Microfon schimbat la cel implicit al computerului';
 
   @override
   String get callMicMissing => 'Microfonul este oprit: cealaltă parte nu te aude.';
@@ -402,6 +428,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => 'În așteptare, microfon oprit';
+
+  @override
+  String get callTakeFax => 'Preia ca fax';
 
   @override
   String get callTonesSent => 'Tonuri trimise';
@@ -705,6 +734,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get chatBackToList => 'Înapoi la conversații';
+
+  @override
+  String get chatCameraOff =>
+      'Camera este oprită pentru NeoPBX. Activează Camera pentru NeoPBX în setările telefonului, apoi încearcă din nou.';
 
   @override
   String get chatCameraUnavailable => 'Nu există o cameră disponibilă pe acest dispozitiv.';
@@ -1507,6 +1540,25 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopAppLockUnavailable => 'Configurează mai întâi Windows Hello sau Touch ID pe acest computer.';
 
   @override
+  String get desktopCallPageAnswered => 'Când răspund';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'O adresă web cu $number în locul numărului apelantului, de exemplu o căutare în sistemul tău de clienți. Lasă gol ca să nu se deschidă nimic.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Scrie o adresă web care începe cu https:// și conține $number o singură dată.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Când sună';
+
+  @override
+  String get desktopCallPageTitle => 'Pagină pentru apelurile primite';
+
+  @override
   String get desktopDock => 'Ancorează';
 
   @override
@@ -1528,7 +1580,19 @@ class AppLocalizationsRo extends AppLocalizations {
       'De ambele părți ale acestui ecran încep alte monitoare. Alege un ecran și o margine.';
 
   @override
+  String get desktopEnrolAccountNote =>
+      'Asigură-te că ai încredere în acest sistem telefonic înainte de a continua. Acest computer va fi conectat la contul care a creat codul.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'Pe acest computer este deja conectat $account la acest sistem telefonic. Dacă continui, această conectare este înlocuită.';
+  }
+
+  @override
   String get desktopIncomingTitle => 'Apel primit';
+
+  @override
+  String get desktopKeepInTray => 'Rămâi activ în zona de notificare când închizi fereastra';
 
   @override
   String get desktopLinkEmergency => 'Acesta este un număr de urgență. Verifică-l înainte să suni.';
@@ -1548,6 +1612,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopLinkTitle => 'Apelează dintr-un link de telefon';
 
   @override
+  String get desktopMicText =>
+      'NeoPBX are nevoie de microfon pentru a face și a primi apeluri. Permite microfonul pentru NeoPBX în setările computerului, apoi revino.';
+
+  @override
+  String get desktopMoveBack => 'Mută înapoi pe acest computer';
+
+  @override
   String get desktopNameOnComputer => 'Nume pe acest computer';
 
   @override
@@ -1557,10 +1628,64 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopOpenLinks => 'Deschide linkurile de telefon (tel:, callto: și sip:) cu NeoPBX';
 
   @override
+  String get desktopOpenLogFolder => 'Deschide folderul de jurnale';
+
+  @override
   String get desktopOpenSystemSettings => 'Deschide setările sistemului';
 
   @override
+  String get desktopPasskeyNone =>
+      'Pe acest computer nu a fost găsită nicio cheie de acces pentru acest sistem telefonic.';
+
+  @override
+  String get desktopPolicyNote => 'Administratorul a setat unele dintre aceste setări pentru acest computer.';
+
+  @override
+  String get desktopPolicyReasonJson => 'fișierul nu este JSON valid';
+
+  @override
+  String get desktopPolicyReasonLink => 'fișierul este o legătură';
+
+  @override
+  String get desktopPolicyReasonOther => 'nu a putut fi verificat';
+
+  @override
+  String get desktopPolicyReasonOwner => 'proprietarul nu este administrator';
+
+  @override
+  String get desktopPolicyReasonSize => 'fișierul este prea mare';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'fișierul nu a putut fi verificat pe acest computer';
+
+  @override
+  String get desktopPolicyReasonWritable => 'alte conturi pot modifica fișierul sau dosarul său';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'A fost găsit un fișier de politică, dar nu este folosit: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => 'Setat de administrator';
+
+  @override
+  String desktopPopupOn(String line) {
+    return 'Pe $line';
+  }
+
+  @override
+  String get desktopRecoveryText =>
+      'Fiecare cod te conectează o dată dacă nu mai poți folosi acest computer. Păstrează-le într-un loc sigur. Le vezi doar acum.';
+
+  @override
   String get desktopRemoveFromComputer => 'Elimină de pe acest computer';
+
+  @override
+  String get desktopRingDevice => 'Sună pe';
+
+  @override
+  String get desktopRingDeviceGone => 'Neconectat: sună pe ieșirea computerului';
 
   @override
   String get desktopRingToneSystem => 'Implicit';
@@ -1574,6 +1699,38 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'Acest computer';
+
+  @override
+  String get desktopSetupPasskey => 'Folosește o cheie de acces pe acest computer';
+
+  @override
+  String get desktopShortcutCallSelection => 'Sună la numărul selectat';
+
+  @override
+  String get desktopShortcutCopy => 'Copiază un număr în orice program și apasă comanda rapidă.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Această comandă rapidă nu merge. Folosește o tastă de modificare precum Ctrl, Alt sau Shift cu o tastă, de exemplu Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Niciuna';
+
+  @override
+  String get desktopShortcutPress => 'Apasă tastele sau Backspace pentru niciuna';
+
+  @override
+  String get desktopShortcutSelect => 'Selectează un număr în orice program și apasă comanda rapidă.';
+
+  @override
+  String get desktopShortcutTaken => 'Alt program folosește această comandă rapidă. Alege alta.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Acest desktop nu dă aplicațiilor comenzi rapide cât timp alt program este în față.';
+
+  @override
+  String get desktopShortcutsTitle => 'Tastatură';
 
   @override
   String get desktopSignOutComputer => 'Deconectează-te de pe acest computer';
@@ -1622,6 +1779,41 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopStripSearch => 'Nume sau număr';
+
+  @override
+  String desktopTrayCall(String name) {
+    return 'Apelează $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Apelează din $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'În apel';
+
+  @override
+  String get desktopTrayKeepRunning => 'Rămâi activ';
+
+  @override
+  String get desktopTrayQuit => 'Ieșire';
+
+  @override
+  String get desktopTrayReady => 'Gata de apel';
+
+  @override
+  String get desktopTrayRinging => 'Sună un apel';
+
+  @override
+  String get desktopTraySettings => 'Setări…';
+
+  @override
+  String get desktopTrayShow => 'Arată NeoPBX';
+
+  @override
+  String get desktopVoicemailMicDenied =>
+      'NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1693,6 +1885,470 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get errorTryAgain => 'Încercați din nou';
+
+  @override
+  String get faxActionFailed => 'Nu a mers. Încearcă din nou.';
+
+  @override
+  String get faxAllBoxes => 'Toate';
+
+  @override
+  String get faxAnswer => 'Răspunde prin fax';
+
+  @override
+  String get faxApiNoExtension => 'Ai nevoie de o extensie pentru a trimite faxuri.';
+
+  @override
+  String get faxApiNumberNotAllowed =>
+      'Interiorul tău nu are voie să sune la acest număr, deci nici nu poate primi un fax de la tine. Întreabă un administrator.';
+
+  @override
+  String get faxApiNumberUnreachable =>
+      'Nicio linie nu ajunge la acest număr. Verifică numărul sau întreabă un administrator.';
+
+  @override
+  String get faxApiPagesBusy => 'Serverul desenează acum multe pagini de fax. Încearcă din nou peste câteva secunde.';
+
+  @override
+  String get faxApiRecipientEmergency => 'Faxurile nu merg niciodată la numere de urgență. Sună la număr.';
+
+  @override
+  String get faxApiRecipientHelpLine => 'Faxurile nu merg niciodată la linii de ajutor. Sună la număr.';
+
+  @override
+  String get faxApiRecipientInternal => 'Acest număr intern nu este o cutie de fax. Introdu un număr de fax.';
+
+  @override
+  String get faxApiRecipientOwnBox => 'Acesta este numărul cutiei înseși. Introdu numărul de fax al destinatarului.';
+
+  @override
+  String get faxBack => 'Înapoi la faxuri';
+
+  @override
+  String get faxCall => 'Sună';
+
+  @override
+  String faxCancelMessage(String name) {
+    return 'Faxul către $name nu se trimite. Paginile deja plecate rămân la destinatar.';
+  }
+
+  @override
+  String get faxCancelTitle => 'Oprești acest fax?';
+
+  @override
+  String get faxCancelled => 'Faxul a fost oprit.';
+
+  @override
+  String get faxCover => 'Copertă';
+
+  @override
+  String get faxDelete => 'Șterge';
+
+  @override
+  String get faxDeleteAsk => 'Șterge…';
+
+  @override
+  String get faxDeleteMessage => 'Faxul dispare pentru toți cei care citesc această cutie.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return 'Ștergi faxul cu $name?';
+  }
+
+  @override
+  String get faxDeleted => 'Faxul a fost șters.';
+
+  @override
+  String get faxDocuments => 'Documente';
+
+  @override
+  String get faxDownloadPdf => 'Descarcă PDF';
+
+  @override
+  String get faxErrorBarred => 'Această extensie nu are voie să sune la număr.';
+
+  @override
+  String get faxErrorBlocked => 'Numărul este blocat.';
+
+  @override
+  String get faxErrorBusy => 'Linia era ocupată.';
+
+  @override
+  String get faxErrorCancelled => 'Faxul a fost anulat.';
+
+  @override
+  String get faxErrorDocumentError => 'Documentul faxului nu a putut fi citit.';
+
+  @override
+  String get faxErrorFailed => 'Faxul a eșuat.';
+
+  @override
+  String get faxErrorFaxFailed => 'Aparatele de fax nu au putut termina faxul.';
+
+  @override
+  String get faxErrorHungUp => 'Cealaltă parte a închis în timpul faxului.';
+
+  @override
+  String get faxErrorIncomplete => 'Nu au sosit toate paginile.';
+
+  @override
+  String get faxErrorInterrupted => 'Serverul a repornit în timpul faxului.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return 'Linia a căzut la pagina $page.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'Faxurile nu au putut cădea de acord asupra trimiterii.';
+
+  @override
+  String get faxErrorNoAnswer => 'Nu a răspuns nimeni.';
+
+  @override
+  String get faxErrorNoExtension => 'Expeditorul nu are extensie.';
+
+  @override
+  String get faxErrorNoPages => 'Nu a sosit nicio pagină.';
+
+  @override
+  String get faxErrorNoRoute => 'Nicio regulă de ieșire nu acoperă acest număr.';
+
+  @override
+  String get faxErrorNotAFax => 'La acest număr nu a răspuns un fax.';
+
+  @override
+  String get faxErrorRecipientInvalid => 'Faxurile nu pot merge la acest număr.';
+
+  @override
+  String get faxErrorRefused => 'Apelurile către acest număr sunt refuzate.';
+
+  @override
+  String get faxErrorSenderLeft => 'Expeditorul nu mai poate trimite din această căsuță.';
+
+  @override
+  String get faxErrorTimeout => 'Faxul a durat prea mult.';
+
+  @override
+  String get faxErrorTooLarge => 'Faxul era prea mare pentru a fi păstrat.';
+
+  @override
+  String get faxErrorTransmissionFailed => 'Paginile nu au trecut corect.';
+
+  @override
+  String get faxErrorTrunksFailed => 'Niciun trunchi nu a putut prelua apelul.';
+
+  @override
+  String get faxErrorUnavailable => 'Numărul nu a putut fi contactat.';
+
+  @override
+  String get faxErrorUnknownNumber => 'Numărul nu există.';
+
+  @override
+  String faxFileDown(String name) {
+    return 'Mută $name în jos';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return 'Scoate $name';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return 'Mută $name în sus';
+  }
+
+  @override
+  String get faxFiles => 'Fișiere';
+
+  @override
+  String get faxForward => 'Redirecționează pe e-mail…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return 'Doar adrese de la $domains.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'nume@example.com';
+
+  @override
+  String get faxForwardSend => 'Redirecționează';
+
+  @override
+  String get faxForwardTitle => 'Redirecționează pe e-mail';
+
+  @override
+  String get faxForwardTo => 'Către';
+
+  @override
+  String get faxForwardedOne => 'Faxul pleacă pe e-mail.';
+
+  @override
+  String get faxFrom => 'De la';
+
+  @override
+  String get faxLoadFailed => 'Faxurile nu au putut fi încărcate.';
+
+  @override
+  String get faxMarkUnread => 'Marchează ca necitit';
+
+  @override
+  String faxMore(String name) {
+    return 'Mai multe pentru faxul cu $name';
+  }
+
+  @override
+  String get faxMyBox => 'Personală';
+
+  @override
+  String get faxNew => 'Fax nou';
+
+  @override
+  String get faxNewTo => 'Fax nou către acest număr';
+
+  @override
+  String get faxNoBoxText => 'Cere unui administrator o cutie de fax.';
+
+  @override
+  String get faxNoBoxTitle => 'Nicio cutie de fax';
+
+  @override
+  String get faxNoCamera => 'Acest dispozitiv nu are cameră pentru scanare.';
+
+  @override
+  String get faxNoPictures => 'Acest server nu poate afișa paginile. Descarcă PDF-ul ca să citești faxul.';
+
+  @override
+  String get faxNone => 'Încă nu sunt faxuri.';
+
+  @override
+  String get faxNoneFound => 'Niciun fax nu se potrivește.';
+
+  @override
+  String get faxNote => 'Notă pe copertă';
+
+  @override
+  String get faxNotePlaceholder => 'O notă pentru destinatar';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return 'Faxul către $name nu a fost trimis. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return 'Faxul către $name a plecat.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return 'Pagina $page';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return 'Pagina $page din $pages';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count pagină';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count pagini';
+  }
+
+  @override
+  String get faxPagesStrip => 'Pagini';
+
+  @override
+  String get faxPhotos => 'Fotografii';
+
+  @override
+  String get faxPreview => 'Paginile așa cum le primește destinatarul';
+
+  @override
+  String get faxPreviewEmpty => 'Adaugă un document sau coperta ca să vezi paginile.';
+
+  @override
+  String get faxPreviewLoading => 'Se pregătesc paginile';
+
+  @override
+  String get faxPreviewTo => 'Scrie un număr de fax sau un nume ca să începi.';
+
+  @override
+  String get faxProgressConnected => 'Conectat';
+
+  @override
+  String get faxProgressDialling => 'Formează';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return 'Netrimis. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return 'Neprimit. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return 'Primește pagina $page, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, nouă încercare la $time ($attempt din $attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return 'Trimite pagina $page din $pages, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => 'Așteaptă trimiterea';
+
+  @override
+  String get faxReasonBusy => 'Ocupat';
+
+  @override
+  String get faxReasonFailed => 'Eșuat';
+
+  @override
+  String get faxReasonFaxFailed => 'Faxurile nu s-au înțeles';
+
+  @override
+  String get faxReasonHungUp => 'Cealaltă parte a închis';
+
+  @override
+  String get faxReasonNoAnswer => 'Niciun răspuns';
+
+  @override
+  String get faxReasonTimeout => 'A durat prea mult';
+
+  @override
+  String get faxReasonTrunksFailed => 'Nicio linie liberă';
+
+  @override
+  String get faxReasonUnavailable => 'De neatins';
+
+  @override
+  String get faxReceived => 'primit';
+
+  @override
+  String get faxRefuseCorrupt => 'Un fișier nu poate fi citit. Deschide-l, salvează-l ca PDF și adaugă-l din nou.';
+
+  @override
+  String get faxRefuseFailed => 'Faxul nu poate fi pregătit. Încearcă din nou peste puțin timp.';
+
+  @override
+  String get faxRefuseNoExtension => 'Ai nevoie de un interior ca să trimiți faxuri. Cere unul unui administrator.';
+
+  @override
+  String get faxRefuseNumber => 'Acesta nu e un număr de fax. Verifică-l și scrie-l din nou.';
+
+  @override
+  String get faxRefusePdf =>
+      'Acest server nu citește PDF. Adaugă paginile ca imagini sau cere unui administrator să instaleze poppler-utils.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'Fișierele depășesc $size. Scoate câteva sau scanează-le la rezoluție mai mică.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'Un fax are cel mult $pages pagini. Scoate pagini sau trimite două faxuri.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'Fișierul nu e nici PDF, nici imagine. Salvează-l ca PDF și adaugă-l din nou.';
+
+  @override
+  String get faxRetried => 'Faxul se trimite din nou.';
+
+  @override
+  String get faxScan => 'Scanează';
+
+  @override
+  String get faxScanAgain => 'Refă poza';
+
+  @override
+  String get faxScanCrop => 'Trage colțurile la marginile paginii.';
+
+  @override
+  String faxScanName(String page) {
+    return 'Scanare $page';
+  }
+
+  @override
+  String get faxScanUse => 'Folosește pagina';
+
+  @override
+  String get faxSearch => 'Caută faxuri';
+
+  @override
+  String get faxSearchPlaceholder => 'Nume, număr sau subiect';
+
+  @override
+  String get faxSend => 'Trimite fax';
+
+  @override
+  String get faxSendAgain => 'Trimite din nou';
+
+  @override
+  String get faxSendNow => 'Trimite';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return 'Trimite $count pagină';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return 'Trimite $count pagini';
+  }
+
+  @override
+  String get faxSent => 'trimis';
+
+  @override
+  String get faxShare => 'Partajează PDF';
+
+  @override
+  String get faxStatusCancelled => 'Anulat';
+
+  @override
+  String get faxStop => 'Oprește faxul';
+
+  @override
+  String get faxSwitch => 'Mesagerie vocală sau fax';
+
+  @override
+  String faxTabNew(String count) {
+    return 'Mesagerie vocală și fax, noi: $count';
+  }
+
+  @override
+  String get faxTo => 'Către';
+
+  @override
+  String get faxToChange => 'Alege alt destinatar';
+
+  @override
+  String get faxToPlaceholder => 'Număr de fax sau nume';
+
+  @override
+  String get faxUnknownNumber => 'Număr necunoscut';
+
+  @override
+  String get faxUnread => 'necitit';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2068,6 +2724,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get pushEndedOffline => 'Apelul s-a încheiat cât timp acest telefon era offline.';
 
   @override
+  String get pushNewFax => 'Fax nou';
+
+  @override
   String get pushNewVoicemail => 'Mesaj vocal nou';
 
   @override
@@ -2234,6 +2893,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get recentMissed => 'Pierdut';
+
+  @override
+  String get recentMissedAsFax => 'Apel pierdut, suna ca un fax';
 
   @override
   String get recentNoExtension => 'Contul tău nu are încă o extensie.';
@@ -2497,6 +3159,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsNotifyCalls => 'Apeluri primite';
 
   @override
+  String get settingsNotifyFax => 'Faxuri';
+
+  @override
   String get settingsNotifyHidePreview => 'Ascunde expeditorul și textul mesajului';
 
   @override
@@ -2560,6 +3225,9 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'Un Mac sună pe propria ieșire audio.';
+
+  @override
   String get settingsRingTone => 'Ton de apel';
 
   @override
@@ -2601,6 +3269,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'Conectează-te din nou';
+
+  @override
+  String get settingsSignOutNotDeleted =>
+      'Deconectat. Autentificarea salvată nu a putut fi ștearsă încă de pe acest dispozitiv. NeoPBX încearcă din nou.';
 
   @override
   String get settingsSignOutPhone => 'Deconectează-te de pe acest telefon';
@@ -2790,6 +3462,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'Nu a fost găsită nicio cheie de acces pentru această centrală pe acest telefon.';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'Administratorul a setat acest server: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2985,6 +3662,41 @@ class AppLocalizationsRo extends AppLocalizations {
   String get stepUpPasswordRequired => 'Introdu parola.';
 
   @override
+  String stepUpProvider(String name) {
+    return 'Confirmă la $name că ești tu. Se deschide în browser, apoi revii în aplicație.';
+  }
+
+  @override
+  String get stepUpProviderContinue => 'Continuă';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name nu ți-a cerut să te conectezi din nou, așa că nu a putut confirma că ești tu. Deconectează-te de la $name, conectează-te din nou acolo și mai încearcă o dată.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return 'Te-ai conectat la $name ca altă persoană. Conectează-te acolo cu contul tău și încearcă din nou.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name nu a confirmat că ești tu. Conectarea de acolo a fost anulată sau refuzată.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut =>
+      'Între timp ai fost deconectat. Conectează-te din nou și fă modificarea încă o dată.';
+
+  @override
+  String get stepUpProviderTooLate => 'Confirmarea a durat prea mult. Încearcă din nou.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '$name nu poate fi contactat acum. Încearcă din nou peste puțin timp.';
+  }
+
+  @override
   String get stepUpTitle => 'Confirmă că ești tu';
 
   @override
@@ -3012,6 +3724,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get tabsContacts => 'Contacte';
+
+  @override
+  String get tabsFax => 'Fax';
 
   @override
   String get tabsRecent => 'Recente';

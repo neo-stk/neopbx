@@ -172,7 +172,7 @@ func (s *Service) receivedMail(ctx context.Context, f Fax, pdf []byte, r recipie
 		Paragraphs: []string{s.t(lang, "server.mail.fax_received.lead", i18n.Vars{"box": f.BoxName})},
 		Facts: []brandmail.Fact{
 			{Label: s.t(lang, "server.mail.fact_from", nil), Value: from},
-			{Label: s.t(lang, "server.mail.fact_pages", nil), Value: fmt.Sprint(f.Pages)},
+			{Label: s.t(lang, "server.mail.fact_pages", nil), Value: pagesFact(f)},
 			{Label: s.t(lang, "server.mail.fact_time", nil), Value: s.when(f.FinishedAtOrNow(s.now()))},
 		},
 		Footer: s.footer(ctx, lang),
@@ -227,12 +227,12 @@ func (s *Service) mailReport(ctx context.Context, f Fax) error {
 	if f.Status != StatusSent {
 		kind = "fax_failed"
 		subject = s.t(lang, "server.mail.fax_failed.subject", i18n.Vars{"to": to})
-		lead = s.t(lang, "server.mail.fax_failed.lead", i18n.Vars{"reason": s.t(lang, ErrorKey(f.Error), nil)})
+		lead = s.t(lang, "server.mail.fax_failed.lead", i18n.Vars{"reason": s.t(lang, ErrorKey(f.Error), i18n.Vars{"page": f.PagesDone + 1})})
 	}
 	c := brandmail.Content{Lang: lang, RTL: rtl(lang), Heading: subject, Paragraphs: []string{lead}, Preheader: lead,
 		Facts: []brandmail.Fact{
 			{Label: s.t(lang, "server.mail.fact_to", nil), Value: to},
-			{Label: s.t(lang, "server.mail.fact_pages", nil), Value: fmt.Sprint(f.Pages)},
+			{Label: s.t(lang, "server.mail.fact_pages", nil), Value: pagesFact(f)},
 			{Label: s.t(lang, "server.mail.fact_attempts", nil), Value: fmt.Sprint(f.Attempts)},
 			{Label: s.t(lang, "server.mail.fact_time", nil), Value: s.when(f.FinishedAtOrNow(s.now()))},
 		},
@@ -246,18 +246,39 @@ func (s *Service) mailReport(ctx context.Context, f Fax) error {
 		Text: text, HTML: html, Attachments: attach(f, pdf)}})
 }
 
-// ErrorCodes are the codes a fax's error can have; each has the text
-// fax.error.<code> in the language files.
-var ErrorCodes = []string{"busy", "no_answer", "unavailable", "trunks_failed", "no_route", "barred", "blocked", "refused",
-	"unknown_number", "fax_failed", "hung_up", "timeout", "incomplete", "no_pages", "too_large", "no_extension",
-	"recipient_invalid", "cancelled", "failed"}
+// ErrorCodes are the reasons a fax's error can have (progress.go); each
+// has the text fax.error.<code> in the language files, or for the
+// refusals of a number (refusalCodes) the API's api_errors.fax_<code>.
+// The codes after "failed" are those faxes from before the fixed list may
+// still carry.
+var ErrorCodes = []string{"busy", "no_answer", "unavailable", "trunks_failed", "recipient_invalid", "no_extension", "sender_left",
+	"not_a_fax", "negotiation_failed", "line_dropped", "transmission_failed", "document_error", "timeout", "interrupted", "maybe_sent",
+	"fax_failed", "incomplete", "no_pages", "too_large", "failed",
+	"no_route", "barred", "blocked", "refused", "unknown_number", "hung_up", "cancelled"}
+
+// refusalCodes are the reasons that are the API's refusals of a number.
+var refusalCodes = []string{ReasonNumberNotAllowed, ReasonNumberUnreachable, ReasonRecipientEmergency, ReasonRecipientInternal}
 
 // ErrorKey is the language key of an error code.
 func ErrorKey(code string) string {
+	for _, c := range refusalCodes {
+		if c == code {
+			return "api_errors.fax_" + code
+		}
+	}
 	for _, c := range ErrorCodes {
 		if c == code {
 			return "fax.error." + code
 		}
 	}
 	return "fax.error.failed"
+}
+
+// pagesFact is the pages of a delivery report: all of them for a fax sent,
+// the pages that went out of all for one that failed.
+func pagesFact(f Fax) string {
+	if f.Status == StatusSent || f.PagesDone == f.Pages {
+		return fmt.Sprint(f.Pages)
+	}
+	return fmt.Sprintf("%d / %d", f.PagesDone, f.Pages)
 }

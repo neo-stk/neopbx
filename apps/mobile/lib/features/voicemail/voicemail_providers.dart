@@ -61,7 +61,15 @@ final voicemailRepositoryProvider = Provider<VoicemailRepository>((ref) {
   if (connection == null) return FakeVoicemailRepository.empty();
   final repo = ServerVoicemailRepository(
     connection,
-    onSignedOut: () => unawaited(ref.read(phoneSystemsProvider.notifier).markSignedOut(activeId)),
+    // Only this connection's session: a newer sign-in to the system stays.
+    onSignedOut: () => unawaited(
+      ref
+          .read(phoneSystemsProvider.notifier)
+          .markSignedOut(
+            activeId,
+            session: connection.appSessionId == null ? null : (sessionId: connection.appSessionId!, keyId: ''),
+          ),
+    ),
   );
   ref.onDispose(() => unawaited(repo.dispose()));
   return repo;
@@ -251,6 +259,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     final gen = ++_loadGeneration;
     try {
       final boxes = await _repo.listMyBoxes();
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       final selected =
           boxes.where((b) => b.id == current.selectedBoxId).firstOrNull ??
@@ -269,6 +278,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         return;
       }
       final page = await _repo.listMessages(selected.id, filter: current.filter, limit: _pageSize, offset: 0);
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       final pendingId = current.pendingDelete?.message.id;
       final visible = pendingId == null ? page.items : page.items.where((m) => m.id != pendingId).toList();
@@ -286,6 +296,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         ),
       );
     } on Object catch (e) {
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       state = AsyncData(current.copyWith(loadingMessages: false, messagesError: e));
     }
@@ -296,7 +307,9 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     final before = state.value;
     if (before == null || before.selectedBox?.id == boxId) return;
     await commitPendingDelete();
+    if (!ref.mounted) return;
     await _player.stop();
+    if (!ref.mounted) return;
     _transcriptPollTimer?.cancel();
     final current = state.value;
     if (current == null) return;
@@ -315,6 +328,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     );
     try {
       final page = await _repo.listMessages(boxId, filter: current.filter, limit: _pageSize, offset: 0);
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       final latest = state.value ?? current;
       state = AsyncData(
@@ -326,6 +340,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         ),
       );
     } on Object catch (e) {
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       final latest = state.value ?? current;
       state = AsyncData(latest.copyWith(loadingMessages: false, messagesError: e));
@@ -337,6 +352,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     final before = state.value;
     if (before == null || before.selectedBox == null || before.filter == filter) return;
     await commitPendingDelete();
+    if (!ref.mounted) return;
     final current = state.value;
     final box = current?.selectedBox;
     if (current == null || box == null || current.filter == filter) return;
@@ -347,6 +363,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     );
     try {
       final page = await _repo.listMessages(box.id, filter: filter, limit: _pageSize, offset: 0);
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       final latest = state.value ?? current;
       final pendingId = latest.pendingDelete?.message.id;
@@ -363,6 +380,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         ),
       );
     } on Object catch (e) {
+      if (!ref.mounted) return;
       if (gen != _loadGeneration) return;
       final latest = state.value ?? current;
       state = AsyncData(
@@ -388,6 +406,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         limit: _pageSize,
         offset: current.messages.length,
       );
+      if (!ref.mounted) return;
       final latest = state.value ?? current;
       final existingIds = {for (final m in latest.messages) m.id};
       final added = page.items.where((m) => existingIds.add(m.id)).toList();
@@ -430,6 +449,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     }
     try {
       final result = await _repo.getTranscript(messageId);
+      if (!ref.mounted) return;
       final latest = state.value;
       if (latest == null) return;
       final map = Map<String, AsyncValue<VoicemailTranscript?>>.from(latest.transcripts);
@@ -466,6 +486,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     if (current == null) return;
     try {
       final result = await _repo.requestTranscript(messageId);
+      if (!ref.mounted) return;
       final latest = state.value;
       if (latest == null) return;
       final map = Map<String, AsyncValue<VoicemailTranscript?>>.from(latest.transcripts);
@@ -476,6 +497,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
         _transcriptPollTimer = Timer(const Duration(seconds: 3), () => unawaited(loadTranscript(messageId)));
       }
     } on ApiException catch (e) {
+      if (!ref.mounted) return;
       setNotice(e.message.isNotEmpty ? e.message : null);
     }
   }
@@ -500,15 +522,19 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     Uint8List? bytes;
     try {
       bytes = await repo.downloadMessageAudio(message.id);
+      if (!ref.mounted) return;
       if (gen != _loadGeneration || !identical(repo, _repo) || state.value?.selectedBox?.id != boxId) {
         return;
       }
       await _player.loadBytes(key, bytes, fallbackDuration: message.duration);
+      if (!ref.mounted) return;
       await _player.play();
+      if (!ref.mounted) return;
       if (!message.heard) {
         unawaited(markHeard(message.id, heard: true));
       }
     } on ApiException catch (e) {
+      if (!ref.mounted) return;
       if (gen == _loadGeneration) {
         setNotice(e.message.isNotEmpty ? e.message : null);
       }
@@ -544,6 +570,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
 
     try {
       final saved = await _repo.markHeard(messageId, heard: heard);
+      if (!ref.mounted) return;
       final latest = state.value;
       if (latest == null) return;
       final list = [
@@ -552,6 +579,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
       ];
       state = AsyncData(latest.copyWith(messages: list));
     } on ApiException catch (e) {
+      if (!ref.mounted) return;
       // Revert optimistic update on refusal.
       final latest = state.value;
       if (latest == null) return;
@@ -648,6 +676,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
     try {
       await repo.deleteMessage(pending.message.id);
     } on Object catch (e) {
+      if (!ref.mounted) return;
       if (!identical(repo, _repo)) return;
       // Restore message if the server refused or failed to delete it.
       final latest = state.value;
@@ -674,6 +703,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
   /// Forwards a copy of [message] to [targetBoxId].
   Future<void> forwardMessage(VoicemailEntry message, String targetBoxId) async {
     await _repo.forwardMessage(message.id, targetBoxId);
+    if (!ref.mounted) return;
     final current = state.value;
     if (current != null) {
       // If forwarded to one of the user's own boxes, refresh counts.
@@ -694,6 +724,8 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
 
   /// Updates the cached box after greetings or mailbox settings change.
   void applyUpdatedBox(VoicemailBox updated) {
+    // A save that ends after the voicemail went away (signed out, closed).
+    if (!ref.mounted) return;
     final current = state.value;
     if (current == null) return;
     final boxes = [
@@ -760,6 +792,7 @@ class VoicemailController extends AsyncNotifier<VoicemailState> {
   }
 
   void setNotice(String? message) {
+    if (!ref.mounted) return;
     final current = state.value;
     if (current == null) return;
     state = AsyncData(message == null ? current.copyWith(clearNotice: true) : current.copyWith(notice: message));

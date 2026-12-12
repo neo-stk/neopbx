@@ -73,10 +73,12 @@ func (f Fetcher) Fetch(ctx context.Context, raw string) ([]byte, error) {
 		timeout = FetchTimeout
 	}
 	client := f.Policy.HTTPClient(timeout)
+	// The transport writes its protocols into the configuration it gets, so
+	// each fetch has a copy: two pictures are fetched at the same moment.
 	if tc := f.TLS; tc != nil {
-		client.Transport.(*http.Transport).TLSClientConfig = tc
+		client.Transport.(*http.Transport).TLSClientConfig = tc.Clone()
 	} else if tc := testTLS.Load(); tc != nil {
-		client.Transport.(*http.Transport).TLSClientConfig = tc
+		client.Transport.(*http.Transport).TLSClientConfig = tc.Clone()
 	}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > FetchRedirects {
