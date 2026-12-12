@@ -2732,7 +2732,10 @@ void main() {
       late List<(String, String)> recordedKeys;
       late PushService push;
 
-      Future<void> startPush({Set<String> signedIn = const {'fernhill'}}) async {
+      Future<void> startPush({
+        Set<String> signedIn = const {'fernhill'},
+        Duration ringPoll = const Duration(milliseconds: 20),
+      }) async {
         push = PushService(
           telecom: telecom,
           calls: service,
@@ -2740,7 +2743,7 @@ void main() {
           apiFor: (id) async => signedIn.contains(id) ? pushApi : null,
           recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
           alerts: alerts,
-          ringPoll: const Duration(milliseconds: 20),
+          ringPoll: ringPoll,
         );
         push.syncSystems(signedIn);
         await push.start();
@@ -3228,7 +3231,9 @@ void main() {
           'server_id': 'srv-fernhill',
         });
 
-        await startPush();
+        // No ring poll in between: it reads the ringing call again on its
+        // own, which is not what this counts.
+        await startPush(ringPoll: const Duration(hours: 1));
         expect(pushApi.pendingReads.where((r) => r.handle == 'h-cold'), hasLength(1));
         expect(telecom.calls[missedEvent.provisionalCallId]?.displayName, 'Nordlicht Bäckerei');
 
