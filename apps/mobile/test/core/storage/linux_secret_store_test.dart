@@ -542,11 +542,14 @@ void main() {
           ..dismissPrompts = true;
         now = now.add(const Duration(minutes: 11));
         final second = await first.refresh();
-        now = now.add(const Duration(minutes: 11));
+        // The next one within seconds: both inside one grace window.
+        now = now.add(const Duration(seconds: 2));
         await first.refresh();
         expect(first.hasUnsavedSession, isTrue);
-        // Both tokens before the newest are spent, and both are noted.
-        expect(notes.notes['sys-1'], {spentTokenHash(onDisk.refreshToken), spentTokenHash(second.refreshToken)});
+        // Both tokens before the newest are spent, and both are noted so.
+        final noted = notes.notes['sys-1']!;
+        expect(noted.keys, unorderedEquals([spentTokenHash(onDisk.refreshToken), spentTokenHash(second.refreshToken)]));
+        expect(noted.values.every((n) => n.rotated), isTrue);
         first.dispose(); // the app quits before the keyring opens
 
         server.onRefresh = null;
@@ -554,8 +557,10 @@ void main() {
           ..lockedItems = false
           ..dismissPrompts = false;
         final sent = server.refreshes;
+        // Right away, inside the first token's grace window: the server
+        // renewed it twice, and takes again only the token before the
+        // newest, so the stored one would read as stolen.
         final next = await start();
-        now = now.add(const Duration(minutes: 11));
         await expectLater(next.refresh(), throwsA(isA<ApiException>()));
         expect(server.refreshes, sent, reason: 'nothing was sent');
         expect(server.reuse, isFalse);
@@ -579,29 +584,72 @@ void main() {
       });
 
       test(
-        'the token is noted before it goes out: the server renewed, the answer was lost, nothing is sent again',
+        'a lost answer: the token was noted before it went out, and its one retry inside the window renews',
         () async {
           final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
           final first = await start();
-          server.loseAnswer = true;
-          server.onRefresh = () => expect(notes.notes['sys-1'], {spentTokenHash(onDisk.refreshToken)});
+          server.loseAnswers = 1;
+          server.onRefresh = () => expect(notes.notes['sys-1']!.keys, [spentTokenHash(onDisk.refreshToken)]);
           now = now.add(const Duration(minutes: 11));
-          await expectLater(first.refresh(), throwsA(isA<ApiException>()));
-          expect(server.refreshes, 1, reason: 'not asked again with the same token');
-          expect(reasons, [AppSignOutReason.renewalNotSaved]);
+          final renewed = await first.refresh();
+          expect(server.refreshes, 2, reason: 'once more, inside the grace window');
+          expect(renewed.refreshToken, server.current);
           expect(server.reuse, isFalse);
-
-          // Nor after a new start.
-          server.loseAnswer = false;
-          server.onRefresh = null;
-          reasons.clear();
-          final next = await start();
-          now = now.add(const Duration(minutes: 11));
-          await expectLater(next.refresh(), throwsA(isA<ApiException>()));
-          expect(server.refreshes, 1);
-          expect(reasons, [AppSignOutReason.renewalNotSaved]);
+          expect(reasons, isEmpty);
+          expect(notes.notes, isEmpty, reason: 'the keyring took the pair');
         },
       );
+
+      test('the retry\'s answer lost too: no third request, the person signs in, also after a restart', () async {
+        final first = await start();
+        server.loseAnswers = 2;
+        now = now.add(const Duration(minutes: 11));
+        await expectLater(first.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, 2);
+        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        expect(notes.notes['sys-1']!.values.single.retried, isTrue);
+        first.dispose();
+
+        reasons.clear();
+        final next = await start();
+        await expectLater(next.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, 2, reason: 'the retry is used up, across the restart');
+        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+        expect(server.reuse, isFalse);
+      });
+
+      /// What a run that ended right after its request left behind: the
+      /// server renewed, the answer never came back, the note says when.
+      Future<void> endedAfterSending(Duration ago) async {
+        final onDisk = AppSessionCredentials.decode(await store.read('session.sys-1'))!;
+        server.loseAnswers = 1;
+        await expectLater(
+          server.send('POST', '/api/app/refresh', body: ApiBody.json({'refresh_token': onDisk.refreshToken})),
+          throwsA(isA<ApiException>()),
+        );
+        await notes.put('sys-1', spentTokenHash(onDisk.refreshToken), SpentNote(now.subtract(ago)));
+      }
+
+      test('a restart inside the grace window sends the token once more and renews', () async {
+        await endedAfterSending(const Duration(seconds: 5));
+        final sent = server.refreshes;
+        final next = await start();
+        final renewed = await next.refresh();
+        expect(server.refreshes, sent + 1);
+        expect(renewed.refreshToken, server.current);
+        expect(server.reuse, isFalse);
+        expect(reasons, isEmpty);
+      });
+
+      test('a restart after the grace window sends nothing and asks to sign in', () async {
+        await endedAfterSending(const Duration(seconds: 25));
+        final sent = server.refreshes;
+        final next = await start();
+        await expectLater(next.refresh(), throwsA(isA<ApiException>()));
+        expect(server.refreshes, sent, reason: 'past the window the server would read it as stolen');
+        expect(server.reuse, isFalse);
+        expect(reasons, [AppSignOutReason.renewalNotSaved]);
+      });
 
       test('a request that never left spends nothing: no note, and the next try renews', () async {
         final first = await start();
@@ -643,8 +691,15 @@ class _RotatingServer {
   /// Runs as the server answers a refresh (the keyring locks meanwhile).
   void Function()? onRefresh;
 
-  /// The server renews, and its answer is lost on the way back.
-  bool loseAnswer = false;
+  /// How many of the next answers with a new pair are lost on the way back
+  /// (the server renewed all the same).
+  int loseAnswers = 0;
+
+  /// The token before [current] and until when the server takes it again
+  /// (its grace window of 20 seconds), answered with the current pair.
+  String grace = '';
+  DateTime graceUntil = DateTime.utc(2000);
+  AppSessionCredentials? last;
 
   /// The request never reaches the server (no connection).
   bool unreachable = false;
@@ -676,14 +731,24 @@ class _RotatingServer {
     if (unreachable) throw const ApiException(ApiFailure.network, message: 'no route to host');
     refreshes++;
     final token = (jsonDecode(utf8.decode(body!.bytes)) as Map<String, Object?>)['refresh_token'];
-    if (token != current) {
+    AppSessionCredentials next;
+    if (token == grace && clock().toUtc().isBefore(graceUntil)) {
+      // Inside the grace window: the pair already given.
+      next = last!;
+    } else if (token != current) {
       if (spent.contains(token)) reuse = true;
       return _json(401, {'success': false, 'code': 'token_invalid', 'error': 'Refresh reuse detected.'});
+    } else {
+      spent.add(current);
+      grace = current;
+      graceUntil = clock().toUtc().add(const Duration(seconds: 20));
+      onRefresh?.call();
+      next = last = pair();
     }
-    spent.add(current);
-    onRefresh?.call();
-    final next = pair();
-    if (loseAnswer) throw const ApiException(ApiFailure.network, message: 'timeout', maybeArrived: true);
+    if (loseAnswers > 0) {
+      loseAnswers--;
+      throw const ApiException(ApiFailure.network, message: 'timeout', maybeArrived: true);
+    }
     return _json(200, {
       'success': true,
       'data': {

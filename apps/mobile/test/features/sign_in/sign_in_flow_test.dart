@@ -1083,7 +1083,8 @@ void main() {
       final files = notesDir().listSync().whereType<File>().toList();
       expect(files, hasLength(1));
       final bytes = files.single.readAsStringSync();
-      expect(bytes, '${spentTokenHash(onDisk.refreshToken)}\n');
+      // The hash, when it went out, no retry, renewed: `<hash> <ms> -s`.
+      expect(bytes, matches(RegExp('^${spentTokenHash(onDisk.refreshToken)} \\d+ -s\n\$')));
       expect(bytes, isNot(contains(onDisk.refreshToken)));
       c.dispose(); // the app quits before the keyring opens
       return (first, onDisk, labStored);

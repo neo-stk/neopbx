@@ -307,15 +307,58 @@ class AppSessionCredentials {
       'AppSessionCredentials(sessionId: $sessionId, keyId: $keyId, accessExpiresAt: ${accessExpiresAt.toIso8601String()})';
 }
 
-/// Where the app notes the refresh tokens the server may have spent while
-/// the pair after them is not stored yet (#1189): outside the secret store,
-/// and only their hashes, no secret. A token with a note is never sent.
-abstract interface class SpentTokenNotes {
-  /// The noted hashes of [systemId]'s tokens; throws when they can't be read.
-  Future<Set<String>> read(String systemId);
+/// What the app knows of a refresh token it sent while the pair after it is
+/// not stored yet (#1189).
+@immutable
+class SpentNote {
+  const SpentNote(this.sentAt, {this.retried = false, this.rotated = false});
 
-  /// Notes [tokenHash] for good before it returns; throws when it can't.
-  Future<void> add(String systemId, String tokenHash);
+  /// When the first request with the token went out.
+  final DateTime sentAt;
+
+  /// Whether its one retry inside the server's grace window went out too.
+  final bool retried;
+
+  /// Whether the server answered with the pair after it: the token is spent
+  /// for good, and only that pair (in memory, not stored) works.
+  final bool rotated;
+
+  SpentNote copyWith({bool? retried, bool? rotated}) =>
+      SpentNote(sentAt, retried: retried ?? this.retried, rotated: rotated ?? this.rotated);
+
+  @override
+  bool operator ==(Object other) =>
+      other is SpentNote && other.sentAt == sentAt && other.retried == retried && other.rotated == rotated;
+
+  @override
+  int get hashCode => Object.hash(sentAt, retried, rotated);
+
+  @override
+  String toString() => 'SpentNote(${sentAt.toIso8601String()}, retried: $retried, rotated: $rotated)';
+
+  /// One line: `<hash> <ms since 1970> <r|-><s|->`.
+  String line(String hash) => '$hash ${sentAt.millisecondsSinceEpoch} ${retried ? 'r' : '-'}${rotated ? 's' : '-'}';
+
+  static (String, SpentNote)? parse(String line) {
+    final m = RegExp(r'^([0-9a-f]{64}) (\d{1,16}) ([r-])([s-])$').firstMatch(line.trim());
+    if (m == null) return null;
+    final at = DateTime.fromMillisecondsSinceEpoch(int.parse(m[2]!), isUtc: true);
+    return (m[1]!, SpentNote(at, retried: m[3] == 'r', rotated: m[4] == 's'));
+  }
+}
+
+/// Where the app notes the refresh tokens it sends while the pair after
+/// them is not stored yet (#1189): outside the secret store, and only their
+/// hashes, no secret. What it says decides whether a token may go out again
+/// ([AppSessionManager.spentNotes]).
+abstract interface class SpentTokenNotes {
+  /// The notes of [systemId]'s tokens by hash; throws when they can't be
+  /// read.
+  Future<Map<String, SpentNote>> read(String systemId);
+
+  /// Notes [note] for [tokenHash] for good before it returns; throws when
+  /// it can't.
+  Future<void> put(String systemId, String tokenHash, SpentNote note);
 
   /// Drops every note of [systemId] but those in [keep].
   Future<void> retain(String systemId, Set<String> keep);
@@ -326,23 +369,23 @@ String spentTokenHash(String token) => sha256.convert(utf8.encode(token)).toStri
 
 /// [SpentTokenNotes] in memory: tests, and where nothing outlives the app.
 class MemorySpentTokenNotes implements SpentTokenNotes {
-  final notes = <String, Set<String>>{};
+  final notes = <String, Map<String, SpentNote>>{};
 
-  /// Makes [add] fail, as an unwritable folder does.
+  /// Makes [put] fail, as an unwritable folder does.
   bool refuseWrites = false;
 
   @override
-  Future<Set<String>> read(String systemId) async => {...?notes[systemId]};
+  Future<Map<String, SpentNote>> read(String systemId) async => {...?notes[systemId]};
 
   @override
-  Future<void> add(String systemId, String tokenHash) async {
+  Future<void> put(String systemId, String tokenHash, SpentNote note) async {
     if (refuseWrites) throw const FileSystemException('notes folder not writable');
-    (notes[systemId] ??= {}).add(tokenHash);
+    (notes[systemId] ??= {})[tokenHash] = note;
   }
 
   @override
   Future<void> retain(String systemId, Set<String> keep) async {
-    final kept = {...?notes[systemId]}..retainAll(keep);
+    final kept = {...?notes[systemId]}..removeWhere((k, _) => !keep.contains(k));
     if (kept.isEmpty) {
       notes.remove(systemId);
     } else {
@@ -351,10 +394,53 @@ class MemorySpentTokenNotes implements SpentTokenNotes {
   }
 }
 
-/// [SpentTokenNotes] as one small file per phone system in [directory]: one
-/// hash per line, replaced as a whole so a crash leaves the old file or the
-/// new one.
-class FileSpentTokenNotes implements SpentTokenNotes {
+/// [SpentTokenNotes] whose lines live in some text, one text per phone
+/// system: a file on a computer, a preference on a phone.
+abstract class _LineNotes implements SpentTokenNotes {
+  Future<String?> load(String systemId);
+  Future<void> save(String systemId, String? text);
+
+  @override
+  Future<Map<String, SpentNote>> read(String systemId) async {
+    final text = await load(systemId);
+    final out = <String, SpentNote>{};
+    for (final line in (text ?? '').split('\n')) {
+      if (line.trim().isEmpty) continue;
+      // A line it can't read stands for a token it may not send: kept as
+      // used up.
+      final parsed = SpentNote.parse(line);
+      if (parsed == null) {
+        final hash = line.trim().split(' ').first;
+        out[hash] = SpentNote(DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), retried: true, rotated: true);
+        continue;
+      }
+      out[parsed.$1] = parsed.$2;
+    }
+    return out;
+  }
+
+  Future<void> _write(String systemId, Map<String, SpentNote> notes) async {
+    if (notes.isEmpty) return save(systemId, null);
+    final lines = [for (final e in notes.entries) e.value.line(e.key)]..sort();
+    await save(systemId, '${lines.join('\n')}\n');
+  }
+
+  @override
+  Future<void> put(String systemId, String tokenHash, SpentNote note) async =>
+      _write(systemId, {...await read(systemId), tokenHash: note});
+
+  @override
+  Future<void> retain(String systemId, Set<String> keep) async {
+    final now = await read(systemId);
+    final kept = {...now}..removeWhere((k, _) => !keep.contains(k));
+    if (kept.length != now.length) await _write(systemId, kept);
+  }
+}
+
+/// [SpentTokenNotes] as one small file per phone system in [directory] on a
+/// computer, replaced as a whole so a crash leaves the old file or the new
+/// one.
+class FileSpentTokenNotes extends _LineNotes {
   FileSpentTokenNotes(this.directory);
 
   final String directory;
@@ -363,36 +449,40 @@ class FileSpentTokenNotes implements SpentTokenNotes {
       File('$directory${Platform.pathSeparator}spent-${spentTokenHash(systemId).substring(0, 16)}');
 
   @override
-  Future<Set<String>> read(String systemId) async {
+  Future<String?> load(String systemId) async {
     final f = _file(systemId);
-    if (!f.existsSync()) return {};
-    return {
-      for (final line in (await f.readAsString()).split('\n'))
-        if (line.trim().isNotEmpty) line.trim(),
-    };
+    return f.existsSync() ? f.readAsString() : null;
   }
 
-  Future<void> _write(String systemId, Set<String> hashes) async {
+  @override
+  Future<void> save(String systemId, String? text) async {
     final f = _file(systemId);
-    if (hashes.isEmpty) {
+    if (text == null) {
       if (f.existsSync()) await f.delete();
       return;
     }
     await Directory(directory).create(recursive: true);
     final next = File('${f.path}.new');
-    await next.writeAsString('${(hashes.toList()..sort()).join('\n')}\n', flush: true);
+    await next.writeAsString(text, flush: true);
     await next.rename(f.path);
   }
+}
+
+/// [SpentTokenNotes] in the app's preferences on a phone, where a crash or a
+/// lost answer can leave a token sent with no pair stored after it too.
+class PreferencesSpentTokenNotes extends _LineNotes {
+  PreferencesSpentTokenNotes({required this._get, required this._set});
+
+  final Future<String?> Function(String key) _get;
+  final Future<void> Function(String key, String? value) _set;
+
+  static String _key(String systemId) => 'spent_notes.${spentTokenHash(systemId).substring(0, 16)}';
 
   @override
-  Future<void> add(String systemId, String tokenHash) async => _write(systemId, {...await read(systemId), tokenHash});
+  Future<String?> load(String systemId) => _get(_key(systemId));
 
   @override
-  Future<void> retain(String systemId, Set<String> keep) async {
-    final now = await read(systemId);
-    final kept = {...now}..retainAll(keep);
-    if (kept.length != now.length) await _write(systemId, kept);
-  }
+  Future<void> save(String systemId, String? text) => _set(_key(systemId), text);
 }
 
 /// Gate invoked before using the refresh token. Returns true if refresh may
@@ -670,12 +760,12 @@ class AppSessionManager {
   /// store never asks.
   final Future<bool> Function()? storeUnlocked;
 
-  /// Notes each refresh token before it is sent, and keeps the note until
-  /// the pair after it is stored (#1189): a token with a note is never sent
-  /// again. With notes, an answer that may have been lost is not asked for
-  /// again with the same token either; the person signs in again. Null: no
-  /// notes (a phone, whose store does not lock under a running app), and
-  /// one retry inside [graceWindow] instead.
+  /// Notes each refresh token before it is sent and keeps the note until
+  /// the pair after it is stored (#1189): a token goes out once more only
+  /// inside [graceWindow] after its first request, also after a restart,
+  /// and never once the server answered with the pair after it. Null: no
+  /// notes (tests), and the one retry inside [graceWindow] within this
+  /// refresh only.
   final SpentTokenNotes? spentNotes;
   final DpopProofBuilder _proofBuilder;
 
@@ -951,38 +1041,77 @@ class AppSessionManager {
 
     final oldRefreshToken = _session.refreshToken;
 
-    // A token with a note may be spent: the pair after it never reached the
-    // store (the app ended while the keyring was locked), or the answer with
-    // it was lost. Sending it would read as a stolen token and end the
-    // session with a reuse entry in the audit log, so the person signs in
-    // again instead (#1189). Otherwise it is noted before it goes out.
+    // Each refresh token is noted before it goes out, and the note stays
+    // until the pair after it is stored (#1189). The server takes a token
+    // again only inside its grace window after the first request with it,
+    // so a token whose answer was lost (or whose sender ended) goes out once
+    // more inside that window, counted from that first request and also
+    // after a restart; never after it, never a second time, and never once
+    // the server is known to have answered with the pair after it. Then the
+    // person signs in again: sending it would read as a stolen token and end
+    // the session with a reuse entry in the audit log.
     final notes = spentNotes;
-    var notedBefore = const <String>{};
-    if (notes != null) {
-      final hash = spentTokenHash(oldRefreshToken);
+    final hash = spentTokenHash(oldRefreshToken);
+    // The note as it is now, and as it was before this refresh wrote it.
+    SpentNote? note;
+    SpentNote? before;
+    // Whether a request with this token may have reached the server already.
+    var outcomeUnknown = false;
+    Future<bool> write(SpentNote next) async {
+      if (notes == null) return true;
       try {
-        notedBefore = await notes.read(systemId);
-        if (notedBefore.contains(hash)) return await _renewalNotSaved();
-        await notes.add(systemId, hash);
-      } on ApiException {
-        rethrow;
+        await notes.put(systemId, hash, next);
+        note = next;
+        return true;
       } on Object {
-        // No note, no refresh: a lost answer could not be told from a
-        // spent token later.
-        return _renewalNotSaved();
+        return false;
       }
     }
-    // The server did not take the token (it answered no, or the request
-    // never left): its note goes again.
-    Future<void> notSpent() async {
+
+    // The request never left, or the server answered that it did not
+    // rotate: the note is as it was before this attempt.
+    Future<void> restore(SpentNote? previous) async {
+      if (notes == null) return;
       try {
-        await notes?.retain(systemId, notedBefore);
+        if (previous == null) {
+          final others = (await notes.read(systemId)).keys.toSet()..remove(hash);
+          await notes.retain(systemId, others);
+        } else {
+          await notes.put(systemId, hash, previous);
+        }
+        note = previous;
       } on Object {
         // A note that stays only asks for a sign-in later.
       }
     }
 
-    final firstAttemptWall = _clock().toUtc();
+    // The one retry inside the grace window, if this token still has it.
+    bool mayRetry() {
+      final n = note;
+      if (n == null) return false;
+      return !n.retried && !n.rotated && _clock().toUtc().difference(n.sentAt) < graceWindow;
+    }
+
+    if (notes != null) {
+      try {
+        before = (await notes.read(systemId))[hash];
+      } on Object {
+        return _renewalNotSaved();
+      }
+      note = before;
+      if (before != null) {
+        // Sent before and no pair after it stored: the server may have it.
+        outcomeUnknown = true;
+        if (!mayRetry()) return _renewalNotSaved();
+        if (!await write(before.copyWith(retried: true))) return _renewalNotSaved();
+      } else if (!await write(SpentNote(_clock().toUtc()))) {
+        // No note, no refresh: a lost answer could not be told from a spent
+        // token later.
+        return _renewalNotSaved();
+      }
+    }
+
+    final firstAttemptWall = note?.sentAt ?? _clock().toUtc();
     final attemptTimeout = Duration(milliseconds: (graceWindow.inMilliseconds * 2 ~/ 5).clamp(1000, 8000));
     var lostAnswerRetried = false;
     var clockSkewRetried = false;
@@ -1023,15 +1152,23 @@ class AppSessionManager {
       } on ApiException catch (e) {
         final isLostAnswer = e.failure == ApiFailure.network || e.failure == ApiFailure.badAnswer;
         if (notes != null) {
-          // Never left: nothing spent. Maybe arrived: the server may have
-          // rotated, and the token is not sent again.
           if (e.failure == ApiFailure.network && !e.maybeArrived) {
-            await notSpent();
+            // Never left: this attempt spent nothing. Without an earlier
+            // request that may have arrived the note goes; with one, this
+            // attempt's retry is given back.
+            final n = note;
+            if (!outcomeUnknown) {
+              await restore(before);
+            } else if (n != null && n.retried) {
+              await restore(n.copyWith(retried: false));
+            }
             rethrow;
           }
-          if (isLostAnswer) return _renewalNotSaved();
-          await notSpent();
-          rethrow;
+          if (!isLostAnswer) rethrow;
+          // It may have reached the server: its one retry, or a sign-in.
+          outcomeUnknown = true;
+          if (mayRetry() && await write(note!.copyWith(retried: true))) continue;
+          return _renewalNotSaved();
         }
         final withinGrace = _clock().toUtc().difference(firstAttemptWall) < graceWindow;
         if (isLostAnswer && !lostAnswerRetried && withinGrace) {
@@ -1047,7 +1184,11 @@ class AppSessionManager {
         final decoded = response.body.isEmpty ? null : jsonDecode(response.text);
         final data = decoded is Map<String, Object?> ? decoded['data'] : null;
         if (data is! Map<String, Object?>) {
-          if (notes != null) return _renewalNotSaved();
+          if (notes != null) {
+            outcomeUnknown = true;
+            if (mayRetry() && await write(note!.copyWith(retried: true))) continue;
+            return _renewalNotSaved();
+          }
           final withinGrace = _clock().toUtc().difference(firstAttemptWall) < graceWindow;
           if (!lostAnswerRetried && withinGrace) {
             lostAnswerRetried = true;
@@ -1060,7 +1201,10 @@ class AppSessionManager {
         // refuses them (or keeps asking past [storeWait]) does not lose them:
         // the old refresh token is spent, so they stay in memory and are
         // stored again later.
-        // Until the new pair is stored, the old token's note stays.
+        // The old token is spent for good; its note stays until the new pair
+        // is stored.
+        final n = note;
+        if (n != null) await write(n.copyWith(rotated: true));
         _unsaved = next;
         await _storeBounded(storeWaited);
         _session = next;
@@ -1072,7 +1216,11 @@ class AppSessionManager {
       // retry once inside the grace window, never trust Date headers, and
       // classify 403/429/5xx gateway responses without wiping credentials.
       if (error.failure == ApiFailure.badAnswer) {
-        if (notes != null) return _renewalNotSaved();
+        if (notes != null) {
+          outcomeUnknown = true;
+          if (mayRetry() && await write(note!.copyWith(retried: true))) continue;
+          return _renewalNotSaved();
+        }
         final withinGrace = _clock().toUtc().difference(firstAttemptWall) < graceWindow;
         if (!lostAnswerRetried && withinGrace) {
           lostAnswerRetried = true;
@@ -1099,7 +1247,7 @@ class AppSessionManager {
       observeServerDate(response.headers['date']);
 
       if (error.status == 400 && error.code == 'app_update_required') {
-        await notSpent();
+        if (!outcomeUnknown) await restore(null);
         clearReachabilityBlock();
         await _triggerRevoked(AppSignOutReason.updateRequired, error);
         throw error;
@@ -1115,8 +1263,9 @@ class AppSessionManager {
         throw error;
       }
 
-      // Any other answer: the server did not rotate.
-      await notSpent();
+      // Any other answer: this request did not rotate. One before it may
+      // have, so its note stays then.
+      if (!outcomeUnknown) await restore(null);
       final block = AppReachabilityBlock.fromRefreshError(error);
       if (block != null) {
         recordReachabilityBlock(block);

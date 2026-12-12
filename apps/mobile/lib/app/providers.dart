@@ -791,11 +791,17 @@ final activeConnectionProvider = FutureProvider<ServerConnection?>((ref) async {
 (ServerAddress?, AddressProblem?) parseAddress(Ref ref, String input) =>
     ServerAddress.parse(input, allowPlainHttp: ref.read(appConfigProvider).allowPlainHttp);
 
-/// Notes of spent refresh tokens whose successor waits for a locked keyring
-/// (#1189), in the app's folder on a computer; none on a phone, whose
-/// store does not lock under a running app.
+/// Notes of the refresh tokens sent while the pair after them is not stored
+/// yet (#1189): a file in the app's folder on a computer, the preferences on
+/// a phone.
 final spentTokenNotesProvider = Provider<SpentTokenNotes?>((ref) {
-  if (!isDesktopPlatform) return null;
+  if (!isDesktopPlatform) {
+    final prefs = ref.watch(preferencesProvider);
+    return PreferencesSpentTokenNotes(
+      get: prefs.getString,
+      set: (key, value) => value == null ? prefs.remove(key) : prefs.setString(key, value),
+    );
+  }
   final dir = ref.watch(desktopAppDirectoryProvider);
   return dir == null ? null : FileSpentTokenNotes('$dir${Platform.pathSeparator}session-notes');
 });
