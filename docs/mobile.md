@@ -996,22 +996,25 @@ Who else can use the install key and the session on the same computer:
   sign-out ends it. A sign-out marks the session ended in the preferences
   (`phone_systems.pending_deletes`) before anything is deleted, and from then on no read hands its
   pair out again, also after a new start, whether or not the keyring still holds it; the mark goes
-  only after a new sign-in's pair was written. Then the system is saved signed out in the list, the
-  server is told (at most 10 seconds), and the pair, the install key and the system's data are
-  deleted. A renewed pair of a session that ended is not stored. A sign-out, a refused refresh, a
-  removal, ending this device's session in Sessions and devices or Sign out everywhere captures its
-  phone system and session when it starts and acts only on them: a newer sign-in to the same system
-  keeps its tokens, install key and data, and a switch to another system leaves that one alone. A
-  new sign-in's pair goes to the keyring first and becomes the system's session in one step with the
-  list, its install key included; until then an open connection keeps its pair and key, and a write
-  the keyring refuses leaves everything as it was. The sign-in hands its install key to the phone
-  systems before that write, so leaving it while the keyring asks deletes nothing. When the keyring
-  refuses a delete (a dismissed unlock prompt), the system is signed out all the same, Settings says
-  at the system that the saved sign-in could not be deleted yet, and the app tries again when the
-  keyring is unlocked: after 30 seconds, doubling up to ten minutes, and at the next start, unless a
-  new sign-in stored its own pair since. The system's other secrets (its calling device sign-in)
-  are deleted the same way. An install key made for a sign-in the person left meanwhile is deleted
-  once it exists.
+  only after a new sign-in's pair was written or the delete went through; a delete that waits
+  because a new sign-in's pair is on its way to the keyring keeps it and is tried again. Then the
+  system is saved signed out in the list, the server is told (at most 10 seconds), and the pair, the
+  install key and the system's data are deleted. A renewed pair of a session that ended is not
+  stored. A sign-out, a refused refresh, a removal, ending this device's session in Sessions and
+  devices or Sign out everywhere captures its phone system and session when it starts and acts only
+  on them: a newer sign-in to the same system keeps its tokens, install key and data, and a switch
+  to another system leaves that one alone. A new sign-in's pair goes to the keyring first and
+  becomes the system's session in one step with the list, its install key included; until then an
+  open connection keeps its pair and key, and a write the keyring refuses leaves everything as it
+  was. A renewal the open connection makes meanwhile goes to readers but is not stored
+  (`SessionPairHeld`): the connection keeps it and writes it again. The sign-in hands its install
+  key to the phone systems before that write, so leaving it while the keyring asks deletes nothing.
+  When the keyring refuses a delete (a dismissed unlock prompt), the system is signed out all the
+  same, Settings says at the system that the saved sign-in could not be deleted yet, and the app
+  tries again when the keyring is unlocked: after 30 seconds, doubling up to ten minutes, and at the
+  next start, unless a new sign-in stored its own pair since. The system's other secrets (its
+  calling device sign-in) are deleted the same way. An install key made for a sign-in the person
+  left meanwhile is deleted once it exists.
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes
