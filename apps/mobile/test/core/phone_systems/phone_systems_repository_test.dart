@@ -7,6 +7,9 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/storage/stores.dart';
 
+import '../../support/memory_install_key.dart';
+import '../../support/refresh_server.dart';
+
 /// A keyring that refuses writes while [locked] and deletes while
 /// [refuseDeletes], and holds each write or delete while [holds] has one.
 class _Keyring extends MemorySecretStore implements SecretStoreLock {
@@ -15,6 +18,9 @@ class _Keyring extends MemorySecretStore implements SecretStoreLock {
 
   /// How many of the next writes the keyring refuses.
   int refuseWrites = 0;
+
+  /// The keyring refuses every write of the pair with this refresh token.
+  String? refuseToken;
 
   /// Held writes and deletes, in the order they came; each waits for its
   /// own completer.
@@ -35,6 +41,9 @@ class _Keyring extends MemorySecretStore implements SecretStoreLock {
   Future<void> write(String key, String value) async {
     await _hold();
     if (locked) throw StateError('keyring locked');
+    if (refuseToken != null && AppSessionCredentials.decode(value)?.refreshToken == refuseToken) {
+      throw StateError('unlock prompt dismissed');
+    }
     if (refuseWrites > 0) {
       refuseWrites--;
       throw StateError('unlock prompt dismissed');
@@ -310,8 +319,8 @@ void main() {
     expect((await repo.appSession(system))!.refreshToken, 'npr_1', reason: 'the open connection keeps its pair');
     expect(repo.boundKeyId(system), 'key-1');
     // The open connection renews meanwhile: readers get it, and it does not
-    // land on the new pair in the store.
-    expect(await repo.saveAppSession(system, _pair(2)), isTrue);
+    // land on the new pair in the store; it is not reported stored.
+    await expectLater(repo.saveAppSession(system, _pair(2)), throwsA(isA<SessionPairHeld>()));
     expect((await repo.appSession(system))!.refreshToken, 'npr_2');
     keyring.holding = false;
     keyring.holds.removeAt(0).complete();
@@ -324,20 +333,136 @@ void main() {
     expect(await repo.saveAppSession(system, _pair(3)), isFalse);
   });
 
-  test('a new sign-in\'s write the keyring refuses leaves the session before complete', () async {
-    expect(await repo.saveAppSession(system, _pair(2)), isTrue);
+  test(
+    'a new sign-in\'s write the keyring refuses leaves the session before complete, its renewal still to store',
+    () async {
+      expect(await repo.saveAppSession(system, _pair(2)), isTrue);
+      keyring.holding = true;
+      final staging = repo.stageAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2'));
+      await _settle();
+      await expectLater(repo.saveAppSession(system, _pair(3)), throwsA(isA<SessionPairHeld>()));
+      keyring.refuseWrites = 1;
+      keyring.holding = false;
+      keyring.holds.removeAt(0).complete();
+      await expectLater(staging, throwsStateError);
+      expect((await repo.appSession(system))!.refreshToken, 'npr_3', reason: 'readers keep the renewed pair');
+      expect(repo.boundKeyId(system), 'key-1');
+      await _settle();
+      expect(stored(), 'npr_2', reason: 'not stored behind the renewal\'s back');
+      // The renewal writes it again, as it does with any pair not stored.
+      expect(await repo.saveAppSession(system, _pair(3)), isTrue);
+      expect(stored(), 'npr_3');
+    },
+  );
+
+  test(
+    'a sign-out while a new sign-in waits at the keyring, that sign-in refused: a new start reads nothing',
+    () async {
+      final retrying = PhoneSystemsRepository(
+        preferences: prefs,
+        secrets: keyring,
+        deleteRetry: const Duration(milliseconds: 20),
+      );
+      addTearDown(retrying.dispose);
+      await retrying.signInAppSession(system, _pair(1));
+      // A renewal's write waits at the unlock prompt; the person signs out,
+      // then signs in again at the same address.
+      keyring.holding = true;
+      final renewal = retrying.saveAppSession(system, _pair(2));
+      await _settle();
+      expect(await retrying.endSession(system, sessionId: 'app-sess-1'), isTrue);
+      final deleting = retrying.deleteEnded(system);
+      await _settle();
+      final staging = retrying.stageAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2'));
+      await _settle();
+      // The renewal lands; the new sign-in's write waits at the prompt past
+      // the delete's first retry, then is refused.
+      keyring.holds.removeAt(0).complete();
+      await renewal;
+      await deleting;
+      await _settle();
+      expect(keyring.holds, hasLength(1), reason: 'the new sign-in\'s write waits');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      keyring
+        ..holding = false
+        ..refuseToken = 'npr_10';
+      keyring.holds.removeAt(0).complete();
+      await expectLater(staging, throwsStateError);
+      expect(stored(), 'npr_2', reason: 'the delete waited for the new sign-in');
+      expect(
+        await prefs.getString(PhoneSystemsRepository.pendingDeletesKey),
+        '{"session.sys-1":"app-sess-1"}',
+        reason: 'the ended mark stays',
+      );
+      final again = PhoneSystemsRepository(preferences: prefs, secrets: keyring);
+      addTearDown(again.dispose);
+      expect(await again.appSession(system), isNull, reason: 'an ended session is never handed out again');
+
+      // The delete is tried again and goes through.
+      for (var i = 0; i < 50 && keyring.values.containsKey(system.sessionKey); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(keyring.values.containsKey(system.sessionKey), isFalse);
+    },
+  );
+
+  test('a renewal during a new sign-in\'s held write, both writes refused: stored once the keyring takes it, and a new start sends no spent token', () async {
+    var now = DateTime.utc(2026, 12, 12, 9);
+    final server = RefreshServer(() => now);
+    final keys = MemoryInstallKeyStore();
+    await keys.ensureKey('key-1');
+    final first = server.pair();
+    final r = PhoneSystemsRepository(preferences: prefs, secrets: keyring);
+    addTearDown(r.dispose);
+    await r.signInAppSession(system, first);
+    final reasons = <AppSignOutReason>[];
+    AppSessionManager manager(PhoneSystemsRepository repo, AppSessionCredentials initial) {
+      final m = AppSessionManager(
+        systemId: system.id,
+        address: system.address,
+        initialSession: initial,
+        keyStore: keys,
+        readStored: () => repo.appSession(system),
+        writeStored: (next) => repo.saveAppSession(system, next),
+        onRevoked: (reason, _) async => reasons.add(reason),
+        sendRaw: server.send,
+        clock: () => now,
+        storeWait: const Duration(milliseconds: 50),
+        storeRetry: const Duration(milliseconds: 10),
+        storeUnlocked: keyring.isUnlocked,
+      );
+      addTearDown(m.dispose);
+      return m;
+    }
+
+    // A new sign-in at the same address waits at the prompt.
     keyring.holding = true;
-    final staging = repo.stageAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2'));
+    final staging = r.stageAppSession(system, _pair(10, session: 'app-sess-2', key: 'key-2'));
     await _settle();
-    expect(await repo.saveAppSession(system, _pair(3)), isTrue);
-    keyring.refuseWrites = 1;
     keyring.holding = false;
-    keyring.holds.removeAt(0).complete();
+    // The open connection renews meanwhile: the server spends its token.
+    final app = manager(r, first);
+    now = now.add(const Duration(minutes: 11));
+    final renewed = await app.refresh();
+    expect(app.hasUnsavedSession, isTrue, reason: 'held, not stored');
+
+    // The prompt is dismissed: the new sign-in's write and the renewal's next
+    // write are refused; a later one goes through.
+    keyring.refuseWrites = 2;
+    keyring.holds.single.complete();
     await expectLater(staging, throwsStateError);
-    expect((await repo.appSession(system))!.refreshToken, 'npr_3');
-    expect(repo.boundKeyId(system), 'key-1');
-    await _settle();
-    expect(stored(), 'npr_3', reason: 'the renewal made while it waited is stored');
+    for (var i = 0; i < 200 && stored() != renewed.refreshToken; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(stored(), renewed.refreshToken);
+
+    // A new start sends the token the server holds, not a spent one.
+    now = now.add(const Duration(minutes: 11));
+    final again = PhoneSystemsRepository(preferences: prefs, secrets: keyring);
+    addTearDown(again.dispose);
+    await manager(again, (await again.appSession(system))!).refresh();
+    expect(server.reuse, isFalse);
+    expect(reasons, isEmpty);
   });
 
   test('a sign-out of the session before, during a new sign-in\'s write, leaves the new pair', () async {

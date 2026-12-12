@@ -165,11 +165,11 @@ class PhoneSystemsRepository {
         account
           ..staged = null
           ..before = null;
-        // The session before renewed while this write waited: its pair goes
-        // to the store now, readers have it already.
+        // The session before renewed while this write waited: readers keep
+        // getting its pair, and its renewal, which still holds it as not
+        // stored, writes it again.
         if (renewed != null && !identical(renewed, before) && account.sessionId == renewed.sessionId) {
           account.pending = renewed;
-          unawaited(_queue(key, renewed, () => secrets.write(key, renewed.encode())).catchError((Object _) {}));
         }
       }
       rethrow;
@@ -208,15 +208,18 @@ class PhoneSystemsRepository {
 
   /// Stores a renewed pair of the session [system] is signed in with. A pair
   /// of a session that ended here (signed out, or replaced by a new sign-in)
-  /// is not stored: false.
+  /// is not stored: false. While a new sign-in's pair is on its way to the
+  /// store, readers get this one but it is not stored: [SessionPairHeld].
   Future<bool> saveAppSession(PhoneSystem system, AppSessionCredentials session) async {
     final account = await _bound(system.sessionKey);
     if (account.sessionId != session.sessionId || account.keyId != session.keyId) return false;
     if (account.staged != null) {
       // A new sign-in's pair is on its way to the store: this one stays
-      // with readers until that is committed, and is stored when it fails.
+      // with readers until that is committed. It is not stored, so the
+      // caller keeps it and writes it again; once the new sign-in failed,
+      // that write goes through.
       account.before = session;
-      return true;
+      throw const SessionPairHeld();
     }
     await _queue(system.sessionKey, session, () => secrets.write(system.sessionKey, session.encode()));
     return true;
@@ -285,11 +288,19 @@ class PhoneSystemsRepository {
   /// and the delete is tried again ([retryDeletes]), also at the next
   /// start.
   Future<void> deleteEnded(PhoneSystem system) async {
+    // Not deleted because a new sign-in's pair is on its way to the store:
+    // the ended mark stays until that sign-in is committed (which clears
+    // it), and the delete is tried again in case the sign-in fails.
+    var heldBack = false;
     try {
       final account = _account(system.sessionKey);
       await _queue(system.sessionKey, const _Gone(), () async {
         // A new sign-in's pair stored meanwhile stays.
-        if (account.sessionId == null && account.staged == null) await secrets.delete(system.sessionKey);
+        if (account.sessionId == null && account.staged == null) {
+          await secrets.delete(system.sessionKey);
+        } else if (account.staged != null) {
+          heldBack = true;
+        }
       });
     } on Object catch (error) {
       _setFailed(system.id, true);
@@ -297,6 +308,10 @@ class PhoneSystemsRepository {
       throw SessionDeleteFailed(
         error is TimeoutException ? SessionDeleteFailed.storeTimedOut : SessionDeleteFailed.storeRefused,
       );
+    }
+    if (heldBack) {
+      _scheduleRetry();
+      return;
     }
     // A sign-in after the sign-out keeps its own record out of the way.
     if (!isBound(system)) {
@@ -416,7 +431,12 @@ class PhoneSystemsRepository {
       try {
         final account = await _bound(key);
         final now = account.sessionId;
-        if (account.staged == null && (now == null || now == sessionId)) {
+        if (account.staged != null) {
+          // A new sign-in's write is under way: tried again after it.
+          failed = true;
+          continue;
+        }
+        if (now == null || now == sessionId) {
           account
             ..sessionId = null
             ..keyId = null;
@@ -450,6 +470,16 @@ class PhoneSystemsRepository {
     _retryTimer?.cancel();
     deleteFailures.dispose();
   }
+}
+
+/// A renewed pair [PhoneSystemsRepository.saveAppSession] holds for readers
+/// but has not stored, because a new sign-in's pair is on its way to the
+/// store: the caller keeps it and writes it again.
+class SessionPairHeld implements Exception {
+  const SessionPairHeld();
+
+  @override
+  String toString() => 'SessionPairHeld';
 }
 
 /// A delete the secret store refused: the session has ended here all the
