@@ -9688,7 +9688,7 @@
       "detect_new_all": "Fiecare număr nou",
       "detect_new_direct": "Doar numărul direct al unei persoane",
       "detect_new_numbers": "Numerele noi primesc faxuri",
-      "detect_new_numbers_help": "Un număr care primește faxuri răspunde imediat la fiecare apel. Apelantul plătește de la prima secundă chiar dacă nu răspunde nimeni, redirecționarea lui la lipsă de răspuns nu pornește niciodată, iar un număr gratuit te costă fiecare apel.",
+      "detect_new_numbers_help": "Un număr care primește faxuri răspunde imediat la fiecare apel. Apelantul plătește de la prima secundă chiar dacă nu răspunde nimeni, o redirecționare la lipsă de răspuns sau o căsuță vocală la operatorul tău pentru acest număr nu pornește niciodată, iar un număr gratuit te costă fiecare apel.",
       "detect_new_off": "Niciunul",
       "detect_seconds": "Timp de ascultare în secunde",
       "detect_seconds_help": "Cât timp ascultă un număr după un fax după ce răspunde. Telefoanele sună imediat.",

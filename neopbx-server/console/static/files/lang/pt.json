@@ -9687,7 +9687,7 @@
       "detect_new_all": "Todo número novo",
       "detect_new_direct": "Só o número direto de uma pessoa",
       "detect_new_numbers": "Números novos recebem faxes",
-      "detect_new_numbers_help": "Um número que recebe faxes atende cada chamada de imediato. Quem liga paga desde o primeiro segundo mesmo que ninguém atenda, o seu reencaminhamento sem resposta nunca dispara e um número gratuito custa-lhe cada chamada.",
+      "detect_new_numbers_help": "Um número que recebe faxes atende cada chamada de imediato. Quem liga paga desde o primeiro segundo mesmo que ninguém atenda, um reencaminhamento sem resposta ou uma caixa de correio do seu operador para este número nunca dispara e um número gratuito custa-lhe cada chamada.",
       "detect_new_off": "Nenhum",
       "detect_seconds": "Tempo de escuta em segundos",
       "detect_seconds_help": "Por quanto tempo um número escuta um aparelho de fax depois de atender. Os telefones tocam na hora.",

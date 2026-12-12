@@ -228,7 +228,9 @@ caller sends audio only once the call is answered: with detection on, a call tha
 progress (183 with early media) for ten seconds was never detected, and the same call answered was
 detected 0.44 seconds later (against Asterisk 24 and the carrier simulator's fax peer). So the
 caller pays from the first second, also for a voice call that nobody answers, and the call log of
-the caller's provider shows it as answered.
+the caller's provider shows it as answered. For the same reason a forward on no answer or a mailbox
+that the company set at its provider for the number never starts, and a freephone number costs the
+company every call (decision P104). The help under **New numbers take faxes** names all three.
 
 **What the caller hears** is the destination's own sound, played into the answered call: the
 ringing tone while phones ring (the same as after a voice menu), the queue's music and

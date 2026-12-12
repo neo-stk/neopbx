@@ -9687,7 +9687,7 @@
       "detect_new_all": "Mọi số mới",
       "detect_new_direct": "Chỉ số trực tiếp của một người",
       "detect_new_numbers": "Số mới nhận fax",
-      "detect_new_numbers_help": "Số nhận fax trả lời mọi cuộc gọi ngay lập tức. Người gọi trả tiền từ giây đầu tiên kể cả khi không ai nhấc máy, chuyển tiếp khi không trả lời của họ không bao giờ chạy, và số miễn phí khiến bạn trả tiền cho mọi cuộc gọi.",
+      "detect_new_numbers_help": "Số nhận fax trả lời mọi cuộc gọi ngay lập tức. Người gọi trả tiền từ giây đầu tiên kể cả khi không ai nhấc máy, chuyển tiếp khi không trả lời hoặc hộp thư thoại tại nhà cung cấp của bạn cho số này không bao giờ chạy, và số miễn phí khiến bạn trả tiền cho mọi cuộc gọi.",
       "detect_new_off": "Không có",
       "detect_seconds": "Thời gian nghe tính bằng giây",
       "detect_seconds_help": "Thời gian một số nghe máy fax sau khi trả lời. Điện thoại đổ chuông ngay.",

@@ -9687,7 +9687,7 @@
       "detect_new_all": "Ogni nuovo numero",
       "detect_new_direct": "Solo il numero diretto di una persona",
       "detect_new_numbers": "I nuovi numeri ricevono fax",
-      "detect_new_numbers_help": "Un numero che riceve fax risponde subito a ogni chiamata. Chi chiama paga dal primo secondo anche se nessuno risponde, il suo inoltro per mancata risposta non scatta mai e un numero verde ti costa ogni chiamata.",
+      "detect_new_numbers_help": "Un numero che riceve fax risponde subito a ogni chiamata. Chi chiama paga dal primo secondo anche se nessuno risponde, un inoltro per mancata risposta o una segreteria del tuo operatore per questo numero non scatta mai e un numero verde ti costa ogni chiamata.",
       "detect_new_off": "Nessuno",
       "detect_seconds": "Tempo di ascolto in secondi",
       "detect_seconds_help": "Per quanto tempo un numero ascolta un fax dopo aver risposto. I telefoni squillano subito.",

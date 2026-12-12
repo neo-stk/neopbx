@@ -9687,7 +9687,7 @@
       "detect_new_all": "Every new number",
       "detect_new_direct": "Only a person's direct number",
       "detect_new_numbers": "New numbers take faxes",
-      "detect_new_numbers_help": "A number that takes faxes answers every call at once. The caller pays from the first second even when nobody picks up, the caller's own forward on no answer never starts, and a freephone number costs you every call.",
+      "detect_new_numbers_help": "A number that takes faxes answers every call at once. The caller pays from the first second even when nobody picks up, a forward on no answer or a mailbox at your provider for this number never starts, and a freephone number costs you every call.",
       "detect_new_off": "None",
       "detect_seconds": "Listening time in seconds",
       "detect_seconds_help": "How long a number listens for a fax machine after it answers. The phones ring at once.",

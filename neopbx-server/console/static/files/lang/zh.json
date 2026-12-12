@@ -9687,7 +9687,7 @@
       "detect_new_all": "每个新号码",
       "detect_new_direct": "仅个人直拨号码",
       "detect_new_numbers": "新号码接收传真",
-      "detect_new_numbers_help": "接收传真的号码会立即接听每个来电。即使无人接听，来电者也从第一秒开始付费，来电者设置的无应答转移不会触发，免费电话号码的每次来电都由你付费。",
+      "detect_new_numbers_help": "接收传真的号码会立即接听每个来电。即使无人接听，来电者也从第一秒开始付费，你在运营商处为此号码设置的无应答转移或语音信箱不会触发，免费电话号码的每次来电都由你付费。",
       "detect_new_off": "无",
       "detect_seconds": "监听时间（秒）",
       "detect_seconds_help": "号码接听后侦听传真机的时长。电话会立即响铃。",

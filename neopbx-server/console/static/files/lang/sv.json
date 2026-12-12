@@ -9687,7 +9687,7 @@
       "detect_new_all": "Varje nytt nummer",
       "detect_new_direct": "Bara en persons direktnummer",
       "detect_new_numbers": "Nya nummer tar emot fax",
-      "detect_new_numbers_help": "Ett nummer som tar emot fax svarar på varje samtal direkt. Den som ringer betalar från första sekunden även när ingen svarar, dennes vidarekoppling vid inget svar startar aldrig, och ett gratisnummer kostar dig varje samtal.",
+      "detect_new_numbers_help": "Ett nummer som tar emot fax svarar på varje samtal direkt. Den som ringer betalar från första sekunden även när ingen svarar, en vidarekoppling vid inget svar eller en röstbrevlåda hos din operatör för numret startar aldrig, och ett gratisnummer kostar dig varje samtal.",
       "detect_new_off": "Inga",
       "detect_seconds": "Lyssningstid i sekunder",
       "detect_seconds_help": "Hur länge ett nummer lyssnar efter en faxmaskin efter att det har svarat. Telefonerna ringer direkt.",

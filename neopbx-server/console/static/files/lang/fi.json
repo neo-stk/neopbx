@@ -9687,7 +9687,7 @@
       "detect_new_all": "Jokainen uusi numero",
       "detect_new_direct": "Vain henkilön suora numero",
       "detect_new_numbers": "Uudet numerot ottavat fakseja vastaan",
-      "detect_new_numbers_help": "Fakseja vastaanottava numero vastaa jokaiseen puheluun heti. Soittaja maksaa ensimmäisestä sekunnista, vaikka kukaan ei vastaisi, hänen soitonsiirtonsa ei vastattaessa käynnisty koskaan, ja maksuton numero maksaa sinulle jokaisen puhelun.",
+      "detect_new_numbers_help": "Fakseja vastaanottava numero vastaa jokaiseen puheluun heti. Soittaja maksaa ensimmäisestä sekunnista, vaikka kukaan ei vastaisi, operaattorisi tälle numerolle asetettu soitonsiirto tai vastaaja ei käynnisty koskaan, ja maksuton numero maksaa sinulle jokaisen puhelun.",
       "detect_new_off": "Ei mikään",
       "detect_seconds": "Kuunteluaika sekunteina",
       "detect_seconds_help": "Kuinka kauan numero kuuntelee faksilaitetta vastattuaan. Puhelimet soivat heti.",

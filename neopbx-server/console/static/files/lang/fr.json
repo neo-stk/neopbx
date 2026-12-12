@@ -9687,7 +9687,7 @@
       "detect_new_all": "Chaque nouveau numéro",
       "detect_new_direct": "Seulement le numéro direct d’une personne",
       "detect_new_numbers": "Les nouveaux numéros reçoivent les fax",
-      "detect_new_numbers_help": "Un numéro qui reçoit les fax répond à chaque appel tout de suite. L’appelant paie dès la première seconde même si personne ne décroche, son renvoi sur non-réponse ne se déclenche jamais, et un numéro gratuit vous coûte chaque appel.",
+      "detect_new_numbers_help": "Un numéro qui reçoit les fax répond à chaque appel tout de suite. L’appelant paie dès la première seconde même si personne ne décroche, un renvoi sur non-réponse ou une messagerie chez votre opérateur pour ce numéro ne se déclenche jamais, et un numéro gratuit vous coûte chaque appel.",
       "detect_new_off": "Aucun",
       "detect_seconds": "Durée d'écoute en secondes",
       "detect_seconds_help": "Durée pendant laquelle un numéro écoute un télécopieur après avoir décroché. Les téléphones sonnent tout de suite.",

@@ -9687,7 +9687,7 @@
       "detect_new_all": "每個新號碼",
       "detect_new_direct": "僅個人直撥號碼",
       "detect_new_numbers": "新號碼接收傳真",
-      "detect_new_numbers_help": "接收傳真的號碼會立即接聽每通來電。即使無人接聽，來電者也從第一秒開始付費，來電者設定的無應答轉接不會觸發，免付費號碼的每通來電都由你付費。",
+      "detect_new_numbers_help": "接收傳真的號碼會立即接聽每通來電。即使無人接聽，來電者也從第一秒開始付費，你在電信業者為此號碼設定的無應答轉接或語音信箱不會觸發，免付費號碼的每通來電都由你付費。",
       "detect_new_off": "無",
       "detect_seconds": "監聽時間（秒）",
       "detect_seconds_help": "號碼接聽後偵聽傳真機的時長。電話會立即響鈴。",

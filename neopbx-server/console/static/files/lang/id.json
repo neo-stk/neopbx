@@ -9687,7 +9687,7 @@
       "detect_new_all": "Setiap nomor baru",
       "detect_new_direct": "Hanya nomor langsung seseorang",
       "detect_new_numbers": "Nomor baru menerima faks",
-      "detect_new_numbers_help": "Nomor yang menerima faks menjawab setiap panggilan seketika. Penelepon membayar sejak detik pertama meski tidak ada yang mengangkat, penerusannya saat tidak dijawab tidak pernah berjalan, dan nomor bebas pulsa membebani Anda untuk setiap panggilan.",
+      "detect_new_numbers_help": "Nomor yang menerima faks menjawab setiap panggilan seketika. Penelepon membayar sejak detik pertama meski tidak ada yang mengangkat, penerusan saat tidak dijawab atau kotak suara di penyedia Anda untuk nomor ini tidak pernah berjalan, dan nomor bebas pulsa membebani Anda untuk setiap panggilan.",
       "detect_new_off": "Tidak ada",
       "detect_seconds": "Waktu mendengarkan dalam detik",
       "detect_seconds_help": "Berapa lama nomor mendengarkan mesin faks setelah menjawab. Telepon langsung berdering.",

@@ -9687,7 +9687,7 @@
       "detect_new_all": "Jede neue Nummer",
       "detect_new_direct": "Nur die Durchwahl einer Person",
       "detect_new_numbers": "Neue Nummern nehmen Faxe an",
-      "detect_new_numbers_help": "Eine Nummer, die Faxe annimmt, nimmt jeden Anruf sofort an. Der Anrufer zahlt ab der ersten Sekunde, auch wenn niemand abhebt, seine Weiterleitung bei Nichtmelden greift nie, und eine kostenlose Rufnummer kostet dich jeden Anruf.",
+      "detect_new_numbers_help": "Eine Nummer, die Faxe annimmt, nimmt jeden Anruf sofort an. Der Anrufer zahlt ab der ersten Sekunde, auch wenn niemand abhebt, eine Weiterleitung bei Nichtmelden oder eine Mailbox bei deinem Anbieter für diese Nummer greift nie, und eine kostenlose Rufnummer kostet dich jeden Anruf.",
       "detect_new_off": "Keine",
       "detect_seconds": "Horchzeit in Sekunden",
       "detect_seconds_help": "Wie lange eine Nummer nach der Annahme auf ein Faxgerät horcht. Die Telefone klingeln sofort.",

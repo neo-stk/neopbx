@@ -9687,7 +9687,7 @@
       "detect_new_all": "Elk nieuw nummer",
       "detect_new_direct": "Alleen het directe nummer van een persoon",
       "detect_new_numbers": "Nieuwe nummers ontvangen faxen",
-      "detect_new_numbers_help": "Een nummer dat faxen ontvangt, neemt elke oproep meteen op. De beller betaalt vanaf de eerste seconde, ook als niemand opneemt, zijn doorschakeling bij geen antwoord gaat nooit af, en een gratis nummer kost je elke oproep.",
+      "detect_new_numbers_help": "Een nummer dat faxen ontvangt, neemt elke oproep meteen op. De beller betaalt vanaf de eerste seconde, ook als niemand opneemt, een doorschakeling bij geen antwoord of een voicemail bij je provider voor dit nummer gaat nooit af, en een gratis nummer kost je elke oproep.",
       "detect_new_off": "Geen",
       "detect_seconds": "Luistertijd in seconden",
       "detect_seconds_help": "Hoe lang een nummer na het aannemen luistert naar een faxapparaat. De telefoons gaan meteen over.",

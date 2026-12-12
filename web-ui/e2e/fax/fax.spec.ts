@@ -275,7 +275,7 @@ test.describe('fax as the owner', () => {
 			// The three costs of a number that listens (decision P104, #1547)
 			const cost = page.locator('#fax-detect-new-numbers');
 			await expect(cost).toContainText('The caller pays from the first second even when nobody picks up');
-			await expect(cost).toContainText("the caller's own forward on no answer never starts");
+			await expect(cost).toContainText('a forward on no answer or a mailbox at your provider for this number never starts');
 			await expect(cost).toContainText('a freephone number costs you every call');
 			await expect(page.getByLabel('Keep faxes for days')).toBeVisible();
 			// Advanced is closed, and says nothing while all is at its default

@@ -9687,7 +9687,7 @@
       "detect_new_all": "Her yeni numara",
       "detect_new_direct": "Yalnızca bir kişinin doğrudan numarası",
       "detect_new_numbers": "Yeni numaralar faks alır",
-      "detect_new_numbers_help": "Faks alan bir numara her aramayı hemen yanıtlar. Arayan, kimse açmasa bile ilk saniyeden ücret öder, yanıtlanmayınca yönlendirmesi hiç devreye girmez ve ücretsiz bir numara her arama için size maliyet çıkarır.",
+      "detect_new_numbers_help": "Faks alan bir numara her aramayı hemen yanıtlar. Arayan, kimse açmasa bile ilk saniyeden ücret öder, operatörünüzde bu numara için ayarlı yanıtsız yönlendirme veya sesli mesaj kutusu hiç devreye girmez ve ücretsiz bir numara her arama için size maliyet çıkarır.",
       "detect_new_off": "Hiçbiri",
       "detect_seconds": "Saniye cinsinden dinleme süresi",
       "detect_seconds_help": "Bir numaranın yanıtladıktan sonra faks makinesini ne kadar dinlediği. Telefonlar hemen çalar.",

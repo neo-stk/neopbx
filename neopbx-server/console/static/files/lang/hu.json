@@ -9687,7 +9687,7 @@
       "detect_new_all": "Minden új szám",
       "detect_new_direct": "Csak egy személy közvetlen száma",
       "detect_new_numbers": "Az új számok faxot fogadnak",
-      "detect_new_numbers_help": "A faxot fogadó szám minden hívást azonnal fogad. A hívó az első másodperctől fizet akkor is, ha senki nem veszi fel, a nem fogadott hívásra beállított átirányítása sosem indul el, és egy ingyenes szám minden hívásért neked kerül pénzbe.",
+      "detect_new_numbers_help": "A faxot fogadó szám minden hívást azonnal fogad. A hívó az első másodperctől fizet akkor is, ha senki nem veszi fel, a szolgáltatódnál erre a számra beállított átirányítás nem fogadott hívásra vagy hangposta sosem indul el, és egy ingyenes szám minden hívásért neked kerül pénzbe.",
       "detect_new_off": "Egyik sem",
       "detect_seconds": "Figyelési idő másodpercben",
       "detect_seconds_help": "A szám a hívás fogadása után ennyi ideig figyel faxgépre. A telefonok azonnal csörögnek.",

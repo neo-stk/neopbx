@@ -9688,7 +9688,7 @@
       "detect_new_all": "Každé nové číslo",
       "detect_new_direct": "Jen přímé číslo osoby",
       "detect_new_numbers": "Nová čísla přijímají faxy",
-      "detect_new_numbers_help": "Číslo, které přijímá faxy, přijme každý hovor hned. Volající platí od první sekundy, i když nikdo nezvedne, jeho přesměrování při nepřijetí se nikdy nespustí a bezplatné číslo tě stojí každý hovor.",
+      "detect_new_numbers_help": "Číslo, které přijímá faxy, přijme každý hovor hned. Volající platí od první sekundy, i když nikdo nezvedne, přesměrování při nepřijetí ani hlasová schránka u tvého operátora pro toto číslo se nikdy nespustí a bezplatné číslo tě stojí každý hovor.",
       "detect_new_off": "Žádné",
       "detect_seconds": "Doba poslechu v sekundách",
       "detect_seconds_help": "Jak dlouho číslo po přijetí hovoru poslouchá, jestli nevolá fax. Telefony zvoní hned.",

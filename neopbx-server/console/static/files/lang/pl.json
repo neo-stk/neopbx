@@ -9689,7 +9689,7 @@
       "detect_new_all": "Każdy nowy numer",
       "detect_new_direct": "Tylko numer bezpośredni osoby",
       "detect_new_numbers": "Nowe numery przyjmują faksy",
-      "detect_new_numbers_help": "Numer, który przyjmuje faksy, odbiera każde połączenie od razu. Dzwoniący płaci od pierwszej sekundy, nawet gdy nikt nie odbierze, jego przekierowanie przy braku odpowiedzi nigdy nie zadziała, a numer bezpłatny kosztuje cię każde połączenie.",
+      "detect_new_numbers_help": "Numer, który przyjmuje faksy, odbiera każde połączenie od razu. Dzwoniący płaci od pierwszej sekundy, nawet gdy nikt nie odbierze, przekierowanie przy braku odpowiedzi ani poczta głosowa u twojego operatora dla tego numeru nigdy nie zadziałają, a numer bezpłatny kosztuje cię każde połączenie.",
       "detect_new_off": "Żaden",
       "detect_seconds": "Czas nasłuchu w sekundach",
       "detect_seconds_help": "Jak długo numer po odebraniu nasłuchuje faksu. Telefony dzwonią od razu.",
