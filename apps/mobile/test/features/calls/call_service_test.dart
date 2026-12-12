@@ -18,15 +18,20 @@ import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
+import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_quality.dart';
+import 'package:neopbx/features/calls/call_screens.dart';
 import 'package:neopbx/features/calls/call_service.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
 import 'package:neopbx/features/calls/emergency_numbers.dart';
+import 'package:neopbx/features/desktop/desktop_integration.dart';
+import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/push/push_api.dart';
 import 'package:neopbx/features/push/push_service.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -4182,6 +4187,122 @@ void main() {
       expect(service.registrationStateOf('fernhill'), ce.RegistrationState.failed);
     });
   });
+
+  group('a session that ends during a call: the screen says to sign in again after it (#1189)', () {
+    const sentence = 'Your session ended. Sign in again after this call.';
+
+    Future<(ProviderContainer, List<_FakeSipUa>)> pumpWithCalls(WidgetTester tester, {required bool desktop}) async {
+      final uas = <_FakeSipUa>[];
+      final container = await pumpApp(
+        tester,
+        size: desktop ? const Size(416, 720) : const Size(390, 844),
+        extraPrefs: desktop ? const {'desktop.dock': 'true'} : const {},
+        overrides: [
+          callEngineBuilderProvider.overrideWithValue(
+            (_, config) => ce.CallEngine(
+              ce.CallEngineConfig(
+                socketBase: config.socketBase,
+                credentialProvider: const _StaticSipCredentials(),
+                iceServerProvider: ce.CallbackIceServerProvider(() async => const []),
+                connectivityMonitor: config.connectivityMonitor,
+                audioRouteController: config.audioRouteController,
+                noiseSuppressionController: config.noiseSuppressionController,
+                mergeDelegate: config.mergeDelegate,
+                mediaEngine: _FakeMediaEngine(),
+                userAgentFactory: (uaConfig) {
+                  final ua = _FakeSipUa(uaConfig);
+                  uas.add(ua);
+                  return ua;
+                },
+                clock: config.clock,
+                statisticsInterval: const Duration(hours: 1),
+              ),
+            ),
+          ),
+          callStateSourceProvider.overrideWith((ref) => ref.watch(mobileCallServiceProvider)),
+          callStarterProvider.overrideWith((ref) => ref.watch(mobileCallServiceProvider)),
+          if (desktop) ...[
+            desktopWindowProvider.overrideWithValue(FixedDesktopWindow(const DockCapabilities(DockMode.appBar))),
+            desktopIntegrationProvider.overrideWithValue(
+              DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
+            ),
+          ],
+        ],
+      );
+      final service = container.read(mobileCallServiceProvider);
+      for (var i = 0; i < 100 && service.registrationStateOf('fernhill') != ce.RegistrationState.registered; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      return (container, uas);
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    /// A call up on fernhill, then its session found ended by the app.
+    Future<MobileCallService> callThenSessionEnds(
+      WidgetTester tester,
+      ProviderContainer container,
+      List<_FakeSipUa> uas,
+      String number,
+    ) async {
+      final service = container.read(mobileCallServiceProvider);
+      unawaited(service.call(number));
+      await settle(tester);
+      await uas.last.sessions.single.simulateRemoteAnswer();
+      await settle(tester);
+      expect(service.current?.phase, CallPhase.active);
+      unawaited(
+        container
+            .read(phoneSystemsProvider.notifier)
+            .markSignedOut(
+              'fernhill',
+              reason: AppSignOutReason.renewalNotSaved,
+              session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+            ),
+      );
+      await settle(tester);
+      return service;
+    }
+
+    testWidgets(
+      'on a computer: the strip and the call window say it during an emergency call; after hang-up the system signs out',
+      (tester) async {
+        final (container, uas) = await pumpWithCalls(tester, desktop: true);
+        final service = await callThenSessionEnds(tester, container, uas, '112');
+
+        // The strip, folded: the call's time and a short line under it.
+        expect(find.byKey(const ValueKey('strip-sign-in-after-call')), findsOneWidget);
+        // The call window: the whole sentence.
+        await tester.tap(find.byKey(const ValueKey('strip-live')));
+        await settle(tester);
+        expect(find.descendant(of: find.byType(ActiveCallScreen), matching: find.text(sentence)), findsOneWidget);
+        expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+
+        service.hangUp();
+        await settle(tester);
+        expect(find.text(sentence), findsNothing);
+        expect(find.byKey(const ValueKey('strip-sign-in-after-call')), findsNothing);
+        expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux}),
+    );
+
+    testWidgets('on a phone: the call screen says it for the call\'s phone system', (tester) async {
+      final (container, uas) = await pumpWithCalls(tester, desktop: false);
+      final service = await callThenSessionEnds(tester, container, uas, '203');
+      expect(find.descendant(of: find.byType(ActiveCallScreen), matching: find.text(sentence)), findsOneWidget);
+      expect(find.text(sentence), findsOneWidget, reason: 'said once, on the call screen');
+      service.hangUp();
+      await settle(tester);
+      expect(find.text(sentence), findsNothing);
+      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.android, TargetPlatform.iOS}));
+  });
 }
 
 class _RealDpopSipServer {
@@ -4524,4 +4645,21 @@ Future<void> _pumpUntil(bool Function() done) async {
   while (!done() && waited.elapsed < const Duration(seconds: 30)) {
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }
+}
+
+/// SIP credentials without a server, for a call through the app's own
+/// providers in a widget test.
+class _StaticSipCredentials implements ce.CredentialProvider {
+  const _StaticSipCredentials();
+
+  @override
+  Future<ce.SipCredentials> fetchCredentials() async => ce.SipCredentials(
+    deviceId: 'dev-1',
+    username: 'dev-dev-1',
+    password: 'p',
+    extension: '200',
+    displayName: 'Clara Fernhill',
+    domain: 'pbx.fernhill.example',
+    expiresAt: DateTime.now().toUtc().add(const Duration(hours: 12)),
+  );
 }

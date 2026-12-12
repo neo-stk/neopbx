@@ -688,7 +688,12 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final ours = await _repo.endSession(system, sessionId: ended?.sessionId);
     if (!ours) {
       // A newer sign-in replaced the session: only this one's own install
-      // key goes.
+      // key goes, and a line that the session before ended during a call
+      // does not stay on the new one.
+      final reachability = ref.read(systemReachabilityProvider.notifier);
+      if (ref.read(systemReachabilityProvider)[id]?.kind == AppReachabilityKind.signInAfterCall) {
+        reachability.setBlock(id, null);
+      }
       if (keyId.isNotEmpty && keyId != _repo.boundKeyId(system)) await _deleteInstallKey(keyId);
       return;
     }

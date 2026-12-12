@@ -100,6 +100,32 @@ void main() {
     expect(await again.read(secretStoreProvider).read(fernhill().sessionKey), isNull);
   });
 
+  test('a sign-out held for a call, of a session a new sign-in replaced, leaves the new sign-in and no line after the call', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    await keys.ensureKey('key-new');
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(phoneSystemsProvider.future);
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+    // During a call, the old connection reports its session ended.
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await systems.markSignedOut(
+      'fernhill',
+      reason: AppSignOutReason.renewalNotSaved,
+      session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+    );
+    expect(c.read(systemReachabilityProvider)['fernhill']?.kind, AppReachabilityKind.signInAfterCall);
+    // The call ends: the held sign-out finds its session replaced.
+    c.read(systemsInCallProvider.notifier).set({});
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    final now = c.read(phoneSystemsProvider).value!.byId('fernhill')!;
+    expect(now.signedIn, isTrue);
+    expect(now.installKeyId, 'key-new');
+    expect(c.read(systemReachabilityProvider)['fernhill'], isNull, reason: 'no line from the session before');
+  });
+
   test('a revocation for the session before leaves the sign-in that replaced it', () async {
     final (c, keys) = containerWith([fernhill()]);
     await keys.ensureKey('key-fernhill');

@@ -64,6 +64,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     this.onReplyMessage,
     this.onOpenMicrophoneSettings,
     this.onSignedOut,
+    this.signInAfterCall,
     this.onRequestPermission,
     this.onVibrate,
     this.qualityRetryDelay = const Duration(seconds: 2),
@@ -231,6 +232,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// The session of a phone system ended: its id and the session the
   /// slot's connection was signed in with, so a newer sign-in stays.
   final Future<void> Function(String systemId, String? sessionId)? onSignedOut;
+
+  /// Whether the phone system [systemId]'s session ended while a call is up
+  /// on it, so the call screen says the person signs in again after it.
+  final bool Function(String systemId)? signInAfterCall;
+
+  /// Draws the call again: what [signInAfterCall] answers has changed.
+  void signInAfterCallChanged() => _rebuildAndEmit();
 
   /// Optional UI hook showing a one-sentence reason before requesting a system
   /// permission. Returns true to continue with the OS request.
@@ -2867,6 +2875,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       notice: _inlineNotice,
       microphoneMissing: snap.microphoneMissing,
       microphoneChangedTo: snap.microphoneChangedTo,
+      signInAfterCall: signInAfterCall?.call(slot.system.id) ?? false,
     );
   }
 

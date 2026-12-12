@@ -208,7 +208,12 @@ class HomeShell extends ConsumerWidget {
 
     final activeSystem = ref.watch(activeSystemProvider);
     final reachabilityBlock = ref.watch(activeReachabilityBlockProvider);
-    final reachabilityBannerText = activeSystem != null && activeSystem.signedIn && reachabilityBlock != null
+    // A session that ended during a call is said on the call's own screen.
+    final reachabilityBannerText =
+        activeSystem != null &&
+            activeSystem.signedIn &&
+            reachabilityBlock != null &&
+            reachabilityBlock.kind != AppReachabilityKind.signInAfterCall
         ? phoneSystemReachabilityText(l10n, reachabilityBlock)
         : null;
     final signedOutBannerText =

@@ -139,6 +139,8 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     },
     onReplyMessage: (systemId, party, text) => _sendReplyToCaller(ref, systemId, party, text),
     onOpenMicrophoneSettings: () => ref.read(permissionsProvider.notifier).openAppSettings(),
+    signInAfterCall: (systemId) =>
+        ref.read(systemReachabilityProvider)[systemId]?.kind == AppReachabilityKind.signInAfterCall,
     onSignedOut: (systemId, sessionId) => ref
         .read(phoneSystemsProvider.notifier)
         .markSignedOut(
@@ -195,6 +197,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
   ref.onDispose(() => unawaited(inCall.cancel()));
 
   ref
+    ..listen(systemReachabilityProvider, (_, _) => service.signInAfterCallChanged())
     ..listen(phoneSystemsProvider, (_, next) => syncFromSystems(next.value))
     ..listen(callSettingsProvider, (_, next) {
       final value = next.value;
