@@ -279,6 +279,39 @@ func TestCUPSQueueNames(t *testing.T) {
 	}
 }
 
+func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
+	reg := Registration{SID: "S-1-5-21-1"}
+	script, err := WindowsAddScript(PrinterName, "NeoPBX Fax (clara)", "printout.pdf", reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := PrinterSDDL(reg.SID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(script, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "Add-Printer ") && strings.Contains(line, "-PermissionSDDL "+PSQuote(descriptor)) {
+			return
+		}
+	}
+	t.Fatal("the printer would be created with default permissions")
+}
+
+func TestWindowsReportsRedirectedProfileBeforeCheckingFolders(t *testing.T) {
+	script, err := WindowsAddScript(PrinterName, "NeoPBX Fax (clara)", `D:\other\printout.pdf`, Registration{SID: "S-1-5-21-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := strings.Index(script, "if ($port -ne $expected) { throw 'profile_mismatch' }")
+	if check < 0 || check > strings.Index(script, "Get-Item -LiteralPath") || !strings.Contains(script, "Write-Output 'FAILED profile_mismatch'; exit 2") {
+		t.Fatal("a redirected profile must give a specific error even if the local spool folder is missing")
+	}
+	status := statusOf(readResult("FAILED profile_mismatch\r\n", "", 2))
+	if status.State != StateFailed || status.Message != "profile_mismatch" {
+		t.Fatalf("redirected profile: %+v", status)
+	}
+}
+
 func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	sddl, err := PrinterSDDL("S-1-5-21-1-2-3-1001")
 	// The account prints and may delete its printer (SD), nothing more; nobody else prints
@@ -301,8 +334,8 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	for what, s := range map[string]string{"add": script, "remove": remove} {
 		// The elevated step takes the port from the account's profile, refuses junctions, and only acts
 		// when the app writes there: neither the folder the app names nor its state can steer it
-		if !strings.Contains(s, `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\`) || !strings.Contains(s, "$port = SpoolOf 'S-1-5-21-1'") ||
-			!strings.Contains(s, "[IO.FileAttributes]::ReparsePoint") || !strings.Contains(s, "if ($port -ne '"+spool+"') { throw") {
+		if !strings.Contains(s, `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\`) || !strings.Contains(s, "$port = SpoolOf 'S-1-5-21-1' "+PSQuote(spool)) ||
+			!strings.Contains(s, "[IO.FileAttributes]::ReparsePoint") || !strings.Contains(s, "if ($port -ne $expected) { throw") {
 			t.Fatalf("%s: %s", what, s)
 		}
 		// It makes no folder: the account's own process does, before elevating

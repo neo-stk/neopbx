@@ -111,6 +111,7 @@
 	"desktop.fax_remove": "Fjern printeren",
 	"desktop.fax_state_needs_admin": "En administrator tilføjer faxprinteren til din konto én gang.",
 	"desktop.fax_state_no_spooler": "Denne computer har intet udskriftssystem. Installer CUPS for at bruge faxprinteren.",
+	"desktop.fax_state_profile_mismatch": "Start NeoPBX uden --profile, eller bed administratoren om at bruge den lokale AppData-mappe for at bruge faxprinteren.",
 	"desktop.fax_state_signed_out": "Printeren vises, så snart du er logget ind på et telefonsystem, hvor du må sende faxer.",
 	"desktop.fax_state_policy_off": "Din administrator har slået faxprinteren fra.",
 	"desktop.fax_state_busy": "Printeren sættes op",

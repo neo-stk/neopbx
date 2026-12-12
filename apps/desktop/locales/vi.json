@@ -111,6 +111,7 @@
 	"desktop.fax_remove": "Gỡ máy in",
 	"desktop.fax_state_needs_admin": "Quản trị viên thêm máy in fax cho tài khoản của bạn một lần.",
 	"desktop.fax_state_no_spooler": "Máy tính này không có hệ thống in. Hãy cài CUPS để dùng máy in fax.",
+	"desktop.fax_state_profile_mismatch": "Để dùng máy in fax, hãy khởi động NeoPBX mà không có --profile hoặc nhờ quản trị viên sử dụng thư mục AppData cục bộ.",
 	"desktop.fax_state_signed_out": "Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.",
 	"desktop.fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",
 	"desktop.fax_state_busy": "Đang thiết lập máy in",
