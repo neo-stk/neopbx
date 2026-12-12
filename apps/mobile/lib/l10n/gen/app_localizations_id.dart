@@ -1671,6 +1671,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Hapus dari komputer ini';
 
   @override
+  String get desktopRingDevice => 'Berdering di';
+
+  @override
   String get desktopRingToneSystem => 'Bawaan';
 
   @override

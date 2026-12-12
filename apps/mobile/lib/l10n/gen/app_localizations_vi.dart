@@ -1668,6 +1668,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Xóa khỏi máy tính này';
 
   @override
+  String get desktopRingDevice => 'Đổ chuông trên';
+
+  @override
   String get desktopRingToneSystem => 'Mặc định';
 
   @override

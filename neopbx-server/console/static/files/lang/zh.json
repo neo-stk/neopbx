@@ -6350,6 +6350,7 @@
       "popup_on": "{line}",
       "recovery_text": "如果你无法再使用此电脑，每个代码可让你登录一次。请妥善保存。它们只显示这一次。",
       "remove_from_computer": "从此电脑移除",
+      "ring_device": "响铃设备",
       "ring_tone_system": "默认",
       "same_as_computer": "跟随电脑",
       "sessions_end_this_computer": "这会让此电脑退出此电话系统。之后可以重新登录。",

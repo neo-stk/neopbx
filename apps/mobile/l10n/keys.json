@@ -492,6 +492,7 @@
   "desktopPopupOn": "mobile.desktop.popup_on",
   "desktopRecoveryText": "mobile.desktop.recovery_text",
   "desktopRemoveFromComputer": "mobile.desktop.remove_from_computer",
+  "desktopRingDevice": "mobile.desktop.ring_device",
   "desktopRingToneSystem": "mobile.desktop.ring_tone_system",
   "desktopSameAsComputer": "mobile.desktop.same_as_computer",
   "desktopSessionsEndThisComputer": "mobile.desktop.sessions_end_this_computer",

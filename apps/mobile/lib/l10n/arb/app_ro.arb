@@ -493,6 +493,7 @@
   "desktopPopupOn": "Pe {line}",
   "desktopRecoveryText": "Fiecare cod te conectează o dată dacă nu mai poți folosi acest computer. Păstrează-le într-un loc sigur. Le vezi doar acum.",
   "desktopRemoveFromComputer": "Elimină de pe acest computer",
+  "desktopRingDevice": "Sună pe",
   "desktopRingToneSystem": "Implicit",
   "desktopSameAsComputer": "La fel ca computerul",
   "desktopSessionsEndThisComputer": "Aceasta deconectează acest computer de la acest sistem telefonic. Te poți conecta din nou mai târziu.",

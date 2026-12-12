@@ -3097,6 +3097,12 @@ abstract class AppLocalizations {
   /// **'Remove from this computer'**
   String get desktopRemoveFromComputer;
 
+  /// Product key mobile.desktop.ring_device
+  ///
+  /// In en, this message translates to:
+  /// **'Ring on'**
+  String get desktopRingDevice;
+
   /// Product key mobile.desktop.ring_tone_system
   ///
   /// In en, this message translates to:

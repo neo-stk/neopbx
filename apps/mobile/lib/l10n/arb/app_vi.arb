@@ -493,6 +493,7 @@
   "desktopPopupOn": "Trên {line}",
   "desktopRecoveryText": "Mỗi mã giúp bạn đăng nhập một lần nếu bạn không còn dùng được máy tính này. Hãy cất giữ chúng ở nơi an toàn. Bạn chỉ thấy chúng lúc này.",
   "desktopRemoveFromComputer": "Xóa khỏi máy tính này",
+  "desktopRingDevice": "Đổ chuông trên",
   "desktopRingToneSystem": "Mặc định",
   "desktopSameAsComputer": "Giống máy tính",
   "desktopSessionsEndThisComputer": "Thao tác này đăng xuất máy tính này khỏi hệ thống điện thoại này. Bạn có thể đăng nhập lại sau.",

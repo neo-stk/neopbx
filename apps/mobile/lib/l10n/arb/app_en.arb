@@ -2437,6 +2437,10 @@
   "@desktopRemoveFromComputer": {
     "description": "Product key mobile.desktop.remove_from_computer"
   },
+  "desktopRingDevice": "Ring on",
+  "@desktopRingDevice": {
+    "description": "Product key mobile.desktop.ring_device"
+  },
   "desktopRingToneSystem": "Default",
   "@desktopRingToneSystem": {
     "description": "Product key mobile.desktop.ring_tone_system"

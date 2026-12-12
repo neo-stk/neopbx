@@ -1664,6 +1664,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopRemoveFromComputer => 'นำออกจากคอมพิวเตอร์เครื่องนี้';
 
   @override
+  String get desktopRingDevice => 'เสียงเรียกเข้าออกที่';
+
+  @override
   String get desktopRingToneSystem => 'ค่าเริ่มต้น';
 
   @override

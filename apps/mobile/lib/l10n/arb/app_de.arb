@@ -493,6 +493,7 @@
   "desktopPopupOn": "Über {line}",
   "desktopRecoveryText": "Jeder Code meldet dich einmal an, wenn du diesen Computer nicht mehr nutzen kannst. Bewahre sie sicher auf. Du siehst sie nur jetzt.",
   "desktopRemoveFromComputer": "Von diesem Computer entfernen",
+  "desktopRingDevice": "Klingeln auf",
   "desktopRingToneSystem": "Standard",
   "desktopSameAsComputer": "Wie der Computer",
   "desktopSessionsEndThisComputer": "Das meldet diesen Computer von dieser Telefonanlage ab. Du kannst dich später wieder anmelden.",

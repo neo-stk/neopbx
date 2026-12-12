@@ -6350,6 +6350,7 @@
       "popup_on": "{line}",
       "recovery_text": "如果你無法再使用此電腦，每個代碼可讓你登入一次。請妥善保存。它們只顯示這一次。",
       "remove_from_computer": "從這台電腦移除",
+      "ring_device": "響鈴裝置",
       "ring_tone_system": "預設",
       "same_as_computer": "跟隨電腦",
       "sessions_end_this_computer": "這會讓此電腦登出此電話系統。之後可以重新登入。",

@@ -1672,6 +1672,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Ta bort från den här datorn';
 
   @override
+  String get desktopRingDevice => 'Ring på';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override

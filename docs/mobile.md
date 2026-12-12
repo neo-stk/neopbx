@@ -1040,6 +1040,15 @@ Who else can use the install key and the session on the same computer:
   A call that rings during a call plays the call-waiting tone instead (425 Hz, twice 0.2 s, then
   5 s quiet, low under the call; `CallToneGenerator.callWaitingWav`), silent under do not disturb
   like the ringer (#1289). A phone's call system plays its own.
+- **Ring on** (Settings, Calls; Windows and Linux, #1291): the output the ringer and the test tone
+  play on, "Same as the computer" by default, so a loudspeaker can ring while the headset talks.
+  Ring-back and the call-waiting tone belong to the call and play where it plays. Linux lists
+  PulseAudio's sinks (`pactl -f json list sinks`, also PipeWire's) and passes the sink to `paplay
+  --device` or `pw-play --target` (`aplay` plays on the default); Windows lists `waveOut`'s outputs
+  by name and plays on the named one (`windows/runner/desktop_sound.cpp`). An output that is gone
+  rings on the default, never silently. macOS plays the tones through `just_audio`, which cannot
+  pick an output, so the row is not shown there; where the system lists no outputs it is not
+  shown either.
 - **The incoming-call window** (`incomingPopupProvider`, `IncomingPopup`): while the app is in the
   tray, a ringing call turns the window into concept C's small window, 360 by 104, at the lower
   corner on the strip's side, on top of other programs and without taking the keyboard: who

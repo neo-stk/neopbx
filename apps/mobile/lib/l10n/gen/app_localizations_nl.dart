@@ -1675,6 +1675,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Van deze computer verwijderen';
 
   @override
+  String get desktopRingDevice => 'Overgaan op';
+
+  @override
   String get desktopRingToneSystem => 'Standaard';
 
   @override

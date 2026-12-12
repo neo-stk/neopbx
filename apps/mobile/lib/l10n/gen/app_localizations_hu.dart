@@ -1674,6 +1674,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Eltávolítás erről a számítógépről';
 
   @override
+  String get desktopRingDevice => 'Csörgés ezen';
+
+  @override
   String get desktopRingToneSystem => 'Alapértelmezett';
 
   @override

@@ -493,6 +493,7 @@
   "desktopPopupOn": "Linjalla {line}",
   "desktopRecoveryText": "Jokainen koodi kirjaa sinut sisään kerran, jos et voi enää käyttää tätä tietokonetta. Säilytä ne turvallisessa paikassa. Näet ne vain nyt.",
   "desktopRemoveFromComputer": "Poista tältä tietokoneelta",
+  "desktopRingDevice": "Soita laitteella",
   "desktopRingToneSystem": "Oletus",
   "desktopSameAsComputer": "Kuten tietokone",
   "desktopSessionsEndThisComputer": "Tämä kirjaa tämän tietokoneen ulos tästä puhelinjärjestelmästä. Voit kirjautua myöhemmin uudelleen.",

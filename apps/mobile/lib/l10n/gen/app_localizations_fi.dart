@@ -1670,6 +1670,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Poista tältä tietokoneelta';
 
   @override
+  String get desktopRingDevice => 'Soita laitteella';
+
+  @override
   String get desktopRingToneSystem => 'Oletus';
 
   @override

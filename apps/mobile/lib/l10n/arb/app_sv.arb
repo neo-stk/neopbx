@@ -493,6 +493,7 @@
   "desktopPopupOn": "På {line}",
   "desktopRecoveryText": "Varje kod loggar in dig en gång om du inte längre kan använda den här datorn. Förvara dem säkert. Du ser dem bara nu.",
   "desktopRemoveFromComputer": "Ta bort från den här datorn",
+  "desktopRingDevice": "Ring på",
   "desktopRingToneSystem": "Standard",
   "desktopSameAsComputer": "Som datorn",
   "desktopSessionsEndThisComputer": "Detta loggar ut den här datorn från telefonsystemet. Du kan logga in igen senare.",

@@ -493,6 +493,7 @@
   "desktopPopupOn": "Na {line}",
   "desktopRecoveryText": "Każdy kod zaloguje cię jeden raz, jeśli nie będziesz już mieć dostępu do tego komputera. Przechowuj je w bezpiecznym miejscu. Widzisz je tylko teraz.",
   "desktopRemoveFromComputer": "Usuń z tego komputera",
+  "desktopRingDevice": "Dzwoń na",
   "desktopRingToneSystem": "Domyślny",
   "desktopSameAsComputer": "Jak w komputerze",
   "desktopSessionsEndThisComputer": "To wyloguje ten komputer z tej centrali telefonicznej. Możesz zalogować się ponownie później.",

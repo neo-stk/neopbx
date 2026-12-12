@@ -493,6 +493,7 @@
   "desktopPopupOn": "على {line}",
   "desktopRecoveryText": "يسجّل كل رمز دخولك مرة واحدة إذا لم يعد بإمكانك استخدام هذا الكمبيوتر. احتفظ بها في مكان آمن. لن تراها إلا الآن.",
   "desktopRemoveFromComputer": "إزالة من هذا الكمبيوتر",
+  "desktopRingDevice": "الرنين على",
   "desktopRingToneSystem": "افتراضي",
   "desktopSameAsComputer": "مثل الكمبيوتر",
   "desktopSessionsEndThisComputer": "يؤدي هذا إلى تسجيل خروج هذا الكمبيوتر من نظام الهاتف هذا. يمكنك تسجيل الدخول مجددًا لاحقًا.",

@@ -1666,6 +1666,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopRemoveFromComputer => 'إزالة من هذا الكمبيوتر';
 
   @override
+  String get desktopRingDevice => 'الرنين على';
+
+  @override
   String get desktopRingToneSystem => 'افتراضي';
 
   @override

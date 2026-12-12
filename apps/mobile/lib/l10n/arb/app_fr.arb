@@ -493,6 +493,7 @@
   "desktopPopupOn": "Sur {line}",
   "desktopRecoveryText": "Chaque code vous connecte une fois si vous ne pouvez plus utiliser cet ordinateur. Gardez-les en lieu sûr. Vous ne les voyez que maintenant.",
   "desktopRemoveFromComputer": "Retirer de cet ordinateur",
+  "desktopRingDevice": "Sonner sur",
   "desktopRingToneSystem": "Par défaut",
   "desktopSameAsComputer": "Comme l'ordinateur",
   "desktopSessionsEndThisComputer": "Cela déconnecte cet ordinateur de ce système téléphonique. Vous pourrez vous reconnecter plus tard.",

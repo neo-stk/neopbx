@@ -6350,6 +6350,7 @@
       "popup_on": "På {line}",
       "recovery_text": "Hver kode logger deg på én gang hvis du ikke lenger kan bruke denne datamaskinen. Oppbevar dem et trygt sted. Du ser dem bare nå.",
       "remove_from_computer": "Fjern fra denne datamaskinen",
+      "ring_device": "Ring på",
       "ring_tone_system": "Standard",
       "same_as_computer": "Som datamaskinen",
       "sessions_end_this_computer": "Dette logger denne datamaskinen av telefonsystemet. Du kan logge på igjen senere.",

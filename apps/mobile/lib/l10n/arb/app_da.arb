@@ -493,6 +493,7 @@
   "desktopPopupOn": "På {line}",
   "desktopRecoveryText": "Hver kode logger dig ind én gang, hvis du ikke længere kan bruge denne computer. Opbevar dem et sikkert sted. Du ser dem kun nu.",
   "desktopRemoveFromComputer": "Fjern fra denne computer",
+  "desktopRingDevice": "Ring på",
   "desktopRingToneSystem": "Standard",
   "desktopSameAsComputer": "Som computeren",
   "desktopSessionsEndThisComputer": "Dette logger denne computer ud af telefonsystemet. Du kan logge ind igen senere.",

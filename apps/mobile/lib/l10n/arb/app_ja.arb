@@ -493,6 +493,7 @@
   "desktopPopupOn": "{line} へ",
   "desktopRecoveryText": "このコンピューターを使えなくなったとき、各コードで 1 回サインインできます。安全な場所に保管してください。表示されるのは今だけです。",
   "desktopRemoveFromComputer": "このコンピューターから削除",
+  "desktopRingDevice": "着信音の出力先",
   "desktopRingToneSystem": "デフォルト",
   "desktopSameAsComputer": "コンピューターの設定に合わせる",
   "desktopSessionsEndThisComputer": "このコンピューターをこの電話システムからサインアウトします。後で再びサインインできます。",

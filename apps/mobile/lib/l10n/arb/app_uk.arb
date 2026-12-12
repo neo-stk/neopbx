@@ -493,6 +493,7 @@
   "desktopPopupOn": "На {line}",
   "desktopRecoveryText": "Кожен код один раз впустить вас, якщо ви більше не зможете користуватися цим комп'ютером. Зберігайте їх у безпечному місці. Ви бачите їх лише зараз.",
   "desktopRemoveFromComputer": "Вилучити з цього комп'ютера",
+  "desktopRingDevice": "Дзвонити на",
   "desktopRingToneSystem": "Типовий",
   "desktopSameAsComputer": "Як на комп'ютері",
   "desktopSessionsEndThisComputer": "Це виведе цей комп'ютер із цієї телефонної системи. Пізніше можна ввійти знову.",

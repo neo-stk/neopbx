@@ -1668,6 +1668,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Odebrat z tohoto počítače';
 
   @override
+  String get desktopRingDevice => 'Zvonit na';
+
+  @override
   String get desktopRingToneSystem => 'Výchozí';
 
   @override

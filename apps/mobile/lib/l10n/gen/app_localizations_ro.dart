@@ -1674,6 +1674,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Elimină de pe acest computer';
 
   @override
+  String get desktopRingDevice => 'Sună pe';
+
+  @override
   String get desktopRingToneSystem => 'Implicit';
 
   @override

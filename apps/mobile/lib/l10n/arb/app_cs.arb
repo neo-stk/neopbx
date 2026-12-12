@@ -493,6 +493,7 @@
   "desktopPopupOn": "Na {line}",
   "desktopRecoveryText": "Každý kód vás jednou přihlásí, pokud už tento počítač nebudete moci používat. Uložte je na bezpečné místo. Vidíte je jen teď.",
   "desktopRemoveFromComputer": "Odebrat z tohoto počítače",
+  "desktopRingDevice": "Zvonit na",
   "desktopRingToneSystem": "Výchozí",
   "desktopSameAsComputer": "Podle počítače",
   "desktopSessionsEndThisComputer": "Tímto se tento počítač odhlásí z této telefonní ústředny. Později se můžete znovu přihlásit.",

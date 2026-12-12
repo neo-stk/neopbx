@@ -6350,6 +6350,7 @@
       "popup_on": "{line}(으)로",
       "recovery_text": "이 컴퓨터를 더 이상 쓸 수 없을 때 각 코드로 한 번 로그인할 수 있습니다. 안전한 곳에 보관하세요. 지금만 볼 수 있습니다.",
       "remove_from_computer": "이 컴퓨터에서 제거",
+      "ring_device": "벨소리 출력",
       "ring_tone_system": "기본값",
       "same_as_computer": "컴퓨터와 동일",
       "sessions_end_this_computer": "이 컴퓨터를 이 전화 시스템에서 로그아웃합니다. 나중에 다시 로그인할 수 있습니다.",

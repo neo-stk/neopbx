@@ -6350,6 +6350,7 @@
       "popup_on": "En {line}",
       "recovery_text": "Cada código te permite iniciar sesión una vez si ya no puedes usar este ordenador. Guárdalos en un lugar seguro. Solo los ves ahora.",
       "remove_from_computer": "Quitar de este ordenador",
+      "ring_device": "Sonar en",
       "ring_tone_system": "Predeterminado",
       "same_as_computer": "Igual que el ordenador",
       "sessions_end_this_computer": "Esto cierra la sesión de este ordenador en esta centralita. Puedes volver a iniciar sesión más tarde.",

@@ -493,6 +493,7 @@
   "desktopPopupOn": "{line}(으)로",
   "desktopRecoveryText": "이 컴퓨터를 더 이상 쓸 수 없을 때 각 코드로 한 번 로그인할 수 있습니다. 안전한 곳에 보관하세요. 지금만 볼 수 있습니다.",
   "desktopRemoveFromComputer": "이 컴퓨터에서 제거",
+  "desktopRingDevice": "벨소리 출력",
   "desktopRingToneSystem": "기본값",
   "desktopSameAsComputer": "컴퓨터와 동일",
   "desktopSessionsEndThisComputer": "이 컴퓨터를 이 전화 시스템에서 로그아웃합니다. 나중에 다시 로그인할 수 있습니다.",

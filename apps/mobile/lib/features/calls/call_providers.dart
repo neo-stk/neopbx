@@ -52,13 +52,31 @@ final connectivityMonitorProvider = Provider<ce.ConnectivityMonitor>((ref) {
   return monitor;
 });
 
+/// The system's own sound player on Windows and Linux (the ring tones,
+/// and the outputs they can ring on); none elsewhere.
+final soundPlayerProvider = Provider<SoundPlayer?>(
+  (ref) => switch (defaultTargetPlatform) {
+    TargetPlatform.windows => const WindowsSoundPlayer(),
+    TargetPlatform.linux => LinuxSoundPlayer(),
+    _ => null,
+  },
+);
+
+/// The outputs a computer can ring on; none where there is no list.
+final soundDevicesProvider = FutureProvider<List<SoundDevice>>((ref) async {
+  final player = ref.watch(soundPlayerProvider);
+  return player == null ? const [] : player.devices();
+});
+
 /// Ringback, ringtone and speaker test tone player.
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
   // just_audio plays on Android, iOS and macOS; Windows and Linux play the
   // tones with the system's own player.
   final fallback = switch (defaultTargetPlatform) {
-    TargetPlatform.windows => DesktopTonePlayer(const WindowsSoundPlayer()),
-    TargetPlatform.linux => DesktopTonePlayer(LinuxSoundPlayer()),
+    TargetPlatform.windows || TargetPlatform.linux => DesktopTonePlayer(
+      ref.read(soundPlayerProvider)!,
+      ringDevice: () => ref.read(callSettingsProvider).value?.ringDevice,
+    ),
     _ => JustAudioCallTonePlayer(),
   };
   final player = TelecomCallTonePlayer(telecom: ref.watch(telecomProvider), fallback: fallback);

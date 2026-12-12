@@ -1657,6 +1657,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopRemoveFromComputer => '从此电脑移除';
 
   @override
+  String get desktopRingDevice => '响铃设备';
+
+  @override
   String get desktopRingToneSystem => '默认';
 
   @override
@@ -5777,6 +5780,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopRemoveFromComputer => '從這台電腦移除';
+
+  @override
+  String get desktopRingDevice => '響鈴裝置';
 
   @override
   String get desktopRingToneSystem => '預設';

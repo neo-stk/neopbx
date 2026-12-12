@@ -6350,6 +6350,7 @@
       "popup_on": "On {line}",
       "recovery_text": "Each code signs you in once if you can no longer use this computer. Keep them somewhere safe. You see them only now.",
       "remove_from_computer": "Remove from this computer",
+      "ring_device": "Ring on",
       "ring_tone_system": "Default",
       "same_as_computer": "Same as the computer",
       "sessions_end_this_computer": "This signs this computer out of this phone system. You can sign in again later.",

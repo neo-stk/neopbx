@@ -6350,6 +6350,7 @@
       "popup_on": "Linjalla {line}",
       "recovery_text": "Jokainen koodi kirjaa sinut sisään kerran, jos et voi enää käyttää tätä tietokonetta. Säilytä ne turvallisessa paikassa. Näet ne vain nyt.",
       "remove_from_computer": "Poista tältä tietokoneelta",
+      "ring_device": "Soita laitteella",
       "ring_tone_system": "Oletus",
       "same_as_computer": "Kuten tietokone",
       "sessions_end_this_computer": "Tämä kirjaa tämän tietokoneen ulos tästä puhelinjärjestelmästä. Voit kirjautua myöhemmin uudelleen.",

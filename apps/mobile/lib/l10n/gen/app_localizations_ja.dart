@@ -1657,6 +1657,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopRemoveFromComputer => 'このコンピューターから削除';
 
   @override
+  String get desktopRingDevice => '着信音の出力先';
+
+  @override
   String get desktopRingToneSystem => 'デフォルト';
 
   @override

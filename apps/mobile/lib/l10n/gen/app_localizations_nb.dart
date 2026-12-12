@@ -1668,6 +1668,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Fjern fra denne datamaskinen';
 
   @override
+  String get desktopRingDevice => 'Ring på';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override

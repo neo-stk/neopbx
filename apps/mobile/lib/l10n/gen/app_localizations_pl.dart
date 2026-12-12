@@ -1675,6 +1675,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Usuń z tego komputera';
 
   @override
+  String get desktopRingDevice => 'Dzwoń na';
+
+  @override
   String get desktopRingToneSystem => 'Domyślny';
 
   @override

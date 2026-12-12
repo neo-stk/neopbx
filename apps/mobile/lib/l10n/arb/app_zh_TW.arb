@@ -493,6 +493,7 @@
   "desktopPopupOn": "{line}",
   "desktopRecoveryText": "如果你無法再使用此電腦，每個代碼可讓你登入一次。請妥善保存。它們只顯示這一次。",
   "desktopRemoveFromComputer": "從這台電腦移除",
+  "desktopRingDevice": "響鈴裝置",
   "desktopRingToneSystem": "預設",
   "desktopSameAsComputer": "跟隨電腦",
   "desktopSessionsEndThisComputer": "這會讓此電腦登出此電話系統。之後可以重新登入。",

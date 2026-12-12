@@ -1669,6 +1669,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Fjern fra denne computer';
 
   @override
+  String get desktopRingDevice => 'Ring på';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override

@@ -493,6 +493,7 @@
   "desktopPopupOn": "En {line}",
   "desktopRecoveryText": "Cada código te permite iniciar sesión una vez si ya no puedes usar este ordenador. Guárdalos en un lugar seguro. Solo los ves ahora.",
   "desktopRemoveFromComputer": "Quitar de este ordenador",
+  "desktopRingDevice": "Sonar en",
   "desktopRingToneSystem": "Predeterminado",
   "desktopSameAsComputer": "Igual que el ordenador",
   "desktopSessionsEndThisComputer": "Esto cierra la sesión de este ordenador en esta centralita. Puedes volver a iniciar sesión más tarde.",

@@ -6350,6 +6350,7 @@
       "popup_on": "Sur {line}",
       "recovery_text": "Chaque code vous connecte une fois si vous ne pouvez plus utiliser cet ordinateur. Gardez-les en lieu sûr. Vous ne les voyez que maintenant.",
       "remove_from_computer": "Retirer de cet ordinateur",
+      "ring_device": "Sonner sur",
       "ring_tone_system": "Par défaut",
       "same_as_computer": "Comme l'ordinateur",
       "sessions_end_this_computer": "Cela déconnecte cet ordinateur de ce système téléphonique. Vous pourrez vous reconnecter plus tard.",

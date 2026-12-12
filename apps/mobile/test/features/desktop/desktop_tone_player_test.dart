@@ -10,13 +10,20 @@ import 'package:neopbx/features/settings/call_audio_service.dart';
 
 class _Recorder implements SoundPlayer {
   final played = <(String, bool)>[];
+  final devicesUsed = <String?>[];
   int stops = 0;
 
   @override
-  Future<void> play(String path, {required bool loop}) async => played.add((path, loop));
+  Future<void> play(String path, {required bool loop, String? device}) async {
+    played.add((path, loop));
+    devicesUsed.add(device);
+  }
 
   @override
   Future<void> stop() async => stops++;
+
+  @override
+  Future<List<SoundDevice>> devices() async => const [];
 }
 
 /// A program that ends when told, as paplay ends after its file.
@@ -24,8 +31,8 @@ class _FakeProcess implements Process {
   final _exit = Completer<int>();
   bool killed = false;
 
-  void finish() {
-    if (!_exit.isCompleted) _exit.complete(0);
+  void finish([int code = 0]) {
+    if (!_exit.isCompleted) _exit.complete(code);
   }
 
   @override
@@ -159,5 +166,62 @@ void main() {
     expect(processes.last.killed, isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(processes, hasLength(2), reason: 'stopped means no next round');
+  });
+
+  test(
+    'the ringer and the test tone ring on the chosen output, ring-back plays where the call plays (#1291)',
+    () async {
+      final sound = _Recorder();
+      String? device = 'alsa_output.usb-speaker';
+      final tones = DesktopTonePlayer(sound, folder: () async => dir, ringDevice: () => device);
+      await tones.playRingtone(RingToneChoice.chord);
+      await tones.playTestTone();
+      await tones.playRingback();
+      await tones.playCallWaiting();
+      expect(sound.devicesUsed, ['alsa_output.usb-speaker', 'alsa_output.usb-speaker', null, null]);
+      device = null;
+      await tones.playRingtone(RingToneChoice.chord);
+      expect(sound.devicesUsed.last, isNull, reason: 'the system\'s own output');
+    },
+  );
+
+  test('Linux: each player names the output its own way; aplay plays on the default', () {
+    expect(LinuxSoundPlayer.deviceArguments('paplay', 'sink-a'), ['--device=sink-a']);
+    expect(LinuxSoundPlayer.deviceArguments('pw-play', 'sink-a'), ['--target=sink-a']);
+    expect(LinuxSoundPlayer.deviceArguments('aplay', 'sink-a'), isEmpty);
+    expect(LinuxSoundPlayer.deviceArguments('paplay', null), isEmpty);
+  });
+
+  test('Linux: an output that is gone rings on the system\'s own, never silent', () async {
+    final started = <List<String>>[];
+    final processes = <_FakeProcess>[];
+    final player = LinuxSoundPlayer(
+      start: (exe, args) async {
+        started.add([exe, ...args]);
+        final p = _FakeProcess();
+        processes.add(p);
+        return p;
+      },
+    );
+    await player.play('/tmp/ring.wav', loop: true, device: 'unplugged');
+    await _until(() => started.isNotEmpty);
+    expect(started.first, ['paplay', '--device=unplugged', '/tmp/ring.wav']);
+    processes.single.finish(1); // paplay: no such sink
+    await _until(() => started.length >= 2);
+    expect(started[1], ['paplay', '/tmp/ring.wav']);
+    await player.stop();
+  });
+
+  test('Linux: the outputs are PulseAudio\'s sinks, by their description', () async {
+    const json =
+        '[{"index":0,"name":"alsa_output.pci-0000_00_1f.3.analog-stereo","description":"Built-in Audio Analog Stereo"},'
+        '{"index":1,"name":"bluez_output.headset","description":""}]';
+    final player = LinuxSoundPlayer(run: (exe, args) async => ProcessResult(1, 0, json, ''));
+    expect(await player.devices(), const [
+      SoundDevice('alsa_output.pci-0000_00_1f.3.analog-stereo', 'Built-in Audio Analog Stereo'),
+      SoundDevice('bluez_output.headset', 'bluez_output.headset'),
+    ]);
+    final none = LinuxSoundPlayer(run: (exe, args) async => throw const ProcessException('pactl', [], 'not found'));
+    expect(await none.devices(), isEmpty);
   });
 }

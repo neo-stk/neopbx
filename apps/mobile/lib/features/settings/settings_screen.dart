@@ -19,6 +19,7 @@ import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
 import '../desktop/desktop_diagnostics.dart';
 import '../desktop/desktop_settings_section.dart';
+import '../desktop/desktop_tone_player.dart';
 import '../fax/fax_providers.dart';
 import '../fax/fax_widgets.dart';
 import '../push/push_providers.dart';
@@ -79,6 +80,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (!mounted || !ok) return;
     setState(() => _securityNotice = null);
     await ref.read(appLockSettingsProvider.notifier).setEnabled(true);
+  }
+
+  /// The output a computer rings on (#1291): the system's own, or one of
+  /// the outputs the system names.
+  Future<void> _pickRingDevice(BuildContext anchor, CallSettings current, List<SoundDevice> devices) async {
+    final l10n = context.l10n;
+    var selected = current.ringDevice;
+    void pick(String? id) =>
+        unawaited(ref.read(callSettingsProvider.notifier).updateSettings((s) => s.copyWith(ringDevice: () => id)));
+    await showNeoSheet<void>(
+      context: context,
+      anchor: anchor,
+      builder: (context, bottom) => StatefulBuilder(
+        builder: (context, setSheetState) => NeoSheet(
+          key: const ValueKey('ring-device-sheet'),
+          title: l10n.desktopRingDevice,
+          bottom: bottom,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Hairline(),
+              OptionRow(
+                title: l10n.desktopSameAsComputer,
+                selected: selected == null,
+                onPressed: () {
+                  setSheetState(() => selected = null);
+                  pick(null);
+                },
+              ),
+              for (final d in devices)
+                OptionRow(
+                  title: d.name,
+                  selected: selected == d.id,
+                  onPressed: () {
+                    setSheetState(() => selected = d.id);
+                    pick(d.id);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _pickRingTone(BuildContext anchor, CallSettings current) async {
@@ -357,6 +401,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final locale = ref.watch(localeProvider).value;
     final callSettings = ref.watch(callSettingsProvider).value ?? const CallSettings();
+    final ringDevices = ref.watch(soundDevicesProvider).value ?? const <SoundDevice>[];
     final notifySettings = ref.watch(notificationSettingsProvider).value ?? const NotificationSettings();
     final appLock = ref.watch(appLockSettingsProvider).value ?? const AppLockSettings();
     final permissions = ref.watch(permissionsProvider).value;
@@ -443,6 +488,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onPressed: () => _pickRingTone(anchor, callSettings),
         ),
       ),
+      // A computer can ring on another output than the call talks on
+      // (#1291), where the system names its outputs.
+      if (ringDevices.isNotEmpty)
+        Builder(
+          builder: (anchor) => NeoRow(
+            key: const ValueKey('ring-device'),
+            wrap: true,
+            leading: const Icon(NeoIcons.audio),
+            title: l10n.desktopRingDevice,
+            subtitle:
+                ringDevices.where((d) => d.id == callSettings.ringDevice).firstOrNull?.name ??
+                l10n.desktopSameAsComputer,
+            trailing: const Icon(NeoIcons.next),
+            onPressed: () => _pickRingDevice(anchor, callSettings, ringDevices),
+          ),
+        ),
       // A computer neither vibrates nor has an earpiece.
       if (!isDesktopPlatform)
         LineRow(

@@ -493,6 +493,7 @@
   "desktopPopupOn": "{line} hattında",
   "desktopRecoveryText": "Bu bilgisayarı artık kullanamazsan her kod seni bir kez oturum açtırır. Onları güvenli bir yerde sakla. Onları yalnızca şimdi görüyorsun.",
   "desktopRemoveFromComputer": "Bu bilgisayardan kaldır",
+  "desktopRingDevice": "Çalma çıkışı",
   "desktopRingToneSystem": "Varsayılan",
   "desktopSameAsComputer": "Bilgisayarla aynı",
   "desktopSessionsEndThisComputer": "Bu, bu bilgisayarın bu telefon sistemindeki oturumunu kapatır. Daha sonra yeniden oturum açabilirsin.",

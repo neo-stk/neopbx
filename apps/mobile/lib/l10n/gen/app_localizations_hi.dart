@@ -1670,6 +1670,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopRemoveFromComputer => 'इस कंप्यूटर से हटाएँ';
 
   @override
+  String get desktopRingDevice => 'इस पर रिंग करें';
+
+  @override
   String get desktopRingToneSystem => 'डिफ़ॉल्ट';
 
   @override
