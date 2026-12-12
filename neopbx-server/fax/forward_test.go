@@ -16,7 +16,7 @@ import (
 // the same moment all count, the hour starts again when it is over, and
 // the counts of past hours go.
 func TestForwardsAreCountedInTheDatabase(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		tina := f.account("tina", "tina@fernhill.example", f.main)
 		ben := f.account("ben", "ben@fernhill.example", f.main)
@@ -99,7 +99,7 @@ func TestForwardsAreCountedInTheDatabase(t *testing.T) {
 // process, refuses the forward that goes over the setting
 // forwards_per_hour.
 func TestTheForwardCountOutlivesARestart(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		set := DefaultSettings()

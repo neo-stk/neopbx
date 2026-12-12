@@ -20,7 +20,7 @@ import (
 // it at the next try (#1530): the sender without an extension is told
 // fax_no_extension, anyone else fax_sender_left, and nothing is queued.
 func TestARetryIsRefusedWhenItsSenderCannotSend(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		rita := f.account("rita", "rita@fernhill.example", f.main)
@@ -58,7 +58,7 @@ func TestARetryIsRefusedWhenItsSenderCannotSend(t *testing.T) {
 // stops it instead of answering fax_not_cancellable, and one that read it
 // as running but comes after its end writes nothing (#1518).
 func TestCancellingAFaxIsAuditedOnceAndWinsTheRace(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		x, err := f.submit(jana, b, "03023125950", pngUpload(t), false)
@@ -162,7 +162,7 @@ func TestForwardDomainsMatchInEitherForm(t *testing.T) {
 // own, each by name without case and accents (#1556), then by id. A
 // name in a script without such folding sorts after the Latin ones.
 func TestTheBoxListHasOneOrder(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		for _, b := range []Box{
 			{DepartmentID: f.sales, Name: "zeta shared", Kind: KindShared},
@@ -208,7 +208,7 @@ func TestTheBoxListHasOneOrder(t *testing.T) {
 // a person into their own box, those of a range without a destination
 // into the department's.
 func TestARangeOfNewNumbersListensInFewStatements(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		WatchNumbers(f.calls)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
@@ -264,7 +264,7 @@ func TestARangeOfNewNumbersListensInFewStatements(t *testing.T) {
 // to xn--fa-hia.example, not to a form a mail server could read as
 // fass.example.
 func TestAForwardGoesToTheDomainItWasCheckedFor(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		set := DefaultSettings()

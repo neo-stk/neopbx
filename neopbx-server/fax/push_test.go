@@ -43,7 +43,7 @@ func (l *pushLog) of(fax int64) [][]int64 {
 // A fax a person sent wakes their phone when it went out and when it
 // failed, and nobody's when they stopped it themselves.
 func TestTheEndOfASentFaxWakesItsSender(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		log, browsers := &pushLog{}, &pushLog{}
 		f.s.SetPush(log.fn)
@@ -101,7 +101,7 @@ func TestTheEndOfASentFaxWakesItsSender(t *testing.T) {
 
 // A fax that arrives wakes the people who read its box, and nobody else.
 func TestAReceivedFaxWakesTheReadersOfItsBox(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		log, browsers := &pushLog{}, &pushLog{}
 		f.s.SetPush(log.fn)
@@ -132,7 +132,7 @@ func TestAReceivedFaxWakesTheReadersOfItsBox(t *testing.T) {
 // fax.view in the department reads no colleague's own box (decision P107)
 // and gets no notice of it.
 func TestAFaxInAPersonsOwnBoxWakesOnlyThatPerson(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		log := &pushLog{}
 		f.s.SetPush(log.fn)

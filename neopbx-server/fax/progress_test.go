@@ -138,7 +138,7 @@ func (w *busWatch) lastLive(t *testing.T) (live.Fax, *live.Message) {
 }
 
 func TestASentFaxShowsEveryStageWaitsForARetryAndGoesOut(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		w := watchBus(t, f)
 		set := DefaultSettings()
@@ -230,7 +230,7 @@ func TestASentFaxShowsEveryStageWaitsForARetryAndGoesOut(t *testing.T) {
 // Deleting a fax mid-page stops its call the way cancel does and then
 // deletes it: no call runs on without its row, and no retry follows.
 func TestDeletingAFaxMidPageStopsItsCallAndDeletesIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		x, err := f.submit(jana, b, "03023125950", pngUpload(t), true)
@@ -262,7 +262,7 @@ func TestDeletingAFaxMidPageStopsItsCallAndDeletesIt(t *testing.T) {
 }
 
 func TestCancellingAFaxMidPageKeepsItsPagesAndStartsNoRetry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		w := watchBus(t, f)
 		jana, b := f.sender()
@@ -315,7 +315,7 @@ func TestCancellingAFaxMidPageKeepsItsPagesAndStartsNoRetry(t *testing.T) {
 }
 
 func TestARunningFaxGoesOnlyToWhoMaySeeIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		w := watchBus(t, f)
 		jana, b := f.sender()
@@ -374,7 +374,7 @@ func TestARunningFaxGoesOnlyToWhoMaySeeIt(t *testing.T) {
 }
 
 func TestARunningFaxIsSentToTheSocketAtMostOnceASecond(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		w := watchBus(t, f)
 		jana, b := f.sender()
@@ -414,7 +414,7 @@ type fakeSessions map[string]bool
 func (s fakeSessions) FaxRunning(ctx context.Context, file string) (bool, error) { return s[file], nil }
 
 func TestARestartFinishesFaxesWhoseCallEndedAndWaitsForTheOthers(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		gone, _ := f.submit(jana, b, "03023125950", pngUpload(t), false)
@@ -538,7 +538,7 @@ func TestARefusedNumberOrSenderIsNotTriedAgain(t *testing.T) {
 // straight to failed with sender_left: it never shows as dialling, on the
 // socket or in a webhook, and is not tried again.
 func TestAFaxWhoseSenderLeftNeverShowsAsDialling(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		w := watchBus(t, f)
 		jana, b := f.sender()
@@ -581,7 +581,7 @@ func TestAFaxWhoseSenderLeftNeverShowsAsDialling(t *testing.T) {
 // on the socket or in a list, no webhook went out, no audit entry or file
 // stays. One whose first page began and broke off is a failed fax.
 func TestACallWithNoPageBegunLeavesNoFax(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		w := watchBus(t, f)
 		b := f.box(Box{DepartmentID: f.main, Name: "Office", Kind: KindDepartment, MailTo: []string{"office@fernhill.example"}})
@@ -664,7 +664,7 @@ func (s *idSender) SendFax(ctx context.Context, req engine.FaxSendRequest) (stri
 // placed no call leaves none (#1497): so a restart right after the
 // originate never sends the fax again on its own.
 func TestATryCarriesItsCallIDBeforeItsCallIsPlaced(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		x, _ := f.submit(jana, b, "03023125950", pngUpload(t), false)

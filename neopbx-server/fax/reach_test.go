@@ -12,7 +12,7 @@ import (
 // In multi-company mode a fax to another company's box number is refused
 // and reaches nobody; in single-company mode it arrives (#493).
 func TestAFaxDoesNotReachAnotherCompanysBox(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		f.tx(func(tx *store.Tx) error {
