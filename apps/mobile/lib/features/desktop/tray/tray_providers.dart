@@ -261,9 +261,8 @@ Future<bool> _confirmQuit(Ref ref, DesktopWindow window, int? count) async {
 
 Future<void> _quit(Ref ref, DesktopWindow window) async {
   if (!await ref.read(desktopQuitProvider)()) return;
-  // A waiting update installs as the app quits (never during a call).
-  await ref.read(updatesProvider.notifier).installNow();
-  await window.quit();
+  // A waiting update installs as the app quits (never during a call), and then quits the app itself
+  if (!await ref.read(updatesProvider.notifier).installOnQuit()) await window.quit();
 }
 
 /// The window was closed while the tray is there. The first time the app

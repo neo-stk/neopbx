@@ -1290,12 +1290,26 @@ Who else can use the install key and the session on the same computer:
 - **Updates** (`DesktopUpdater`, `updatesProvider`, `lib/features/desktop/updates/`): a minute
   after the start and every six hours the app looks for the newest `desktop-vX.Y.Z` release on
   GitHub newer than itself, checks its `manifest.json` against the ed25519 release key (the
-  server's, copied into `release_key.dart`), downloads the package for its system and kind and
-  checks its size and SHA-256. The update installs when the person quits from the tray or presses
-  "Install version …" in Settings, and never while a call runs. The kind is the installer's
-  (`package-kind` next to the program: exe, msi, dmg, deb, rpm) or an AppImage's; a build from
-  source is not updated. Every check fails closed, and there is no release key yet (P60, #605), so
-  today the app finds releases and installs none. The diagnostics say why.
+  server's, copied into `release_key.dart`), and downloads the package for its system and kind.
+  It looks again while a release waits: one withdrawn or replaced meanwhile goes, with its files.
+  The update installs when the person quits from the tray or presses "Install version …" in
+  Settings, and never while a call runs; one install at a time, and a call that comes while the
+  installer is handed the package wins: the app quits for the update once that call has ended.
+  The install quits the app itself, so the tray's Quit does not quit twice.
+
+  It fetches only over https from GitHub's hosts (`updateHosts`), each redirect checked by hand;
+  the release list, manifest and signature are read with small caps and a deadline, the package
+  is streamed into a new file in a folder made for it that only the account may use, never more
+  than its signed size and within 20 minutes, its SHA-256 counted as it comes; a part that does
+  not match is deleted. Right before the package starts, the app checks the file once more (a
+  plain file of its size and SHA-256). Versions follow SemVer order.
+
+  The updater is off, decided at the start, without a valid release key (one that is missing,
+  malformed, all zero or of small order), without the build's own version
+  (`--dart-define=NEOPBX_VERSION=X.Y.Z`), or for a build not installed from a package
+  (`package-kind` next to the program: exe, msi, dmg, deb, rpm; or an AppImage). Today's builds
+  have neither key nor version, so the updater does nothing until the desktop releases carry
+  them (#605, #1519). The diagnostics say why it is off.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

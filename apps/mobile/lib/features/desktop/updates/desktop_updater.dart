@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,22 +14,22 @@ const desktopProduct = 'neopbx-desktop';
 
 /// Why an update was not taken. Each fails closed: nothing is installed.
 enum UpdateProblem {
-  /// This build has no release key (P60: the owner's keys come later).
-  noKey,
-
   /// The manifest's signature does not check: someone changed the release.
   badSignature,
 
-  /// The manifest does not read, or names another product or version.
+  /// The release list or the manifest does not read, is too large, or names
+  /// another product or version.
   badManifest,
 
   /// The release has nothing for this system.
   noPackage,
 
-  /// The download's size or SHA-256 differs from the manifest.
+  /// The download's size or SHA-256 differs from the manifest, or it could
+  /// not be kept.
   badDownload,
 
-  /// The release source did not answer.
+  /// The release source did not answer, or not in time, or sent the app
+  /// somewhere it does not fetch from.
   unreachable,
 }
 
@@ -42,32 +43,123 @@ class UpdateException implements Exception {
   String toString() => 'UpdateException(${problem.name}${detail.isEmpty ? '' : ': $detail'})';
 }
 
-/// The 32 bytes of the ed25519 key in [pem] (a `PUBLIC KEY` block), or null
-/// when there is none: lines starting with # are comments.
+/// The hosts the updater fetches from: GitHub's API and where its release
+/// downloads lead. Anything else, and anything but https, is not fetched,
+/// also when a redirect leads there.
+const updateHosts = {
+  'api.github.com',
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+};
+
+bool updateUrlAllowed(Uri url) =>
+    url.scheme == 'https' &&
+    url.userInfo.isEmpty &&
+    (!url.hasPort || url.port == 443) &&
+    updateHosts.contains(url.host.toLowerCase());
+
+/// Largest release list, manifest and signature read.
+const maxReleaseListBytes = 2 * 1024 * 1024;
+const maxManifestBytes = 64 * 1024;
+const maxSignatureBytes = 1024;
+
+// ---- The release key --------------------------------------------------------
+
+/// The 32 bytes of the ed25519 key in [pem] (a `PUBLIC KEY` block; lines
+/// starting with # are comments), or null when there is none or it is not
+/// a valid key ([ed25519KeyValid]). Never throws: a bad key means no
+/// updates.
 Uint8List? releaseKeyFrom(String pem) {
-  final body = pem
-      .split('\n')
-      .map((l) => l.trim())
-      .where((l) => l.isNotEmpty && !l.startsWith('#') && !l.startsWith('-----'))
-      .join();
-  if (body.isEmpty) return null;
-  final der = base64.decode(body);
-  // SubjectPublicKeyInfo for ed25519: 30 2a 30 05 06 03 2b 65 70 03 21 00, then the key.
-  const prefix = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
-  if (der.length != 44 || !listEquals(der.sublist(0, 12), prefix)) {
-    throw const FormatException('not an ed25519 PUBLIC KEY');
+  try {
+    final body = pem
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty && !l.startsWith('#') && !l.startsWith('-----'))
+        .join();
+    if (body.isEmpty) return null;
+    final der = base64.decode(body);
+    // SubjectPublicKeyInfo for ed25519: 30 2a 30 05 06 03 2b 65 70 03 21 00, then the key.
+    const prefix = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
+    if (der.length != 44 || !listEquals(der.sublist(0, 12), prefix)) return null;
+    final key = Uint8List.fromList(der.sublist(12));
+    return ed25519KeyValid(key) ? key : null;
+  } on Object {
+    return null;
   }
-  return Uint8List.fromList(der.sublist(12));
 }
 
-/// A version as releases write it: X.Y.Z with an optional -pre part.
+/// Whether [pem] holds a key at all, so the diagnostics can tell none from
+/// an invalid one.
+bool releaseKeyGiven(String pem) => pem.split('\n').any((l) => l.trim().isNotEmpty && !l.trim().startsWith('#'));
+
+final _p = (BigInt.one << 255) - BigInt.from(19);
+final _d = (BigInt.from(-121665) * BigInt.from(121666).modInverse(_p)) % _p;
+
+/// The encodings of the points of small order (sign bit left out), as
+/// libsodium rejects them: a signature "checks" for them without the
+/// private key.
+const _smallOrder = [
+  [
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  ],
+  [
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, //
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  ],
+  [
+    0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98, 0xf0, //
+    0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53, 0xfc, 0x05,
+  ],
+  [
+    0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67, 0x0f, //
+    0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac, 0x03, 0x7a,
+  ],
+  [
+    0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, //
+    0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f,
+  ],
+];
+
+/// Whether [key] is an ed25519 public key a signature can be checked
+/// against: 32 bytes, its y below the field's prime, a point on the curve,
+/// and not one of small order (which an all-zero key is).
+bool ed25519KeyValid(Uint8List key) {
+  if (key.length != 32) return false;
+  for (final bad in _smallOrder) {
+    var same = true;
+    for (var i = 0; i < 32 && same; i++) {
+      same = (i == 31 ? key[i] & 0x7f : key[i]) == bad[i];
+    }
+    if (same) return false;
+  }
+  var y = BigInt.zero;
+  for (var i = 31; i >= 0; i--) {
+    y = (y << 8) | BigInt.from(i == 31 ? key[i] & 0x7f : key[i]);
+  }
+  if (y >= _p) return false;
+  // x² = (y² - 1) / (d·y² + 1) must have a root, and x = 0 has no sign.
+  final yy = (y * y) % _p;
+  final u = (yy - BigInt.one) % _p;
+  final v = (_d * yy + BigInt.one) % _p;
+  final xx = (u * v.modInverse(_p)) % _p;
+  if (xx == BigInt.zero) return key[31] & 0x80 == 0;
+  return xx.modPow((_p - BigInt.one) >> 1, _p) == BigInt.one;
+}
+
+// ---- Versions ---------------------------------------------------------------
+
+/// A version as releases write it: X.Y.Z with an optional -pre part,
+/// ordered as SemVer orders them.
 @immutable
 class AppVersion implements Comparable<AppVersion> {
   const AppVersion(this.major, this.minor, this.patch, [this.pre = '']);
 
   static AppVersion? parse(String text) {
-    final m = RegExp(r'^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-([0-9A-Za-z.-]{1,40}))?(?:\+.*)?$')
-        .firstMatch(text.trim());
+    final m = RegExp(
+      r'^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})(?:-([0-9A-Za-z-]{1,20}(?:\.[0-9A-Za-z-]{1,20}){0,4}))?(?:\+[0-9A-Za-z.-]{1,40})?$',
+    ).firstMatch(text.trim());
     if (m == null) return null;
     return AppVersion(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!), m[4] ?? '');
   }
@@ -84,7 +176,19 @@ class AppVersion implements Comparable<AppVersion> {
     }
     // A release is newer than its pre-releases.
     if (pre.isEmpty || o.pre.isEmpty) return pre.isEmpty ? (o.pre.isEmpty ? 0 : 1) : -1;
-    return pre.compareTo(o.pre);
+    final a = pre.split('.'), b = o.pre.split('.');
+    for (var i = 0; i < a.length && i < b.length; i++) {
+      final x = int.tryParse(a[i]), y = int.tryParse(b[i]);
+      final c = switch ((x, y)) {
+        (final int x, final int y) => x.compareTo(y),
+        // Numbers come before words.
+        (int _, null) => -1,
+        (null, int _) => 1,
+        _ => a[i].compareTo(b[i]),
+      };
+      if (c != 0) return c;
+    }
+    return a.length.compareTo(b.length);
   }
 
   bool operator >(AppVersion o) => compareTo(o) > 0;
@@ -98,6 +202,8 @@ class AppVersion implements Comparable<AppVersion> {
   @override
   String toString() => '$major.$minor.$patch${pre.isEmpty ? '' : '-$pre'}';
 }
+
+// ---- Releases ---------------------------------------------------------------
 
 /// One package of a release, as the manifest names it.
 @immutable
@@ -128,8 +234,12 @@ class AvailableUpdate {
   final String notes;
 }
 
-/// Reads a URL; the tests answer from memory.
-typedef Fetch = Future<Uint8List> Function(Uri url);
+/// Reads at most [maxBytes] of [url] (only allowed hosts, every redirect
+/// too); the tests answer from memory.
+typedef Fetch = Future<Uint8List> Function(Uri url, int maxBytes);
+
+/// The body of [url] as it comes, for the package.
+typedef OpenStream = Future<Stream<List<int>>> Function(Uri url);
 
 /// Finds, checks and downloads desktop releases, the way the server checks
 /// its own (docs/updates.md): the newest `desktop-vX.Y.Z` release on GitHub
@@ -143,7 +253,9 @@ class DesktopUpdater {
     required this.arch,
     required this.kind,
     required this._fetch,
-    this._key,
+    required this._open,
+    required this._key,
+    this.packageDeadline = const Duration(minutes: 20),
     this.source = 'https://api.github.com/repos/neodeskapp/neopbx/releases?per_page=30',
   });
 
@@ -157,14 +269,21 @@ class DesktopUpdater {
   /// an update comes as the same kind.
   final String kind;
   final String source;
-  final Fetch _fetch;
-  final Uint8List? _key;
 
-  Future<Object?> _json(Uri url) async {
+  /// How long the package's download may take.
+  final Duration packageDeadline;
+  final Fetch _fetch;
+  final OpenStream _open;
+  final Uint8List _key;
+
+  Future<Uint8List> _get(Uri url, int maxBytes) async {
+    if (!updateUrlAllowed(url)) throw UpdateException(UpdateProblem.unreachable, 'not fetched from ${url.host}');
     try {
-      return jsonDecode(utf8.decode(await _fetch(url)));
-    } on FormatException catch (e) {
-      throw UpdateException(UpdateProblem.badManifest, e.message);
+      return await _fetch(url, maxBytes);
+    } on UpdateException {
+      rethrow;
+    } on Object catch (e) {
+      throw UpdateException(UpdateProblem.unreachable, '$e');
     }
   }
 
@@ -173,19 +292,18 @@ class DesktopUpdater {
   Future<AvailableUpdate?> check({bool prerelease = false}) async {
     final Object? releases;
     try {
-      releases = await _json(Uri.parse(source));
-    } on UpdateException {
-      rethrow;
-    } on Object catch (e) {
-      throw UpdateException(UpdateProblem.unreachable, '$e');
+      releases = jsonDecode(utf8.decode(await _get(Uri.parse(source), maxReleaseListBytes)));
+    } on FormatException {
+      throw const UpdateException(UpdateProblem.badManifest, 'releases');
     }
     if (releases is! List) throw const UpdateException(UpdateProblem.badManifest, 'releases');
     Map<String, Object?>? best;
     AppVersion? bestVersion;
-    for (final r in releases.whereType<Map<String, Object?>>()) {
+    for (final r in releases) {
+      if (r is! Map<String, Object?>) continue;
       final tag = r['tag_name'];
-      if (tag is! String || !tag.startsWith(desktopTagPrefix) || r['draft'] == true) continue;
-      if (r['prerelease'] == true && !prerelease) continue;
+      if (tag is! String || !tag.startsWith(desktopTagPrefix) || r['draft'] != false) continue;
+      if (r['prerelease'] != false && !prerelease) continue;
       final v = AppVersion.parse(tag.substring(desktopTagPrefix.length));
       if (v == null || !(v > current)) continue;
       if (bestVersion == null || v > bestVersion) {
@@ -195,10 +313,15 @@ class DesktopUpdater {
     }
     if (best == null || bestVersion == null) return null;
 
+    final assets = best['assets'];
+    if (assets is! List) throw const UpdateException(UpdateProblem.badManifest, 'assets');
     Uri? asset(String name) {
-      for (final a in (best!['assets'] as List? ?? const []).whereType<Map<String, Object?>>()) {
-        if (a['name'] == name && a['browser_download_url'] is String) {
-          return Uri.parse(a['browser_download_url']! as String);
+      for (final a in assets) {
+        if (a is Map<String, Object?> && a['name'] == name) {
+          final url = a['browser_download_url'];
+          final uri = url is String ? Uri.tryParse(url) : null;
+          if (uri == null || !updateUrlAllowed(uri)) throw const UpdateException(UpdateProblem.unreachable, 'asset');
+          return uri;
         }
       }
       return null;
@@ -207,23 +330,26 @@ class DesktopUpdater {
     final manifestUrl = asset('manifest.json');
     final sigUrl = asset('manifest.json.sig');
     if (manifestUrl == null || sigUrl == null) throw const UpdateException(UpdateProblem.badManifest, 'unsigned');
-    final key = _key;
-    if (key == null) throw const UpdateException(UpdateProblem.noKey);
-    final manifest = await _fetch(manifestUrl);
-    final sig = await _fetch(sigUrl);
-    if (sig.length != 64 || !ed.verify(ed.PublicKey(key), manifest, sig)) {
-      throw const UpdateException(UpdateProblem.badSignature);
+    final manifest = await _get(manifestUrl, maxManifestBytes);
+    final sig = await _get(sigUrl, maxSignatureBytes);
+    bool good;
+    try {
+      good = sig.length == 64 && ed.verify(ed.PublicKey(_key), manifest, sig);
+    } on Object {
+      good = false;
     }
-    final m = await _parseManifest(manifest);
+    if (!good) throw const UpdateException(UpdateProblem.badSignature);
+    final m = _parseManifest(manifest);
     if (m.$1 != bestVersion) throw UpdateException(UpdateProblem.badManifest, 'version ${m.$1} in ${best['tag_name']}');
     final package = m.$2.where((p) => p.os == os && p.arch == arch && p.name.endsWith('.$kind')).firstOrNull;
     if (package == null) throw UpdateException(UpdateProblem.noPackage, '$os $arch $kind');
     final url = asset(package.name);
     if (url == null) throw UpdateException(UpdateProblem.noPackage, package.name);
-    return AvailableUpdate(version: bestVersion, package: package, url: url, notes: '${best['body'] ?? ''}');
+    final notes = best['body'];
+    return AvailableUpdate(version: bestVersion, package: package, url: url, notes: notes is String ? notes : '');
   }
 
-  Future<(AppVersion, List<UpdatePackage>)> _parseManifest(Uint8List data) async {
+  (AppVersion, List<UpdatePackage>) _parseManifest(Uint8List data) {
     final Object? raw;
     try {
       raw = jsonDecode(utf8.decode(data));
@@ -235,15 +361,20 @@ class DesktopUpdater {
     }
     final version = AppVersion.parse('${raw['version']}');
     final files = raw['files'];
-    if (version == null || files is! List) throw const UpdateException(UpdateProblem.badManifest, 'version');
+    if (version == null || files is! List || files.length > 64) {
+      throw const UpdateException(UpdateProblem.badManifest, 'version');
+    }
     final out = <UpdatePackage>[];
-    for (final f in files.whereType<Map<String, Object?>>()) {
+    for (final f in files) {
+      if (f is! Map<String, Object?>) throw const UpdateException(UpdateProblem.badManifest, 'file');
       final name = f['name'], os = f['os'], arch = f['arch'], size = f['size_bytes'], sum = f['sha256'];
       if (name is! String ||
-          !RegExp(r'^neopbx-desktop-[a-z0-9.-]+$').hasMatch(name) ||
+          !RegExp(r'^neopbx-desktop-[a-z0-9.-]{1,120}$').hasMatch(name) ||
           os is! String ||
           arch is! String ||
           size is! int ||
+          size <= 0 ||
+          size > 1024 * 1024 * 1024 ||
           sum is! String ||
           !RegExp(r'^[0-9a-f]{64}$').hasMatch(sum)) {
         throw const UpdateException(UpdateProblem.badManifest, 'file');
@@ -253,21 +384,117 @@ class DesktopUpdater {
     return (version, out);
   }
 
-  /// Downloads [update]'s package into [folder] and checks it against the
-  /// manifest; a package that does not match is deleted.
+  /// Downloads [update]'s package into [folder] (a folder only this account
+  /// may use, made for it) and checks it against the manifest as it comes:
+  /// never more than its signed size, within [packageDeadline]. A package
+  /// that does not arrive whole and matching is deleted.
   Future<File> download(AvailableUpdate update, Directory folder) async {
-    final Uint8List bytes;
-    try {
-      bytes = await _fetch(update.url);
-    } on Object catch (e) {
-      throw UpdateException(UpdateProblem.unreachable, '$e');
-    }
-    if (bytes.length != update.package.size || sha256.convert(bytes).toString() != update.package.sha256) {
-      throw const UpdateException(UpdateProblem.badDownload);
-    }
-    await folder.create(recursive: true);
     final file = File('${folder.path}${Platform.pathSeparator}${update.package.name}');
-    await file.writeAsBytes(bytes, flush: true);
-    return file;
+    final RandomAccessFile out;
+    try {
+      // A new file of its own: nothing there before is taken.
+      await file.create(exclusive: true);
+      out = await file.open(mode: FileMode.writeOnly);
+    } on Object catch (e) {
+      throw UpdateException(UpdateProblem.badDownload, '$e');
+    }
+    final digest = _DigestSink();
+    final hasher = sha256.startChunkedConversion(digest);
+    var length = 0;
+    var ok = false;
+    try {
+      if (!updateUrlAllowed(update.url)) throw const UpdateException(UpdateProblem.unreachable, 'package');
+      final Stream<List<int>> body;
+      try {
+        body = await _open(update.url);
+      } on Object catch (e) {
+        throw UpdateException(UpdateProblem.unreachable, '$e');
+      }
+      final done = Completer<void>();
+      void fail(UpdateException e) {
+        if (!done.isCompleted) done.completeError(e);
+      }
+
+      late final StreamSubscription<List<int>> sub;
+      final timer = Timer(packageDeadline, () {
+        unawaited(sub.cancel());
+        fail(const UpdateException(UpdateProblem.unreachable, 'too slow'));
+      });
+      sub = body.listen(
+        (chunk) {
+          length += chunk.length;
+          if (length > update.package.size) {
+            unawaited(sub.cancel());
+            fail(const UpdateException(UpdateProblem.badDownload, 'too large'));
+            return;
+          }
+          sub.pause();
+          hasher.add(chunk);
+          out
+              .writeFrom(chunk)
+              .then(
+                (_) => sub.resume(),
+                onError: (Object e) {
+                  unawaited(sub.cancel());
+                  fail(UpdateException(UpdateProblem.badDownload, '$e'));
+                },
+              );
+        },
+        onError: (Object e) => fail(UpdateException(UpdateProblem.unreachable, '$e')),
+        onDone: () {
+          if (!done.isCompleted) done.complete();
+        },
+        cancelOnError: true,
+      );
+      try {
+        await done.future;
+      } finally {
+        timer.cancel();
+      }
+      await out.flush();
+      hasher.close();
+      if (length != update.package.size || digest.value.toString() != update.package.sha256) {
+        throw const UpdateException(UpdateProblem.badDownload);
+      }
+      ok = true;
+      return file;
+    } finally {
+      try {
+        await out.close();
+      } on Object {
+        // Closed already.
+      }
+      if (!ok) {
+        try {
+          await file.delete();
+        } on Object {
+          // Gone already.
+        }
+      }
+    }
   }
+
+  /// Checks once more, right before it is started, that [file] is the
+  /// package [update] names: a regular file, not a link, of its size and
+  /// SHA-256.
+  Future<bool> verify(File file, AvailableUpdate update) async {
+    try {
+      if (FileSystemEntity.typeSync(file.path, followLinks: false) != FileSystemEntityType.file) return false;
+      if (await file.length() != update.package.size) return false;
+      final sum = await sha256.bind(file.openRead()).first;
+      return sum.toString() == update.package.sha256;
+    } on Object {
+      return false;
+    }
+  }
+}
+
+class _DigestSink implements Sink<Digest> {
+  late Digest value;
+
+  @override
+  void add(Digest data) => value = data;
+
+  @override
+  void close() {}
 }
