@@ -41,13 +41,6 @@
 				"tabs": []
 			},
 			{
-				"id": "fax",
-				"href": "/phone/fax",
-				"text": "Fax",
-				"keywords": "pdf send receive",
-				"tabs": []
-			},
-			{
 				"id": "recordings",
 				"href": "/phone/recordings",
 				"text": "Recordings",
@@ -224,12 +217,6 @@
 						"href": "/admin/incoming-calls/voicemail",
 						"text": "Shared voicemail",
 						"keywords": "mailboxes"
-					},
-					{
-						"id": "fax",
-						"href": "/admin/incoming-calls/fax",
-						"text": "Fax",
-						"keywords": "fax boxes"
 					}
 				]
 			},

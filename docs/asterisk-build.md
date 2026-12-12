@@ -188,7 +188,7 @@ TLS 1.2 and 1.3 and refuses 1.0 and 1.1. A transport without `method` still spea
   ten seconds.
 - Health check: `core waitfullybooted` over the control socket.
 - Exposed ports: 5060 UDP and TCP, 5061 TCP, 10000 to 10999 UDP. NeoPBX sets the real ones in the
-  configuration. Asterisk's HTTP server (ARI) is not exposed: the config writer binds it to the
+  configuration (its RTP range is 10082 to 10999 by default). Asterisk's HTTP server (ARI) is not exposed: the config writer binds it to the
   loopback address, and the server reaches it from the same network namespace (P8, P20).
 
 `docker/asterisk/test/smoke.sh [image]` checks the image: it refuses to start without

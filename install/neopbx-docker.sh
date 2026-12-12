@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.231"
+VERSION="0.0.298"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -300,7 +300,7 @@ NEOPBX_PROVISIONING_PORT=3377
 # SIP over UDP and TCP, SIP over TLS, and the UDP ports for audio and video.
 NEOPBX_SIP_PORT=5060
 NEOPBX_SIP_TLS_PORT=5061
-NEOPBX_RTP_PORT_START=10000
+NEOPBX_RTP_PORT_START=10082
 NEOPBX_RTP_PORT_END=10999
 
 # The public IP address or host name phones outside the local networks
@@ -373,6 +373,7 @@ write_env() {
 		ok "Wrote $file"
 		return
 	fi
+	move_old_rtp_range "$file"
 	local key missing=()
 	while read -r key; do
 		env_has "$file" "$key" || missing+=("$key")
@@ -393,6 +394,41 @@ write_env() {
 		done
 	} >>"$file"
 	ok "Kept $file and added ${missing[*]}"
+}
+
+# Browsers never send to UDP port 10080, so a range that holds it leaves
+# browser calls that get it without sound. The default before it left that
+# port, exactly 10000 to 10999, moves to 10082 to 10999 at an update; a
+# range set by hand that holds 10080 stops an install and is kept, with a
+# warning, by an update (Admin Home names it too).
+RTP_BLOCKED_PORT=10080
+
+rtp_holds_blocked_port() {
+	[ "$1" -le "$RTP_BLOCKED_PORT" ] && [ "$RTP_BLOCKED_PORT" -le "$2" ]
+}
+
+# move_old_rtp_range: an existing settings file with the old default range
+# gets the new one
+move_old_rtp_range() {
+	local file=$1
+	if [ "$(env_get NEOPBX_RTP_PORT_START)" = 10000 ] && [ "$(env_get NEOPBX_RTP_PORT_END)" = 10999 ]; then
+		sed -i -E 's/^([[:space:]]*(export[[:space:]]+)?NEOPBX_RTP_PORT_START=)["'"'"']?10000["'"'"']?[[:space:]]*$/\110082/' "$file"
+		ok "Moved the audio ports in $file to 10082-10999: browsers never send to port 10080."
+	fi
+}
+
+# check_rtp_range install|update: a range that holds 10080 stops an install
+# and is kept by an update with a warning
+check_rtp_range() {
+	local start end
+	start=$(env_get NEOPBX_RTP_PORT_START 10082)
+	end=$(env_get NEOPBX_RTP_PORT_END 10999)
+	rtp_holds_blocked_port "$start" "$end" || return 0
+	if [ "$1" = install ]; then
+		die "The audio ports $start-$end hold port 10080. Browsers never send to port 10080: start the range above it." \
+			"Set NEOPBX_RTP_PORT_START to 10082 or higher in $DIR/.env and run the install again."
+	fi
+	warn "The audio ports $start-$end hold port 10080, which browsers never send to: a browser call that gets it has no sound. Start the range above it in the console (Settings, Network) or in $DIR/.env."
 }
 
 # ---- Files and folders ----
@@ -603,7 +639,7 @@ check_ports() {
 	ari=$(env_get NEOPBX_ASTERISK_ARI_URL http://127.0.0.1:8088)
 	ari=${ari##*:}
 	ari=${ari%%/*}
-	rtp_start=$(env_get NEOPBX_RTP_PORT_START 10000)
+	rtp_start=$(env_get NEOPBX_RTP_PORT_START 10082)
 	rtp_end=$(env_get NEOPBX_RTP_PORT_END 10999)
 	local tcp udp p
 	tcp=$(ss -Hltn 2>/dev/null | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
@@ -720,6 +756,7 @@ cmd_install() {
 	fi
 	mkdir -p "$DIR"
 	write_env
+	check_rtp_range install
 	check_ports
 	# From here on a failed install leaves files and maybe containers; a
 	# second install refuses them, and update would not make the owner
@@ -802,6 +839,7 @@ cmd_update() {
 	[ -f "$DIR/.env" ] || die "NeoPBX is not installed in $DIR: .env is missing." "Install it: neopbx-docker.sh install"
 	copy_files
 	write_env
+	check_rtp_range update
 	make_folders
 	get_images
 

@@ -383,6 +383,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	notifier := notifications.New(push, mobile)
 	registry.Add("push notifications", notifier.Run)
 	vm.SetPush(notifier.Voicemail)
+	faxes.SetPush(notifier.Fax)
+	faxes.SetReceivedPush(notifier.FaxReceived)
 	// Call recording gives every answered call a recorder and turns
 	// Asterisk's recordings into files of the media folder.
 	rec, err := recording.New(recording.Options{Store: db, MediaDir: cfg.MediaDir, Secret: secret,
@@ -481,7 +483,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
-	siteSrv.setHandler(certManager, srv)
+	siteSrv.setHandler(certManager, srv, srv.Phones())
 	flowRuntime.SetMailer(callflows.MailQueue{Service: srv.Deps().Mail, DB: db})
 	if sp := srv.Deps().Speech; sp != nil {
 		flowRuntime.SetSpeech(&transcripts.FlowSpeech{Service: sp, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir})
@@ -506,7 +508,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		link.Stop()
 		return exitFailed
 	}
-	phoneSrv, err := startPhones(cfg, certManager, srv)
+	phoneSrv, err := startPhones(cfg, certManager, srv, srv.Phones())
 	if err != nil {
 		log.Printf("FATAL: %v", err)
 		web.shutdown(context.Background())

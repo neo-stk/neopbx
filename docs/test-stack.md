@@ -52,7 +52,7 @@ Environment of `start`:
 | `STACK_SEED=0`            | No seed: a new server, for the first-run setup                                          |
 | `STACK_SESSION_LIMIT=off` | 1000 sessions per account instead of 10, for suites that sign one account in many times |
 | `FAKEIDP_BROWSER_URL`     | The address browsers reach the fake provider at when a proxy is in front of it, such as a dev instance on a tailnet |
-| `FAKEIDP_BEHAVIOUR`       | How the fake provider answers a request for a fresh sign-in: empty asks every time, `authentik` follows authentik's rules (`prompt=login` once per session, `max_age` above 0 when its sign-in is older), `never_again` never asks again. A browser test switches it with `POST <provider>/test/behaviour` and `behaviour=<value>`, which also ends its sessions |
+| `FAKEIDP_BEHAVIOUR`       | How the fake provider answers a request for a fresh sign-in: empty asks every time, `authentik` follows authentik's rules (`prompt=login` once per session, `max_age` above 0 when its sign-in is older), `never_again` never asks again. A browser test switches it with `POST <provider>/test/behaviour` and `behaviour=<value>`, which also ends its sessions; `auth_time=omit` leaves `auth_time` out of its ID tokens, as Microsoft Entra ID does without the optional claim, and `auth_time=send` puts it back |
 
 Every instance runs with the rate limits and the per-address failure limit raised, because the
 suites send everything from one address. The account lockout keeps its default (10 failures).
@@ -178,7 +178,9 @@ switched off. `web-ui/e2e/identity` signs them in.
 An instance started with `NEOPBX_ASTERISK=on NEOPBX_ASTERISK_SIMULATED=on` runs the real call
 engine against an Asterisk in memory (`asterisk/simulated`): every seeded device that is on is a
 phone (registered, except the web callers) that answers after three seconds, so calls made with
-`POST /api/calls` go through the engine, the journal and the live events:
+`POST /api/calls` go through the engine, the journal and the live events. A fax sent from the
+console plays page by page, two seconds to negotiate and four seconds a page
+([fax.md](fax.md#a-slow-fax-for-screenshots-and-browser-tests)):
 
 ```sh
 STACK_SESSION_LIMIT=off .github/test-stack/up.sh start live /tmp/neopbx-bin NEOPBX_ASTERISK=on NEOPBX_ASTERISK_SIMULATED=on
@@ -235,7 +237,7 @@ Why each piece is there:
 - **The network:** `NEOPBX_EXTERNAL_ADDRESS` is the address phones reach the machine at, and
   `NEOPBX_LOCAL_NETWORKS` the networks that reach it directly. With either set the seed leaves
   its made-up network out (see [The seed](#the-seed)). The transports bind every address on
-  `NEOPBX_SIP_PORT` (5060), 5061 for TLS and the RTP range (10000 to 10999 by default); a
+  `NEOPBX_SIP_PORT` (5060), 5061 for TLS and the RTP range (10082 to 10999 by default); a
   firewall decides who reaches them. Pick other ports with `NEOPBX_SIP_PORT`,
   `NEOPBX_RTP_PORT_START` and `NEOPBX_RTP_PORT_END` when the host's are taken.
 - **SIP over TLS** needs a certificate that names the public host: `NEOPBX_CERT_SOURCE=files`

@@ -2,7 +2,8 @@
  * Lines › Providers against a seeded server (.github/test-stack/up.sh,
  * phone engine off): the list with each line's state in words, Add
  * provider from a known provider and by hand, a line's page with its
- * state, Test connection, one Save, the departments, turning it off and
+ * state, Test connection, one Save, where a line made by hand reads the
+ * called number, the departments, turning it off and
  * deleting it, what a department role may do, and that the pages follow
  * the live events instead of asking the server again and again. Each test
  * removes what it made. Nothing is dialled and no provider is asked: the
@@ -370,6 +371,37 @@ test.describe("A line's page", () => {
 			await page.getByLabel('Calls at once').fill('x');
 			await page.getByRole('button', { name: 'Save changes' }).click();
 			await expect(page.getByText('Enter 0 to 10000.')).toBeVisible();
+		} finally {
+			await removeTrunk(api, name);
+		}
+	});
+
+	test('a line made by hand reads the called number where the person picks', async ({ page, baseURL }) => {
+		const name = 'Called from e2e';
+		const api = await ownerApi(baseURL!);
+		await removeTrunk(api, name);
+		const t = await write<{ id: string }>(api, 'POST', '/api/trunks', {
+			name,
+			template_id: 'generic',
+			transport: 'udp',
+			settings: { mode: 'address', host: '192.0.2.43' }
+		});
+		try {
+			await open(page, `/admin/lines/providers/${t.id}`, name);
+			const place = page.getByLabel('Called number from');
+			await expect(place).toHaveValue('');
+			await place.selectOption({ label: 'P-Called-Party-ID' });
+			const sent = nextRequest(page, 'PATCH', /\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			expect(bodyOf(await sent)).toMatchObject({
+				settings: { host: '192.0.2.43', inbound_source: 'header', inbound_header: 'P-Called-Party-ID' }
+			});
+			await expect(toast(page, `${name} saved.`)).toBeVisible();
+			await page.reload();
+			await expect(page.getByLabel('Called number from')).toHaveValue('called_party');
+			// Without a phone engine no call was seen, so there is nothing to list.
+			await expect(page.getByText('Where the last calls carried the called number')).toHaveCount(0);
+			await expectNoAxeViolations(page);
 		} finally {
 			await removeTrunk(api, name);
 		}

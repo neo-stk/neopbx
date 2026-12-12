@@ -699,8 +699,8 @@
         "value": "<volatile>"
        },
        {
-        "about": "First UDP port for audio and video.",
-        "default": "10000",
+        "about": "First UDP port for audio and video; the range must not hold 10080, which browsers never send to.",
+        "default": "10082",
         "name": "NEOPBX_RTP_PORT_START",
         "restart": false,
         "saved_key": "rtp.port_start",

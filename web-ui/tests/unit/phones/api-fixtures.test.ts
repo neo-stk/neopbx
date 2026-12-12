@@ -62,9 +62,9 @@ describe('the fixtures of the desk phone pages', () => {
 		expect(check(answerSchema('get', '/api/provisioning/fetches'), log as never)).not.toEqual([]);
 	});
 
-	test('no fixture holds a real token or password', () => {
+	test('no fixture holds a real token, and the provisioning answer no SIP password (P91)', () => {
 		const text = fs.readFileSync(path.join(root, 'tests/fixtures/phones/provisioning.json'), 'utf8');
 		expect(text).toContain('fixture-token-not-a-real-one');
-		expect(text).toContain('fixture-sip-password-not-real');
+		expect(text).not.toContain('"password"');
 	});
 });

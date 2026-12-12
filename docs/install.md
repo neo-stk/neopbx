@@ -54,7 +54,7 @@ through Docker's port mapping.
 | off | TCP | server | all addresses | `NEOPBX_PROVISIONING_HTTP_PORT` | Desk phones only, plain HTTP for the files without secrets; 0 (off) by default |
 | 5060 | UDP and TCP | Asterisk | all addresses | `NEOPBX_SIP_PORT` | SIP for phones and trunks |
 | 5061 | TCP | Asterisk | all addresses | `NEOPBX_SIP_TLS_PORT` | SIP over TLS with the server's certificate (`NEOPBX_SIP_TLS`) |
-| 10000 to 10999 | UDP | Asterisk | all addresses | `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | Audio and video (RTP) |
+| 10082 to 10999 | UDP | Asterisk | all addresses | `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | Audio and video (RTP). A rule or port forward for 10000 to 10999 still fits |
 | 4000 to 4999 | UDP | Asterisk | all addresses, per fax call | (fixed) | T.38 fax |
 | 8088 | TCP | Asterisk | 127.0.0.1 only | `NEOPBX_ASTERISK_ARI_URL` | ARI, for the server only |
 | 50000 to 50999 | UDP | LiveKit | all addresses | `NEOPBX_MEETINGS_RTC_PORT_START`, `NEOPBX_MEETINGS_RTC_PORT_END` | Video meetings' audio and video, with `NEOPBX_MEETINGS` on ([meetings.md](meetings.md)) |
@@ -227,7 +227,7 @@ change touches.
 | `NEOPBX_SIP_BIND` | none | The one IP address SIP and audio listen on, for a machine with several addresses (a VPN address for phones next to a public one); empty for every address. It replaces the IPv6 transports and needs a restart of Asterisk. |
 | `NEOPBX_SIP_TLS_CIPHERS` | none | TLS 1.2 suites of SIP over TLS in OpenSSL's names; empty takes ECDHE with AEAD only. |
 | `NEOPBX_SIP_IPV6` | `off` | SIP and audio over IPv6 next to IPv4: `on`, `off`, or `auto`, which is on when the machine has a public IPv6 address. |
-| `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | `10000`, `10999` | The RTP range. |
+| `NEOPBX_RTP_PORT_START`, `NEOPBX_RTP_PORT_END` | `10082`, `10999` | The RTP range. It must not hold 10080: browsers never send to that port, so a browser call that gets it has no sound. The old default 10000 to 10999 becomes 10082 to 10999 by itself; another range that holds 10080 is kept and named on Admin Home until you change it. |
 | `NEOPBX_EXTERNAL_ADDRESS`, `NEOPBX_LOCAL_NETWORKS` | none | NAT: the public IPv4 address or host name, and the networks that reach the server directly. See [Behind NAT](#behind-nat). |
 | `NEOPBX_TRUST_PROXY` | `off` | Which proxies may name the client. |
 | `NEOPBX_TIMEZONE` | `UTC` | The server's time zone. Asterisk always runs in UTC. |

@@ -58,6 +58,48 @@ var dp755Accounts = []grandstreamAccount{
 		codec: []int{31251, 31252, 31253, 31254, 31255, 31256, 31257, 31258}},
 }
 
+// dp755AccountReset are each account's settings NeoPBX does not use but
+// writes at every fetch, so that what someone set by hand on account N
+// does not move with the account to another person's handset (#1252):
+// Secondary SIP Server, Outbound Proxy, Backup Outbound Proxy, Dial Plan
+// Prefix, Dial Plan, Accept Incoming SIP from Proxy Only, Check SIP User
+// ID for Incoming INVITE and Authenticate Incoming INVITE, read off the
+// DP755 1.0.3.27 template like dp755Accounts.
+var dp755AccountReset = [][8]int{
+	{2312, 48, 2333, 66, 290, 2347, 258, 2346},
+	{2412, 403, 2433, 419, 459, 2447, 449, 2446},
+	{2512, 503, 2533, 519, 559, 2547, 549, 2546},
+	{2612, 603, 2633, 619, 659, 2647, 649, 2646},
+	{2712, 1703, 2733, 1719, 1759, 2747, 1749, 2746},
+	{2812, 1803, 2833, 1819, 1859, 2847, 1849, 2846},
+	{51612, 50603, 51633, 50619, 50659, 51647, 50649, 51646},
+	{51712, 50703, 51733, 50719, 50759, 51747, 50749, 51746},
+	{51812, 50803, 51833, 50819, 50859, 51847, 50849, 51846},
+	{51912, 50903, 51933, 50919, 50959, 51947, 50949, 51946},
+	{52012, 51003, 52033, 51019, 51059, 52047, 51049, 52046},
+	{52112, 51103, 52133, 51119, 51159, 52147, 51149, 52146},
+	{52212, 51203, 52233, 51219, 51259, 52247, 51249, 52246},
+	{52312, 51303, 52333, 51319, 51359, 52347, 51349, 52346},
+	{52412, 51403, 52433, 51419, 51459, 52447, 51449, 52446},
+	{52512, 51503, 52533, 51519, 51559, 52547, 51549, 52546},
+	{31312, 30903, 31333, 30919, 30959, 31347, 30949, 31346},
+	{31412, 31003, 31433, 31019, 31059, 31447, 31049, 31446},
+	{31512, 31103, 31533, 31119, 31159, 31547, 31149, 31546},
+	{31612, 31203, 31633, 31219, 31259, 31647, 31249, 31646},
+}
+
+// dp755ResetValues are the values: no other server or proxy, the
+// template's dial plan without a prefix. The two incoming checks, Accept
+// Incoming SIP from Proxy Only and Check SIP User ID for Incoming INVITE,
+// stay off, Grandstream's defaults, which no other Grandstream file
+// NeoPBX writes changes: read literally, the guide rejects a call whose
+// Request-URI does not name the SIP server, and Asterisk sends calls to
+// the base's own address; whether either can be on is #1384.
+// Authenticate Incoming INVITE stays off, its template default: on, the
+// handset would challenge NeoPBX's own INVITEs, which Asterisk does not
+// answer for a call to a device.
+var dp755ResetValues = [8]string{"", "", "", "", `{ x+ | \+x+ | *x+ | *xx*x+ }`, "0", "0", "0"}
+
 // dp755RingingMode is account 1's Ringing Mode: 1 to 10 ring one handset,
 // 103 rings every handset the account is assigned to (none here).
 const (
@@ -86,6 +128,9 @@ func (c *grandstreamConfig) dp755(m *Model, p *Profile, codecs []string, warn fu
 	}
 	c.numberedAccounts(&q, codecs, dp755Accounts[:min(m.Lines, len(dp755Accounts))], warn)
 	for a := range min(m.Lines, len(dp755Accounts)) {
+		for i, param := range dp755AccountReset[a] {
+			c.number(param, dp755ResetValues[i])
+		}
 		hs := 0
 		if a < len(lines) {
 			hs = lines[a].Handset

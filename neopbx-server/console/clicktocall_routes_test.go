@@ -106,8 +106,13 @@ func TestClickToCallPairingGivesATokenThatOnlyCalls(t *testing.T) {
 		if cur["api_token"].(map[string]any)["purpose"] != "click_to_call" || len(cur["permissions"].([]any)) != 0 {
 			t.Fatalf("current %v", cur)
 		}
+		// The server's emergency numbers, so the extension asks before a
+		// call to one (#1258), but not the routes behind them
+		if got := use.do("GET", "/api/emergency/numbers", nil).want(t, 200, "emergency numbers").data(); got["country"] != "DE" {
+			t.Fatalf("emergency numbers with the click to call token: %v", got)
+		}
 		// Nothing else: not the console's routes, not even one's own calls
-		for _, path := range []string{"/api/users", "/api/calls", "/api/me", "/api/webcaller/me", "/api/phonebook/lookup?number=1"} {
+		for _, path := range []string{"/api/users", "/api/calls", "/api/me", "/api/webcaller/me", "/api/phonebook/lookup?number=1", "/api/emergency"} {
 			if a := use.do("GET", path, nil); a.status != 403 || a.code() != "token_purpose" {
 				t.Errorf("GET %s with the click to call token: %d %s", path, a.status, a.raw)
 			}

@@ -1,3 +1,5 @@
+import '../calls/emergency_numbers.dart';
+
 const _maxPasteChars = 4096;
 const _maxSmartPasteRawChars = 320;
 
@@ -58,7 +60,12 @@ final _sentenceCandidate = RegExp(
   unicode: true,
 );
 final _precedingMixedAlnum = RegExp(r'(?:\+\s*)?(?:\d[\p{L}]|[\p{L}]\d)[\p{L}\d]*[\s\-()/.]*$', unicode: true);
-const _proseEmergencyNumbers = {
+
+/// Short numbers a pasted text may hold as a number: emergency numbers
+/// around the world and every emergency number of the countries a NeoPBX
+/// server can be in (#1284), the same as the app's list without a server's
+/// own (P90).
+final Set<String> proseEmergencyNumbers = {
   '000',
   '061',
   '080',
@@ -112,6 +119,7 @@ const _proseEmergencyNumbers = {
   '1669',
   '116000',
   '116117',
+  for (final c in EmergencyNumbers.serverCountries) ...EmergencyNumbers.byCountry[c]!,
 };
 
 String _sanitizePasteText(String raw) =>
@@ -262,7 +270,7 @@ String? _validateDirectChunk(
   if (cleaned.startsWith('+') && digitsOnly.length < 3) return null;
   if (digitsOnly.length > maxDigits) return null;
   if (digitsOnly.length >= minDigits) return cleaned;
-  if (allowShortEmergency && _proseEmergencyNumbers.contains(digitsOnly)) return cleaned;
+  if (allowShortEmergency && proseEmergencyNumbers.contains(digitsOnly)) return cleaned;
   return null;
 }
 
@@ -294,8 +302,8 @@ String? _extractFromSentence(String raw, {required bool strictSmartPaste}) {
     final digitsOnly = cleaned.replaceAll(RegExp(r'\D'), '');
     final len = digitsOnly.length;
     if (len > 16) continue;
-    final isEmergency = !strictSmartPaste && _proseEmergencyNumbers.contains(digitsOnly);
-    final isEmergencySmart = strictSmartPaste && _proseEmergencyNumbers.contains(digitsOnly) && raw.trim() == token;
+    final isEmergency = !strictSmartPaste && proseEmergencyNumbers.contains(digitsOnly);
+    final isEmergencySmart = strictSmartPaste && proseEmergencyNumbers.contains(digitsOnly) && raw.trim() == token;
     if (len < 6 && !isEmergency && !isEmergencySmart) continue;
     if (strictSmartPaste && _codeLike.hasMatch(cleaned)) continue;
     if (cleaned.startsWith('+') && len < 5) continue;

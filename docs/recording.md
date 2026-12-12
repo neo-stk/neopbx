@@ -84,6 +84,14 @@ has room again). The service measures every minute and after each file.
 
 ## Rules
 
+A call to a help line is never recorded or transcribed, whatever the rules say: the engine gives it
+no recording companion and refuses on-demand recording ([calling.md](calling.md#help-lines)).
+Nor is a fax: when a call turns into one (its fax machine is detected, a person takes it as a fax,
+or it reaches a fax box), a recording that runs stops at that moment, before the fax starts, and
+what was recorded before is kept like any recording of the rule (decision P106); recording cannot
+start again, and on-demand recording answers `call_is_fax`
+([fax.md](fax.md#fax-calls-are-not-recorded)).
+
 | Field | Values |
 |---|---|
 | `applies_to` | `extension`, `queue`, `trunk`, `department`, `server` |

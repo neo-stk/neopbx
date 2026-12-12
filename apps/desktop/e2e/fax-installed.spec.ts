@@ -2,10 +2,14 @@
  * Print to fax with the installed app on Windows and macOS, as a customer
  * gets it: the unsigned installer's app with the fake phone system of
  * fake-pbx.ts (no test stack runs there), the printer put into the system,
- * a real print from a system program (Notepad on Windows, lp on macOS), the
- * window driven over Chromium's remote debugging port (the packaged app's
- * fuses keep Node's inspector off, so Playwright's Electron launcher
- * cannot attach), and the fax checked where the fake system received it.
+ * a real print from a system program (Out-Printer on Windows, lp on macOS),
+ * the fake system's page driven over Chromium's remote debugging port (the
+ * packaged app's fuses keep Node's inspector off, so Playwright's Electron
+ * launcher cannot attach), and the fax checked where the fake system
+ * received it. No test stack runs there, so the fake system's page stands
+ * in for the web caller's sender (fake-pbx.ts): it takes the printouts
+ * through the app's bridge exactly as the web caller does, which the
+ * Linux test (fax-printer.spec.ts) drives against the real one.
  * Then a second account of the computer tries to print through the first
  * one's printer, signing out takes the printer away, and on Windows
  * uninstalling does too.
@@ -76,12 +80,32 @@ async function launch(): Promise<void> {
 
 const pages = (): Page[] => browser.contexts().flatMap((c) => c.pages());
 
-async function faxWindow(): Promise<Page> {
-	const find = () => pages().filter((p) => !p.isClosed() && p.url().endsWith('/fax.html')).pop();
+/** The fake system's page, where the printouts go */
+async function systemPage(): Promise<Page> {
+	const find = () => pages().find((p) => !p.isClosed() && p.url().startsWith(fake.url));
 	await expect.poll(() => !!find(), { timeout: 120_000 }).toBe(true);
-	const w = find()!;
-	await expect(w.getByRole('heading', { level: 1, name: 'Send as fax' })).toBeVisible();
+	return find()!;
+}
+
+/** The page's sender, open with a printout */
+async function sender(timeout = 120_000): Promise<Page> {
+	const w = await systemPage();
+	await expect(w.getByRole('dialog', { name: 'New fax' })).toBeVisible({ timeout });
 	return w;
+}
+
+/** Whether the page's sender is open */
+const senderOpen = async () => (await systemPage()).getByRole('dialog', { name: 'New fax' }).isVisible();
+
+/**
+ * Printouts that come right after the printer program started are ones the
+ * print system kept while it was away (fax-handoff.ts): they are offered,
+ * not opened. A test of a printout made now starts after that.
+ */
+let quietAt = 0;
+async function afterBacklog(): Promise<void> {
+	const wait = quietAt - Date.now();
+	if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 }
 
 /** Reloads the fake system's window: the app looks again whether the person may send faxes. */
@@ -123,6 +147,8 @@ test.afterAll(async () => {
 
 test('the installed app puts NeoPBX Fax into the system, with no driver to install', async () => {
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+	// The printer program runs from here on
+	quietAt = Date.now() + 47_000;
 	const list = printers();
 	console.log(list);
 	// The secret is not on show: Windows keeps it in the port of an account-only printer, CUPS hides the password
@@ -176,26 +202,20 @@ async function printerShots(): Promise<void> {
 	}
 }
 
-test('a print from a system program reaches the window and the fax reaches the phone system', async () => {
+test("a print from a system program opens the sender of the signed-in system's page, and the fax reaches the phone system", async () => {
 	await printerShots();
+	await afterBacklog();
 	if (win) {
 		// PowerShell's Out-Printer prints through Windows' spooler and its IPP class driver, as any program does
 		const name = printers().split('\n').find((l) => l.startsWith('NeoPBX Fax'))!.split(' | ')[0]!.trim();
 		ps(`Get-Content -Raw ${JSON.stringify(path.join(work, 'offer.txt')).replace(/"/g, "'")} | Out-Printer -Name '${name}'`);
 	} else execFileSync('lp', ['-d', ourQueue(), '-o', 'media=A4', path.join(work, 'offer.pdf')]);
-	const w = await faxWindow();
-	await expect(w.locator('.fax-pages img').first()).toBeVisible();
-	if (shots) {
-		await w.getByLabel('Fax number').fill('+49 30 23125 941');
-		for (const scheme of ['light', 'dark'] as const) {
-			await w.emulateMedia({ colorScheme: scheme });
-			await w.screenshot({ path: path.join(shots, `window-${process.platform}-${scheme}.png`) });
-		}
-		await w.emulateMedia({ colorScheme: null });
-	}
-	await w.getByLabel('Fax number').fill('+49 30 23125 941');
-	await w.getByRole('button', { name: 'Send fax' }).click();
+	const w = await sender();
+	await expect(w.locator('#files li')).toHaveCount(1);
+	await w.getByLabel('To').fill('+49 30 23125 941');
+	await w.getByRole('button', { name: /^Send \d+ pages?$/ }).click();
 	await expect.poll(() => fake.faxes.length, { timeout: 60_000 }).toBe(1);
+	await expect(w.getByRole('dialog', { name: 'New fax' })).toBeHidden();
 	const fax = fake.faxes[0]!;
 	expect(fax.number).toBe('+493023125941');
 	expect(fax.pages.length).toBeGreaterThan(0);
@@ -275,16 +295,18 @@ test("another account of the computer cannot print through this account's printe
 		expect(said).toMatch(/refused: .*(Unauthorized|Not allowed|Forbidden|not authorized)/i);
 		execFileSync('sudo', ['sysadminctl', '-deleteUser', 'faxbob'], { stdio: 'ignore' });
 	}
-	// Nothing came through: no window and no fax
+	// Nothing came through: no sender and no fax
 	await new Promise((r) => setTimeout(r, 15_000));
-	expect(pages().some((p) => !p.isClosed() && p.url().endsWith('/fax.html'))).toBe(false);
+	expect(await senderOpen()).toBe(false);
 	expect(fake.faxes.length).toBe(before);
 });
 
 /** Prints a text file with a system program: Out-Printer on Windows, lp on macOS. */
 function printText(file: string): void {
 	if (win) {
-		const name = printers().split('\n').find((l) => l.startsWith('NeoPBX Fax'))!.split(' | ')[0]!.trim();
+		// This account's printer: the one writing into its folder (another account's may be there too)
+		const own = path.join(userData(), 'fax-printer', 'spool', 'printout.pdf');
+		const name = printers().split('\n').find((l) => l.includes(own))!.split(' | ')[0]!.trim();
 		ps(`Get-Content -Raw '${file}' | Out-Printer -Name '${name}'`);
 	} else execFileSync('lp', ['-d', ourQueue(), file]);
 }
@@ -298,18 +320,22 @@ test('three documents printed in a row arrive as three printouts', async () => {
 		fs.writeFileSync(f, [`Note ${n} of 3`, '', ...Array.from({ length: n * 5 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
 		printText(f);
 	}
-	const w = await faxWindow();
-	await expect(w.getByText('2 more printouts are waiting.')).toBeVisible({ timeout: 120_000 });
+	const w = await sender();
+	await expect(w.getByText('2 more printouts waiting')).toBeVisible({ timeout: 120_000 });
 	await w.getByRole('button', { name: 'Add its pages to this fax' }).click();
-	await expect(w.getByText('Another printout is waiting.')).toBeVisible();
+	await expect(w.getByText('1 more printout waiting')).toBeVisible();
 	await w.getByRole('button', { name: 'Add its pages to this fax' }).click();
-	await expect(w.locator('.fax-pages img')).toHaveCount(3);
-	await expect(w.locator('#waiting-line')).toBeHidden();
+	await expect(w.locator('#files li')).toHaveCount(3);
+	await expect(w.locator('#more')).toBeHidden();
+	// Cancel loses nothing: the three wait again, offered, until they are discarded (#1549)
 	await w.getByRole('button', { name: 'Cancel' }).click();
-	await expect.poll(() => pages().some((p) => !p.isClosed() && p.url().endsWith('/fax.html')), { timeout: 30_000 }).toBe(false);
+	await expect(w.getByRole('dialog', { name: 'New fax' })).toBeHidden();
+	await expect(w.getByText(/^3 printouts waiting since /)).toBeVisible();
+	await w.getByRole('button', { name: 'Discard' }).click();
+	await expect(w.locator('#offer')).toBeHidden();
 });
 
-test('documents printed while the app is closed wait and come up once it runs again', async () => {
+test('documents printed while the app is closed wait, and are offered with how many and since when once it runs again', async () => {
 	test.setTimeout(360_000);
 	await browser.close().catch(() => undefined);
 	child.kill();
@@ -323,12 +349,20 @@ test('documents printed while the app is closed wait and come up once it runs ag
 	}
 	await new Promise((r) => setTimeout(r, 15_000));
 	await launch();
-	const w = await faxWindow();
-	await expect(w.getByText('Another printout is waiting.')).toBeVisible({ timeout: 180_000 });
+	const w = await systemPage();
+	await expect(w.getByText(/^2 printouts waiting since /)).toBeVisible({ timeout: 180_000 });
+	quietAt = Date.now() + 22_000;
+	// Offered, never opened by itself
+	expect(await senderOpen()).toBe(false);
+	await w.getByRole('button', { name: 'Open', exact: true }).click();
+	await expect(w.getByRole('dialog', { name: 'New fax' })).toBeVisible();
+	await expect(w.getByText('1 more printout waiting')).toBeVisible();
 	await w.getByRole('button', { name: 'Add its pages to this fax' }).click();
-	await expect(w.locator('.fax-pages img')).toHaveCount(2);
+	await expect(w.locator('#files li')).toHaveCount(2);
 	await w.getByRole('button', { name: 'Cancel' }).click();
-	await expect.poll(() => pages().some((p) => !p.isClosed() && p.url().endsWith('/fax.html')), { timeout: 30_000 }).toBe(false);
+	await expect(w.getByRole('dialog', { name: 'New fax' })).toBeHidden();
+	await w.getByRole('button', { name: 'Discard' }).click();
+	await expect(w.locator('#offer')).toBeHidden();
 });
 
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
@@ -348,7 +382,7 @@ async function asAccount(name: string, pw: string, body: string): Promise<string
 	return fs.readFileSync(out, 'utf8').replace('END-OF-RUN', '').trim();
 }
 
-test('a standard account gets its printer from an administrator once, prints, and removes it itself', async () => {
+test('a second, standard account gets its own printer from an administrator, prints only to itself, and removes it itself', async () => {
 	test.setTimeout(600_000);
 	test.skip(!win, 'Windows: on macOS a standard account sets the printer up through the system password dialog');
 	const pw = `Fx-${Math.random().toString(36).slice(2, 10)}-9a!`;
@@ -371,10 +405,33 @@ test('a standard account gets its printer from an administrator once, prints, an
 		console.log(self);
 		expect(self).toContain('"state":"needs-admin"');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
+		// What Windows shows a second account of the first account's printer, which it has no rights on
+		const seen = await asAccount('faxstd', pw, "Get-Printer | ForEach-Object { 'seen: ' + $_.Name }");
+		console.log(`the second account's printers: ${seen.replace(/\r?\n/g, ', ')}`);
+		console.log(`WINDOWS: a second account ${/seen: NeoPBX Fax(\r?\n|$)/.test(seen) ? 'sees' : 'does not see'} the first account's "NeoPBX Fax"`);
+		// A junction the account puts in its folder does not lead the administrator's step elsewhere
+		const elsewhere = 'C:\\neopbx-elsewhere';
+		const spoolDir = path.join(dir, 'spool');
+		console.log(await asAccount('faxstd', pw, `Remove-Item -Recurse -Force '${spoolDir}' -ErrorAction SilentlyContinue; cmd /c mklink /J "${spoolDir}" "${elsewhere}"`));
+		const led = (() => {
+			try {
+				return execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+			} catch (e) {
+				return String((e as { stdout?: string }).stdout ?? e);
+			}
+		})();
+		console.log(led);
+		expect(led).toContain('not a plain folder');
+		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
+		expect(fs.existsSync(elsewhere)).toBe(false);
+		console.log(await asAccount('faxstd', pw, `cmd /c rmdir "${spoolDir}"; New-Item -ItemType Directory -Force '${spoolDir}' | Out-Null; 'back'`));
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
 		console.log(admin);
 		expect(admin).toContain('"state":"ready"');
+		// The first account's printer has the plain name: the administrator's step names this one after the account
+		expect(admin).toContain('"name":"NeoPBX Fax (faxstd)"');
+		expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
 		expect(printers()).toContain(path.join(dir, 'spool', 'printout.pdf'));
 		const name = printers().split('\n').find((l) => l.includes(path.join(dir, 'spool')))!.split(' | ')[0]!.trim();
 		// The account prints to it, and the spooler writes the printout into its folder as the account
@@ -386,6 +443,35 @@ test('a standard account gets its printer from an administrator once, prints, an
 		const owner = ps(`(Get-Acl '${file}').Owner`).trim();
 		console.log(`printout owner: ${owner}`);
 		expect(owner).toMatch(/faxstd$/i);
+		// Each account gets only its own printouts: this account's print opened nothing in the first account's app,
+		// and the first account's print reaches its own sender and leaves this account's folder alone
+		await new Promise((r) => setTimeout(r, 15_000));
+		expect(await senderOpen()).toBe(false);
+		await afterBacklog();
+		const before = fs.statSync(file).mtimeMs;
+		const own = path.join(work, 'own.txt');
+		fs.writeFileSync(own, 'The first account prints while the second one has its printer too');
+		printText(own);
+		const w = await sender();
+		await expect(w.locator('#files li')).toHaveCount(1);
+		await w.getByRole('button', { name: 'Cancel' }).click();
+		await w.getByRole('button', { name: 'Discard' }).click();
+		await expect(w.locator('#offer')).toBeHidden();
+		expect(fs.statSync(file).mtimeMs).toBe(before);
+		expect(fs.readdirSync(path.join(dir, 'spool'))).toEqual(['printout.pdf']);
+		// An administrator's own app aimed at this account's folder removes nothing: the elevated step acts
+		// only on the asking account's own printer
+		const aimed = (() => {
+			try {
+				return execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
+			} catch (e) {
+				return String((e as { stdout?: string }).stdout ?? e);
+			}
+		})();
+		console.log(aimed);
+		expect(aimed).toContain('"state":"stuck"');
+		expect(printers()).toContain(name);
+		expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
@@ -422,6 +508,69 @@ test('signing out of the phone system takes the printer away, signing in brings 
 	fake.state.signedIn = true;
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+});
+
+test("the elevated step removes the account's own printer", async () => {
+	test.setTimeout(300_000);
+	test.skip(!win, 'Windows only');
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	// Remove the printer in Settings when the account's own rights do not do it: the elevated step finds the
+	// account's own security descriptor on the printer and takes it out
+	// What the elevated step reads, checked the same way without elevation, so a refusal says why in the log
+	const port = path.join(dir, 'spool', 'printout.pdf');
+	console.log(
+		ps(
+			[
+				"$ErrorActionPreference = 'Continue'",
+				'$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
+				"$key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\' + $sid",
+				"'profile: ' + (Get-ItemProperty -LiteralPath $key).ProfileImagePath",
+				"$path = (Get-ItemProperty -LiteralPath $key).ProfileImagePath",
+				"foreach ($part in @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')) { $path = Join-Path $path $part; $i = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue; 'folder: ' + $path + ' ' + $(if ($i) { $i.Attributes } else { 'missing' }) }",
+				`foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq '${port}' })) {`,
+				"  'printer: ' + $p.Name + ' | ' + $p.PermissionSDDL",
+				'  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($p.PermissionSDDL)',
+				"  $sd.DiscretionaryAcl | ForEach-Object { 'ace: ' + $_.AceType + ' ' + $_.AceFlags + ' ' + $_.SecurityIdentifier + ' 0x' + $_.AccessMask.ToString('x') + $(if ($_.SecurityIdentifier.Value -eq $sid) { ' (this account)' }) }",
+				'}'
+			].join('\n')
+		)
+	);
+	const out = (() => {
+		try {
+			return execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
+		} catch (e) {
+			return String((e as { stdout?: string }).stdout ?? e);
+		}
+	})();
+	console.log(out);
+	if (!out.includes('"state":"off"')) {
+		// The elevated step's own output does not come back: the same steps, one by one (the runner is an administrator)
+		console.log(
+			ps(
+				[
+					"$ErrorActionPreference = 'Stop'",
+					`$port = '${port}'`,
+					'$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
+					"foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
+					"  try { $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($p.PermissionSDDL); 'acl: ' + @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq $sid -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count } catch { 'acl failed: ' + $_.Exception.Message }",
+					"  try { Remove-Printer -Name $p.Name; 'printer removed' } catch { 'Remove-Printer failed: ' + $_.Exception.Message }",
+					'}',
+					"try { Remove-PrinterPort -Name $port; 'port removed' } catch { 'Remove-PrinterPort failed: ' + $_.Exception.Message }"
+				].join('\n')
+			)
+		);
+	}
+	expect(out).toContain('"state":"off"');
+	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
+	// Signing out and in again puts it back with its state written, for the uninstaller
+	fake.state.signedIn = false;
+	await reloadSystem();
+	await new Promise((r) => setTimeout(r, 5000));
+	fake.state.signedIn = true;
+	await reloadSystem();
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
 });
 
 test('uninstalling removes the printer', async () => {

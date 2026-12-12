@@ -47,9 +47,11 @@ func init() {
 	// forwards nowhere then (the status rule) or no longer exists (the
 	// exception).
 	calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "status_forwards", KindColumn: "target_kind",
-		IDColumn: "target_id", OnRelease: calling.ReleaseDelete, Department: calling.ExtensionDepartment("status_forwards")})
+		IDColumn: "target_id", OnRelease: calling.ReleaseDelete, Department: calling.ExtensionDepartment("status_forwards"),
+		Owner: calling.KindExtension, OwnerID: "extension_id"})
 	calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "forward_exceptions", KindColumn: "target_kind",
-		IDColumn: "target_id", OnRelease: calling.ReleaseDelete, Department: calling.ExtensionDepartment("forward_exceptions")})
+		IDColumn: "target_id", OnRelease: calling.ReleaseDelete, Department: calling.ExtensionDepartment("forward_exceptions"),
+		Owner: calling.KindExtension, OwnerID: "extension_id"})
 }
 
 // Refusals lists every refusal above, so a test can check each has its
@@ -801,6 +803,11 @@ func normalNumber(ctx context.Context, q store.Querier, n string) (string, error
 	}
 	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok {
 		return "", errors.New("an emergency number")
+	}
+	if _, ok := plan.HelpLine(e); ok {
+		// A forwarding rule keeps its number where the console shows it;
+		// a help line's number is kept nowhere (decision P86).
+		return "", errors.New("a help line")
 	}
 	return e, nil
 }

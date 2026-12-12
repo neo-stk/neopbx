@@ -1,7 +1,6 @@
 package console
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -11,8 +10,9 @@ import (
 
 // TestABaseSetUpByHandShowsItsHandsetsLogins (#1121): the provisioning
 // answer of a DECT base lists the login of every handset its file would
-// carry, after the same step-up and with the same audit line as the base's
-// own; a desk phone lists none, and a turned-off device none either.
+// carry, after the same step-up as the base's own, with the device whose
+// password Show password asks for and no password (decision P91); a desk
+// phone lists none, and a turned-off device none either.
 func TestABaseSetUpByHandShowsItsHandsetsLogins(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, phones := phoneServer(t, db)
@@ -42,22 +42,16 @@ func TestABaseSetUpByHandShowsItsHandsetsLogins(t *testing.T) {
 			t.Fatalf("handsets: %s", a.raw)
 		}
 		h := hs[0].(map[string]any)
-		if h["slot"] != float64(2) || h["user"] != "dev-2" || h["password"] != "p2-secret" || h["extension_number"] != "202" {
+		if h["slot"] != float64(2) || h["user"] != "dev-2" || h["device_id"] != "2" || h["extension_number"] != "202" {
 			t.Fatalf("handset 2: %v", h)
 		}
-		if strings.Contains(string(a.raw), "p3-secret") {
-			t.Error("a turned-off handset's password is in the answer")
+		for _, p := range []string{"p1", "p2-secret", "p3-secret"} {
+			if strings.Contains(string(a.raw), `"`+p+`"`) {
+				t.Errorf("a password is in the answer: %s", p)
+			}
 		}
 		if got := owner.do("GET", "/api/phones/"+desk+"/provisioning", nil).want(t, 200, "desk").data()["manual"].(map[string]any)["handsets"].([]any); len(got) != 0 {
 			t.Errorf("a desk phone lists handsets: %v", got)
-		}
-		// The audit line names the handsets whose logins were shown
-		var details string
-		if err := db.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'phone.secrets_viewed' ORDER BY id LIMIT 1`).Scan(&details); err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(details, `"handset_slots":[2]`) {
-			t.Errorf("audit details: %s", details)
 		}
 		// Without a step-up the handsets' logins stay hidden as the base's
 		s.addUser(owner, "mia", sales, "manager")

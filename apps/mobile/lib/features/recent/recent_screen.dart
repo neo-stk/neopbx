@@ -6,9 +6,11 @@ import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_caller.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
+import '../fax/fax_widgets.dart';
 import 'recent_detail_screen.dart';
 import 'recent_models.dart';
 import 'recent_providers.dart';
@@ -230,46 +232,72 @@ class _RecentRow extends StatelessWidget {
     final tag = Localizations.localeOf(context).toLanguageTag();
     final time = intl.DateFormat.Hm(tag).format(call.startedAt);
     final formattedNumber = call.number.isEmpty ? '' : formatNumber(call.number);
-    final title = call.name.isNotEmpty
+    final title = call.helpLine
+        ? l10n.recentHelpLine
+        : call.name.isNotEmpty
         ? call.name
         : (formattedNumber.isNotEmpty ? formattedNumber : l10n.recentHiddenNumber);
-    final subtitle = _subtitle(l10n, formattedNumber);
-    final icon = switch (call.kind) {
-      RecentCallKind.missed => NeoIcons.missed,
-      RecentCallKind.incoming => NeoIcons.incoming,
-      RecentCallKind.outgoing => NeoIcons.outgoing,
-    };
+    final kind = call.missedAsFax
+        ? l10n.recentMissedAsFax
+        : call.fax
+        ? l10n.tabsFax
+        : switch (call.kind) {
+            RecentCallKind.missed => l10n.recentMissed,
+            RecentCallKind.incoming => l10n.recentIncoming,
+            RecentCallKind.outgoing => l10n.recentOutgoing,
+          };
+    // A fax call has its own icon; the word Fax leads its second line.
+    final icon = call.fax
+        ? FaxIcons.fax
+        : switch (call.kind) {
+            RecentCallKind.missed => NeoIcons.missed,
+            RecentCallKind.incoming => NeoIcons.incoming,
+            RecentCallKind.outgoing => NeoIcons.outgoing,
+          };
+    // The arrow says the kind of call; the second line says what it does
+    // not: the number, whole (not when the name is the number), and the
+    // line or queue an incoming call came in on.
+    final lineOrQueue = call.kind == RecentCallKind.incoming
+        ? (call.queueName.isNotEmpty ? call.queueName : call.lineName)
+        : '';
+    final number = call.name.isNotEmpty ? formattedNumber : '';
+    final Widget? second = call.missedAsFax
+        ? Text(
+            l10n.recentMissedAsFax,
+            key: ValueKey('recent-missed-as-fax-${call.id}'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: NeoText.body.copyWith(color: context.neo.ink2),
+          )
+        : call.fax
+        ? NumberLine(number: number, before: number.isEmpty ? l10n.tabsFax : '${l10n.tabsFax}, ')
+        : call.elsewhere
+        ? Text(
+            l10n.recentElsewhere,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: NeoText.body.copyWith(color: context.neo.ink2),
+          )
+        : (number.isEmpty && lineOrQueue.isEmpty ? null : NumberLine(number: number, after: lineOrQueue));
+    final spoken = [
+      if (call.fax && !call.missedAsFax) call.kind == RecentCallKind.outgoing ? l10n.faxSent : l10n.faxReceived,
+      kind,
+      if (call.elsewhere) l10n.recentElsewhere,
+      if (number.isNotEmpty) number,
+      if (lineOrQueue.isNotEmpty) lineOrQueue,
+    ].join(', ');
 
     return NeoRow(
       leading: Icon(icon),
       title: title,
-      subtitle: subtitle,
+      subtitleWidget: second,
       trailing: Text(time, textDirection: TextDirection.ltr),
       emphasized: call.kind == RecentCallKind.missed,
       selected: selected,
-      semanticLabel: '$title, $subtitle, $time',
+      semanticLabel: '$title, $spoken, $time',
+      tooltip: isDesktopPlatform ? title : null,
       onPressed: onPressed,
     );
-  }
-
-  String _subtitle(AppLocalizations l10n, String formattedNumber) {
-    if (call.elsewhere) return l10n.recentElsewhere;
-    final lineOrQueue = call.queueName.isNotEmpty ? call.queueName : call.lineName;
-    if (call.kind == RecentCallKind.incoming && lineOrQueue.isNotEmpty) {
-      return l10n.recentKindIncomingLine(lineOrQueue);
-    }
-    if (call.name.isEmpty || formattedNumber.isEmpty) {
-      return switch (call.kind) {
-        RecentCallKind.missed => l10n.recentMissed,
-        RecentCallKind.incoming => l10n.recentIncoming,
-        RecentCallKind.outgoing => l10n.recentOutgoing,
-      };
-    }
-    return switch (call.kind) {
-      RecentCallKind.missed => l10n.recentKindMissed(formattedNumber),
-      RecentCallKind.incoming => l10n.recentKindIncoming(formattedNumber),
-      RecentCallKind.outgoing => l10n.recentKindOutgoing(formattedNumber),
-    };
   }
 }
 

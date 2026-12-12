@@ -80,10 +80,13 @@ var (
 	// Manual, provisioning.server_address and "The Provisioning Process");
 	// a C520 C520-WiMi.cfg and C520-WiMi_<MAC>.cfg (C520 WiMi manual, the
 	// same section).
-	snomTypeFile    = regexp.MustCompile(`^snom(D[0-9]{3}[A-Za-z]*|M[0-9]{3}|C[0-9]{3})\.htm$`)
-	snomTypeMACFile = regexp.MustCompile(`^snom(D[0-9]{3}[A-Za-z]*|M[0-9]{3}|C[0-9]{3})-([0-9A-Fa-f]{12})\.htm$`)
+	snomTypeFile    = regexp.MustCompile(`^snom(D[0-9]{3}[A-Za-z]*|M[0-9]{3}|C[0-9]{3}|PA1P|SP[0-9]{3})\.htm$`)
+	snomTypeMACFile = regexp.MustCompile(`^snom(D[0-9]{3}[A-Za-z]*|M[0-9]{3}|C[0-9]{3}|PA1P|SP[0-9]{3})-([0-9A-Fa-f]{12})\.htm$`)
 	snomCfgFile     = regexp.MustCompile(`^(C[0-9]{3}(?:-WiMi)?)(?:_([0-9A-Fa-f]{12}))?\.cfg$`)
 	snomOwnFile     = regexp.MustCompile(`^snom-([0-9A-Fa-f]{12})\.xml$`)
+	// The PA1+ announcement system and the SP800 desk phone terminal run
+	// the desk phones' firmware as phone types PA1P and SP800 (10.1.226.13
+	// Release, downloads snomPA1P-... and snomSP800-...).
 	// The phone's User-Agent is "Mozilla/4.0 (compatible; $(firmware_version)
 	// $(uboot_version) $(mac) ...)" (setting http_user_agent_string); the
 	// firmware_version setting starts with the phone type, and SIP
@@ -92,7 +95,7 @@ var (
 	// <MAC>)" (Provisioning Guide M900, M700, M300, "User Agent"), a C620
 	// "snomC620/1.0.5.17 (MAC=000413BB0634)" in SIP (setting
 	// sip_account.mac_info_in_every_sip_message).
-	snomUA = regexp.MustCompile(`(?i)\bsnom ?(D[0-9]{3}[A-Z]*|M[0-9]{3}|C[0-9]{3})(?:-SIP)?[/ ]+([0-9]+(?:\.[0-9]+)+)`)
+	snomUA = regexp.MustCompile(`(?i)\bsnom ?(D[0-9]{3}[A-Z]*|M[0-9]{3}|C[0-9]{3}|PA1P|SP[0-9]{3})(?:-SIP)?[/ ]+([0-9]+(?:\.[0-9]+)+)`)
 )
 
 // BootstrapFile: the MAC path takes the names a phone asks for after DHCP
@@ -165,6 +168,8 @@ type snomData struct {
 	Keys                                    []snomKey
 	Syslog, UpdatePolicy, FirmwareURL       string
 	RefreshSeconds                          int
+	// PA1Dial is what the PA1+'s small button dials (pa1_nr_to_dial)
+	PA1Dial string
 }
 
 func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any)) (any, error) {
@@ -241,6 +246,20 @@ func snomView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...any
 		return nil, err
 	}
 	for _, s := range slots {
+		if m.Vars["button"] == "pa1" {
+			// The PA1+ has no function keys: key 1 is its small button,
+			// which dials one number (setting pa1_nr_to_dial). A button
+			// the profile leaves out, or empties, keeps the number set on
+			// the unit
+			switch {
+			case !s.Set || s.Kind == KeyNone:
+			case s.Kind == KeySpeedDial && digitsOnly(s.Value):
+				d.PA1Dial = s.Value
+			default:
+				return nil, invalid("keys", "the %s button can only dial a number (speed dial)", m.Name)
+			}
+			continue
+		}
 		k := snomKey{Idx: s.Index - 1, Context: "active", Label: s.Label}
 		if s.Module > 0 {
 			k.Idx = m.Expansion.FirstIndex + (s.Module-1)*m.Expansion.Keys + s.Position - 1

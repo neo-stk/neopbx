@@ -14,7 +14,7 @@ with its licence, and [NOTICE.md](NOTICE.md#asterisk) says where their source bu
 |---|---|---|
 | github.com/coder/websocket | ISC | The server's websockets |
 | github.com/quic-go/quic-go | MIT | The tunnel of remote site gateways (neopbx-sbc) over QUIC, on the server and in the gateway |
-| golang.org/x/net | BSD-3-Clause | Part of quic-go |
+| golang.org/x/net | BSD-3-Clause | Part of quic-go; its idna package compares internationalised fax forward domains |
 | github.com/jackc/pgx/v5 | MIT | PostgreSQL |
 | github.com/jackc/pgpassfile, github.com/jackc/pgservicefile, github.com/jackc/puddle/v2 | MIT | Parts of pgx |
 | github.com/prometheus/client_golang, client_model, common, procfs | Apache-2.0 | GET /metrics |
@@ -66,6 +66,7 @@ Underwood, public domain, based on the CMU G.722 codec by Chengxiang Lu and Alex
 | Data | Licence | Where |
 |---|---|---|
 | G.722 tables and algorithm, after Steve Underwood's spandsp code, based on the CMU G.722 codec (Chengxiang Lu and Alex Hauptmann) | Public domain; the CMU code may be used freely with its notice kept | `neopbx-server/audio/g722.go` |
+| Time zones and their countries from `zone.tab` of the tz database 2026f (IANA) | Public domain | `apps/mobile/lib/core/platform/time_zone_countries.dart`, written by `apps/mobile/tool/gen_time_zones.dart` |
 | Unicode CLDR 48.2 (number, date and plural data) | Unicode License v3 | `neopbx-server/humanize/cldr.json`, `locales.json` |
 | Noto Sans, Noto Sans Arabic, Noto Sans Devanagari and Noto Sans Thai (Regular), copyright 2022 The Noto Project Authors | SIL Open Font License 1.1, text in `Noto-OFL.txt` | `neopbx-server/pdfdoc/fonts/`, the glyphs a report PDF uses are embedded in it |
 | Nanum Gothic (Regular), copyright 2010 NHN Corporation | SIL Open Font License 1.1, text in `NanumGothic-OFL.txt` | `neopbx-server/pdfdoc/fonts/` |
@@ -208,6 +209,25 @@ Transitive runtime packages pulled by `flutter_webrtc` (including `path_provider
 `logger`, `logging`, `jni`, `objective_c` and `ffi`) are under MIT or BSD-3-Clause. Checked and
 tested with `flutter_lints` (BSD-3-Clause) and `fake_async` (Apache-2.0), which do not ship in the
 package.
+
+## Native SIP engine (apps/mobile/packages/sip_core)
+
+Built from source at the commits in `native/versions.env` and linked into one library
+(`libsipcore`, `sipcore.dll`). Linux uses the system's OpenSSL 3; Android, iOS, macOS and Windows
+link OpenSSL 3.5.10 statically.
+
+| Component | Licence | Used for |
+|---|---|---|
+| baresip 4.14.0 | BSD-3-Clause | SIP user agent: accounts, calls, hold, transfers, audio pipeline, SRTP, ICE and the message lamp; `native/patches` fixes the message lamp's subscription timer |
+| libre 4.14.0 | BSD-3-Clause | SIP stack, SDP, RTP, STUN, TURN, ICE, TLS, DTLS and SRTP underneath baresip |
+| Opus 1.6.1 | BSD-3-Clause | The Opus codec |
+| libg722 1.2.0 | Public domain (CMU, Steve Underwood) and BSD-2-Clause (Sippy Software) | The G.722 codec |
+| speexdsp 1.2.1 | BSD-3-Clause | Echo cancellation and noise suppression on the desktops |
+| OpenSSL 3.5.10 (Android, iOS, macOS, Windows) or the system's OpenSSL 3 (Linux) | Apache-2.0 | TLS, DTLS and the SRTP ciphers |
+| Dart SDK 3.14.2 headers (`native/third_party/dart`) | BSD-3-Clause | The layout of the table that hands the engine `Dart_PostInteger` for its events port |
+| ffi 2.2.0 | BSD-3-Clause | Strings and memory across Dart's FFI |
+
+Checked and tested with `lints` 6.1.0 and `test` 1.32.0 (BSD-3-Clause), which do not ship.
 
 ## Mobile telecom plugin (apps/mobile/packages/telecom)
 

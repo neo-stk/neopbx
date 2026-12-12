@@ -108,6 +108,15 @@ func (s *Service) Voicemail(boxID, messageID int64, at time.Time) {
 	s.enqueue(notification{kind: protocol.Voicemail, box: boxID, id: strconv.FormatInt(messageID, 10), at: at})
 }
 
+// Fax wakes the accounts' phones for a fax: one that arrived in a box they
+// read, or one they sent that went out or failed. The wake carries no
+// sender; the app reads the fax from its own server.
+func (s *Service) Fax(accounts []int64, faxID int64, at time.Time) {
+	if len(accounts) > 0 {
+		s.enqueue(notification{kind: protocol.Fax, id: strconv.FormatInt(faxID, 10), accounts: append([]int64(nil), accounts...), at: at})
+	}
+}
+
 // Run processes events in order. Sustained provider latency cannot hold the
 // event worker or the engine. A device's provider requests stay in order.
 func (s *Service) Run(ctx context.Context) {
@@ -176,8 +185,17 @@ func (s *Service) handle(ctx context.Context, n notification) error {
 		switch n.event {
 		case engine.LiveCallRinging, engine.LiveCallChanged:
 			return s.ringing(ctx, n.call, n.at)
-		case engine.LiveCallAnswered, engine.LiveCallEnded:
-			return s.ended(ctx, n.call, n.event == engine.LiveCallEnded)
+		case engine.LiveCallAnswered:
+			if n.call.FaxDiverted {
+				// Answered by the fax: whether it was missed is known at
+				// its end (MissedAsFax).
+				return nil
+			}
+			return s.ended(ctx, n.call, false)
+		case engine.LiveCallEnded:
+			// A call taken as a fax that brought a page was answered
+			// elsewhere; one that brought none was missed.
+			return s.ended(ctx, n.call, !n.call.FaxDiverted || n.call.MissedAsFax)
 		}
 	}
 	return s.alert(ctx, n)

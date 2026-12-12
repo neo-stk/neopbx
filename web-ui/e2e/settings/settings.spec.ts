@@ -110,9 +110,18 @@ test.describe('Network', () => {
 				await expect(page.getByText('Takes effect after a restart of Asterisk.').first()).toBeVisible();
 				await expectNoAxeViolations(page);
 
-				// The seed gives accounts without formats German ones (de-DE): 2.000
+				// The seed gives accounts without formats German ones (de-DE): 10082 to 11999
 				await page.getByLabel('Last port').fill('11999');
-				await expect(page.getByText('Ports in the range: 2.000.')).toBeVisible();
+				await expect(page.getByText('Ports in the range: 1.918.')).toBeVisible();
+				// A range that holds 10080, which browsers never send to, is named at the field (#1201)
+				await page.getByLabel('First port').fill('10000');
+				await expect(
+					page.getByText('Browsers never send to port 10080: start the range above it.')
+				).toBeVisible();
+				await page.getByLabel('First port').fill('10082');
+				await expect(
+					page.getByText('Browsers never send to port 10080: start the range above it.')
+				).toBeHidden();
 				await page.getByRole('button', { name: 'Add network' }).click();
 				await page.getByRole('textbox', { name: 'Network 3' }).fill('office');
 				await expect(page.getByText('Use a network like 192.168.1.0/24.')).toBeVisible();

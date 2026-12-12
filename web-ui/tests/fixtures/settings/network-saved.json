@@ -4,7 +4,7 @@
 		"settings": {
 			"sip_port": 5070,
 			"sip_tls_port": 5061,
-			"rtp_port_start": 10000,
+			"rtp_port_start": 10082,
 			"rtp_port_end": 10999,
 			"external_address": "203.0.113.10",
 			"automatic_local_networks": ["127.0.0.1/32"],

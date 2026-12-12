@@ -28,16 +28,24 @@ var (
 	ylCodecsFull = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "opus", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}
 	// T48G/T46G/T42G/T41P/T29G: no Opus
 	ylCodecsG = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}
+	// W70B: one iLBC setting, no G.723
+	ylCodecsDECT = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "opus", "ilbc"}
 	// T40P/T40G/T23P/T23G/T21(P) E2/T19(P) E2: no G.723
 	ylCodecsE2 = []string{"g722", "pcma", "pcmu", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "opus", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}
 )
 
 var yealinkGuide = map[string]yealinkGuideModel{
-	"T57W": {16, 29, 3, 60, ylCodecsFull, false},
-	"T54W": {16, 27, 3, 60, ylCodecsFull, false},
-	"T53W": {12, 21, 3, 60, ylCodecsFull, false},
-	"T53":  {12, 21, 3, 60, ylCodecsFull, false},
-	"T53C": {12, 21, 3, 60, ylCodecsFull, false},
+	// The conference phones: one account; line keys on the CP925 and
+	// CP935W only (V86.60, "X is the line key ID"); the CP920's codecs
+	// include G.722.1C, which NeoPBX does not write
+	"CP920":  {1, 0, 0, 0, ylCodecsFull, false},
+	"CP925":  {1, 30, 0, 0, ylCodecsFull, false},
+	"CP935W": {1, 30, 0, 0, ylCodecsFull, false},
+	"T57W":   {16, 29, 3, 60, ylCodecsFull, false},
+	"T54W":   {16, 27, 3, 60, ylCodecsFull, false},
+	"T53W":   {12, 21, 3, 60, ylCodecsFull, false},
+	"T53":    {12, 21, 3, 60, ylCodecsFull, false},
+	"T53C":   {12, 21, 3, 60, ylCodecsFull, false},
 	// The datasheets of the T44U, T44W and T34W: no Opus
 	"T44U": {12, 21, 3, 60, ylCodecsG, false},
 	"T44W": {12, 21, 3, 60, ylCodecsG, false},
@@ -72,6 +80,12 @@ var yealinkGuide = map[string]yealinkGuideModel{
 	"T23G":    {3, 3, 0, 0, ylCodecsE2, false},
 	"T21P E2": {2, 2, 0, 0, ylCodecsE2, false},
 	"T19P E2": {1, 0, 0, 0, ylCodecsE2, false},
+	// The W70B DECT base and its bundles (DECT guide V85.30): ten
+	// accounts, no keys; one iLBC setting, no G.723
+	"W70B": {10, 0, 0, 0, ylCodecsDECT, false},
+	"W73P": {10, 0, 0, 0, ylCodecsDECT, false},
+	"W76P": {10, 0, 0, 0, ylCodecsDECT, false},
+	"W79P": {10, 0, 0, 0, ylCodecsDECT, false},
 }
 
 // ylCommon are the parameters every firmware line knows (the parameter
@@ -115,6 +129,30 @@ var _ = readsFirmwareSettings("yealink", func(t *testing.T, body []byte) []strin
 	}
 	return out
 })
+
+// ylDECT are the DECT bases: handset settings (Number Assignment), no
+// lang.gui and no account.X.auto_answer (DECT guide V85.30).
+var ylDECT = map[string]bool{"W70B": true, "W73P": true, "W76P": true, "W79P": true}
+
+// ylAllowedFor checks a parameter of a model: the DECT rules, then the
+// guide's tables.
+func ylAllowedFor(model string, g yealinkGuideModel, param string) error {
+	generic := param
+	for ylNumber.MatchString(generic) {
+		generic = ylNumber.ReplaceAllString(generic, ".N$1")
+	}
+	if ylDECT[model] {
+		switch generic {
+		case "handset.N.name", "handset.N.incoming_lines", "handset.N.dial_out_lines", "handset.N.dial_out_default_line":
+			return nil
+		case "lang.gui", "account.N.auto_answer":
+			return fmt.Errorf("a DECT base has no %s", generic)
+		}
+	} else if strings.HasPrefix(generic, "handset.") {
+		return fmt.Errorf("handset settings on a phone that is no DECT base")
+	}
+	return ylAllowed(g, param)
+}
 
 // ylAllowed reports whether the model's firmware knows the parameter,
 // with the numbers in it inside the model's ranges.
@@ -210,7 +248,7 @@ func TestYealinkFilesUseOnlyTheModelsSettings(t *testing.T) {
 					if !ok {
 						t.Fatalf("%s: not a parameter line: %q", spec.Name, line)
 					}
-					if err := ylAllowed(g, name); err != nil {
+					if err := ylAllowedFor(m.Name, g, name); err != nil {
 						t.Errorf("%s: %s: %v", spec.Name, name, err)
 					}
 				}
@@ -255,6 +293,7 @@ func TestYealinkUserAgentsOfTheOlderModels(t *testing.T) {
 		"Yealink SIP-T21P_E2 52.84.0.15 00:15:65:aa:bb:02": {Model: "T21P_E2", Firmware: "52.84.0.15", MAC: "001565aabb02"},
 		"Yealink SIP-T19P_E2 53.84.0.15":                   {Model: "T19P_E2", Firmware: "53.84.0.15"},
 		"Yealink SIP-T23G 44.84.0.140":                     {Model: "T23G", Firmware: "44.84.0.140"},
+		"Yealink CP920 78.86.0.15":                         {Model: "CP920", Firmware: "78.86.0.15"},
 	} {
 		got, ok := d.ParseUserAgent(ua)
 		if !ok || got != want {
@@ -280,5 +319,77 @@ func TestFirmwareTooOld(t *testing.T) {
 	}
 	if c.Model("yealink-t54w").FirmwareTooOld("96.1.0.1") {
 		t.Error("a model without a minimum")
+	}
+}
+
+// TestAW70BHandsetRingsOnItsOwnAccountOnly: on a DECT base account N
+// belongs to handset N. Handsets 1 and 3 have extensions; their accounts
+// are 1 and 3, each handset rings on and calls out with its own account
+// alone, and every other account is off, so handset 2 (no extension)
+// keeps the base's name and can call with nobody's login.
+func TestAW70BHandsetRingsOnItsOwnAccountOnly(t *testing.T) {
+	c, drivers := testDrivers(t)
+	m := c.Model("yealink-w70b")
+	if m == nil || m.DECTHandsets != 10 || m.Lines != 10 {
+		t.Fatalf("the W70B: %+v", m)
+	}
+	p := sampleProfile(m.ID, "001565aabb70", 1)
+	p.Keys = nil
+	p.Lines = []Line{
+		{Label: "Lager", DisplayName: "Lager", User: "dev-31", Password: "pw-31", Extension: "231", Handset: 3},
+		{Label: "Anna", DisplayName: "Anna Fischer", User: "dev-17", Password: "pw-17", Extension: "201", Handset: 1},
+	}
+	d := drivers["yealink"]
+	var body string
+	for _, spec := range d.Files(m, "001565aabb70") {
+		r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: "001565aabb70"})
+		if err != nil {
+			t.Fatalf("%s: %v", spec.Name, err)
+		}
+		body += string(r.Body)
+	}
+	lines := yealinkLines(t, []byte(body))
+	for key, want := range map[string]string{
+		"account.1.user_name": "dev-17", "account.3.user_name": "dev-31",
+		"account.1.enable": "1", "account.2.enable": "0", "account.3.enable": "1", "account.10.enable": "0",
+		"handset.1.incoming_lines": "1", "handset.1.dial_out_lines": "1", "handset.1.dial_out_default_line": "1",
+		"handset.3.incoming_lines": "3", "handset.3.dial_out_default_line": "3", "handset.2.incoming_lines": "2",
+		"handset.1.name": "Anna", "handset.3.name": "Lager", "handset.2.name": "",
+	} {
+		if got := one(t, lines, key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	// A base keeps what a file leaves out: account 2's old login is emptied
+	for _, key := range []string{"account.2.user_name", "account.2.auth_name", "account.2.password", "account.2.label"} {
+		if got := one(t, lines, key); got != "" {
+			t.Errorf("%s = %q on a handset without an extension", key, got)
+		}
+	}
+	if _, ok := lines["lang.gui"]; ok {
+		t.Error("the base has no lang.gui")
+	}
+}
+
+// TestAW70BRefusesTwoLinesOnOneAccount: a line without a handset takes
+// the account of its place, and a handset line naming the same account
+// is refused rather than written into the same account block.
+func TestAW70BRefusesTwoLinesOnOneAccount(t *testing.T) {
+	c, drivers := testDrivers(t)
+	m := c.Model("yealink-w70b")
+	p := sampleProfile(m.ID, "001565aabb70", 1)
+	p.Keys = nil
+	p.Lines = []Line{
+		{Label: "Anna", DisplayName: "Anna Fischer", User: "dev-17", Password: "pw-17", Extension: "201"},
+		{Label: "Lager", DisplayName: "Lager", User: "dev-31", Password: "pw-31", Extension: "231", Handset: 1},
+	}
+	d := drivers["yealink"]
+	for _, spec := range d.Files(m, "001565aabb70") {
+		if spec.Kind != FileConfig || !spec.Secret {
+			continue
+		}
+		if r, err := d.Render(spec, RenderInput{Profile: &p, Model: m, MAC: "001565aabb70"}); err == nil {
+			t.Errorf("%s written with two logins on account 1:\n%s", spec.Name, r.Body)
+		}
 	}
 }

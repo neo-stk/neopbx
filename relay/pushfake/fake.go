@@ -129,7 +129,7 @@ func Apple(t testing.TB, now func() time.Time) (*Fake, relay.Delivery) {
 			kind, _ := payload["kind"].(string)
 			notice, _ := aps["alert"].(map[string]any)
 			ok = topic == bundle && priority == "10" && err == nil && exp > now().Unix() && exp <= now().Add(time.Minute).Unix() && len(aps) == 2 &&
-				aps["mutable-content"] == float64(1) && len(notice) == 1 && notice["loc-key"] == "push_"+kind && (kind == "message" || kind == "voicemail") && len(payload) == 4
+				aps["mutable-content"] == float64(1) && len(notice) == 1 && notice["loc-key"] == "push_"+kind && (kind == "message" || kind == "voicemail" || kind == "fax") && len(payload) == 4
 		default:
 			ok = false
 		}
@@ -221,7 +221,7 @@ func NewGoogle(now func() time.Time) (*Fake, relay.Delivery, func(), error) {
 		switch data["kind"] {
 		case "incoming_call", "ended_elsewhere":
 			ok = android["ttl"] == "20s"
-		case "message", "voicemail":
+		case "message", "voicemail", "fax":
 			ok = android["ttl"] == "60s"
 		default:
 			ok = false

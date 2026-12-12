@@ -70,6 +70,7 @@ The body is the payload:
       "trunk_id": "",
       "trunk_name": "",
       "emergency": false,
+      "help_line": false,
       "on_hold": false,
       "from": {
         "extension_id": "1",
@@ -102,7 +103,9 @@ The body is the payload:
       "outcome": "answered",
       "ended_by": "caller",
       "parties": [],
-      "held_by": null
+      "held_by": null,
+      "kind": "",
+      "fax": null
     }
   },
   "server": {
@@ -235,6 +238,9 @@ The account and security events come from the audit log: every entry is an `audi
 `token.revoked`; `voicemail.message_received` (a new message, with its box and call) is
 `voicemail.received`. Entries written before the server started are not sent.
 
+A call to a help line carries `help_line: true` and no number of the help line, in the live
+events and in `call.record` alike ([calling.md](calling.md#help-lines)).
+
 <!-- events:begin -->
 ### Calls
 
@@ -251,6 +257,7 @@ A call started.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -276,7 +283,9 @@ A call started.
   "outcome": "",
   "ended_by": "",
   "parties": [],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -293,6 +302,7 @@ A call rings at a device.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -320,7 +330,9 @@ A call rings at a device.
   "outcome": "",
   "ended_by": "",
   "parties": [],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -337,6 +349,7 @@ A call was answered.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -386,7 +399,9 @@ A call was answered.
       "trunk_id": ""
     }
   ],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -403,6 +418,7 @@ A party put a call on hold.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": true,
   "from": {
     "extension_id": "1",
@@ -459,7 +475,9 @@ A party put a call on hold.
     "device_id": "9",
     "number": "",
     "trunk_id": ""
-  }
+  },
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -476,6 +494,7 @@ A call was taken off hold.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -525,7 +544,9 @@ A call was taken off hold.
       "trunk_id": ""
     }
   ],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -542,6 +563,7 @@ The parties of a call changed, by a transfer or a merge.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -591,7 +613,9 @@ The parties of a call changed, by a transfer or a merge.
       "trunk_id": ""
     }
   ],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -608,6 +632,7 @@ A phone transferred a call on its own.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -640,7 +665,9 @@ A phone transferred a call on its own.
   "outcome": "answered",
   "ended_by": "caller",
   "parties": [],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -657,6 +684,7 @@ A call ended.
   "trunk_id": "",
   "trunk_name": "",
   "emergency": false,
+  "help_line": false,
   "on_hold": false,
   "from": {
     "extension_id": "1",
@@ -689,7 +717,9 @@ A call ended.
   "outcome": "answered",
   "ended_by": "caller",
   "parties": [],
-  "held_by": null
+  "held_by": null,
+  "kind": "",
+  "fax": null
 }
 ```
 
@@ -718,6 +748,10 @@ The call log's full record of a call that ended.
   "caller_id_presented": "",
   "anonymous": false,
   "emergency": false,
+  "help_line": false,
+  "kind": "voice",
+  "fax_box_id": "",
+  "missed_as_fax": false,
   "started_at": "2026-12-05T09:13:57.120Z",
   "answered_at": "2026-12-05T09:14:03.120Z",
   "ended_at": "2026-12-05T09:15:26.120Z",
@@ -892,6 +926,7 @@ A call waits at a route point for an application.
     "trunk_id": "1",
     "trunk_name": "Main line",
     "emergency": false,
+    "help_line": false,
     "on_hold": false,
     "from": {
       "extension_id": "",
@@ -917,7 +952,9 @@ A call waits at a route point for an application.
     "outcome": "",
     "ended_by": "",
     "parties": [],
-    "held_by": null
+    "held_by": null,
+    "kind": "",
+    "fax": null
   }
 }
 ```
@@ -947,6 +984,248 @@ A new voicemail message arrived.
     "duration_ms": 21400,
     "mailed": true
   }
+}
+```
+
+### Fax
+
+#### `fax.received`
+
+A fax arrived.
+
+```json
+{
+  "id": "41",
+  "box_id": "3",
+  "box_name": "Office",
+  "department_id": "2",
+  "direction": "in",
+  "status": "received",
+  "remote_number": "+493023125950",
+  "remote_name": "",
+  "remote_station_id": "+49 30 23125950",
+  "subject": "",
+  "pages": 7,
+  "rate_bps": 14400,
+  "ecm": true,
+  "t38": true,
+  "error": "",
+  "detail": "",
+  "call_id": "8b77f6ec61610162",
+  "file_bytes": 48210,
+  "has_document": true,
+  "cover": false,
+  "attempts": 0,
+  "max_attempts": 1,
+  "next_attempt_at": null,
+  "sent_by": null,
+  "read_at": null,
+  "created_at": "2026-12-05T09:11:03.120Z",
+  "started_at": "2026-12-05T09:12:03.120Z",
+  "finished_at": "2026-12-05T09:14:03.120Z",
+  "stage": "done",
+  "pages_done": 7,
+  "page": 0
+}
+```
+
+#### `fax.sent`
+
+A fax went out.
+
+```json
+{
+  "id": "41",
+  "box_id": "3",
+  "box_name": "Office",
+  "department_id": "2",
+  "direction": "out",
+  "status": "sent",
+  "remote_number": "+493023125950",
+  "remote_name": "Hamburg office",
+  "remote_station_id": "+49 30 23125950",
+  "subject": "Offer",
+  "pages": 7,
+  "rate_bps": 14400,
+  "ecm": true,
+  "t38": true,
+  "error": "",
+  "detail": "",
+  "call_id": "8b77f6ec61610162",
+  "file_bytes": 48210,
+  "has_document": true,
+  "cover": false,
+  "attempts": 1,
+  "max_attempts": 3,
+  "next_attempt_at": null,
+  "sent_by": "6",
+  "read_at": null,
+  "created_at": "2026-12-05T09:11:03.120Z",
+  "started_at": "2026-12-05T09:12:03.120Z",
+  "finished_at": "2026-12-05T09:14:03.120Z",
+  "stage": "done",
+  "pages_done": 7,
+  "page": 0
+}
+```
+
+#### `fax.failed`
+
+A fax could not be sent or received.
+
+```json
+{
+  "id": "41",
+  "box_id": "3",
+  "box_name": "Office",
+  "department_id": "2",
+  "direction": "out",
+  "status": "failed",
+  "remote_number": "+493023125950",
+  "remote_name": "Hamburg office",
+  "remote_station_id": "+49 30 23125950",
+  "subject": "Offer",
+  "pages": 7,
+  "rate_bps": 14400,
+  "ecm": true,
+  "t38": true,
+  "error": "line_dropped",
+  "detail": "The call dropped prematurely",
+  "call_id": "8b77f6ec61610162",
+  "file_bytes": 48210,
+  "has_document": true,
+  "cover": false,
+  "attempts": 3,
+  "max_attempts": 3,
+  "next_attempt_at": null,
+  "sent_by": "6",
+  "read_at": null,
+  "created_at": "2026-12-05T09:11:03.120Z",
+  "started_at": "2026-12-05T09:12:03.120Z",
+  "finished_at": "2026-12-05T09:14:03.120Z",
+  "stage": "failed",
+  "pages_done": 2,
+  "page": 0
+}
+```
+
+#### `fax.cancelled`
+
+Someone stopped a fax.
+
+```json
+{
+  "id": "41",
+  "box_id": "3",
+  "box_name": "Office",
+  "department_id": "2",
+  "direction": "out",
+  "status": "cancelled",
+  "remote_number": "+493023125950",
+  "remote_name": "Hamburg office",
+  "remote_station_id": "+49 30 23125950",
+  "subject": "Offer",
+  "pages": 7,
+  "rate_bps": 14400,
+  "ecm": true,
+  "t38": true,
+  "error": "",
+  "detail": "",
+  "call_id": "8b77f6ec61610162",
+  "file_bytes": 48210,
+  "has_document": true,
+  "cover": false,
+  "attempts": 1,
+  "max_attempts": 3,
+  "next_attempt_at": null,
+  "sent_by": "6",
+  "read_at": null,
+  "created_at": "2026-12-05T09:11:03.120Z",
+  "started_at": "2026-12-05T09:12:03.120Z",
+  "finished_at": "2026-12-05T09:14:03.120Z",
+  "stage": "cancelled",
+  "pages_done": 2,
+  "page": 0
+}
+```
+
+#### `fax.progress`
+
+A fax reached its next step: dialling, connected, sending, receiving or waiting for a retry.
+
+```json
+{
+  "id": "41",
+  "box_id": "3",
+  "box_name": "Office",
+  "department_id": "2",
+  "direction": "out",
+  "status": "queued",
+  "remote_number": "+493023125950",
+  "remote_name": "Hamburg office",
+  "remote_station_id": "+49 30 23125950",
+  "subject": "Offer",
+  "pages": 7,
+  "rate_bps": 14400,
+  "ecm": true,
+  "t38": true,
+  "error": "busy",
+  "detail": "BUSY",
+  "call_id": "8b77f6ec61610162",
+  "file_bytes": 48210,
+  "has_document": true,
+  "cover": false,
+  "attempts": 1,
+  "max_attempts": 3,
+  "next_attempt_at": "2026-12-05T09:19:03.120Z",
+  "sent_by": "6",
+  "read_at": null,
+  "created_at": "2026-12-05T09:11:03.120Z",
+  "started_at": "2026-12-05T09:12:03.120Z",
+  "finished_at": null,
+  "stage": "retry_wait",
+  "pages_done": 0,
+  "page": 0
+}
+```
+
+#### `fax.page`
+
+A fax started its next page.
+
+```json
+{
+  "id": "41",
+  "box_id": "3",
+  "box_name": "Office",
+  "department_id": "2",
+  "direction": "out",
+  "status": "sending",
+  "remote_number": "+493023125950",
+  "remote_name": "Hamburg office",
+  "remote_station_id": "+49 30 23125950",
+  "subject": "Offer",
+  "pages": 7,
+  "rate_bps": 14400,
+  "ecm": true,
+  "t38": true,
+  "error": "",
+  "detail": "",
+  "call_id": "8b77f6ec61610162",
+  "file_bytes": 48210,
+  "has_document": true,
+  "cover": false,
+  "attempts": 1,
+  "max_attempts": 3,
+  "next_attempt_at": null,
+  "sent_by": "6",
+  "read_at": null,
+  "created_at": "2026-12-05T09:11:03.120Z",
+  "started_at": "2026-12-05T09:12:03.120Z",
+  "finished_at": null,
+  "stage": "sending",
+  "pages_done": 2,
+  "page": 3
 }
 ```
 
@@ -1252,8 +1531,8 @@ npx playwright test e2e/integrations --project chromium   # with the stacks of t
 
 ## Not built yet
 
-- Fax and recording events (`fax.received`, `fax.sent`, `recording.ready`) come with their parts,
-  which emit through `Service.Emit` once they are merged (issue filed).
+- The recording event (`recording.ready`) comes with its part, which emits through `Service.Emit`
+  (#498).
 - Notification channels (chat services by name) are left out, as the owner chose generic
   integrations only.
 - Custom request headers per webhook and mutual TLS are not offered.

@@ -25,7 +25,15 @@ export interface FaxValues {
 	max_pages: number;
 	cover_template: string;
 	detect_seconds: number;
+	max_faxes_per_10_minutes: number;
 	retention_days: number;
+	detect_new_numbers: 'all' | 'direct' | 'off';
+	/** Where faxes may be forwarded by mail (decision P109) */
+	forward: 'any' | 'domains' | 'off';
+	/** The domains of forward 'domains', one per line as typed */
+	forward_domains: string;
+	forward_addresses: number;
+	forwards_per_hour: number;
 	mail_enabled: boolean;
 	mail_host: string;
 	mail_port: number;
@@ -62,7 +70,13 @@ export function faxValues(s: FaxSettings | null, m: FaxMailSettings | null = nul
 		max_pages: s?.max_pages ?? 50,
 		cover_template: s?.cover_template ?? '',
 		detect_seconds: s?.detect_seconds ?? 5,
+		max_faxes_per_10_minutes: s?.max_faxes_per_10_minutes ?? 30,
 		retention_days: s?.retention_days ?? 365,
+		detect_new_numbers: s?.detect_new_numbers ?? 'all',
+		forward: s?.forward ?? 'any',
+		forward_domains: (s?.forward_domains ?? []).join('\n'),
+		forward_addresses: s?.forward_addresses ?? 5,
+		forwards_per_hour: s?.forwards_per_hour ?? 20,
 		mail_enabled: m?.enabled ?? false,
 		mail_host: m?.host ?? '',
 		mail_port: m?.port ?? 993,
@@ -92,9 +106,33 @@ export function faxChange(v: FaxValues, fields: readonly (keyof FaxValues)[]): P
 	for (const f of fields) {
 		if (isMailField(String(f))) continue;
 		if (f === 'max_upload_mb') out.max_upload_bytes = Math.round(v.max_upload_mb) * MB;
+		else if (f === 'forward_domains') out.forward_domains = domainList(v.forward_domains);
 		else (out as Record<string, unknown>)[f] = v[f];
 	}
 	return out;
+}
+
+/**
+ * The domains of a list as typed: on lines, commas or spaces, in lower
+ * case, without a leading @, each once (as the server reads them).
+ */
+export function domainList(text: string): string[] {
+	const out: string[] = [];
+	for (const part of text.split(/[\s,;]+/)) {
+		const d = part.trim().toLowerCase().replace(/^@/, '');
+		if (d && !out.includes(d)) out.push(d);
+	}
+	return out;
+}
+
+/** The first entry of a list that is no domain name, as the server checks it; '' when all are */
+export function badDomain(text: string): string {
+	const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+	return (
+		domainList(text).find(
+			(d) => d.length > 253 || !d.includes('.') || !d.split('.').every((l) => label.test(l))
+		) ?? ''
+	);
 }
 
 /**
@@ -125,4 +163,31 @@ export function mailNeedsPassword(v: FaxValues, saved: FaxMailSettings | null): 
 		v.mail_security !== saved.security ||
 		v.mail_username.trim() !== saved.username
 	);
+}
+
+/**
+ * The settings under Advanced: few admins change them, each has a default
+ * that works. In the page's order.
+ */
+export const ADVANCED_FIELDS = [
+	'ecm',
+	't38',
+	'adapter_t38',
+	'min_rate_bps',
+	'max_rate_bps',
+	'resolution',
+	'attempts',
+	'retry_minutes',
+	'max_upload_mb',
+	'max_pages',
+	'detect_seconds',
+	'max_faxes_per_10_minutes',
+	'forward_addresses',
+	'forwards_per_hour'
+] as const satisfies readonly (keyof FaxValues)[];
+
+/** The fields of a list whose value is not the server's default, in the list's order */
+export function notDefault(v: FaxValues, fields: readonly (keyof FaxValues)[]): (keyof FaxValues)[] {
+	const d = faxValues(null);
+	return fields.filter((f) => v[f] !== d[f]);
 }

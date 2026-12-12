@@ -604,6 +604,13 @@ func (a *confApp) join(c *Call) {
 
 // Leave takes the caller out of the room.
 func (a *confApp) Leave(c *Call) {
+	if a.step == "name" && a.recording != "" {
+		// The caller left while recording their name (a fax machine, a
+		// caller who hung up): nothing of it stays for the next joiner.
+		name := a.recording
+		a.recording = ""
+		c.DiscardRecording(name)
+	}
 	if a.step != "joined" && a.step != "closing" || a.left {
 		return
 	}

@@ -16,11 +16,15 @@ import '../../calls/call_screens.dart';
 import '../../calls/call_state.dart';
 import '../../chat/chat_providers.dart';
 import '../../chat/chat_screen.dart';
+import '../../contacts/contacts_providers.dart';
 import '../../dialpad/dial_contacts.dart';
 import '../../dialpad/dial_controller.dart';
 import '../../dialpad/matching.dart';
 import '../../dialpad/number_format.dart';
 import '../../dialpad/real_dial_contacts.dart';
+import '../../fax/fax_notifications.dart';
+import '../../fax/fax_providers.dart';
+import '../../fax/fax_widgets.dart';
 import '../../recent/recent_providers.dart';
 import '../../settings/settings_screen.dart';
 import '../../shell/home_shell.dart';
@@ -29,6 +33,7 @@ import '../../team/team_models.dart';
 import '../../team/team_providers.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
+import '../window/window_place.dart';
 import 'strip_state.dart';
 
 /// The desktop app's frame, concept C "Strip": a 76 px strip on a screen
@@ -51,6 +56,7 @@ const _sectionTabs = {
   StripSection.contacts: HomeTab.contacts,
   StripSection.chat: HomeTab.chat,
   StripSection.voicemail: HomeTab.voicemail,
+  StripSection.fax: HomeTab.fax,
 };
 
 class _StripShellState extends ConsumerState<StripShell> {
@@ -117,13 +123,30 @@ class _StripShellState extends ConsumerState<StripShell> {
     // screen before it (the sign-in) would otherwise be drawn 76 px wide
     // while it slides out.
     if (_arrived) ref.watch(stripWindowProvider);
-    // Until the runner says what it can do, the strip is a strip: a window
-    // that turns out not to dock opens its column a moment later.
-    final caps = ref.watch(dockCapabilitiesProvider).value ?? const DockCapabilities(DockMode.floating);
+    // Docking turned off undocks and gives the window its place back, also
+    // where the app was not started through main (tests, the integration
+    // tests' host).
+    ref.watch(windowKeeperProvider);
+    ref.watch(faxEndNotifierProvider);
+    // A window by default (P87): the strip and the content side by side,
+    // nothing folds. Docked to a screen edge only when the person says so.
+    final docked = ref.watch(stripDockedProvider);
+    // Both are read before the first frame (main.dart); until then, nothing
+    // that could switch from a window to a strip.
+    if (!ref.watch(dockCapabilitiesProvider).hasValue || !ref.watch(desktopSettingsProvider).hasValue) {
+      return ColoredBox(color: context.neo.bg);
+    }
     final settings = ref.watch(desktopSettingsProvider).value ?? const DesktopSettings();
     final strip = ref.watch(stripProvider);
     ref.listen(stripProvider, (prev, next) {
       _syncBranch(next);
+      // The field filters Team's and Contacts' own lists; leaving one, its
+      // list is whole again.
+      String within(StripState? s, StripSection section) => s != null && s.section == section ? s.query : '';
+      final team = within(next, StripSection.team);
+      if (team != within(prev, StripSection.team)) ref.read(teamProvider.notifier).setQuery(team);
+      final contacts = within(next, StripSection.contacts);
+      if (contacts != within(prev, StripSection.contacts)) ref.read(contactsProvider.notifier).setQuery(contacts);
       // The field follows what the state says is typed (a link's number).
       if (next.query != _field.text) {
         _field.value = TextEditingValue(
@@ -132,18 +155,33 @@ class _StripShellState extends ConsumerState<StripShell> {
         );
       }
     });
-    // A normal window has no strip to fold to: the column is always open.
-    final wanted = strip.expanded || !caps.docks;
-    final left = settings.edge == DockEdge.left;
+    final call = ref.watch(currentCallProvider).value;
+    if (strip.popup && call != null) {
+      return CallSessionHost(
+        child: Scaffold(
+          backgroundColor: context.neo.bg,
+          body: IncomingPopup(call: call),
+        ),
+      );
+    }
+    // Back from the incoming-call window, the window grows a moment after:
+    // until it has the height, nothing to draw.
+    if (MediaQuery.sizeOf(context).height < popupSize.height * 2) {
+      return ColoredBox(color: context.neo.bg);
+    }
+    // A window has no strip to fold to: the content is always there.
+    final wanted = strip.expanded || !docked;
+    final left = docked && settings.edge == DockEdge.left;
     final windowWidth = MediaQuery.sizeOf(context).width;
-    // The window grows a moment after the column is asked for: until it has
-    // the room, the strip alone, at its edge.
-    final expanded = wanted && (!caps.docks || windowWidth >= StripSize.strip + stripColumnMinimum);
-    final bar = _Strip(expanded: wanted, docks: caps.docks);
+    // The window grows a moment after the column is asked for, and a window
+    // just undocked is a moment as narrow as the strip: until it has the
+    // room, the strip alone.
+    final expanded = wanted && windowWidth >= StripSize.strip + stripColumnMinimum;
+    final bar = _Strip(expanded: wanted, docks: docked);
     final children = <Widget>[
       if (expanded)
         Expanded(
-          child: _Column(field: _field, shell: widget.shell, docks: caps.docks, left: left),
+          child: _Column(field: _field, shell: widget.shell, docks: docked, left: left),
         ),
       if (expanded) VerticalDivider(width: 1, thickness: 1, color: context.neo.line),
       bar,
@@ -296,6 +334,17 @@ class _Strip extends ConsumerWidget {
             selected: on(StripSection.voicemail),
             onPressed: () => controller.show(StripSection.voicemail),
           ),
+          // Fax has room of its own here, next to Voicemail; a plain SIP
+          // account has none (P81).
+          if (ref.watch(faxAvailableProvider))
+            _StripButton(
+              key: const ValueKey('strip-fax'),
+              icon: FaxIcons.fax,
+              label: l10n.tabsFax,
+              count: ref.watch(faxUnreadCountProvider),
+              selected: on(StripSection.fax),
+              onPressed: () => controller.show(StripSection.fax),
+            ),
           _StripButton(
             key: const ValueKey('strip-chat'),
             icon: NeoIcons.chat,
@@ -345,6 +394,28 @@ class _Mark extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A word under an icon of the strip: whole, in every language and at
+/// every text size, drawn a little smaller where it would touch the strip's
+/// sides ("Einstellungen" at 125 %), never cut.
+class _StripLabel extends StatelessWidget {
+  const _StripLabel(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  /// The room a word has: the strip less 4 px at each side.
+  static const width = StripSize.strip - 8.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: width,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, maxLines: 1, softWrap: false, textAlign: TextAlign.center, style: style),
+    ),
+  );
 }
 
 /// An icon with its word under it, and the count beside the icon.
@@ -400,10 +471,8 @@ class _StripButton extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Text(
+            _StripLabel(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: NeoText.caption.copyWith(color: color, fontWeight: selected ? FontWeight.w600 : FontWeight.w400),
             ),
           ],
@@ -450,12 +519,7 @@ class _Favourite extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Text(
-              first,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: NeoText.caption.copyWith(color: context.neo.ink),
-            ),
+            _StripLabel(first, style: NeoText.caption.copyWith(color: context.neo.ink)),
           ],
         ),
       ),
@@ -603,6 +667,22 @@ class _Column extends ConsumerWidget {
   final bool docks;
   final bool left;
 
+  /// Under the field: the section, or what is typed. Team is filtered in
+  /// its own list, with a typed number offered to call above it; elsewhere
+  /// the people and numbers that match.
+  Widget _content(StripState strip) {
+    if (strip.query.isEmpty) return shell;
+    if (!_filtersInPlace(strip.section)) return _Results(query: strip.query);
+    final number = extractPastedPhoneNumber(strip.query);
+    if (number == null || number.isEmpty) return shell;
+    return Column(
+      children: [
+        _CallNumber(number: number),
+        Expanded(child: shell),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strip = ref.watch(stripProvider);
@@ -631,8 +711,8 @@ class _Column extends ConsumerWidget {
           } else {
             body = Column(
               children: [
-                _Head(field: field, docks: docks, left: left),
-                Expanded(child: strip.query.isEmpty ? shell : _Results(query: strip.query)),
+                _Head(field: field, docks: docks, left: left, section: strip.section),
+                Expanded(child: _content(strip)),
               ],
             );
           }
@@ -644,8 +724,8 @@ class _Column extends ConsumerWidget {
                 width: StripSize.column.toDouble(),
                 child: Column(
                   children: [
-                    _Head(field: field, docks: docks, left: left),
-                    Expanded(child: strip.query.isEmpty ? shell : _Results(query: strip.query)),
+                    _Head(field: field, docks: docks, left: left, section: strip.section),
+                    Expanded(child: _content(strip)),
                   ],
                 ),
               ),
@@ -711,11 +791,12 @@ class _WidthHandleState extends ConsumerState<_WidthHandle> {
 /// The field at the top of the column: type a name or number, Enter calls
 /// the first match or the number; Esc folds.
 class _Head extends ConsumerWidget {
-  const _Head({required this.field, required this.docks, required this.left});
+  const _Head({required this.field, required this.docks, required this.left, required this.section});
 
   final TextEditingController field;
   final bool docks;
   final bool left;
+  final StripSection section;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -741,14 +822,14 @@ class _Head extends ConsumerWidget {
             Expanded(
               child: NeoTextField(
                 fieldKey: const ValueKey('strip-field'),
-                label: l10n.desktopStripSearch,
-                hint: l10n.desktopStripSearch,
+                label: _fieldLabel(l10n, section),
+                hint: _fieldLabel(l10n, section),
                 icon: NeoIcons.search,
                 controller: field,
                 autofocus: true,
                 textInputAction: TextInputAction.go,
                 onChanged: controller.type,
-                onSubmitted: (text) => unawaited(_callFirst(ref, text)),
+                onSubmitted: (text) => unawaited(_callFirst(ref, text, section)),
               ),
             ),
             if (!left && fold != null) fold,
@@ -759,13 +840,54 @@ class _Head extends ConsumerWidget {
   }
 }
 
+/// Sections that the field filters in their own list instead of showing
+/// matches: one search field per screen.
+bool _filtersInPlace(StripSection section) => section == StripSection.team || section == StripSection.contacts;
+
+/// The column's one search field says what it searches.
+String _fieldLabel(AppLocalizations l10n, StripSection section) => switch (section) {
+  StripSection.team => l10n.teamSearch,
+  StripSection.contacts => l10n.contactsSearch,
+  _ => l10n.desktopStripSearch,
+};
+
+/// A typed number above a filtered list: one click calls it.
+class _CallNumber extends ConsumerWidget {
+  const _CallNumber({required this.number});
+
+  final String number;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return NeoRow(
+      key: const ValueKey('strip-call-number'),
+      leading: const Icon(NeoIcons.call),
+      title: formatNumber(number),
+      subtitle: l10n.call,
+      onPressed: () => unawaited(ref.read(callStarterProvider).call(number)),
+    );
+  }
+}
+
 /// Enter in the field: the first match, or what was typed when it is a
 /// number.
-Future<void> _callFirst(WidgetRef ref, String text) async {
+Future<void> _callFirst(WidgetRef ref, String text, StripSection section) async {
   final query = text.trim();
   if (query.isEmpty) return;
-  final matches = await ref.read(stripMatchesProvider(query).future);
-  final number = matches.isNotEmpty ? matches.first.number : extractPastedPhoneNumber(query);
+  final String? number;
+  if (section == StripSection.team) {
+    // The first colleague the list shows, or the typed number.
+    final first = ref.read(teamProvider).value?.filteredColleagues.firstOrNull;
+    number = first?.number ?? extractPastedPhoneNumber(query);
+  } else if (section == StripSection.contacts) {
+    // The first contact the list shows, or the typed number.
+    final first = ref.read(contactsProvider).value?.activeList.firstOrNull;
+    number = first?.primaryCallableNumber?.number ?? extractPastedPhoneNumber(query);
+  } else {
+    final matches = await ref.read(stripMatchesProvider(query).future);
+    number = matches.isNotEmpty ? matches.first.number : extractPastedPhoneNumber(query);
+  }
   if (number == null || number.isEmpty) return;
   ref.read(stripProvider.notifier).type('');
   ref.read(dialProvider.notifier).clear();
@@ -887,4 +1009,86 @@ class _SmallCallAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The small incoming-call window over other programs while the app is in
+/// the tray (concept C, "Incoming, app in tray"): who calls, their number
+/// and the line, Decline and Answer.
+class IncomingPopup extends ConsumerWidget {
+  const IncomingPopup({required this.call, super.key});
+
+  final CallViewState call;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.neo;
+    final l10n = context.l10n;
+    final actions = ref.watch(callStateSourceProvider).actions;
+    final party = call.party;
+    final number = party.number.isNotEmpty && party.number != party.name ? party.number : null;
+    final line = (call.line ?? '').isEmpty ? null : l10n.desktopPopupOn(call.line!);
+    return DecoratedBox(
+      key: const ValueKey('incoming-popup'),
+      // A layer over other programs: one quiet surface with a hairline.
+      decoration: BoxDecoration(
+        color: c.raised,
+        border: Border.all(color: c.lineStrong),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(NeoSpace.s4, NeoSpace.s3, NeoSpace.s3, NeoSpace.s3),
+        child: Row(
+          children: [
+            Avatar(name: party.name.isEmpty ? (number ?? '') : party.name, diameter: 40, ringing: true),
+            const SizedBox(width: NeoSpace.s3),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // A number is whole, smaller where the room ends, never cut.
+                  if (party.name.isEmpty)
+                    _WholeNumber(number ?? '', NeoText.rowTitle.copyWith(color: c.ink, fontWeight: FontWeight.w600))
+                  else
+                    Text(
+                      party.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NeoText.rowTitle.copyWith(color: c.ink, fontWeight: FontWeight.w600),
+                    ),
+                  if (number != null && party.name.isNotEmpty)
+                    _WholeNumber(number, NeoText.body.copyWith(color: c.ink2)),
+                  if (line != null)
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NeoText.body.copyWith(color: c.ink2),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: NeoSpace.s2),
+            _SmallCallAction(label: l10n.decline, tone: CallTone.red, onPressed: actions.decline),
+            const SizedBox(width: NeoSpace.s3),
+            _SmallCallAction(label: l10n.answer, tone: CallTone.lime, onPressed: actions.answer),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A phone number on one line, drawn smaller where the room ends.
+class _WholeNumber extends StatelessWidget {
+  const _WholeNumber(this.number, this.style);
+
+  final String number;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(number, maxLines: 1, softWrap: false, style: style, textDirection: TextDirection.ltr),
+  );
 }

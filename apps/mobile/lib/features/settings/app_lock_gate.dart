@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/platform/app_security.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'app_lock_guard.dart';
@@ -67,6 +68,9 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // On a computer a window without the focus is on screen: not leaving the
+    // app. Minimised or hidden (paused, hidden) still counts.
+    if (isDesktopPlatform && state == AppLifecycleState.inactive) return;
     final guard = ref.read(appLockGuardProvider);
     final settings = ref.read(appLockSettingsProvider).value;
     final lockEnabled = settings?.enabled ?? false;

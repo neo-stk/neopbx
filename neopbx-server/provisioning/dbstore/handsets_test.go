@@ -171,7 +171,17 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		move := func(device string, dept int64, number string) {
+		// sealed reads a device's stored SIP password, to see it change
+		sealed := func(device string) string {
+			t.Helper()
+			var v string
+			if err := db.QueryRow(f.ctx, `SELECT sip_password FROM devices WHERE id = ?`, device).Scan(&v); err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		// move moves a device's extension and says whose SIP login it ended
+		move := func(device string, dept int64, number string) (ended []int64) {
 			t.Helper()
 			f.tx(func(tx *store.Tx) error {
 				var ext int64
@@ -183,11 +193,29 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 					return err
 				}
 				x.DepartmentID, x.Number = dept, number
-				return f.calls.UpdateExtension(f.ctx, tx, x)
+				ended, err = f.calls.UpdateExtension(f.ctx, tx, x)
+				return err
 			})
+			return ended
 		}
-		// Handset 2's extension moves to Sales: handset 2 leaves the base
-		move(h2, f.sales, "302")
+		ids := func(devices ...string) (out []int64) {
+			for _, d := range devices {
+				id, _ := strconv.ParseInt(d, 10, 64)
+				out = append(out, id)
+			}
+			return out
+		}
+		// Handset 2's extension moves to Sales: handset 2 leaves the base,
+		// and its device gets a new SIP password, since the base holds the
+		// old one (#1246)
+		was2, was3, wasBase := sealed(h2), sealed(h3), sealed(base)
+		if ended := move(h2, f.sales, "302"); !slices.Equal(ended, ids(h2)) {
+			t.Errorf("the move ended the logins of %v, want handset 2's device %s", ended, h2)
+		}
+		if sealed(h2) == was2 || sealed(h3) != was3 || sealed(base) != wasBase {
+			t.Errorf("after handset 2's move: its password changed %v, handset 3's %v, the base's %v",
+				sealed(h2) != was2, sealed(h3) != was3, sealed(base) != wasBase)
+		}
 		got, _ := f.s.Phone(f.ctx, p.ID)
 		if len(got.Handsets) != 1 || got.Handsets[0].Slot != 3 || !got.UpdatedAt.After(p.UpdatedAt) {
 			t.Fatalf("after handset 2's extension moved: %+v", got.Handsets)
@@ -196,8 +224,13 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 		if _, err := f.s.CreatePhone(f.ctx, prov.Phone{MAC: "000413000009", Model: "snom-d385", DeviceID: h2, CreatedAt: now, UpdatedAt: now}); err != nil {
 			t.Fatalf("the moved device on a Sales phone: %v", err)
 		}
-		// The base's own extension moves to Sales: handset 3 stays behind
-		move(base, f.sales, "301")
+		// The base's own extension moves to Sales: handset 3 stays behind,
+		// and its device, which the base still holds, gets a new password.
+		// The base keeps its own login: it moved with it
+		wasBase = sealed(base)
+		if ended := move(base, f.sales, "301"); !slices.Equal(ended, ids(h3)) || sealed(h3) == was3 || sealed(base) != wasBase {
+			t.Errorf("the base's move ended the logins of %v, want handset 3's device %s", ended, h3)
+		}
 		if got, _ := f.s.Phone(f.ctx, p.ID); len(got.Handsets) != 0 {
 			t.Fatalf("after the base's extension moved: %+v", got.Handsets)
 		}
@@ -209,7 +242,10 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		move(h5, f.sales, "306")
+		was5 := sealed(h5)
+		if ended := move(h5, f.sales, "306"); len(ended) != 0 || sealed(h5) != was5 {
+			t.Errorf("a number change inside Sales ended the logins of %v", ended)
+		}
 		if got, _ := f.s.Phone(f.ctx, q.ID); len(got.Handsets) != 1 {
 			t.Fatalf("a number change inside Sales took the handset off: %+v", got.Handsets)
 		}

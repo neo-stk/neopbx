@@ -16,6 +16,7 @@
 		"identity_source": "local",
 		"identity_provider_id": "",
 		"identity_provider_name": "",
+		"identity_provider_kind": "",
 		"system_role": "owner",
 		"system_role_label": "Owner",
 		"second_factor": "",

@@ -6,7 +6,13 @@
   numbers and caller ID, the limits and the calls it carries, with one
   Save (PATCH /api/trunks/{id}, only what changed). The numbers on it,
   the departments that may use it and what happened to it lately (GET
-  /api/trunks/{id}/history) follow. On and off is the switch in the head;
+  /api/trunks/{id}/history) follow, and for trunk.edit what the places of
+  the called number carried on its last calls (GET
+  /api/trunks/{id}/called-places), where a line made by hand also picks
+  the place it reads. Under the calls for unknown numbers one switch lets
+  them take faxes too (PUT/DELETE /api/fax/detection/lines/{id},
+  number.edit in every department of the line), into the own box of the
+  line's first department unless another is chosen. On and off is the switch in the head;
   Delete is at the end. Changes need trunk.edit from a system role; the
   state follows the live events (trunk.state, trunk.calls, pbx.link).
 -->
@@ -21,6 +27,7 @@
 		getProvider,
 		getTrunk,
 		getTrunkStatus,
+		listCalledPlaces,
 		listDIDs,
 		listTrunkHistory,
 		testTrunk,
@@ -29,11 +36,21 @@
 		type Destination,
 		type Provider,
 		type Trunk,
+		type TrunkCalledPlace,
 		type TrunkEvent,
 		type TrunkFields,
 		type TrunkStatus
 	} from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import {
+		allBoxes,
+		listLineDetection,
+		removeLineDetection,
+		setLineDetection,
+		type DIDFax
+	} from '#lib/api/fax.ts';
+	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
+	import { lineBox, lineNote, type Line } from '#lib/fax/listen.ts';
 	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { changesState, historyKey, lineWords, sinceKey, sinceKind, testWords } from '#lib/lines/lines.ts';
@@ -53,7 +70,9 @@
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import Table from '#lib/ui/Table.svelte';
 	import Time from '#lib/ui/Time.svelte';
+	import type { Column } from '#lib/ui/table.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
@@ -71,8 +90,13 @@
 	let dids = $state.raw<DID[]>([]);
 	let didTotal = $state(0);
 	let history = $state.raw<TrunkEvent[]>([]);
+	let places = $state.raw<TrunkCalledPlace[]>([]);
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
+	/** The box the line's calls for unknown numbers take faxes into, null when they take none */
+	let fax = $state.raw<DIDFax | null>(null);
+	let faxNote = $state.raw<Line | null>(null);
+	let faxLoaded = $state(false);
 
 	const generic = $derived(trunk?.template_id === GENERIC);
 	const variant = $derived(template?.variants.find((v) => v.id === trunk?.variant) ?? template?.variants[0]);
@@ -95,6 +119,16 @@
 		inbound: boolean;
 		outbound: boolean;
 		default_destination: Destination | null;
+		/** Where a line made by hand reads the called number: '' (request, then P-Called-Party-ID or To), to, called_party */
+		called_from: string;
+	}
+
+	/** The place a line made by hand reads, as the form's choice */
+	function calledFrom(g: Trunk['settings']): string {
+		if (g.inbound_source === 'to') return 'to';
+		if (g.inbound_source === 'header' && g.inbound_header.toLowerCase() === 'p-called-party-id')
+			return 'called_party';
+		return '';
 	}
 
 	function valuesOf(tr: Trunk): Values {
@@ -114,7 +148,8 @@
 			call_limit: tr.call_limit ? String(tr.call_limit) : '',
 			inbound: tr.inbound,
 			outbound: tr.outbound,
-			default_destination: tr.default_destination
+			default_destination: tr.default_destination,
+			called_from: tr.settings ? calledFrom(tr.settings) : ''
 		};
 	}
 
@@ -123,7 +158,7 @@
 			name: '',
 			transport: '',
 			inputs: { login: '', auth_login: '', domain: '', host: '', proxy: '' },
-			settings: { host: '', port: 0, username: '' },
+			settings: { host: '', port: 0, username: '', inbound_source: '', inbound_header: '' },
 			main_number: '',
 			call_limit: 0,
 			inbound: true,
@@ -160,13 +195,28 @@
 			if (dest(v.default_destination) !== dest(before.default_destination))
 				body.default_destination = v.default_destination;
 			if (generic) {
-				if (v.g_host !== before.g_host || v.g_port !== before.g_port || v.g_username !== before.g_username)
+				if (
+					v.g_host !== before.g_host ||
+					v.g_port !== before.g_port ||
+					v.g_username !== before.g_username ||
+					v.called_from !== before.called_from
+				) {
+					const place =
+						v.called_from === before.called_from
+							? { inbound_source: tr.settings.inbound_source, inbound_header: tr.settings.inbound_header }
+							: v.called_from === 'to'
+								? { inbound_source: 'to', inbound_header: '' }
+								: v.called_from === 'called_party'
+									? { inbound_source: 'header', inbound_header: 'P-Called-Party-ID' }
+									: { inbound_source: 'request_uri', inbound_header: '' };
 					body.settings = {
 						...tr.settings,
 						host: v.g_host.trim(),
 						port: Number(v.g_port) || 0,
-						username: v.g_username.trim()
+						username: v.g_username.trim(),
+						...place
 					};
+				}
 			} else {
 				const inputs = { ...tr.inputs };
 				let changed = false;
@@ -200,6 +250,8 @@
 			void loadStatus();
 			void loadNumbers();
 			void loadHistory();
+			void loadPlaces();
+			void loadFax();
 			if (tr.template_id !== GENERIC)
 				getProvider(tr.template_id).then(
 					(p) => gen === generation && (template = p),
@@ -210,6 +262,34 @@
 			if (err instanceof ApiError && err.status === 404) notFound = true;
 			else loadError = err instanceof Error && err.message ? err.message : t('lines.load_failed');
 		}
+	}
+
+	async function loadFax() {
+		if (!can('number.view')) return;
+		try {
+			const l = (await listLineDetection()).find((x) => x.trunk_id === id);
+			fax = l ? { box_id: l.box_id, box_name: l.box_name } : null;
+			faxNote = lineNote(l);
+			faxLoaded = true;
+		} catch {
+			faxLoaded = false;
+		}
+	}
+
+	/** Turned on without a choice: the own box of the line's first department */
+	async function faxOn(box?: string): Promise<DIDFax> {
+		const tr = trunk;
+		if (!tr) throw new Error(t('fax.action_failed'));
+		const chosen =
+			box ??
+			lineBox(
+				await allBoxes(),
+				tr.departments.map((d) => d.department_id),
+				departments.find((d) => d.is_default)?.id ?? ''
+			);
+		if (!chosen) throw new Error(t('fax.switch_no_box'));
+		const l = await setLineDetection(tr.id, chosen);
+		return { box_id: l.box_id, box_name: l.box_name };
 	}
 
 	async function loadStatus() {
@@ -228,6 +308,29 @@
 			didTotal = p.total;
 		} catch {
 			dids = [];
+		}
+	}
+
+	const PLACE_KEY: Readonly<Record<string, string>> = {
+		request_uri: 'lines.place_request',
+		to: 'lines.place_to',
+		called_party: 'lines.place_called_party',
+		header: 'lines.place_header'
+	};
+	const placeColumns = $derived<Column<TrunkCalledPlace>[]>([
+		{ id: 'at', label: t('lines.col_at'), cell: placeAtCell },
+		{ id: 'request', label: t('lines.place_request'), cell: placeRequestCell },
+		{ id: 'to', label: t('lines.place_to'), cell: placeToCell },
+		{ id: 'called_party', label: t('lines.place_called_party'), cell: placeCalledCell },
+		{ id: 'used', label: t('lines.col_read_from'), cell: placeUsedCell, primary: true }
+	]);
+
+	async function loadPlaces() {
+		if (!canEdit) return;
+		try {
+			places = await listCalledPlaces(id);
+		} catch {
+			places = [];
 		}
 	}
 
@@ -374,6 +477,14 @@
 					: trunk.template_id
 	);
 </script>
+
+{#snippet placeAtCell(p: TrunkCalledPlace)}<Time value={p.at} />{/snippet}
+{#snippet placeRequestCell(p: TrunkCalledPlace)}{p.request}{/snippet}
+{#snippet placeToCell(p: TrunkCalledPlace)}{p.to}{/snippet}
+{#snippet placeCalledCell(p: TrunkCalledPlace)}{p.called_party}{/snippet}
+{#snippet placeUsedCell(p: TrunkCalledPlace)}{PLACE_KEY[p.used]
+		? t(PLACE_KEY[p.used] ?? '', { header: p.header })
+		: p.used}{/snippet}
 
 {#snippet bandText()}
 	{#if !trunk || !status}
@@ -622,6 +733,25 @@
 							/>
 						</span>
 					</div>
+					{#if generic}
+						<div class="row">
+							<label for="pr-called"
+								>{t('lines.called_from')}<span class="hint">{t('lines.called_from_hint')}</span></label
+							>
+							<div class="control">
+								<Select
+									id="pr-called"
+									disabled={!canEdit}
+									options={[
+										{ value: '', label: t('lines.called_from_auto') },
+										{ value: 'to', label: t('lines.called_from_to') },
+										{ value: 'called_party', label: t('lines.called_from_called_party') }
+									]}
+									bind:value={form.values.called_from}
+								/>
+							</div>
+						</div>
+					{/if}
 					<div class="row">
 						<span class="label">{t('lines.unknown_numbers')}</span>
 						<DestinationPicker
@@ -638,6 +768,23 @@
 				<SaveBar {form} label={t('lines.save')} />
 			{/if}
 		</form>
+
+		{#if faxLoaded}
+			<section class="section" aria-labelledby="line-fax-title">
+				<h2 id="line-fax-title" class="section-title">{t('fax.section')}</h2>
+				<FaxSwitch
+					class="line-fax"
+					label={t('fax.switch_line_label')}
+					bind:value={fax}
+					editable={canWrite('number.edit')}
+					turnOn={faxOn}
+					turnOff={() => removeLineDetection(tr.id).then(() => {})}
+					loadBoxes={() => allBoxes()}
+					note={faxNote ? t(faxNote.key, faxNote.values) : ''}
+					onchange={() => void loadFax()}
+				/>
+			</section>
+		{/if}
 
 		{#if can('number.view')}
 			<section class="section" aria-labelledby="line-dids-title">
@@ -713,6 +860,16 @@
 				<p class="muted more">{t('lines.history_empty')}</p>
 			{/if}
 		</section>
+
+		{#if canEdit && places.length}
+			<!-- Where the provider put the called number on the last calls (#1308) -->
+			<Disclosure class="called-places" title={t('lines.called_places')}>
+				{#if generic}
+					<p class="muted more">{t('lines.called_places_hint')}</p>
+				{/if}
+				<Table rows={places} columns={placeColumns} key={(p) => p.at} label={t('lines.called_places')} />
+			</Disclosure>
+		{/if}
 
 		{#if status}
 			<!-- Asterisk's own words, for whoever debugs a provider (#877) -->

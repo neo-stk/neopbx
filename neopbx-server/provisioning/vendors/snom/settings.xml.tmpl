@@ -71,6 +71,10 @@
 {{- range .UnusedAccounts}}
     <user_active idx="{{.}}" perm="R">off</user_active>
 {{- end}}
+{{- if .PA1Dial}}
+    <!-- The PA1+'s small button dials this number -->
+    <pa1_nr_to_dial perm="RW">{{x .PA1Dial}}</pa1_nr_to_dial>
+{{- end}}
   </phone-settings>
   <!-- Function keys: idx from 0 on the phone, expansion modules from the model's first index -->
   <functionKeys>

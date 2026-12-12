@@ -93,7 +93,7 @@ func (c *Call) divert(number, byExtensionID string) error {
 			c.rec.To = Party{ExtensionID: x.ID, Extension: x.Number, Name: x.Name, Number: d.Dialled}
 		}
 	}
-	c.Logger().Info("diverted", "by", byExtensionID, "number", number, "kind", d.Kind)
+	c.Logger().Info("diverted", "by", byExtensionID, "number", c.e.loggable(number), "kind", d.Kind)
 	c.publish(LiveCallChanged)
 	c.Enter(app)
 	return nil

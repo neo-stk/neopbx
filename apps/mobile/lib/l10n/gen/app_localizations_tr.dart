@@ -167,6 +167,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callErrorSignedOut => 'Oturumunuz kapatıldı. Arama almak için yeniden giriş yapın.';
 
   @override
+  String callFaxIn(String box) {
+    return 'Gelen faks, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return 'Giden faks, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return 'Sayfa $page';
+  }
+
+  @override
+  String get callFaxTaken => 'Faks, faks kutuna gidiyor.';
+
+  @override
   String get callFindColleague => 'İş arkadaşı bul';
 
   @override
@@ -202,6 +220,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'Arama yanıtlanınca çalışır';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Mikrofon $name olarak değişti';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon bilgisayarın varsayılanına değişti';
 
   @override
   String get callMicMissing => 'Mikrofonun kapalı: karşı taraf seni duyamıyor.';
@@ -400,6 +426,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => 'Beklemede, sessiz';
+
+  @override
+  String get callTakeFax => 'Faks olarak al';
 
   @override
   String get callTonesSent => 'Gönderilen tonlar';
@@ -703,6 +732,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chatBackToList => 'Konuşmalara dön';
+
+  @override
+  String get chatCameraOff =>
+      'NeoPBX için kamera kapalı. Telefonun ayarlarında NeoPBX için Kamera\'yı açın, sonra tekrar deneyin.';
 
   @override
   String get chatCameraUnavailable => 'Bu cihazda kamera kullanılamıyor.';
@@ -1504,7 +1537,58 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopAppLockUnavailable => 'Önce bu bilgisayarda Windows Hello veya Touch ID\'yi kur.';
 
   @override
+  String get desktopCallPageAnswered => 'Yanıtladığımda';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Arayanın numarasının yerine $number bulunan bir web adresi, örneğin müşteri sistemindeki bir arama. Hiçbir şey açılmaması için boş bırak.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'https:// ile başlayan ve $number ifadesini bir kez içeren bir web adresi yaz.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Çaldığında';
+
+  @override
+  String get desktopCallPageTitle => 'Gelen aramalar için sayfa';
+
+  @override
+  String get desktopDock => 'Sabitle';
+
+  @override
+  String get desktopDockMainScreen => 'Ana ekran';
+
+  @override
+  String desktopDockScreen(String number) {
+    return 'Ekran $number';
+  }
+
+  @override
+  String get desktopDockToEdge => 'Ekran kenarına sabitle';
+
+  @override
+  String get desktopDockWhere => 'NeoPBX nereye sabitlensin?';
+
+  @override
+  String get desktopDockWhereText => 'Bu ekranın iki yanında da başka monitörler başlıyor. Bir ekran ve bir kenar seç.';
+
+  @override
+  String get desktopEnrolAccountNote =>
+      'Devam etmeden önce bu telefon sistemine güvendiğinden emin ol. Bu bilgisayar, kodu oluşturan hesapla oturum açacak.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'Bu bilgisayarda bu telefon sisteminde zaten $account oturum açmış durumda. Devam edersen bu oturum değiştirilir.';
+  }
+
+  @override
   String get desktopIncomingTitle => 'Gelen arama';
+
+  @override
+  String get desktopKeepInTray => 'Pencereyi kapatınca sistem tepsisinde çalışmaya devam et';
 
   @override
   String get desktopLinkEmergency => 'Bu bir acil durum numarası. Aramadan önce kontrol et.';
@@ -1524,6 +1608,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopLinkTitle => 'Telefon bağlantısından ara';
 
   @override
+  String get desktopMicText =>
+      'NeoPBX\'in arama yapmak ve almak için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra geri gel.';
+
+  @override
+  String get desktopMoveBack => 'Bu bilgisayara geri taşı';
+
+  @override
   String get desktopNameOnComputer => 'Bu bilgisayardaki ad';
 
   @override
@@ -1533,10 +1624,63 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopOpenLinks => 'Telefon bağlantılarını (tel:, callto: ve sip:) NeoPBX ile aç';
 
   @override
+  String get desktopOpenLogFolder => 'Günlük klasörünü aç';
+
+  @override
   String get desktopOpenSystemSettings => 'Sistem ayarlarını aç';
 
   @override
+  String get desktopPasskeyNone => 'Bu bilgisayarda bu telefon sistemi için geçiş anahtarı bulunamadı.';
+
+  @override
+  String get desktopPolicyNote => 'Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.';
+
+  @override
+  String get desktopPolicyReasonJson => 'dosya geçerli bir JSON değil';
+
+  @override
+  String get desktopPolicyReasonLink => 'dosya bir bağlantı';
+
+  @override
+  String get desktopPolicyReasonOther => 'denetlenemedi';
+
+  @override
+  String get desktopPolicyReasonOwner => 'sahibi bir yönetici değil';
+
+  @override
+  String get desktopPolicyReasonSize => 'dosya çok büyük';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'dosya bu bilgisayarda denetlenemedi';
+
+  @override
+  String get desktopPolicyReasonWritable => 'başka hesaplar dosyayı veya klasörünü değiştirebilir';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'Bir ilke dosyası bulundu ancak kullanılmıyor: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => 'Yöneticiniz belirledi';
+
+  @override
+  String desktopPopupOn(String line) {
+    return '$line hattında';
+  }
+
+  @override
+  String get desktopRecoveryText =>
+      'Bu bilgisayarı artık kullanamazsan her kod seni bir kez oturum açtırır. Onları güvenli bir yerde sakla. Onları yalnızca şimdi görüyorsun.';
+
+  @override
   String get desktopRemoveFromComputer => 'Bu bilgisayardan kaldır';
+
+  @override
+  String get desktopRingDevice => 'Çalma çıkışı';
+
+  @override
+  String get desktopRingDeviceGone => 'Bağlı değil: bilgisayarın çıkışında çalar';
 
   @override
   String get desktopRingToneSystem => 'Varsayılan';
@@ -1550,6 +1694,37 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'Bu bilgisayar';
+
+  @override
+  String get desktopSetupPasskey => 'Bu bilgisayarda geçiş anahtarı kullan';
+
+  @override
+  String get desktopShortcutCallSelection => 'Seçili numarayı ara';
+
+  @override
+  String get desktopShortcutCopy => 'Herhangi bir programda bir numarayı kopyalayın ve kısayola basın.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Bu kısayol çalışmıyor. Ctrl, Alt ya da Shift gibi bir değiştirici tuşu tek bir tuşla kullan, örneğin Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Yok';
+
+  @override
+  String get desktopShortcutPress => 'Tuşlara basın ya da hiçbiri için Geri tuşu';
+
+  @override
+  String get desktopShortcutSelect => 'Herhangi bir programda bir numara seçin ve kısayola basın.';
+
+  @override
+  String get desktopShortcutTaken => 'Başka bir program bu kısayolu kullanıyor. Başka birini seç.';
+
+  @override
+  String get desktopShortcutWayland => 'Bu masaüstü, başka bir program öndeyken uygulamalara kısayol vermez.';
+
+  @override
+  String get desktopShortcutsTitle => 'Klavye';
 
   @override
   String get desktopSignOutComputer => 'Bu bilgisayarda oturumu kapat';
@@ -1598,6 +1773,41 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopStripSearch => 'Ad veya numara';
+
+  @override
+  String desktopTrayCall(String name) {
+    return '$name ara';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system üzerinden ara';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Görüşmede';
+
+  @override
+  String get desktopTrayKeepRunning => 'Çalışmaya devam et';
+
+  @override
+  String get desktopTrayQuit => 'Çık';
+
+  @override
+  String get desktopTrayReady => 'Aramaya hazır';
+
+  @override
+  String get desktopTrayRinging => 'Bir arama çalıyor';
+
+  @override
+  String get desktopTraySettings => 'Ayarlar…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX\'i göster';
+
+  @override
+  String get desktopVoicemailMicDenied =>
+      'NeoPBX\'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1669,6 +1879,470 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get errorTryAgain => 'Tekrar dene';
+
+  @override
+  String get faxActionFailed => 'Bu işe yaramadı. Yeniden dene.';
+
+  @override
+  String get faxAllBoxes => 'Tümü';
+
+  @override
+  String get faxAnswer => 'Faksla yanıtla';
+
+  @override
+  String get faxApiNoExtension => 'Faks göndermek için bir dahili hatta ihtiyacın var.';
+
+  @override
+  String get faxApiNumberNotAllowed =>
+      'Dahili hattın bu numarayı arayamaz, bu yüzden numara senden faks da alamaz. Bir yöneticiye sor.';
+
+  @override
+  String get faxApiNumberUnreachable =>
+      'Hiçbir hat bu numaraya ulaşmıyor. Numarayı kontrol et ya da bir yöneticiye sor.';
+
+  @override
+  String get faxApiPagesBusy => 'Sunucu şu anda çok sayıda faks sayfası çiziyor. Birkaç saniye sonra yeniden dene.';
+
+  @override
+  String get faxApiRecipientEmergency => 'Fakslar asla acil durum numaralarına gitmez. Numarayı ara.';
+
+  @override
+  String get faxApiRecipientHelpLine => 'Fakslar asla yardım hatlarına gitmez. Numarayı ara.';
+
+  @override
+  String get faxApiRecipientInternal => 'Bu dahili numara bir faks kutusu değil. Bir faks numarası gir.';
+
+  @override
+  String get faxApiRecipientOwnBox => 'Bu, kutunun kendi numarası. Alıcının faks numarasını gir.';
+
+  @override
+  String get faxBack => 'Fakslara dön';
+
+  @override
+  String get faxCall => 'Ara';
+
+  @override
+  String faxCancelMessage(String name) {
+    return '$name alıcısına faks gönderilmez. Gönderilmiş sayfalar alıcıda kalır.';
+  }
+
+  @override
+  String get faxCancelTitle => 'Bu faks durdurulsun mu?';
+
+  @override
+  String get faxCancelled => 'Faks durduruldu.';
+
+  @override
+  String get faxCover => 'Kapak sayfası';
+
+  @override
+  String get faxDelete => 'Sil';
+
+  @override
+  String get faxDeleteAsk => 'Sil…';
+
+  @override
+  String get faxDeleteMessage => 'Faks bu kutuyu okuyan herkes için kaldırılır.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return '$name ile faks silinsin mi?';
+  }
+
+  @override
+  String get faxDeleted => 'Faks silindi.';
+
+  @override
+  String get faxDocuments => 'Belgeler';
+
+  @override
+  String get faxDownloadPdf => 'PDF olarak indir';
+
+  @override
+  String get faxErrorBarred => 'Bu dahili hat numarayı arayamaz.';
+
+  @override
+  String get faxErrorBlocked => 'Numara engellendi.';
+
+  @override
+  String get faxErrorBusy => 'Hat meşguldü.';
+
+  @override
+  String get faxErrorCancelled => 'Faks iptal edildi.';
+
+  @override
+  String get faxErrorDocumentError => 'Faks belgesi okunamadı.';
+
+  @override
+  String get faxErrorFailed => 'Faks başarısız oldu.';
+
+  @override
+  String get faxErrorFaxFailed => 'Faks makineleri faksı tamamlayamadı.';
+
+  @override
+  String get faxErrorHungUp => 'Karşı taraf faks sırasında kapattı.';
+
+  @override
+  String get faxErrorIncomplete => 'Sayfaların hepsi ulaşmadı.';
+
+  @override
+  String get faxErrorInterrupted => 'Faks sürerken sunucu yeniden başladı.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return 'Hat $page. sayfada koptu.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'Faks cihazları nasıl gönderileceğinde anlaşamadı.';
+
+  @override
+  String get faxErrorNoAnswer => 'Kimse cevap vermedi.';
+
+  @override
+  String get faxErrorNoExtension => 'Gönderenin dahili hattı yok.';
+
+  @override
+  String get faxErrorNoPages => 'Hiçbir sayfa ulaşmadı.';
+
+  @override
+  String get faxErrorNoRoute => 'Bu numarayı kapsayan bir giden kuralı yok.';
+
+  @override
+  String get faxErrorNotAFax => 'Numarada faks cihazı yanıt vermedi.';
+
+  @override
+  String get faxErrorRecipientInvalid => 'Bu numaraya faks gönderilemez.';
+
+  @override
+  String get faxErrorRefused => 'Bu numaraya yapılan aramalar reddediliyor.';
+
+  @override
+  String get faxErrorSenderLeft => 'Gönderen artık bu kutudan gönderemez.';
+
+  @override
+  String get faxErrorTimeout => 'Faks çok uzun sürdü.';
+
+  @override
+  String get faxErrorTooLarge => 'Faks saklanamayacak kadar büyüktü.';
+
+  @override
+  String get faxErrorTransmissionFailed => 'Sayfalar düzgün iletilemedi.';
+
+  @override
+  String get faxErrorTrunksFailed => 'Hiçbir trunk aramayı alamadı.';
+
+  @override
+  String get faxErrorUnavailable => 'Numaraya ulaşılamadı.';
+
+  @override
+  String get faxErrorUnknownNumber => 'Numara yok.';
+
+  @override
+  String faxFileDown(String name) {
+    return '$name öğesini aşağı taşı';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return '$name kaldır';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return '$name yukarı taşı';
+  }
+
+  @override
+  String get faxFiles => 'Dosyalar';
+
+  @override
+  String get faxForward => 'E-postayla ilet…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return 'Yalnızca şu alan adlarındaki adresler: $domains.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'ad@example.com';
+
+  @override
+  String get faxForwardSend => 'İlet';
+
+  @override
+  String get faxForwardTitle => 'E-postayla ilet';
+
+  @override
+  String get faxForwardTo => 'Alıcı';
+
+  @override
+  String get faxForwardedOne => 'Faks e-postayla gidiyor.';
+
+  @override
+  String get faxFrom => 'Gönderen';
+
+  @override
+  String get faxLoadFailed => 'Fakslar yüklenemedi.';
+
+  @override
+  String get faxMarkUnread => 'Okunmadı olarak işaretle';
+
+  @override
+  String faxMore(String name) {
+    return '$name faksı için diğer';
+  }
+
+  @override
+  String get faxMyBox => 'Kişisel';
+
+  @override
+  String get faxNew => 'Yeni faks';
+
+  @override
+  String get faxNewTo => 'Bu numaraya yeni faks';
+
+  @override
+  String get faxNoBoxText => 'Bir yöneticiden faks kutusu iste.';
+
+  @override
+  String get faxNoBoxTitle => 'Faks kutusu yok';
+
+  @override
+  String get faxNoCamera => 'Bu cihazda tarama için kamera yok.';
+
+  @override
+  String get faxNoPictures => 'Bu sunucu sayfaları gösteremiyor. Faksı okumak için PDF\'yi indir.';
+
+  @override
+  String get faxNone => 'Henüz faks yok.';
+
+  @override
+  String get faxNoneFound => 'Eşleşen faks yok.';
+
+  @override
+  String get faxNote => 'Kapak sayfasındaki not';
+
+  @override
+  String get faxNotePlaceholder => 'Alıcıya bir not';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return '$name kişisine faks gönderilmedi. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return '$name kişisine faks gitti.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return 'Sayfa $page';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return 'Sayfa $page/$pages';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count sayfa';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count sayfa';
+  }
+
+  @override
+  String get faxPagesStrip => 'Sayfalar';
+
+  @override
+  String get faxPhotos => 'Fotoğraflar';
+
+  @override
+  String get faxPreview => 'Alıcının aldığı haliyle sayfalar';
+
+  @override
+  String get faxPreviewEmpty => 'Sayfaları görmek için bir belge ya da kapak sayfası ekle.';
+
+  @override
+  String get faxPreviewLoading => 'Sayfalar hazırlanıyor';
+
+  @override
+  String get faxPreviewTo => 'Başlamak için bir faks numarası ya da ad yaz.';
+
+  @override
+  String get faxProgressConnected => 'Bağlandı';
+
+  @override
+  String get faxProgressDialling => 'Aranıyor';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return 'Gönderilmedi. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return 'Alınamadı. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return 'Sayfa $page alınıyor, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, $time itibarıyla yeniden denenecek ($attempt/$attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return 'Sayfa $page/$pages gönderiliyor, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => 'Gönderilmeyi bekliyor';
+
+  @override
+  String get faxReasonBusy => 'Meşgul';
+
+  @override
+  String get faxReasonFailed => 'Başarısız';
+
+  @override
+  String get faxReasonFaxFailed => 'Faks cihazları anlaşamadı';
+
+  @override
+  String get faxReasonHungUp => 'Karşı taraf kapattı';
+
+  @override
+  String get faxReasonNoAnswer => 'Yanıt yok';
+
+  @override
+  String get faxReasonTimeout => 'Çok uzun sürdü';
+
+  @override
+  String get faxReasonTrunksFailed => 'Boş hat yok';
+
+  @override
+  String get faxReasonUnavailable => 'Ulaşılamıyor';
+
+  @override
+  String get faxReceived => 'alındı';
+
+  @override
+  String get faxRefuseCorrupt => 'Bir dosya okunamıyor. Aç, PDF olarak yeniden kaydet ve yeniden ekle.';
+
+  @override
+  String get faxRefuseFailed => 'Faks hazırlanamıyor. Biraz sonra yeniden dene.';
+
+  @override
+  String get faxRefuseNoExtension => 'Faks göndermek için bir dahili hat gerekir. Bir yöneticiden iste.';
+
+  @override
+  String get faxRefuseNumber => 'Bu bir faks numarası değil. Kontrol et ve yeniden yaz.';
+
+  @override
+  String get faxRefusePdf =>
+      'Bu sunucu PDF okuyamıyor. Sayfaları resim olarak ekle ya da bir yöneticiden poppler-utils kurmasını iste.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'Dosyalar $size boyutundan büyük. Bazılarını çıkar ya da daha düşük çözünürlükte tara.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'Bir faks en fazla $pages sayfadır. Sayfa çıkar ya da iki faks gönder.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'Bu dosya PDF ya da resim değil. PDF olarak kaydet ve yeniden ekle.';
+
+  @override
+  String get faxRetried => 'Faks yeniden gönderiliyor.';
+
+  @override
+  String get faxScan => 'Tara';
+
+  @override
+  String get faxScanAgain => 'Yeniden çek';
+
+  @override
+  String get faxScanCrop => 'Köşeleri sayfanın kenarlarına sürükle.';
+
+  @override
+  String faxScanName(String page) {
+    return 'Tarama $page';
+  }
+
+  @override
+  String get faxScanUse => 'Sayfayı kullan';
+
+  @override
+  String get faxSearch => 'Fakslarda ara';
+
+  @override
+  String get faxSearchPlaceholder => 'Ad, numara ya da konu';
+
+  @override
+  String get faxSend => 'Faks gönder';
+
+  @override
+  String get faxSendAgain => 'Yeniden gönder';
+
+  @override
+  String get faxSendNow => 'Gönder';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return '$count sayfa gönder';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return '$count sayfa gönder';
+  }
+
+  @override
+  String get faxSent => 'gönderildi';
+
+  @override
+  String get faxShare => 'PDF paylaş';
+
+  @override
+  String get faxStatusCancelled => 'İptal edildi';
+
+  @override
+  String get faxStop => 'Faksı durdur';
+
+  @override
+  String get faxSwitch => 'Sesli mesaj veya faks';
+
+  @override
+  String faxTabNew(String count) {
+    return 'Sesli mesaj ve faks, $count yeni';
+  }
+
+  @override
+  String get faxTo => 'Alıcı';
+
+  @override
+  String get faxToChange => 'Başka alıcı seç';
+
+  @override
+  String get faxToPlaceholder => 'Faks numarası ya da ad';
+
+  @override
+  String get faxUnknownNumber => 'Bilinmeyen numara';
+
+  @override
+  String get faxUnread => 'okunmamış';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2041,6 +2715,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pushEndedOffline => 'Bu telefon çevrimdışıyken arama sona erdi.';
 
   @override
+  String get pushNewFax => 'Yeni faks';
+
+  @override
   String get pushNewVoicemail => 'Yeni sesli mesaj';
 
   @override
@@ -2190,30 +2867,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get recentFactWhen => 'Ne zaman';
 
   @override
+  String get recentHelpLine => 'Yardım hattı';
+
+  @override
   String get recentHiddenNumber => 'Gizli numara';
 
   @override
   String get recentIncoming => 'Gelen';
-
-  @override
-  String recentKindIncoming(String number) {
-    return 'Gelen, $number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return '$line üzerinden gelen';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return 'Cevapsız, $number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return 'Giden, $number';
-  }
 
   @override
   String get recentLoadFailed => 'Aramalar yüklenemedi.';
@@ -2223,6 +2883,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get recentMissed => 'Cevapsız';
+
+  @override
+  String get recentMissedAsFax => 'Cevapsız arama, faks makinesi gibi duyuldu';
 
   @override
   String get recentNoExtension => 'Hesabınızın henüz bir dahili numarası yok.';
@@ -2486,6 +3149,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsNotifyCalls => 'Gelen aramalar';
 
   @override
+  String get settingsNotifyFax => 'Fakslar';
+
+  @override
   String get settingsNotifyHidePreview => 'Göndereni ve mesaj metnini gizle';
 
   @override
@@ -2549,6 +3215,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'Mac kendi ses çıkışında çalar.';
+
+  @override
   String get settingsRingTone => 'Zil sesi';
 
   @override
@@ -2590,6 +3259,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'Yeniden oturum aç';
+
+  @override
+  String get settingsSignOutNotDeleted =>
+      'Oturum kapatıldı. Kayıtlı oturum açma bilgisi bu cihazdan henüz silinemedi. NeoPBX yeniden deneyecek.';
 
   @override
   String get settingsSignOutPhone => 'Bu telefondan çıkış yap';
@@ -2778,6 +3451,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'Bu telefonda bu telefon sistemi için geçiş anahtarı bulunamadı.';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'Bu sunucuyu yöneticiniz belirledi: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2972,6 +3650,41 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stepUpPasswordRequired => 'Parolanı gir.';
 
   @override
+  String stepUpProvider(String name) {
+    return '$name üzerinde sen olduğunu onayla. Bu tarayıcında açılır, sonra uygulamaya geri dönersin.';
+  }
+
+  @override
+  String get stepUpProviderContinue => 'Devam';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name senden yeniden giriş yapmanı istemedi, bu yüzden sen olduğunu onaylayamadı. $name oturumunu kapat, orada yeniden giriş yap ve bir kez daha dene.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return '$name üzerinde başka biri olarak giriş yaptın. Orada kendi hesabınla giriş yap ve yeniden dene.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name sen olduğunu onaylamadı. Oradaki giriş iptal edildi veya reddedildi.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut =>
+      'Bu arada oturumun kapatıldı. Yeniden giriş yap ve değişikliği bir kez daha yap.';
+
+  @override
+  String get stepUpProviderTooLate => 'Onay çok uzun sürdü. Yeniden dene.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '$name şu anda erişilemiyor. Biraz sonra yeniden dene.';
+  }
+
+  @override
   String get stepUpTitle => 'Sen olduğunu onayla';
 
   @override
@@ -2999,6 +3712,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get tabsContacts => 'Kişiler';
+
+  @override
+  String get tabsFax => 'Faks';
 
   @override
   String get tabsRecent => 'Son aramalar';

@@ -12,6 +12,7 @@ import '../../core/api/http_api_caller.dart';
 import '../../core/phone_systems/connection.dart';
 import '../../core/platform/app_permissions.dart';
 import '../../core/platform/app_security.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../sign_in/sign_in_controller.dart' show signInActiveCountProvider;
 import 'app_lock_guard.dart';
 import 'call_audio_service.dart';
@@ -115,6 +116,7 @@ class CallSettings {
     this.showInPhoneCallList = true,
     this.noiseSuppressionDefault = true,
     this.smartPaste = true,
+    this.ringDevice,
   });
 
   factory CallSettings.fromJson(Map<String, Object?> json) => CallSettings(
@@ -128,6 +130,9 @@ class CallSettings {
         ? json['noise_suppression_default']! as bool
         : true,
     smartPaste: json['smart_paste'] is bool ? json['smart_paste']! as bool : true,
+    ringDevice: json['ring_device'] is String && (json['ring_device']! as String).isNotEmpty
+        ? json['ring_device']! as String
+        : null,
   );
 
   final RingToneChoice ringTone;
@@ -138,6 +143,9 @@ class CallSettings {
   final bool noiseSuppressionDefault;
   final bool smartPaste;
 
+  /// The output a computer rings on (#1291); null is the system's own.
+  final String? ringDevice;
+
   CallSettings copyWith({
     RingToneChoice? ringTone,
     bool? vibration,
@@ -146,6 +154,7 @@ class CallSettings {
     bool? showInPhoneCallList,
     bool? noiseSuppressionDefault,
     bool? smartPaste,
+    String? Function()? ringDevice,
   }) => CallSettings(
     ringTone: ringTone ?? this.ringTone,
     vibration: vibration ?? this.vibration,
@@ -154,6 +163,7 @@ class CallSettings {
     showInPhoneCallList: showInPhoneCallList ?? this.showInPhoneCallList,
     noiseSuppressionDefault: noiseSuppressionDefault ?? this.noiseSuppressionDefault,
     smartPaste: smartPaste ?? this.smartPaste,
+    ringDevice: ringDevice != null ? ringDevice() : this.ringDevice,
   );
 
   Map<String, Object?> toJson() => {
@@ -164,6 +174,7 @@ class CallSettings {
     'show_in_phone_call_list': showInPhoneCallList,
     'noise_suppression_default': noiseSuppressionDefault,
     'smart_paste': smartPaste,
+    'ring_device': ?ringDevice,
   };
 }
 
@@ -201,6 +212,7 @@ class NotificationSettings {
     this.voicemail = true,
     this.missedCalls = true,
     this.hideMessagePreview = false,
+    this.fax = true,
   });
 
   factory NotificationSettings.fromJson(Map<String, Object?> json) => NotificationSettings(
@@ -208,6 +220,7 @@ class NotificationSettings {
     voicemail: json['voicemail'] is bool ? json['voicemail']! as bool : true,
     missedCalls: json['missed_calls'] is bool ? json['missed_calls']! as bool : true,
     hideMessagePreview: json['hide_message_preview'] is bool ? json['hide_message_preview']! as bool : false,
+    fax: json['fax'] is bool ? json['fax']! as bool : true,
   );
 
   bool get incomingCalls => true;
@@ -216,19 +229,29 @@ class NotificationSettings {
   final bool missedCalls;
   final bool hideMessagePreview;
 
-  NotificationSettings copyWith({bool? messages, bool? voicemail, bool? missedCalls, bool? hideMessagePreview}) =>
-      NotificationSettings(
-        messages: messages ?? this.messages,
-        voicemail: voicemail ?? this.voicemail,
-        missedCalls: missedCalls ?? this.missedCalls,
-        hideMessagePreview: hideMessagePreview ?? this.hideMessagePreview,
-      );
+  /// A new fax, and the end of a fax the person sent.
+  final bool fax;
+
+  NotificationSettings copyWith({
+    bool? messages,
+    bool? voicemail,
+    bool? missedCalls,
+    bool? hideMessagePreview,
+    bool? fax,
+  }) => NotificationSettings(
+    messages: messages ?? this.messages,
+    voicemail: voicemail ?? this.voicemail,
+    missedCalls: missedCalls ?? this.missedCalls,
+    hideMessagePreview: hideMessagePreview ?? this.hideMessagePreview,
+    fax: fax ?? this.fax,
+  );
 
   Map<String, Object?> toJson() => {
     'messages': messages,
     'voicemail': voicemail,
     'missed_calls': missedCalls,
     'hide_message_preview': hideMessagePreview,
+    'fax': fax,
   };
 }
 
@@ -294,6 +317,9 @@ final appLockSettingsProvider = AsyncNotifierProvider<AppLockSettingsController,
 /// or phone-system state is still loading on cold start, when biometric app
 /// lock is on, when any phone system is signed in, or while a sign-in screen is open.
 final appSwitcherProtectedProvider = Provider<bool>((ref) {
+  // A computer has no app switcher that shows the app's picture, and its
+  // window loses the focus all day: no cover there.
+  if (isDesktopPlatform) return false;
   final lock = ref.watch(appLockSettingsProvider);
   if (lock.isLoading || lock.hasError || (lock.value?.enabled ?? false)) return true;
   final systems = ref.watch(phoneSystemsProvider);

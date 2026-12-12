@@ -1,0 +1,23 @@
+diff --git a/modules/mwi/mwi.c b/modules/mwi/mwi.c
+index 1058c8d..cacfb74 100644
+--- a/modules/mwi/mwi.c
++++ b/modules/mwi/mwi.c
+@@ -181,9 +181,15 @@ static void tmr_handler(void *arg)
+ 
+ 	(void)arg;
+ 
+-	for (le = list_head(&mwil); le; le = le->next) {
+-		struct mwi *mwi = le->data;
+-		mwi_subscribe(mwi->ua);
++	/* Accounts that registered before the module started: one
++	 * subscription each. (mwi_subscribe appends to mwil, so walking
++	 * mwil here never ended once it held an entry.) */
++	for (le = list_head(uag_list()); le; le = le->next) {
++		struct ua *ua = le->data;
++
++		if (ua_isregistered(ua) && !mwi_find(ua) &&
++		    account_mwi(ua_account(ua)))
++			mwi_subscribe(ua);
+ 	}
+ }
+ 

@@ -122,6 +122,12 @@ func (e *Engine) targetOf(self *Call, callID, extensionID string) (Target, error
 	if t.state != CallTalking {
 		return Target{}, ErrNotAnswered
 	}
+	if t.helpLine {
+		return Target{}, ErrNotPossibleForThisCall
+	}
+	if t.fax {
+		return Target{}, ErrFaxCall
+	}
 	var leg *Leg
 	if extensionID != "" {
 		leg = partyLegOf(t, extensionID)

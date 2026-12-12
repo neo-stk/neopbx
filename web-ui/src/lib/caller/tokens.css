@@ -47,7 +47,16 @@
 	--np-focus: #1f6feb;
 	--np-scrim: rgb(20 26 23 / 0.28);
 	--np-shadow: 0 12px 40px rgb(20 28 24 / 0.18);
+}
 
+/*
+ * Type, sizes, space and motion: also inside .np-shared, an element of a
+ * console page that holds parts the caller shares (lib/fax: the fax list,
+ * reader and sender), so they keep their size there. The console has its
+ * own colours of the same names; .np-shared maps the two it lacks.
+ */
+:root:where(:has(.np-app, .np-mini-root)),
+.np-shared {
 	--np-font-display: 'Funnel Display', 'IBM Plex Sans', system-ui, sans-serif;
 	--np-font-text: 'IBM Plex Sans', system-ui, sans-serif;
 	--np-numbers: tabular-nums lining-nums;
@@ -90,6 +99,11 @@
 	--np-motion-sheet: 160ms;
 	--np-ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
 	--np-press-scale: 0.97;
+}
+
+.np-shared {
+	--np-red: var(--danger);
+	--np-focus: var(--focus);
 }
 
 /* Dark follows the system unless the page says light; the console's theme switch sets data-theme */

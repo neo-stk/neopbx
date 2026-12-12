@@ -62,6 +62,9 @@ const (
 	// TypeCallsMissedSeen notifies an account's other devices when missed
 	// calls are marked seen.
 	TypeCallsMissedSeen = "calls.missed_seen"
+	// TypeCallFax carries a fax call whose fax got further (a page, the
+	// speed, the stage): the call's whole snapshot, like every call event.
+	TypeCallFax = "call.fax"
 )
 
 // Message is one change of the live state, as the browsers get it. Only
@@ -83,6 +86,7 @@ type Message struct {
 	Queue       *Queue           `json:"queue,omitempty"`
 	Move        *Move            `json:"move,omitempty"`
 	Voicemail   *Voicemail       `json:"voicemail,omitempty"`
+	Fax         *Fax             `json:"fax,omitempty"`
 	MissedCalls *MissedCalls     `json:"missed_calls,omitempty"`
 	Status      *ExtensionStatus `json:"status,omitempty"`
 	Audience    Audience         `json:"-"`
@@ -120,6 +124,8 @@ func (m *Message) Key() string {
 		return "app_enrolment:" + m.Enrolment.SessionID
 	case m.Voicemail != nil:
 		return m.Type + ":" + m.Voicemail.BoxID + ":" + m.Voicemail.MessageID
+	case m.Fax != nil:
+		return "fax:" + m.Fax.ID
 	case m.MissedCalls != nil:
 		return missedCallsKey(m)
 	case m.Status != nil:
@@ -159,6 +165,16 @@ type Audience struct {
 	// OwnOnly excludes sockets where an admin is viewing the account via
 	// "sign in as".
 	OwnOnly bool
+	// Reach, when set, also reaches every non-restricted account whose
+	// grants it accepts: a feature's own rule of who may see the thing
+	// (a fax box's, fax.Reaches).
+	Reach func(g Granter) bool
+}
+
+// Granter is what an Audience's Reach asks of an account's grants
+// (*access.Grants).
+type Granter interface {
+	HasIn(permission string, department int64) bool
 }
 
 // ExtensionStatus is a change to an extension's user-selected status
@@ -208,28 +224,78 @@ type Party struct {
 
 // Call is a live call. GET /api/calls/live answers the same shape.
 type Call struct {
-	ID           string      `json:"id"`
-	State        string      `json:"state"`
-	Direction    string      `json:"direction"`
-	DepartmentID string      `json:"department_id"`
-	TrunkID      string      `json:"trunk_id"`
-	TrunkName    string      `json:"trunk_name"`
-	Emergency    bool        `json:"emergency"`
-	OnHold       bool        `json:"on_hold"`
-	From         Party       `json:"from"`
-	To           Party       `json:"to"`
-	AnsweredBy   *Party      `json:"answered_by"`
-	Ringing      []string    `json:"ringing_device_ids"`
-	StartedAt    httpx.Time  `json:"started_at"`
-	AnsweredAt   *httpx.Time `json:"answered_at"`
-	EndedAt      *httpx.Time `json:"ended_at"`
-	Outcome      string      `json:"outcome"`
-	EndedBy      string      `json:"ended_by"`
+	ID           string `json:"id"`
+	State        string `json:"state"`
+	Direction    string `json:"direction"`
+	DepartmentID string `json:"department_id"`
+	TrunkID      string `json:"trunk_id"`
+	TrunkName    string `json:"trunk_name"`
+	Emergency    bool   `json:"emergency"`
+	// HelpLine marks a call to a help line (decision P86): To has no
+	// number, people see "Help line".
+	HelpLine   bool        `json:"help_line"`
+	OnHold     bool        `json:"on_hold"`
+	From       Party       `json:"from"`
+	To         Party       `json:"to"`
+	AnsweredBy *Party      `json:"answered_by"`
+	Ringing    []string    `json:"ringing_device_ids"`
+	StartedAt  httpx.Time  `json:"started_at"`
+	AnsweredAt *httpx.Time `json:"answered_at"`
+	EndedAt    *httpx.Time `json:"ended_at"`
+	Outcome    string      `json:"outcome"`
+	EndedBy    string      `json:"ended_by"`
 	// Parties are who talk now (two, or three in a conference of three);
 	// a transfer changes them. OnHold is set while a party holds the
 	// call, HeldBy names it.
 	Parties []Party `json:"parties"`
 	HeldBy  *Party  `json:"held_by"`
+	// Kind is "fax" for a fax call (received, detected, taken as a fax or
+	// sent from a fax box) and "voice" for every other call; Fax then
+	// says which box, which way and how far the fax got.
+	Kind string   `json:"kind"`
+	Fax  *CallFax `json:"fax"`
+}
+
+// The kinds of a call.
+const (
+	KindVoice = "voice"
+	KindFax   = "fax"
+)
+
+// CallFax is the fax of a fax call (docs/fax.md, A fax call in the call
+// data).
+type CallFax struct {
+	BoxID string `json:"box_id"`
+	// Direction is "in" or "out".
+	Direction string `json:"direction"`
+	// Stage is "dialling", "connected" (the machines negotiate),
+	// "transferring" or "ended".
+	Stage string `json:"stage"`
+	// Page is the page going over now, 0 before the first; PagesDone the
+	// pages that went over whole; PageCount the pages of a sent fax, 0 for
+	// a received one.
+	Page      int  `json:"page"`
+	PagesDone int  `json:"pages_done"`
+	PageCount int  `json:"page_count"`
+	RateBPS   int  `json:"rate_bps"`
+	T38       bool `json:"t38"`
+}
+
+// CallFaxOf is a fax call's fax from the engine's, nil for a voice call.
+func CallFaxOf(f *engine.FaxCall) *CallFax {
+	if f == nil {
+		return nil
+	}
+	return &CallFax{BoxID: f.BoxID, Direction: f.Direction, Stage: string(f.Stage), Page: f.Page, PagesDone: f.PagesDone,
+		PageCount: f.PageCount, RateBPS: f.RateBPS, T38: f.T38}
+}
+
+// KindOf is the kind of a call with the engine's fax.
+func KindOf(f *engine.FaxCall) string {
+	if f != nil {
+		return KindFax
+	}
+	return KindVoice
 }
 
 // Extensions are the extensions taking part in the call.
@@ -360,9 +426,9 @@ type LinkState struct {
 func CallOf(s engine.CallSnapshot, trunkName func(id string) string) Call {
 	c := Call{
 		ID: s.ID, State: string(s.State), Direction: string(s.Direction), DepartmentID: s.DepartmentID,
-		TrunkID: s.TrunkID, Emergency: s.Emergency, OnHold: s.Held, From: partyOf(s.From), To: partyOf(s.To),
+		TrunkID: s.TrunkID, Emergency: s.Emergency, HelpLine: s.HelpLine, OnHold: s.Held, From: partyOf(s.From), To: partyOf(s.To),
 		Ringing: s.Ringing, StartedAt: httpx.TimeOf(s.StartedAt), AnsweredAt: timeOrNil(s), EndedAt: endOrNil(s),
-		Outcome: string(s.Outcome), EndedBy: string(s.EndedBy),
+		Outcome: string(s.Outcome), EndedBy: string(s.EndedBy), Kind: KindOf(s.Fax), Fax: CallFaxOf(s.Fax),
 	}
 	if s.State != engine.CallEnded {
 		c.Outcome, c.EndedBy = "", ""

@@ -455,7 +455,7 @@ func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
 		if got := areaIDs(user); !slices.Equal(got, []string{"phone"}) {
 			t.Errorf("plain user areas: %v, want [phone]", got)
 		}
-		for _, want := range []string{"phone-caller", "phone-chat", "phone-meetings", "phone-queues", "phone-status", "phone-voicemail", "phone-fax", "phone-recordings", "phone-transcripts", "phone-calls", "phone-click-to-call"} {
+		for _, want := range []string{"phone-caller", "phone-chat", "phone-meetings", "phone-queues", "phone-status", "phone-voicemail", "phone-recordings", "phone-transcripts", "phone-calls", "phone-click-to-call"} {
 			if !slices.Contains(entryIDs(user, "phone"), want) {
 				t.Errorf("plain user lacks phone entry %s", want)
 			}
@@ -482,7 +482,7 @@ func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
 		if got := tabIDs(sup, "supervisor", "live"); len(got) != 0 {
 			t.Errorf("department supervisor live tabs: %v, want empty", got)
 		}
-		if got := tabIDs(sup, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes"}) {
+		if got := tabIDs(sup, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes", "fax-boxes"}) {
 			t.Errorf("department supervisor calls tabs: %v", got)
 		}
 		if sup.Has("account.view") || sup.Has("server.config") || sup.HasIn("call.view", w.d3) {
@@ -499,6 +499,40 @@ func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
 		}
 		if got := tabIDs(owner, "admin", "settings"); len(got) != 8 {
 			t.Errorf("owner settings sections: %d (%v), want 8", len(got), got)
+		}
+		// Fax has one place: Supervisor > Calls > Faxes, none under Incoming calls.
+		if got := tabIDs(owner, "admin", "incoming-calls"); slices.Contains(got, "fax-numbers") {
+			t.Errorf("owner incoming-calls tabs still have fax: %v", got)
+		}
+		if got := tabIDs(owner, "supervisor", "calls"); !slices.Contains(got, "faxes") {
+			t.Errorf("owner calls tabs lack faxes: %v", got)
+		}
+		// Who looks after boxes without reading faxes (fax.edit alone) finds
+		// the same place; who has neither fax.view nor fax.edit does not.
+		if err := w.tx(func(tx *store.Tx) error {
+			if err := CreateCustomRole(w.ctx, tx, "fax_keeper", "Fax keeper", "", auth.RoleManager, []string{"fax.edit"}); err != nil {
+				return err
+			}
+			return CreateCustomRole(w.ctx, tx, "fax_sender", "Fax sender", "", auth.RoleManager, []string{"fax.send", "call.view"})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fiona := w.account("fiona", "", map[int64]string{w.d2: "fax_keeper"})
+		if got := tabIDs(w.grants(fiona), "supervisor", "calls"); !slices.Equal(got, []string{"faxes", "fax-boxes"}) {
+			t.Errorf("fax.edit alone: calls tabs %v, want [faxes fax-boxes]", got)
+		}
+		// Panel access none for fax hides it again
+		if err := w.tx(func(tx *store.Tx) error {
+			return SetPanelRows(w.ctx, tx, AccountSubject(fiona), map[string]string{"fax": "none"})
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := tabIDs(w.grants(fiona), "supervisor", "calls"); slices.Contains(got, "faxes") || slices.Contains(got, "fax-boxes") {
+			t.Errorf("fax panel none: calls tabs %v, want no faxes", got)
+		}
+		sender := w.grants(w.account("felix", "", map[int64]string{w.d2: "fax_sender"}))
+		if got := tabIDs(sender, "supervisor", "calls"); slices.Contains(got, "faxes") || slices.Contains(got, "fax-boxes") {
+			t.Errorf("without fax.view and fax.edit: calls tabs %v, want no faxes", got)
 		}
 
 		// 4. Panel access none removes the tab and updates the entry's landing href.
@@ -604,7 +638,7 @@ func TestNavRoleAndPanelSectionParity(t *testing.T) {
 		if got := tabIDs(rg, "supervisor", "live"); len(got) != 0 {
 			t.Errorf("receptionist live tabs: %v, want empty", got)
 		}
-		if got := tabIDs(rg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes"}) {
+		if got := tabIDs(rg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes", "fax-boxes"}) {
 			t.Errorf("receptionist calls tabs: %v", got)
 		}
 		if got := entryIDs(rg, "admin"); !slices.Equal(got, []string{"admin-home", "people", "incoming-calls", "devices"}) {
@@ -625,10 +659,10 @@ func TestNavRoleAndPanelSectionParity(t *testing.T) {
 		if got := entryIDs(gg, "supervisor"); !slices.Equal(got, []string{"live", "wallboard", "calls"}) {
 			t.Errorf("group_admin supervisor entries: %v", got)
 		}
-		if got := tabIDs(gg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes"}) {
+		if got := tabIDs(gg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes", "fax-boxes"}) {
 			t.Errorf("group_admin calls tabs: %v", got)
 		}
-		if got := tabIDs(gg, "admin", "incoming-calls"); slices.Contains(got, "shared-voicemail") || len(got) != 8 {
+		if got := tabIDs(gg, "admin", "incoming-calls"); slices.Contains(got, "shared-voicemail") || len(got) != 7 {
 			t.Errorf("group_admin incoming-calls tabs: %v", got)
 		}
 		if got := tabIDs(gg, "admin", "messaging"); !slices.Equal(got, []string{"team-chat", "live-chat", "sms", "discord"}) {
@@ -643,10 +677,10 @@ func TestNavRoleAndPanelSectionParity(t *testing.T) {
 		if got := entryIDs(mg, "supervisor"); !slices.Equal(got, []string{"live", "wallboard", "calls", "reports"}) {
 			t.Errorf("manager supervisor entries: %v", got)
 		}
-		if got := tabIDs(mg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes"}) {
+		if got := tabIDs(mg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes", "fax-boxes"}) {
 			t.Errorf("manager calls tabs: %v", got)
 		}
-		if got := tabIDs(mg, "admin", "incoming-calls"); len(got) != 9 {
+		if got := tabIDs(mg, "admin", "incoming-calls"); len(got) != 8 {
 			t.Errorf("manager incoming-calls tabs: %v", got)
 		}
 		if got := tabIDs(mg, "admin", "messaging"); !slices.Equal(got, []string{"team-chat", "live-chat", "sms", "meetings-admin", "discord"}) {
@@ -661,7 +695,7 @@ func TestNavRoleAndPanelSectionParity(t *testing.T) {
 		if got := entryIDs(sg, "supervisor"); !slices.Equal(got, []string{"live", "wallboard", "calls"}) {
 			t.Errorf("system_admin supervisor entries: %v", got)
 		}
-		if got := tabIDs(sg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes"}) {
+		if got := tabIDs(sg, "supervisor", "calls"); !slices.Equal(got, []string{"call-log", "faxes", "fax-boxes"}) {
 			t.Errorf("system_admin calls tabs: %v, want [call-log faxes]", got)
 		}
 		if got := tabIDs(sg, "admin", "settings"); len(got) != 8 {

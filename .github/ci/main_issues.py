@@ -103,6 +103,16 @@ def gh_json_lines(*args):
     return [json.loads(l) for l in gh(*args).splitlines() if l.strip()]
 
 
+def list_open_issues(repo):
+    """{title: number} of the open issues of failing checks. From the issues
+    list, not the search: the search index lags behind, and a run right after
+    another would not find the issue it opened."""
+    issues = gh_json_lines("api", "--paginate",
+                           "repos/%s/issues?state=open&creator=github-actions%%5Bbot%%5D&per_page=100" % repo,
+                           "--jq", ".[] | select(.pull_request | not) | {number, title} | tojson")
+    return {i["title"]: i["number"] for i in issues if check_of(i["title"])}
+
+
 def main():
     repo, run_id, sha, run_url = (os.environ[k] for k in ("GH_REPO", "RUN_ID", "SHA", "RUN_URL"))
 
@@ -118,9 +128,7 @@ def main():
                              "--jq", ".jobs[] | {name, conclusion} | tojson")
 
     run_results = results(jobs_of(run_id))
-    issues = gh_json_lines("issue", "list", "--state", "open", "--search", '"%s" in:title' % PREFIX.strip(),
-                           "--limit", "100", "--json", "number,title", "--jq", ".[] | tojson")
-    open_issues = {i["title"]: i["number"] for i in issues if check_of(i["title"])}
+    open_issues = list_open_issues(repo)
     earlier = [r for r in gh_json_lines(
         "api", "repos/%s/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=%d"
         % (repo, LOOKBACK), "--jq", ".workflow_runs[] | {id, head_sha} | tojson") if str(r["id"]) != str(run_id)]

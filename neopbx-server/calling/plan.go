@@ -91,10 +91,11 @@ func FreeSpace(ctx context.Context, q store.Querier, departmentID int64) (Space,
 	for i := lo; i <= hi; i++ {
 		s := fmt.Sprintf("%0*d", len(sp.Start), i)
 		_, emergency := plan.Emergency(s)
+		_, help := plan.HelpLine(s)
 		switch {
 		case taken[s]:
 			sp.Taken++
-		case emergency || strings.HasPrefix(s, "0"):
+		case emergency || help || strings.HasPrefix(s, "0"):
 			sp.Reserved++
 		default:
 			sp.Free++
@@ -137,4 +138,22 @@ func ListDIDsTo(ctx context.Context, q store.Querier, scope access.Scope, dest D
 		out = append(out, d)
 	}
 	return out, total, rows.Err()
+}
+
+// AuditNumber puts number into an audit entry's details under "number",
+// or, for a help line of the server's country, only "help_line": true: an
+// audit entry keeps a help line's number no more than the call journal
+// does (decision P86).
+func AuditNumber(ctx context.Context, q store.Querier, details map[string]any, number string) map[string]any {
+	if details == nil {
+		details = map[string]any{}
+	}
+	if plan, err := Plan(ctx, q); err == nil && plan != nil {
+		if _, help := plan.HelpLine(number); help {
+			details["help_line"] = true
+			return details
+		}
+	}
+	details["number"] = number
+	return details
 }

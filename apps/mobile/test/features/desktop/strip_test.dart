@@ -2,12 +2,16 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
@@ -17,7 +21,12 @@ import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/window/window_place.dart';
 import 'package:neopbx/features/settings/first_run_screen.dart';
+import 'package:neopbx/features/settings/settings_screen.dart';
+import 'package:neopbx/features/team/team_providers.dart';
+import 'package:neopbx/features/team/team_repository.dart';
+import 'package:neopbx/l10n/gen/app_localizations.dart';
 
 import '../../support/harness.dart';
 
@@ -79,15 +88,23 @@ Future<(ProviderContainer, FixedDesktopWindow)> _pump(
   _Calls? callSource,
   double textScale = 1,
   Map<String, String> extraPrefs = const {},
+  // These tests are of the docked strip; a window is the default (P87).
+  bool docked = true,
+  FixedDesktopWindow? window,
+  double pixelRatio = 3,
+  Locale? locale,
+  Size size = const Size(416, 720),
 }) async {
-  final window = FixedDesktopWindow(DockCapabilities(mode));
+  window ??= FixedDesktopWindow(DockCapabilities(mode));
   final calls = callSource ?? _Calls();
   final container = await pumpApp(
     tester,
-    size: const Size(416, 720),
+    size: size,
     dark: dark,
     textScale: textScale,
-    extraPrefs: extraPrefs,
+    pixelRatio: pixelRatio,
+    locale: locale,
+    extraPrefs: {'desktop.dock': docked ? 'true' : 'false', ...extraPrefs},
     overrides: [
       desktopWindowProvider.overrideWithValue(window),
       // Nothing written to this machine's autostart or links.
@@ -113,6 +130,78 @@ Future<void> _resize(WidgetTester tester, Size size) async {
 }
 
 void main() {
+  testWidgets('a saved dock: the strip docks, and the log says so once', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-dock-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    // The writer started on the real clock: the test's own clock does not
+    // run the isolate it starts.
+    await tester.runAsync(() async {
+      log.log('lifecycle', {'state': 'resumed'});
+      await log.flush(limit: const Duration(minutes: 2));
+    });
+    final (container, window) = await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('strip-call')));
+    await _settle(tester);
+    expect(window.docks, hasLength(greaterThanOrEqualTo(2)), reason: 'docked at the start, wider for the column');
+    final records = await tester.runAsync(() async {
+      // As long as a busy disk needs: the app's limit is not under test.
+      await log.flush(limit: const Duration(minutes: 2));
+      return [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    });
+    expect(
+      [
+        for (final r in records!)
+          if (r['event'] == 'dock') ({...r}..remove('t')),
+      ],
+      [
+        {'event': 'dock', 'on': true, 'edge': 'right'},
+      ],
+    );
+    await tester.runAsync(log.close);
+  }, variant: _desktop);
+
+  testWidgets('docking from Settings writes one record, and undocking one', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-dock-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    // The writer started on the real clock: the test's own clock does not
+    // run the isolate it starts.
+    await tester.runAsync(() async {
+      log.log('lifecycle', {'state': 'resumed'});
+      await log.flush(limit: const Duration(minutes: 2));
+    });
+    final (container, window) = await _pump(tester, docked: false);
+    final settings = container.read(desktopSettingsProvider.notifier);
+    await tester.runAsync(() => settings.setDock(true, edge: DockEdge.left));
+    await _settle(tester);
+    expect(window.docks, isNotEmpty);
+    await tester.runAsync(() => settings.setDock(false));
+    await _settle(tester);
+    final records = await tester.runAsync(() async {
+      // As long as a busy disk needs: the app's limit is not under test.
+      await log.flush(limit: const Duration(minutes: 2));
+      return [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    });
+    expect(
+      [
+        for (final r in records!)
+          if (r['event'] == 'dock') ({...r}..remove('t')),
+      ],
+      [
+        {'event': 'dock', 'on': true, 'edge': 'left'},
+        {'event': 'dock', 'on': false},
+      ],
+    );
+    await tester.runAsync(log.close);
+  }, variant: _desktop);
+
   testWidgets('folded, only the strip; Call opens the column with the field', (tester) async {
     final (container, window) = await _pump(tester);
     expect(find.byKey(const ValueKey('strip')), findsOneWidget);
@@ -212,6 +301,156 @@ void main() {
     expect(container.read(stripProvider).expanded, isFalse);
   }, variant: _desktop);
 
+  group('a window by default (P87)', () {
+    // The owner's PC: three monitors in a row, the primary in the middle at
+    // 125 %, a taskbar at the bottom of each.
+    ScreenInfo screen(double l, double w, double h, double scale, {bool primary = false}) => ScreenInfo(
+      bounds: Rect.fromLTWH(l, 0, w, h),
+      work: Rect.fromLTWH(l, 0, w, h - 48 * scale),
+      scale: scale,
+      primary: primary,
+    );
+    final owner = [
+      screen(-1920, 1920, 1080, 1),
+      screen(0, 2560, 1440, 1.25, primary: true),
+      screen(2560, 1920, 1080, 1),
+    ];
+
+    testWidgets('where the system can dock, the app is still a window: strip and content, nothing folds', (
+      tester,
+    ) async {
+      final (container, window) = await _pump(tester, docked: false);
+      expect(find.byKey(const ValueKey('strip-field')), findsOneWidget, reason: 'the content beside the strip');
+      expect(find.bySemanticsLabel('Fold in'), findsNothing, reason: 'no control that folds');
+      expect(window.docks, isEmpty, reason: 'nothing docks by itself');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      container.read(stripProvider.notifier).show(StripSection.recent);
+      container.read(stripProvider.notifier).show(StripSection.recent);
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('strip-field')), findsOneWidget, reason: 'Esc and a second click fold nothing');
+      expect(window.docks, isEmpty);
+    }, variant: _desktop);
+
+    testWidgets('docking turned off undocks the window and gives it its place back, from the strip itself', (
+      tester,
+    ) async {
+      final window = FixedDesktopWindow(
+        const DockCapabilities(DockMode.appBar),
+        owner,
+        const Rect.fromLTWH(200, 100, 520, 900),
+      );
+      final (container, _) = await _pump(tester, docked: false, window: window);
+      await container
+          .read(desktopSettingsProvider.notifier)
+          .setDock(true, edge: DockEdge.left, screen: owner.first.bounds);
+      await _settle(tester);
+      expect(window.docks, isNotEmpty, reason: 'docked');
+      window.frames.clear();
+      await container.read(desktopSettingsProvider.notifier).setDock(false);
+      await _settle(tester);
+      expect(window.undocks, greaterThan(0), reason: 'the strip shell undocks, whoever started the app');
+      expect(window.frames.last, const Rect.fromLTWH(200, 100, 520, 900), reason: 'the window is back where it was');
+    }, variant: _desktop);
+
+    testWidgets('just undocked, a window still as narrow as the strip shows the strip alone until it has its width', (
+      tester,
+    ) async {
+      await _pump(tester, docked: false, size: const Size(76, 720));
+      expect(tester.takeException(), isNull, reason: 'no column squeezed beside the strip');
+      expect(find.byKey(const ValueKey('strip-field')), findsNothing);
+      tester.view.physicalSize = const Size(416, 720) * tester.view.devicePixelRatio;
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('strip-field')), findsOneWidget, reason: 'with its width, the content is back');
+    }, variant: _desktop);
+
+    testWidgets("turning docking on on the owner's middle screen asks for screen and edge, and docks nowhere before", (
+      tester,
+    ) async {
+      final window = FixedDesktopWindow(
+        const DockCapabilities(DockMode.appBar),
+        owner,
+        Rect.fromLTWH(1800, 200, 520, 900),
+      );
+      final (container, _) = await _pump(tester, docked: false, window: window);
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      await tester.dragUntilVisible(
+        find.byKey(const ValueKey('desktop-dock')),
+        find.byType(SettingsScreen),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('desktop-dock')).first);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('desktop-dock-pick')),
+        findsOneWidget,
+        reason: 'both side edges border a monitor',
+      );
+      expect(window.docks, isEmpty, reason: 'nothing docks before the person picks');
+      expect(container.read(desktopSettingsProvider).value!.dockToEdge, isFalse);
+
+      // Nothing is picked yet, so one click on Dock cannot dock between
+      // two monitors.
+      final dock = tester.widget<NeoButton>(find.byKey(const ValueKey('desktop-dock-confirm')));
+      expect(dock.onPressed, isNull, reason: 'Dock waits for a screen and an edge');
+
+      // The right monitor: its outer edge, the right one, is picked with it.
+      await tester.tap(find.byKey(const ValueKey('desktop-dock-screen-2')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('desktop-dock-confirm')));
+      await tester.pumpAndSettle();
+      final settings = container.read(desktopSettingsProvider).value!;
+      expect(settings.dockToEdge, isTrue);
+      expect(settings.edge, DockEdge.right);
+      expect(settings.dockScreen, owner[2].bounds);
+      expect(window.docks.last.edge, DockEdge.right);
+      expect(owner[2].bounds.contains(window.at!.center), isTrue, reason: 'moved to the picked screen before docking');
+    }, variant: _desktop);
+
+    testWidgets('on a screen with a free side, docking turns on at that outer edge at once', (tester) async {
+      final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), [
+        owner[1],
+        owner[2],
+      ], Rect.fromLTWH(1800, 200, 520, 900));
+      final (container, _) = await _pump(tester, docked: false, window: window);
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      await tester.dragUntilVisible(
+        find.byKey(const ValueKey('desktop-dock')),
+        find.byType(SettingsScreen),
+        const Offset(0, -200),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('desktop-dock')).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('desktop-dock-pick')), findsNothing);
+      expect(window.docks.last.edge, DockEdge.left, reason: 'the right side borders the other monitor');
+    }, variant: _desktop);
+
+    testWidgets('turning docking off gives the window back where it was', (tester) async {
+      final place = Rect.fromLTWH(1800, 200, 520, 900);
+      final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), [owner[1]], place);
+      final (container, _) = await _pump(tester, docked: false, window: window);
+      container.listen(windowKeeperProvider, (_, _) {});
+      await container.read(desktopSettingsProvider.notifier).setDock(true, edge: DockEdge.right);
+      await _settle(tester);
+      expect(window.docks, isNotEmpty);
+      window.at = Rect.fromLTWH(2464, 0, 96, 1380);
+      await container.read(desktopSettingsProvider.notifier).setDock(false);
+      await _settle(tester);
+      expect(window.undocks, 1);
+      expect(window.at, place);
+    }, variant: _desktop);
+
+    testWidgets('where the system cannot dock, the option is not shown', (tester) async {
+      final (container, _) = await _pump(tester, mode: DockMode.window, docked: false);
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('desktop-dock'), skipOffstage: false), findsNothing);
+    }, variant: _desktop);
+  });
+
   testWidgets('the edge in the settings moves the strip and the window', (tester) async {
     final (container, window) = await _pump(tester);
     await container.read(desktopSettingsProvider.notifier).setEdge(DockEdge.left);
@@ -298,6 +537,122 @@ void main() {
     }, variant: _desktop);
   });
 
+  group('one search field per screen', () {
+    testWidgets('on Team the field at the top filters the team, and a number is offered to call', (tester) async {
+      final (container, _) = await _pump(
+        tester,
+        docked: false,
+        overrides: [teamRepositoryProvider.overrideWithValue(FakeTeamRepository.sample())],
+      );
+      container.read(stripProvider.notifier).show(StripSection.team);
+      await _settle(tester);
+      expect(find.byType(NeoTextField), findsOneWidget, reason: 'two search fields on Team');
+      expect(find.text('Jonas Weber'), findsWidgets);
+      expect(find.text('Lea Brandt'), findsWidgets);
+
+      await tester.enterText(find.byKey(const ValueKey('strip-field')), 'lea');
+      await _settle(tester);
+      expect(find.text('Lea Brandt'), findsWidgets, reason: 'the team list filtered in place');
+      expect(find.text('Jonas Weber'), findsNothing);
+      expect(find.byKey(const ValueKey('strip-call-number')), findsNothing);
+
+      await tester.enterText(find.byKey(const ValueKey('strip-field')), '030 23125 777');
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('strip-call-number')), findsOneWidget, reason: 'a typed number offers the call');
+
+      // Leaving Team, its list is whole again.
+      container.read(stripProvider.notifier).show(StripSection.recent);
+      await _settle(tester);
+      expect(container.read(teamProvider).value!.query, '');
+    }, variant: _desktop);
+  });
+
+  group('the strip\'s words fit', () {
+    testWidgets('Settings in German at 125 % in the narrowest window cut no words off', (tester) async {
+      final (container, _) = await _pump(
+        tester,
+        docked: false,
+        locale: const Locale('de'),
+        pixelRatio: 1.25,
+        size: const Size(416, 720),
+      );
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      final list = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
+      final cut = <String>{};
+      for (var page = 0; page < 40; page++) {
+        // A field's placeholder is one line by nature: an example, not a word cut off.
+        final texts = find.descendant(of: find.byType(SettingsScreen), matching: find.byType(RichText));
+        final hints = find.descendant(of: find.byType(InputDecorator), matching: find.byType(RichText));
+        final inFields = hints.evaluate().toSet();
+        for (final p in [
+          for (final e in texts.evaluate())
+            if (!inFields.contains(e)) e.renderObject! as RenderParagraph,
+        ]) {
+          if (p.didExceedMaxLines) cut.add(p.text.toPlainText());
+        }
+        final position = tester.state<ScrollableState>(list).position;
+        if (position.pixels >= position.maxScrollExtent) break;
+        position.jumpTo((position.pixels + 300).clamp(0, position.maxScrollExtent));
+        await tester.pump();
+      }
+      expect(cut, isEmpty, reason: 'cut off with an ellipsis');
+    }, variant: _desktop);
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('in ${locale.toLanguageTag()} at text ${scale}x', (tester) async {
+          await _pump(tester, docked: false, locale: locale, pixelRatio: 1.25, textScale: scale);
+          final strip = tester.getRect(find.byKey(const ValueKey('strip')));
+          final words = find.descendant(of: find.byKey(const ValueKey('strip')), matching: find.byType(Text));
+          expect(words, findsWidgets);
+          for (final e in words.evaluate()) {
+            final text = (e.widget as Text).data ?? '';
+            final r = tester.getRect(find.byWidget(e.widget));
+            expect(
+              r.left >= strip.left + 3 && r.right <= strip.right - 3,
+              isTrue,
+              reason: '"$text" reaches the strip\'s side: $r in $strip',
+            );
+          }
+        }, variant: _desktop);
+      }
+    }
+  });
+
+  group('window goldens (P87)', () {
+    // The window at the scalings a computer has, at its smallest, its first
+    // and its two-column size.
+    const smallest = Size(416, 480);
+    const first = Size(416, 720);
+    const twoColumns = Size(760, 720);
+    final cases = <(String, Size, double, bool, Locale)>[
+      for (final dpr in [1.0, 1.25, 1.5, 1.75, 2.0]) ('first-${dpr}x', first, dpr, false, const Locale('en')),
+      for (final dark in [false, true])
+        for (final locale in const [Locale('en'), Locale('de')]) ...[
+          ('smallest', smallest, 1.25, dark, locale),
+          ('two-columns', twoColumns, 1.25, dark, locale),
+        ],
+      ('first', first, 1.25, true, const Locale('de')),
+    ];
+    for (final (name, size, dpr, dark, locale) in cases) {
+      final file = '$name-${dark ? 'dark' : 'light'}-${locale.languageCode}';
+      testWidgets('window $file', (tester) async {
+        final (container, _) = await _pump(
+          tester,
+          docked: false,
+          dark: dark,
+          pixelRatio: dpr,
+          locale: locale,
+          size: size,
+        );
+        container.read(stripProvider.notifier).show(StripSection.team);
+        await _settle(tester);
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/window/$file.png'));
+      }, variant: _desktop);
+    }
+  });
+
   group('goldens', () {
     final states = <String, (Size, CallViewState?, void Function(ProviderContainer))>{
       'folded': (const Size(76, 720), null, (_) {}),
@@ -382,5 +737,99 @@ void main() {
       await _settle(tester);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/strip/docked-left-light.png'));
     }, variant: _desktop);
+  });
+
+  group('the incoming-call window', () {
+    Future<(ProviderContainer, FixedDesktopWindow, _Calls)> inTray(WidgetTester tester, {bool dark = false}) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, dark: dark, callSource: calls);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      return (container, window, calls);
+    }
+
+    testWidgets('in the tray, a ringing call brings it up; Answer brings the strip back with the call', (tester) async {
+      final (container, window, calls) = await inTray(tester);
+      expect(window.events, ['popup 360x104']);
+      expect(container.read(stripProvider).popup, isTrue);
+      await _resize(tester, popupSize);
+      expect(find.byKey(const ValueKey('incoming-popup')), findsOneWidget);
+      expect(find.text('Nordlicht Bäckerei'), findsOneWidget);
+
+      calls.set(CallSamples.active);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104', 'show']);
+      expect(container.read(stripProvider).popup, isFalse);
+      expect(container.read(stripProvider).section, StripSection.call);
+    }, variant: _desktop);
+
+    testWidgets('declined or ended, the app goes back to the tray', (tester) async {
+      final (_, window, calls) = await inTray(tester);
+      calls.set(null);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104', 'hide']);
+    }, variant: _desktop);
+
+    testWidgets('a caller without a name: the number is whole at a large text size', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls, textScale: 1.6);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      calls.set(
+        const CallViewState(
+          party: CallParty(name: '', number: '+49 30 23125 999'),
+          phase: CallPhase.incoming,
+          line: 'the Support line',
+        ),
+      );
+      await _settle(tester);
+      await _resize(tester, popupSize);
+      final number = tester.renderObject<RenderParagraph>(find.text('+49 30 23125 999'));
+      expect(number.didExceedMaxLines, isFalse);
+      expect(number.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(number.size.width + 0.5));
+      expect(tester.takeException(), isNull);
+    }, variant: _desktop);
+
+    testWidgets('a normal window (P87) in the tray: after the call it is a window again', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls, docked: false);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.shown = false;
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      expect(window.events, ['popup 360x104']);
+      final undocks = window.undocks;
+      calls.set(CallSamples.active);
+      await _settle(tester);
+      expect(window.undocks, undocks + 1, reason: 'the frame and the window rules come back');
+      expect(window.events.last, 'show');
+      expect(container.read(stripProvider).popup, isFalse);
+    }, variant: _desktop);
+
+    testWidgets('with the window on the screen the strip shows the call, no second window', (tester) async {
+      final calls = _Calls();
+      final (container, window) = await _pump(tester, callSource: calls);
+      container.listen(incomingPopupProvider, (_, _) {});
+      window.events.clear();
+      calls.set(CallSamples.incoming);
+      await _settle(tester);
+      expect(window.events, isEmpty);
+      expect(container.read(stripProvider).popup, isFalse);
+    }, variant: _desktop);
+
+    for (final dark in [false, true]) {
+      testWidgets('incoming window ${dark ? 'dark' : 'light'}', (tester) async {
+        await inTray(tester, dark: dark);
+        await _resize(tester, popupSize);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/strip/incoming-window-${dark ? 'dark' : 'light'}.png'),
+        );
+      }, variant: _desktop);
+    }
   });
 }

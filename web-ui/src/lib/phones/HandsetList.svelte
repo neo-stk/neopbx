@@ -11,6 +11,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { ApiError } from '#lib/api/client.ts';
 	import HandsetSheet from './HandsetSheet.svelte';
 
 	interface Props {
@@ -18,9 +19,11 @@
 		model: PhoneModel;
 		canEdit: boolean;
 		onchanged: (phone: Phone) => void;
+		/** The phone changed meanwhile (412): load it again */
+		onstale?: () => void;
 	}
 
-	let { phone, model, canEdit, onchanged }: Props = $props();
+	let { phone, model, canEdit, onchanged, onstale }: Props = $props();
 	let editing = $state<number | null>(null);
 	let busy = $state(0);
 
@@ -64,6 +67,12 @@
 			if (saved.resync_error) toast.info(t('phones.handset_next_fetch'));
 			onchanged(saved);
 		} catch (err) {
+			if (err instanceof ApiError && err.code === 'changed_meanwhile') {
+				// Someone else changed the base meanwhile: show what holds now (#1247)
+				toast.info(t('phones.changed_meanwhile'));
+				onstale?.();
+				return;
+			}
 			toast.error(err instanceof Error && err.message ? err.message : t('phones.handset_failed'));
 		} finally {
 			busy = 0;
@@ -114,6 +123,7 @@
 
 {#if editing !== null}
 	<HandsetSheet
+		{onstale}
 		{phone}
 		slot={editing}
 		pick={compact && !taken.has(editing) ? { max: model.dect_handsets, taken } : undefined}

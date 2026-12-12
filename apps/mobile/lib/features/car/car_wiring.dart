@@ -354,8 +354,9 @@ CarCall? _carCall(CallViewState? s) {
     line: s.line,
     muted: s.muted,
     onHoldName: s.onHoldCall?.name,
-    canTransfer: s.transferAllowed,
-    canAdd: s.transferAllowed,
+    canTransfer: s.transferAllowed && s.fax == null,
+    canAdd: s.transferAllowed && s.fax == null,
+    fax: s.fax != null,
   );
 }
 
@@ -694,6 +695,7 @@ String _text(AppLocalizations l, CarText t) => switch (t) {
   CarText.answer => l.carAnswer,
   CarText.decline => l.carDecline,
   CarText.hangUp => l.carHangUp,
+  CarText.fax => l.tabsFax,
   CarText.mute => l.carMute,
   CarText.unmute => l.carUnmute,
   CarText.hold => l.carHold,

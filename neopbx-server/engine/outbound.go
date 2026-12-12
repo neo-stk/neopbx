@@ -37,6 +37,7 @@ func (o *OutboundDial) Name() string { return "outbound_dial" }
 
 // Enter tries the first trunk.
 func (o *OutboundDial) Enter(c *Call) {
+	c.helpLineFor(o.d)
 	if !c.bridgeMOH {
 		caller := c.Caller().Channel
 		c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
@@ -98,7 +99,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		o.choice = choice
 		leg, err := c.DialTrunk(choice, !o.emergency && o.d.Anonymous)
 		if errors.Is(err, ErrLimited) {
-			c.Logger().Warn("outside call refused by a call limit", "number", o.d.Number, "err", err)
+			c.Logger().Warn("outside call refused by a call limit", "number", c.e.loggable(o.d.Number), "err", err)
 			c.Refuse(OutcomeLimited, asterisk.CauseRejected, PromptCallLimit)
 			return
 		}
@@ -123,7 +124,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 	if o.emergency {
 		// The caller hears why nothing happens, then the phone shows the
 		// failure (#276).
-		c.Logger().Error("an emergency call found no trunk that took it", "number", o.d.Number)
+		c.Logger().Error("an emergency call found no trunk that took it", "number", c.e.loggable(o.d.Number))
 		c.Refuse(outcome, asterisk.CauseCongestion, PromptEmergencyNoRoute)
 		return
 	}
@@ -227,6 +228,9 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		Number:    choice.Number,
 		State:     LegNew,
 		StartedAt: now,
+	}
+	if c.helpLine {
+		l.Number = ""
 	}
 	c.addLeg(l)
 	// chan_pjsip writes From and P-Asserted-Identity from the outgoing

@@ -198,6 +198,7 @@ async function serveOwnRoutes(page: Page): Promise<{ moves: unknown[] }> {
 			},
 			on_hold: false,
 			emergency: false,
+			help_line: false,
 			movable: c.state === 'talking',
 			move: null,
 			started_at: new Date().toISOString(),

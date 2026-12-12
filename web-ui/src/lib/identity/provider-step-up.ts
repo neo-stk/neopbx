@@ -29,7 +29,9 @@ export const STEP_UP_ANSWERS = [
 	'other_person',
 	'too_late',
 	'refused',
-	'unavailable'
+	'unavailable',
+	'no_sign_in_time',
+	'signed_out'
 ] as const;
 export type StepUpAnswer = (typeof STEP_UP_ANSWERS)[number];
 
@@ -39,7 +41,9 @@ export const STEP_UP_FAILURE: Readonly<Record<Exclude<StepUpAnswer, 'done'>, str
 	other_person: 'identity.step_up_other_person',
 	too_late: 'identity.step_up_too_late',
 	refused: 'identity.step_up_refused',
-	unavailable: 'identity.step_up_unavailable'
+	unavailable: 'identity.step_up_unavailable',
+	no_sign_in_time: 'identity.step_up_no_sign_in_time',
+	signed_out: 'identity.step_up_signed_out'
 };
 
 /** The answer in ?step_up=, null when there is none; one this page does not know counts as refused */

@@ -28,6 +28,8 @@ export interface Plan {
 	national_prefix: string;
 	national_number_min_digits: number;
 	national_number_max_digits: number;
+	/** Codes that hide the caller's number for one call ("3651" in France) */
+	anonymous_prefixes?: readonly string[];
 }
 
 /** A number found in a text: where it is and what to dial. */
@@ -165,6 +167,18 @@ export function numberInSelection(text: string, home: Plan, plans: readonly Plan
 	const found = findNumbers(t, home, plans);
 	if (found.length === 1 && found[0]!.start === 0 && found[0]!.end === t.length) return found[0]!.dial;
 	const cleaned = t.replace(/[\s ()./-]/g, '');
-	if (/^\+?[0-9*#]{2,32}$/.test(cleaned)) return cleaned;
+	if (dialable(plans).test(cleaned)) return cleaned;
 	return null;
+}
+
+/**
+ * Digits, * and #, with a plus in front or right after a code that hides
+ * or shows the caller's number: #31#, *31# and the plans' anonymous
+ * prefixes ("#31#+49112", France's "3651+3317"), which the server takes
+ * for an emergency number too (Go numbering.PlusPrefixes).
+ */
+function dialable(plans: readonly Plan[]): RegExp {
+	const prefixes = new Set(['#31#', '*31#', ...plans.flatMap((p) => p.anonymous_prefixes ?? [])]);
+	const alt = ['\\+', ...[...prefixes].map((p) => p.replace(/[*#+]/g, '\\$&') + '\\+')];
+	return new RegExp(`^(?:${alt.join('|')})?[0-9*#]{2,32}$`);
 }

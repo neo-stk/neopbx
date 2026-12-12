@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/platform/app_permissions.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
@@ -117,24 +118,29 @@ class _DialScreenState extends ConsumerState<DialScreen> with WidgetsBindingObse
                           maxHeight: padBox.maxHeight,
                           includeCallButton: true,
                         );
-                        return Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _Keys(
-                              keySize: metrics.keySize,
-                              columnGap: metrics.columnGap,
-                              rowGap: metrics.rowGap,
-                              smallKeys: !metrics.inlineSmallKeys,
-                            ),
-                            SizedBox(height: metrics.callGap),
-                            if (metrics.inlineSmallKeys)
-                              _InlineCallRow(
-                                width: math.max(metrics.gridWidth, math.min(padBox.maxWidth, 256.0)),
-                                callHeight: metrics.callButtonHeight,
-                              )
-                            else
-                              _Call(width: metrics.gridWidth, height: metrics.callButtonHeight),
-                          ],
+                        // Scaled down when the sizes round a pixel past the
+                        // room (a short window); unchanged where it fits.
+                        return FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _Keys(
+                                keySize: metrics.keySize,
+                                columnGap: metrics.columnGap,
+                                rowGap: metrics.rowGap,
+                                smallKeys: !metrics.inlineSmallKeys,
+                              ),
+                              SizedBox(height: metrics.callGap),
+                              if (metrics.inlineSmallKeys)
+                                _InlineCallRow(
+                                  width: math.max(metrics.gridWidth, math.min(padBox.maxWidth, 256.0)),
+                                  callHeight: metrics.callButtonHeight,
+                                )
+                              else
+                                _Call(width: metrics.gridWidth, height: metrics.callButtonHeight),
+                            ],
+                          ),
                         );
                       },
                     ),
@@ -295,26 +301,41 @@ class _DialTop extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final extension = ref.watch(activeSystemProvider.select((s) => s?.extension ?? ''));
+    final status = Transform.translate(
+      offset: Offset((Directionality.of(context) == TextDirection.rtl ? 1 : -1) * NeoSpace.s2, 0),
+      child: const StatusPickerButton(),
+    );
+    final extensionText = extension.isEmpty ? null : context.l10n.dialExtension(extension);
+    final extensionStyle = NeoText.caption.copyWith(color: context.neo.ink2);
+    // On a computer the status and the extension each keep their whole words:
+    // where both do not fit side by side (long words, large text, the narrow
+    // window), the extension goes under the status.
+    if (isDesktopPlatform) {
+      return ConstrainedBox(
+        // The whole width: a Wrap takes only its children's, and would sit
+        // centred with the status and the extension together.
+        constraints: const BoxConstraints(minHeight: NeoSize.touch, minWidth: double.infinity),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: NeoSpace.s2,
+          children: [
+            status,
+            if (extensionText != null) Text(extensionText, style: extensionStyle),
+          ],
+        ),
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: NeoSize.touch),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Flexible(
-            child: Transform.translate(
-              offset: Offset((Directionality.of(context) == TextDirection.rtl ? 1 : -1) * NeoSpace.s2, 0),
-              child: const StatusPickerButton(),
-            ),
-          ),
-          if (extension.isNotEmpty) ...[
+          Flexible(child: status),
+          if (extensionText != null) ...[
             const SizedBox(width: NeoSpace.s2),
             Flexible(
-              child: Text(
-                context.l10n.dialExtension(extension),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: NeoText.caption.copyWith(color: context.neo.ink2),
-              ),
+              child: Text(extensionText, maxLines: 1, overflow: TextOverflow.ellipsis, style: extensionStyle),
             ),
           ],
         ],
@@ -335,7 +356,10 @@ class _Display extends ConsumerWidget {
       child: Center(
         child: TypedNumber(
           text: shown,
-          placeholder: l10n.dialPlaceholder,
+          // On a computer the column's field above says what to type: no
+          // second "Name or number" under it, and no digit cut off.
+          placeholder: isDesktopPlatform ? '' : l10n.dialPlaceholder,
+          fitWhole: isDesktopPlatform,
           emptyLabel: l10n.dialNothingTyped,
           pasteLabel: l10n.dialPaste,
           onPaste: () => unawaited(pasteFromClipboard(ref)),

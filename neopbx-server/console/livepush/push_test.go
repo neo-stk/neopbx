@@ -49,6 +49,9 @@ func TestSeesByPermissionDepartmentOrOwnExtension(t *testing.T) {
 		{"published department", live.Audience{Permission: "presence.view", Department: 8, PublishedDepartment: true}, "", true},
 		{"excluded self account", live.Audience{PublishedDepartment: true, MemberDepartments: []int64{7}, Accounts: []int64{42}, ExcludeAccount: 42}, "", false},
 		{"empty audience with exclude is not broadcast", live.Audience{ExcludeAccount: 9}, "", false},
+		{"reached by the feature's rule", live.Audience{Reach: func(g live.Granter) bool { return g.HasIn("call.view", 7) }}, "", true},
+		{"not reached, no account: not broadcast", live.Audience{Reach: func(live.Granter) bool { return false }}, "", false},
+		{"not reached, one of the accounts", live.Audience{Accounts: []int64{42}, Reach: func(live.Granter) bool { return false }}, "", true},
 	}
 	for _, c := range cases {
 		if got := Sees(c.a, g, c.ext); got != c.want {
@@ -64,6 +67,9 @@ func TestSeesByPermissionDepartmentOrOwnExtension(t *testing.T) {
 	}
 	if Sees(live.Audience{Accounts: []int64{99}}, restricted, "5") {
 		t.Error("restricted socket saw own-account message before second-factor enrolment")
+	}
+	if Sees(live.Audience{Reach: func(live.Granter) bool { return true }}, restricted, "5") {
+		t.Error("restricted socket was reached by a feature's rule")
 	}
 	if Sees(live.Audience{Extensions: []string{"5"}}, restricted, "5") {
 		t.Error("restricted socket saw own-extension message before second-factor enrolment")

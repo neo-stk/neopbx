@@ -408,7 +408,7 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.diverted", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
-			Details: map[string]any{"number": in.Number, "extension_id": by}})
+			Details: calling.AuditNumber(r.Context(), tx, map[string]any{"extension_id": by}, in.Number)})
 	}); err != nil {
 		routeutil.Internal(w, r, "audit", err)
 		return

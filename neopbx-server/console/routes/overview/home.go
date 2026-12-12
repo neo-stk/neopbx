@@ -97,6 +97,9 @@ const (
 	AttentionCertificateExpiring = "certificate_expiring"
 	AttentionMailFailing         = "mail_failing"
 	AttentionUpdateReady         = "update_ready"
+	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
+	// never send to, so a browser call that gets it has no sound (#1201).
+	AttentionRTPBlockedPort = "rtp_blocked_port"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -277,6 +280,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 
+		if item, ok, err := h.rtpAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home audio ports", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
 		if item, ok := h.diskAttention(ctx); ok {
 			attention = append(attention, item)
 		}
@@ -599,7 +608,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff:
 		return 0
-	case AttentionLinesDown, AttentionEmergency:
+	case AttentionLinesDown, AttentionEmergency, AttentionRTPBlockedPort:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -736,6 +745,31 @@ func (h *homeHandlers) diskAttention(ctx context.Context) (AttentionItem, bool) 
 		Href:    "/admin/settings/backup#system-storage",
 		Details: details,
 	}, true
+}
+
+// rtpAttention names an RTP range that holds the port browsers never send
+// to: one that was set before such a range was refused, and kept. The row
+// leads to the audio ports, where a range above 10080 fixes it.
+func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, error) {
+	if h.d.Config == nil {
+		return AttentionItem{}, false, nil
+	}
+	saved, err := h.d.Store.AllConfig(ctx)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	cfg, _ := h.d.Config.Reload(saved)
+	if cfg == nil || !config.RTPRangeHoldsBlockedPort(cfg.RTPPortStart, cfg.RTPPortEnd) {
+		return AttentionItem{}, false, nil
+	}
+	return AttentionItem{
+		Kind: AttentionRTPBlockedPort, Severity: SeverityWarning, Count: 1,
+		Href: "/admin/settings/network#rtp-group",
+		Details: map[string]string{
+			"start": strconv.Itoa(cfg.RTPPortStart),
+			"end":   strconv.Itoa(cfg.RTPPortEnd),
+		},
+	}, true, nil
 }
 
 func (h *homeHandlers) certificateAttention(now time.Time) (AttentionItem, bool) {
@@ -1384,7 +1418,7 @@ func isActivityNoise(action string) bool {
 	switch action {
 	case "auth.signed_in", "auth.signed_out", "auth.stepped_up", "auth.signed_out_everywhere",
 		"auth.passkey_sign_in", "auth.sign_in_failed", "auth.provider_sign_in_failed", "auth.step_up_failed",
-		"app_session.signed_in", "app_session.stepped_up", "app_session.sip_credentials_issued",
+		"app_session.signed_in", "app_session.stepped_up", "app_session.step_up_failed", "app_session.sip_credentials_issued",
 		"webcaller.credentials_issued",
 		"queue.agent_logged_in", "queue.agent_logged_out", "queue.break_started", "queue.break_ended",
 		"recording.played", "recording.downloaded",

@@ -14,7 +14,8 @@ import { numberInSelection } from './detect.ts';
 import { homePlan, PLANS } from './plans.ts';
 import { scriptMatches } from './sites.ts';
 import { load } from './storage.ts';
-import { answer, ask, callFromPage, isEmergencyNumber, pendingCall, type AskDeps } from './ask.ts';
+import { answer, ask, callFromPage, pendingCall, type AskDeps } from './ask.ts';
+import { isEmergencyCallNow, refreshEmergencyList } from './emergency.ts';
 import { callNumber } from './calling.ts';
 import { t } from './texts.ts';
 import { showToast } from './toast.ts';
@@ -61,16 +62,19 @@ async function toast(tabId: number | undefined, text: string, ok: boolean): Prom
 chrome.runtime.onInstalled.addListener(() => {
 	createMenu();
 	void syncContentScript();
+	void refreshEmergencyList(fetch);
 });
 chrome.runtime.onStartup.addListener(() => {
 	createMenu();
 	void syncContentScript();
+	void refreshEmergencyList(fetch);
 });
 chrome.permissions.onAdded.addListener(() => void syncContentScript());
 chrome.permissions.onRemoved.addListener(() => void syncContentScript());
 chrome.storage.onChanged.addListener((changes, area) => {
 	if (area === 'local' && ('mode' in changes || 'blocked' in changes || 'server' in changes))
 		void syncContentScript();
+	if (area === 'local' && ('server' in changes || 'token' in changes)) void refreshEmergencyList(fetch);
 });
 
 const CONFIRM_PAGE = 'confirm.html';
@@ -88,7 +92,8 @@ const asking: AskDeps = {
 	},
 	call: (number) => callNumber(number, t),
 	newId: () => crypto.randomUUID(),
-	now: () => Date.now()
+	now: () => Date.now(),
+	emergency: (number) => isEmergencyCallNow(number, fetch)
 };
 
 /** The origin of the page a message or a menu click came from, "" when it has none. */
@@ -109,11 +114,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 		return;
 	}
 	// The person chose the selection, but an emergency number always asks
-	if (isEmergencyNumber(number)) {
-		void ask(number, siteOf(tab?.url), tab?.id ?? -1, asking);
-		return;
-	}
-	void callNumber(number, t).then((r) => toast(tab?.id, r.text, r.ok));
+	void isEmergencyCallNow(number, fetch).then((emergency) => {
+		if (emergency) return ask(number, siteOf(tab?.url), tab?.id ?? -1, asking);
+		return callNumber(number, t).then((r) => toast(tab?.id, r.text, r.ok));
+	});
 });
 
 chrome.runtime.onMessage.addListener((msg: unknown, sender, reply) => {

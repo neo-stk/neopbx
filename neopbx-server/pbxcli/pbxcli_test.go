@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +20,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // testToken has the shape of a NeoPBX token: npt_, an id of 12
@@ -1148,5 +1152,79 @@ func TestOIDCIconFileCommands(t *testing.T) {
 	}
 	if got, err := os.ReadFile(out); err != nil || !bytes.Equal(got, icon) {
 		t.Errorf("downloaded %q (%v), want %q", got, err, icon)
+	}
+}
+
+// calls make sends the number as typed, so the server's plan decides
+// about every emergency form ("3651 +33 17", "#31# +49 112"), and the
+// command line refuses none of them (P84, #1325).
+func TestCallsMakeSendsEveryEmergencyFormAsTyped(t *testing.T) {
+	for _, c := range numbering.Countries() {
+		p, err := numbering.Get(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for form := range p.EmergencyForms() {
+			for _, typed := range []string{form, strings.Join(strings.Split(form, ""), " ")} {
+				f := newFake(t)
+				code, _, stderr := cliRun{env: envFor(f)}.run(t, "calls", "make", "--number", typed)
+				if code != 0 || len(f.body) != 1 {
+					t.Fatalf("%s: calls make --number %q: exit %d, %d requests: %s", c, typed, code, len(f.body), stderr)
+				}
+				var body struct {
+					Number string `json:"number"`
+				}
+				if err := json.Unmarshal([]byte(f.body[0]), &body); err != nil || body.Number != typed {
+					t.Fatalf("%s: calls make --number %q sent %s", c, typed, f.body[0])
+				}
+			}
+		}
+	}
+}
+
+// A command that takes files sends every --file as its own part, in order;
+// a raw upload takes one.
+func TestFaxSendTakesSeveralFiles(t *testing.T) {
+	f := newFake(t)
+	cli := cliRun{env: map[string]string{EnvURL: f.srv.URL, EnvToken: testToken}}
+	dir := t.TempDir()
+	var paths []string
+	for i, body := range []string{"first page", "second page"} {
+		p := filepath.Join(dir, fmt.Sprintf("doc-%d.pdf", i+1))
+		if err := os.WriteFile(p, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+	}
+	if code, _, err := cli.run(t, "fax", "send", "--box", "3", "--number", "03023125950", "--file", paths[0], "--file", paths[1]); code != 0 {
+		t.Fatalf("send: %d %s", code, err)
+	}
+	if got := f.seen(); len(got) != 1 || got[0] != "POST /api/faxes" {
+		t.Fatalf("requests: %v", got)
+	}
+	_, params, err := mime.ParseMediaType(f.reqs[0].Header.Get("Content-Type"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mr := multipart.NewReader(strings.NewReader(f.body[0]), params["boundary"])
+	var files []string
+	fields := map[string]string{}
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			break
+		}
+		b, _ := io.ReadAll(p)
+		if p.FormName() == "file" {
+			files = append(files, p.FileName()+"="+string(b))
+		} else {
+			fields[p.FormName()] = string(b)
+		}
+	}
+	if strings.Join(files, ", ") != "doc-1.pdf=first page, doc-2.pdf=second page" || fields["box_id"] != "3" || fields["number"] != "03023125950" {
+		t.Errorf("parts: files %v, fields %v", files, fields)
+	}
+	if code, _, _ := cli.run(t, "oidc", "set-icon", "1", "--file", paths[0], "--file", paths[1]); code != ExitUsage {
+		t.Errorf("a raw upload with two files: %d", code)
 	}
 }

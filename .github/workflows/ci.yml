@@ -27,7 +27,10 @@
 #                           neopbx-server/providers/templates,
 #                           neopbx-server/provisioning/catalog.go,
 #                           neopbx-server/widget/assets, apps/desktop/src,
-#                           apps/browser-extension, apps/mobile/l10n/keys.json
+#                           apps/browser-extension,
+#                           apps/mobile/l10n/keys.json,
+#                           neopbx-server/numbering/countries,
+#                           neopbx-server/numbering/testdata/emergency_forms.json
 #   calls                   neopbx-server
 #   browser-calls           neopbx-server, web-ui
 #   e2e                     neopbx-server, web-ui
@@ -44,7 +47,9 @@
 #   apps-macos              apps/desktop, web-ui/static/fonts,
 #                           (not for shared files)
 #   sbc                     neopbx-server, install
-#   mobile-call-engine      apps/mobile/packages/call_engine, @calls
+#   mobile-call-engine      apps/mobile/packages/call_engine, @calls,
+#                           neopbx-server/numbering/countries,
+#                           neopbx-server/numbering/testdata/emergency_forms.json
 #   mobile-car-android      apps/mobile/packages/car, (not for shared files)
 #   mobile-car-ios          apps/mobile/packages/car, (not for shared files)
 #   desktop-calls           neopbx-server, web-ui, apps/desktop
@@ -60,12 +65,24 @@
 #   mobile                  apps/mobile,
 #                           neopbx-server/console/contract/testdata/golden/cases,
 #                           neopbx-server/numbering/countries,
+#                           neopbx-server/numbering/testdata/emergency_forms.json,
 #                           web-ui/tests/fixtures/smart-paste.json, @sign-in
 #   mobile-ios              @ios, (not for shared files)
 #   mobile-calling-android  apps/mobile, @calls
 #   desktop-app             apps/mobile, @calls
 #   desktop-app-macos       @macos, (not for shared files)
+#   desktop-packages        apps/mobile
 #   mobile-car-e2e-android  apps/mobile, @calls
+#   sip-core-linux          apps/mobile/packages/sip_core,
+#                           neopbx-server/calls, neopbx-server/phonefarm
+#   sip-core-macos          apps/mobile/packages/sip_core,
+#                           (not for shared files)
+#   sip-core-windows        apps/mobile/packages/sip_core,
+#                           (not for shared files)
+#   sip-core-android        apps/mobile/packages/sip_core,
+#                           (not for shared files)
+#   sip-core-ios            apps/mobile/packages/sip_core,
+#                           (not for shared files)
 #   mobile-push-android     apps/mobile, relay, neopbx-server/mobilepush,
 #                           neopbx-server/notifications,
 #                           neopbx-server/console/routes/mobilepush, @calls
@@ -96,6 +113,8 @@
 #                           apps/mobile/integration_test/desktop_smoke_test.dart,
 #                           apps/mobile/tool/ci_desktop_smoke.sh,
 #                           apps/mobile/tool/fake_server.dart,
+#                           apps/mobile/tool/ci_desktop_packages.sh,
+#                           apps/mobile/tool/package_macos.sh,
 #                           apps/mobile/pubspec.yaml,
 #                           apps/mobile/pubspec.lock,
 #                           apps/mobile/packages/*/pubspec.yaml,
@@ -114,7 +133,7 @@
 #                           or server.*:
 #                           mobile, mobile-calling-android,
 #                           mobile-car-e2e-android, mobile-push-android,
-#                           desktop-app
+#                           desktop-app, desktop-packages
 #   .github                 the jobs whose block in ci.yml, or an action they
 #                           use, names the file or its folder; for ci.yml the jobs
 #                           whose block changed, every job when the part before
@@ -145,6 +164,18 @@
 #   mobile                  its pull request paths,
 #                           neopbx-server/openapi/openapi.json,
 #                           neopbx-server/console/static/files/lang, design
+#   install                 neopbx-server/provisioning,
+#                           neopbx-server/providers/templates
+#   native-install          neopbx-server, web-ui
+#   helm                    neopbx-server/provisioning,
+#                           neopbx-server/providers/templates
+#   meetings                neopbx-server/provisioning,
+#                           neopbx-server/providers/templates
+#   apps                    neopbx-server/provisioning,
+#                           neopbx-server/providers/templates
+#   browser-calls           neopbx-server/provisioning,
+#                           neopbx-server/providers/templates
+#   sbc                     neopbx-server/providers/templates
 # path-table-end
 #
 # "CI passed" is the one check that sums the run up. A merge waits for it.
@@ -177,6 +208,12 @@ jobs:
   # request, else the ones .github/ci/jobs.py names for the changed files
   changes:
     name: jobs for these changes
+    # While the repository variable PR_RUNS_PAUSED is true, a pull request's
+    # run starts nothing and "CI passed" says so: another repository's release
+    # gate gets the organisation's runners. ci-pause.sh in the lead's tools
+    # sets it, cancels the running pull request runs, and on "off" clears it
+    # and runs the paused ones again.
+    if: github.event_name != 'pull_request' || vars.PR_RUNS_PAUSED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -184,6 +221,7 @@ jobs:
       contents: read
     outputs:
       jobs: ${{ steps.jobs.outputs.jobs }}
+      native_systems: ${{ steps.jobs.outputs.native_systems }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -222,6 +260,7 @@ jobs:
           echo "Jobs:"
           cat "$RUNNER_TEMP/jobs.txt"
           echo "jobs=$(python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))' <"$RUNNER_TEMP/jobs.txt")" >>"$GITHUB_OUTPUT"
+          echo "native_systems=$(python3 -I .github/ci/jobs.py --native-systems --event "$GITHUB_EVENT_NAME" <"$RUNNER_TEMP/changed.txt")" >>"$GITHUB_OUTPUT"
 
   checks:
     needs: changes
@@ -642,9 +681,15 @@ jobs:
   calls:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'calls')
-    name: calls through Asterisk
+    name: calls through Asterisk (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The fax tests run beside the rest: together they came close to Go's
+    # ten minutes per test binary and the job's limit (#1465).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, fax]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
@@ -705,6 +750,7 @@ jobs:
         run: docker/asterisk/get.sh
 
       - name: go vet with the calls and asterisk tags
+        if: matrix.part == 'rest'
         working-directory: neopbx-server
         run: |
           go vet -tags calls ./...
@@ -715,6 +761,7 @@ jobs:
       - name: Calls, the carrier simulator, the phone farm, ARI, the config writer and the server's link through Asterisk
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+          CALLS_PART: ${{ matrix.part }}
         run: .github/test-stack/run.sh
 
   # The web caller in Chromium against a real Asterisk: the browser call
@@ -1081,7 +1128,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: ['debian:12', 'debian:13', 'ubuntu:22.04', 'ubuntu:24.04']
+        # One system for a change of the server or the web app, every system
+        # for the rest and on main (jobs.py, NATIVE_SYSTEMS)
+        system: ${{ fromJSON(needs.changes.outputs.native_systems) }}
     permissions:
       contents: read
       packages: read
@@ -2490,6 +2539,11 @@ jobs:
         working-directory: apps/mobile
         run: flutter build apk --debug
 
+      - name: The app's Kotlin unit tests
+        if: matrix.part == 'android'
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
       - name: Keep Gradle's caches for the next runs
         if: matrix.part == 'android'
         uses: ./.github/actions/gradle
@@ -2542,7 +2596,7 @@ jobs:
         if: matrix.part == 'android'
         run: .github/emulator/sdk.sh 34 google_apis x86_64
 
-      - name: Sign-in on an Android emulator against the seeded server
+      - name: Sign-in, the camera permission and Share PDF on an Android emulator
         if: matrix.part == 'android'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -2561,7 +2615,9 @@ jobs:
             ../../.github/emulator/bounded.sh 600
             flutter drive --driver=test_driver/integration_test.dart --target=integration_test/sign_in_test.dart
             --dart-define=NEOPBX_ALLOW_HTTP=true --dart-define=NEOPBX_TEST_URL=$NEOPBX_TEST_URL
-            --dart-define=NEOPBX_TEST_PASSWORD=$NEOPBX_TEST_PASSWORD --dart-define=NEOPBX_TEST_TOTP_SECRET=$NEOPBX_TEST_TOTP_SECRET
+            --dart-define=NEOPBX_TEST_PASSWORD=$NEOPBX_TEST_PASSWORD --dart-define=NEOPBX_TEST_TOTP_SECRET=$NEOPBX_TEST_TOTP_SECRET &&
+            ../../.github/emulator/bounded.sh 600
+            flutter drive --driver=test_driver/camera_permission_test.dart --target=test_driver/camera_permission.dart
 
       - name: Keep the emulator's screenshots
         if: always() && matrix.part == 'android'
@@ -2876,7 +2932,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
-            -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh
+            -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh \
+            apps/mobile/tool/policy_probe_check.sh
 
       - uses: ./.github/actions/flutter
         with:
@@ -3076,6 +3133,12 @@ jobs:
         if: matrix.part == 'linux'
         run: timeout 1800 bash apps/mobile/tool/ci_desktop_calling.sh
 
+      # Fax against a second server with the simulated Asterisk, which plays
+      # a sent fax page by page (integration_test/fax_test.dart).
+      - name: Fax on Linux
+        if: matrix.part == 'linux'
+        run: timeout 900 bash apps/mobile/tool/ci_desktop_fax.sh "$RUNNER_TEMP/bin"
+
       - name: Keep the desktop screenshots
         if: always() && matrix.part == 'linux'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -3098,6 +3161,102 @@ jobs:
           .github/test-stack/up.sh stop desktop-app >/dev/null 2>&1 || true
           pulseaudio --kill >/dev/null 2>&1 || true
           pkill -f "Xvfb :99" >/dev/null 2>&1 || true
+
+  # The desktop app's packages (docs/mobile.md, "Packages"): the release
+  # build with the version of VERSION, packaged for the system
+  # (tool/package_linux.sh: a deb, an rpm and an AppImage;
+  # tool/package_windows.sh: an installer and an MSI), each installed,
+  # started and removed on this runner, the rpm on Fedora
+  # (tool/ci_desktop_packages.sh). Beside the desktop app's job, not after it.
+  desktop-packages:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-packages')
+    name: desktop packages (${{ matrix.part }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: linux
+            os: ubuntu-latest
+          - part: windows
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: ShellCheck the package scripts
+        if: matrix.part == 'linux'
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
+            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
+            apps/mobile/tool/ci_desktop_packages.sh
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version-file: apps/mobile/pubspec.yaml
+          cache: true
+          pub-cache: true
+
+      - name: Build tools, packaging tools and an X server
+        if: matrix.part == 'linux'
+        uses: ./.github/actions/apt
+        with:
+          packages: >-
+            clang cmake ninja-build pkg-config
+            libgtk-3-dev libsecret-1-dev libpulse-dev libblkid-dev liblzma-dev
+            rpm libfuse2t64 xvfb dbus-x11
+
+      # appimagetool and the AppImage runtime, pinned by their SHA-256
+      - name: appimagetool
+        if: matrix.part == 'linux'
+        run: |
+          bin="$RUNNER_TEMP/appimage"
+          mkdir -p "$bin"
+          curl -fsSL -o "$bin/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSL -o "$bin/runtime" \
+            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum -c - <<EOF
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $bin/appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $bin/runtime
+          EOF
+          chmod +x "$bin/appimagetool"
+          {
+            echo "APPIMAGETOOL=$bin/appimagetool"
+            echo "APPIMAGE_RUNTIME=$bin/runtime"
+          } >> "$GITHUB_ENV"
+
+      # NSIS for the installer (the runner's, else Chocolatey's) and WiX 5
+      # for the MSI
+      - name: NSIS and WiX
+        if: matrix.part == 'windows'
+        run: |
+          if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
+            choco install nsis --version=3.11 --no-progress -y
+          fi
+          dotnet tool install --global wix --version 5.0.2
+          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
+
+      - name: Packages
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Release build, packages, and each installed, started and removed
+        working-directory: apps/mobile
+        run: bash tool/ci_desktop_packages.sh "$(cat ../../VERSION)"
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-packages-${{ matrix.part }}
+          path: apps/mobile/build/packages/
+          if-no-files-found: error
+          retention-days: 14
 
   # The car (packages/car with the app): calls, an answered call, a conference
   # room and a voicemail, each from the car's screen on an emulator, against
@@ -3718,6 +3877,21 @@ jobs:
         working-directory: apps/mobile
         run: bash tool/ci_desktop_smoke.sh macos optional
 
+      # The disk image (docs/mobile.md, "Packages"): the release build
+      # packaged (tool/package_macos.sh), its app copied to Applications,
+      # started and removed (tool/ci_desktop_packages.sh)
+      - name: The disk image, installed, started and removed
+        working-directory: apps/mobile
+        run: bash tool/ci_desktop_packages.sh "$(cat ../../VERSION)"
+
+      - name: Keep the disk image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-packages-macos
+          path: apps/mobile/build/packages/
+          if-no-files-found: error
+          retention-days: 14
+
   # The Electron desktop app's unsigned dmg (docs/apps.md)
   apps-macos:
     needs: changes
@@ -3777,8 +3951,348 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # The apps' native SIP engine (apps/mobile/packages/sip_core): on Linux
+  # its calls through NeoPBX's Asterisk with the phone farm
+  # (neopbx-server/calls/sipcore), the tests of its baresip patches, its
+  # self-test, Dart through FFI, and the example app's call over the
+  # loopback with the engine the build hook built and bundled.
+  sip-core-linux:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-linux')
+    name: sip core on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NATIVE: apps/mobile/packages/sip_core/native
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neopbx-server/go.mod
+          cache-dependency-path: neopbx-server/go.mod
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The Asterisk image of this checkout
+        run: docker/asterisk/get.sh
+
+      # Built on the Asterisk image's Debian with the test audio only: the
+      # call tests run it in that image.
+      - name: Build the engine for Debian trixie
+        run: |
+          mkdir -p "$RUNNER_TEMP/trixie"
+          docker run --rm -e TEST_AUDIO_ONLY=1 -e JOBS=4 \
+            -v "$PWD:/w" -v "$RUNNER_TEMP/trixie:/out" debian:trixie bash -c '
+              apt-get update -qq &&
+              apt-get install -y -qq --no-install-recommends build-essential cmake git ca-certificates \
+                libssl-dev pkg-config > /dev/null &&
+              git config --global --add safe.directory "*" &&
+              /w/'"$NATIVE"'/build.sh linux-x64 /out
+              rc=$?; chown -R '"$(id -u):$(id -g)"' /out; exit $rc'
+
+      - name: Self-test and the patches' tests in the Asterisk image
+        run: |
+          bin="$RUNNER_TEMP/trixie/prefix/bin"
+          $NATIVE/selftest.sh docker run --rm --network none --entrypoint /b/sipcore-cli -v "$bin:/b:ro" neopbx-asterisk:dev
+          docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev mwi
+
+      # TLS without a CA file trusts the system's store (src/trust.c): a
+      # throwaway authority is refused until it is in the image's store,
+      # and a certificate it issued for another address stays refused.
+      - name: TLS with the system's certificate store
+        run: |
+          $NATIVE/test/trust-ca.sh "$RUNNER_TEMP/trust"
+          docker run --rm --network none --user 0 --entrypoint bash \
+            -v "$RUNNER_TEMP/trixie/prefix/bin:/b:ro" -v "$RUNNER_TEMP/trust:/t:ro" -v "$PWD/$NATIVE:/n:ro" \
+            neopbx-asterisk:dev -c '
+              /n/trusttest.sh before /t /b/sipcore-cli &&
+              cp /t/ca.pem /usr/local/share/ca-certificates/sipcore-test.crt &&
+              update-ca-certificates > /dev/null &&
+              /n/trusttest.sh after /t /b/sipcore-cli'
+
+      - name: Calls through Asterisk with the phone farm
+        working-directory: neopbx-server
+        env:
+          NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+        run: |
+          export NEOPBX_SIPCORE_DIR="$RUNNER_TEMP/trixie/prefix/bin"
+          go test -tags calls -count=1 -v ./calls/sipcore/
+
+      - name: Install the build and desktop tools
+        uses: ./.github/actions/apt
+        with:
+          packages: >-
+            clang cmake ninja-build pkg-config libssl-dev libasound2-dev
+            libgtk-3-dev libpulse-dev libblkid-dev liblzma-dev xvfb
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: Dart through FFI, the engine built by the build hook
+        working-directory: apps/mobile/packages/sip_core
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed lib test hook
+          dart analyze --fatal-infos
+          dart test --reporter expanded
+
+      - name: The example app's call on Linux
+        working-directory: apps/mobile/packages/sip_core/example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          xvfb-run -a flutter test integration_test -d linux
+
+  sip-core-macos:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-macos')
+    name: sip core on macOS
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      NATIVE: apps/mobile/packages/sip_core/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: Dart through FFI, the engine built by the build hook
+        working-directory: apps/mobile/packages/sip_core
+        run: |
+          dart pub get
+          dart test --reporter expanded
+
+      # Without the echo variants: macOS runners stall ordinary threads for
+      # up to 300 ms (SIPCORE_AEC_DEBUG shows it), so the test audio of the
+      # two parties drifts apart and no echo canceller could follow. The
+      # Linux and Windows jobs run them; real devices play on real-time
+      # threads.
+      - name: Self-test, with the command line tool of that build
+        env:
+          SIPCORE_SELFTEST_NO_AEC: '1'
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-macos-*/prefix/bin/sipcore-cli' | head -1)
+          $NATIVE/selftest.sh "$cli"
+          "$cli" --devices
+
+      # See the Linux job; the runner's System keychain is the store.
+      - name: TLS with the system's certificate store
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-macos-*/prefix/bin/sipcore-cli' | head -1)
+          $NATIVE/test/trust-ca.sh "$RUNNER_TEMP/trust"
+          $NATIVE/trusttest.sh before "$RUNNER_TEMP/trust" "$cli"
+          sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$RUNNER_TEMP/trust/ca.pem"
+          $NATIVE/trusttest.sh after "$RUNNER_TEMP/trust" "$cli"
+
+      - name: The example app's call on macOS
+        working-directory: apps/mobile/packages/sip_core/example
+        run: |
+          flutter pub get
+          flutter test integration_test -d macos
+
+  sip-core-windows:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-windows')
+    name: sip core on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      NATIVE: apps/mobile/packages/sip_core/native
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: Dart through FFI, the engine built by the build hook
+        working-directory: apps/mobile/packages/sip_core
+        run: |
+          dart pub get
+          dart test --reporter expanded
+
+      - name: Self-test, with the command line tool of that build
+        env:
+          # The echo canceller's alignment, shown when a test fails
+          SIPCORE_AEC_DEBUG: '1'
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-windows-*/prefix/bin/sipcore-cli.exe' | head -1)
+          $NATIVE/selftest.sh "$cli"
+          "$cli" --devices
+          # What the app gets: sipcore.dll alone, OpenSSL linked in.
+          ls -l "$(dirname "$cli")"
+
+      # See the Linux job; the machine's Root store is the store.
+      - name: TLS with the system's certificate store
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/.dart_tool -path '*sipcore-windows-*/prefix/bin/sipcore-cli.exe' | head -1)
+          $NATIVE/test/trust-ca.sh "$RUNNER_TEMP/trust"
+          dir=$(cygpath -m "$RUNNER_TEMP/trust")
+          $NATIVE/trusttest.sh before "$dir" "$cli"
+          certutil -addstore -f Root "$(cygpath -w "$RUNNER_TEMP/trust/ca.pem")" > /dev/null
+          $NATIVE/trusttest.sh after "$dir" "$cli"
+
+      - name: The example app's call on Windows
+        working-directory: apps/mobile/packages/sip_core/example
+        run: |
+          flutter pub get
+          flutter test integration_test -d windows
+
+  sip-core-android:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-android')
+    name: sip core on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: Gradle with retried downloads
+        uses: ./.github/actions/gradle
+        with:
+          project: apps/mobile/packages/sip_core/example
+
+      # The hook builds the engine for each of the three ABIs a release
+      # carries.
+      - name: Build the example app for arm, arm64 and x86_64
+        working-directory: apps/mobile/packages/sip_core/example
+        run: |
+          flutter pub get
+          flutter build apk --debug
+          unzip -l build/app/outputs/flutter-apk/app-debug.apk | grep libsipcore.so
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The emulator and its system image
+        run: .github/emulator/sdk.sh 34 default x86_64
+
+      - name: The example app's call in the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          # -writable-system for the trust check, which adds a throwaway
+          # authority to /system (native/test/android-trust.sh).
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -writable-system
+          disable-animations: true
+          script: |
+            cd apps/mobile/packages/sip_core/example && ../../../../../.github/emulator/bounded.sh 900 flutter test integration_test -d emulator-5554
+            .github/emulator/bounded.sh 600 apps/mobile/packages/sip_core/native/test/android-trust.sh "$(find apps/mobile/packages/sip_core/example/.dart_tool -path '*sipcore-android-x86_64*/prefix' -type d | head -1)"
+
+  sip-core-ios:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-ios')
+    name: sip core on iOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: Build the example app for devices, unsigned
+        working-directory: apps/mobile/packages/sip_core/example
+        run: |
+          flutter pub get
+          flutter build ios --debug --no-codesign
+          find build/ios -maxdepth 6 -name 'sipcore*' | head
+
+      - name: The simulator
+        id: sim
+        run: |
+          sim=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)
+          for runtime, devices in sorted(data.get('devices', {}).items(), reverse=True):
+              if 'SimRuntime.iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")
+          xcrun simctl boot "$sim" || true
+          xcrun simctl bootstatus "$sim" -b > /dev/null
+          echo "id=$sim" >> "$GITHUB_OUTPUT"
+
+      # Built for the booted simulator's architecture only (arm64). Most
+      # runs take under 4 minutes; the slowest that passed took 13 minutes
+      # 23 seconds (Xcode alone 7 minutes on a busy runner).
+      - name: The example app's call in the simulator
+        working-directory: apps/mobile/packages/sip_core/example
+        timeout-minutes: 20
+        run: flutter test integration_test/loopback_test.dart -d "${{ steps.sim.outputs.id }}"
+
+      # The command line tool of the hook's simulator build, run inside the
+      # simulator; without the echo variants (see the macOS job).
+      - name: Self-test in the simulator
+        env:
+          SIPCORE_SELFTEST_NO_AEC: '1'
+        run: |
+          cli=$(find apps/mobile/packages/sip_core/example/.dart_tool -path '*sipcore-ios-sim-*/prefix/bin/sipcore-cli' | head -1)
+          apps/mobile/packages/sip_core/native/selftest.sh xcrun simctl spawn "${{ steps.sim.outputs.id }}" "$PWD/$cli"
+
+      # See the Linux job; the simulator's own store.
+      - name: TLS with the system's certificate store in the simulator
+        run: |
+          native=apps/mobile/packages/sip_core/native
+          sim="${{ steps.sim.outputs.id }}"
+          cli=$(find apps/mobile/packages/sip_core/example/.dart_tool -path '*sipcore-ios-sim-*/prefix/bin/sipcore-cli' | head -1)
+          $native/test/trust-ca.sh "$RUNNER_TEMP/trust"
+          $native/trusttest.sh before "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
+          xcrun simctl keychain "$sim" add-root-cert "$RUNNER_TEMP/trust/ca.pem"
+          $native/trusttest.sh after "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
+
   passed:
-    needs: [changes, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, mobile-ios, desktop-app-macos, apps-macos]
+    needs: [changes, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
     if: always()
     name: CI passed
     runs-on: ubuntu-latest

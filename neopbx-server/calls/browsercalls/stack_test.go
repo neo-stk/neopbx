@@ -36,6 +36,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
@@ -103,6 +104,53 @@ func setup() calls.Setup {
 }
 
 func TestWebCallerInChromium(t *testing.T) {
+	st := startStack(t, setup())
+	runPlaywright(t, st.sb, st.ui, st.sb.Network, st.env, *grepFlag, *repeatFlag, "chromium")
+
+	// The same browser on a network of its own, where Asterisk is out of
+	// reach and only a TURN relay standing in both networks gets the audio
+	// through.
+	edge := startRelay(t, st.sb, st.db, st.srv, st.ctl)
+	st.env["CALLS_URL"], st.env["CALLS_CONTROL"] = edge.url, edge.control
+	runPlaywright(t, st.sb, st.ui, edge.network, st.env, *grepFlag, *repeatFlag, "relay")
+}
+
+// Browsers never send to UDP port 10080 (their lists of restricted
+// ports), so a call whose Asterisk port was 10080 stayed at ICE checking
+// without sound: one browser call in 500 with the old range 10000 to
+// 10999 (#1201). Here Asterisk has two RTP ports of the default range: the
+// lowest even one from 10080 up, and the next. The phone's leg takes one
+// and the browser's the other, so with a default range that held 10080
+// the browser gets it in every second call, and ten calls fail.
+func TestTheDefaultRTPRangeHoldsNoPortBrowsersBlock(t *testing.T) {
+	def := astconf.Defaults().System
+	first := max(def.RTPPortStart, config.BrowserBlockedPort)
+	first += first % 2
+	if first+3 > def.RTPPortEnd {
+		t.Fatalf("the default range %d-%d has no room from %d", def.RTPPortStart, def.RTPPortEnd, first)
+	}
+	s := setup()
+	s.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+		cfg.System.RTPPortStart, cfg.System.RTPPortEnd = first, first+3
+		return nil
+	}
+	st := startStack(t, s)
+	runPlaywright(t, st.sb, st.ui, st.sb.Network, st.env, "a phone calls the browser and both hear each other", 10, "chromium")
+}
+
+// stack is the phone system, the console and the control API the specs
+// use, and the environment of their container.
+type stack struct {
+	sb  *sandbox.Sandbox
+	ui  string
+	db  *store.DB
+	srv consoleServer
+	ctl controlServer
+	env map[string]string
+}
+
+func startStack(t *testing.T, s calls.Setup) stack {
+	t.Helper()
 	ui, err := filepath.Abs(webUI)
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +169,6 @@ func TestWebCallerInChromium(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); journal.Run(jctx) }()
 	t.Cleanup(func() { stop(); <-done })
-	s := setup()
 	s.Engine = func(_ *calls.PBX, cfg *engine.Config) { cfg.Journal = teeJournal{cfg.Journal, journal} }
 	pbx := calls.Start(t, s)
 	sb := pbx.Sandbox
@@ -135,14 +182,7 @@ func TestWebCallerInChromium(t *testing.T) {
 		"CALLS_TONE_HZ":  fmt.Sprint(browserTone),
 		"CALLS_WAV":      "/tmp/calls/tone.wav",
 	}
-	runPlaywright(t, sb, ui, sb.Network, env, "chromium")
-
-	// The same browser on a network of its own, where Asterisk is out of
-	// reach and only a TURN relay standing in both networks gets the audio
-	// through.
-	edge := startRelay(t, sb, db, srv, ctl)
-	env["CALLS_URL"], env["CALLS_CONTROL"] = edge.url, edge.control
-	runPlaywright(t, sb, ui, edge.network, env, "relay")
+	return stack{sb: sb, ui: ui, db: db, srv: srv, ctl: ctl, env: env}
 }
 
 // teeJournal hands each call record to the harness's journal in memory and
@@ -349,13 +389,14 @@ func playwrightImage(t *testing.T, ui string) string {
 
 // runPlaywright runs the specs of web-ui/e2e/calls of the Playwright
 // projects named, in a container of the Playwright image on the network,
-// and fails the test when they fail. The tone file for Chromium's fake
-// microphone is uploaded first.
-func runPlaywright(t *testing.T, sb *sandbox.Sandbox, ui, network string, env map[string]string, projects ...string) {
+// and fails the test when they fail: those whose title matches grep (all
+// for ""), each repeat times. The tone file for Chromium's fake microphone
+// is uploaded first.
+func runPlaywright(t *testing.T, sb *sandbox.Sandbox, ui, network string, env map[string]string, grep string, repeat int, projects ...string) {
 	t.Helper()
 	limit := 20 * time.Minute
-	if *repeatFlag > 1 {
-		limit = time.Duration(*repeatFlag) * 5 * time.Minute
+	if repeat > 1 {
+		limit = time.Duration(repeat) * 5 * time.Minute
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
@@ -378,11 +419,11 @@ func runPlaywright(t *testing.T, sb *sandbox.Sandbox, ui, network string, env ma
 	for _, p := range projects {
 		args = append(args, "--project", p)
 	}
-	if *grepFlag != "" {
-		args = append(args, "--grep", *grepFlag)
+	if grep != "" {
+		args = append(args, "--grep", grep)
 	}
-	if *repeatFlag > 1 {
-		args = append(args, "--repeat-each", fmt.Sprint(*repeatFlag))
+	if repeat > 1 {
+		args = append(args, "--repeat-each", fmt.Sprint(repeat))
 	}
 	name := sb.Name("chromium")
 	id, err := sb.Docker.CreateContainer(ctx, docker.ContainerSpec{

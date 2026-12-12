@@ -1,6 +1,6 @@
 #!version:1.0.0.1
 ## NeoPBX writes this file for the {{.ModelName}} {{.MACColons}}. It holds the SIP passwords and is
-## sent only over HTTPS. Sections name the chapters of Yealink's Administrator's Guide V86.60.
+## sent only over HTTPS. Sections name the chapters of Yealink's {{.Guide}}.
 {{- range .Accounts}}
 
 ## Account {{.N}} ("Account Settings"): transport 0 UDP, 1 TCP, 2 TLS; SRTP 0 off, 1 optional,
@@ -17,7 +17,9 @@ account.{{.N}}.sip_server.1.transport_type = {{.Transport}}
 account.{{.N}}.sip_server.1.expires = {{.Expires}}
 account.{{.N}}.srtp_encryption = {{.SRTP}}
 account.{{.N}}.dtmf.type = 1
+{{- if not $.NoAutoAnswer}}
 account.{{.N}}.auto_answer = {{if .AutoAnswer}}1{{else}}0{{end}}
+{{- end}}
 {{- if .VoicemailNumber}}
 voice_mail.number.{{.N}} = {{v .VoicemailNumber}}
 account.{{.N}}.subscribe_mwi = 1
@@ -37,5 +39,12 @@ account.{{$n}}.codec.{{.Name}}.priority = {{.Priority}}
 ## The model's other accounts stay off.
 {{- range .UnusedAccounts}}
 account.{{.}}.enable = 0
+{{- if $.ClearUnused}}
+account.{{.}}.label = {{v ""}}
+account.{{.}}.display_name = {{v ""}}
+account.{{.}}.auth_name = {{v ""}}
+account.{{.}}.user_name = {{v ""}}
+account.{{.}}.password = {{v ""}}
+{{- end}}
 {{- end}}
 {{- end}}

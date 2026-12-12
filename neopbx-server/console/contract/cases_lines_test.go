@@ -9,10 +9,10 @@ import (
 )
 
 // The routes of the Lines pages (docs/lines.md): the states of the lines,
-// a line's connection test and its history. Each turn makes a line that
-// signs in and removes it again. The stack runs without Asterisk, so the
-// states say no_engine and the test answers engine_off; nothing is dialled
-// and no provider is asked.
+// a line's connection test, its history and what its last calls carried.
+// Each turn makes a line that signs in and removes it again. The stack
+// runs without Asterisk, so the states say no_engine and the test answers
+// engine_off; nothing is dialled and no provider is asked.
 func init() {
 	owner := contract.Role("owner")
 	contract.Group("lines",
@@ -31,6 +31,7 @@ func init() {
 		contract.Case{Name: "test-unknown", Method: "POST", Path: "/api/trunks/999999999/test", Roles: contract.Roles("owner")},
 		contract.Case{Name: "history", Path: "/api/trunks/{line}/history"},
 		contract.Case{Name: "history-bad-limit", Path: "/api/trunks/{line}/history", Query: url.Values{"limit": {"0"}}, Roles: contract.Roles("owner")},
+		contract.Case{Name: "called-places", Path: "/api/trunks/{line}/called-places"},
 		contract.Case{Name: "line-left", Method: "DELETE", Path: "/api/trunks/{line}", As: owner},
 	)
 }

@@ -165,6 +165,11 @@
         "type": "count"
        },
        {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
         "key": "answered_percent",
         "label": "Answered %",
         "type": "percent"
@@ -207,6 +212,7 @@
        "calls": 35,
        "emergency": 0,
        "failed": 0,
+       "faxes": 0,
        "inbound": 6,
        "internal": 29,
        "missed": 12,
@@ -308,6 +314,11 @@
         "type": "count"
        },
        {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
         "key": "answered_percent",
         "label": "Answered %",
         "type": "percent"
@@ -345,19 +356,20 @@
       "total": 0,
       "totals": {
        "abandoned": 29,
-       "answered": 76,
-       "answered_percent": 49,
-       "calls": 155,
+       "answered": 78,
+       "answered_percent": 49.7,
+       "calls": 157,
        "emergency": 0,
        "failed": 5,
+       "faxes": 0,
        "inbound": 87,
        "internal": 45,
        "missed": 45,
-       "outbound": 23,
+       "outbound": 25,
        "period": null,
-       "ring_ms_avg": 12517,
-       "talk_ms": 18851500,
-       "talk_ms_avg": 248046,
+       "ring_ms_avg": 12273,
+       "talk_ms": 19764500,
+       "talk_ms_avg": 253391,
        "talk_ms_max": 700000
       },
       "words": {}

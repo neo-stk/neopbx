@@ -38,7 +38,7 @@ files merged with `apps/desktop/locales/*.json` at build time.
 | Tray and badges | The tray shows the aggregated state across systems (Ready to call, Connecting, Not connected, In a call, A call is ringing, Unread) with a status indicator drawn on the icon, a system switcher, the active system's user status (Available, Away, Do not disturb, Custom 1, Custom 2), the last three dialled or answered numbers for one-click redial, Show NeoPBX, Settings and Quit. Missed calls, unread voicemails and unread chats drive OS badges (Windows taskbar overlay icon, macOS dock badge, Linux launcher count). |
 | Native notifications and incoming window | Every ringing call posts a native OS notification with Answer and Decline actions next to the always-on-top incoming call window. System Do Not Disturb or Focus mode silences notification sounds only; incoming calls are always shown. |
 | Mini window | The web caller's mini window (Mini window on the call screen) is a 320 by 120 window that stays on top of other windows: the name, the time, Mute, Hold and Hang up, or Answer and Decline while a call rings. It opens at the bottom corner of the main screen, or where it was last moved to while that place is still on a screen, and closes when the last call is over. The app lets only a configured system window's blank window named `neopbx-mini` through (`src/mini.ts`); the page draws into it ([caller-design.md](caller-design.md)). |
-| Phone links (`tel:`, `callto:`, `sip:`) | The app registers for `tel:`, `callto:` and `sip:` links during installation and on first run (toggleable in settings). Incoming numbers are normalised before use. A confirmation window shows the formatted number, lets you choose which phone system to use when several exist (with an optional default), and offers Call, Put in dial pad or Cancel. Emergency numbers (such as 110, 112, 911, 999) always require explicit confirmation and focus Cancel first, even if link confirmation is switched off. |
+| Phone links (`tel:`, `callto:`, `sip:`) | The app registers for `tel:`, `callto:` and `sip:` links during installation and on first run (toggleable in settings). Incoming numbers are normalised before use. A confirmation window shows the formatted number, lets you choose which phone system to use when several exist (with an optional default), and offers Call, Put in dial pad or Cancel. Emergency numbers always require explicit confirmation and focus Cancel first, even if link confirmation is switched off: those the phone systems list (`GET /api/emergency/numbers`, read when a system's page loads and again when a link arrives, waiting at most 1.5 s before the kept list decides, and kept in `emergency-numbers.json` in the app's data folder for when the server cannot be reached; a list of more than 64 numbers, 5,000 forms or a form over 40 characters counts as none), or, while one of the systems has given no list yet, those of every country a server can be in and the common ones (110, 112, 911, 999). |
 | Global shortcuts | Three configurable global shortcuts: call the selected number (`CommandOrControl+Shift+D` by default; reads the X11/Wayland primary selection on Linux and the clipboard on Windows and macOS), answer a ringing call, and hang up the active call. Settings validate each shortcut and report duplicate shortcuts or bindings already claimed by another application. |
 | Page for incoming calls | A setting: a web address containing `{number}` (such as a CRM lookup) opens in the default browser once per call, either when the call starts ringing or once it is answered (#528). |
 | Devices and power | Microphone, camera, notifications, speaker selection, sanitised clipboard write, screen capture (`desktopCapturer` with a Quiet screen and window picker) and WebHID (with a Quiet headset chooser) are allowed only for each system's own origin. While any call is live or ringing, `powerSaveBlocker` keeps the computer from going to sleep. Sleep/wake, lock/unlock, network changes and Do Not Disturb changes are forwarded to the web caller over the bridge. |
@@ -126,6 +126,10 @@ newer web caller builds both work.
 | `onStatusChange(listener)` | app to page | Fires with a `UserStatus` (`available`, `away`, `dnd`, `custom_1`, `custom_2`) when the person changes their status from the tray menu (the desktop app also updates `/api/extensions/{id}/status` directly when possible). Returns an unsubscribe function. | allowed status enum |
 | `onSystemEvent(listener)` | app to page | Fires on desktop lifecycle events: `{ type: 'suspend' | 'resume' | 'lock-screen' | 'unlock-screen' }`, `{ type: 'network', online: boolean }`, `{ type: 'dnd', quiet: boolean }`. Returns an unsubscribe function. | validated event union |
 | `getSystemQuiet()` | page to app | Returns `Promise<boolean>` indicating whether OS Do Not Disturb or Focus is currently active (for muting ringtone sounds only). | sender must be a configured system's main frame |
+| `onFaxPrintouts(listener)` | app to page | Printouts of the fax printer for the Fax tab's sender: `{ open, waiting, since }`. `open` is a printout to open the sender with now, `{ id, name, pages, file }` with `file` one TIFF of fax pages (`image/tiff`) as bytes, or `null`; the app brings the window up first, from the tray too, without reloading it. `waiting` and `since` are the printouts that wait besides it and when the oldest was printed (RFC 3339, `''` for none); the page offers them and opens them only when asked. Subscribing tells the app the page listens: it answers with what waits and with the printout the page's sender held before a reload, never with one it has not opened. Returns an unsubscribe function; when the page's last listener goes (its web caller unmounted without a navigation), the app stops counting on the page. | id, page and waiting counts, the time, and the file's size checked |
+| `takeFaxPrintout()` | page to app | **Open** or **Add its pages to this fax**: the oldest waiting printout as above, or `null` | one call per click of the person (a trusted click with the page's transient user activation), checked in the preload; the main process checks the sender is the listening page of the system on screen, its window shown and not minimized |
+| `discardFaxPrintouts()` | page to app | **Discard** on the waiting printouts: they are deleted, the sender's stay. Returns how many went | as `takeFaxPrintout` |
+| `faxPrintoutDone(ids, result)` | page to app | The sender sent the printouts (`{ sent: true, faxId }`): the app lets them go, follows the fax for its notification, and opens the sender with a printout made meanwhile. Closed (`{ sent: false }`): they wait again, offered | 1 to 50 printout ids the sender holds |
 
 ### Platform limitations
 
@@ -227,10 +231,10 @@ The device flow of RFC 8628, with a code the person types:
 
 The token is an API token with the purpose `click_to_call`: it holds no permission and reaches only
 `GET /api/clicktocall/me`, `GET /api/clicktocall/calls`, `POST /api/clicktocall/call`,
-`GET /api/tokens/current` and revoking itself; every other route answers 403 `token_purpose`. It
-works 365 days. The page Click to call lists the paired browsers with End access…; they also show
-under API tokens. Unpair in the extension's settings revokes the token and drops the server's host
-permission.
+`GET /api/emergency/numbers`, `GET /api/tokens/current` and revoking itself; every other route
+answers 403 `token_purpose`. It works 365 days. The page Click to call lists the paired browsers
+with End access…; they also show under API tokens. Unpair in the extension's settings revokes the
+token and drops the server's host permission.
 
 ### Numbers on pages
 
@@ -258,8 +262,12 @@ extension's links. So the first call to a number from a site opens the extension
 (not part of the page, which cannot cover or click it): it shows the number the extension parsed,
 never the link's text, and the site, with Cancel focused and Call. After Call, the same number on
 the same site calls at once until the browser closes; the extension remembers up to 200 such pairs
-in its session storage. Emergency numbers (the desktop app's list in `apps/desktop/src/numbers.ts`)
-always ask, also from "Call the selected number", and are never remembered. A request in the
+in its session storage. Emergency numbers always ask, also from "Call the selected number", and
+are never remembered: those of the paired server (`GET /api/emergency/numbers`, read at the
+browser's start, after a pairing and again before a link or a selection is decided, waiting at
+most 1.5 s before the kept list decides, and kept in the extension's storage for when the server
+cannot be reached), or, before the extension has the list, those of every country a server can be
+in and the common ones (`apps/desktop/src/numbers.ts`). A request in the
 window works once and runs out after five minutes.
 
 Where links appear:

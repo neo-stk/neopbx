@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 
 /// Whether the app runs on Windows, macOS or Linux. Follows
 /// [defaultTargetPlatform], so a widget test that sets
@@ -9,6 +10,13 @@ bool get isDesktopPlatform => switch (defaultTargetPlatform) {
   TargetPlatform.linux || TargetPlatform.macOS || TargetPlatform.windows => true,
   _ => false,
 };
+
+/// Whether the app is on the person's screen. On a computer a window
+/// without the keyboard focus is `inactive` and still in plain view: it
+/// stays live (busy lamps, a ringing or running call) and is not covered or
+/// locked. On a phone `inactive` is the app switcher.
+bool appOnScreen(AppLifecycleState? state) =>
+    state == AppLifecycleState.resumed || (isDesktopPlatform && state == AppLifecycleState.inactive);
 
 /// The calling device kind the app signs in as (`appsession.Install.Kind` on
 /// the server): `desktop` on a computer, `mobile` on a phone.
@@ -59,6 +67,23 @@ typedef ProgramRunner = Future<({int exitCode, String stdout})> Function(String 
 Future<({int exitCode, String stdout})> runProgram(String executable, List<String> arguments) async {
   final result = await Process.run(executable, arguments);
   return (exitCode: result.exitCode, stdout: '${result.stdout}');
+}
+
+/// Opens the folder [path] in the system's file manager (the log folder).
+Future<bool> openFolder(String path, {ProgramRunner? run, TargetPlatform? platform}) async {
+  final runner = run ?? runProgram;
+  try {
+    final r = switch (platform ?? defaultTargetPlatform) {
+      TargetPlatform.windows => await runner('explorer.exe', [path]),
+      TargetPlatform.macOS => await runner('open', [path]),
+      TargetPlatform.linux => await runner('xdg-open', [path]),
+      _ => (exitCode: 1, stdout: ''),
+    };
+    // Explorer answers 1 also when it opened the folder.
+    return r.exitCode == 0 || (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
+  } on Object {
+    return false;
+  }
 }
 
 /// Opens [url] in the person's default browser. Only `https` (and `http`

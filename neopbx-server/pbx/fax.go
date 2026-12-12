@@ -21,3 +21,11 @@ func (s *Service) CheckFax(ctx context.Context, extensionID, number string) erro
 	}
 	return s.eng.CheckFax(ctx, extensionID, number)
 }
+
+// CancelFax ends a fax the server sends, at any step (engine.CancelFax).
+func (s *Service) CancelFax(ctx context.Context, callID string) error {
+	if s == nil {
+		return ErrOff
+	}
+	return s.eng.CancelFax(ctx, callID)
+}

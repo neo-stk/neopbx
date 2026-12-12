@@ -62,6 +62,7 @@
        "has_password": false,
        "id": "{second}",
        "identity_provider_id": "",
+       "identity_provider_kind": "",
        "identity_provider_name": "",
        "identity_source": "local",
        "language": "",

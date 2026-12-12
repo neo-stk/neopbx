@@ -58,7 +58,7 @@ running() {
 # A port nothing listens on, below the range the kernel hands out for
 # outgoing connections and binds on port 0: a port from that range can be
 # taken by any socket between this check and the server's start (#733).
-# Above the test Asterisk's RTP ports (10000 to 10999). Each port is held
+# Above the test Asterisk's RTP ports (10082 to 10999). Each port is held
 # in a file of $ports until its stack stops, so stacks that start at the
 # same time never get the same one.
 ports="$base/neopbx-stack-ports"

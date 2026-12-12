@@ -5,6 +5,7 @@
  * extraction, and transcript playback synchronisation.
  */
 
+import { faxCallBox } from '#lib/fax/calls.ts';
 import type { Call, CallFilters, CallLeg, CallQuality, CallQuery, CallSegment } from '#lib/api/calls.ts';
 import { DIRECTION_KEY, OUTCOME_KEY, RESULT_KEY } from '#lib/calls/calllog.ts';
 import { dayStart, formatClock, formatDuration, formatPhone, shiftDay } from '#lib/i18n/format.ts';
@@ -138,6 +139,8 @@ export interface CallNameLookup {
 	trunk(id: string): string;
 	department(id: string): string;
 	queue(id: string): string;
+	/** A fax box's name, for fax calls; '' when it is out of sight */
+	faxBox?(id: string): string;
 }
 
 export function callNameLookupFrom(f: CallFilters | null): CallNameLookup {
@@ -176,7 +179,15 @@ export interface CallPartySummary {
 }
 
 /** Primary external/other party displayed as the call's headline */
-export function callPrimaryParty(c: Call, anonymousLabel: string): CallPartySummary {
+export function callPrimaryParty(
+	c: Call,
+	anonymousLabel: string,
+	helpLineLabel = anonymousLabel
+): CallPartySummary {
+	if (c.help_line) {
+		// The server keeps no number of a help line (decision P86)
+		return { name: helpLineLabel, number: '' };
+	}
 	if (c.direction === 'outbound' || c.direction === 'emergency') {
 		const fmt = formatPhone(c.to_number.trim());
 		const name = c.to_name.trim() || fmt || anonymousLabel;
@@ -216,6 +227,7 @@ export function callHandlerLabel(c: Call, names: CallNameLookup): string {
 
 /** Dialable phone number for the Call back button on Call detail */
 export function callBackNumber(c: Call): string {
+	if (c.help_line) return '';
 	if (c.direction === 'outbound' || c.direction === 'emergency') {
 		return c.to_number.trim();
 	}
@@ -262,7 +274,12 @@ export function callRowSummaryParts(
 		parts.push(t('calls.direction_internal'));
 	}
 
-	if (isMissedCall(c)) {
+	if (c.kind === 'fax') {
+		// A fax call is a fax, never a missed or answered voice call: its box and direction say it
+		parts.push(faxCallBox(c.direction, names.faxBox?.(c.fax_box_id ?? '') ?? '', t));
+	} else if (c.missed_as_fax) {
+		parts.push(t('caller.recent.missed_fax'));
+	} else if (isMissedCall(c)) {
 		const outcomeKey = OUTCOME_KEY[c.outcome];
 		if (outcomeKey) parts.push(t(outcomeKey));
 	}
@@ -479,7 +496,9 @@ export function buildCallPath(
 				if (s.result === 'answered' && hasAnyTalk) {
 					continue;
 				}
-				const target = c.to_name || formatPhone(c.to_number) || segmentExtensionLabel(s, c, names);
+				const target = c.help_line
+					? t('calls.help_line')
+					: c.to_name || formatPhone(c.to_number) || segmentExtensionLabel(s, c, names);
 				const resKey = RESULT_KEY[s.result];
 				const resLabel = resKey ? t(resKey) : s.result;
 				steps.push({
@@ -493,7 +512,11 @@ export function buildCallPath(
 			case 'talk': {
 				const who =
 					segmentExtensionLabel(s, c, names) ||
-					(c.direction === 'outbound' ? c.to_name || formatPhone(c.to_number) : callHandlerLabel(c, names)) ||
+					(c.help_line
+						? t('calls.help_line')
+						: c.direction === 'outbound'
+							? c.to_name || formatPhone(c.to_number)
+							: callHandlerLabel(c, names)) ||
 					t('calls.segment_talk');
 				const device = s.device_name || c.answered_device_name || '';
 				const detail = [device, clockText].filter(Boolean).join(', ');
@@ -511,6 +534,20 @@ export function buildCallPath(
 				const title = s.target_name || t('audit.target_conference_room');
 				const detail = clockText || durText;
 				steps.push({ at: s.started_at, title, detail, kind: 'step' });
+				break;
+			}
+			case 'fax_detect': {
+				// Listened for a fax machine next to the call (docs/fax.md)
+				const heard =
+					s.result === 'fax'
+						? t('supervisor.path_fax_heard')
+						: s.result === 'hung_up'
+							? t('supervisor.path_fax_hung_up')
+							: s.result === 'answered'
+								? t('supervisor.path_fax_answered')
+								: t('supervisor.path_fax_none');
+				const detail = [durText, heard].filter(Boolean).join(', ');
+				steps.push({ at: s.started_at, title: t('supervisor.path_fax_detect'), detail, kind: 'step' });
 				break;
 			}
 			case 'park': {

@@ -31,7 +31,7 @@ const DefaultCallerNameTimeout = 10 * time.Second
 // one.
 func (c *Call) lookUpName(number string, inbound bool) {
 	names := c.e.cfg.CallerNames
-	if names == nil || number == "" {
+	if names == nil || number == "" || c.helpLine {
 		return
 	}
 	timeout := c.e.cfg.CallerNameTimeout

@@ -1,61 +1,77 @@
 #include "desktop_window.h"
 
-#include <dlfcn.h>
+#include "../../native/close_flow.h"
+
 #include <cstdlib>
 #include <cstring>
 
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
-#ifdef GDK_WINDOWING_WAYLAND
-#include <gdk/gdkwayland.h>
-#endif
 
 namespace {
 
-enum Mode { kWindow, kX11Dock, kLayerShell };
-
-// gtk-layer-shell, loaded at run time (MIT; libgtk-layer-shell.so.0).
-struct LayerShell {
-  gboolean (*is_supported)(void) = nullptr;
-  void (*init_for_window)(GtkWindow*) = nullptr;
-  void (*set_layer)(GtkWindow*, int) = nullptr;
-  void (*set_anchor)(GtkWindow*, int, gboolean) = nullptr;
-  void (*set_exclusive_zone)(GtkWindow*, int) = nullptr;
-  void (*set_keyboard_mode)(GtkWindow*, int) = nullptr;
-  void (*set_namespace)(GtkWindow*, const char*) = nullptr;
-};
-// The library's enum values.
-constexpr int kEdgeLeft = 0, kEdgeRight = 1, kEdgeTop = 2, kEdgeBottom = 3;
-constexpr int kLayerTop = 2;
-constexpr int kKeyboardOnDemand = 2;
+enum Mode { kWindow, kX11Dock };
 
 struct State {
   GtkWindow* window = nullptr;
   FlMethodChannel* channel = nullptr;
   Mode mode = kWindow;
-  LayerShell layer;
   gboolean dock_type = FALSE;
+  // The tray is there: closing the window hides it instead.
+  gboolean close_to_tray = FALSE;
+  // Closing without the tray: the app writes its log first (close_flow.h).
+  CloseFlow close;
+  // The strip's edge, also for the incoming-call window.
+  bool right = true;
+  // The window is the incoming-call window.
+  bool popped = false;
 };
 
 State g_state;
 
-bool LoadLayerShell(LayerShell& l) {
-  void* lib = dlopen("libgtk-layer-shell.so.0", RTLD_NOW | RTLD_LOCAL);
-  if (lib == nullptr) return false;
-#define NEOPBX_SYM(field, name) \
-  l.field = reinterpret_cast<decltype(l.field)>(dlsym(lib, name));
-  NEOPBX_SYM(is_supported, "gtk_layer_is_supported")
-  NEOPBX_SYM(init_for_window, "gtk_layer_init_for_window")
-  NEOPBX_SYM(set_layer, "gtk_layer_set_layer")
-  NEOPBX_SYM(set_anchor, "gtk_layer_set_anchor")
-  NEOPBX_SYM(set_exclusive_zone, "gtk_layer_set_exclusive_zone")
-  NEOPBX_SYM(set_keyboard_mode, "gtk_layer_set_keyboard_mode")
-  NEOPBX_SYM(set_namespace, "gtk_layer_set_namespace")
-#undef NEOPBX_SYM
-  return l.is_supported && l.init_for_window && l.set_layer && l.set_anchor &&
-         l.set_exclusive_zone && l.set_keyboard_mode && l.is_supported();
+// The smallest the window may be made while it is a window (logical).
+constexpr int kMinWidth = 416;
+constexpr int kMinHeight = 480;
+
+#ifdef GDK_WINDOWING_X11
+bool IsX11(GtkWindow* window) { return GDK_IS_X11_DISPLAY(gtk_widget_get_display(GTK_WIDGET(window))); }
+#else
+bool IsX11(GtkWindow*) { return false; }
+#endif
+
+FlValue* RectValue(int left, int top, int right, int bottom) {
+  FlValue* list = fl_value_new_list();
+  fl_value_append_take(list, fl_value_new_int(left));
+  fl_value_append_take(list, fl_value_new_int(top));
+  fl_value_append_take(list, fl_value_new_int(right));
+  fl_value_append_take(list, fl_value_new_int(bottom));
+  return list;
 }
+
+// The screens with their work areas, in GTK's logical pixels (the app's
+// own); none where the system does not say where windows are (Wayland).
+FlValue* Screens(GtkWindow* window) {
+  FlValue* list = fl_value_new_list();
+  if (!IsX11(window)) return list;
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* primary = gdk_display_get_primary_monitor(display);
+  int n = gdk_display_get_n_monitors(display);
+  for (int i = 0; i < n; i++) {
+    GdkMonitor* m = gdk_display_get_monitor(display, i);
+    GdkRectangle g, w;
+    gdk_monitor_get_geometry(m, &g);
+    gdk_monitor_get_workarea(m, &w);
+    FlValue* map = fl_value_new_map();
+    fl_value_set_string_take(map, "bounds", RectValue(g.x, g.y, g.x + g.width, g.y + g.height));
+    fl_value_set_string_take(map, "work", RectValue(w.x, w.y, w.x + w.width, w.y + w.height));
+    fl_value_set_string_take(map, "scale", fl_value_new_float(1.0));
+    fl_value_set_string_take(map, "primary", fl_value_new_bool(m == primary || (primary == nullptr && i == 0)));
+    fl_value_append_take(list, map);
+  }
+  return list;
+}
+
 
 GdkRectangle MonitorGeometry(GtkWindow* window, int* scale) {
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
@@ -126,20 +142,36 @@ void SetDockType(GtkWindow* window, gboolean dock) {
   g_state.dock_type = dock;
 }
 
+// The monitor's area without panels: where the incoming-call window goes.
+GdkRectangle WorkArea(GtkWindow* window) {
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  GdkRectangle area = {0, 0, 1280, 800};
+  if (monitor != nullptr) gdk_monitor_get_workarea(monitor, &area);
+  return area;
+}
+
+// Back from the incoming-call window: the window takes the keyboard again.
+void TakeFocusAgain(GtkWindow* window) {
+  gtk_window_set_accept_focus(window, TRUE);
+  gtk_window_set_focus_on_map(window, TRUE);
+  gtk_window_set_skip_taskbar_hint(window, FALSE);
+  if (g_state.popped && g_state.mode == kWindow) {
+    // A window the system does not dock gets its frame and size back.
+    gtk_window_set_decorated(window, TRUE);
+    gtk_window_set_keep_above(window, FALSE);
+    gtk_window_unstick(window);
+    gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
+    gtk_window_resize(window, kMinWidth, 720);
+  }
+  g_state.popped = false;
+}
+
 void Dock(bool right, int width, int reserve, bool focus) {
   GtkWindow* window = g_state.window;
-  if (g_state.mode == kLayerShell) {
-    LayerShell& l = g_state.layer;
-    l.set_anchor(window, kEdgeLeft, !right);
-    l.set_anchor(window, kEdgeRight, right);
-    l.set_anchor(window, kEdgeTop, TRUE);
-    l.set_anchor(window, kEdgeBottom, TRUE);
-    l.set_exclusive_zone(window, reserve);
-    gtk_widget_set_size_request(GTK_WIDGET(window), width, -1);
-    gtk_window_resize(window, width, 1);
-    if (focus) gtk_window_present(window);
-    return;
-  }
+  g_state.right = right;
+  TakeFocusAgain(window);
 #ifdef GDK_WINDOWING_X11
   if (g_state.mode == kX11Dock) {
     int scale = 1;
@@ -160,6 +192,7 @@ void Dock(bool right, int width, int reserve, bool focus) {
 }
 
 void Undock() {
+  TakeFocusAgain(g_state.window);
   if (g_state.mode != kX11Dock) return;
 #ifdef GDK_WINDOWING_X11
   GtkWindow* window = g_state.window;
@@ -168,16 +201,49 @@ void Undock() {
   gtk_window_set_decorated(window, TRUE);
   gtk_window_set_keep_above(window, FALSE);
   gtk_window_unstick(window);
-  gtk_widget_set_size_request(GTK_WIDGET(window), -1, -1);
+  gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
 #endif
+}
+
+// The small incoming-call window at the lower corner on the strip's side,
+// on top, not taking the keyboard from the program in front.
+void Popup(int width, int height) {
+  GtkWindow* window = g_state.window;
+  GtkWidget* widget = GTK_WIDGET(window);
+  bool right = g_state.right;
+  g_state.popped = true;
+  gtk_window_deiconify(window);
+#ifdef GDK_WINDOWING_X11
+  if (g_state.mode == kX11Dock) {
+    SetDockType(window, FALSE);
+    ClearStrut(window);
+  }
+#endif
+  gtk_window_set_decorated(window, FALSE);
+  gtk_window_set_keep_above(window, TRUE);
+  gtk_window_stick(window);
+  gtk_window_set_skip_taskbar_hint(window, TRUE);
+  gtk_window_set_focus_on_map(window, FALSE);
+  gtk_window_set_accept_focus(window, FALSE);
+  gtk_widget_set_size_request(widget, width, height);
+  gtk_window_resize(window, width, height);
+  GdkRectangle area = WorkArea(window);
+  // A compositor that places windows itself (GNOME on Wayland) ignores this.
+  gtk_window_move(window, right ? area.x + area.width - width - 8 : area.x + 8, area.y + area.height - height - 8);
+  gtk_widget_show(widget);
+}
+
+bool Visible() {
+  GtkWidget* widget = GTK_WIDGET(g_state.window);
+  if (!gtk_widget_get_visible(widget)) return false;
+  GdkWindow* gdk_window = gtk_widget_get_window(widget);
+  return gdk_window == nullptr || (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_ICONIFIED) == 0;
 }
 
 const char* ModeName() {
   switch (g_state.mode) {
     case kX11Dock:
       return "x11Dock";
-    case kLayerShell:
-      return "layerShell";
     default:
       return "window";
   }
@@ -216,16 +282,119 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
   } else if (strcmp(name, "undock") == 0) {
     Undock();
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "screens") == 0) {
+    g_autoptr(FlValue) list = Screens(g_state.window);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(list));
+  } else if (strcmp(name, "pointer") == 0) {
+    g_autoptr(FlValue) point = nullptr;
+    GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(g_state.window));
+    GdkSeat* seat = gdk_display_get_default_seat(display);
+    if (IsX11(g_state.window) && seat != nullptr) {
+      int x = 0, y = 0;
+      gdk_device_get_position(gdk_seat_get_pointer(seat), nullptr, &x, &y);
+      point = fl_value_new_list();
+      fl_value_append_take(point, fl_value_new_int(x));
+      fl_value_append_take(point, fl_value_new_int(y));
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(point));
+  } else if (strcmp(name, "frame") == 0) {
+    int x = 0, y = 0, w = 0, h = 0;
+    gtk_window_get_position(g_state.window, &x, &y);
+    gtk_window_get_size(g_state.window, &w, &h);
+    g_autoptr(FlValue) rect = RectValue(x, y, x + w, y + h);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(rect));
+  } else if (strcmp(name, "setFrame") == 0) {
+    int l = IntArg(args, "left", 0), t = IntArg(args, "top", 0);
+    int r = IntArg(args, "right", l + kMinWidth), b = IntArg(args, "bottom", t + kMinHeight);
+    if (IsX11(g_state.window)) gtk_window_move(g_state.window, l, t);
+    gtk_window_resize(g_state.window, r - l, b - t);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "popup") == 0) {
+    Popup(IntArg(args, "width", 360), IntArg(args, "height", 104));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "visible") == 0) {
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(Visible())));
+  } else if (strcmp(name, "show") == 0) {
+    TakeFocusAgain(g_state.window);
+    gtk_widget_show(GTK_WIDGET(g_state.window));
+    gtk_window_deiconify(g_state.window);
+    gtk_window_present(g_state.window);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "hide") == 0) {
+    gtk_widget_hide(GTK_WIDGET(g_state.window));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "closeToTray") == 0) {
+    g_state.close_to_tray = args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                            fl_value_get_bool(args);
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(name, "quit") == 0) {
+    g_state.close_to_tray = FALSE;
+    g_state.close.OnQuit();
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    fl_method_call_respond(call, response, nullptr);
+    g_application_quit(g_application_get_default());
+    return;
   } else {
     response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
   }
   fl_method_call_respond(call, response, nullptr);
 }
 
+// The app's answer to onClose. Without one (no handler, an error) the
+// window hides, so a close never ends a call by accident.
+void OnCloseAnswered(GObject* object, GAsyncResult* result, gpointer) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(FlMethodResponse) response =
+      fl_method_channel_invoke_method_finish(FL_METHOD_CHANNEL(object), result, &error);
+  if (response == nullptr || !FL_IS_METHOD_SUCCESS_RESPONSE(response)) {
+    gtk_widget_hide(GTK_WIDGET(g_state.window));
+  }
+}
+
+// Closing the window while the tray is there asks the app, which keeps it
+// running in the tray or quits as the person's setting says
+// (lib/features/desktop/tray/tray_providers.dart).
+gboolean CloseNow(gpointer) {
+  // Once: the answer or the time limit, whichever comes first.
+  if (g_state.close.OnWritten() && g_state.window != nullptr) gtk_window_close(g_state.window);
+  return G_SOURCE_REMOVE;
+}
+
+void OnQuitAnswered(GObject* object, GAsyncResult* result, gpointer) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(FlMethodResponse) response =
+      fl_method_channel_invoke_method_finish(FL_METHOD_CHANNEL(object), result, &error);
+  // Answered or not, the app has had its chance.
+  (void)response;
+  CloseNow(nullptr);
+}
+
+gboolean OnDelete(GtkWidget*, GdkEvent*, gpointer) {
+  if (!g_state.close_to_tray) {
+    // Without the tray a close quits: the app first writes what its log
+    // still holds (lib/core/platform/desktop_window.dart), at most 1.5 s.
+    // A second close while it writes waits for the same answer.
+    switch (g_state.close.OnRequest()) {
+      case CloseStep::kWait:
+        return TRUE;
+      case CloseStep::kClose:
+        return FALSE;
+      case CloseStep::kAskApp:
+        break;
+    }
+    g_timeout_add(1500, CloseNow, nullptr);
+    fl_method_channel_invoke_method(g_state.channel, "beforeQuit", nullptr, nullptr, OnQuitAnswered, nullptr);
+    return TRUE;
+  }
+  fl_method_channel_invoke_method(g_state.channel, "onClose", nullptr, nullptr, OnCloseAnswered, nullptr);
+  return TRUE;
+}
+
 }  // namespace
 
 void desktop_window_prepare(GtkWindow* window) {
   g_state.window = window;
+  gtk_widget_set_size_request(GTK_WIDGET(window), kMinWidth, kMinHeight);
   const char* off = getenv("NEOPBX_DOCK");
   if (off != nullptr && strcmp(off, "off") == 0) {
     g_state.mode = kWindow;
@@ -238,21 +407,9 @@ void desktop_window_prepare(GtkWindow* window) {
     return;
   }
 #endif
-#ifdef GDK_WINDOWING_WAYLAND
-  if (GDK_IS_WAYLAND_DISPLAY(display) && LoadLayerShell(g_state.layer)) {
-    LayerShell& l = g_state.layer;
-    l.init_for_window(window);
-    if (l.set_namespace != nullptr) l.set_namespace(window, "neopbx");
-    l.set_layer(window, kLayerTop);
-    l.set_keyboard_mode(window, kKeyboardOnDemand);
-    l.set_anchor(window, kEdgeRight, TRUE);
-    l.set_anchor(window, kEdgeTop, TRUE);
-    l.set_anchor(window, kEdgeBottom, TRUE);
-    l.set_exclusive_zone(window, 76);
-    g_state.mode = kLayerShell;
-    return;
-  }
-#endif
+  // Wayland: a normal window. A layer surface must be one from before it is
+  // shown and cannot turn back into a window, so docking there is not
+  // offered (the app starts as a window, P87).
   g_state.mode = kWindow;
 }
 
@@ -262,4 +419,5 @@ void desktop_window_register(GtkWindow* window, FlBinaryMessenger* messenger) {
   g_state.channel = fl_method_channel_new(messenger, "org.neopbx.app/desktop_window",
                                           FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(g_state.channel, MethodCall, nullptr, nullptr);
+  g_signal_connect(window, "delete-event", G_CALLBACK(OnDelete), nullptr);
 }

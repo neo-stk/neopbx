@@ -3,6 +3,7 @@ package numbering
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -286,6 +287,30 @@ func TestNumberPatterns(t *testing.T) {
 	for _, p := range []string{"", "**", "+49*30", "abc", "+", "anonym", "1234567890123456"} {
 		if ValidPattern(p) {
 			t.Errorf("%q accepted", p)
+		}
+	}
+}
+
+// PlusPrefixes holds the codes that hide or show the caller's number and
+// every plan's anonymous prefixes; each emergency form with a plus after
+// its start begins with one of them.
+func TestPlusPrefixesCoverEveryFormWithAPlusInside(t *testing.T) {
+	pre := PlusPrefixes()
+	for _, want := range []string{"#31#", "*31#", "3651"} {
+		if !slices.Contains(pre, want) {
+			t.Errorf("PlusPrefixes() = %v, misses %q", pre, want)
+		}
+	}
+	for _, c := range Countries() {
+		p, _ := Get(c)
+		for form := range p.EmergencyForms() {
+			i := strings.LastIndexByte(form, '+')
+			if i <= 0 {
+				continue
+			}
+			if !slices.Contains(pre, form[:i]) {
+				t.Errorf("%s: %q has a plus after %q, which PlusPrefixes() lacks", c, form, form[:i])
+			}
 		}
 	}
 }

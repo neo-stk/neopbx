@@ -109,10 +109,16 @@ ring together.
   `sip:dev-12:<password>@pbx.example.com:5060;transport=udp`, for softphones that read account QR
   codes. Closing the dialog forgets the password.
 - **Show password** shows it again. A browser session proves the person's password first (the
-  step-up of accounts.md); the reveal is written to the audit log.
+  step-up of accounts.md); the reveal is written to the audit log. It is the only way a SIP
+  password leaves the server after the device is made: no other answer carries one (decision P91).
 - **New password** makes a new one after a question; the old one stops working at the next apply
   of Asterisk's configuration, within seconds. Adding a device and New password ask for the same
-  step-up as Show password, because each hands out a working SIP login (#372).
+  step-up as Show password, because each hands out a working SIP login (#372). Show password and
+  New password count against one limit of the account that acts, 30 an hour through its sessions
+  and API tokens together, the admin's during "sign in as", shared with a phone's URL and window
+  (provisioning.md, "SIP logins from the console"); past it the console says what the person can do
+  and in how many minutes, and the refusal goes into the audit log (`device.password_reveal_refused`).
+  Adding a device has its own limit of 100 an hour (`device_add_limited`).
 - **Edit** changes the name, the transport, the device's emergency caller ID and whether it is on.
   The kind stays; a device of another kind is a new device.
 - **Registration** comes from Asterisk's endpoint events, which the link to Asterisk follows

@@ -14,6 +14,7 @@ function ownCall(id: string, device: string, number: string, change: Partial<Own
 		remote: { extension_id: '9', extension: number, name: 'Ben Kohl', device_id: 'b1', number, trunk_id: '' },
 		on_hold: false,
 		emergency: false,
+		help_line: false,
 		movable: true,
 		move: null,
 		started_at: '2026-12-07T09:00:00.000Z',

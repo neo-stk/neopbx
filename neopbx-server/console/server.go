@@ -45,6 +45,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
@@ -232,6 +233,8 @@ type Server struct {
 	// security refuses blocked addresses; nil without a store.
 	security *security.Service
 	trust    httpx.TrustProxy
+	// phones is the desk phone provisioning engine, nil without a store.
+	phones *provisioning.Service
 }
 
 // New builds the console: its services, its routes and the pipeline.
@@ -354,6 +357,17 @@ func New(o Options) (*Server, error) {
 			}
 		}
 		o.Fax.SetMail(mailer)
+		// Numbers entered from now on listen for fax machines as the fax
+		// settings say, and the engine learns about it with the next
+		// change of calling (fax.Changed tells calling, so this only
+		// reads the boxes again instead).
+		fax.WatchNumbers(o.Calling)
+		faxes := o.Fax
+		o.Calling.OnChange(func() {
+			if err := faxes.Reload(context.Background()); err != nil {
+				logging.Logf("fax", "WARN: reload: %v", err)
+			}
+		})
 		o.Jobs.Add("fax", o.Fax.Run)
 		if auth != nil {
 			o.Fax.SetSealer(auth.Sealer())
@@ -534,6 +548,10 @@ func New(o Options) (*Server, error) {
 		if o.Voicemail != nil {
 			o.Voicemail.SetPush(o.Notifier.Voicemail)
 		}
+		if o.Fax != nil {
+			o.Fax.SetPush(o.Notifier.Fax)
+			o.Fax.SetReceivedPush(o.Notifier.FaxReceived)
+		}
 	}
 	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows)
 	meetingroutes.Register(d, auth, o.Meetings)
@@ -559,7 +577,7 @@ func New(o Options) (*Server, error) {
 		}
 		livechat.Register(d, auth, o.Widgets, chatService)
 	}
-	s := &Server{deps: d, auth: auth, sockets: sockets, security: o.Security, trust: cfg.TrustProxy}
+	s := &Server{deps: d, auth: auth, sockets: sockets, security: o.Security, trust: cfg.TrustProxy, phones: phones}
 	if o.WebCaller.Devices == nil && o.Calling != nil {
 		// The web caller's devices are core calling's (#214).
 		o.WebCaller.Devices = webDevices{s: o.Calling, max: func() int {
@@ -616,6 +634,10 @@ func (s *Server) Auth() *authn.Service { return s.auth }
 
 // Deps is the bundle the route groups got, for tests and the start.
 func (s *Server) Deps() *kit.Deps { return s.deps }
+
+// Phones is the desk phone provisioning engine, nil without a store. The
+// phones' own listeners log failed TLS handshakes through it.
+func (s *Server) Phones() *provisioning.Service { return s.phones }
 
 // WebCaller is the web caller's SIP socket, nil without a store.
 func (s *Server) WebCaller() *sipws.Proxy { return s.webCaller }

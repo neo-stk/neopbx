@@ -43,8 +43,8 @@
       "known_addresses": [],
       "mac_url": "https://pbx.example.com/provisioning/mac/",
       "manual": {
+       "device_id": "",
        "handsets": [],
-       "password": "",
        "sip_port": 0,
        "sip_server": "",
        "transport": "",

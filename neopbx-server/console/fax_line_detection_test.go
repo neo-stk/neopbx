@@ -143,3 +143,29 @@ func TestFaxDetectionOnALineInTwoDepartments(t *testing.T) {
 		})
 	}
 }
+
+// TestWhatALinesCallsCarriedIsForTrunkEditOfAll: To may hold the provider
+// account's name, so only an account whose trunk.edit reaches every
+// department reads it; the server without a running engine has none.
+func TestWhatALinesCallsCarriedIsForTrunkEditOfAll(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "gina", sales, "group_admin")
+		id := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "198.51.100.7"}}).want(t, 201, "line").data()["id"].(string)
+		owner.do("PUT", "/api/trunks/"+id+"/departments", map[string]any{"departments": []map[string]any{{"department_id": sales}}}).want(t, 200, "departments")
+		got := owner.do("GET", "/api/trunks/"+id+"/called-places", nil).want(t, 200, "owner")
+		if items := got.items(); len(items) != 0 {
+			t.Errorf("items without an engine: %v", items)
+		}
+		gina := s.login("gina", "gina-password", "192.0.2.73")
+		if a := gina.do("GET", "/api/trunks/"+id+"/called-places", nil); a.status != 403 {
+			t.Errorf("a department admin reads the line's called places: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("GET", "/api/trunks/999/called-places", nil); a.status != 404 {
+			t.Errorf("an unknown line: %d", a.status)
+		}
+	})
+}

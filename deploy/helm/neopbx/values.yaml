@@ -59,8 +59,9 @@ sip:
   tls: true
   # TCP port for SIP over TLS. Maps to NEOPBX_SIP_TLS_PORT.
   tlsPort: 5061
-  # First UDP port for RTP, inclusive. Maps to NEOPBX_RTP_PORT_START.
-  rtpStart: 10000
+  # First UDP port for RTP, inclusive. Maps to NEOPBX_RTP_PORT_START. The range
+  # must not hold 10080, which browsers never send to.
+  rtpStart: 10082
   # Last UDP port for RTP, inclusive. Maps to NEOPBX_RTP_PORT_END.
   rtpEnd: 10999
 

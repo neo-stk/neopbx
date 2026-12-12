@@ -19,11 +19,6 @@ export interface FaxLimits {
 	max_pages: number;
 }
 
-export interface FaxNumberSuggestion {
-	number: string;
-	name: string;
-	source: 'recent' | 'contact';
-}
 
 export type FaxStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'receiving' | 'received';
 
@@ -109,56 +104,6 @@ export class FaxClient {
 		};
 	}
 
-	/** The numbers of the last sent faxes, newest first, each once. */
-	async recentNumbers(limit = 8): Promise<FaxNumberSuggestion[]> {
-		const d = (await this.json('/api/faxes?direction=out&limit=50')) as { items?: unknown } | null;
-		const items = Array.isArray(d?.items) ? d.items : [];
-		const seen = new Set<string>();
-		const out: FaxNumberSuggestion[] = [];
-		for (const raw of items) {
-			const x = raw as Record<string, unknown>;
-			const number = str(x.remote_number, 40);
-			if (!number || seen.has(number)) continue;
-			seen.add(number);
-			out.push({ number, name: str(x.remote_name, 80), source: 'recent' });
-			if (out.length >= limit) break;
-		}
-		return out;
-	}
-
-	/** Contacts with a fax number that match what the person typed. */
-	async contacts(search: string): Promise<FaxNumberSuggestion[]> {
-		const q = search.trim().slice(0, 80);
-		if (q.length < 2) return [];
-		const d = (await this.json(`/api/phonebook?search=${encodeURIComponent(q)}&limit=20`)) as { items?: unknown } | null;
-		const items = Array.isArray(d?.items) ? d.items : [];
-		const out: FaxNumberSuggestion[] = [];
-		for (const raw of items) {
-			const x = raw as Record<string, unknown>;
-			const numbers = Array.isArray(x.numbers) ? x.numbers : [];
-			const fax = numbers.map((n) => n as Record<string, unknown>).find((n) => n.kind === 'fax');
-			const number = str(fax?.number, 40);
-			if (!number) continue;
-			const name = str(x.display_name, 160) || [str(x.first_name), str(x.last_name)].filter(Boolean).join(' ') || str(x.company);
-			out.push({ number, name, source: 'contact' });
-		}
-		return out;
-	}
-
-	/** Sends the fax: the TIFF of its pages and the form of POST /api/faxes. */
-	async send(o: { csrf: string; boxId: string; number: string; cover: string; tiff: Buffer; fileName: string }): Promise<SentFax> {
-		const form = new FormData();
-		form.append('box_id', o.boxId);
-		form.append('number', o.number);
-		if (o.cover.trim()) {
-			form.append('cover', 'true');
-			form.append('note', o.cover.trim().slice(0, 2000));
-		}
-		form.append('file', new Blob([new Uint8Array(o.tiff)], { type: 'image/tiff' }), o.fileName);
-		const d = await this.json('/api/faxes', { method: 'POST', body: form, headers: { 'X-CSRF-Token': o.csrf } });
-		return readFax(d);
-	}
-
 	async fax(id: string): Promise<SentFax> {
 		if (!ID_RE.test(id)) throw new FaxApiError(404, 'fax_not_found', '');
 		return readFax(await this.json(`/api/faxes/${id}`));
@@ -184,3 +129,8 @@ export function readFax(d: unknown): SentFax {
 
 /** Whether a fax is done: sent, failed or cancelled; a fax waiting for its next try is not. */
 export const faxDone = (f: SentFax) => f.status === 'sent' || f.status === 'cancelled' || f.status === 'failed';
+
+/** The web caller's Fax tab with this fax open in its box */
+export function faxLink(boxId: string, faxId: string): string {
+	return `/phone/fax?box=${encodeURIComponent(boxId)}&fax=${encodeURIComponent(faxId)}`;
+}

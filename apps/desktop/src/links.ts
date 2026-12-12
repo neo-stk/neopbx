@@ -6,7 +6,13 @@
  * without a default, the person picks which system to use.
  */
 
-import { isEmergencyNumber, numberOfLink, schemeOfLink, type LinkScheme } from './numbers.ts';
+import {
+	isEmergencyNumber,
+	numberOfLink,
+	schemeOfLink,
+	type EmergencyList,
+	type LinkScheme
+} from './numbers.ts';
 import type { PhoneSystem } from './systems.ts';
 
 export interface LinkContext {
@@ -14,6 +20,8 @@ export interface LinkContext {
 	activeSystemId: string;
 	defaultLinkSystemId: string;
 	confirmLinks: boolean;
+	/** A phone system's emergency numbers, null before the app knows them (#1258) */
+	emergencyList?: (systemId: string) => EmergencyList | null;
 }
 
 export type LinkDecision =
@@ -39,7 +47,10 @@ export function decideLinkAction(link: string, ctx: LinkContext): LinkDecision {
 	const scheme = schemeOfLink(link);
 	const number = numberOfLink(link);
 	if (!scheme || !number) return { kind: 'ignore' };
-	const emergency = isEmergencyNumber(number);
+	const emergency = isEmergencyNumber(
+		number,
+		ctx.systems.map((s) => ctx.emergencyList?.(s.id) ?? null)
+	);
 	if (ctx.systems.length === 0) return { kind: 'no-system', number, scheme, emergency };
 
 	const validDefault =

@@ -234,7 +234,7 @@ enum PushPayloadParser {
       kind = .incomingCall
     case "ended_elsewhere", "call_ended_elsewhere", "cancel":
       kind = .callEndedElsewhere
-    case "message", "voicemail", "alert", "chat", "missed":
+    case "message", "voicemail", "fax", "alert", "chat", "missed":
       kind = .alert
     default:
       // The relay's kinds are incoming_call, ended_elsewhere, message and voicemail

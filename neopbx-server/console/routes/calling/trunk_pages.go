@@ -144,11 +144,16 @@ func (h *handlers) createDIDRange(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, d)
 	}
-	kit.Created(w, r, didItems{Items: out})
+	items, err := h.withFax(r, out)
+	if err != nil {
+		routeutil.Internal(w, r, "fax detection", err)
+		return
+	}
+	kit.Created(w, r, didItems{Items: items})
 }
 
 type didItems struct {
-	Items []calling.DID `json:"items"`
+	Items []didAnswer `json:"items"`
 }
 
 // orderOutbound puts the outbound rules a person sees into a new order.

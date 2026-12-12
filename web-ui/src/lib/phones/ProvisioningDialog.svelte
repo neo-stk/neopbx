@@ -5,18 +5,22 @@
   the phone's admin login, and what a phone set up by hand needs, with
   the logins of a DECT base's handsets (#1121). The URL
   opens the phone's files, so the dialog says so and shows nothing until
-  it is asked for.
+  it is asked for. SIP passwords are not in the answer: each comes on its
+  own Show password (decision P91).
 -->
 <script lang="ts">
 	import type { PhoneProvisioning } from '#lib/api/phones.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import SipPassword from '#lib/phones/SipPassword.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
+	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import QR from '#lib/ui/QR.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
 
 	let { data, onclose }: { data: PhoneProvisioning; onclose: () => void } = $props();
+	let line = $state('');
 </script>
 
 {#snippet urlValue()}<ValueCopy value={data.url} mono label={t('phones.url')} />{/snippet}
@@ -26,12 +30,17 @@
 		mono
 		label={t('phones.admin_password')}
 	/>{/snippet}
-{#snippet sipPassword()}<ValueCopy
-		value={data.manual.password}
-		mono
-		label={t('phones.manual_password')}
-		empty={t('phones.manual_not_ready')}
-	/>{/snippet}
+{#snippet sipPassword()}
+	{#if data.manual.device_id}
+		<SipPassword
+			deviceId={data.manual.device_id}
+			label={t('phones.manual_password')}
+			onerror={(text) => (line = text)}
+		/>
+	{:else}
+		{t('phones.manual_not_ready')}
+	{/if}
+{/snippet}
 
 <Dialog open title={t('phones.provisioning_title')} size="large" {onclose}>
 	<p class="secret-note">{t('phones.provisioning_secret')}</p>
@@ -68,10 +77,10 @@
 		]}
 	/>
 	{#each data.manual.handsets as h (h.slot)}
-		{#snippet handsetPassword()}<ValueCopy
-				value={h.password}
-				mono
+		{#snippet handsetPassword()}<SipPassword
+				deviceId={h.device_id}
 				label={t('phones.manual_password')}
+				onerror={(text) => (line = text)}
 			/>{/snippet}
 		<h4 class="manual-title">{t('phones.handset_line', { slot: String(h.slot) })}</h4>
 		<Facts
@@ -83,6 +92,7 @@
 			]}
 		/>
 	{/each}
+	<FormStatus message={line} tone="error" />
 	{#if data.redirect_error}
 		<p class="secret-note">{t('phones.redirect_out_of_step')}</p>
 	{/if}

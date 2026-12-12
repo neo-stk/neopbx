@@ -46,6 +46,8 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service) func(http.Res
 	rt.Post("/api/app/refresh", h.refresh, kit.MachineCall, appVersion)
 	rt.Post("/api/app/step-up", h.stepUp, d.RequireAuth, requireApp, second, appVersion)
 	rt.Post("/api/app/step-up/passkey/options", h.passkeyOptions(true), d.RequireAuth, requireApp, second, appVersion)
+	rt.Post("/api/app/step-up/provider/start", h.stepUpProviderStart, d.RequireAuth, requireApp, second, appVersion)
+	rt.Get(stepUpBrowserPath, h.stepUpProviderBrowser)
 	h.registerInvitations()
 	rt.Post("/api/me/app-enrolments", h.issueEnrolment, d.RequireAuth, second)
 	rt.Delete("/api/me/app-enrolments", h.cancelEnrolment, d.RequireAuth)

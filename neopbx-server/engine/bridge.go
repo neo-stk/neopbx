@@ -156,7 +156,7 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	}
 	c.syncLeg(c.caller)
 
-	called := e.calledNumber(c, ch, t)
+	called, _ := e.calledNumber(c, ch, t)
 	c.rec.To = Party{Number: called}
 	var raw string
 	c.Do("read header", func(ctx context.Context, p asterisk.Port) error {

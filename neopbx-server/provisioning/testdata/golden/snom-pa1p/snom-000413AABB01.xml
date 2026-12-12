@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NeoPBX writes this file for the Snom PA1+ 00:04:13:aa:bb:01 alone. It holds the SIP
+     passwords and is sent only over HTTPS. Settings named after the Snom Service Hub's setting
+     pages; perm="R" keeps a setting from being changed on the phone ("Permission Flags"). -->
+<settings>
+  <phone-settings>
+    <!-- Provisioning: the phone's own URL, a resync timer, firmware updates only with a firmware -->
+    <setting_server perm="R">https://pbx.example.com/provisioning/7/TOKEN/snom-{mac}.xml</setting_server>
+    <settings_refresh_timer perm="R">86400</settings_refresh_timer>
+    <update_policy perm="R">auto_update</update_policy>
+    <firmware perm="R">https://pbx.example.com/firmware/image.rom</firmware>
+    <!-- The phone's web interface and admin menu -->
+    <http_user perm="R">admin</http_user>
+    <http_pass perm="R">phone-admin-pw</http_pass>
+    <admin_mode_password perm="R">phone-admin-pw</admin_mode_password>
+    <!-- Language, time and tones -->
+    <language perm="RW">Deutsch</language>
+    <web_language perm="RW">Deutsch</web_language>
+    <timezone perm="RW">GER+1</timezone>
+    <tone_scheme perm="RW">GER</tone_scheme>
+    <ntp_server perm="R">ntp1.example.com ntp2.example.com</ntp_server>
+    <ntp_refresh_timer perm="R">3600</ntp_refresh_timer>
+    <!-- Network: VLAN and LLDP -->
+    <vlan_id perm="R">20</vlan_id>
+    <vlan_qos perm="R">5</vlan_qos>
+    <lldp_enable perm="R">on</lldp_enable>
+    <syslog_server perm="R">log.example.com:514</syslog_server>
+    <!-- Identity 1: user_outbound carries the transport, codecs in order of preference -->
+    <user_active idx="1" perm="R">on</user_active>
+    <user_realname idx="1" perm="R">Anna Fischer</user_realname>
+    <user_name idx="1" perm="R">dev-17</user_name>
+    <user_pass idx="1" perm="R">sip-pass-17</user_pass>
+    <user_host idx="1" perm="R">pbx.example.com</user_host>
+    <user_outbound idx="1" perm="R">pbx.example.com:5061;transport=tls</user_outbound>
+    <user_expiry idx="1" perm="R">600</user_expiry>
+    <user_srtp idx="1" perm="R">on</user_srtp>
+    <user_savp idx="1" perm="R">off</user_savp>
+    <codec_priority_list idx="1" perm="R">g722,pcma,pcmu,telephone-event</codec_priority_list>
+    <user_dtmf_info idx="1" perm="R">off</user_dtmf_info>
+    <user_auto_connect idx="1" perm="R">off</user_auto_connect>
+    <user_mailbox idx="1" perm="R">*97</user_mailbox>
+    <!-- The PA1+'s small button dials this number -->
+    <pa1_nr_to_dial perm="RW">202</pa1_nr_to_dial>
+  </phone-settings>
+  <!-- Function keys: idx from 0 on the phone, expansion modules from the model's first index -->
+  <functionKeys>
+  </functionKeys>
+</settings>

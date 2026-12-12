@@ -34,6 +34,13 @@ class _FakeSecretService {
   /// Unlock prompts the person was shown.
   int prompts = 0;
 
+  /// Method calls by name that the service takes and never answers.
+  final silentCalls = <String>{};
+
+  Future<void> hang(DBusMethodCall call) async {
+    if (silentCalls.contains(call.name)) await Completer<void>().future;
+  }
+
   /// The keyring locks between the search and the read: the search still
   /// names the item unlocked.
   bool lockedAfterSearch = false;
@@ -82,6 +89,7 @@ class _Item extends DBusObject {
 
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
+    await fake.hang(call);
     if (call.interface != 'org.freedesktop.Secret.Item') return DBusMethodErrorResponse.unknownInterface();
     switch (call.name) {
       case 'GetSecret':
@@ -109,6 +117,7 @@ class _ServiceObject extends DBusObject {
 
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
+    await fake.hang(call);
     switch (call.name) {
       case 'OpenSession':
         if (call.values[0].asString() != 'plain') return DBusMethodErrorResponse.notSupported();
@@ -294,6 +303,28 @@ void main() {
     expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 2)));
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(fake.dismissed, 1);
+  });
+
+  test('a call the secret service takes and never answers ends at its deadline as refused', () async {
+    final quick = LinuxSecretStore(client: () => DBusClient(address), callDeadline: const Duration(milliseconds: 200));
+    addTearDown(quick.close);
+    await quick.write('session.a', 'x');
+    final refused = throwsA(isA<SecretStoreException>().having((e) => e.failure, 'failure', SecretStoreFailure.locked));
+    for (final (name, op) in [
+      ('SearchItems', () => quick.read('session.a')),
+      ('GetSecret', () => quick.read('session.a')),
+      ('ReadAlias', () => quick.write('session.a', 'y')),
+      ('Delete', () => quick.delete('session.a')),
+    ]) {
+      fake.silentCalls
+        ..clear()
+        ..add(name);
+      final started = DateTime.now();
+      await expectLater(op(), refused, reason: name);
+      expect(DateTime.now().difference(started), lessThan(const Duration(seconds: 2)), reason: name);
+    }
+    fake.silentCalls.clear();
+    expect(await quick.read('session.a'), 'x', reason: 'the next call goes through');
   });
 
   group('a token refresh while the keyring locks (#1157)', () {

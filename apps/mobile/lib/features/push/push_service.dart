@@ -24,6 +24,10 @@ abstract interface class PushAlertSink {
 
   Future<void> voicemail({required String systemId, required String messageId});
 
+  /// A fax arrived in a box the person reads, or a fax they sent went out
+  /// or failed; the fax says which.
+  Future<void> fax({required String systemId, required String faxId});
+
   /// A call a push rang ended because the phone lost contact with its phone
   /// system (#870). The notification names no caller.
   Future<void> callEndedOffline({required String systemId});
@@ -462,6 +466,8 @@ class PushService {
           await _alerts.message(systemId: systemId, conversationId: item.itemId);
         case 'voicemail':
           await _alerts.voicemail(systemId: systemId, messageId: item.itemId);
+        case 'fax':
+          await _alerts.fax(systemId: systemId, faxId: item.itemId);
       }
     }
   }

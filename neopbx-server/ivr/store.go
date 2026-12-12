@@ -32,9 +32,22 @@ func init() {
 		}, Departments: calling.DepartmentsIn("ivr_menus")})
 	for _, c := range []string{"timeout", "invalid", "closed", "break", "holiday"} {
 		calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "ivr_menus", KindColumn: c + "_kind",
-			IDColumn: c + "_id", OnRelease: calling.ReleaseClear, Department: "department_id"})
+			IDColumn: c + "_id", OnRelease: calling.ReleaseClear, Department: "department_id", Owner: Kind})
 	}
 	calling.RegisterDestinationRelease(releaseOptions)
+	calling.RegisterOnward(Kind, func(ctx context.Context, q store.Querier, id int64) ([]calling.Destination, error) {
+		m, err := Get(ctx, q, id)
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil
+		}
+		var out []calling.Destination
+		for _, o := range m.Options {
+			if o.Destination != nil {
+				out = append(out, *o.Destination)
+			}
+		}
+		return out, err
+	})
 	calling.RegisterMoveCheck(optionsOutside)
 	// The number space names an IVR menu's number by the menu.
 	calling.RegisterNumberNames(string(Kind), "ivr_menus")

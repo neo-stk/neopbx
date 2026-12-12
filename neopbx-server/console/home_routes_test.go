@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	iclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -1143,4 +1144,38 @@ func TestHomeNamesALineThatIsDownAndWarnsAboutEmergencyCalls(t *testing.T) {
 			t.Errorf("emergency ready still warns: %v", em)
 		}
 	})
+}
+
+// An RTP range kept from before such ranges were refused, which holds the
+// port browsers never send to, is a row on Admin Home that leads to the
+// audio ports; a range above 10080 clears it (#1201).
+func TestHomeNamesAnRTPRangeThatHoldsTheBlockedPort(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	for k, v := range map[string]string{"rtp.port_start": "10000", "rtp.port_end": "12000"} {
+		if err := db.SetConfig(ctx, k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	schema := newSchemaCheck(t)
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	schema.want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionRTPBlockedPort]
+	if row == nil {
+		t.Fatalf("no row for the range 10000-12000: %v", h["attention"])
+	}
+	details, _ := row["details"].(map[string]any)
+	if row["severity"] != overview.SeverityWarning || row["href"] != "/admin/settings/network#rtp-group" ||
+		details["start"] != "10000" || details["end"] != "12000" {
+		t.Errorf("row %v", row)
+	}
+
+	owner.stepUp(ownerPassword)
+	owner.do("PATCH", "/api/settings/network", map[string]any{"rtp_port_start": 10082}).want(t, 200, "fix")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home after").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionRTPBlockedPort]; row != nil {
+		t.Errorf("row after the range moved above 10080: %v", row)
+	}
 }

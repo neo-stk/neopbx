@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../fax/fax_widgets.dart';
 import '../team/pictures.dart';
 import 'call_quality.dart';
 import 'call_sheets.dart';
@@ -592,6 +593,9 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
       _ => null,
     };
     final whyTalking = why(needsTalking: true);
+    // A fax call has no controls: nobody holds, transfers or records a fax
+    // machine. Hang up stays (docs/fax.md, "Fax calls are not recorded").
+    if (state.fax != null) return const [];
     return [
       _Key(
         icon: state.muted ? NeoIcons.micOff : NeoIcons.mic,
@@ -687,6 +691,15 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
           whyOff: whyTalking,
           onPressed: (_) => actions.setVideo(!state.video),
         ),
+      // The person hears a fax machine: the call goes into their fax box.
+      if (state.takeFaxAllowed)
+        _Key(
+          icon: FaxIcons.fax,
+          label: l10n.callTakeFax,
+          enabled: talking,
+          whyOff: whyTalking,
+          onPressed: (_) => actions.takeAsFax(),
+        ),
     ];
   }
 
@@ -705,10 +718,15 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
     final keys = moved ? const <_Key>[] : _keys(context);
     // A call of three or more is named by everyone in it.
     final name = state.others.length >= 2 ? joinNames(l10n, state.others) : party.name;
-    final meta = state.others.length >= 2 ? '' : _partyMeta(party);
+    final fax = state.fax;
+    final meta = fax != null ? faxCallLine(l10n, fax) : (state.others.length >= 2 ? '' : _partyMeta(party));
 
     final String timeText;
-    if (reconnecting) {
+    if (fax != null && fax.page > 0) {
+      timeText = fax.pageCount > 0
+          ? l10n.faxPageOf('${fax.page}', '${fax.pageCount}')
+          : l10n.callFaxPage('${fax.page}');
+    } else if (reconnecting) {
       timeText = l10n.callReconnecting('${state.reconnectingFor.inSeconds}');
     } else if (held) {
       timeText = l10n.callOnHold(formatClock(state.heldFor));
@@ -719,6 +737,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
     }
     final notes = [
       if (state.microphoneMissing && !moved) (l10n.callMicMissing, c.amber),
+      if (state.microphoneChangedTo != null && !state.microphoneMissing && !moved)
+        (
+          state.microphoneChangedTo!.isEmpty
+              ? l10n.callMicChangedUnnamed
+              : l10n.callMicChanged(state.microphoneChangedTo!),
+          c.ink2,
+        ),
       if (state.remoteHeld && !reconnecting && !held && !outgoing) (l10n.callStateRemoteHeld, c.ink2),
       if (weak) (weakQualityText(l10n, state), c.amber),
       if (state.notice != null && state.notice!.isNotEmpty) (state.notice!, c.ink2),
@@ -751,6 +776,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
             (held && !moved ? NeoSpace.s4 + 48 : 0) +
             (state.microphoneMissing && !moved ? NeoSpace.s3 + 48 : 0) +
             (moved ? 120 : 0) +
+            (fax != null ? 40 + NeoSpace.s3 : 0) +
             pictureHeight;
         final wide = probe.landscape;
         final others = [
@@ -787,6 +813,10 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         final header = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (fax != null) ...[
+              Icon(FaxIcons.fax, key: const ValueKey('call-fax-mark'), size: 40, color: c.ink2),
+              const SizedBox(height: NeoSpace.s3),
+            ],
             _Who(
               name: name,
               meta: meta,
@@ -935,6 +965,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
       },
     );
   }
+}
+
+/// "Incoming fax, Clara Fernhill" or "Outgoing fax, Office": the box, or
+/// the word Fax where the box's name is not known.
+String faxCallLine(AppLocalizations l10n, CallFax fax) {
+  if (fax.boxName.isEmpty) return l10n.tabsFax;
+  return fax.incoming ? l10n.callFaxIn(fax.boxName) : l10n.callFaxOut(fax.boxName);
 }
 
 /// "Lukas Meyer and Lea Brandt", "Lukas Meyer, Lea Brandt and Jonas Weber".
@@ -1253,7 +1290,7 @@ class _Moved extends StatelessWidget {
         ),
         const SizedBox(height: NeoSpace.s4),
         CallPillButton(
-          label: l10n.callMoveBack,
+          label: isDesktopPlatform ? l10n.desktopMoveBack : l10n.callMoveBack,
           icon: NeoIcons.call,
           tone: CallTone.lime,
           height: 48,
@@ -1309,7 +1346,7 @@ class NoMicrophoneScreen extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 300),
               child: Text(
-                l10n.callMicText,
+                isDesktopPlatform ? l10n.desktopMicText : l10n.callMicText,
                 textAlign: TextAlign.center,
                 style: NeoText.body.copyWith(color: context.neo.ink2),
               ),

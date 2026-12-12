@@ -219,6 +219,37 @@
   "@callErrorSignedOut": {
     "description": "Product key softphone.error.signed_out"
   },
+  "callFaxIn": "Incoming fax, {box}",
+  "@callFaxIn": {
+    "description": "Product key caller.call.fax_in",
+    "placeholders": {
+      "box": {
+        "type": "String"
+      }
+    }
+  },
+  "callFaxOut": "Outgoing fax, {box}",
+  "@callFaxOut": {
+    "description": "Product key caller.call.fax_out",
+    "placeholders": {
+      "box": {
+        "type": "String"
+      }
+    }
+  },
+  "callFaxPage": "Page {page}",
+  "@callFaxPage": {
+    "description": "Product key caller.call.fax_page",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "callFaxTaken": "The fax goes to your fax box.",
+  "@callFaxTaken": {
+    "description": "Product key caller.call.fax_taken"
+  },
   "callFindColleague": "Find a colleague",
   "@callFindColleague": {
     "description": "Product key mobile.call.find_colleague"
@@ -272,6 +303,19 @@
   "callKeyOffUntilAnswered": "Works once the call is answered",
   "@callKeyOffUntilAnswered": {
     "description": "Product key mobile.call.key_off_until_answered"
+  },
+  "callMicChanged": "Microphone changed to {name}",
+  "@callMicChanged": {
+    "description": "Product key mobile.call.mic_changed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callMicChangedUnnamed": "Microphone changed to the computer's default",
+  "@callMicChangedUnnamed": {
+    "description": "Product key mobile.call.mic_changed_unnamed"
   },
   "callMicMissing": "Your microphone is off: the other side can't hear you.",
   "@callMicMissing": {
@@ -563,6 +607,10 @@
   "callSystemOnHoldMuted": "On hold, muted",
   "@callSystemOnHoldMuted": {
     "description": "Product key mobile.call.system_on_hold_muted"
+  },
+  "callTakeFax": "Take as fax",
+  "@callTakeFax": {
+    "description": "Product key caller.call.take_fax"
   },
   "callTonesSent": "Tones sent",
   "@callTonesSent": {
@@ -994,6 +1042,10 @@
   "chatBackToList": "Back to the conversations",
   "@chatBackToList": {
     "description": "Product key chat.back_to_list"
+  },
+  "chatCameraOff": "The camera is off for NeoPBX. Turn on Camera for NeoPBX in the phone's settings, then try again.",
+  "@chatCameraOff": {
+    "description": "Product key mobile.chat.camera_off"
   },
   "chatCameraUnavailable": "No camera is available on this device.",
   "@chatCameraUnavailable": {
@@ -2199,9 +2251,85 @@
   "@desktopAppLockUnavailable": {
     "description": "Product key mobile.desktop.app_lock_unavailable"
   },
+  "desktopCallPageAnswered": "When I answer",
+  "@desktopCallPageAnswered": {
+    "description": "Product key mobile.desktop.call_page_answered"
+  },
+  "desktopCallPageHint": "A web address with {number} where the caller's number goes, such as a search in your customer system. Leave it empty to open nothing.",
+  "@desktopCallPageHint": {
+    "description": "Product key desktop.settings_call_page_hint",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopCallPageInvalid": "Type a web address that starts with https:// and holds {number} once.",
+  "@desktopCallPageInvalid": {
+    "description": "Product key desktop.settings_call_page_invalid",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopCallPageRinging": "When it rings",
+  "@desktopCallPageRinging": {
+    "description": "Product key mobile.desktop.call_page_ringing"
+  },
+  "desktopCallPageTitle": "Page for incoming calls",
+  "@desktopCallPageTitle": {
+    "description": "Product key desktop.settings_call_page_title"
+  },
+  "desktopDock": "Dock",
+  "@desktopDock": {
+    "description": "Product key mobile.desktop.dock"
+  },
+  "desktopDockMainScreen": "Main screen",
+  "@desktopDockMainScreen": {
+    "description": "Product key mobile.desktop.dock_main_screen"
+  },
+  "desktopDockScreen": "Screen {number}",
+  "@desktopDockScreen": {
+    "description": "Product key mobile.desktop.dock_screen",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopDockToEdge": "Dock to the screen edge",
+  "@desktopDockToEdge": {
+    "description": "Product key mobile.desktop.dock_to_edge"
+  },
+  "desktopDockWhere": "Where should NeoPBX dock?",
+  "@desktopDockWhere": {
+    "description": "Product key mobile.desktop.dock_where"
+  },
+  "desktopDockWhereText": "Other monitors begin at both sides of this screen. Pick a screen and an edge.",
+  "@desktopDockWhereText": {
+    "description": "Product key mobile.desktop.dock_where_text"
+  },
+  "desktopEnrolAccountNote": "Make sure you trust this phone system before continuing. It will sign this computer into the account that created the code.",
+  "@desktopEnrolAccountNote": {
+    "description": "Product key mobile.desktop.enrol_account_note"
+  },
+  "desktopEnrolReplaceNote": "This computer already has {account} on this phone system. Continuing replaces that sign-in.",
+  "@desktopEnrolReplaceNote": {
+    "description": "Product key mobile.desktop.enrol_replace_note",
+    "placeholders": {
+      "account": {
+        "type": "String"
+      }
+    }
+  },
   "desktopIncomingTitle": "Incoming call",
   "@desktopIncomingTitle": {
     "description": "Product key desktop.incoming_title"
+  },
+  "desktopKeepInTray": "Keep running in the tray when you close the window",
+  "@desktopKeepInTray": {
+    "description": "Product key mobile.desktop.keep_in_tray"
   },
   "desktopLinkEmergency": "This is an emergency number. Check it before you call.",
   "@desktopLinkEmergency": {
@@ -2228,6 +2356,14 @@
   "@desktopLinkTitle": {
     "description": "Product key mobile.desktop.link_title"
   },
+  "desktopMicText": "NeoPBX needs the microphone to make and take calls. Allow the microphone for NeoPBX in the computer's settings, then come back.",
+  "@desktopMicText": {
+    "description": "Product key mobile.desktop.mic_text"
+  },
+  "desktopMoveBack": "Move back to this computer",
+  "@desktopMoveBack": {
+    "description": "Product key mobile.desktop.move_back"
+  },
   "desktopNameOnComputer": "Name on this computer",
   "@desktopNameOnComputer": {
     "description": "Product key mobile.desktop.name_on_computer"
@@ -2240,13 +2376,87 @@
   "@desktopOpenLinks": {
     "description": "Product key mobile.desktop.open_links"
   },
+  "desktopOpenLogFolder": "Open log folder",
+  "@desktopOpenLogFolder": {
+    "description": "Product key mobile.desktop.open_log_folder"
+  },
   "desktopOpenSystemSettings": "Open system settings",
   "@desktopOpenSystemSettings": {
     "description": "Product key mobile.desktop.open_system_settings"
   },
+  "desktopPasskeyNone": "No passkey for this phone system was found on this computer.",
+  "@desktopPasskeyNone": {
+    "description": "Product key mobile.desktop.passkey_none"
+  },
+  "desktopPolicyNote": "Your administrator set some of these settings for this computer.",
+  "@desktopPolicyNote": {
+    "description": "Product key mobile.desktop.policy_note"
+  },
+  "desktopPolicyReasonJson": "the file is not valid JSON",
+  "@desktopPolicyReasonJson": {
+    "description": "Product key mobile.desktop.policy_reason_json"
+  },
+  "desktopPolicyReasonLink": "the file is a link",
+  "@desktopPolicyReasonLink": {
+    "description": "Product key mobile.desktop.policy_reason_link"
+  },
+  "desktopPolicyReasonOther": "it could not be checked",
+  "@desktopPolicyReasonOther": {
+    "description": "Product key mobile.desktop.policy_reason_other"
+  },
+  "desktopPolicyReasonOwner": "its owner is not an administrator",
+  "@desktopPolicyReasonOwner": {
+    "description": "Product key mobile.desktop.policy_reason_owner"
+  },
+  "desktopPolicyReasonSize": "the file is too large",
+  "@desktopPolicyReasonSize": {
+    "description": "Product key mobile.desktop.policy_reason_size"
+  },
+  "desktopPolicyReasonUnchecked": "the file could not be checked on this computer",
+  "@desktopPolicyReasonUnchecked": {
+    "description": "Product key mobile.desktop.policy_reason_unchecked"
+  },
+  "desktopPolicyReasonWritable": "other accounts can change the file or its folder",
+  "@desktopPolicyReasonWritable": {
+    "description": "Product key mobile.desktop.policy_reason_writable"
+  },
+  "desktopPolicyRefused": "A policy file was found but is not used: {reason}.",
+  "@desktopPolicyRefused": {
+    "description": "Product key mobile.desktop.policy_refused",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopPolicySet": "Set by your administrator",
+  "@desktopPolicySet": {
+    "description": "Product key mobile.desktop.policy_set"
+  },
+  "desktopPopupOn": "On {line}",
+  "@desktopPopupOn": {
+    "description": "Product key mobile.desktop.popup_on",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopRecoveryText": "Each code signs you in once if you can no longer use this computer. Keep them somewhere safe. You see them only now.",
+  "@desktopRecoveryText": {
+    "description": "Product key mobile.desktop.recovery_text"
+  },
   "desktopRemoveFromComputer": "Remove from this computer",
   "@desktopRemoveFromComputer": {
     "description": "Product key mobile.desktop.remove_from_computer"
+  },
+  "desktopRingDevice": "Ring on",
+  "@desktopRingDevice": {
+    "description": "Product key mobile.desktop.ring_device"
+  },
+  "desktopRingDeviceGone": "Not connected: rings on the computer's output",
+  "@desktopRingDeviceGone": {
+    "description": "Product key mobile.desktop.ring_device_gone"
   },
   "desktopRingToneSystem": "Default",
   "@desktopRingToneSystem": {
@@ -2263,6 +2473,46 @@
   "desktopSessionsThisComputer": "This computer",
   "@desktopSessionsThisComputer": {
     "description": "Product key mobile.desktop.sessions_this_computer"
+  },
+  "desktopSetupPasskey": "Use a passkey on this computer",
+  "@desktopSetupPasskey": {
+    "description": "Product key mobile.desktop.setup_passkey"
+  },
+  "desktopShortcutCallSelection": "Call the selected number",
+  "@desktopShortcutCallSelection": {
+    "description": "Product key desktop.settings_hotkey_label"
+  },
+  "desktopShortcutCopy": "Copy a number in any program and press the shortcut.",
+  "@desktopShortcutCopy": {
+    "description": "Product key mobile.desktop.shortcut_copy"
+  },
+  "desktopShortcutInvalid": "This shortcut does not work. Use a modifier such as Ctrl, Alt or Shift with one key, like Ctrl+Shift+D.",
+  "@desktopShortcutInvalid": {
+    "description": "Product key desktop.settings_hotkey_invalid"
+  },
+  "desktopShortcutNone": "None",
+  "@desktopShortcutNone": {
+    "description": "Product key mobile.desktop.shortcut_none"
+  },
+  "desktopShortcutPress": "Press the keys, or Backspace for none",
+  "@desktopShortcutPress": {
+    "description": "Product key mobile.desktop.shortcut_press"
+  },
+  "desktopShortcutSelect": "Select a number in any program and press the shortcut.",
+  "@desktopShortcutSelect": {
+    "description": "Product key mobile.desktop.shortcut_select"
+  },
+  "desktopShortcutTaken": "Another program uses this shortcut. Choose another one.",
+  "@desktopShortcutTaken": {
+    "description": "Product key desktop.settings_hotkey_taken"
+  },
+  "desktopShortcutWayland": "This desktop lets no app have shortcuts while another program is in front.",
+  "@desktopShortcutWayland": {
+    "description": "Product key mobile.desktop.shortcut_wayland"
+  },
+  "desktopShortcutsTitle": "Keyboard",
+  "@desktopShortcutsTitle": {
+    "description": "Product key mobile.desktop.shortcuts_title"
   },
   "desktopSignOutComputer": "Sign out of this computer",
   "@desktopSignOutComputer": {
@@ -2329,6 +2579,56 @@
   "desktopStripSearch": "Name or number",
   "@desktopStripSearch": {
     "description": "Product key mobile.desktop.strip_search"
+  },
+  "desktopTrayCall": "Call {name}",
+  "@desktopTrayCall": {
+    "description": "Product key mobile.desktop.tray_call",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopTrayCallFrom": "Call from {system}",
+  "@desktopTrayCallFrom": {
+    "description": "Product key mobile.desktop.tray_call_from",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopTrayInCall": "In a call",
+  "@desktopTrayInCall": {
+    "description": "Product key desktop.tray_in_call"
+  },
+  "desktopTrayKeepRunning": "Keep running",
+  "@desktopTrayKeepRunning": {
+    "description": "Product key mobile.desktop.tray_keep_running"
+  },
+  "desktopTrayQuit": "Quit",
+  "@desktopTrayQuit": {
+    "description": "Product key desktop.tray_quit"
+  },
+  "desktopTrayReady": "Ready to call",
+  "@desktopTrayReady": {
+    "description": "Product key desktop.tray_ready"
+  },
+  "desktopTrayRinging": "A call is ringing",
+  "@desktopTrayRinging": {
+    "description": "Product key desktop.tray_ringing"
+  },
+  "desktopTraySettings": "Settings…",
+  "@desktopTraySettings": {
+    "description": "Product key desktop.tray_settings"
+  },
+  "desktopTrayShow": "Show NeoPBX",
+  "@desktopTrayShow": {
+    "description": "Product key desktop.tray_show"
+  },
+  "desktopVoicemailMicDenied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
+  "@desktopVoicemailMicDenied": {
+    "description": "Product key mobile.desktop.voicemail_mic_denied"
   },
   "dialCallAgain": "Call {name} again, {number}",
   "@dialCallAgain": {
@@ -2436,6 +2736,703 @@
   "errorTryAgain": "Try again",
   "@errorTryAgain": {
     "description": "Product key errors.try_again"
+  },
+  "faxActionFailed": "That did not work. Try again.",
+  "@faxActionFailed": {
+    "description": "Product key fax.action_failed"
+  },
+  "faxAllBoxes": "All",
+  "@faxAllBoxes": {
+    "description": "Product key caller.fax.all_boxes"
+  },
+  "faxAnswer": "Answer by fax",
+  "@faxAnswer": {
+    "description": "Product key caller.fax.answer"
+  },
+  "faxApiNoExtension": "You need an extension to send faxes.",
+  "@faxApiNoExtension": {
+    "description": "Product key api_errors.fax_no_extension"
+  },
+  "faxApiNumberNotAllowed": "Your extension may not call this number, so it cannot get a fax from you. Ask an administrator.",
+  "@faxApiNumberNotAllowed": {
+    "description": "Product key api_errors.fax_number_not_allowed"
+  },
+  "faxApiNumberUnreachable": "No line reaches this number. Check the number, or ask an administrator.",
+  "@faxApiNumberUnreachable": {
+    "description": "Product key api_errors.fax_number_unreachable"
+  },
+  "faxApiPagesBusy": "The server is drawing many fax pages right now. Try again in a few seconds.",
+  "@faxApiPagesBusy": {
+    "description": "Product key api_errors.fax_pages_busy"
+  },
+  "faxApiRecipientEmergency": "Faxes never go to emergency numbers. Call the number instead.",
+  "@faxApiRecipientEmergency": {
+    "description": "Product key api_errors.fax_recipient_emergency"
+  },
+  "faxApiRecipientHelpLine": "Faxes never go to help lines. Call the number instead.",
+  "@faxApiRecipientHelpLine": {
+    "description": "Product key api_errors.fax_recipient_help_line"
+  },
+  "faxApiRecipientInternal": "This internal number is not a fax box. Enter a fax number.",
+  "@faxApiRecipientInternal": {
+    "description": "Product key api_errors.fax_recipient_internal"
+  },
+  "faxApiRecipientOwnBox": "This is the box's own number. Enter the recipient's fax number.",
+  "@faxApiRecipientOwnBox": {
+    "description": "Product key api_errors.fax_recipient_own_box"
+  },
+  "faxBack": "Back to faxes",
+  "@faxBack": {
+    "description": "Product key caller.fax.back"
+  },
+  "faxCall": "Call",
+  "@faxCall": {
+    "description": "Product key caller.fax.call"
+  },
+  "faxCancelMessage": "The fax to {name} is not sent. Pages that went out stay with the recipient.",
+  "@faxCancelMessage": {
+    "description": "Product key caller.fax.cancel_message",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxCancelTitle": "Stop this fax?",
+  "@faxCancelTitle": {
+    "description": "Product key caller.fax.cancel_title"
+  },
+  "faxCancelled": "The fax was stopped.",
+  "@faxCancelled": {
+    "description": "Product key caller.fax.cancelled"
+  },
+  "faxCover": "Cover page",
+  "@faxCover": {
+    "description": "Product key caller.fax.cover"
+  },
+  "faxDelete": "Delete",
+  "@faxDelete": {
+    "description": "Product key caller.fax.delete"
+  },
+  "faxDeleteAsk": "Delete…",
+  "@faxDeleteAsk": {
+    "description": "Product key caller.fax.delete_ask"
+  },
+  "faxDeleteMessage": "The fax is removed for everyone who reads this box.",
+  "@faxDeleteMessage": {
+    "description": "Product key caller.fax.delete_message"
+  },
+  "faxDeleteTitle": "Delete the fax with {name}?",
+  "@faxDeleteTitle": {
+    "description": "Product key caller.fax.delete_title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxDeleted": "The fax was deleted.",
+  "@faxDeleted": {
+    "description": "Product key caller.fax.deleted"
+  },
+  "faxDocuments": "Documents",
+  "@faxDocuments": {
+    "description": "Product key caller.fax.documents"
+  },
+  "faxDownloadPdf": "Download as PDF",
+  "@faxDownloadPdf": {
+    "description": "Product key caller.fax.download_pdf"
+  },
+  "faxErrorBarred": "This extension may not call the number.",
+  "@faxErrorBarred": {
+    "description": "Product key fax.error.barred"
+  },
+  "faxErrorBlocked": "The number is blocked.",
+  "@faxErrorBlocked": {
+    "description": "Product key fax.error.blocked"
+  },
+  "faxErrorBusy": "The line was busy.",
+  "@faxErrorBusy": {
+    "description": "Product key fax.error.busy"
+  },
+  "faxErrorCancelled": "The fax was cancelled.",
+  "@faxErrorCancelled": {
+    "description": "Product key fax.error.cancelled"
+  },
+  "faxErrorDocumentError": "The fax document could not be read.",
+  "@faxErrorDocumentError": {
+    "description": "Product key fax.error.document_error"
+  },
+  "faxErrorFailed": "The fax failed.",
+  "@faxErrorFailed": {
+    "description": "Product key fax.error.failed"
+  },
+  "faxErrorFaxFailed": "The fax machines could not finish the fax.",
+  "@faxErrorFaxFailed": {
+    "description": "Product key fax.error.fax_failed"
+  },
+  "faxErrorHungUp": "The other side hung up during the fax.",
+  "@faxErrorHungUp": {
+    "description": "Product key fax.error.hung_up"
+  },
+  "faxErrorIncomplete": "Not every page arrived.",
+  "@faxErrorIncomplete": {
+    "description": "Product key fax.error.incomplete"
+  },
+  "faxErrorInterrupted": "The server restarted while the fax ran.",
+  "@faxErrorInterrupted": {
+    "description": "Product key fax.error.interrupted"
+  },
+  "faxErrorLineDropped": "The line dropped at page {page}.",
+  "@faxErrorLineDropped": {
+    "description": "Product key fax.error.line_dropped",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "faxErrorNegotiationFailed": "The fax machines could not agree on how to send.",
+  "@faxErrorNegotiationFailed": {
+    "description": "Product key fax.error.negotiation_failed"
+  },
+  "faxErrorNoAnswer": "Nobody answered.",
+  "@faxErrorNoAnswer": {
+    "description": "Product key fax.error.no_answer"
+  },
+  "faxErrorNoExtension": "The sender has no extension.",
+  "@faxErrorNoExtension": {
+    "description": "Product key fax.error.no_extension"
+  },
+  "faxErrorNoPages": "No page arrived.",
+  "@faxErrorNoPages": {
+    "description": "Product key fax.error.no_pages"
+  },
+  "faxErrorNoRoute": "No outbound rule covers this number.",
+  "@faxErrorNoRoute": {
+    "description": "Product key fax.error.no_route"
+  },
+  "faxErrorNotAFax": "The number did not answer as a fax machine.",
+  "@faxErrorNotAFax": {
+    "description": "Product key fax.error.not_a_fax"
+  },
+  "faxErrorRecipientInvalid": "Faxes cannot go to this number.",
+  "@faxErrorRecipientInvalid": {
+    "description": "Product key fax.error.recipient_invalid"
+  },
+  "faxErrorRefused": "Calls to this number are refused.",
+  "@faxErrorRefused": {
+    "description": "Product key fax.error.refused"
+  },
+  "faxErrorSenderLeft": "The sender may no longer send from this box.",
+  "@faxErrorSenderLeft": {
+    "description": "Product key fax.error.sender_left"
+  },
+  "faxErrorTimeout": "The fax took too long.",
+  "@faxErrorTimeout": {
+    "description": "Product key fax.error.timeout"
+  },
+  "faxErrorTooLarge": "The fax was too large to keep.",
+  "@faxErrorTooLarge": {
+    "description": "Product key fax.error.too_large"
+  },
+  "faxErrorTransmissionFailed": "The pages did not get through cleanly.",
+  "@faxErrorTransmissionFailed": {
+    "description": "Product key fax.error.transmission_failed"
+  },
+  "faxErrorTrunksFailed": "No trunk could take the call.",
+  "@faxErrorTrunksFailed": {
+    "description": "Product key fax.error.trunks_failed"
+  },
+  "faxErrorUnavailable": "The number could not be reached.",
+  "@faxErrorUnavailable": {
+    "description": "Product key fax.error.unavailable"
+  },
+  "faxErrorUnknownNumber": "The number does not exist.",
+  "@faxErrorUnknownNumber": {
+    "description": "Product key fax.error.unknown_number"
+  },
+  "faxFileDown": "Move {name} down",
+  "@faxFileDown": {
+    "description": "Product key mobile.fax.file_down",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxFileRemove": "Remove {name}",
+  "@faxFileRemove": {
+    "description": "Product key caller.fax.file_remove",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxFileUp": "Move {name} up",
+  "@faxFileUp": {
+    "description": "Product key caller.fax.file_up",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxFiles": "Files",
+  "@faxFiles": {
+    "description": "Product key mobile.fax.files"
+  },
+  "faxForward": "Forward by mail…",
+  "@faxForward": {
+    "description": "Product key caller.fax.forward"
+  },
+  "faxForwardDomains": "Only addresses at {domains}.",
+  "@faxForwardDomains": {
+    "description": "Product key caller.fax.forward_domains",
+    "placeholders": {
+      "domains": {
+        "type": "String"
+      }
+    }
+  },
+  "faxForwardPlaceholder": "name@example.com",
+  "@faxForwardPlaceholder": {
+    "description": "Product key caller.fax.forward_placeholder"
+  },
+  "faxForwardSend": "Forward",
+  "@faxForwardSend": {
+    "description": "Product key caller.fax.forward_send"
+  },
+  "faxForwardTitle": "Forward by mail",
+  "@faxForwardTitle": {
+    "description": "Product key caller.fax.forward_title"
+  },
+  "faxForwardTo": "To",
+  "@faxForwardTo": {
+    "description": "Product key caller.fax.forward_to"
+  },
+  "faxForwardedOne": "The fax goes out by mail.",
+  "@faxForwardedOne": {
+    "description": "Product key caller.fax.forwarded_one"
+  },
+  "faxFrom": "From",
+  "@faxFrom": {
+    "description": "Product key caller.fax.from"
+  },
+  "faxLoadFailed": "The faxes could not be loaded.",
+  "@faxLoadFailed": {
+    "description": "Product key caller.fax.load_failed"
+  },
+  "faxMarkUnread": "Mark unread",
+  "@faxMarkUnread": {
+    "description": "Product key caller.fax.mark_unread"
+  },
+  "faxMore": "More for the fax with {name}",
+  "@faxMore": {
+    "description": "Product key caller.fax.more",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxMyBox": "Personal",
+  "@faxMyBox": {
+    "description": "Product key caller.fax.my_box"
+  },
+  "faxNew": "New fax",
+  "@faxNew": {
+    "description": "Product key caller.fax.new"
+  },
+  "faxNewTo": "New fax to this number",
+  "@faxNewTo": {
+    "description": "Product key caller.fax.new_to"
+  },
+  "faxNoBoxText": "Ask an administrator for a fax box.",
+  "@faxNoBoxText": {
+    "description": "Product key caller.fax.no_box_text"
+  },
+  "faxNoBoxTitle": "No fax box",
+  "@faxNoBoxTitle": {
+    "description": "Product key caller.fax.no_box_title"
+  },
+  "faxNoCamera": "This device has no camera to scan with.",
+  "@faxNoCamera": {
+    "description": "Product key mobile.fax.no_camera"
+  },
+  "faxNoPictures": "This server cannot show the pages. Download the PDF to read the fax.",
+  "@faxNoPictures": {
+    "description": "Product key caller.fax.no_pictures"
+  },
+  "faxNone": "No faxes yet.",
+  "@faxNone": {
+    "description": "Product key caller.fax.none"
+  },
+  "faxNoneFound": "No fax matches.",
+  "@faxNoneFound": {
+    "description": "Product key caller.fax.none_found"
+  },
+  "faxNote": "Note on the cover page",
+  "@faxNote": {
+    "description": "Product key caller.fax.note"
+  },
+  "faxNotePlaceholder": "A note for the recipient",
+  "@faxNotePlaceholder": {
+    "description": "Product key caller.fax.note_placeholder"
+  },
+  "faxNotifyFailed": "The fax to {name} was not sent. {reason}",
+  "@faxNotifyFailed": {
+    "description": "Product key mobile.fax.notify_failed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "faxNotifySent": "The fax to {name} went out.",
+  "@faxNotifySent": {
+    "description": "Product key mobile.fax.notify_sent",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPage": "Page {page}",
+  "@faxPage": {
+    "description": "Product key caller.fax.page",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPageOf": "Page {page} of {pages}",
+  "@faxPageOf": {
+    "description": "Product key caller.fax.page_of",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPagesOne": "{count} page",
+  "@faxPagesOne": {
+    "description": "Product key caller.fax.pages_one",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPagesOther": "{count} pages",
+  "@faxPagesOther": {
+    "description": "Product key caller.fax.pages_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPagesStrip": "Pages",
+  "@faxPagesStrip": {
+    "description": "Product key caller.fax.pages_strip"
+  },
+  "faxPhotos": "Photos",
+  "@faxPhotos": {
+    "description": "Product key mobile.fax.photos"
+  },
+  "faxPreview": "Pages as the recipient gets them",
+  "@faxPreview": {
+    "description": "Product key caller.fax.preview"
+  },
+  "faxPreviewEmpty": "Add a document or the cover page to see the pages.",
+  "@faxPreviewEmpty": {
+    "description": "Product key caller.fax.preview_empty"
+  },
+  "faxPreviewLoading": "Preparing the pages",
+  "@faxPreviewLoading": {
+    "description": "Product key caller.fax.preview_loading"
+  },
+  "faxPreviewTo": "Type a fax number or a name to start.",
+  "@faxPreviewTo": {
+    "description": "Product key caller.fax.preview_to"
+  },
+  "faxProgressConnected": "Connected",
+  "@faxProgressConnected": {
+    "description": "Product key caller.fax.progress.connected"
+  },
+  "faxProgressDialling": "Dialling",
+  "@faxProgressDialling": {
+    "description": "Product key caller.fax.progress.dialling"
+  },
+  "faxProgressFailed": "Not sent. {reason}",
+  "@faxProgressFailed": {
+    "description": "Product key caller.fax.progress.failed",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "faxProgressNotReceived": "Not received. {reason}",
+  "@faxProgressNotReceived": {
+    "description": "Product key caller.fax.progress.not_received",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "faxProgressReceiving": "Receiving page {page}, {speed} kbit/s",
+  "@faxProgressReceiving": {
+    "description": "Product key caller.fax.progress.receiving",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "faxProgressRetry": "{reason}, trying again at {time} ({attempt} of {attempts})",
+  "@faxProgressRetry": {
+    "description": "Product key caller.fax.progress.retry",
+    "placeholders": {
+      "attempt": {
+        "type": "String"
+      },
+      "attempts": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "faxProgressSendingOf": "Sending page {page} of {pages}, {speed} kbit/s",
+  "@faxProgressSendingOf": {
+    "description": "Product key caller.fax.progress.sending_of",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "faxProgressWaiting": "Waiting to be sent",
+  "@faxProgressWaiting": {
+    "description": "Product key caller.fax.progress.waiting"
+  },
+  "faxReasonBusy": "Busy",
+  "@faxReasonBusy": {
+    "description": "Product key caller.fax.reason.busy"
+  },
+  "faxReasonFailed": "Failed",
+  "@faxReasonFailed": {
+    "description": "Product key caller.fax.reason.failed"
+  },
+  "faxReasonFaxFailed": "The fax machines did not agree",
+  "@faxReasonFaxFailed": {
+    "description": "Product key caller.fax.reason.fax_failed"
+  },
+  "faxReasonHungUp": "The other side hung up",
+  "@faxReasonHungUp": {
+    "description": "Product key caller.fax.reason.hung_up"
+  },
+  "faxReasonNoAnswer": "No answer",
+  "@faxReasonNoAnswer": {
+    "description": "Product key caller.fax.reason.no_answer"
+  },
+  "faxReasonTimeout": "Took too long",
+  "@faxReasonTimeout": {
+    "description": "Product key caller.fax.reason.timeout"
+  },
+  "faxReasonTrunksFailed": "No line free",
+  "@faxReasonTrunksFailed": {
+    "description": "Product key caller.fax.reason.trunks_failed"
+  },
+  "faxReasonUnavailable": "Not reachable",
+  "@faxReasonUnavailable": {
+    "description": "Product key caller.fax.reason.unavailable"
+  },
+  "faxReceived": "received",
+  "@faxReceived": {
+    "description": "Product key caller.fax.received"
+  },
+  "faxRefuseCorrupt": "A file cannot be read. Open it, save it again as PDF and add it again.",
+  "@faxRefuseCorrupt": {
+    "description": "Product key caller.fax.refuse.corrupt"
+  },
+  "faxRefuseFailed": "The fax cannot be prepared. Try again in a moment.",
+  "@faxRefuseFailed": {
+    "description": "Product key caller.fax.refuse.failed"
+  },
+  "faxRefuseNoExtension": "You need an extension to send faxes. Ask an administrator for one.",
+  "@faxRefuseNoExtension": {
+    "description": "Product key caller.fax.refuse.no_extension"
+  },
+  "faxRefuseNumber": "This is not a fax number. Check it and type it again.",
+  "@faxRefuseNumber": {
+    "description": "Product key caller.fax.refuse.number"
+  },
+  "faxRefusePdf": "This server cannot read PDF files. Add the pages as pictures, or ask an administrator to install poppler-utils.",
+  "@faxRefusePdf": {
+    "description": "Product key caller.fax.refuse.pdf"
+  },
+  "faxRefuseTooLarge": "The files are larger than {size}. Leave some out or scan them at a lower resolution.",
+  "@faxRefuseTooLarge": {
+    "description": "Product key caller.fax.refuse.too_large",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "faxRefuseTooManyPages": "A fax takes at most {pages} pages. Leave some pages out or send two faxes.",
+  "@faxRefuseTooManyPages": {
+    "description": "Product key caller.fax.refuse.too_many_pages",
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "faxRefuseUnsupported": "This file is not a PDF or a picture. Save it as PDF and add it again.",
+  "@faxRefuseUnsupported": {
+    "description": "Product key caller.fax.refuse.unsupported"
+  },
+  "faxRetried": "The fax is sent again.",
+  "@faxRetried": {
+    "description": "Product key caller.fax.retried"
+  },
+  "faxScan": "Scan",
+  "@faxScan": {
+    "description": "Product key mobile.fax.scan"
+  },
+  "faxScanAgain": "Take again",
+  "@faxScanAgain": {
+    "description": "Product key mobile.fax.scan_again"
+  },
+  "faxScanCrop": "Drag the corners to the edges of the page.",
+  "@faxScanCrop": {
+    "description": "Product key mobile.fax.scan_crop"
+  },
+  "faxScanName": "Scan {page}",
+  "@faxScanName": {
+    "description": "Product key mobile.fax.scan_name",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "faxScanUse": "Use page",
+  "@faxScanUse": {
+    "description": "Product key mobile.fax.scan_use"
+  },
+  "faxSearch": "Search faxes",
+  "@faxSearch": {
+    "description": "Product key caller.fax.search"
+  },
+  "faxSearchPlaceholder": "Name, number or subject",
+  "@faxSearchPlaceholder": {
+    "description": "Product key caller.fax.search_placeholder"
+  },
+  "faxSend": "Send fax",
+  "@faxSend": {
+    "description": "Product key caller.fax.send"
+  },
+  "faxSendAgain": "Send again",
+  "@faxSendAgain": {
+    "description": "Product key caller.fax.send_again"
+  },
+  "faxSendNow": "Send",
+  "@faxSendNow": {
+    "description": "Product key caller.fax.send_now"
+  },
+  "faxSendPagesOne": "Send {count} page",
+  "@faxSendPagesOne": {
+    "description": "Product key caller.fax.send_pages_one",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxSendPagesOther": "Send {count} pages",
+  "@faxSendPagesOther": {
+    "description": "Product key caller.fax.send_pages_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxSent": "sent",
+  "@faxSent": {
+    "description": "Product key caller.fax.sent"
+  },
+  "faxShare": "Share PDF",
+  "@faxShare": {
+    "description": "Product key mobile.fax.share"
+  },
+  "faxStatusCancelled": "Cancelled",
+  "@faxStatusCancelled": {
+    "description": "Product key fax.status_cancelled"
+  },
+  "faxStop": "Stop fax",
+  "@faxStop": {
+    "description": "Product key caller.fax.stop"
+  },
+  "faxSwitch": "Voicemail or fax",
+  "@faxSwitch": {
+    "description": "Product key mobile.fax.switch"
+  },
+  "faxTabNew": "Voicemail and fax, {count} new",
+  "@faxTabNew": {
+    "description": "Product key mobile.fax.tab_new",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxTo": "To",
+  "@faxTo": {
+    "description": "Product key caller.fax.to"
+  },
+  "faxToChange": "Choose another recipient",
+  "@faxToChange": {
+    "description": "Product key caller.fax.to_change"
+  },
+  "faxToPlaceholder": "Fax number or name",
+  "@faxToPlaceholder": {
+    "description": "Product key caller.fax.to_placeholder"
+  },
+  "faxUnknownNumber": "Unknown number",
+  "@faxUnknownNumber": {
+    "description": "Product key fax.unknown_number"
+  },
+  "faxUnread": "unread",
+  "@faxUnread": {
+    "description": "Product key caller.fax.unread"
   },
   "forwardingAllCallers": "{when}: all callers",
   "@forwardingAllCallers": {
@@ -2951,6 +3948,10 @@
   "@pushEndedOffline": {
     "description": "Product key mobile.push.ended_offline"
   },
+  "pushNewFax": "New fax",
+  "@pushNewFax": {
+    "description": "Product key mobile.push.new_fax"
+  },
   "pushNewVoicemail": "New voicemail",
   "@pushNewVoicemail": {
     "description": "Product key mobile.push.new_voicemail"
@@ -3148,6 +4149,10 @@
   "@recentFactWhen": {
     "description": "Product key meetings.field_when"
   },
+  "recentHelpLine": "Help line",
+  "@recentHelpLine": {
+    "description": "Product key calls.help_line"
+  },
   "recentHiddenNumber": "Hidden number",
   "@recentHiddenNumber": {
     "description": "Product key webcaller.history.hidden_number"
@@ -3155,42 +4160,6 @@
   "recentIncoming": "Incoming",
   "@recentIncoming": {
     "description": "Product key webcaller.history.incoming"
-  },
-  "recentKindIncoming": "Incoming, {number}",
-  "@recentKindIncoming": {
-    "description": "Product key mobile.recent.kind_incoming",
-    "placeholders": {
-      "number": {
-        "type": "String"
-      }
-    }
-  },
-  "recentKindIncomingLine": "Incoming on {line}",
-  "@recentKindIncomingLine": {
-    "description": "Product key mobile.recent.kind_incoming_line",
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "recentKindMissed": "Missed, {number}",
-  "@recentKindMissed": {
-    "description": "Product key mobile.recent.kind_missed",
-    "placeholders": {
-      "number": {
-        "type": "String"
-      }
-    }
-  },
-  "recentKindOutgoing": "Outgoing, {number}",
-  "@recentKindOutgoing": {
-    "description": "Product key mobile.recent.kind_outgoing",
-    "placeholders": {
-      "number": {
-        "type": "String"
-      }
-    }
   },
   "recentLoadFailed": "The calls could not be loaded.",
   "@recentLoadFailed": {
@@ -3203,6 +4172,10 @@
   "recentMissed": "Missed",
   "@recentMissed": {
     "description": "Product key webcaller.history.missed"
+  },
+  "recentMissedAsFax": "Missed call, sounded like a fax machine",
+  "@recentMissedAsFax": {
+    "description": "Product key mobile.recent.missed_as_fax"
   },
   "recentNoExtension": "Your account has no extension yet.",
   "@recentNoExtension": {
@@ -3560,6 +4533,10 @@
   "@settingsNotifyCalls": {
     "description": "Product key mobile.settings.notify_calls"
   },
+  "settingsNotifyFax": "Faxes",
+  "@settingsNotifyFax": {
+    "description": "Product key mobile.settings.notify_fax"
+  },
   "settingsNotifyHidePreview": "Hide sender and message text",
   "@settingsNotifyHidePreview": {
     "description": "Product key mobile.settings.notify_hide_preview"
@@ -3645,6 +4622,10 @@
       }
     }
   },
+  "settingsRingMacOutput": "A Mac rings on its own sound output.",
+  "@settingsRingMacOutput": {
+    "description": "Product key mobile.settings.ring_mac_output"
+  },
   "settingsRingTone": "Ring tone",
   "@settingsRingTone": {
     "description": "Product key webcaller.settings.ring_tone"
@@ -3709,6 +4690,10 @@
   "settingsSignInAgain": "Sign in again",
   "@settingsSignInAgain": {
     "description": "Product key mobile.settings.sign_in_again"
+  },
+  "settingsSignOutNotDeleted": "Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.",
+  "@settingsSignOutNotDeleted": {
+    "description": "Product key mobile.settings.sign_out_not_deleted"
   },
   "settingsSignOutPhone": "Sign out of this phone",
   "@settingsSignOutPhone": {
@@ -3965,6 +4950,15 @@
   "signInPasskeyNone": "No passkey for this phone system was found on this phone.",
   "@signInPasskeyNone": {
     "description": "Product key mobile.sign_in.passkey_none"
+  },
+  "signInPresetServer": "Your administrator set this server: {host}",
+  "@signInPresetServer": {
+    "description": "Product key mobile.sign_in.preset_server",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "signInProvider": "Sign in with {name}",
   "@signInProvider": {
@@ -4237,6 +5231,63 @@
   "@stepUpPasswordRequired": {
     "description": "Product key stepup.password_required"
   },
+  "stepUpProvider": "Confirm at {name} that it is you. It opens in your browser, and you come back to the app afterwards.",
+  "@stepUpProvider": {
+    "description": "Product key mobile.sign_in.step_up_provider",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stepUpProviderContinue": "Continue",
+  "@stepUpProviderContinue": {
+    "description": "Product key identity.step_up_continue"
+  },
+  "stepUpProviderNotAgain": "{name} did not ask you to sign in again, so it could not confirm it is you. Sign out at {name}, sign in there again and try once more.",
+  "@stepUpProviderNotAgain": {
+    "description": "Product key identity.step_up_not_again",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stepUpProviderOtherPerson": "You signed in at {name} as someone else. Sign in there as yourself and try again.",
+  "@stepUpProviderOtherPerson": {
+    "description": "Product key identity.step_up_other_person",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stepUpProviderRefused": "{name} did not confirm it is you. The sign-in there was cancelled or refused.",
+  "@stepUpProviderRefused": {
+    "description": "Product key identity.step_up_refused",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stepUpProviderSignedOut": "You were signed out meanwhile. Sign in again and make the change once more.",
+  "@stepUpProviderSignedOut": {
+    "description": "Product key identity.step_up_signed_out"
+  },
+  "stepUpProviderTooLate": "The confirmation took too long. Try again.",
+  "@stepUpProviderTooLate": {
+    "description": "Product key identity.step_up_too_late"
+  },
+  "stepUpProviderUnavailable": "{name} cannot be reached right now. Try again in a moment.",
+  "@stepUpProviderUnavailable": {
+    "description": "Product key identity.step_up_unavailable",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "stepUpTitle": "Confirm it is you",
   "@stepUpTitle": {
     "description": "Product key stepup.title"
@@ -4280,6 +5331,10 @@
   "tabsContacts": "Contacts",
   "@tabsContacts": {
     "description": "Product key webcaller.nav.contacts"
+  },
+  "tabsFax": "Fax",
+  "@tabsFax": {
+    "description": "Product key caller.tabs.fax"
   },
   "tabsRecent": "Recent",
   "@tabsRecent": {

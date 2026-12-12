@@ -64,6 +64,10 @@ func (c *Call) AdmitOutside(u Extension, e164 string) string {
 		}
 	}
 	c.rec.OutsideFor, c.rec.OutsideNumber = key, e164
+	if c.helpLine {
+		// Counted for whom it went out, never by its number.
+		c.rec.OutsideNumber = ""
+	}
 	c.dirty = true
 	return ""
 }

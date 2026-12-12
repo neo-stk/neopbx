@@ -118,7 +118,10 @@ func TestNumberSpaceKeepsEveryNumberOnce(t *testing.T) {
 		// Renumbering moves the reservation; the old number is free.
 		x, _ := GetExtension(f.ctx, db, a)
 		x.Number = "202"
-		f.tx(func(tx *store.Tx) error { return f.s.UpdateExtension(f.ctx, tx, x) })
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.UpdateExtension(f.ctx, tx, x)
+			return err
+		})
 		if _, found, _ := Lookup(f.ctx, db, "201"); found {
 			t.Fatal("201 still taken after the renumber")
 		}

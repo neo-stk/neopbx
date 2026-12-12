@@ -203,6 +203,12 @@ func (c *Control) Apply(want, admin bool) Status {
 			return c.set(statusOf(err))
 		}
 	}
+	// Windows' elevated step may have named the printer itself
+	if a, ok := c.Setup.(interface{ Actual(Registration) string }); ok {
+		if name := a.Actual(c.Reg); name != "" {
+			c.Reg.Queue = name
+		}
+	}
 	if c.OnRegistered != nil {
 		c.OnRegistered(true, c.Reg.Queue)
 	}

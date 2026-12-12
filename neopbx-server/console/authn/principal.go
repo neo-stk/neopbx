@@ -244,6 +244,8 @@ var purposeRoutes = map[string][]string{
 		"GET /api/clicktocall/calls",
 		"POST /api/clicktocall/call",
 		"GET /api/tokens/current",
+		// The extension asks before a call to one of them (#1258).
+		"GET /api/emergency/numbers",
 	},
 }
 

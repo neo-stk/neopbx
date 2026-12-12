@@ -110,7 +110,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 	} else if !h.handsetDevice(w, r, ph, *in.DeviceID) {
 		return
 	}
-	if !h.steppedUp(w, r) {
+	if !h.steppedUp(w, r) || !h.countLine(w, r, ph) {
 		return
 	}
 	before := ph
@@ -164,6 +164,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "phone", err)
 		return
 	}
+	h.logins.Added(r, *in.DeviceID)
 	told, code := h.tellBase(r, updated)
 	h.audit(r, "phone.handset_set", told, map[string]any{"slot": slot, "device_id": *in.DeviceID,
 		"device_id_before": replaced, "url_rotated": updated.TokenGeneration != before.TokenGeneration, "resync": resyncResult(code)})
@@ -198,11 +199,18 @@ func (h *handlers) tellBase(r *http.Request, ph prov.Phone) (prov.Phone, *string
 }
 
 // endHandsetLogin gives the device that left a handset a new SIP
-// password. The base still holds the old one until it fetches its file
-// again, and a base that never does (switched off, unreachable, or kept
-// on purpose) must not go on registering or calling with it (#1120). It
-// says whether the password changed; a device that is gone needs none.
+// password (#1120); endLogin says why.
 func (h *handlers) endHandsetLogin(r *http.Request, ph prov.Phone, slot int, deviceID string) bool {
+	return h.endLogin(r, ph, deviceID, "handset_left", map[string]any{"slot": slot})
+}
+
+// endLogin gives a device that left a phone or a handset a new SIP
+// password. The phone still holds the old one until it fetches its file
+// again, and a phone that never does (switched off, unreachable, deleted,
+// or kept on purpose) must not go on registering or calling with it
+// (#1120, #1246). It says whether the password changed; a device that is
+// gone needs none.
+func (h *handlers) endLogin(r *http.Request, ph prov.Phone, deviceID, reason string, details map[string]any) bool {
 	id, err := strconv.ParseInt(deviceID, 10, 64)
 	if err != nil || h.d.Calling == nil {
 		return false
@@ -212,16 +220,20 @@ func (h *handlers) endHandsetLogin(r *http.Request, ph prov.Phone, slot int, dev
 	if dev, err := h.svc.Store.Device(ctx, deviceID); err == nil {
 		dept = dev.DepartmentID
 	}
+	d := map[string]any{"reason": reason, "phone_id": ph.ID}
+	for k, v := range details {
+		d[k] = v
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := h.d.Calling.RegeneratePassword(ctx, tx, id); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "device.password_regenerated", TargetType: "device",
-			TargetID: deviceID, DepartmentID: dept, Details: map[string]any{"reason": "handset_left", "phone_id": ph.ID, "slot": slot}})
+			TargetID: deviceID, DepartmentID: dept, Details: d})
 	})
 	if err != nil {
 		if !errors.Is(err, calling.ErrDeviceNotFound) {
-			logging.Logf("provisioning", "ERROR: the device %s that left handset %d of %s keeps its SIP password: %v", deviceID, slot, ph, err)
+			logging.Logf("provisioning", "ERROR: the device %s that left %s (%s) keeps its SIP password: %v", deviceID, ph, reason, err)
 		}
 		return false
 	}

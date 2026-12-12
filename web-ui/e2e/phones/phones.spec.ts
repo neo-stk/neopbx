@@ -256,6 +256,14 @@ test.describe('a phone of its own', () => {
 		await expect(page.getByText('The phone got its configuration.').first()).toBeVisible();
 		await expectNoAxeViolations(page);
 
+		// No answer the page gets carries a SIP password until a person asks
+		// for that one password (decision P91)
+		const answers: { method: string; path: string; body: string }[] = [];
+		page.on('response', async (res) => {
+			const path = new URL(res.url()).pathname;
+			if (!path.startsWith('/api/')) return;
+			answers.push({ method: res.request().method(), path, body: await res.text().catch(() => '') });
+		});
 		await page.getByRole('button', { name: 'Show URL and QR code' }).click();
 		// A step-up of an earlier spec within five minutes still counts
 		const asked = dialog(page, 'Confirm it is you');
@@ -264,6 +272,16 @@ test.describe('a phone of its own', () => {
 		if (await asked.isVisible()) await stepUp(page, e2ePassword());
 		await expect(d).toBeVisible();
 		await expect(d.getByText(/https:\/\/pbx\.fernhill\.example\/provisioning\/\d+\//)).toBeVisible();
+		const provisioning = answers.findLast((a) => /^\/api\/phones\/\d+\/provisioning$/.test(a.path));
+		expect(provisioning?.body).toContain('"device_id"');
+		expect(answers.filter((a) => /"(sip_)?password"/.test(a.body)).map((a) => a.path)).toEqual([]);
+		const revealed = page.waitForResponse((res) => /\/api\/devices\/\d+\/password\/reveal$/.test(res.url()));
+		await d.getByRole('button', { name: 'Show password' }).first().click();
+		const sip = ((await (await revealed).json()) as { data: { sip_password: string } }).data.sip_password;
+		await expect(d.getByText(sip, { exact: true })).toBeVisible();
+		await expect
+			.poll(() => answers.filter((a) => a.body.includes(sip)).map((a) => `${a.method} ${a.path}`))
+			.toEqual([expect.stringMatching(/^POST \/api\/devices\/\d+\/password\/reveal$/)]);
 		await expect(
 			d
 				.getByRole('img', { name: 'The phone’s URL as a QR code' })

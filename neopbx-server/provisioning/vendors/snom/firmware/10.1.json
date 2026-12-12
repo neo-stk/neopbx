@@ -20,6 +20,11 @@
       "title": "Snom Service Hub: 10.1.175.10 Release (the last release for the D345 and D725)",
       "version": "release of 2024-04-22",
       "url": "https://service.snom.com/spaces/wiki/pages/241402149/10.1.175.10+Release"
+    },
+    {
+      "title": "Snom Service Hub: pa1_nr_to_dial (the number the PA1's small button dials, an XML setting of the D-series firmware)",
+      "version": "page of 2026-12-11",
+      "url": "https://service.snom.com/display/wiki/pa1_nr_to_dial"
     }
   ],
   "settings": [
@@ -33,6 +38,7 @@
     "lldp_enable",
     "ntp_refresh_timer",
     "ntp_server",
+    "pa1_nr_to_dial",
     "setting_server",
     "settings_refresh_timer",
     "syslog_server",

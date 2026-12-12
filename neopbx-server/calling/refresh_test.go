@@ -70,7 +70,8 @@ func TestTheDirectoryKeepsTheLastReadingWhileTheStoreHangs(t *testing.T) {
 		f.tx(func(tx *store.Tx) error {
 			x, _ := GetExtension(f.ctx, tx, ext)
 			x.Number = "205"
-			return f.s.UpdateExtension(f.ctx, tx, x)
+			_, err := f.s.UpdateExtension(f.ctx, tx, x)
+			return err
 		})
 		f.s.Changed()
 		// The engine's questions answer at once from the last reading.
@@ -175,7 +176,8 @@ func TestAnEmergencyCallGoesOutWhileTheStoreHangs(t *testing.T) {
 	f.tx(func(tx *store.Tx) error {
 		x, _ := GetExtension(f.ctx, tx, ext)
 		x.Name = "Renamed"
-		return f.s.UpdateExtension(f.ctx, tx, x)
+		_, err := f.s.UpdateExtension(f.ctx, tx, x)
+		return err
 	})
 	f.s.Changed()
 

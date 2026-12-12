@@ -211,7 +211,7 @@ func TestASnomPhoneProvisionsFromTheDatabaseThroughThePhonesListener(t *testing.
 	ip := localIP(t, p.Asterisk.IP)
 	ln, err := net.Listen("tcp", net.JoinHostPort(ip, "0"))
 	must(t, err)
-	srv := prov.PhoneServer(mux, &tls.Config{Certificates: []tls.Certificate{serverCert}})
+	srv := prov.PhoneServer(mux, &tls.Config{Certificates: []tls.Certificate{serverCert}}, nil)
 	go func() { _ = srv.ServeTLS(ln, "", "") }()
 	t.Cleanup(func() { _ = srv.Close() })
 

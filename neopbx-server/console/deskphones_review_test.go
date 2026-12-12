@@ -118,7 +118,7 @@ func TestTheSIPPasswordShowsOnlyBehindShowPassword(t *testing.T) {
 			want(t, 201, "switch").data()["id"].(string)
 
 		for _, path := range []string{"/api/desk-phones", "/api/devices", "/api/devices/" + dev, "/api/devices/" + dev + "/sip",
-			"/api/phones", "/api/phones/" + phone, "/api/phones/" + phone + "/config", "/api/extensions/" + ext["id"].(string),
+			"/api/phones", "/api/phones/" + phone, "/api/phones/" + phone + "/config", "/api/phones/" + phone + "/provisioning", "/api/extensions/" + ext["id"].(string),
 			"/api/audit-log?limit=100"} {
 			a := owner.do("GET", path, nil).want(t, 200, path)
 			if strings.Contains(string(a.raw), password) {

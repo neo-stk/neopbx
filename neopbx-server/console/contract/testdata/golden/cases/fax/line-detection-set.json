@@ -129,6 +129,9 @@
       "box_id": "{fax_box}",
       "box_name": "Contract fax",
       "department_id": "{seed_did}",
+      "last_calls": 0,
+      "last_calls_matched": 0,
+      "last_calls_unmatched": 0,
       "trunk_id": "{seed_trunk}",
       "trunk_name": "Fernhill backup line",
       "updated_at": "<time>"

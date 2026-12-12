@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -31,6 +32,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 type handlers struct {
@@ -358,8 +360,16 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 var nothing = access.Scope{}
 
 // dialable is a number as the extension sends it after cleaning: digits,
-// an optional plus in front, * and #.
-var dialable = regexp.MustCompile(`^\+?[0-9*#]{1,32}$`)
+// * and #, with a plus in front or right after a code that hides the
+// caller's number ("#31#+49112", France's "3651+3317"), which the number
+// plans take for an emergency number too (numbering.PlusPrefixes).
+var dialable = sync.OnceValue(func() *regexp.Regexp {
+	alt := []string{`\+`}
+	for _, p := range numbering.PlusPrefixes() {
+		alt = append(alt, regexp.QuoteMeta(p)+`\+`)
+	}
+	return regexp.MustCompile(`^(?:` + strings.Join(alt, "|") + `)?[0-9*#]{1,32}$`)
+})
 
 // CleanNumber takes away what people write numbers with (spaces,
 // dashes, dots, slashes, parentheses) and a tel: in front; "" when what
@@ -376,7 +386,7 @@ func CleanNumber(s string) string {
 		}
 		return r
 	}, s)
-	if !dialable.MatchString(s) {
+	if !dialable().MatchString(s) {
 		return ""
 	}
 	return s
@@ -444,7 +454,7 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id,
-			DepartmentID: x.DepartmentID, Details: map[string]any{"extension": x.Number, "number": number, "via": "click_to_call"}})
+			DepartmentID: x.DepartmentID, Details: calling.AuditNumber(ctx, tx, map[string]any{"extension": x.Number, "via": "click_to_call"}, number)})
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "audit", err)

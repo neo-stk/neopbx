@@ -30,6 +30,10 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 	if _, emergency := plan.Emergency(number); emergency {
 		return ErrNumberInvalid
 	}
+	if _, help := plan.HelpLine(number); help {
+		// Dialling a help line must reach the help line (decision P86).
+		return ErrNumberInvalid
+	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
 		return err
@@ -105,28 +109,36 @@ func Release(ctx context.Context, tx *store.Tx, kind string, ownerID int64) erro
 
 // Move gives an owner's number a new number or department.
 func Move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number string, departmentID int64) error {
+	_, err := move(ctx, tx, kind, ownerID, number, departmentID)
+	return err
+}
+
+// move is Move, and returns the devices whose SIP login the MoveHooks
+// took off a phone. Only an extension's move takes any, and
+// UpdateExtension ends them.
+func move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number string, departmentID int64) ([]int64, error) {
 	if err := checkNumber(ctx, tx, number); err != nil {
-		return err
+		return nil, err
 	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM numbers WHERE number = ? AND NOT (kind = ? AND owner_id = ?)`, number, kind, ownerID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if n > 0 {
-		return ErrNumberTaken
+		return nil, ErrNumberTaken
 	}
 	if err := checkNumberMove(ctx, tx, kind, ownerID, departmentID); err != nil {
-		return err
+		return nil, err
 	}
 	var old int64
 	if err := tx.QueryRow(ctx, `SELECT department_id FROM numbers WHERE kind = ? AND owner_id = ?`, kind, ownerID).Scan(&old); err != nil && !isNoRows(err) {
-		return err
+		return nil, err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE numbers SET number = ?, department_id = ? WHERE kind = ? AND owner_id = ?`, number, departmentID, kind, ownerID); err != nil {
-		return err
+		return nil, err
 	}
 	if old == departmentID {
-		return nil
+		return nil, nil
 	}
 	return moved(ctx, tx, Destination{Kind: kind, ID: strconv.FormatInt(ownerID, 10)}, departmentID)
 }
@@ -249,7 +261,8 @@ func FreeNumbers(ctx context.Context, q store.Querier, departmentID int64, n int
 	out := []string{}
 	for i := lo; i <= hi && len(out) < n; i++ {
 		s := fmt.Sprintf("%0*d", len(start), i)
-		if _, emergency := plan.Emergency(s); taken[s] || emergency || strings.HasPrefix(s, "0") {
+		_, help := plan.HelpLine(s)
+		if _, emergency := plan.Emergency(s); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
 			continue
 		}
 		out = append(out, s)

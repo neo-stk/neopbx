@@ -28,7 +28,7 @@ func init() {
 		return dept, err
 	}, Departments: menuDepartments})
 	calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "voicemail_boxes", KindColumn: "operator_kind", IDColumn: "operator_id",
-		OnRelease: calling.ReleaseClear, Department: "department_id"})
+		OnRelease: calling.ReleaseClear, Department: "department_id", Owner: KindVoicemail})
 }
 
 // menuDepartments lists the dial-in menus: one per department, by the

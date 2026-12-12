@@ -329,6 +329,38 @@ class EmergencyNumbers {
     return null;
   }
 
+  /// The most a phone system's emergency list may hold; the largest plan
+  /// (France) has 12 numbers and 480 forms. A list over these, from a broken
+  /// or hostile server, counts as none (#1363).
+  static const maxListNumbers = 64;
+  static const maxListForms = 5000;
+  static const maxFormLength = 40;
+
+  /// Whether a phone system's list ([numbers], [forms]) is within the limits.
+  static bool listFits(List<String> numbers, Map<String, Object?> forms) =>
+      numbers.length <= maxListNumbers &&
+      forms.length <= maxListForms &&
+      numbers.every((n) => n.length <= maxFormLength) &&
+      forms.entries.every(
+        (e) => e.key.length <= maxFormLength && e.value is String && (e.value! as String).length <= maxFormLength,
+      );
+
+  /// [input] without the separators the server drops before it compares a
+  /// dialled string with its emergency forms (Go `numbering.EmergencyKey`:
+  /// spaces, tabs, hyphens, dots, slashes and brackets), or null when it
+  /// holds anything but digits, *, # and +.
+  static String? serverKey(String input) {
+    final out = StringBuffer();
+    for (final ch in input.split('')) {
+      if ('0123456789*#+'.contains(ch)) {
+        out.write(ch);
+      } else if (!' \t\n\v\f\r-./()\u00a0'.contains(ch)) {
+        return null;
+      }
+    }
+    return out.toString();
+  }
+
   /// True when [number], as [match] returns it, is an emergency number in
   /// [countryIso] itself: one of [universal] or the country's own. "+44 999"
   /// matches "999", which a phone in Germany does not know.

@@ -221,6 +221,10 @@ var _ engine.CallGuard = (*CallLimits)(nil)
 // international for the plan's country.
 func Class(plan *numbering.Plan, e164 string) string {
 	switch {
+	case e164 == "":
+		// A call to a help line keeps no number (decision P86): help
+		// lines are free, so no daily minutes count it.
+		return ""
 	case plan == nil || !plan.Domestic(e164):
 		return ClassInternational
 	case plan.Mobile(e164):

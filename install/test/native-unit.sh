@@ -76,6 +76,29 @@ check "env_get strips double quotes" 4000 "$(env_get NEOPBX_PORT)"
 check "env_get reads an exported key" 5070 "$(env_get NEOPBX_SIP_PORT)"
 check "env_get takes the last line and strips single quotes" pbx2.example.net "$(env_get NEOPBX_EXTERNAL_ADDRESS)"
 
+# The audio ports leave out 10080, which browsers never send to (#1201)
+kept_env=$(cat "$env_file")
+check "a new settings file starts the audio ports above 10080" "10082 10999" \
+	"$(env_template | sed -n 's/^NEOPBX_RTP_PORT_\(START\|END\)=//p' | xargs)"
+printf 'NEOPBX_RTP_PORT_START=10000\nNEOPBX_RTP_PORT_END="10999"\n' >"$env_file"
+write_env >/dev/null
+check "an update moves the old default range to 10082-10999" "10082 10999" \
+	"$(env_get NEOPBX_RTP_PORT_START) $(env_get NEOPBX_RTP_PORT_END)"
+printf 'NEOPBX_RTP_PORT_START=10000\nNEOPBX_RTP_PORT_END=20000\n' >"$env_file"
+write_env >/dev/null
+check "an update keeps a range set by hand" "10000 20000" \
+	"$(env_get NEOPBX_RTP_PORT_START) $(env_get NEOPBX_RTP_PORT_END)"
+out=$( (check_rtp_range update) 2>&1)
+check "an update warns about a range that holds 10080" "0 yes" \
+	"$? $(grep -q 'browsers never send to' <<<"$out" && echo yes || echo no)"
+out=$( (check_rtp_range install) 2>&1)
+check "an install refuses a range that holds 10080" "1 yes" \
+	"$? $(grep -q 'Browsers never send to port 10080: start the range above it.' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_RTP_PORT_START=10082\nNEOPBX_RTP_PORT_END=10999\n' >"$env_file"
+out=$( (check_rtp_range install) 2>&1)
+check "an install takes a range above 10080 without a word" "0 " "$? $out"
+printf '%s\n' "$kept_env" >"$env_file"
+
 # --- The fixed folders and the database ---
 
 check "the template's folders pass" yes "$(yes_no check_paths)"

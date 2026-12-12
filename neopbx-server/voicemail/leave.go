@@ -3,6 +3,7 @@ package voicemail
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -267,13 +268,36 @@ func (a *leave) operator(c *engine.Call) bool {
 func (a *leave) Timer(c *engine.Call, name string) { a.timer(c, name) }
 
 // Leave keeps a message the caller spoke: a hang-up while recording or
-// while choosing what to do with it sends it.
+// while choosing what to do with it sends it. A call that turned into a
+// fax keeps nothing: the message holds the fax machine's tones, so it is
+// discarded with its file, and no mail, push or count follows
+// (docs/fax.md).
 func (a *leave) Leave(c *engine.Call) {
 	a.stop(c)
 	switch a.state {
 	case leaveRecording, leaveReview:
 		a.state = leaveDone
+		if c.FaxCall() {
+			c.EndSegment("fax")
+			c.DiscardRecording(a.rec)
+			return
+		}
 		c.EndSegment("message")
 		a.s.save(a.info)
 	}
+}
+
+// ForAPerson implements engine.ForAPerson: a caller who hears the
+// greeting or leaves a message calls for the box's person, so a call
+// fax detection takes from here and that brings no page is a missed call,
+// of the box's extension for a box of one (#1522); a shared box names
+// nobody.
+func (a *leave) ForAPerson() (bool, string) {
+	if a.state != leaveGreeting && a.state != leaveRecording && a.state != leaveReview {
+		return false, ""
+	}
+	if a.box.Kind == BoxExtension && a.box.ExtensionID != nil {
+		return true, strconv.FormatInt(*a.box.ExtensionID, 10)
+	}
+	return true, ""
 }

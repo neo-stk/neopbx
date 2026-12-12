@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Builds the desktop app for release with <version>, packages it for this
+# system, then installs, starts and removes each package on this runner
+# (docs/mobile.md, "Packages"):
+#
+#   - Linux (tool/package_linux.sh): the deb with apt, the AppImage as it
+#     is, the rpm with dnf in a Fedora container;
+#   - Windows (tool/package_windows.sh, in Git Bash): the installer for one
+#     person silently, the MSI with msiexec and a preset server;
+#   - macOS (tool/package_macos.sh): the disk image, its app copied to
+#     Applications as a person would, and deleted again.
+#
+# Started, each must write its start with the build's version into the app's
+# log and keep running; removed, nothing of it may stay. Usage, from
+# apps/mobile:
+#
+#   tool/ci_desktop_packages.sh <version>
+set -euo pipefail
+
+version="${1:?version}"
+cd "$(dirname "$0")/.."
+case "$(uname -s)" in
+  Linux) system=linux ;;
+  MINGW* | MSYS*) system=windows ;;
+  Darwin) system=macos ;;
+  *) echo "ci_desktop_packages.sh: no packages for $(uname -s)" >&2; exit 2 ;;
+esac
+# The API client is not in git; the build compiles before its hook has
+# written it, so write it first (docs/mobile.md)
+dart run tool/gen_api.dart
+flutter build "$system" --release --build-name="$version" --dart-define=NEOPBX_VERSION="$version"
+rm -rf build/packages
+bash "tool/package_$system.sh" "$version"
+packages="$PWD/build/packages"
+
+fail() {
+  echo "ci_desktop_packages.sh: $*" >&2
+  exit 1
+}
+
+# Waits until the app's log under $1 has its start, with the version the
+# package was built with, and $2 (the app's process) still runs five
+# seconds later. $3 says which package, $4 is the program's output.
+started() {
+  local logs="$1" pid="$2" label="$3" out="$4" found=""
+  for _ in $(seq 1 60); do
+    found="$(grep -rhs '"event":"start"' "$logs" || true)"
+    [ -n "$found" ] && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  if [ -z "$found" ]; then
+    cat "$out" >&2 || true
+    fail "$label did not start"
+  fi
+  grep -q "\"version\":\"$version\"" <<<"$found" || fail "$label started as another version: $found"
+  sleep 5
+  kill -0 "$pid" 2>/dev/null || { cat "$out" >&2 || true; fail "$label ended after its start"; }
+  echo "$label: started as $version"
+}
+
+linux() {
+  local deb rpm appimage
+  deb="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.deb)"
+  rpm="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.rpm)"
+  appimage="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.AppImage)"
+
+  # Starts $1 as a new person on an X server of its own.
+  start() {
+    local program="$1" label="$2" home
+    home="$(mktemp -d)"
+    mkdir -p "$home/state" "$home/config" "$home/data"
+    HOME="$home" XDG_STATE_HOME="$home/state" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" \
+      xvfb-run -a dbus-run-session -- "$program" >"$home/out.log" 2>&1 &
+    local pid=$!
+    started "$home/state/neopbx/logs" "$pid" "$label" "$home/out.log"
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    pkill -f /opt/neopbx/neopbx 2>/dev/null || true
+  }
+
+  # The deb, with apt as a person would.
+  sudo apt-get install -y "$deb" >/dev/null
+  [ "$(cat /opt/neopbx/package-kind)" = deb ] || fail "the deb's package kind is not deb"
+  [ -f /usr/share/applications/neopbx.desktop ] || fail "the deb has no menu entry"
+  start /usr/bin/neopbx deb
+  sudo apt-get remove -y neopbx-desktop >/dev/null
+  for p in /opt/neopbx /usr/bin/neopbx /usr/share/applications/neopbx.desktop; do
+    [ ! -e "$p" ] && [ ! -L "$p" ] || fail "$p is still there after removing the deb"
+  done
+  echo "deb: installed, started and removed"
+
+  # The AppImage, as it is downloaded.
+  chmod +x "$appimage"
+  start "$appimage" AppImage
+
+  # The rpm, with dnf on Fedora: installed, its kind, removed.
+  docker run --rm -v "$packages:/packages:ro" fedora:41 bash -c "
+    set -e
+    dnf -q install -y /packages/$(basename "$rpm") >/dev/null
+    [ \"\$(cat /opt/neopbx/package-kind)\" = rpm ]
+    [ -x /opt/neopbx/neopbx ] && [ -L /usr/bin/neopbx ]
+    dnf -q remove -y neopbx-desktop >/dev/null
+    [ ! -e /opt/neopbx ] && [ ! -L /usr/bin/neopbx ]
+  "
+  echo "rpm: installed and removed on Fedora"
+}
+
+windows() {
+  local exe msi
+  exe="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.exe)"
+  msi="$(ls "$packages"/neopbx-desktop-"$version"-windows-x64.msi)"
+  local uninstall_key='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\org.neopbx.app'
+  local local_app_data
+  local_app_data="$(cygpath -u "$LOCALAPPDATA")"
+
+  # Starts $1 with an app folder of its own (LOCALAPPDATA), as a new
+  # person's first start.
+  start() {
+    local program="$1" label="$2" home
+    home="$(mktemp -d)"
+    LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$program" >"$home/out.log" 2>&1 &
+    local pid=$!
+    started "$home/NeoPBX/logs" "$pid" "$label" "$home/out.log"
+    taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
+    wait "$pid" 2>/dev/null || true
+  }
+
+  # PowerShell for what Git Bash can't ask Windows.
+  ask_windows() { powershell -NoProfile -NonInteractive -Command "$1"; }
+
+  # The installer for one person, silently.
+  local dir="$local_app_data/Programs/NeoPBX"
+  MSYS_NO_PATHCONV=1 "$exe" /S
+  for _ in $(seq 1 60); do [ -f "$dir/neopbx.exe" ] && [ -f "$dir/uninstall.exe" ] && break; sleep 1; done
+  [ -f "$dir/neopbx.exe" ] || fail "the installer put no neopbx.exe in $dir"
+  [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
+  reg query "$uninstall_key" //v DisplayVersion | grep -q "$version" || fail "Apps & features does not list $version"
+  start "$dir/neopbx.exe" installer
+  MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
+  for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
+  [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"
+  if reg query "$uninstall_key" >/dev/null 2>&1; then fail "Apps & features still lists NeoPBX"; fi
+  echo "installer: installed, started and removed"
+
+  # The MSI for every person, with a preset server, as an administrator
+  # rolls it out.
+  local code
+  code="$(ask_windows "(Start-Process msiexec -ArgumentList '/i','$(cygpath -w "$msi")','/qn','SERVER=https://pbx.fernhill.example' -Wait -PassThru).ExitCode")"
+  [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /i ended with $code"
+  local program_files
+  program_files="$(cygpath -u "$PROGRAMFILES")/NeoPBX"
+  [ -f "$program_files/neopbx.exe" ] || fail "the MSI put no neopbx.exe in $program_files"
+  [ "$(tr -d '\r\n' <"$program_files/package-kind")" = msi ] || fail "the MSI's package kind is not msi"
+  local args
+  args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
+  [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
+  start "$program_files/neopbx.exe" MSI
+  code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
+  [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
+  [ ! -e "$program_files" ] || fail "$program_files is still there after uninstalling the MSI"
+  echo "MSI: installed with a preset server, started and removed"
+}
+
+macos() {
+  local dmg mount=/Volumes/NeoPBX app=/Applications/NeoPBX.app
+  dmg="$(ls "$packages"/neopbx-desktop-"$version"-macos-*.dmg)"
+
+  # From the disk image to Applications, as a person would.
+  hdiutil attach -nobrowse -quiet -mountpoint "$mount" "$dmg"
+  [ -L "$mount/Applications" ] || fail "the disk image has no link to Applications"
+  cp -R "$mount/NeoPBX.app" /Applications/
+  hdiutil detach -quiet "$mount"
+  [ "$(cat "$app/Contents/MacOS/package-kind")" = dmg ] || fail "the disk image's package kind is not dmg"
+  codesign --verify --deep "$app" || fail "the app's signature does not hold"
+
+  # Started as a new person (its folder in HOME).
+  local home
+  home="$(mktemp -d)"
+  HOME="$home" "$app/Contents/MacOS/NeoPBX" >"$home/out.log" 2>&1 &
+  local pid=$!
+  started "$home/Library/Application Support/org.neopbx.app/logs" "$pid" "disk image" "$home/out.log"
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+
+  # Removed as a person would: the app to the bin.
+  rm -rf "$app"
+  [ ! -e "$app" ] || fail "$app is still there"
+  echo "disk image: installed, started and removed"
+}
+
+"$system"

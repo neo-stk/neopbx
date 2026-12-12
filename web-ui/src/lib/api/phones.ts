@@ -118,14 +118,16 @@ export const PhoneProvisioning = v.object({
 		sip_port: v.number(),
 		transport: v.string(),
 		user: v.string(),
-		password: v.string(),
+		// The device whose password Show password asks for; "" while the
+		// phone has none. No password comes with it (decision P91).
+		device_id: v.string(),
 		// A DECT base's handsets past the first (#1121)
 		handsets: v.array(
 			v.object({
 				slot: v.number(),
 				extension_number: v.string(),
 				user: v.string(),
-				password: v.string()
+				device_id: v.string()
 			})
 		)
 	})
@@ -153,7 +155,9 @@ export const FETCH_REASONS = [
 	'needs_https',
 	'first_contact',
 	'not_ready',
+	'identity_changed',
 	'untrusted_proxy',
+	'tls_refused',
 	'error'
 ] as const;
 export type FetchReason = (typeof FETCH_REASONS)[number];
@@ -171,7 +175,9 @@ export const PhoneFetch = v.object({
 	result: v.picklist(['served', 'refused']),
 	reason: v.picklist(FETCH_REASONS),
 	secure: v.boolean(),
-	certificate: v.picklist(['verified', 'none', 'invalid'])
+	certificate: v.picklist(['verified', 'none', 'invalid']),
+	// The phone identified itself differently from its last fetch (P98)
+	identity_changed: v.boolean()
 });
 export type PhoneFetch = v.InferOutput<typeof PhoneFetch>;
 export const PhoneFetchPage = pageOf(PhoneFetch);

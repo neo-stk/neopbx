@@ -18,6 +18,8 @@ func TestEverySnomFamilyFetchesThroughTheGuard(t *testing.T) {
 		{"snom-d785", "Mozilla/4.0 (compatible; snomD785-SIP 10.1.226.13 1.1.5 000413AABB01 SXM:0 UXM:0 UXMC:0)"},
 		{"snom-d815wb", "Mozilla/4.0 (compatible; snomD815WB-SIP 10.1.226.13 1.1.5 000413AABB01 SXM:0 UXM:0 UXMC:0)"},
 		{"snom-d895m", "Mozilla/4.0 (compatible; snomD895M-SIP 10.1.226.13 1.1.5 000413AABB01 SXM:0 UXM:0 UXMC:0)"},
+		{"snom-pa1p", "Mozilla/4.0 (compatible; snomPA1P-SIP 10.1.226.13 1.1.5 000413AABB01 SXM:0 UXM:0 UXMC:0)"},
+		{"snom-sp800", "Mozilla/4.0 (compatible; snomSP800-SIP 10.1.226.13 1.1.5 000413AABB01 SXM:0 UXM:0 UXMC:0)"},
 	} {
 		t.Run(tc.model, func(t *testing.T) {
 			e := newTestEnv(t)

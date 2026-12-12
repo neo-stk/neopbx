@@ -12,6 +12,10 @@ abstract interface class DesktopLinks {
   /// Whether the app was started with `--hidden` (autostart at sign-in).
   Future<bool> startedHidden();
 
+  /// The server of `--server=https://...` (an installer, Intune or a group
+  /// policy sets it), or null.
+  Future<String?> startServer();
+
   /// Links that arrive while the app runs.
   Stream<String> get links;
 }
@@ -68,6 +72,12 @@ class PlatformDesktopLinks implements DesktopLinks {
   Future<bool> startedHidden() async => (await _startInfo())['hidden'] == true;
 
   @override
+  Future<String?> startServer() async {
+    final server = (await _startInfo())['server'];
+    return server is String && server.trim().isNotEmpty ? server.trim() : null;
+  }
+
+  @override
   Stream<String> get links => _links.stream;
 
   void dispose() {
@@ -85,6 +95,9 @@ class NoDesktopLinks implements DesktopLinks {
 
   @override
   Future<bool> startedHidden() async => false;
+
+  @override
+  Future<String?> startServer() async => null;
 
   @override
   Stream<String> get links => const Stream.empty();

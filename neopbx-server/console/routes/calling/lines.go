@@ -30,6 +30,7 @@ func (h *handlers) registerLines() {
 	d.Router.Get("/api/trunks/states", h.trunkStates, d.RequirePermission("trunk.view"))
 	d.Router.Post("/api/trunks/{id}/test", h.testTrunk, d.RequirePermission("trunk.edit"))
 	d.Router.Get("/api/trunks/{id}/history", h.trunkHistory, d.RequirePermission("trunk.view"))
+	d.Router.Get("/api/trunks/{id}/called-places", h.calledPlaces, d.RequirePermission("trunk.edit"))
 }
 
 func (h *handlers) lineReader() lines.Reader { return lines.Reader{PBX: h.d.PBX, Live: h.d.Live} }
@@ -124,6 +125,50 @@ const addressPassword = "address-only"
 func lineAddress(t calling.Trunk) (astconf.Trunk, error) {
 	at, _, err := calling.TrunkConfig(t, addressPassword, nil)
 	return at, err
+}
+
+// calledPlace is what the places of the called number carried on one of a
+// line's last inbound calls (engine.CalledPlaces).
+type calledPlace struct {
+	At          httpx.Time `json:"at"`
+	Request     string     `json:"request"`
+	To          string     `json:"to"`
+	CalledParty string     `json:"called_party"`
+	Header      string     `json:"header"`
+	HeaderValue string     `json:"header_value"`
+	Used        string     `json:"used"`
+}
+
+// calledPlaces answers what the request, To and P-Called-Party-ID (and the
+// header the line reads, when it reads one) carried on the line's last
+// inbound calls since the server started, newest first, so an admin sees
+// where the provider puts the full number. To may hold the provider
+// account's name, half of its sign-in, so only trunk.edit for every
+// department sees it, as for the account itself (hideLogin).
+func (h *handlers) calledPlaces(w http.ResponseWriter, r *http.Request) {
+	t, ok := h.trunk(w, r, "trunk.edit")
+	if !ok {
+		return
+	}
+	limit, offset, ok := kit.PageParams(w, r, 10, 10)
+	if !ok {
+		return
+	}
+	var all []engine.CalledPlaces
+	if rd := h.d.PBX; rd != nil {
+		if eng := rd.Engine(); eng != nil {
+			all = eng.CalledPlaces(idText(t.ID))
+		}
+	}
+	items := []calledPlace{}
+	for i, p := range all {
+		if i < offset || len(items) >= limit {
+			continue
+		}
+		items = append(items, calledPlace{At: httpx.TimeOf(p.At), Request: p.Request, To: p.To, CalledParty: p.CalledParty,
+			Header: p.Header, HeaderValue: p.HeaderValue, Used: p.Used})
+	}
+	kit.OK(w, r, kit.Page[calledPlace]{Items: items, Total: len(all), Limit: limit, Offset: offset})
 }
 
 // trunkEvent is one change of a line's state the event log holds.

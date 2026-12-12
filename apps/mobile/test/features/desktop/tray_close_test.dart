@@ -1,0 +1,239 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/phone_systems/phone_system.dart';
+import 'package:neopbx/core/platform/desktop_links.dart';
+import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/features/desktop/desktop_integration.dart';
+import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/tray/system_tray.dart';
+import 'package:neopbx/features/desktop/tray/tray_icon.dart';
+import 'package:neopbx/features/desktop/tray/tray_model.dart';
+import 'package:neopbx/features/desktop/tray/tray_providers.dart';
+import 'package:neopbx/features/settings/settings_screen.dart';
+import 'package:neopbx/l10n/gen/app_localizations_en.dart';
+
+import '../../support/harness.dart';
+
+/// Closing the window while the tray is there (P87): the first close says
+/// once, in one sentence, that the app keeps running so calls still ring;
+/// the answer becomes the setting "Keep running in the tray when you close
+/// the window", on by default.
+
+const _desktop = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
+
+class _Tray implements SystemTray {
+  final _clicks = StreamController<String>.broadcast();
+
+  void click(String id) => _clicks.add(id);
+
+  @override
+  Future<bool> set({required TrayIconImage icon, required String tooltip, required List<TrayItem> menu}) async => true;
+
+  @override
+  Future<void> remove() async {}
+
+  @override
+  Stream<String> get clicks => _clicks.stream;
+}
+
+class _Links implements DesktopLinks {
+  const _Links();
+
+  @override
+  Future<List<String>> takeInitialLinks() async => const [];
+
+  @override
+  Future<bool> startedHidden() async => false;
+
+  @override
+  Future<String?> startServer() async => null;
+
+  @override
+  Stream<String> get links => const Stream.empty();
+}
+
+/// One screen whose both side edges are free.
+const _screen = ScreenInfo(
+  bounds: Rect.fromLTWH(0, 0, 1920, 1080),
+  work: Rect.fromLTWH(0, 0, 1920, 1040),
+  primary: true,
+);
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
+  WidgetTester tester, {
+  Map<String, String> prefs = const {},
+}) async {
+  final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), const [
+    _screen,
+  ], const Rect.fromLTWH(700, 200, 416, 720));
+  final tray = _Tray();
+  final container = await pumpApp(
+    tester,
+    size: const Size(416, 720),
+    extraPrefs: {'desktop.dock': 'false', ...prefs},
+    overrides: [
+      desktopWindowProvider.overrideWithValue(window),
+      desktopIntegrationProvider.overrideWithValue(
+        DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
+      ),
+      systemTrayProvider.overrideWithValue(tray),
+      desktopLinksProvider.overrideWithValue(const _Links()),
+      // The icon is drawn from an image, which needs real time: not here.
+      trayMarkToneProvider.overrideWith((ref) => Completer<TrayMarkTone>().future),
+    ],
+  );
+  container.listen(trayProvider, (_, _) {});
+  await _settle(tester);
+  return (container, window, tray);
+}
+
+void main() {
+  final l10n = AppLocalizationsEn();
+
+  testWidgets('the first close asks once; Keep running hides the window now and at every close after', (tester) async {
+    final (container, window, _) = await _pump(tester);
+    window.close();
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsOneWidget);
+    // The question and its two answers, nothing that repeats the question.
+    final words = find.descendant(of: find.byKey(const ValueKey('tray-close')), matching: find.byType(Text));
+    expect(words.evaluate().map((e) => (e.widget as Text).data).toList(), [
+      l10n.desktopKeepInTray,
+      l10n.desktopTrayKeepRunning,
+      l10n.desktopTrayQuit,
+    ]);
+    expect(window.events, isEmpty, reason: 'nothing happens before the person answers');
+
+    await tester.tap(find.byKey(const ValueKey('tray-close-keep')));
+    await _settle(tester);
+    expect(window.events, ['hide']);
+    expect(container.read(desktopSettingsProvider).value!.keepInTray, isTrue);
+    expect(await container.read(preferencesProvider).getString(trayCloseToldKey), 'true');
+
+    window.close();
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsNothing, reason: 'said once');
+    expect(window.events, ['hide', 'hide']);
+  }, variant: _desktop);
+
+  testWidgets('a docked strip opens its column for the question', (tester) async {
+    final (container, window, _) = await _pump(tester, prefs: {'desktop.dock': 'true'});
+    container.read(stripProvider.notifier).fold();
+    await _settle(tester);
+    expect(container.read(stripProvider).expanded, isFalse);
+    window.close();
+    await _settle(tester);
+    expect(container.read(stripProvider).expanded, isTrue);
+    expect(find.byKey(const ValueKey('tray-close')), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'nothing runs over');
+  }, variant: _desktop);
+
+  testWidgets('Quit at the first close quits, and turns the setting off so later closes quit too', (tester) async {
+    final (container, window, _) = await _pump(tester);
+    window.close();
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('tray-close-quit')));
+    await _settle(tester);
+    expect(window.events, ['quit']);
+    expect(container.read(desktopSettingsProvider).value!.keepInTray, isFalse);
+
+    window.close();
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsNothing);
+    expect(window.events, ['quit', 'quit']);
+  }, variant: _desktop);
+
+  testWidgets('dismissing the question leaves the window open and asks again at the next close', (tester) async {
+    final (_, window, _) = await _pump(tester);
+    window.close();
+    await _settle(tester);
+    await tester.tap(find.bySemanticsLabel('Close').last);
+    await _settle(tester);
+    expect(window.events, isEmpty);
+
+    window.close();
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('tray-close')), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('the setting is in Settings while the tray is there, and decides the close', (tester) async {
+    final (container, window, _) = await _pump(tester, prefs: {trayCloseToldKey: 'true'});
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('desktop-keep-in-tray')), findsNothing, reason: 'no tray yet: no dead control');
+
+    container.read(trayShownProvider.notifier).set(true);
+    await _settle(tester);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('desktop-keep-in-tray')),
+      find.byType(SettingsScreen),
+      const Offset(0, -200),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('desktop-keep-in-tray')));
+    await _settle(tester);
+    expect(container.read(desktopSettingsProvider).value!.keepInTray, isFalse);
+
+    window.close();
+    await _settle(tester);
+    expect(window.events, ['quit']);
+  }, variant: _desktop);
+
+  testWidgets('phone links sit under Start and phone links, before the screen edge group', (tester) async {
+    final (container, _, _) = await _pump(tester);
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('desktop-dock')),
+      find.byType(SettingsScreen),
+      const Offset(0, -200),
+    );
+    await _settle(tester);
+    final links = tester.getRect(find.byKey(const ValueKey('desktop-open-links')));
+    final edgeGroup = tester.getRect(find.text(l10n.desktopStripEdge));
+    expect(links.bottom, lessThanOrEqualTo(edgeGroup.top));
+    // The keyboard group, where shown, comes after the links, not between.
+    final keyboard = find.text(l10n.desktopShortcutsTitle);
+    if (keyboard.evaluate().isNotEmpty) expect(links.bottom, lessThanOrEqualTo(tester.getRect(keyboard).top));
+  }, variant: _desktop);
+
+  testWidgets('Dock to the screen edge in the tray menu docks at a free edge, and undocks', (tester) async {
+    final (container, window, tray) = await _pump(tester);
+    expect(container.read(trayViewProvider).menu.where((i) => i.id == TrayAction.dock).single.checked, isFalse);
+    tray.click(TrayAction.dock);
+    await _settle(tester);
+    expect(container.read(desktopSettingsProvider).value!.dockToEdge, isTrue);
+    expect(window.events, ['show']);
+    expect(container.read(trayViewProvider).menu.where((i) => i.id == TrayAction.dock).single.checked, isTrue);
+
+    tray.click(TrayAction.dock);
+    await _settle(tester);
+    expect(container.read(desktopSettingsProvider).value!.dockToEdge, isFalse);
+  }, variant: _desktop);
+
+  test('the menu has no dock item where the system cannot dock', () {
+    TrayView view(bool? docked) => trayView(
+      l10n: l10n,
+      call: null,
+      systems: PhoneSystems.empty,
+      status: null,
+      recent: const [],
+      count: 0,
+      docked: docked,
+    );
+    expect(view(null).menu.map((i) => i.id), isNot(contains(TrayAction.dock)));
+    expect(view(false).menu.map((i) => i.id).toList(), ['state', '', 'show', 'dock', 'settings', 'quit']);
+    expect(view(true).menu.singleWhere((i) => i.id == TrayAction.dock).checked, isTrue);
+  });
+}

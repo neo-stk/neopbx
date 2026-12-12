@@ -12,6 +12,10 @@ add_executable(${BINARY_NAME} WIN32
   "single_instance.cpp"
   "desktop_window.cpp"
   "desktop_sound.cpp"
+  "desktop_sound_outputs.cpp"
+  "desktop_tray.cpp"
+  "desktop_headset.cpp"
+  "desktop_shortcuts.cpp"
   "main.cpp"
   "utils.cpp"
   "win32_window.cpp"
@@ -39,6 +43,10 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "ncrypt.lib" "bcrypt.lib" "shell32.lib" "winmm.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+
+# The ring output's choice, tested on its own (tool/ci_desktop_smoke.sh).
+add_executable(desktop_sound_test "desktop_sound_test.cpp" "desktop_sound_outputs.cpp")
+apply_standard_settings(desktop_sound_test)
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

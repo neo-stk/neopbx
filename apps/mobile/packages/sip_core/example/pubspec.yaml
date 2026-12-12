@@ -1,0 +1,19 @@
+name: sip_core_example
+description: Developer test app for the native SIP engine; its integration test calls over the loopback on every system.
+publish_to: none
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sip_core:
+    path: ../
+
+dev_dependencies:
+  flutter_lints: 6.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter

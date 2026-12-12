@@ -194,6 +194,14 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, http.StatusBadRequest, key, code, vars)
 		return
 	}
+	// A new range must leave out the port browsers never send to. A range
+	// that holds it already stays as it is until it is changed, and Admin
+	// Home asks for that change.
+	rangeChanged := next.RTPPortStart != old.RTPPortStart || next.RTPPortEnd != old.RTPPortEnd
+	if rangeChanged && config.RTPRangeHoldsBlockedPort(next.RTPPortStart, next.RTPPortEnd) {
+		fail(w, r, http.StatusBadRequest, "api_errors.network_rtp_blocked_port", "rtp_range_holds_blocked_port", nil)
+		return
+	}
 	// The last word is the configuration writer's: the system part of
 	// Asterisk's configuration must pass its check.
 	try := *cfg
@@ -221,6 +229,15 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	add("sip_tls_port", keySIPTLSPort, old.SIPTLSPort, next.SIPTLSPort, strconv.Itoa(next.SIPTLSPort))
 	add("rtp_port_start", keyRTPStart, old.RTPPortStart, next.RTPPortStart, strconv.Itoa(next.RTPPortStart))
 	add("rtp_port_end", keyRTPEnd, old.RTPPortEnd, next.RTPPortEnd, strconv.Itoa(next.RTPPortEnd))
+	// The range is saved whole: a saved port that loads as another value (the
+	// old default's start 10000 loads as 10082) must not come back next to
+	// a new other end, as a range that holds 10080.
+	if rangeChanged && old.RTPPortStart == next.RTPPortStart {
+		rows = append(rows, [2]string{keyRTPStart, strconv.Itoa(next.RTPPortStart)})
+	}
+	if rangeChanged && old.RTPPortEnd == next.RTPPortEnd {
+		rows = append(rows, [2]string{keyRTPEnd, strconv.Itoa(next.RTPPortEnd)})
+	}
 	add("external_address", keyExternalAddress, old.ExternalAddress, next.ExternalAddress, next.ExternalAddress)
 	add("local_networks", keyLocalNetworks, strings.Join(old.LocalNetworks, ","), strings.Join(next.LocalNetworks, ","), strings.Join(next.LocalNetworks, ","))
 	next.AutomaticLocalNetworks = model.System.AutomaticLocalNetworks()

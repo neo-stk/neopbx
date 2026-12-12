@@ -13,6 +13,11 @@ export interface SwTexts {
 	incoming: string;
 	open_to_answer: string;
 	missed: string;
+	/** A missed call fax detection took: it sounded like a fax machine */
+	missed_fax: string;
+	/** A fax arrived: the title, and a body that names nothing of its sender */
+	fax: string;
+	fax_body: string;
 	test: string;
 	test_body: string;
 	chat: string;
@@ -23,6 +28,9 @@ export const ENGLISH_TEXTS: SwTexts = {
 	incoming: 'Incoming call',
 	open_to_answer: 'Open NeoPBX to answer.',
 	missed: 'Missed call',
+	missed_fax: 'Missed call, sounded like a fax machine',
+	fax: 'New fax',
+	fax_body: 'Open NeoPBX to read it.',
 	test: 'NeoPBX notifications work',
 	test_body: 'Incoming calls will show here when no NeoPBX tab is open.',
 	chat: 'New chat message',
@@ -31,26 +39,33 @@ export const ENGLISH_TEXTS: SwTexts = {
 
 /** What the server pushes (webpush.Message). */
 export interface PushMessage {
-	type: 'call' | 'missed' | 'test' | 'chat';
+	type: 'call' | 'missed' | 'test' | 'chat' | 'fax';
 	call_id?: string;
+	/** The fax of a "fax" push: one arrived in a box the person reads */
+	fax_id?: string;
 	conversation_id?: string;
 	at?: string;
 	from_name?: string;
 	from_number?: string;
+	/** A missed call fax detection took and that brought no page */
+	as_fax?: boolean;
 }
 
 export function readPush(data: unknown): PushMessage | null {
 	if (!data || typeof data !== 'object') return null;
 	const m = data as Record<string, unknown>;
-	if (m.type !== 'call' && m.type !== 'missed' && m.type !== 'test' && m.type !== 'chat') return null;
+	if (m.type !== 'call' && m.type !== 'missed' && m.type !== 'test' && m.type !== 'chat' && m.type !== 'fax')
+		return null;
 	const str = (k: string) => (typeof m[k] === 'string' ? (m[k] as string) : undefined);
 	return {
 		type: m.type,
 		call_id: str('call_id'),
+		fax_id: str('fax_id'),
 		conversation_id: str('conversation_id'),
 		at: str('at'),
 		from_name: str('from_name'),
-		from_number: str('from_number')
+		from_number: str('from_number'),
+		as_fax: m.as_fax === true || undefined
 	};
 }
 
@@ -76,7 +91,9 @@ export function notificationFor(
 		? 'push-call-' + m.call_id
 		: m.conversation_id
 			? 'push-chat-' + m.conversation_id
-			: 'push-' + m.type;
+			: m.fax_id
+				? 'neopbx-fax-' + m.fax_id
+				: 'push-' + m.type;
 	const base = { icon, badge: icon, tag, timestamp: m.at ? Date.parse(m.at) || Date.now() : Date.now() };
 	switch (m.type) {
 		case 'call':
@@ -107,9 +124,22 @@ export function notificationFor(
 					}
 				}
 			};
+		case 'fax':
+			// Names no sender: the Fax tab opens the fax if the person still may read it
+			return {
+				title: texts.fax,
+				options: {
+					...base,
+					body: texts.fax_body,
+					data: {
+						url: scope + 'phone/fax' + (m.fax_id ? '?fax=' + encodeURIComponent(m.fax_id) : ''),
+						call_id: null
+					}
+				}
+			};
 		case 'missed':
 			return {
-				title: texts.missed,
+				title: m.as_fax ? texts.missed_fax : texts.missed,
 				options: { ...base, body: who, data: { url: scope + 'phone/history?show=missed', call_id: null } }
 			};
 		default:

@@ -1,19 +1,48 @@
+import at from '../../../neopbx-server/numbering/countries/at.json' with { type: 'json' };
+import ch from '../../../neopbx-server/numbering/countries/ch.json' with { type: 'json' };
+import de from '../../../neopbx-server/numbering/countries/de.json' with { type: 'json' };
+import fr from '../../../neopbx-server/numbering/countries/fr.json' with { type: 'json' };
+import it from '../../../neopbx-server/numbering/countries/it.json' with { type: 'json' };
+import lu from '../../../neopbx-server/numbering/countries/lu.json' with { type: 'json' };
+
 /**
  * Numbers that come from outside the web caller: tel:, callto: and sip:
  * links the system hands the app, and the text of the selection or the
  * clipboard when the dial shortcut is pressed.
  */
 
-const NUMBER = /^\+?[0-9*#]{1,32}$/;
+/**
+ * Codes after which a number may carry a number in international form,
+ * plus and all ("#31#+49112", France's "3651+3317"): the codes that hide or
+ * show the caller's number for one call and the anonymous prefixes of the
+ * server's number plans (Go numbering.PlusPrefixes), which take an
+ * emergency number in that form. numbers-plans.test.ts compares this list
+ * with the plans.
+ */
+export const PLUS_PREFIXES: readonly string[] = ['#31#', '*31#', '3651'];
+
+const NUMBER = new RegExp(
+	`^(?:\\+|${PLUS_PREFIXES.map((p) => p.replace(/[*#+]/g, '\\$&') + '\\+').join('|')})?[0-9*#]{1,32}$`
+);
 const LINK_SCHEME = /^(tel|callto|sip):/i;
+
+/**
+ * The server's number plans, built into the app (and the browser
+ * extension): every one of them, numbers-plans.test.ts fails when the
+ * folder holds another.
+ */
+export const PLAN_FILES = [at, ch, de, fr, it, lu] as const;
 
 export type LinkScheme = 'tel' | 'callto' | 'sip';
 
 /**
  * Common emergency numbers across Europe, North America, Australia and
- * international standards. Links targeting these always ask for confirmation.
+ * international standards, and those of every country a NeoPBX server can
+ * be in. Without a phone system's own list, links to these always ask for
+ * confirmation (P90).
  */
 const EMERGENCY_NUMBERS = new Set([
+	...PLAN_FILES.flatMap((p) => p.emergency.numbers),
 	'112',
 	'110',
 	'911',
@@ -82,7 +111,9 @@ export function schemeOfLink(link: string): LinkScheme | null {
  * Examples: "tel:+49-30-23125000", "callto://202", "sip:202@pbx.example.com".
  */
 export function numberOfLink(link: string): string | null {
-	const m = /^(tel|callto|sip):(?:\/\/)?([^?;#]*)/i.exec(link.trim());
+	// A raw # belongs to the number ("tel:*31#112", as the phone app reads it),
+	// not to a fragment: RFC 3966 wants %23, but pages and apps write it raw.
+	const m = /^(tel|callto|sip):(?:\/\/)?([^?;]*)/i.exec(link.trim());
 	if (!m) return null;
 	const scheme = m[1]!.toLowerCase();
 	let target = m[2]!;
@@ -99,17 +130,66 @@ export function numberOfLink(link: string): string | null {
 	return cleanNumber(raw);
 }
 
-/** Whether a cleaned or raw number is a known emergency number. */
-export function isEmergencyNumber(input: string): boolean {
+/**
+ * What a phone system says of its emergency numbers
+ * (GET /api/emergency/numbers): its country, the numbers and every form
+ * the server takes, without separators, mapped to the number.
+ */
+export interface EmergencyList {
+	country: string;
+	numbers: string[];
+	forms: Record<string, string>;
+}
+
+/**
+ * The data of a GET /api/emergency/numbers answer, or null when it is not
+ * one. A list without numbers or forms counts as none, so every country's
+ * numbers count (P90), as in the phone app.
+ */
+/**
+ * The most a phone system's emergency list may hold; the largest plan
+ * (France) has 12 numbers and 480 forms. A list over these, from a broken or
+ * hostile server, counts as none (#1363), as in the phone app.
+ */
+export const LIST_LIMITS = { numbers: 64, forms: 5000, formLength: 40 } as const;
+
+export function parseEmergencyList(data: unknown): EmergencyList | null {
+	if (!data || typeof data !== 'object') return null;
+	const d = data as Record<string, unknown>;
+	if (typeof d.country !== 'string' || !Array.isArray(d.numbers) || !d.forms || typeof d.forms !== 'object')
+		return null;
+	if (!d.numbers.every((n) => typeof n === 'string')) return null;
+	const long = (v: string) => v.length > LIST_LIMITS.formLength;
+	if (d.numbers.length > LIST_LIMITS.numbers || (d.numbers as string[]).some(long)) return null;
+	const forms: Record<string, string> = {};
+	let count = 0;
+	for (const [k, v] of Object.entries(d.forms as Record<string, unknown>)) {
+		if (typeof v !== 'string' || long(k) || long(v) || ++count > LIST_LIMITS.forms) return null;
+		forms[k] = v;
+	}
+	if (d.numbers.length === 0 || count === 0) return null;
+	return { country: d.country, numbers: d.numbers as string[], forms };
+}
+
+/**
+ * Whether a cleaned or raw number is an emergency number. With the lists
+ * of the phone systems the number may go to, by their forms; when one of
+ * them has none yet, every country's numbers count (P90): an emergency
+ * call is never treated as an ordinary one because the app was unsure.
+ */
+export function isEmergencyNumber(input: string, lists: readonly (EmergencyList | null)[] = []): boolean {
 	const cleaned = cleanNumber(input);
 	if (!cleaned) return false;
+	if (lists.length > 0 && lists.every((l) => l !== null))
+		return lists.some((l) => Object.hasOwn(l!.forms, cleaned));
 	const bare = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
 	return EMERGENCY_NUMBERS.has(bare);
 }
 
 /** Formats a dialable number for display with single spaces (Quiet rules). */
 export function formatDisplayNumber(raw: string): string {
-	if (/^030\d{5,}$/.test(raw)) return [raw.slice(0, 3), raw.slice(3, 8), raw.slice(8)].filter(Boolean).join(' ');
+	if (/^030\d{5,}$/.test(raw))
+		return [raw.slice(0, 3), raw.slice(3, 8), raw.slice(8)].filter(Boolean).join(' ');
 	if (/^\+4930\d{5,}$/.test(raw))
 		return [raw.slice(0, 3), raw.slice(3, 5), raw.slice(5, 10), raw.slice(10)].filter(Boolean).join(' ');
 	if (/^\+49\d+$/.test(raw)) return [raw.slice(0, 3), raw.slice(3)].filter(Boolean).join(' ');

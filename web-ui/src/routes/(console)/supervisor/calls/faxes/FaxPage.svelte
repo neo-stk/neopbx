@@ -1,208 +1,181 @@
 <!--
-  Fax (/fax): the faxes of the boxes one reads (one's own, those of one's
-  departments, shared boxes one is a member of) and, with fax.view, of
-  every box of the departments it reaches. Received and Sent list them
-  newest first with a link to each PDF, filtered by box and state (the view
-  is in the address: ?tab=&box=&status=&unread=1&page=). Send a fax opens
-  the sheet. Boxes lists the boxes; with fax.edit they are added and
-  changed there, and with number.view the voice numbers and the lines
-  that listen for fax machines show below them. The fax settings are a tab of Settings.
+  Faxes (Supervisor > Calls > Faxes, fax.view or fax.edit): the faxes of
+  the boxes in reach (docs/fax.md, "Who reaches a box") and the boxes.
+
+  Faxes is the web caller's Fax tab in the console's frame: the same
+  store, list row, reader, progress and sender (lib/fax), with the scope
+  of the boxes in reach instead of one's own (mine=false). Received and
+  sent are one list, newest first, with a search and the box filter; on
+  a wide screen the opened fax is beside the list, on a phone it takes
+  the list's place with Back. fax.changed on the console's socket moves a
+  live fax's meter and brings new faxes in. Send a fax opens the shared
+  sender with the boxes the server lets one send from. Select picks
+  several faxes the boxes' `allowed` lets one delete, to delete at once.
+
+  Boxes lists the boxes with the numbers and lines whose faxes arrive in
+  each (with number.view); with fax.edit a box is added and changed there.
+  A number takes faxes by its own switch on its page; the fax settings
+  are under Settings > Mail and fax. The view is in the address
+  (?tab=boxes&box=).
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	// The shared parts' sizes inside .np-shared; the colours stay the console's
+	import '#lib/caller/tokens.css';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import {
-		allBoxes,
-		cancelFax,
-		deleteBox,
-		deleteFax,
-		deleteFaxes,
-		documentURL,
-		getLimits,
-		listDetection,
-		listFaxes,
-		listLineDetection,
-		markRead,
-		removeDetection,
-		removeLineDetection,
-		retryFax,
-		type Fax,
-		type FaxBox,
-		type FaxLimits
-	} from '#lib/api/fax.ts';
+	import { listDetection, listLineDetection, type Fax, type FaxBox } from '#lib/api/fax.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
-	import { listDIDs, type DID } from '#lib/api/schedules.ts';
-	import { listTrunks } from '#lib/api/trunks.ts';
 	import { listUsers, type User } from '#lib/api/users.ts';
-	import {
-		KIND_KEY,
-		STATUS_KEY,
-		canCancel,
-		canDelete,
-		canRetry,
-		detectionRows,
-		errorKey,
-		faxState,
-		faxViewFromParams,
-		faxViewQuery,
-		tabStatuses,
-		type DetectionRow,
-		type FaxTab,
-		type FaxView
-	} from '#lib/fax/fax.ts';
-	import { formatModemRate, formatNumber, formatPhone } from '#lib/i18n/format.ts';
-	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import FaxReader from '#lib/fax/FaxReader.svelte';
+	import FaxRow from '#lib/fax/FaxRow.svelte';
+	import { boxGroups } from '#lib/fax/fax.ts';
+	import { isLive } from '#lib/fax/faxes.ts';
+	import { boxKindKey, deliveriesByBox, type Deliveries } from '#lib/fax/listen.ts';
+	import { faxPictures } from '#lib/fax/pictures.svelte.ts';
+	import { FaxStore, type FaxEvent } from '#lib/fax/store.svelte.ts';
+	import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
+	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import { entryTitle } from '#lib/shell/nav-model.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
-	import CountLine from '#lib/ui/CountLine.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import Empty from '#lib/ui/Empty.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
-	import Pagination from '#lib/ui/Pagination.svelte';
+	import SearchField from '#lib/ui/SearchField.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import Status from '#lib/ui/Status.svelte';
+	import States from '#lib/ui/States.svelte';
 	import Table from '#lib/ui/Table.svelte';
-	import Tabs from '#lib/ui/Tabs.svelte';
-	import Time from '#lib/ui/Time.svelte';
 	import Toolbar from '#lib/ui/Toolbar.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
-	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import type { Column } from '#lib/ui/table.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import BoxSheet from './BoxSheet.svelte';
-	import DetectionDialog from './DetectionDialog.svelte';
-	import SendSheet from './SendSheet.svelte';
+	import ComposeSheet from './ComposeSheet.svelte';
+	import FaxDetail from './FaxDetail.svelte';
 
-	let {
-		area,
-		entry,
-		tabTitleKey = 'server.nav.fax',
-		defaultTab = 'received'
-	}: { area?: string; entry?: string; tabTitleKey?: string; defaultTab?: FaxTab } = $props();
-
-	const PAGE_SIZE = 50;
+	let { area, entry }: { area?: string; entry?: string } = $props();
 
 	const canEditBoxes = canWrite('fax.edit');
-	const canSeeDetection = can('number.view');
-	const canEditDetection = canWrite('number.edit');
+	const canSeeNumbers = can('number.view');
 
-	const view = $derived.by(() => {
-		const v = faxViewFromParams(page.url.searchParams);
-		if (!page.url.searchParams.has('tab') && defaultTab !== 'received') return { ...v, tab: defaultTab };
-		return v;
+	const store = new FaxStore({
+		mine: false,
+		onArrived: (f) =>
+			toast.info(tn('caller.fax.arrived_one', 'caller.fax.arrived_other', f.pages, { name: store.nameOf(f) }))
 	});
 
-	function show(next: Partial<FaxView>) {
-		const merged: FaxView = { ...view, page: 1, ...next };
-		const base = appPath(page.url.pathname);
+	/** The tab and the box from the address; the lists of before (received, sent) are the faxes */
+	const tab = $derived(page.url.searchParams.get('tab') === 'boxes' ? 'boxes' : 'faxes');
+
+	function show(next: { tab?: string; box?: string }) {
+		// A one-off to build the address, not state
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const params = new URLSearchParams();
+		const nextTab = next.tab ?? tab;
+		if (nextTab === 'boxes') params.set('tab', 'boxes');
+		const box = next.box ?? store.box;
+		if (nextTab !== 'boxes' && box) params.set('box', box);
+		const q = params.toString();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void goto(link(`${base}${faxViewQuery(merged)}`), {
-			replace: true,
-			reset: false
-		});
+		void goto(link(`${appPath(page.url.pathname)}${q ? `?${q}` : ''}`), { replace: true, reset: false });
 	}
 
-	// The boxes: for the filter, the send sheet and the Boxes tab.
-	let boxes = $state.raw<FaxBox[]>([]);
-	let boxesLoading = $state(true);
-	let boxesError = $state<string | null>(null);
-	let limits = $state.raw<FaxLimits | null>(null);
-
-	async function loadBoxes() {
-		boxesLoading = true;
-		try {
-			boxes = await allBoxes();
-			boxesError = null;
-		} catch (err) {
-			boxesError = err instanceof ApiError && err.status === 403 ? err.message : t('fax.boxes_failed');
-		} finally {
-			boxesLoading = false;
-		}
-	}
-
+	// The box filter follows the address, so a link to one box's faxes works
 	$effect(() => {
+		const b = page.url.searchParams.get('box') ?? '';
 		untrack(() => {
-			void loadBoxes();
-			getLimits()
-				.then((l) => (limits = l))
-				.catch(() => (limits = null));
+			if (/^\d*$/.test(b) && b !== store.box) store.box = b;
 		});
 	});
 
-	// The faxes of the tab.
-	let rows = $state.raw<Fax[]>([]);
-	let total = $state(0);
-	let loading = $state(true);
-	let loadError = $state<string | null>(null);
-	let selection = $state(new Set<string>());
-	let generation = 0;
+	onMount(() => {
+		void store.load();
+		const off = onConsoleEvents((e) => {
+			if (e.type === 'fax.changed' && e.fax && typeof e.fax === 'object')
+				void store.changed(e.fax as FaxEvent);
+		});
+		return () => {
+			off();
+			faxPictures.forget();
+		};
+	});
 
-	async function loadFaxes() {
-		const v = view;
-		if (v.tab === 'boxes') return;
-		const gen = ++generation;
-		loading = true;
+	// Another fax, or none: the pictures of the one before go
+	$effect(() => {
+		const id = store.openId ?? '';
+		untrack(() => faxPictures.forget(id));
+	});
+
+	let wide = $state(false);
+	$effect(() => {
+		const mq = window.matchMedia('(min-width: 1100px)');
+		wide = mq.matches;
+		const on = () => (wide = mq.matches);
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+
+	const shown = $derived(store.shown);
+	const opened = $derived(store.opened);
+
+	// Picking several faxes to delete them at once, as the web caller's Fax tab does
+	let picking = $state(false);
+	let picked = $state<string[]>([]);
+	const pickable = (f: Fax) => store.allows(f, 'delete');
+	function togglePick(f: Fax) {
+		if (!pickable(f)) return;
+		picked = picked.includes(f.id) ? picked.filter((x) => x !== f.id) : [...picked, f.id];
+	}
+	function stopPicking() {
+		picking = false;
+		picked = [];
+	}
+	async function deletePicked() {
+		const n = picked.length;
+		const yes = await confirm({
+			title: tn('caller.fax.delete_many_title_one', 'caller.fax.delete_many_title_other', n),
+			message: t('caller.fax.delete_message'),
+			confirmLabel: t('caller.fax.delete'),
+			danger: true
+		});
+		if (!yes) return;
 		try {
-			const result = await listFaxes({
-				direction: v.tab === 'sent' ? 'out' : 'in',
-				box_id: v.box || undefined,
-				status: v.status || undefined,
-				unread: v.unread,
-				limit: PAGE_SIZE,
-				offset: (v.page - 1) * PAGE_SIZE
-			});
-			if (gen !== generation) return;
-			rows = result.items;
-			total = result.total;
-			loadError = null;
-			selection = new Set([...selection].filter((id) => result.items.some((f) => f.id === id)));
+			const gone = await store.removeMany(picked);
+			toast.success(tn('caller.fax.deleted_many_one', 'caller.fax.deleted_many_other', gone));
+			stopPicking();
 		} catch (err) {
-			if (gen !== generation) return;
-			loadError = err instanceof ApiError && err.status === 403 ? err.message : t('fax.list_failed');
-		} finally {
-			if (gen === generation) loading = false;
+			toast.error(err instanceof Error && err.message ? err.message : t('fax.action_failed'));
 		}
 	}
 
+	// Side by side, the newest fax that is not on its way is open from the start, unread still
 	$effect(() => {
-		void view.tab;
-		void view.box;
-		void view.status;
-		void view.unread;
-		void view.page;
-		untrack(() => void loadFaxes());
+		if (!wide || tab !== 'faxes' || store.openId || store.state !== 'ready') return;
+		const first = shown.find((f) => !isLive(f, store.progressFor(f))) ?? shown[0];
+		if (first) untrack(() => store.open(first, false));
 	});
 
-	// Detection on voice numbers and on lines, on the Boxes tab.
-	let detection = $state.raw<DetectionRow[]>([]);
-	let detectionLoading = $state(false);
-	let detectionError = $state<string | null>(null);
-	let dids = $state.raw<DID[]>([]);
-	let lines = $state.raw<{ id: string; name: string }[]>([]);
+	// The numbers and lines whose faxes arrive in each box, on the Boxes tab
+	let deliveries = $state.raw(new Map<string, Deliveries>());
 
-	async function loadDetection() {
-		if (!canSeeDetection) return;
-		detectionLoading = true;
+	async function loadDeliveries() {
+		if (!canSeeNumbers) return;
 		try {
 			const [numbers, onLines] = await Promise.all([listDetection(), listLineDetection()]);
-			detection = detectionRows(numbers, onLines);
-			detectionError = null;
-		} catch (err) {
-			detectionError =
-				err instanceof ApiError && err.status === 403 ? err.message : t('fax.detection_failed');
-		} finally {
-			detectionLoading = false;
+			deliveries = deliveriesByBox(numbers, onLines);
+		} catch {
+			// The list of boxes stands without them
+			deliveries = new Map();
 		}
 	}
 
-	// What the box sheet picks from.
+	// What the box sheet picks from
 	let departments = $state.raw<Department[]>([]);
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let people = $state.raw<User[]>([]);
@@ -211,535 +184,327 @@
 	async function loadExtras() {
 		if (extrasLoaded) return;
 		extrasLoaded = true;
-		const [d, x, p, n, l] = await Promise.allSettled([
+		const [d, x, p] = await Promise.allSettled([
 			allDepartments(),
 			allExtensions(),
-			listUsers({ status: 'active', limit: 500, offset: 0 }),
-			canEditDetection ? listDIDs() : Promise.resolve({ items: [] as DID[] }),
-			canEditDetection && can('trunk.view') ? listTrunks() : Promise.resolve({ items: [] })
+			listUsers({ status: 'active', limit: 500, offset: 0 })
 		]);
 		departments = d.status === 'fulfilled' ? d.value : [];
 		extensions = x.status === 'fulfilled' ? x.value : [];
 		people = p.status === 'fulfilled' ? p.value.items : [];
-		dids = n.status === 'fulfilled' ? n.value.items : [];
-		lines = l.status === 'fulfilled' ? l.value.items.map((t) => ({ id: t.id, name: t.name })) : [];
 	}
 
 	$effect(() => {
-		if (view.tab !== 'boxes') return;
+		if (tab !== 'boxes') return;
 		untrack(() => {
-			void loadDetection();
-			if (canEditBoxes || canEditDetection) void loadExtras();
+			void loadDeliveries();
+			if (canEditBoxes) void loadExtras();
 		});
 	});
 
-	let sending = $state(false);
 	let editing = $state<FaxBox | null | undefined>(undefined);
-	let addingDetection = $state(false);
 
-	const boxName = $derived(new Map(boxes.map((b) => [b.id, b.name])));
-
-	function failed(err: unknown) {
-		toast.error(err instanceof Error && err.message ? err.message : t('fax.action_failed'));
-	}
-
-	async function read(f: Fax) {
-		try {
-			await markRead(f.id);
-			toast.success(t('fax.marked_read'));
-			void loadFaxes();
-			void loadBoxes();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	async function retry(f: Fax) {
-		try {
-			await retryFax(f.id);
-			toast.success(t('fax.retried'));
-			void loadFaxes();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	async function cancel(f: Fax) {
-		const ok = await confirm({
-			title: t('fax.cancel_title'),
-			message: t('fax.cancel_confirm', { number: f.remote_number }),
-			confirmLabel: t('fax.cancel_button'),
-			confirmIcon: ICONS.stop,
-			danger: true
-		});
-		if (!ok) return;
-		try {
-			await cancelFax(f.id);
-			toast.success(t('fax.cancelled_done'));
-			void loadFaxes();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	async function remove(f: Fax) {
-		const ok = await confirm({
-			title: t('fax.delete_title'),
-			message: t('fax.delete_confirm'),
-			confirmLabel: t('fax.delete_button'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		try {
-			await deleteFax(f.id);
-			toast.success(t('fax.deleted'));
-			void loadFaxes();
-			void loadBoxes();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	async function removeSelected() {
-		const ids = [...selection];
-		const ok = await confirm({
-			title: t('fax.delete_many_title'),
-			message: t('fax.delete_many_confirm', { count: formatNumber(ids.length) }),
-			confirmLabel: t('fax.delete_button'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		try {
-			const res = await deleteFaxes(ids);
-			toast.success(t('fax.deleted_many', { count: formatNumber(res.deleted) }));
-			selection = new Set();
-			void loadFaxes();
-			void loadBoxes();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	async function removeBox(b: FaxBox) {
-		const ok = await confirm({
-			title: t('fax.delete_box_title'),
-			message: t('fax.delete_box_confirm', { name: b.name }),
-			confirmLabel: t('fax.delete_button'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		try {
-			await deleteBox(b.id);
-			toast.success(t('fax.box_deleted', { name: b.name }));
-			void loadBoxes();
-			void loadDetection();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	/** A number as people read it, a line by its name */
-	function detectionName(d: DetectionRow): string {
-		return d.kind === 'line' ? d.name : formatPhone(d.name);
-	}
-
-	async function removeDetectionRow(d: DetectionRow) {
-		const ok = await confirm({
-			title: t('fax.detection_remove_title'),
-			message: t('fax.detection_remove_confirm', { number: detectionName(d) }),
-			confirmLabel: t('fax.detection_remove_button'),
-			confirmIcon: ICONS.delete,
-			danger: true
-		});
-		if (!ok) return;
-		try {
-			await (d.kind === 'line' ? removeLineDetection(d.id) : removeDetection(d.id));
-			toast.success(t('fax.detection_removed', { number: detectionName(d) }));
-			void loadDetection();
-		} catch (err) {
-			failed(err);
-		}
-	}
-
-	const tabs = $derived([
-		{ id: 'received', label: t('fax.tab_received') },
-		{ id: 'sent', label: t('fax.tab_sent') },
-		{ id: 'boxes', label: t('fax.tab_boxes') }
-	]);
-
-	const boxOptions = $derived([
-		{ value: '', label: t('fax.all_boxes') },
-		...boxes.map((b) => ({ value: b.id, label: b.name }))
-	]);
-	const statusOptions = $derived([
-		{ value: '', label: t('fax.all_statuses') },
-		...tabStatuses(view.tab).map((s) => ({ value: s, label: t(STATUS_KEY[s as keyof typeof STATUS_KEY]) }))
-	]);
-
-	const receivedColumns = $derived<Column<Fax>[]>([
-		{ id: 'received', label: t('fax.col_received'), cell: whenCell, class: 'col-nowrap' },
-		{ id: 'from', label: t('fax.col_from'), cell: fromCell, primary: true, minWidth: '10rem' },
-		{ id: 'box', label: t('fax.col_box'), cell: boxCell },
-		{ id: 'pages', label: t('fax.col_pages'), cell: pagesCell, align: 'num' as const },
-		{ id: 'status', label: t('fax.col_status'), cell: statusCell, class: 'col-nowrap' },
-		{ id: 'document', label: t('fax.col_document'), cell: documentCell },
-		{
-			id: 'actions',
-			label: t('fax.col_actions'),
-			labelHidden: true,
-			cell: actionsCell,
-			align: 'actions' as const
-		}
-	]);
-	const sentColumns = $derived<Column<Fax>[]>([
-		{ id: 'created', label: t('fax.col_created'), cell: whenCell, class: 'col-nowrap' },
-		{ id: 'to', label: t('fax.col_to'), cell: toCell, primary: true, minWidth: '10rem' },
-		{ id: 'box', label: t('fax.col_box'), cell: boxCell },
-		{ id: 'pages', label: t('fax.col_pages'), cell: pagesCell, align: 'num' as const },
-		{ id: 'status', label: t('fax.col_status'), cell: statusCell },
-		{ id: 'document', label: t('fax.col_document'), cell: documentCell },
-		{
-			id: 'actions',
-			label: t('fax.col_actions'),
-			labelHidden: true,
-			cell: actionsCell,
-			align: 'actions' as const
-		}
-	]);
-	const boxColumns = $derived<Column<FaxBox>[]>([
-		{ id: 'name', label: t('fax.col_name'), cell: boxNameCell, primary: true, minWidth: '10rem' },
-		{ id: 'kind', label: t('fax.col_kind'), cell: kindCell },
-		{ id: 'number', label: t('fax.col_number'), cell: numberCell },
-		{ id: 'fax_number', label: t('fax.col_fax_number'), cell: faxNumberCell },
-		{ id: 'unread', label: t('fax.col_unread'), cell: unreadCell, align: 'num' as const },
-		...(canEditBoxes
-			? [
-					{
-						id: 'actions',
-						label: t('fax.col_actions'),
-						labelHidden: true,
-						cell: boxActionsCell,
-						align: 'actions' as const
-					}
-				]
-			: [])
-	]);
-	const detectionColumns = $derived<Column<DetectionRow>[]>([
-		{ id: 'did', label: t('fax.col_did'), cell: didCell, primary: true },
-		{ id: 'box', label: t('fax.col_box'), cell: detectionBoxCell },
-		...(canEditDetection
-			? [
-					{
-						id: 'actions',
-						label: t('fax.col_actions'),
-						labelHidden: true,
-						cell: detectionActionsCell,
-						align: 'actions' as const
-					}
-				]
-			: [])
-	]);
-
-	const emptyText = $derived(
-		view.box || view.status || view.unread
-			? t('fax.empty_filtered')
-			: view.tab === 'sent'
-				? t('fax.empty_sent')
-				: t('fax.empty_received')
+	// Department and team boxes first; the people's own boxes, one per
+	// person, behind one row, and found by a person's name
+	let boxQuery = $state('');
+	let peopleOpen = $state(false);
+	const grouped = $derived(boxGroups(store.boxes, boxQuery));
+	const boxRows = $derived(
+		boxQuery.trim() || peopleOpen ? [...grouped.shared, ...grouped.people] : grouped.shared
 	);
 
-	function setTab(id: string) {
-		selection = new Set();
-		show({ tab: id as FaxTab, status: '', unread: false });
+	async function reloadBoxes() {
+		await store.loadBoxes();
+		void loadDeliveries();
 	}
+
+	const boxOptions = $derived.by(() => {
+		const { shared, people } = boxGroups(store.boxes);
+		return [
+			{ value: '', label: t('fax.all_boxes') },
+			...[...shared, ...people].map((b) => ({ value: b.id, label: store.boxName(b) }))
+		];
+	});
+
+	const boxColumns = $derived<Column<FaxBox>[]>([
+		{ id: 'name', label: t('fax.col_name'), cell: boxNameCell, primary: true, minWidth: '10rem' },
+		// On a phone the name, the unread count and the menu: who reads it goes under the name
+		{ id: 'kind', label: t('fax.col_kind'), cell: kindCell, class: 'wide-only' },
+		...(canSeeNumbers
+			? [
+					{
+						id: 'arrives',
+						label: t('fax.col_arrives'),
+						cell: arrivesCell,
+						minWidth: '10rem',
+						class: 'wide-only'
+					}
+				]
+			: []),
+		{ id: 'unread', label: t('fax.col_unread'), cell: unreadCell, align: 'num' as const },
+		{
+			id: 'actions',
+			label: t('fax.col_actions'),
+			labelHidden: true,
+			cell: boxActionsCell,
+			align: 'actions' as const
+		}
+	]);
+
+	const loadError = $derived(store.state === 'error' ? store.error : null);
 </script>
 
-{#snippet whenCell(f: Fax)}<Time value={f.created_at} />{/snippet}
-{#snippet fromCell(f: Fax)}{formatPhone(f.remote_number) ||
-		t('fax.unknown_number')}{#if f.remote_station_id && f.remote_station_id !== f.remote_number}<span
-			class="cell-sub">{t('fax.station', { id: f.remote_station_id })}</span
-		>{/if}{/snippet}
-{#snippet toCell(f: Fax)}{f.remote_name || formatPhone(f.remote_number)}{#if f.remote_name}<span
-			class="cell-sub">{formatPhone(f.remote_number)}</span
-		>{/if}{#if f.subject}<span class="cell-sub">{f.subject}</span>{/if}{/snippet}
-{#snippet boxCell(f: Fax)}{f.box_name}{/snippet}
-{#snippet pagesCell(f: Fax)}{formatNumber(f.pages)}{/snippet}
-{#snippet statusCell(f: Fax)}{@const s = faxState(f)}<Status
-		tone={s.tone}
-		label={t(s.key)}
-		title={f.error ? t(errorKey(f.error)) : undefined}
-	/>{#if f.direction === 'out' && f.status === 'queued' && f.next_attempt_at}<span class="cell-sub"
-			>{t('fax.next_try', { done: formatNumber(f.attempts), max: formatNumber(f.max_attempts) })}
-			<Time value={f.next_attempt_at} /></span
-		>{:else if f.error}<span class="cell-sub">{t(errorKey(f.error))}</span>{:else if f.rate_bps}<span
-			class="cell-sub"
-			>{t(f.t38 ? 'fax.rate_t38' : 'fax.rate_audio', { rate: formatModemRate(f.rate_bps) })}</span
-		>{/if}{/snippet}
-{#snippet documentCell(f: Fax)}{#if f.has_document}<a
-			class="fax-open"
-			href={documentURL(f.id)}
-			target="_blank"
-			rel="noopener noreferrer"
-			onclick={() => setTimeout(() => void loadFaxes(), 1500)}
-			aria-label={t('fax.open_label', { id: f.id })}>{t('fax.open')}</a
-		>{:else}<Empty word={t('fax.no_document')} />{/if}{/snippet}
-{#snippet actionsCell(f: Fax)}
-	<MenuButton kebab label={t('fax.actions_for', { id: f.id })}>
-		{#if f.has_document}
-			<MenuItem icon={ICONS.download} href={documentURL(f.id, true)} download={`fax-${f.id}.pdf`}
-				>{t('fax.download')}</MenuItem
-			>
-		{/if}
-		{#if f.direction === 'in' && f.status === 'received' && !f.read_at}
-			<MenuItem class="act-read" icon={ICONS.view} onselect={() => void read(f)}
-				>{t('fax.mark_read')}</MenuItem
-			>
-		{/if}
-		{#if canRetry(f)}
-			<MenuItem class="act-retry" icon={ICONS.retry} onselect={() => void retry(f)}>{t('fax.retry')}</MenuItem
-			>
-		{/if}
-		{#if canCancel(f)}
-			<MenuItem class="act-cancel" icon={ICONS.stop} danger onselect={() => void cancel(f)}
-				>{t('fax.cancel_menu')}</MenuItem
-			>
-		{/if}
-		{#if canDelete(f)}
-			<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void remove(f)}
-				>{t('fax.delete_menu')}</MenuItem
-			>
-		{/if}
-	</MenuButton>
-{/snippet}
-{#snippet boxNameCell(b: FaxBox)}{b.name}{#if b.header}<span class="cell-sub">{b.header}</span>{/if}{/snippet}
-{#snippet kindCell(b: FaxBox)}{t(KIND_KEY[b.kind])}{/snippet}
-{#snippet numberCell(b: FaxBox)}{#if b.number}{b.number}{:else}<Empty
-			word={t('common.none')}
-		/>{/if}{/snippet}
-{#snippet faxNumberCell(b: FaxBox)}{#if b.fax_number}{formatPhone(b.fax_number)}{:else}<Empty
-			word={t('common.none')}
-		/>{/if}{/snippet}
-{#snippet unreadCell(b: FaxBox)}{#if b.unread}<a
-			href={link(`${appPath(page.url.pathname)}?box=${b.id}&unread=1`)}>{formatNumber(b.unread)}</a
+{#snippet boxNameCell(b: FaxBox)}{#if b.allowed?.edit ?? canEditBoxes}<button
+			type="button"
+			class="link-button fax-box-open"
+			onclick={() => (editing = b)}>{b.name}</button
+		>{:else}{b.name}{/if}<span class="phone-only">{t(boxKindKey(b))}</span>{/snippet}
+{#snippet kindCell(b: FaxBox)}{t(boxKindKey(b))}{/snippet}
+{#snippet arrivesCell(b: FaxBox)}{@const d = deliveries.get(
+		b.id
+	)}{#if d?.numbers.length || d?.lines.length || b.number}{#each d?.numbers ?? [] as n (n)}<span
+				class="arrives">{formatPhone(n)}</span
+			>{/each}{#each d?.lines ?? [] as l (l)}<span class="arrives">{t('fax.arrives_line', { line: l })}</span
+			>{/each}{#if b.number}<span class="arrives">{t('fax.arrives_internal', { number: b.number })}</span
+			>{/if}{:else}<Empty word={t('common.none')} />{/if}{/snippet}
+{#snippet unreadCell(b: FaxBox)}{#if b.unread}<a href={link(`${appPath(page.url.pathname)}?box=${b.id}`)}
+			>{formatNumber(b.unread)}</a
 		>{:else}{formatNumber(0)}{/if}{/snippet}
 {#snippet boxActionsCell(b: FaxBox)}
 	<MenuButton kebab label={t('fax.box_actions_for', { name: b.name })}>
-		<MenuItem class="act-edit" icon={ICONS.edit} onselect={() => (editing = b)}>{t('fax.edit_menu')}</MenuItem
-		>
-		<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void removeBox(b)}
-			>{t('fax.delete_menu')}</MenuItem
-		>
-	</MenuButton>
-{/snippet}
-{#snippet didCell(d: DetectionRow)}{d.kind === 'line'
-		? t('fax.detection_line', { line: d.name })
-		: formatPhone(d.name)}{/snippet}
-{#snippet detectionBoxCell(d: DetectionRow)}{boxName.get(d.box_id) ?? d.box_name}{/snippet}
-{#snippet detectionActionsCell(d: DetectionRow)}
-	<MenuButton kebab label={t('fax.detection_actions_for', { number: detectionName(d) })}>
-		<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void removeDetectionRow(d)}
-			>{t('fax.detection_remove_menu')}</MenuItem
+		{#if b.allowed?.edit ?? canEditBoxes}
+			<MenuItem class="act-edit" icon={ICONS.edit} onselect={() => (editing = b)}
+				>{t('fax.edit_menu')}</MenuItem
+			>
+		{/if}
+		<MenuItem icon={ICONS.view} href={link(`${appPath(page.url.pathname)}?box=${b.id}`)}
+			>{t('fax.box_faxes_menu')}</MenuItem
 		>
 	</MenuButton>
 {/snippet}
 
 <div class="page page-wide fax-page">
 	<div class="page-head">
-		<h1>{area && entry ? entryTitle(session.nav, area, entry, t(tabTitleKey)) : t(tabTitleKey)}</h1>
-		{#if boxes.length}
+		<h1>
+			{area && entry ? entryTitle(session.nav, area, entry, t('server.nav.faxes')) : t('server.nav.faxes')}
+		</h1>
+		{#if store.canSend && store.sendable.length}
 			<div class="page-actions">
-				<Button class="fax-send" variant="primary" icon={ICONS.send} onclick={() => (sending = true)}
-					>{t('fax.send_menu')}</Button
+				<Button
+					class="fax-send"
+					variant="primary"
+					icon={ICONS.send}
+					onclick={() => store.compose({ boxId: store.box })}>{t('fax.send_menu')}</Button
 				>
 			</div>
 		{/if}
 	</div>
 	{#if area && entry}<EntryTabs {area} {entry} />{/if}
 
-	<Tabs {tabs} value={view.tab} label={t('fax.tabs_label')} onchange={setTab} />
-
-	{#if view.tab !== 'boxes'}
-		<section class="section" aria-labelledby="fax-list-title">
-			<h2 id="fax-list-title" class="sr-only">
-				{view.tab === 'sent' ? t('fax.tab_sent') : t('fax.tab_received')}
-			</h2>
-			<Toolbar>
-				<Select
-					class="fax-filter-box"
-					small
-					aria-label={t('fax.filter_box')}
-					options={boxOptions}
-					value={view.box}
-					onchange={(e) => show({ box: e.currentTarget.value })}
-				/>
-				<Select
-					class="fax-filter-status"
-					small
-					aria-label={t('fax.filter_status')}
-					options={statusOptions}
-					value={view.status}
-					onchange={(e) => show({ status: e.currentTarget.value })}
-				/>
-				{#if view.tab === 'received'}
-					<Checkbox
-						class="fax-filter-unread"
-						inline
-						label={t('fax.unread_only')}
-						checked={view.unread}
-						onchange={(e) => show({ unread: e.currentTarget.checked })}
-					/>
+	{#if tab === 'faxes'}
+		{#if store.state === 'loading'}
+			<States kind="loading" message={t('fax.loading')} />
+		{:else if loadError}
+			<States kind="error" message={loadError} onretry={() => void store.load()} />
+		{:else if store.state === 'none'}
+			<States kind="empty" message={t('fax.boxes_empty')} />
+		{:else}
+			<div class={['fax-split', 'np-shared', wide && 'wide']}>
+				{#if wide || !opened}
+					<section class="fax-list" aria-labelledby="fax-list-title">
+						<h2 id="fax-list-title" class="sr-only">{t('server.nav.faxes')}</h2>
+						<Toolbar>
+							{#snippet search()}<SearchField
+									label={t('caller.fax.search')}
+									placeholder={t('caller.fax.search_placeholder')}
+									bind:value={store.query}
+								/>{/snippet}
+							{#if store.boxes.length > 1}
+								<Select
+									class="fax-filter-box"
+									aria-label={t('fax.filter_box')}
+									options={boxOptions}
+									value={store.box}
+									onchange={(e) => show({ box: e.currentTarget.value })}
+								/>
+							{/if}
+							<!-- Select sits in the toolbar's row, so the list starts right under it -->
+							{#snippet end()}{#if !picking && shown.some(pickable)}<Button
+										class="fax-pick"
+										variant="ghost"
+										onclick={() => (picking = true)}>{t('caller.fax.select')}</Button
+									>{/if}{/snippet}
+						</Toolbar>
+						{#if picking}
+							<div class="pick-line">
+								<span role="status"
+									>{tn('caller.fax.picked_one', 'caller.fax.picked_other', picked.length)}</span
+								>
+								<Button
+									class="fax-delete-picked"
+									variant="link"
+									icon={ICONS.delete}
+									disabled={!picked.length}
+									onclick={() => void deletePicked()}>{t('caller.fax.delete_some')}</Button
+								>
+								<Button variant="link" onclick={stopPicking}>{t('caller.fax.done')}</Button>
+							</div>
+						{/if}
+						<div class="rows">
+							{#each shown as f (f.id)}
+								<FaxRow
+									{store}
+									fax={f}
+									showBox={store.boxes.length > 1 && !store.box}
+									selected={!picking && wide && store.openId === f.id}
+									checked={picking && pickable(f) ? picked.includes(f.id) : undefined}
+									onclick={() => (picking ? togglePick(f) : store.open(f))}
+								/>
+							{:else}
+								<p class="quiet">
+									{store.query || store.box ? t('fax.empty_filtered') : t('fax.empty_received')}
+								</p>
+							{/each}
+						</div>
+					</section>
 				{/if}
-				{#snippet end()}
-					{#if selection.size}
-						<Button
-							class="fax-delete-selected"
-							variant="danger-quiet"
-							icon={ICONS.delete}
-							onclick={() => void removeSelected()}>{t('fax.delete_selected')}</Button
-						>
-					{/if}
-				{/snippet}
-			</Toolbar>
-			{#if !loading && !loadError && (view.box || view.status || view.unread || total > PAGE_SIZE)}
-				<div class="list-count" aria-live="polite">
-					<CountLine
-						text={t(pluralKey('fax.count_one', 'fax.count_other', total))}
-						values={{ count: total }}
-					/>
-				</div>
-			{/if}
-			<div class="fax-table">
-				<Table
-					{rows}
-					columns={view.tab === 'sent' ? sentColumns : receivedColumns}
-					key={(f) => f.id}
-					label={view.tab === 'sent' ? t('fax.tab_sent') : t('fax.tab_received')}
-					selectable
-					bind:selection
-					selectLabel={(f) => t('fax.select_label', { id: f.id })}
-					selectAllLabel={t('fax.select_all')}
-					loading={loading && !rows.length}
-					loadingText={t('fax.loading')}
-					error={loadError}
-					onretry={() => void loadFaxes()}
-					{emptyText}
-				/>
+				{#if opened}
+					<div class="fax-open">
+						{#key opened.id}
+							<FaxDetail fax={opened} {store} side={wide}
+								><FaxReader fax={opened} {store} side={wide} /></FaxDetail
+							>
+						{/key}
+					</div>
+				{/if}
 			</div>
-			{#if total > PAGE_SIZE}
-				<Pagination
-					page={view.page}
-					{total}
-					pageSize={PAGE_SIZE}
-					label={t('fax.pages_label')}
-					onchange={(p) => show({ page: p })}
-				/>
-			{/if}
-		</section>
+		{/if}
 	{:else}
+		<!-- The entry's tab "Fax boxes" names the view: its heading is for screen readers (#1548) -->
 		<section class="section" aria-labelledby="fax-boxes-title">
-			<div class="section-head">
-				<h2 id="fax-boxes-title">{t('fax.boxes_title')}</h2>
-				{#if canEditBoxes}
-					<Button class="fax-add-box" icon={ICONS.add} onclick={() => (editing = null)}
-						>{t('fax.add_box')}</Button
-					>
-				{/if}
-			</div>
-			<p class="section-note">{t('fax.boxes_description')}</p>
+			<h2 id="fax-boxes-title" class="sr-only">{t('fax.boxes_title')}</h2>
+			{#if store.boxes.length > 5 || canEditBoxes}
+				<Toolbar>
+					{#snippet search()}{#if store.boxes.length > 5}<SearchField
+								class="fax-box-search"
+								label={t('fax.search_boxes')}
+								placeholder={t('fax.search_boxes_placeholder')}
+								bind:value={boxQuery}
+							/>{/if}{/snippet}
+					{#snippet end()}{#if canEditBoxes}<Button
+								class="fax-add-box"
+								icon={ICONS.add}
+								onclick={() => (editing = null)}>{t('fax.add_box')}</Button
+							>{/if}{/snippet}
+				</Toolbar>
+			{/if}
 			<Table
-				rows={boxes}
+				rows={boxRows}
 				columns={boxColumns}
 				key={(b) => b.id}
 				label={t('fax.boxes_title')}
-				loading={boxesLoading && !boxes.length}
+				loading={store.state === 'loading' && !store.boxes.length}
 				loadingText={t('fax.boxes_loading')}
-				error={boxesError}
-				onretry={() => void loadBoxes()}
-				emptyText={t('fax.boxes_empty')}
+				error={store.state === 'error' && !store.boxes.length ? store.error || t('fax.boxes_failed') : null}
+				onretry={() => void store.load()}
+				emptyText={boxQuery.trim() ? t('fax.boxes_no_match') : t('fax.boxes_empty')}
 			/>
+			{#if !boxQuery.trim() && grouped.people.length}
+				<Button
+					class="fax-people-boxes"
+					variant="link"
+					icon={peopleOpen ? 'expand_less' : 'expand_more'}
+					aria-expanded={peopleOpen}
+					onclick={() => (peopleOpen = !peopleOpen)}
+					>{tn('fax.people_boxes_one', 'fax.people_boxes_other', grouped.people.length)}</Button
+				>
+			{/if}
 		</section>
-		{#if canSeeDetection}
-			<section class="section" aria-labelledby="fax-detection-title">
-				<div class="section-head">
-					<h2 id="fax-detection-title">{t('fax.detection_title')}</h2>
-					{#if canEditDetection && boxes.length}
-						<Button class="fax-add-detection" icon={ICONS.add} onclick={() => (addingDetection = true)}
-							>{t('fax.detection_add')}</Button
-						>
-					{/if}
-				</div>
-				<p class="section-note">{t('fax.detection_description')}</p>
-				<Table
-					rows={detection}
-					columns={detectionColumns}
-					key={(d) => d.key}
-					label={t('fax.detection_title')}
-					loading={detectionLoading && !detection.length}
-					loadingText={t('fax.detection_loading')}
-					error={detectionError}
-					onretry={() => void loadDetection()}
-					emptyText={t('fax.detection_empty')}
-				/>
-			</section>
-		{/if}
 	{/if}
 </div>
 
-{#if sending}
-	<SendSheet
-		{boxes}
-		box={view.box}
-		{limits}
-		onclose={() => (sending = false)}
-		onsent={(f) => {
-			if (view.tab === 'sent' || f.status === 'sent') void loadFaxes();
-			void loadBoxes();
-		}}
-	/>
-{/if}
+<ComposeSheet {store} />
 {#if editing !== undefined}
 	<BoxSheet
 		box={editing}
 		{departments}
 		{extensions}
 		{people}
+		numbers={editing ? (deliveries.get(editing.id)?.numbers ?? []) : []}
 		onclose={() => (editing = undefined)}
-		onsaved={() => void loadBoxes()}
-	/>
-{/if}
-{#if addingDetection}
-	<DetectionDialog
-		dids={dids.filter((d) => !detection.some((x) => x.kind === 'number' && x.id === d.id))}
-		lines={lines.filter((l) => !detection.some((x) => x.kind === 'line' && x.id === l.id))}
-		{boxes}
-		onclose={() => (addingDetection = false)}
-		onsaved={() => void loadDetection()}
+		onsaved={() => void reloadBoxes()}
+		ondeleted={() => void reloadBoxes()}
 	/>
 {/if}
 
 <style>
-	.list-count {
-		margin: 0;
+	.fax-split.wide {
+		display: grid;
+		grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
+		gap: var(--space-6);
+		align-items: start;
 	}
-	.section-head {
+	.fax-split.wide .fax-open {
+		padding-inline-start: var(--space-6);
+		border-inline-start: 1px solid var(--np-line);
+		min-height: 60vh;
+	}
+	.pick-line {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-	.section-head h2 {
-		margin: 0;
-	}
-	.fax-page :global(.cell-sub) {
-		display: block;
+		justify-content: flex-end;
+		gap: var(--space-2);
+		min-height: 40px;
 		color: var(--text-muted);
-		font-size: var(--text-sm);
 	}
-	.fax-page :global(td.col-nowrap) {
-		white-space: nowrap;
+	.pick-line > span {
+		margin-inline-end: auto;
+	}
+	.rows {
+		margin-top: var(--space-3);
+		border-top: 1px solid var(--np-line);
+	}
+	/* Search, box filter and Select in one row of the list column */
+	@media (min-width: 641px) {
+		.fax-list :global(.toolbar-search) {
+			flex-basis: 160px;
+		}
+	}
+	.quiet {
+		margin: 0;
+		padding: var(--space-4) 0;
+		color: var(--text-muted);
+	}
+	.arrives {
+		display: block;
+	}
+	.phone-only {
+		display: none;
+	}
+	@media (max-width: 599px) {
+		.fax-page :global(.wide-only) {
+			display: none;
+		}
+		.phone-only {
+			display: block;
+			color: var(--text-muted);
+			font-size: var(--text-sm);
+		}
+	}
+	.link-button {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--np-ink);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.link-button:hover {
+		text-decoration: underline;
+	}
+	.link-button:focus-visible {
+		outline: 2px solid var(--np-focus);
+		outline-offset: 2px;
 	}
 </style>

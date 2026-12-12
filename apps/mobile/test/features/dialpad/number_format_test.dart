@@ -36,6 +36,17 @@ void main() {
     });
   });
 
+  test('paste knows every emergency number of the number plans (#1284)', () {
+    final missed = [
+      for (final f in Directory('../../neopbx-server/numbering/countries').listSync().whereType<File>())
+        if (f.path.endsWith('.json'))
+          for (final n
+              in ((jsonDecode(f.readAsStringSync()) as Map<String, Object?>)['emergency']! as Map)['numbers']! as List)
+            if (!proseEmergencyNumbers.contains(n)) n,
+    ];
+    expect(missed, isEmpty);
+  });
+
   test('numbers are written in groups with one space', () {
     expect(formatNumber('+493023125417'), '+49 30 23125 417');
     expect(formatNumber('03023125417'), '030 23125 417');

@@ -21,6 +21,8 @@ export interface Stored {
 	device_id: string;
 	mode: Mode;
 	blocked: string[];
+	/** The server's emergency numbers as JSON ({server, list}), "" before the first answer (emergency.ts) */
+	emergency_list: string;
 }
 
 export const DEFAULTS: Stored = {
@@ -32,7 +34,8 @@ export const DEFAULTS: Stored = {
 	token_ended: false,
 	device_id: '',
 	mode: 'allow',
-	blocked: []
+	blocked: [],
+	emergency_list: ''
 };
 
 /** Reads everything, with the defaults for what is missing or of the wrong type. */

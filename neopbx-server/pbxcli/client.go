@@ -177,8 +177,11 @@ type request struct {
 }
 
 type upload struct {
-	field, path string
-	fields      map[string]string
+	field string
+	// paths are the files in order; a raw upload has one, a multipart
+	// upload sends each as a part named field
+	paths  []string
+	fields map[string]string
 }
 
 // response is an answer of the API.
@@ -207,9 +210,9 @@ func (c *conn) do(ctx context.Context, req request) (*response, error) {
 	contentType := ""
 	switch {
 	case req.upload != nil && req.upload.field == "":
-		f, err := os.Open(req.upload.path)
+		f, err := os.Open(req.upload.paths[0])
 		if err != nil {
-			return nil, &connError{ExitUsage, fmt.Sprintf("open %s: %v", req.upload.path, err)}
+			return nil, &connError{ExitUsage, fmt.Sprintf("open %s: %v", req.upload.paths[0], err)}
 		}
 		defer f.Close()
 		body, contentType = f, "application/octet-stream"
@@ -221,17 +224,19 @@ func (c *conn) do(ctx context.Context, req request) (*response, error) {
 				return nil, err
 			}
 		}
-		f, err := os.Open(req.upload.path)
-		if err != nil {
-			return nil, &connError{ExitUsage, fmt.Sprintf("open %s: %v", req.upload.path, err)}
-		}
-		part, err := w.CreateFormFile(req.upload.field, filepath.Base(req.upload.path))
-		if err == nil {
-			_, err = io.Copy(part, f)
-		}
-		f.Close()
-		if err != nil {
-			return nil, err
+		for _, path := range req.upload.paths {
+			f, err := os.Open(path)
+			if err != nil {
+				return nil, &connError{ExitUsage, fmt.Sprintf("open %s: %v", path, err)}
+			}
+			part, err := w.CreateFormFile(req.upload.field, filepath.Base(path))
+			if err == nil {
+				_, err = io.Copy(part, f)
+			}
+			f.Close()
+			if err != nil {
+				return nil, err
+			}
 		}
 		if err := w.Close(); err != nil {
 			return nil, err

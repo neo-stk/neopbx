@@ -123,9 +123,26 @@ export interface SipSession {
 
 export type CreateUA = (config: SipConfig) => SipUA;
 
-/** A dialled string as a SIP target: digits, *, #, + stay; anything else is refused. */
+/**
+ * Codes after which a dialled string may carry a number in international
+ * form, plus and all ("#31#+49112", France's "3651+3317"): the codes that
+ * hide or show the caller's number for one call and the anonymous prefixes
+ * of the server's number plans (Go numbering.PlusPrefixes), which take an
+ * emergency number in that form. dial-target.test.ts compares this list
+ * with the plans.
+ */
+export const PLUS_PREFIXES: readonly string[] = ['#31#', '*31#', '3651'];
+
+const DIALABLE = new RegExp(
+	`^(?:\\+|${PLUS_PREFIXES.map((p) => p.replace(/[*#+]/g, '\\$&') + '\\+').join('|')})?[0-9*#]{1,32}$`
+);
+
+/**
+ * A dialled string as a SIP target: digits, *, # and a + at the start or
+ * right after one of PLUS_PREFIXES stay; anything else is refused.
+ */
 export function dialTarget(input: string): string | null {
 	const cleaned = input.replace(/[\s()./-]/g, '');
-	if (!/^\+?[0-9*#]{1,32}$/.test(cleaned)) return null;
+	if (!DIALABLE.test(cleaned)) return null;
 	return cleaned;
 }

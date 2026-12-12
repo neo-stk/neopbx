@@ -237,6 +237,49 @@ func TestLoadSecretMakesTheFileOnce(t *testing.T) {
 
 // The Asterisk settings: defaults, saved values over the environment, and
 // every value that does not read is named.
+// The default RTP range leaves out 10080, which browsers never send to
+// (#1201). The old default, saved or in the environment as installers wrote
+// it, moves to the new one by itself; any other range stays as it was.
+func TestTheRTPRangeLeavesOutThePortBrowsersBlock(t *testing.T) {
+	c, err := Load(env(nil), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if RTPRangeHoldsBlockedPort(c.RTPPortStart, c.RTPPortEnd) || c.RTPPortStart != 10082 || c.RTPPortEnd != 10999 {
+		t.Errorf("default range %d-%d", c.RTPPortStart, c.RTPPortEnd)
+	}
+	for name, src := range map[string]struct {
+		env   map[string]string
+		saved map[string]string
+	}{
+		"environment": {env: map[string]string{"NEOPBX_RTP_PORT_START": "10000", "NEOPBX_RTP_PORT_END": "10999"}},
+		"saved":       {saved: map[string]string{"rtp.port_start": "10000", "rtp.port_end": "10999"}},
+	} {
+		c, err := Load(env(src.env), src.saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.RTPPortStart != 10082 || c.RTPPortEnd != 10999 {
+			t.Errorf("old default from the %s: %d-%d, want 10082-10999", name, c.RTPPortStart, c.RTPPortEnd)
+		}
+	}
+	c, err = Load(env(map[string]string{"NEOPBX_RTP_PORT_START": "10000", "NEOPBX_RTP_PORT_END": "20000"}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.RTPPortStart != 10000 || c.RTPPortEnd != 20000 || !RTPRangeHoldsBlockedPort(c.RTPPortStart, c.RTPPortEnd) {
+		t.Errorf("a range set by hand changed: %d-%d", c.RTPPortStart, c.RTPPortEnd)
+	}
+	for _, r := range []struct {
+		start, end int
+		holds      bool
+	}{{10000, 10080, true}, {10080, 10090, true}, {10000, 10079, false}, {10081, 10999, false}, {20000, 30000, false}} {
+		if got := RTPRangeHoldsBlockedPort(r.start, r.end); got != r.holds {
+			t.Errorf("%d-%d holds 10080: %v, want %v", r.start, r.end, got, r.holds)
+		}
+	}
+}
+
 func TestAsteriskSettings(t *testing.T) {
 	c, err := Load(env(map[string]string{"NEOPBX_DATA_DIR": "/srv/pbx"}), nil)
 	if err != nil {
@@ -248,7 +291,7 @@ func TestAsteriskSettings(t *testing.T) {
 	if c.AsteriskARIURL != "http://127.0.0.1:8088" || c.ARIHost != "127.0.0.1" || c.ARIPort != 8088 {
 		t.Errorf("ARI %s %s %d", c.AsteriskARIURL, c.ARIHost, c.ARIPort)
 	}
-	if c.SIPPort != 5060 || c.SIPTLSPort != 5061 || c.RTPPortStart != 10000 || c.RTPPortEnd != 10999 || c.ExternalAddress != "" || c.LocalNetworks != nil || !c.MetricsAsterisk {
+	if c.SIPPort != 5060 || c.SIPTLSPort != 5061 || c.RTPPortStart != 10082 || c.RTPPortEnd != 10999 || c.ExternalAddress != "" || c.LocalNetworks != nil || !c.MetricsAsterisk {
 		t.Errorf("ports and NAT %+v", c)
 	}
 

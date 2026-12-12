@@ -21,7 +21,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
-	import { revealDevicePassword, type Transport } from '#lib/api/extensions.ts';
+	import { type Transport } from '#lib/api/extensions.ts';
 	import {
 		createPhone,
 		getDeviceSIP,
@@ -35,8 +35,9 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
-	import { StepUpCancelled, failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
+	import { StepUpCancelled, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { takeOver } from '#lib/phones/handover.ts';
+	import SipPassword from '#lib/phones/SipPassword.svelte';
 	import { getDeviceKeys, type DeviceKey } from '#lib/api/presence.ts';
 	import KeysPast from '#lib/phones/KeysPast.svelte';
 	import { readMAC, registrationState } from '#lib/phones/phones.ts';
@@ -53,10 +54,8 @@
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import ValueCopy from '#lib/ui/ValueCopy.svelte';
-	import ValueField from '#lib/ui/ValueField.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
-	import { ICONS } from '#lib/util/display.ts';
 
 	const allowed = can('device.view');
 	const canEdit = canWrite('device.edit');
@@ -67,7 +66,6 @@
 	let loadError = $state<string | null>(null);
 	let password = $state<string | null>(null);
 	let justMade = $state(false);
-	let busy = $state(false);
 	let line = $state('');
 
 	async function load() {
@@ -106,20 +104,6 @@
 		});
 	});
 	const registered = $derived(sip ? registrationState(sip) : null);
-
-	async function showPassword() {
-		if (busy) return;
-		busy = true;
-		line = '';
-		try {
-			password = (await withStepUp(() => revealDevicePassword(id))).sip_password;
-		} catch (err) {
-			const text = failureText(err, t('phones.action_failed'));
-			if (text) line = text;
-		} finally {
-			busy = false;
-		}
-	}
 
 	/* ── Switching to automatic set-up ── */
 
@@ -198,15 +182,13 @@
 {#snippet portValue()}<ValueCopy value={sip?.sip_port} label={t('phones.byhand_port')} />{/snippet}
 {#snippet userValue()}<ValueCopy value={sip?.sip_username} label={t('extensions.cred_username')} />{/snippet}
 {#snippet passwordValue()}
-	{#if password}
-		<ValueField value={password} label={t('extensions.cred_password')} />
-	{:else if canEdit}
-		<Button class="show-password" size="sm" icon={ICONS.password} {busy} onclick={() => void showPassword()}
-			>{t('phones.byhand_show_password')}</Button
-		>
-	{:else}
-		<span class="muted">{t('phones.byhand_password_hidden')}</span>
-	{/if}
+	<SipPassword
+		deviceId={id}
+		label={t('extensions.cred_password')}
+		bind:value={password}
+		canShow={canEdit}
+		onerror={(text) => (line = text)}
+	/>
 {/snippet}
 
 {#if !allowed}
@@ -298,9 +280,6 @@
 		align-items: center;
 		gap: var(--space-2) var(--space-4);
 		margin: 0;
-	}
-	.muted {
-		color: var(--text-muted);
 	}
 	.switch {
 		display: grid;

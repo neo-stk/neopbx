@@ -8,6 +8,7 @@ flow at all.
 | Folder | What it is |
 |---|---|
 | `neopbx-server/calls` | The harness (package `calls`) and the call tests (build tag `calls`) |
+| `neopbx-server/calls/faxcalls` | The fax tests, a package of their own on the same harness, so they run in a test binary and a CI run of their own |
 | `neopbx-server/calls/sandbox` | Runs tests on a Docker network with no way out, starts Asterisk containers |
 | `neopbx-server/calls/docker` | A small client of the Docker Engine API over its Unix socket |
 | `neopbx-server/carriersim` | The carrier simulator: the phone network the tests call into and out of |
@@ -66,7 +67,8 @@ go test -tags asterisk -run TestRealAsterisk ./pbx/             # the server's l
 go test -tags asterisk ./certs/certtest/                       # ACME against Pebble, SIP over TLS
 ```
 
-`NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
+`CALLS_PART=fax` runs only the fax tests (`./calls/faxcalls/`), `CALLS_PART=rest` everything else;
+without it `run.sh` runs both. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
 fixed address ranges. Test packages and the tests in them run in parallel.
 
@@ -74,7 +76,9 @@ A run that is killed can leave containers and a network behind; they carry the l
 `io.neopbx.sandbox.run`, and `.github/test-stack/clean.sh` removes them.
 
 CI runs them in the job "calls through Asterisk" on every pull request, after it pulled the image
-of the recipe (or built it with the registry's layer cache when the recipe changed).
+of the recipe (or built it with the registry's layer cache when the recipe changed). The job runs
+twice side by side, `(rest)` and `(fax)` with `CALLS_PART`: together the call tests came close to
+Go's ten minutes per test binary (#1465). A new fax test goes into `calls/faxcalls`.
 
 ## How the sandbox works
 
@@ -145,6 +149,9 @@ func TestFirstDeviceToAnswerWins(t *testing.T) {
    addresses and is its own authority.
 
 `Setup.Configure` changes the configuration before Asterisk starts, once the simulator runs.
+`Setup.FaxSessions` turns on the manager interface with the server's own manager user and hands the
+engine the pages of a running fax from it, as the server does; `calls.FaxTestPage`,
+`SameFaxPages`, `FaxContext` and `WaitFaxResult` are the fax pages and waits the fax tests share.
 `Setup.Peers` names the addresses of other phone systems of the same test that trunks may point
 at, such as the other server of a bridge; `WaitEndpoint` waits until a PJSIP endpoint is online,
 such as a bridge's trunk the other server registers at. A
@@ -181,6 +188,17 @@ Rules for call tests:
   `AnsweredAt` before you cut the connection or check what only the bridge does.
 - Check the audio both ways with `HearsOnly`, the journal and `AssertIdle`.
 - Check that a new test fails when the behaviour it covers is broken.
+
+### The take-as-fax timing
+
+`TestAFaxTakenHalfAMinuteAfterTheAnswerStillArrives` (in `calls/faxcalls`, the fax part of CI) takes
+a call from the fax peer as a fax 30 seconds after the answer, or after `NEOPBX_TAKE_AS_FAX_AFTER`:
+it passes at 30 and 50 seconds and fails at 60, when the fax peer gave up
+([fax.md](fax.md#take-as-fax)). To try another time by hand:
+
+```sh
+NEOPBX_TAKE_AS_FAX_AFTER=60s go test -tags calls -run TestAFaxTakenHalfAMinuteAfterTheAnswerStillArrives ./calls/faxcalls/
+```
 
 ## The carrier simulator
 
@@ -226,6 +244,7 @@ form; the simulator turns them into E.164 before it looks at them, and records t
 | `+49 30 555 7 nnn` | the n-th phone registered at the simulator | `PhoneNumber(n)` |
 | `+49 30 555 81xx` | a fax machine: answers and receives a fax, over T.38 when NeoPBX offers it, else as audio; the call's record has the result in `Fax`, `ReadFile` gets its pages | `FaxNumber(n)` |
 | `+49 30 555 82xx` | a fax machine that receives as audio only (G.711) | `AudioFaxNumber(n)` |
+| `+49 30 555 83xx` | a fax machine that receives as audio, and is busy (486) while `SetFaxBusy(ctx, n, true)` made it busy | `BusyFaxNumber(n)` |
 | anything else | 404 | |
 
 `SendFax` sends a TIFF to NeoPBX the way a fax machine of the outside world does, over T.38 or as
@@ -272,7 +291,12 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | `calls/ivr_test.go` | with `Setup.Engine`: an IVR menu called from the simulator's phone takes a key as RFC 4733 and as a tone on a trunk with in-band DTMF, a phone dials an extension during the menu, closed office hours send a caller past the menu ([ivr.md](ivr.md)) |
 | `calls/callflows_test.go` | with `Setup.Engine` and `callflows.Runtime`: a call flow called from the simulator's phone plays its menu, takes a key and an order number, asks an HTTP server in the test process through the SSRF guard, follows a condition and transfers the caller to an extension with audio both ways, or says goodbye when the server does not know the order ([call-flows.md](call-flows.md)) |
 | `calls/monitor_test.go` | with `Setup.DialCodes` and `RunInEngine` (package `monitor`): listen, whisper and barge by dial code, who hears whom checked by frequency, a mode change by key, the session ending with the call ([supervisor.md](supervisor.md)) |
-| `calls/fax_test.go` | with `Setup.Extend` and the fax service: a fax from the simulator into a fax box and one from the console out to the simulator, each over T.38 and as audio, compared page by page, and a fax machine detected on a voice number ([fax.md](fax.md)) |
+| `calls/faxcalls/fax_test.go` | with `Setup.Extend` and the fax service: a fax from the simulator into a fax box and one from the console out to the simulator, each over T.38 and as audio, compared page by page, and a fax machine detected on a voice number ([fax.md](fax.md)) |
+| `calls/faxcalls/progress_test.go`, `service_test.go` | with `Setup.FaxSessions` (the manager interface with the server's own user): three pages out and in over T.38 and as audio report each stage and page in order, cancel mid-page ends the call with the page that went over, and through the fax service a busy fax machine gives the retry state before the fax goes out, and a cancelled fax keeps its page and is not tried again ([fax.md](fax.md#progress)) |
+| `calls/faxcalls/faxlisten_test.go`, `faxlisten_dest_test.go`, `faxlisten_more_test.go` | fax detection next to the call: a number that listens rings Alice's phone as fast as one that does not (the medians of three calls each, within a second) while the caller hears ringing in the answered call, a fax stops the ringing phone and a ring group as answered elsewhere and lands page by page, an answered voice call stays a call with audio and keys both ways, a ringback tone and a steady 1100 Hz tone, a person takes a call from the fax peer as a fax and someone not on it cannot ([fax.md](fax.md#fax-detection)) |
+| `calls/faxcalls/faxlisten_missed_test.go` | the fax peer hangs up right after the calling tone took the call from Alice's ringing phone: her phone stopped as answered elsewhere and the call is her missed call (`missed`); a voice call nobody answers on a listening number hears the congestion tone after the ring time and ends as not answered with cause 19 ([fax.md](fax.md#a-detected-fax-that-brings-no-page-is-a-missed-call)) |
+| `calls/faxcalls/faxvoicemail_test.go` | a page from the fax peer to a listening number whose destination is a voicemail box that records at once (no sound pack): the fax lands, and the box and Asterisk's recording folder stay empty ([fax.md](fax.md#fax-calls-are-not-recorded)) |
+| `calls/faxcalls/fax_printed_test.go` | two documents printed to the desktop app's fax printer and joined into one fax, sent from NeoPBX to the simulator over T.38 and as audio and compared page by page with the printer's pages ([desktop-fax.md](desktop-fax.md)) |
 | `calls/parkconf_test.go` | a phone parks a call by transfer and another takes it by dialling the slot, a parked call comes back to the parker's phone, three phones in a conference room hear each other and a muted person goes quiet, a room's PIN, a shared desk phone that logs in by code and PIN and then rings for the extension ([parking.md](parking.md), [conferences.md](conferences.md), [hot-desking.md](hot-desking.md)) |
 | `calls/failsafe_test.go` | with the engine stopped: an emergency call reaches the emergency trunk with the device's or the server's caller ID and audio both ways, other numbers are refused, inbound calls through either trunk ring the fallback with audio |
 | `calls/emergency_forms_test.go` | every form of 110 and 112 (`+49112`, `0049112`, `+49 (0) 112`, `#31#112`, ...) reaches the emergency sink as the bare number from a device that may not call outside, with the engine and through the failsafe; numbers that only look like one (`1120`, `+491120`, `+43112`, `49112`, `112,1`) do not ([calling.md](calling.md)) |

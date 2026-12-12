@@ -39,6 +39,12 @@ export interface AskDeps {
 	call(number: string): Promise<CallOutcome>;
 	newId(): string;
 	now(): number;
+	/** Whether a number is an emergency number of the server; the numbers of every country without it */
+	emergency?(number: string): Promise<boolean>;
+}
+
+async function emergencyOf(number: string, d: AskDeps): Promise<boolean> {
+	return d.emergency ? d.emergency(number) : isEmergencyNumber(number);
 }
 
 /** How long the confirmation window can wait for an answer. */
@@ -67,7 +73,7 @@ export async function callFromPage(
 	tab: number,
 	d: AskDeps
 ): Promise<CallOutcome | null> {
-	const emergency = isEmergencyNumber(number);
+	const emergency = await emergencyOf(number, d);
 	if (!emergency && site && (await remembered(d.session)).includes(pair(site, number))) return d.call(number);
 	return ask(number, site, tab, d);
 }
@@ -75,7 +81,7 @@ export async function callFromPage(
 /** Opens the confirmation window, whatever was remembered. */
 export async function ask(number: string, site: string, tab: number, d: AskDeps): Promise<null> {
 	const id = d.newId();
-	const p: Pending = { number, site, emergency: isEmergencyNumber(number), tab, at: d.now() };
+	const p: Pending = { number, site, emergency: await emergencyOf(number, d), tab, at: d.now() };
 	await d.session.set({ [PREFIX + id]: p });
 	await d.open(id);
 	return null;

@@ -3,6 +3,67 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Fax without setup, and one fax entry in the console (migration 0063)
+
+Every person with an extension and every department now has a fax box of its own, and the console
+has one place for faxes ([fax.md](fax.md#in-the-console)). Nothing needs doing; what changes:
+
+- Migration 0063 makes the missing boxes: one for each person with an extension and one for each
+  department, named after them. Boxes, numbers and fax detection from before stay as they were. A
+  person's box from before belongs to the person who has its extension now.
+- A person's own box is theirs alone (decision P107). Before, `fax.view` in the department read
+  every box of it; now a colleague's own box is read by its person only. `fax.edit` still manages
+  it, retries and cancels its faxes, and sends from none.
+- Numbers entered after the update do not listen for fax machines: an updated server gets
+  **New numbers take faxes** set to **None** (a new server has **Every new number**). Change it
+  under Settings, Mail and fax. Numbers that took faxes before keep doing so.
+- In the console, faxes and boxes are under Supervisor, Calls, Faxes, with the tabs Faxes and
+  Boxes. The page Incoming calls, Fax numbers is gone: its address leads to the Boxes tab, and a
+  number, a line and a person each have a fax switch on their own page (**This number also takes
+  faxes** on a number), which acts at once. The fax settings stay under Settings, Mail and fax. People read and send their faxes in
+  the web caller's Fax tab, where Settings shows their fax number and mail to fax address.
+
+## A fax shows how far it got, and fax calls count as faxes (migration 0064)
+
+A fax now has a stage (waiting, dialling, connected, sending page 3 of 7, waiting for the next try,
+done, failed, cancelled) in the API, the console's live events, webhooks and `neopbx fax show
+--follow`, and it can be cancelled mid-page ([fax.md](fax.md#progress)). Nothing needs doing; what
+changes:
+
+- The manager user `neopbx-security` that NeoPBX writes into `manager.conf` may now send the actions
+  of the class `call` (`write = call`, it was `none`), which the server needs to read a running
+  fax's page. The next configuration write after the update makes the change; with
+  `NEOPBX_ASTERISK_AMI_PORT=0` faxes still run and show their stages, but no page while they run.
+- A fax's `error` is one of a fixed list. Faxes from before keep the codes they had (`hung_up`,
+  `barred`, ...); new ones say `line_dropped` or `number_not_allowed` with Asterisk's word in `detail`. A fax
+  to a number that is no fax machine (`not_a_fax`) or that the outbound rules refuse is no longer
+  tried again.
+- Migration 0064 adds `pages_done` to the faxes: the pages that went out. Faxes sent or received
+  before get their page count there.
+- Calls that became faxes count in the call reports' new column `faxes` and no longer as answered
+  or missed calls, ring or talk times, a person's calls or queue visits; the line reports count
+  them as before. The live calls, the call log and a person's own calls say `kind: fax` with the
+  box. Reports of earlier periods change too, since faxes are found by their journal segment: a fax
+  received or sent before the update moves from the voice figures to `faxes`. A fax sent before the
+  update that never connected (busy, no answer) has no such segment and still counts as a voice
+  call.
+
+## Calls to help lines keep no number (migration 0058)
+
+Calls to help lines of the server's country (116 123, the TelefonSeelsorge, the Swiss 143 and the
+others of [calling.md](calling.md#help-lines)) now keep their place in the call log without the
+number: the log, a person's own calls, exports, reports, webhooks and the live board say "Help
+line", and such a call is never recorded and cannot be listened to. Nothing needs doing. Calls in
+the journal from before the update keep the number they had; the update rewrites no history.
+NeoPBX has no way to delete single calls: to remove the older ones sooner, shorten **Call journal**
+in the calling settings (`neopbx emergency update-settings --journal-retention-days <days>`), and
+the next hourly clean-up deletes the calls older than that with their legs. Entries of the audit
+log from before the update that name a number (a call started or transferred through the API) stay
+for the audit log's year, recordings of earlier calls until their own retention removes them, and
+backups made before the update hold all of it until you delete them. Help lines are also
+refused as internal numbers from now on; an extension that already has the number of a short code
+help line (116 123 in Germany) still gets calls dialled to it, so give it another number.
+
 ## The caller's language reaches queues and voicemail
 
 A language the caller picked, with a voice menu's language key, a caller-number rule or a call

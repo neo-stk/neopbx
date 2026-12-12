@@ -1,7 +1,7 @@
 #!version:1.0.0.1
 ## NeoPBX writes this file for the {{.ModelName}} {{.MACColons}} alone. Changes on the phone are
 ## overwritten at its next provisioning. Sections below name the chapters of Yealink's
-## Administrator's Guide V86.60 the parameters come from.
+## {{.Guide}} the parameters come from.
 
 ## Provisioning ("Auto Provisioning"): the phone's own URL, at every start and on SIP NOTIFY
 ## check-sync. The MAC address in the User-Agent header lets NeoPBX check the phone.
@@ -45,11 +45,25 @@ local_time.interval = {{.NTPIntervalSeconds}}
 ## Language and tones ("Language", "Tones"). Firmware 83 names the language parameters
 ## static.lang.gui and static.lang.wui (Administrator Guide V83.10).
 {{- if .LanguageName}}
+{{- if not .NoLangGUI}}
 {{.LangPrefix}}lang.gui = {{v .LanguageName}}
+{{- end}}
 {{.LangPrefix}}lang.wui = {{v .LanguageName}}
 {{- end}}
 {{- if .Tones}}
 voice.tone.country = {{v .Tones}}
+{{- end}}
+
+{{- if .Handsets}}
+
+## DECT handsets (DECT guide V85.30, "Number Assignment"): handset N rings on and calls out with
+## account N alone; a handset without an extension keeps the base's name for it.
+{{- range .Handsets}}
+handset.{{.N}}.name = {{v .Name}}
+handset.{{.N}}.incoming_lines = {{.N}}
+handset.{{.N}}.dial_out_lines = {{.N}}
+handset.{{.N}}.dial_out_default_line = {{.N}}
+{{- end}}
 {{- end}}
 
 ## Line keys ("Line Keys"): type 15 Line, 16 BLF, 13 Speed Dial, 11 DTMF, 14 Intercom, 12 Voice

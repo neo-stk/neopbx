@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' as intl;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_caller.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
@@ -138,15 +139,20 @@ class _TeamListPane extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Expanded(
-                  child: NeoTextField(
-                    label: l10n.teamSearch,
-                    controller: searchController,
-                    icon: NeoIcons.search,
-                    onChanged: notifier.setQuery,
+                // On a computer the field at the top of the column searches
+                // the team: one search field per screen.
+                if (!isDesktopPlatform) ...[
+                  Expanded(
+                    child: NeoTextField(
+                      label: l10n.teamSearch,
+                      controller: searchController,
+                      icon: NeoIcons.search,
+                      onChanged: notifier.setQuery,
+                    ),
                   ),
-                ),
-                const SizedBox(width: NeoSpace.s2),
+                  const SizedBox(width: NeoSpace.s2),
+                ] else
+                  const Spacer(),
                 NeoIconButton(
                   icon: team.favouritesOnly ? NeoIcons.starFilled : NeoIcons.star,
                   label: l10n.teamFavouritesOnly,

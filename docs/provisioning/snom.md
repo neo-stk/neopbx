@@ -33,6 +33,8 @@ NeoPBX provisions these phones: [provisioning.md](../provisioning.md).
 | D865 | D8 | 10.1 (D8xx) | 12 | 40 | 3 D8C color expansion module (UXMC), 60 keys each | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | D892M | D8 | 10.1 (D8xx) | 12 | 10 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | D895M | D8 | 10.1 (D8xx) | 16 | 56 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| PA1+ | PA | 10.1 | 1 | 1 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
+| SP800 | SP | 10.1 (D8xx) | 8 | 0 |  | opus, g722, pcma, pcmu, g729 | 1.2, 1.3 | yes | no |
 | M300 | M | 4.50 (M300, M400, M700, M900) | 20 | 0 | 20 DECT handsets | g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | M400 | M | 4.50 (M300, M400, M700, M900) | 20 | 0 | 20 DECT handsets | g722, pcma, pcmu, g729 | 1.2 | yes | no |
 | M700 | M | 4.50 (M300, M400, M700, M900) | 1000 | 0 | 1000 DECT handsets | g722, pcma, pcmu, g729 | 1.2 | yes | no |

@@ -26,17 +26,20 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { ApiError } from '#lib/api/client.ts';
 
 	interface Props {
 		phone: Phone;
 		slot: number;
+		/** The phone changed meanwhile (412): load it again */
+		onstale?: () => void;
 		// A base with many slots: the number is a field, slot its default
 		pick?: { max: number; taken: Set<number> };
 		onclose: () => void;
 		onsaved: (phone: Phone) => void;
 	}
 
-	let { phone, slot, pick, onclose, onsaved }: Props = $props();
+	let { phone, slot, pick, onclose, onsaved, onstale }: Props = $props();
 
 	let extensions = $state.raw<Extension[]>([]);
 	let devices = $state.raw<Device[]>([]);
@@ -84,6 +87,13 @@
 				saved = await withStepUp(() => setHandset(phone.id, slot, input));
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
+				if (err instanceof ApiError && err.code === 'changed_meanwhile') {
+					// Someone else changed the phone meanwhile: show what holds now (#1247)
+					toast.info(t('phones.changed_meanwhile'));
+					onstale?.();
+					onclose();
+					return;
+				}
 				throw err;
 			}
 			const h = saved.handsets.find((x) => x.slot === slot);

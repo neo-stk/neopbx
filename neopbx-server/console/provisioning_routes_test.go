@@ -78,7 +78,7 @@ func TestAPhoneFromTheAPIToItsFiles(t *testing.T) {
 		if !strings.HasPrefix(url, "https://pbx.example/provisioning/"+id+"/") || len(prov["admin_password"].(string)) != 20 {
 			t.Fatalf("provisioning: %v", prov)
 		}
-		if m := prov["manual"].(map[string]any); m["user"] != "dev-17" || m["password"] != "sip-pass-17" || m["sip_server"] != "pbx.example" {
+		if m := prov["manual"].(map[string]any); m["user"] != "dev-17" || m["device_id"] != "17" || m["password"] != nil || m["sip_server"] != "pbx.example" {
 			t.Errorf("manual: %v", m)
 		}
 		qr := owner.do("GET", "/api/phones/"+id+"/provisioning/qr", nil).want(t, 200, "qr")

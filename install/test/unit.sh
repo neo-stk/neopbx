@@ -56,7 +56,7 @@ check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <
 check "the keys it lacks are added once" \
 	"SERVER_IMAGE SERVER_TAG ASTERISK_IMAGE ASTERISK_TAG DATA_ROOT NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_CERT_SOURCE NEOPBX_ACME_DIRECTORY NEOPBX_ACME_EMAIL NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS COMPOSE_PROFILES NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP NEOPBX_MEETINGS_DIAL_IN NEOPBX_MEETINGS_RECORDING" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
-check "an added key is commented out, also one the template sets" "# NEOPBX_RTP_PORT_START=10000 # NEOPBX_TRUST_PROXY=off" \
+check "an added key is commented out, also one the template sets" "# NEOPBX_RTP_PORT_START=10082 # NEOPBX_TRUST_PROXY=off" \
 	"$(grep -E '^# (NEOPBX_RTP_PORT_START|NEOPBX_TRUST_PROXY)=' "$DIR/.env" | xargs)"
 check "an update leaves an install from before HTTPS on plain HTTP" "off http://pbx2.example.net:4000/" \
 	"$(https_on && echo on || echo off) $(console_url)"
@@ -65,6 +65,29 @@ write_env >/dev/null
 check "a second run adds nothing" "$after" "$(cat "$DIR/.env")"
 check "env_get strips double quotes" 4000 "$(env_get NEOPBX_PORT)"
 check "env_get takes the last line and strips single quotes" pbx2.example.net "$(env_get NEOPBX_EXTERNAL_ADDRESS)"
+
+# The audio ports leave out 10080, which browsers never send to (#1201)
+kept_env=$(cat "$DIR/.env")
+check "a new settings file starts the audio ports above 10080" "10082 10999" \
+	"$(env_template | sed -n 's/^NEOPBX_RTP_PORT_\(START\|END\)=//p' | xargs)"
+printf 'NEOPBX_RTP_PORT_START=10000\nNEOPBX_RTP_PORT_END="10999"\n' >"$DIR/.env"
+write_env >/dev/null
+check "an update moves the old default range to 10082-10999" "10082 10999" \
+	"$(env_get NEOPBX_RTP_PORT_START) $(env_get NEOPBX_RTP_PORT_END)"
+printf 'NEOPBX_RTP_PORT_START=10000\nNEOPBX_RTP_PORT_END=20000\n' >"$DIR/.env"
+write_env >/dev/null
+check "an update keeps a range set by hand" "10000 20000" \
+	"$(env_get NEOPBX_RTP_PORT_START) $(env_get NEOPBX_RTP_PORT_END)"
+out=$( (check_rtp_range update) 2>&1)
+check "an update warns about a range that holds 10080" "0 yes" \
+	"$? $(grep -q 'browsers never send to' <<<"$out" && echo yes || echo no)"
+out=$( (check_rtp_range install) 2>&1)
+check "an install refuses a range that holds 10080" "1 yes" \
+	"$? $(grep -q 'Browsers never send to port 10080: start the range above it.' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_RTP_PORT_START=10082\nNEOPBX_RTP_PORT_END=10999\n' >"$DIR/.env"
+out=$( (check_rtp_range install) 2>&1)
+check "an install takes a range above 10080 without a word" "0 " "$? $out"
+printf '%s\n' "$kept_env" >"$DIR/.env"
 check "every template key is a server setting or a compose variable" "" \
 	"$(env_keys | grep -v -E '^(NEOPBX_[A-Z0-9_]+|SERVER_IMAGE|SERVER_TAG|ASTERISK_IMAGE|ASTERISK_TAG|DATA_ROOT|COMPOSE_PROFILES)$')"
 

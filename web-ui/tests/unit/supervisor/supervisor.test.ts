@@ -206,6 +206,7 @@ const call = (over: Partial<SwitchboardCall> = {}): SwitchboardCall => ({
 	direction: 'inbound',
 	on_hold: false,
 	emergency: false,
+	help_line: false,
 	peer: { extension_id: '', number: '+493023125077', name: '' },
 	since: '2026-12-07T09:58:00.000Z',
 	...over

@@ -338,6 +338,18 @@ describe('attentionCopy covers all 13 conditions (17 kinds)', () => {
 		},
 		{
 			item: {
+				kind: 'rtp_blocked_port',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/network#rtp-group',
+				details: { start: '10000', end: '12000' }
+			},
+			title: 'Some browser calls have no sound',
+			detail: 'The audio ports 10000 to 12000 include port 10080, which browsers never send to.',
+			action: 'Change the audio ports'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,

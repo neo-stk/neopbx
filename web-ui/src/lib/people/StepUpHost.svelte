@@ -30,7 +30,7 @@
 	import { getMe, stepUp, stepUpWithPasskey, type Me } from '#lib/api/me.ts';
 	import { PasskeyCancelled, passkeysSupported } from '#lib/api/passkeys.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { stepUpHref } from '#lib/identity/identity.ts';
+	import { providerCheckHref, stepUpHref } from '#lib/identity/identity.ts';
 	import {
 		STEP_UP_FAILURE,
 		listen,
@@ -40,7 +40,7 @@
 		windowsWork,
 		type StepUpAnswer
 	} from '#lib/identity/provider-step-up.ts';
-	import { DOCS_URL } from '#lib/util/links.ts';
+	import { loginUrl } from '#lib/shell/session-guard.svelte.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -67,6 +67,8 @@
 	let passkeyError = $state('');
 	/** The provider an account signs in through, '' for a password here */
 	let provider = $state('');
+	/** Which provider it is, for the docs' section (identity_provider_kind) */
+	let providerKind = $state('');
 	/** The step-up window is open and its answer not in yet */
 	let waiting = $state(false);
 	/** Why the last step-up at the provider did not work, null when none failed */
@@ -78,6 +80,7 @@
 		passkey = me.second_factor_methods.includes('passkey') && me.passkeys_available && passkeysSupported();
 		if (me.identity_source === 'oidc') {
 			provider = me.identity_provider_name || '?';
+			providerKind = me.identity_provider_kind;
 			needsCode = false;
 			return;
 		}
@@ -93,6 +96,7 @@
 			passkeyOnly = false;
 			passkeyError = '';
 			provider = '';
+			providerKind = '';
 			endWait();
 			refusal = null;
 			form.reset({ password: '', code: '' });
@@ -203,10 +207,14 @@
 					{#if refusal === 'not_signed_in_again'}
 						<p>
 							{t('identity.step_up_not_again_admin', { name: provider })}
-							<a
-								href="{DOCS_URL}/administration/identity#confirm-protected-changes"
-								target="_blank"
-								rel="noopener noreferrer">{t('identity.step_up_docs')}</a
+							<a href={providerCheckHref(providerKind)} target="_blank" rel="noopener noreferrer"
+								>{t('identity.step_up_docs')}</a
+							>
+						</p>
+					{:else if refusal === 'no_sign_in_time'}
+						<p>
+							<a href={providerCheckHref(providerKind)} target="_blank" rel="noopener noreferrer"
+								>{t('identity.step_up_docs')}</a
 							>
 						</p>
 					{/if}
@@ -271,7 +279,16 @@
 		{/if}
 		{#snippet footer()}
 			<Button onclick={cancel}>{t('common.cancel')}</Button>
-			{#if provider}
+			{#if provider && refusal === 'no_sign_in_time'}
+				<!-- Only an administrator can change this: another try fails the same way -->
+			{:else if provider && refusal === 'signed_out'}
+				<!-- The session that asked has ended: a new step-up would fail the same way -->
+				<Button
+					class="step-up-continue"
+					variant="primary"
+					onclick={() => location.assign(loginUrl(null, false))}>{t('errors.go_sign_in')}</Button
+				>
+			{:else if provider}
 				<Button class="step-up-continue" variant="primary" onclick={toProvider}
 					>{refusal
 						? t('errors.try_again')

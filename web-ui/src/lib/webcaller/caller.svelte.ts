@@ -28,6 +28,7 @@ import {
 	moveMyCall,
 	replyMyCall,
 	sendMyCallToVoicemail,
+	takeCallAsFax,
 	takeMyCall,
 	type CallMove,
 	type CallReply,
@@ -35,6 +36,7 @@ import {
 	type OwnDevice
 } from '#lib/api/owndevices.ts';
 import { OwnCalls, type OwnCallsSnapshot } from '#lib/softphone/owncalls.ts';
+import type { OwnCall } from '#lib/api/owndevices.ts';
 import { controlCallRecording } from '#lib/api/recordings.ts';
 import { onConsoleEvents, startLiveEvents } from '#lib/shell/live-events.svelte.ts';
 import { poll } from '#lib/state/live.ts';
@@ -284,6 +286,25 @@ class Caller {
 	moveCall(call: CallSnapshot, target: MoveTarget): Promise<CallMove> {
 		if (!this.ownCalls) throw new Error('webcaller: not started');
 		return this.ownCalls.move(call, target);
+	}
+
+	/** The phone system's call for a call of this browser, as the live data has it (kind, fax), null before it knows */
+	ownCallOf(call: CallSnapshot): OwnCall | null {
+		// Read for reactivity: a new snapshot finds the call again
+		void this.own.calls;
+		return this.ownCalls?.engineCallOf(call) ?? null;
+	}
+
+	/** Takes an answered call of this device as a fax into the person's own fax box. */
+	async takeAsFax(call: CallSnapshot): Promise<void> {
+		if (!this.ownCalls) throw new ApiError('', 404, { code: 'call_not_found' });
+		let oc = this.ownCalls.engineCallOf(call);
+		if (!oc) {
+			await this.ownCalls.refresh();
+			oc = this.ownCalls.engineCallOf(call);
+		}
+		if (!oc) throw new ApiError('', 404, { code: 'call_not_found' });
+		await takeCallAsFax(oc.id);
 	}
 
 	/** The newest move of a call of this device. */

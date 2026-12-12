@@ -284,10 +284,6 @@
          "section": "voicemail"
         },
         {
-         "prefix": "/admin/incoming-calls/fax",
-         "section": "fax"
-        },
-        {
          "path": "/admin/lines",
          "section": "trunks"
         },
@@ -687,13 +683,6 @@
           "text": "Voicemail settings"
          },
          {
-          "href": "/phone/fax",
-          "id": "<id>",
-          "keywords": "send receive pdf",
-          "tabs": [],
-          "text": "Fax"
-         },
-         {
           "href": "/phone/recordings",
           "id": "<id>",
           "keywords": "audio listen",
@@ -1057,10 +1046,6 @@
         {
          "prefix": "/admin/incoming-calls/voicemail",
          "section": "voicemail"
-        },
-        {
-         "prefix": "/admin/incoming-calls/fax",
-         "section": "fax"
         },
         {
          "path": "/admin/lines",
@@ -1462,13 +1447,6 @@
           "text": "Voicemail settings"
          },
          {
-          "href": "/phone/fax",
-          "id": "<id>",
-          "keywords": "send receive pdf",
-          "tabs": [],
-          "text": "Fax"
-         },
-         {
           "href": "/phone/recordings",
           "id": "<id>",
           "keywords": "audio listen",
@@ -1521,7 +1499,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -1534,6 +1512,12 @@
             "id": "<id>",
             "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -1960,10 +1944,6 @@
          "section": "voicemail"
         },
         {
-         "prefix": "/admin/incoming-calls/fax",
-         "section": "fax"
-        },
-        {
          "path": "/admin/lines",
          "section": "trunks"
         },
@@ -2363,13 +2343,6 @@
           "text": "Voicemail settings"
          },
          {
-          "href": "/phone/fax",
-          "id": "<id>",
-          "keywords": "send receive pdf",
-          "tabs": [],
-          "text": "Fax"
-         },
-         {
           "href": "/phone/recordings",
           "id": "<id>",
           "keywords": "audio listen",
@@ -2422,7 +2395,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -2435,6 +2408,12 @@
             "id": "<id>",
             "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -2532,12 +2511,6 @@
             "id": "<id>",
             "keywords": "prompts audio greetings music on hold moh",
             "text": "Announcements and music"
-           },
-           {
-            "href": "/admin/incoming-calls/fax",
-            "id": "<id>",
-            "keywords": "fax boxes detection",
-            "text": "Fax numbers"
            }
           ],
           "text": "Incoming calls"
@@ -3056,10 +3029,6 @@
          "section": "voicemail"
         },
         {
-         "prefix": "/admin/incoming-calls/fax",
-         "section": "fax"
-        },
-        {
          "path": "/admin/lines",
          "section": "trunks"
         },
@@ -3459,13 +3428,6 @@
           "text": "Voicemail settings"
          },
          {
-          "href": "/phone/fax",
-          "id": "<id>",
-          "keywords": "send receive pdf",
-          "tabs": [],
-          "text": "Fax"
-         },
-         {
           "href": "/phone/recordings",
           "id": "<id>",
           "keywords": "audio listen",
@@ -3518,7 +3480,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -3531,6 +3493,12 @@
             "id": "<id>",
             "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -3641,12 +3609,6 @@
             "id": "<id>",
             "keywords": "mailboxes voicemail boxes",
             "text": "Shared voicemail"
-           },
-           {
-            "href": "/admin/incoming-calls/fax",
-            "id": "<id>",
-            "keywords": "fax boxes detection",
-            "text": "Fax numbers"
            }
           ],
           "text": "Incoming calls"
@@ -4187,10 +4149,6 @@
          "section": "voicemail"
         },
         {
-         "prefix": "/admin/incoming-calls/fax",
-         "section": "fax"
-        },
-        {
          "path": "/admin/lines",
          "section": "trunks"
         },
@@ -4590,13 +4548,6 @@
           "text": "Voicemail settings"
          },
          {
-          "href": "/phone/fax",
-          "id": "<id>",
-          "keywords": "send receive pdf",
-          "tabs": [],
-          "text": "Fax"
-         },
-         {
           "href": "/phone/recordings",
           "id": "<id>",
           "keywords": "audio listen",
@@ -4649,7 +4600,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -4662,6 +4613,12 @@
             "id": "<id>",
             "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -4765,12 +4722,6 @@
             "id": "<id>",
             "keywords": "mailboxes voicemail boxes",
             "text": "Shared voicemail"
-           },
-           {
-            "href": "/admin/incoming-calls/fax",
-            "id": "<id>",
-            "keywords": "fax boxes detection",
-            "text": "Fax numbers"
            }
           ],
           "text": "Incoming calls"
@@ -5422,13 +5373,6 @@
           "text": "Voicemail settings"
          },
          {
-          "href": "/phone/fax",
-          "id": "<id>",
-          "keywords": "send receive pdf",
-          "tabs": [],
-          "text": "Fax"
-         },
-         {
           "href": "/phone/recordings",
           "id": "<id>",
           "keywords": "audio listen",
@@ -5481,7 +5425,7 @@
          {
           "href": "/supervisor/calls",
           "id": "<id>",
-          "keywords": "call log history cdr recordings transcripts faxes",
+          "keywords": "call log history cdr recordings transcripts faxes fax boxes",
           "tabs": [
            {
             "href": "/supervisor/calls",
@@ -5494,6 +5438,12 @@
             "id": "<id>",
             "keywords": "fax pdf send receive",
             "text": "Faxes"
+           },
+           {
+            "href": "/supervisor/calls/faxes?tab=boxes",
+            "id": "<id>",
+            "keywords": "fax box mailbox members numbers",
+            "text": "Fax boxes"
            }
           ],
           "text": "Calls"
@@ -5604,12 +5554,6 @@
             "id": "<id>",
             "keywords": "mailboxes voicemail boxes",
             "text": "Shared voicemail"
-           },
-           {
-            "href": "/admin/incoming-calls/fax",
-            "id": "<id>",
-            "keywords": "fax boxes detection",
-            "text": "Fax numbers"
            }
           ],
           "text": "Incoming calls"

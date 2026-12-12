@@ -200,7 +200,8 @@ func seedCallRules(ctx context.Context, s *seeder, tx *store.Tx) (string, error)
 }
 
 // seedCalls writes some calls into the journal: an answered call from
-// outside, an outside call, a missed internal call and a busy one.
+// outside, an outside call, a missed internal call, a busy one and two
+// calls to help lines.
 func seedCalls(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	at := s.now.Add(-3 * time.Hour).Truncate(time.Second)
 	id := func(n string) string { return fmt.Sprint(s.extensions[n]) }
@@ -238,6 +239,29 @@ func seedCalls(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 			EndedBy: engine.EndedBySystem, Cause: asterisk.CauseBusy,
 			From: engine.Party{ExtensionID: id("301"), Extension: "301", Name: "Ben Schulz"},
 			To:   engine.Party{ExtensionID: id("300"), Extension: "300", Name: "Mira Novak", Number: "300"}},
+	}
+	// Two calls to help lines (decision P86), written with the number and
+	// without the mark, as an engine that knew no help lines wrote them:
+	// the store marks them and keeps no number (calling.writeCall). The
+	// contract goldens hold them, and a test of the suite looks for their
+	// numbers in every golden.
+	a3, e3 := answered(at.Add(150*time.Minute), ms(3100), 11*time.Minute+ms(4000))
+	a4, e4 := answered(at.Add(170*time.Minute), ms(2800), 4*time.Minute+ms(9000))
+	for _, h := range []struct {
+		id, dept, ext, name, trunk, number string
+		answered, ended                    time.Time
+	}{
+		{"seed0201", fernhill, "202", "Lea Brandt", plusnet, "116123", a3, e3},
+		{"seed0202", sales, "400", "Tobias Lang", telekom, "+498001110111", a4, e4},
+	} {
+		start := h.answered.Add(-3 * time.Second)
+		recs = append(recs, engine.CallRecord{ID: h.id, Direction: engine.DirectionOutbound, DepartmentID: h.dept, TrunkID: h.trunk,
+			StartedAt: start, AnsweredAt: h.answered, EndedAt: h.ended, Outcome: engine.OutcomeAnswered,
+			EndedBy: engine.EndedByCaller, Cause: asterisk.CauseNormal, OutsideFor: id(h.ext), OutsideNumber: h.number,
+			From:       engine.Party{ExtensionID: id(h.ext), Extension: h.ext, Name: h.name},
+			To:         engine.Party{Number: h.number, TrunkID: h.trunk},
+			AnsweredBy: &engine.Party{Number: h.number, TrunkID: h.trunk},
+			Segments:   []engine.Segment{{Kind: "talk", TrunkID: h.trunk, StartedAt: h.answered, EndedAt: h.ended, Result: "answered"}}})
 	}
 	if rules, _, err := calling.ListOutboundRules(ctx, tx, access.Scope{All: true}, 10, 0); err == nil && len(rules) > 0 {
 		recs[1].OutboundRuleID = fmt.Sprint(rules[0].ID)

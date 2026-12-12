@@ -134,6 +134,9 @@
         "department_id": "{seed_did}",
         "did_id": "{seed_did}",
         "did_number": "+493023125000",
+        "last_calls": 20,
+        "last_calls_matched": 9,
+        "last_calls_unmatched": 3,
         "updated_at": "<time>"
        }
       ],

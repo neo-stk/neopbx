@@ -13,3 +13,4 @@ On a fresh install, sign in as {{ .Values.owner.username }}. Read the first pass
 Secret you created:
   kubectl -n {{ .Release.Namespace }} get secret {{ .Values.owner.secretName }} -o go-template='{{ "{{" }}index .data {{ .Values.owner.secretKey | quote }} | base64decode{{ "}}" }}'
 Change the password after signing in, then delete the first password Secret.
+{{- include "neopbx.rtpWarning" . }}

@@ -44,7 +44,7 @@ class Recent {
 
 	/** The rows as seen from the extension; numbers of colleagues the journal names by id come from `extNumber` */
 	rows(extNumber: (id: string) => string = () => ''): HistoryRow[] {
-		return this.calls.map((c) => historyRow(c, this.extension, extNumber));
+		return this.calls.map((c) => historyRow(c, this.extension, extNumber, t('calls.help_line')));
 	}
 }
 

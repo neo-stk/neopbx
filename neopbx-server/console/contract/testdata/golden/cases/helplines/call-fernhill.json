@@ -1,0 +1,152 @@
+{
+ "id": "helplines/call-fernhill",
+ "request": {
+  "method": "GET",
+  "path": "/api/calls/seed0201"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "group_admin",
+    "manager"
+   ],
+   "status": 404,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "call_not_found",
+     "error": "This call does not exist.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "receptionist",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "anonymous": false,
+      "answered_at": "<time>",
+      "answered_device_id": "",
+      "answered_extension_id": "",
+      "caller_id_presented": "",
+      "caller_id_received": "",
+      "cause": 16,
+      "department_id": "<id>",
+      "did": "",
+      "direction": "outbound",
+      "emergency": false,
+      "ended_at": "<time>",
+      "ended_by": "caller",
+      "fax_box_id": "",
+      "from_device_id": "",
+      "from_extension_id": "<id>",
+      "from_name": "Lea Brandt",
+      "from_number": "",
+      "help_line": true,
+      "id": "<id>",
+      "kind": "voice",
+      "missed_as_fax": false,
+      "outbound_rule_id": "",
+      "outcome": "answered",
+      "ring_ms": 3000,
+      "segments": [
+       {
+        "detail": "",
+        "device_id": "",
+        "duration_ms": 664000,
+        "ended_at": "<time>",
+        "extension_id": "",
+        "kind": "talk",
+        "recording_id": "",
+        "result": "answered",
+        "started_at": "<time>",
+        "target_id": "",
+        "target_kind": "",
+        "trunk_id": "<id>",
+        "trunk_name": "Plusnet main line"
+       }
+      ],
+      "started_at": "<time>",
+      "talk_ms": 664000,
+      "to_extension_id": "",
+      "to_name": "",
+      "to_number": "",
+      "trunk_id": "<id>",
+      "trunk_name": "Plusnet main line"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

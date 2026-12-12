@@ -52,7 +52,8 @@ export function countries(): unknown[] {
 				international_prefix,
 				national_prefix,
 				national_number_min_digits: c.national_number_min_digits,
-				national_number_max_digits: c.national_number_max_digits
+				national_number_max_digits: c.national_number_max_digits,
+				anonymous_prefixes: c.anonymous_prefixes ?? []
 			};
 		});
 }

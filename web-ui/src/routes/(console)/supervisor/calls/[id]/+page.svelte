@@ -163,7 +163,7 @@
 	/* ── Derived view models ── */
 
 	const names = $derived(callNameLookupFrom(filters));
-	const primary = $derived(call ? callPrimaryParty(call, t('calls.anonymous')) : null);
+	const primary = $derived(call ? callPrimaryParty(call, t('calls.anonymous'), t('calls.help_line')) : null);
 	const handler = $derived(call ? callHandlerLabel(call, names) : '');
 	const missed = $derived(call ? isMissedCall(call) : false);
 	const dialNumber = $derived(call ? callBackNumber(call) : '');

@@ -1,16 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show Rect;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/platform/desktop_links.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/desktop_window.dart';
+import 'badge.dart';
 import 'call_notifications.dart';
+import 'call_page.dart';
 import 'desktop_browser_sign_in.dart';
 import 'desktop_integration.dart';
+import 'headset/headset_buttons.dart';
+import 'keep_awake.dart';
+import 'policy.dart';
+import 'shortcuts/global_shortcuts.dart';
 import 'strip/strip_state.dart';
+import 'tray/tray_providers.dart';
+import 'window/window_place.dart';
 
 /// Starting with the computer and taking links, per system.
 final desktopIntegrationProvider = Provider<DesktopIntegration>((ref) => DesktopIntegration());
@@ -36,6 +45,9 @@ class DesktopSettings {
     this.edge = DockEdge.right,
     this.askBeforeStripCall = false,
     this.columnWidth = StripSize.column,
+    this.dockToEdge = false,
+    this.dockScreen,
+    this.keepInTray = true,
   });
 
   /// tel:, callto: and sip: links from other programs come to NeoPBX.
@@ -53,18 +65,35 @@ class DesktopSettings {
   /// The open column's width; wider than [StripSize.split] it splits.
   final int columnWidth;
 
+  /// The strip docks to a screen edge instead of being a window (P87: off
+  /// by default).
+  final bool dockToEdge;
+
+  /// The screen it docks on, by its bounds; null: the window's screen.
+  final Rect? dockScreen;
+
+  /// Closing the window keeps the app running in the tray, so calls still
+  /// ring (P87: on by default). Off, closing the window quits.
+  final bool keepInTray;
+
   DesktopSettings copyWith({
     bool? openPhoneLinks,
     bool? startAtSignIn,
     DockEdge? edge,
     bool? askBeforeStripCall,
     int? columnWidth,
+    bool? dockToEdge,
+    Rect? dockScreen,
+    bool? keepInTray,
   }) => DesktopSettings(
     openPhoneLinks: openPhoneLinks ?? this.openPhoneLinks,
     startAtSignIn: startAtSignIn ?? this.startAtSignIn,
     edge: edge ?? this.edge,
     askBeforeStripCall: askBeforeStripCall ?? this.askBeforeStripCall,
     columnWidth: columnWidth ?? this.columnWidth,
+    dockToEdge: dockToEdge ?? this.dockToEdge,
+    dockScreen: dockScreen ?? this.dockScreen,
+    keepInTray: keepInTray ?? this.keepInTray,
   );
 }
 
@@ -72,6 +101,25 @@ const _openLinksKey = 'desktop.open_phone_links';
 const _edgeKey = 'desktop.strip_edge';
 const _askKey = 'desktop.strip_ask_before_call';
 const _widthKey = 'desktop.column_width';
+const _dockKey = 'desktop.dock';
+const _dockScreenKey = 'desktop.dock_screen';
+const _keepInTrayKey = 'desktop.keep_in_tray';
+
+/// The person's own start at sign-in from before a policy fixed it, put
+/// back when the policy goes.
+const autostartBeforePolicyKey = 'desktop.autostart_before_policy';
+
+/// Set once the person was told at their first close that the app keeps
+/// running in the tray.
+const trayCloseToldKey = 'desktop.tray_close_told';
+
+String _rectText(Rect r) => '${r.left.round()},${r.top.round()},${r.right.round()},${r.bottom.round()}';
+
+Rect? _rectFrom(String? text) {
+  final v = text?.split(',').map(double.tryParse).toList();
+  if (v == null || v.length != 4 || v.contains(null)) return null;
+  return Rect.fromLTRB(v[0]!, v[1]!, v[2]!, v[3]!);
+}
 
 final desktopSettingsProvider = AsyncNotifierProvider<DesktopSettingsController, DesktopSettings>(
   DesktopSettingsController.new,
@@ -85,23 +133,86 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final open = await prefs.getString(_openLinksKey) != 'false';
     final edge = await prefs.getString(_edgeKey) == 'left' ? DockEdge.left : DockEdge.right;
     final ask = await prefs.getString(_askKey) == 'true';
+    final dock = await prefs.getString(_dockKey) == 'true';
+    final dockScreen = _rectFrom(await prefs.getString(_dockScreenKey));
+    final keepInTray = await prefs.getString(_keepInTrayKey) != 'false';
     final width = (int.tryParse(await prefs.getString(_widthKey) ?? '') ?? StripSize.column).clamp(
       StripSize.column,
       1600,
     );
     var start = false;
+    var known = true;
     try {
       start = await integration.autostartEnabled();
     } on Object {
-      // The system did not answer: shown as off.
+      // The system did not answer: shown as off, and not taken for a choice.
+      known = false;
+    }
+    // What the administrator fixed wins, and the system follows it. The
+    // person's own choice is kept and comes back with the policy gone. The
+    // settings do not wait for the policy file (the window draws first):
+    // they are built again when it has been looked at, and nothing is put
+    // back before that.
+    final looked = ref.watch(desktopPolicyProvider);
+    final policy = looked.value ?? DesktopPolicy.none;
+    final fixedStart = policy.startAtSignIn;
+    final before = looked.hasValue ? await prefs.getString(autostartBeforePolicyKey) : null;
+    if (!looked.hasValue) {
+      // Not looked at yet.
+    } else if (fixedStart != null) {
+      if (before == null) await prefs.setString(autostartBeforePolicyKey, known ? '$start' : 'unknown');
+      if (fixedStart != start) {
+        try {
+          await integration.setAutostart(fixedStart);
+          start = fixedStart;
+        } on Object {
+          // Shown as the system has it.
+        }
+      }
+    } else if (before == 'unknown') {
+      await prefs.remove(autostartBeforePolicyKey);
+    } else if (before != null) {
+      final wanted = before == 'true';
+      try {
+        if (wanted != start) await integration.setAutostart(wanted);
+        start = await integration.autostartEnabled();
+        // Kept until the system says it is back: tried again at the next
+        // start otherwise.
+        if (start == wanted) await prefs.remove(autostartBeforePolicyKey);
+      } on Object {
+        // Kept: tried again at the next start.
+      }
     }
     return DesktopSettings(
-      openPhoneLinks: open,
+      openPhoneLinks: policy.openPhoneLinks ?? open,
       startAtSignIn: start,
       edge: edge,
       askBeforeStripCall: ask,
       columnWidth: width,
+      dockToEdge: dock,
+      dockScreen: dockScreen,
+      keepInTray: keepInTray,
     );
+  }
+
+  /// Docks the strip to [edge] of [screen] (bounds), or gives the window
+  /// back where it was.
+  Future<void> setDock(bool on, {DockEdge? edge, Rect? screen}) async {
+    final current = await future;
+    final prefs = ref.read(preferencesProvider);
+    if (on && !current.dockToEdge) {
+      // The window's place to come back to, before the strip moves it.
+      final window = ref.read(desktopWindowProvider);
+      final frame = await window.frame();
+      final screens = await window.screens();
+      if (frame != null && screens.isNotEmpty) await prefs.setString(windowPlaceKey(screens), rectText(frame));
+    }
+    await prefs.setString(_dockKey, on ? 'true' : 'false');
+    if (edge != null) await prefs.setString(_edgeKey, edge.name);
+    if (screen != null) await prefs.setString(_dockScreenKey, _rectText(screen));
+    // The strip's window writes the dock into the log as it happens
+    // (stripWindowProvider): one record, not one from here as well.
+    state = AsyncData(current.copyWith(dockToEdge: on, edge: edge, dockScreen: screen));
   }
 
   /// Takes the app's links, and phone links as the setting says. The app
@@ -113,6 +224,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
   }
 
   Future<void> setOpenPhoneLinks(bool on) async {
+    if ((await ref.read(desktopPolicyProvider.future)).openPhoneLinks != null) return;
     final current = await future;
     await ref.read(preferencesProvider).setString(_openLinksKey, on ? 'true' : 'false');
     state = AsyncData(current.copyWith(openPhoneLinks: on));
@@ -127,6 +239,12 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
     final current = await future;
     await ref.read(preferencesProvider).setString(_edgeKey, edge.name);
     state = AsyncData(current.copyWith(edge: edge));
+  }
+
+  Future<void> setKeepInTray(bool on) async {
+    final current = await future;
+    await ref.read(preferencesProvider).setString(_keepInTrayKey, on ? 'true' : 'false');
+    state = AsyncData(current.copyWith(keepInTray: on));
   }
 
   Future<void> setAskBeforeStripCall(bool on) async {
@@ -144,6 +262,7 @@ class DesktopSettingsController extends AsyncNotifier<DesktopSettings> {
   }
 
   Future<void> setStartAtSignIn(bool on) async {
+    if ((await ref.read(desktopPolicyProvider.future)).startAtSignIn != null) return;
     final current = await future;
     try {
       await ref.read(desktopIntegrationProvider).setAutostart(on);
@@ -160,6 +279,15 @@ void startDesktopIntegration(ProviderContainer container) {
   if (!isDesktopPlatform) return;
   // Listened, not read: the notifications follow every call.
   container.listen(callNotificationsProvider, (_, _) {});
+  // Listened, not read: the window's place is kept while the app runs.
+  container.listen(windowKeeperProvider, (_, _) {});
+  container.listen(trayProvider, (_, _) {});
+  container.listen(shortcutsProvider, (_, _) {});
+  container.listen(headsetProvider, (_, _) {});
+  container.listen(incomingPopupProvider, (_, _) {});
+  container.listen(badgeProvider, (_, _) {});
+  container.listen(callPageProvider, (_, _) {});
+  container.listen(keepAwakeWhileCallingProvider, (_, _) {});
   if (!kReleaseMode) return;
   unawaited(container.read(desktopSettingsProvider.notifier).registerLinks().catchError((Object _) {}));
 }

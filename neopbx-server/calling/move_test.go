@@ -30,7 +30,8 @@ func TestARecordInUseDoesNotMoveToAnotherCompany(t *testing.T) {
 					return err
 				}
 				e.Number, e.DepartmentID = "301", f.sales
-				return f.s.UpdateExtension(f.ctx, tx, e)
+				_, err = f.s.UpdateExtension(f.ctx, tx, e)
+				return err
 			})
 		}
 		// Single-company mode: departments are no companies.
@@ -41,7 +42,8 @@ func TestARecordInUseDoesNotMoveToAnotherCompany(t *testing.T) {
 		f.tx(func(tx *store.Tx) error {
 			e, _ := GetExtension(f.ctx, tx, x)
 			e.Number, e.DepartmentID = "201", f.main
-			return f.s.UpdateExtension(f.ctx, tx, e)
+			_, err := f.s.UpdateExtension(f.ctx, tx, e)
+			return err
 		})
 		f.tx(func(tx *store.Tx) error { return access.SetMultiCompany(f.ctx, tx, true) })
 		wantProblem(t, move(), ErrUsedByAnotherCompany)
@@ -49,7 +51,8 @@ func TestARecordInUseDoesNotMoveToAnotherCompany(t *testing.T) {
 		f.tx(func(tx *store.Tx) error {
 			e, _ := GetExtension(f.ctx, tx, x)
 			e.Number = "202"
-			return f.s.UpdateExtension(f.ctx, tx, e)
+			_, err := f.s.UpdateExtension(f.ctx, tx, e)
+			return err
 		})
 		// The DID and its rule let go of the extension: the move goes through.
 		f.tx(func(tx *store.Tx) error {
@@ -106,7 +109,8 @@ func TestAnExtensionAnSMSNumberUsesDoesNotMoveToAnotherCompany(t *testing.T) {
 					return err
 				}
 				e.Number, e.DepartmentID = "301", f.sales
-				return f.s.UpdateExtension(f.ctx, tx, e)
+				_, err = f.s.UpdateExtension(f.ctx, tx, e)
+				return err
 			})
 		}
 		wantProblem(t, move(), ErrUsedByAnotherCompany)

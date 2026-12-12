@@ -2111,7 +2111,7 @@
           "apps"
         ],
         "summary": "Confirm an app session",
-        "description": "Use a password with the account’s second factor, or a passkey that verified the person. The proof lasts five minutes.",
+        "description": "Use a password with the account’s second factor, a passkey that verified the person, or the code of a confirmation at the identity provider (startAppStepUpAtProvider) with its PKCE verifier, state and return URL; that code works once, for one minute, for the app session that started it. The proof lasts five minutes.",
         "security": [
           {
             "appAccess": [],
@@ -2146,6 +2146,9 @@
                   },
                   "passkey": {
                     "$ref": "#/components/schemas/AppPasskeyProof"
+                  },
+                  "provider": {
+                    "$ref": "#/components/schemas/AppProviderStepUpProof"
                   }
                 }
               }
@@ -2200,6 +2203,156 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/app/step-up/provider/browser": {
+      "get": {
+        "operationId": "openAppStepUpAtProvider",
+        "tags": [
+          "apps"
+        ],
+        "summary": "Open the provider for an app confirmation",
+        "description": "Uses the launch ticket of startAppStepUpAtProvider and redirects the system browser to the provider. The ticket works once and lasts two minutes.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The one-time launch ticket in the browser URL."
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the provider, back to the app with an error, or to the local sign-in page.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/app/step-up/provider/start": {
+      "post": {
+        "operationId": "startAppStepUpAtProvider",
+        "tags": [
+          "apps"
+        ],
+        "summary": "Start an app confirmation at the identity provider",
+        "description": "For an account that signs in through a provider. Returns a URL for the system browser, which signs the person in again at the provider (prompt=login, max_age=300; the ID token's auth_time must be at most five minutes old). The browser comes back to the registered return URL with a one-time code and the state in the fragment, or with error and the state: not_signed_in_again, other_person, too_late, refused, unavailable or signed_out. The app hands the code in with POST /api/app/step-up. The return URL must be registered; the app supplies an S256 PKCE challenge and random state.",
+        "security": [
+          {
+            "appAccess": [],
+            "appProof": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-NeoPBX-App-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "The sign-in protocol version the app supports."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "return_url": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "code_challenge": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "return_url",
+                  "state",
+                  "code_challenge"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "browser_url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "browser_url"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -7685,7 +7838,7 @@
         "operationId": "deleteDepartment",
         "tags": ["departments"],
         "summary": "Delete an empty department",
-        "description": "The default department stays.",
+        "description": "The default department stays. 409 `department_not_empty` while it has members, `department_has_faxes` while its own fax box holds faxes.",
         "x-permission": "department.delete",
         "security": [
           { "session": [] },
@@ -14021,7 +14174,7 @@
         "operationId": "finishProviderSignIn",
         "tags": ["identity"],
         "summary": "The provider's answer",
-        "description": "Works once, and only in the browser whose cookie holds the state. Checks the ID token (signature by the provider's keys, issuer, audience, expiry, nonce) and the userinfo answer, finds, links or makes the account and starts a session. A refusal sends the browser to /login?error=<code>: sign_in_ended, provider_unavailable, provider_refused, no_account, account_disabled, account_signs_in_otherwise or external_name_invalid. A step-up comes back to its path with step_up=done, or with why it failed: step_up=not_signed_in_again (the token's auth_time is missing or older than five minutes), other_person, too_late, refused (also when the provider answers with an error) or unavailable. An app sign-in answers a page that names the install and the account and asks the person to confirm (confirmAppProviderSignIn).",
+        "description": "Works once, and only in the browser whose cookie holds the state. Checks the ID token (signature by the provider's keys, issuer, audience, expiry, nonce) and the userinfo answer, finds, links or makes the account and starts a session. A refusal sends the browser to /login?error=<code>: sign_in_ended, provider_unavailable, provider_refused, no_account, account_disabled, account_signs_in_otherwise or external_name_invalid. A step-up comes back to its path with step_up=done, or with why it failed: step_up=not_signed_in_again (the token's auth_time is older than five minutes), other_person, too_late, refused (also when the provider answers with an error), unavailable, signed_out (the session that asked ended first) or no_sign_in_time (the ID token has no auth_time). The browser may have several sign-ins going at once; each callback takes only its own state. An app sign-in answers a page that names the install and the account and asks the person to confirm (confirmAppProviderSignIn).",
         "security": [],
         "parameters": [
           {
@@ -16488,7 +16641,7 @@
         "operationId": "createPhone",
         "tags": ["phones"],
         "summary": "Add a desk phone",
-        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) or `phone_invalid` (a key or setting the model cannot carry; the text names the field); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579).",
+        "description": "Assigns a MAC address and a model to a device, with keys and settings, makes the phone's admin password and opens its provisioning window. 400 `mac_invalid`, `model_unknown`, `device_not_found` (also for a device the permission does not reach), `device_kind` (a web caller or app device; a phone needs a desk phone, adapter or SIP device), `device_choice` (both device_id and new_device) or `phone_invalid` (a key or setting the model cannot carry; the text names the field); 409 `mac_taken` or `device_taken`. A phone with a device (device_id or new_device) needs a step-up from a browser session (403 `step_up_required`), because its open window hands out the SIP password; an API token with the permission does not (decision P26, #579). That login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16606,7 +16759,7 @@
         "operationId": "updatePhone",
         "tags": ["phones"],
         "summary": "Change a desk phone",
-        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL and needs a step-up from a browser session (403 `step_up_required`, #579). The errors of POST /api/phones, and 404 `phone_not_found`.",
+        "description": "Members left out keep their value. Moving the phone to another device gives it a new URL, gives the old device a new SIP password (the phone still holds the old one) and needs a step-up from a browser session (403 `step_up_required`, #579); the new device's login counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98). The errors of POST /api/phones, and 404 `phone_not_found`.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16679,7 +16832,7 @@
         "operationId": "deletePhone",
         "tags": ["phones"],
         "summary": "Remove a desk phone",
-        "description": "Its URL stops working at once. A phone on a redirect service is taken off it first; when the service cannot be told, the delete is refused with redirect_failed unless keep_redirect is true.",
+        "description": "Its URL stops working at once, and its own device and every handset's device get new SIP passwords, since the phone still holds the old ones. A phone on a redirect service is taken off it first; when the service cannot be told, the delete is refused with redirect_failed unless keep_redirect is true.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16731,7 +16884,7 @@
         "operationId": "setPhoneHandset",
         "tags": ["phones"],
         "summary": "Give a DECT handset an extension",
-        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device.",
+        "description": "Puts an existing device (`device_id`) or a new desk phone device on an extension (`new_device`) on handset `slot` of a DECT base. The device must be in the base's department (400 `handset_department`), of a kind a phone may use (400 `device_kind`) and on no other phone or handset (409 `device_taken`). Its SIP password goes into the base's files, so it counts against the account's hourly SIP login limit (429 `password_reveal_limited`, decision P98) and a browser session needs a step-up first (403 `step_up_required`). Another device in place of the handset's old one gives the base a new URL. 404 `handset_not_found` for a slot the model lacks or a phone that is no DECT base, 409 `phone_not_ready` for a base without a device.",
         "x-permission": "device.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -16820,7 +16973,7 @@
         "operationId": "getPhoneProvisioning",
         "tags": ["phones"],
         "summary": "How the phone finds its files",
-        "description": "The phone's own URL, the MAC path for DHCP option 66, the window, the known addresses, the phone's admin login and what a phone set up by hand needs. The answer holds secrets; reading it is written to the audit log. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). 409 `no_server_address` until the provisioning settings have a base URL.",
+        "description": "The phone's own URL, the MAC path for DHCP option 66, the window, the known addresses, the phone's admin login and what a phone set up by hand needs, without any SIP password: those come one at a time from POST /api/devices/{id}/password/reveal (decision P91). The answer holds the URL and the admin password; reading it is written to the audit log. The URL opens the phone's file, so it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26). 409 `no_server_address` until the provisioning settings have a base URL.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16865,7 +17018,7 @@
         "operationId": "getPhoneProvisioningQR",
         "tags": ["phones"],
         "summary": "The phone's URL as a QR code",
-        "description": "An SVG image. The URL opens the phone's files: show it only to who sets the phone up. Reading it is written to the audit log. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
+        "description": "An SVG image. The URL opens the phone's files: show it only to who sets the phone up. Reading it is written to the audit log and counts like GET /api/phones/{id}/provisioning (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16902,7 +17055,7 @@
         "operationId": "rotatePhoneURL",
         "tags": ["phones"],
         "summary": "Give the phone a new URL",
-        "description": "The old URL stops working at once; the phone needs the new one (by hand, a redirect service, or the MAC path in its window). The answer holds the new URL and the phone's secrets: a browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
+        "description": "The old URL stops working at once, also when the account is past its hourly SIP login limit; the new one is answered within the limit, counted like GET /api/phones/{id}/provisioning (429 `password_reveal_limited` after the rotation, decision P98). The phone needs the new URL (by hand, a redirect service, or the MAC path in its window). The answer holds the new URL and the phone's secrets: a browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16947,7 +17100,7 @@
         "operationId": "openPhoneWindow",
         "tags": ["phones"],
         "summary": "Open the phone's provisioning window",
-        "description": "For the window time of the settings the phone gets its files from any address, and the addresses it uses are remembered. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (#579).",
+        "description": "For the window time of the settings the phone gets its files from any address, and the addresses it uses are remembered. Opening it counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device (429 `password_reveal_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (#579).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -17129,7 +17282,7 @@
         "operationId": "redirectPhone",
         "tags": ["phones"],
         "summary": "Point the phone here through its vendor's redirect service",
-        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window. 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused.",
+        "description": "Hands the phone's own URL to the vendor's service (Yealink RPS) and opens the phone's window, which counts like POST /api/phones/{id}/provisioning/window (429 `password_reveal_limited`, decision P98). 409 `redirect_not_set_up` without an account, `redirect_not_available` for a service NeoPBX has no client for yet (Snom SRAPS); 502 `redirect_failed` when the service refused.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18506,7 +18659,7 @@
         "operationId": "createDevice",
         "tags": ["extensions"],
         "summary": "Add a device",
-        "description": "The server makes the SIP password (40 hex digits) and answers it this once. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "The server makes the SIP password (40 hex digits) and answers it this once. An account adds at most 100 devices an hour (429 `device_add_limited`, decision P98). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18720,7 +18873,7 @@
         "operationId": "regenerateDevicePassword",
         "tags": ["extensions"],
         "summary": "Make a new SIP password",
-        "description": "The old one stops working when Asterisk's configuration is applied, within seconds. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "The old one stops working when Asterisk's configuration is applied, within seconds. Counts against the same hourly limit of the acting account as Show password (429 `password_reveal_limited`, decision P91). A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -18808,7 +18961,7 @@
         "operationId": "revealDevicePassword",
         "tags": ["extensions"],
         "summary": "Show a device's SIP password",
-        "description": "A browser session needs a step-up within the last minutes (step_up_required); an API token may read it without. One account shows at most 30 passwords an hour; more get 429 password_reveal_limited and an audit entry device.password_reveal_refused.",
+        "description": "A browser session needs a step-up within the last minutes (step_up_required); an API token may read it without. One account gets at most 30 SIP passwords an hour, Show password and New password together, through its sessions and its API tokens; during \"sign in as\" the admin who acts counts. More get 429 password_reveal_limited and an audit entry device.password_reveal_refused (decision P91).",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -20429,6 +20582,94 @@
                     },
                     "data": {
                       "$ref": "#/components/schemas/TrunkEventPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/trunks/{id}/called-places": {
+      "get": {
+        "operationId": "listTrunkCalledPlaces",
+        "tags": [
+          "trunks"
+        ],
+        "summary": "List where a line's last calls carried the called number",
+        "description": "What the request, To and P-Called-Party-ID (and the header the line reads, when it reads one) carried on the line's last inbound calls since the server started, at most 10, newest first, and the place the called number was taken from. To may hold the provider account's name, so only trunk.edit for every department sees it.",
+        "x-permission": "trunk.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/TrunkCalledPlacePage"
                     }
                   }
                 }
@@ -22977,6 +23218,38 @@
         }
       }
     },
+    "/api/emergency/numbers": {
+      "get": {
+        "operationId": "getEmergencyNumbers",
+        "tags": ["call_rules"],
+        "summary": "Read the server's emergency numbers",
+        "description": "The server's country, the emergency numbers of its number plan and every form in which the server places one as an emergency call (keys without separators, each mapped to the number sent). The apps decide by them which calls go out with the microphone off and which links say they may be an emergency number. Needs no permission; the routes behind the numbers are at GET /api/emergency. The browser extension's click-to-call token reaches it too.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyNumbers" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/emergency/dry-run": {
       "post": {
         "operationId": "dryRunEmergency",
@@ -23748,7 +24021,7 @@
           "calls"
         ],
         "summary": "Put a call on hold",
-        "description": "The other party hears music on hold and the extension's device hears nothing until resume. Only in an answered call of two. 409 call_party_not_found when the extension takes no part in the call, call_not_answered, call_has_three_parties, call_held_by_other.",
+        "description": "The other party hears music on hold and the extension's device hears nothing until resume. Only in an answered call of two. 409 call_party_not_found when the extension takes no part in the call, call_not_answered, call_has_three_parties, call_held_by_other, call_is_fax when the call is a fax.",
         "security": [
           {
             "session": []
@@ -23981,6 +24254,96 @@
                     "description": "The extension's other call; its other party takes the call."
                   }
                 }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/calls/{id}/fax": {
+      "post": {
+        "operationId": "takeCallAsFax",
+        "tags": [
+          "calls"
+        ],
+        "summary": "Take a call as a fax",
+        "description": "For a person who answered a call and hears a fax machine: the other party's fax is received into the person's own fax box (their box of the kind user, which the server makes for every person with an extension) and the person's side of the call ends. Only the person on the call does it, for their own call; there is no acting for another extension. A calling fax machine gives up some 35 to 60 seconds after the answer, so take the fax within about 30 seconds. 409 fax_own_box_missing when the person has no fax box of their own, call_party_not_found when they take no part in the call, call_not_answered, call_has_three_parties, call_not_faxable when the other party is another extension's device, call_is_fax when the call is a fax already.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The call's id."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {}
               }
             }
           }
@@ -47138,7 +47501,7 @@
           "fax"
         ],
         "summary": "List fax boxes",
-        "description": "By name: the boxes one reads (one's own, those of one's departments, the shared ones one is a member of) and every box of the departments fax.view reaches. With sendable=true, the boxes one may send from instead: the ones one reads and every box of the departments where fax.send reaches together with fax.view or fax.edit.",
+        "description": "Department boxes first, then shared boxes, then people's own, each by name without case and accents (Ä with A, é with e, ß as ss; names in other scripts after the Latin ones) and then by id, the same on both databases: the boxes one reads (one's own, those of one's departments, the shared ones one is a member of), the department and shared boxes of the departments fax.view reaches, and every box of the departments fax.edit reaches. A person's own box is read by that person and fax.edit only. With sendable=true, the boxes one may send from instead: the ones one reads (for an API token only when it holds fax.send; one's own box only while one has an extension) and the department and shared boxes of the departments where fax.send reaches together with fax.view or fax.edit.",
         "security": [
           {
             "session": []
@@ -47178,6 +47541,15 @@
               "type": "string"
             },
             "description": "Only this department's boxes."
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "true: only the boxes one reads oneself, without what fax.view reaches (the web caller's Fax tab)."
           },
           {
             "name": "limit",
@@ -47242,7 +47614,7 @@
           "fax"
         ],
         "summary": "Add a fax box",
-        "description": "A user's box needs the extension of its owner, of the box's department. The internal number is reserved in the number space. 422 `fax_box_invalid`, `fax_kind_invalid`, `fax_extension_invalid`, `fax_members_invalid`, `fax_number_invalid`, `fax_station_id_invalid`, `fax_mail_invalid`, `number_invalid`, `department_invalid`; 409 `number_taken`.",
+        "description": "Needs only a name and who reads it: a user's box needs the extension of its owner and goes into the extension's department, any other box into the default department unless one is given. The internal number is reserved in the number space. 422 `fax_box_invalid`, `fax_kind_invalid`, `fax_extension_invalid`, `fax_members_invalid`, `fax_number_invalid`, `fax_station_id_invalid`, `fax_mail_invalid`, `number_invalid`, `department_invalid`; 409 `number_taken`.",
         "x-permission": "fax.edit",
         "security": [
           {
@@ -47278,7 +47650,7 @@
                       "department",
                       "shared"
                     ],
-                    "description": "Who reads the box: the account of its extension, every member of its department, or the accounts of member_ids."
+                    "description": "Who reads the box: the person it belongs to (the person of the extension it is made for), every member of its department, or the accounts of member_ids."
                   },
                   "extension_id": {
                     "type": "string",
@@ -47481,7 +47853,7 @@
                       "department",
                       "shared"
                     ],
-                    "description": "Who reads the box: the account of its extension, every member of its department, or the accounts of member_ids."
+                    "description": "Who reads the box: the person it belongs to (the person of the extension it is made for), every member of its department, or the accounts of member_ids."
                   },
                   "extension_id": {
                     "type": "string",
@@ -47576,7 +47948,7 @@
           "fax"
         ],
         "summary": "Delete a fax box",
-        "description": "Its faxes and their files go with it, its number becomes free, DIDs that pointed at it lose their destination and inbound rules that did go. 409 `fax_box_in_use` while a fax of the box is being sent or received.",
+        "description": "Its faxes and their files go with it, its number becomes free, DIDs that pointed at it lose their destination and inbound rules that did go. 409 `fax_box_in_use` while a fax of the box is being sent or received; 409 `fax_box_automatic` for a person's or department's own box, which goes with them.",
         "x-permission": "fax.edit",
         "security": [
           {
@@ -47642,7 +48014,7 @@
           "fax"
         ],
         "summary": "List faxes",
-        "description": "Newest first: the faxes of the boxes one sees.",
+        "description": "Newest first: the faxes of the boxes one sees (as GET /api/fax/boxes lists them).",
         "security": [
           {
             "session": []
@@ -47687,6 +48059,15 @@
               "type": "string"
             },
             "description": "true: only received faxes nobody opened."
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "true: only the faxes of the boxes one reads oneself, without what fax.view reaches (the web caller's Fax tab)."
           },
           {
             "name": "limit",
@@ -47751,7 +48132,7 @@
           "fax"
         ],
         "summary": "Send a fax",
-        "description": "Takes a form: the document in `file` (PDF, PNG, JPEG, GIF, WebP, BMP or TIFF, found by its content), the box in `box_id`, the recipient in `number` (an outside number, or the internal number of another fax box of the server, which gets it at once) and optionally `recipient_name`, `subject`, `note` and `cover` (true puts a cover page first; a fax with a cover may go without a file). The document is turned into fax pages before anything is stored, so a refused file leaves nothing. The fax goes out through the outbound rules with the sender's extension's rights and the box's number as caller ID, and is tried again as the settings say. From a box one reads, or with fax.send in the box's department. 400 `fax_form_invalid`; 409 `fax_no_extension`; 413 `fax_upload_too_large`; 415 `fax_upload_unsupported`; 422 `fax_upload_missing`, `fax_upload_too_many_pages`, `fax_upload_corrupt`, `fax_pdf_unsupported`, `fax_recipient_invalid`.",
+        "description": "Takes a form: the document in `file` (PDF, PNG, JPEG, GIF, WebP, BMP or TIFF, found by its content; repeat the part for several documents, at most 20, which become one fax in the order of the form), the box in `box_id` (left out: the sender's own box), the recipient in `number` (an outside number, or the internal number of another fax box of the server, which gets it at once) and optionally `recipient_name`, `subject`, `note` and `cover` (true puts a cover page first; a fax with a cover may go without a file). The document is turned into fax pages and the number is checked against your extension's outbound rules before anything is stored, so a refused file or number leaves nothing. The fax goes out through the outbound rules with the sender's extension's rights and is tried again as the settings say. Its caller ID, station ID and page header are the box's, else worked out when it goes out: the number whose faxes arrive in the box, else the sender's number, and the company's name. From a box one reads (for an API token only when it holds fax.send), or with fax.send in the department of a department's or team's box; a person's own box only its person sends from. 400 `fax_form_invalid`; 404 `fax_box_not_found`; 409 `fax_no_extension`; 413 `fax_upload_too_large`; 415 `fax_upload_unsupported`; 422 `fax_upload_missing`, `fax_upload_too_many_pages`, `fax_upload_corrupt`, `fax_pdf_unsupported`, `fax_recipient_invalid` (a number that is no number), `fax_recipient_emergency`, `fax_recipient_help_line`, `fax_recipient_own_box`, `fax_recipient_internal` (an internal number that is no fax box), `fax_number_not_allowed` (the outbound rules or call barring of your extension refuse it), `fax_number_unreachable` (no outbound rule covers it, or it does not exist); 429 `fax_rate_limited` after the fax setting `max_faxes_per_10_minutes` (30 by default) in 10 minutes, counting only faxes the server took, per account with all its sessions and API tokens (an admin signed in as someone counts on their own), with Retry-After; 503 `fax_busy` while the server turned other files into fax pages for too long (one file of an account at a time, a few on the whole server), with Retry-After. The outbound rules are checked only while the phone system runs; without it the fax waits in the queue.",
         "security": [
           {
             "session": []
@@ -47767,7 +48148,6 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "box_id",
                   "number"
                 ],
                 "properties": {
@@ -47793,7 +48173,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "The document, up to the settings' max_upload_bytes and max_pages."
+                    "description": "A document, up to the settings' max_upload_bytes and max_pages for all of them together; repeat the part for several."
                   }
                 }
               }
@@ -47850,6 +48230,148 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/faxes/preview": {
+      "post": {
+        "operationId": "previewFax",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Preview a fax",
+        "description": "Takes the same form as sending a fax, plus `width` (120 to 1728 pixels, 640 when left out, drawn at the next of the steps 160, 320, 640 and 1200), and answers the pages as the recipient gets them, cover page included, as PNG pictures in data URLs. Without `box_id` the pages are those of the sender's own box, as sending makes them. It asks what sending asks of the box and refuses what sending would, before anything is dialled; nothing is stored or queued. Only two previews are made at once on the server, and one per account with all its sessions and API tokens; one that waits longer than 20 seconds answers 503 `fax_pages_busy` with Retry-After, or 429 `fax_pages_yours` when the same account's other preview kept it waiting; a file that waits too long for its turn to become fax pages answers 503 `fax_busy`, as sending does. 400 `fax_form_invalid`; 409 `fax_no_extension`; 413 `fax_upload_too_large`; 415 `fax_upload_unsupported`; 422 `fax_upload_missing`, `fax_upload_too_many_pages`, `fax_upload_corrupt`, `fax_pdf_unsupported`, `fax_recipient_invalid` (a number that is no number), `fax_recipient_emergency`, `fax_recipient_help_line`, `fax_recipient_own_box`, `fax_recipient_internal` (an internal number that is no fax box), `fax_number_not_allowed` (the outbound rules or call barring of your extension refuse it), `fax_number_unreachable` (no outbound rule covers it, or it does not exist). The outbound rules are checked only while the phone system runs; without it the fax waits in the queue.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "number"
+                ],
+                "properties": {
+                  "box_id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string"
+                  },
+                  "recipient_name": {
+                    "type": "string"
+                  },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "cover": {
+                    "type": "string",
+                    "description": "true or false."
+                  },
+                  "width": {
+                    "type": "string",
+                    "description": "The pictures' width in pixels, 120 to 1728; 640 when left out."
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A document; repeat the part for several."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The pages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "pages",
+                        "width",
+                        "images"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "pages": {
+                          "type": "integer",
+                          "description": "How many pages the fax has."
+                        },
+                        "width": {
+                          "type": "integer",
+                          "description": "The pictures' width in pixels."
+                        },
+                        "images": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "One PNG per page as a data URL, first page first."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -47861,7 +48383,7 @@
           "fax"
         ],
         "summary": "Delete several faxes",
-        "description": "All or none: each must be a fax one may delete (of a box one reads, or with fax.edit in its department) that is not being sent or received. 400 `fax_ids_invalid` for an empty list or more than 500.",
+        "description": "All or none: each must be a fax one may delete (with fax.edit in its department, or of a box one reads; an API token deletes from the boxes its account reads only when it holds fax.send) that is not being sent or received. 400 `fax_ids_invalid` for an empty list or more than 500.",
         "security": [
           {
             "session": []
@@ -48018,7 +48540,7 @@
           "fax"
         ],
         "summary": "Delete a fax",
-        "description": "With its files. Someone who reads its box, or fax.edit in its department. 409 `fax_box_in_use` while it is being sent or received.",
+        "description": "With its files. fax.edit in its department, or someone who reads its box; an API token deletes from the boxes its account reads only when it holds fax.send. 409 `fax_box_in_use` while it is being sent or received.",
         "security": [
           {
             "session": []
@@ -48139,6 +48661,87 @@
         }
       }
     },
+    "/api/faxes/{id}/pages/{page}": {
+      "get": {
+        "operationId": "getFaxPage",
+        "tags": [
+          "fax"
+        ],
+        "summary": "A page of a fax as a picture",
+        "description": "One page of the fax's document as a PNG, drawn by poppler-utils in the server's limited child process and kept in a small cache. The width is drawn at the next of the steps 160, 320, 640, 1200 and 1728. Looking at a page does not mark the fax read (GET /api/faxes/{id}/document and POST /api/faxes/{id}/read do). Who may read the fax may see its pages. 400 `filter_invalid` for a width outside 120 to 1728; 404 `fax_no_document` for a page the fax does not have; 422 `fax_pdf_unsupported` on a server without poppler-utils; 503 `fax_pages_busy` with Retry-After when the server draws as many pages as it may for 20 seconds. Each account draws one page at a time, with all its sessions and API tokens, so no one holds all turns; 429 `fax_pages_yours` with Retry-After when its other page kept it waiting for 20 seconds.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The page, 1 for the first."
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The picture's width in pixels, 120 to 1728; 640 when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/faxes/{id}/read": {
       "post": {
         "operationId": "markFaxRead",
@@ -48205,6 +48808,187 @@
         }
       }
     },
+    "/api/faxes/{id}/unread": {
+      "post": {
+        "operationId": "markFaxUnread",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Mark a fax unread",
+        "description": "Makes a received fax unread again for everyone who reads its box; a sent fax stays as it is. Who may read the fax may mark it.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Fax"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/faxes/{id}/forward": {
+      "post": {
+        "operationId": "forwardFax",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Forward a fax by mail",
+        "description": "Mails the fax as PDF to the addresses in `to`: 1 to the setting `forward_addresses` (5 by default) plain addresses, where the setting `forward` lets it go: any address, only addresses of `forward_domains`, or none. Who may read the fax may forward it; an API token needs fax.send as well, since the document leaves the system. A session signed in as someone else gets 403 `not_while_impersonating`, since the mail names the person; 403 `fax_forward_off` while forwarding is off. A person forwards at most `forwards_per_hour` faxes an hour (20 by default), counted in the database. The mail names the person and carries the PDF; a fax larger than 10 MiB does not go by mail. Each forward is in the audit log with its addresses. 404 `fax_no_document` for a fax without pages; 409 `mail_not_configured` without mail settings; 413 `fax_forward_too_large`; 422 `fax_forward_invalid`, `fax_forward_domain` (naming the domains) for an address outside `forward_domains`; 429 `fax_forward_limited` with Retry-After.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "to"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "to": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The addresses, 1 to 5.",
+                    "minItems": 1,
+                    "maxItems": 5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queued for the mail server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "to"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "to": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/faxes/{id}/retry": {
       "post": {
         "operationId": "retryFax",
@@ -48212,7 +48996,7 @@
           "fax"
         ],
         "summary": "Send a fax again",
-        "description": "A fax sent that failed or was cancelled goes into the queue again with a fresh set of tries, while its pages are kept. 409 `fax_not_retryable`.",
+        "description": "A fax sent that failed or was cancelled goes into the queue again with a fresh set of tries, while its pages are kept. It is refused before anything is queued when its sender could not send it: 409 `fax_no_extension` to the sender without an extension, `fax_sender_left` to anyone else when the sender has no extension, is disabled or may no longer send from the box. 409 `fax_not_retryable`.",
         "security": [
           {
             "session": []
@@ -48281,7 +49065,7 @@
           "fax"
         ],
         "summary": "Cancel a fax",
-        "description": "Only a fax that waits in the queue. 409 `fax_not_cancellable`.",
+        "description": "Stops a fax before its last page is out: one in the queue at once, one whose call runs (dialling, negotiating, mid-page) by hanging the call up. It ends cancelled with the pages that went out before (pages_done), and is not tried again; send again (retry) sends it whole. The answer waits up to 8 seconds for the call to end. 409 `fax_not_cancellable` for a fax that ended.",
         "security": [
           {
             "session": []
@@ -48478,7 +49262,7 @@
           "fax"
         ],
         "summary": "Turn on fax detection for a DID",
-        "description": "The DID's calls are answered and checked for a fax machine's calling tone for the settings' detect_seconds; a fax goes to the box, everything else to the DID's own destination. In multi-company mode the box must be of the DID's department.",
+        "description": "The DID's calls are answered and checked for a fax machine's calling tone for the settings' detect_seconds; a fax goes to the box, everything else to the DID's own destination. Without `box_id` the server picks the box: the person's own when the DID leads straight to a person, else the box of the DID's department; the answer names it. In multi-company mode the box must be of the DID's department.",
         "x-permission": "number.edit",
         "security": [
           {
@@ -48500,18 +49284,16 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "box_id"
-                ],
                 "additionalProperties": false,
                 "properties": {
                   "box_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The box; left out, the server picks it."
                   }
                 }
               }
@@ -48613,6 +49395,212 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/users/{id}/fax": {
+      "get": {
+        "operationId": "getPersonFax",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Show whether a person's numbers take faxes",
+        "description": "The entered numbers that lead straight to the person's extension, whether each listens for fax machines and into which box, and the person's own box. 404 `account_not_found` for a person whose extension is in no department number.view reaches; 409 `fax_person_no_extension`.",
+        "x-permission": "number.view",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The person's account id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The person's numbers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PersonFax"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setPersonFax",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Let a person's numbers take faxes",
+        "description": "Every entered number that leads straight to the person's extension listens for fax machines and sends them into the person's own box, in one step. Needs number.edit in the department of each of the numbers, and a box the request may see. 403 `fax_numbers_not_covered` when number.edit misses one; 404 `account_not_found`, `fax_box_not_found`; 409 `fax_person_no_extension`, `fax_no_direct_number`.",
+        "x-permission": "number.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The person's account id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The person's numbers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PersonFax"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deletePersonFax",
+        "tags": [
+          "fax"
+        ],
+        "summary": "Stop a person's numbers taking faxes",
+        "description": "Every entered number that leads straight to the person's extension stops listening for fax machines. The person's box and its faxes stay. 403 `fax_numbers_not_covered`; 404 `account_not_found`; 409 `fax_person_no_extension`.",
+        "x-permission": "number.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The person's account id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The person's numbers.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/PersonFax"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -49290,7 +50278,7 @@
           "fax"
         ],
         "summary": "Change the fax settings",
-        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`.",
+        "description": "A browser session needs a step-up; an API token does not (decision P26). 422 `fax_settings_invalid`; `fax_forward_domain_invalid` for an entry of `forward_domains` that is no domain name or is there twice, naming it.",
         "x-permission": "server.config",
         "security": [
           {
@@ -49387,11 +50375,56 @@
                     "maximum": 15,
                     "description": "How long fax detection listens on a voice number."
                   },
+                  "max_faxes_per_10_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "How many faxes a person sends from the console or the API in 10 minutes; more answer 429 `fax_rate_limited`. 30 by default. Mail to fax has its own limit."
+                  },
                   "cover_template": {
                     "type": "string",
                     "maxLength": 2000,
                     "description": "The cover page's text with placeholders such as {to_name} and {pages} (GET /api/fax/limits lists them); empty uses the built-in one in the sender's language. A line whose placeholders are all empty is left out."
-                  }
+                  },
+                  "detect_new_numbers": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "direct",
+                      "off"
+                    ],
+                    "description": "Which newly entered numbers listen for fax machines from the start."
+                  },
+                  "forward": {
+                      "type": "string",
+                      "enum": [
+                        "any",
+                        "domains",
+                        "off"
+                      ],
+                      "description": "Where a fax may be forwarded by mail (POST /api/faxes/{id}/forward): any address, only addresses of `forward_domains`, or not at all. `any` by default."
+                    },
+                  "forward_domains": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 253
+                      },
+                      "description": "The domains a fax may be forwarded to with `domains`; an address's domain must be one of them. Taken in either form of an internationalised name (bücher.example or xn--bcher-kva.example) and compared in the ASCII form of IDNA, without a leading @ or a trailing dot; kept in lower case in the readable form. An entry that is no domain, or the same domain twice, is refused with 422 `fax_forward_domain_invalid`, naming it."
+                    },
+                  "forward_addresses": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20,
+                      "description": "How many addresses one forward goes to. 5 by default."
+                    },
+                  "forwards_per_hour": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1000,
+                      "description": "How many faxes a person forwards in an hour, counted in the database; more answer 429 `fax_forward_limited`. 20 by default."
+                    }
                 }
               }
             }
@@ -56544,7 +57577,7 @@
           "clicktocall"
         ],
         "summary": "Ask whether a pairing was approved",
-        "description": "The extension asks with the pairing's id and its poll secret as `Authorization: Bearer <secret>`, at most every `interval_seconds`. `status` is `pending` while the person has not decided, `denied` or `expired` at the end, and `delivered` once: that answer holds the API token, made for the one purpose of placing calls from the account's own extension (it reaches only `/api/clicktocall/me`, `/api/clicktocall/calls`, `/api/clicktocall/call`, `/api/tokens/current` and revoking itself) and working for 365 days. Every later poll answers `expired`. An unknown id and a wrong secret are both 404 `pairing_not_found`. The token's delivery writes the audit entry `clicktocall.token_issued`.",
+        "description": "The extension asks with the pairing's id and its poll secret as `Authorization: Bearer <secret>`, at most every `interval_seconds`. `status` is `pending` while the person has not decided, `denied` or `expired` at the end, and `delivered` once: that answer holds the API token, made for the one purpose of placing calls from the account's own extension (it reaches only `/api/clicktocall/me`, `/api/clicktocall/calls`, `/api/clicktocall/call`, `/api/emergency/numbers`, `/api/tokens/current` and revoking itself) and working for 365 days. Every later poll answers `expired`. An unknown id and a wrong secret are both 404 `pairing_not_found`. The token's delivery writes the audit entry `clicktocall.token_issued`.",
         "security": [],
         "parameters": [
           {
@@ -62731,7 +63764,7 @@
         }
       },
       "RateLimited": {
-        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, and report_send_rate_limited when a scheduled report was sent by hand too often.",
+        "description": "Too many requests. Every /api route counts against the limit per address (signed out) or per person (signed in); sign-in, codes and password changes have limits of their own. The codes: rate_limited, login_rate_limited, second_factor_rate_limited, password_change_rate_limited, address_blocked, account_locked, acme_rate_limited when the ACME directory limits certificate orders, report_send_rate_limited when a scheduled report was sent by hand too often, password_reveal_limited when an account got its SIP logins of the hour (Show password, New password, a phone's URL or QR code, a phone's window, a login put into a phone's file; decisions P91 and P98), and device_add_limited when it added its devices of the hour.",
         "headers": {
           "Retry-After": {
             "description": "Seconds until a request may be sent again.",
@@ -63278,6 +64311,31 @@
           "second_factor_required",
           "challenge",
           "methods"
+        ]
+      },
+      "AppProviderStepUpProof": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The answer of a confirmation at the identity provider (startAppStepUpAtProvider).",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "code_verifier": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "return_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "code_verifier",
+          "state",
+          "return_url"
         ]
       },
       "AppPasskeyProof": {
@@ -64704,6 +65762,7 @@
           "identity_source",
           "identity_provider_id",
           "identity_provider_name",
+          "identity_provider_kind",
           "system_role",
           "system_role_label",
           "second_factor",
@@ -64737,6 +65796,11 @@
           },
           "identity_provider_id": { "type": "string", "description": "The provider of an oidc account, \"\" otherwise." },
           "identity_provider_name": { "type": "string", "description": "That provider's name, \"\" otherwise." },
+          "identity_provider_kind": {
+            "type": "string",
+            "enum": ["", "microsoft_entra_id", "keycloak", "authentik"],
+            "description": "Names a provider the console's help knows by its issuer address: microsoft_entra_id, keycloak or authentik; \"\" for any other."
+          },
           "system_role": { "type": "string" },
           "system_role_label": { "type": "string" },
           "second_factor": {
@@ -67296,7 +68360,9 @@
           "linked_accounts",
           "redirect_url",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "auth_time_claim",
+          "kind"
         ],
         "properties": {
           "id": { "type": "string", "description": "An id: digits as text." },
@@ -67372,6 +68438,16 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "auth_time_claim": {
+            "type": "string",
+            "enum": ["sent", "missing", "unknown"],
+            "description": "Whether the ID token of the last sign-in through the provider carried auth_time; unknown before the first. Confirmations of protected changes need it. Nothing else of the token is kept."
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["", "microsoft_entra_id", "keycloak", "authentik"],
+            "description": "Names a provider the console's help knows by its issuer address: microsoft_entra_id, keycloak or authentik; \"\" for any other."
           }
         }
       },
@@ -67404,7 +68480,9 @@
           "userinfo_endpoint",
           "jwks_uri",
           "end_session_endpoint",
-          "signing_keys"
+          "signing_keys",
+          "kind",
+          "asks_auth_time"
         ],
         "properties": {
           "issuer": { "type": "string" },
@@ -67413,7 +68491,16 @@
           "userinfo_endpoint": { "type": "string" },
           "jwks_uri": { "type": "string" },
           "end_session_endpoint": { "type": "string" },
-          "signing_keys": { "type": "integer", "description": "Public signing keys in the provider's key set." }
+          "signing_keys": { "type": "integer", "description": "Public signing keys in the provider's key set." },
+          "kind": {
+            "type": "string",
+            "enum": ["", "microsoft_entra_id", "keycloak", "authentik"],
+            "description": "Names a provider the console's help knows by its issuer address: microsoft_entra_id, keycloak or authentik; \"\" for any other."
+          },
+          "asks_auth_time": {
+            "type": "boolean",
+            "description": "The provider says it takes the claims parameter (claims_parameter_supported), so every sign-in asks it for auth_time as an essential claim."
+          }
         }
       },
       "LDAPSettings": {
@@ -68534,29 +69621,29 @@
           },
           "manual": {
             "type": "object",
-            "required": ["sip_server", "sip_port", "transport", "user", "password", "handsets"],
+            "required": ["sip_server", "sip_port", "transport", "user", "device_id", "handsets"],
             "additionalProperties": false,
             "properties": {
               "sip_server": { "type": "string" },
               "sip_port": { "type": "integer" },
               "transport": { "type": "string" },
               "user": { "type": "string" },
-              "password": {
+              "device_id": {
                 "type": "string",
-                "description": "The device's SIP password; empty while the phone has no usable device."
+                "description": "The device whose SIP password the phone uses; empty while the phone has no usable device. The password itself is not in this answer: ask for it with POST /api/devices/{id}/password/reveal (decision P91)."
               },
               "handsets": {
                 "type": "array",
-                "description": "A DECT base's handsets past the first, each with the login the base's file carries, for a base set up by hand; a handset whose device is turned off or in another department has none. Empty on a desk phone.",
+                "description": "A DECT base's handsets past the first, each with the user name the base's file carries and its device, for a base set up by hand; a handset whose device is turned off or in another department has none. Empty on a desk phone.",
                 "items": {
                   "type": "object",
-                  "required": ["slot", "extension_number", "user", "password"],
+                  "required": ["slot", "extension_number", "user", "device_id"],
                   "additionalProperties": false,
                   "properties": {
                     "slot": { "type": "integer", "minimum": 2 },
                     "extension_number": { "type": "string" },
                     "user": { "type": "string" },
-                    "password": { "type": "string", "description": "The handset's SIP password." }
+                    "device_id": { "type": "string", "description": "The handset's device, whose password POST /api/devices/{id}/password/reveal gives." }
                   }
                 }
               }
@@ -68606,7 +69693,8 @@
           "result",
           "reason",
           "secure",
-          "certificate"
+          "certificate",
+          "identity_changed"
         ],
         "additionalProperties": false,
         "properties": {
@@ -68641,12 +69729,18 @@
               "needs_https",
               "first_contact",
               "not_ready",
+              "identity_changed",
               "untrusted_proxy",
-              "error"
+              "error",
+              "tls_refused"
             ]
           },
           "secure": { "type": "boolean" },
-          "certificate": { "enum": ["verified", "none", "invalid"] }
+          "certificate": { "enum": ["verified", "none", "invalid"] },
+          "identity_changed": {
+            "type": "boolean",
+            "description": "The phone identified itself differently from its last fetch: another form of user agent, model, MAC or firmware line. Outside a window a person opened such a fetch is refused with the reason identity_changed (decision P98)."
+          }
         }
       },
       "PhoneFetchPage": {
@@ -69289,7 +70383,7 @@
           "ringing_device_ids",
           "remote",
           "on_hold",
-          "emergency",
+          "emergency", "help_line",
           "movable",
           "move",
           "started_at",
@@ -69332,6 +70426,7 @@
           "emergency": {
             "type": "boolean"
           },
+          "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
           "movable": {
             "type": "boolean",
             "description": "You may move it now."
@@ -69359,6 +70454,25 @@
             ],
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds; null when it has not happened."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "fax"
+            ],
+            "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
+          },
+          "fax": {
+            "description": "Set for a fax call, null for a voice call.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallFax"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "description": "A live call of yours as your devices show it."
@@ -70663,6 +71777,73 @@
         },
         "unevaluatedProperties": false
       },
+      "TrunkCalledPlace": {
+        "type": "object",
+        "required": [
+          "at",
+          "request",
+          "to",
+          "called_party",
+          "header",
+          "header_value",
+          "used"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "request": {
+            "type": "string",
+            "description": "The user part of the request: the called number, or s when the provider calls the line's registration."
+          },
+          "to": {
+            "type": "string",
+            "description": "The user part of To."
+          },
+          "called_party": {
+            "type": "string",
+            "description": "The user part of P-Called-Party-ID, empty without the header."
+          },
+          "header": {
+            "type": "string",
+            "description": "The header the line reads the number from (inbound_source header), empty otherwise."
+          },
+          "header_value": {
+            "type": "string",
+            "description": "The user part of that header."
+          },
+          "used": {
+            "type": "string",
+            "enum": [
+              "request_uri",
+              "to",
+              "header",
+              "called_party"
+            ],
+            "description": "Where the called number was taken from."
+          }
+        },
+        "description": "What the places of the called number carried on one inbound call of a line."
+      },
+      "TrunkCalledPlacePage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrunkCalledPlace"
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "IncomingStep": {
         "type": "object",
         "required": [
@@ -70929,7 +72110,8 @@
           "break_destination",
           "holiday_destination",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "fax_detection"
         ],
         "additionalProperties": false,
         "properties": {
@@ -71008,9 +72190,105 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "fax_detection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DIDFax"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the number listens for fax machines before its calls go on, and into which box; null when it does not."
           }
         },
         "description": "A number of a provider, owned by a department."
+      },
+      "DIDFax": {
+        "type": "object",
+        "required": [
+          "box_id",
+          "box_name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "box_id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "box_name": {
+            "type": "string"
+          }
+        },
+        "description": "The fax box a number's fax machines go to."
+      },
+      "PersonFax": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "extension_id",
+          "box_id",
+          "box_name",
+          "numbers"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "extension_id": {
+            "type": "string",
+            "description": "The person's extension."
+          },
+          "box_id": {
+            "type": "string",
+            "description": "The person's own fax box."
+          },
+          "box_name": {
+            "type": "string"
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "did_id",
+                "number",
+                "department_id",
+                "fax_detection"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "did_id": {
+                  "type": "string",
+                  "description": "An id: digits as text."
+                },
+                "number": {
+                  "type": "string",
+                  "description": "E.164."
+                },
+                "department_id": {
+                  "type": "string",
+                  "description": "An id: digits as text."
+                },
+                "fax_detection": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DIDFax"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The entered numbers that lead straight to the person's extension, of the departments the request reaches with number.view."
+          }
+        },
+        "description": "A person's own numbers and whether each takes faxes."
       },
       "DIDPage": {
         "allOf": [{ "$ref": "#/components/schemas/Page" }],
@@ -71411,6 +72689,20 @@
           "department_id": { "type": "string", "description": "An id: digits as text." },
           "trunk_id": { "type": "string" },
           "caller_id": { "type": "string" }
+        }
+      },
+      "EmergencyNumbers": {
+        "type": "object",
+        "required": ["country", "numbers", "forms"],
+        "additionalProperties": false,
+        "properties": {
+          "country": { "type": "string", "description": "ISO 3166-1 alpha-2 code of the server's country" },
+          "numbers": { "type": "array", "items": { "type": "string" } },
+          "forms": {
+            "type": "object",
+            "description": "Every form of an emergency number the server takes, without separators, mapped to the number it sends",
+            "additionalProperties": { "type": "string" }
+          }
         }
       },
       "Emergency": {
@@ -72165,7 +73457,7 @@
           "caller_id_received",
           "caller_id_presented",
           "anonymous",
-          "emergency",
+          "emergency", "help_line", "missed_as_fax",
           "started_at",
           "answered_at",
           "ended_at",
@@ -72254,6 +73546,8 @@
           "emergency": {
             "type": "boolean"
           },
+          "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
+          "missed_as_fax": { "type": "boolean", "description": "Set when fax detection took the call from ringing phones and it ended without a received page: for the people whose phones rang it is a missed call that sounded like a fax machine (docs/fax.md). It counts as missed like an unanswered call." },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -72330,6 +73624,18 @@
           "menu_name": {
             "type": "string",
             "description": "Display name of the voice menu the call passed through when visible to the caller; omitted otherwise."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "fax"
+            ],
+            "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
+          },
+          "fax_box_id": {
+            "type": "string",
+            "description": "The fax box of a fax call, empty for a voice call."
           }
         },
         "description": "A call of the journal. Legs and segments come with a single call."
@@ -72357,6 +73663,68 @@
           "trunk_id": { "type": "string" }
         }
       },
+      "CallFax": {
+        "type": "object",
+        "description": "The fax of a fax call: which box, which way and how far the fax got (docs/fax.md).",
+        "required": [
+          "box_id",
+          "direction",
+          "stage",
+          "page",
+          "pages_done",
+          "page_count",
+          "rate_bps",
+          "t38"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "box_id": {
+            "type": "string",
+            "description": "The fax box the fax goes into or comes from."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "dialling",
+              "connected",
+              "transferring",
+              "ended"
+            ],
+            "description": "dialling: a sent fax's call rings. connected: answered, the machines negotiate. transferring: pages go over. ended: the call's fax ended."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The page going over now, 1 for the first; 0 before the first and once the fax ended."
+          },
+          "pages_done": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The pages that went over whole."
+          },
+          "page_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The pages of a sent fax; 0 for a received one, whose count is known only when it ended."
+          },
+          "rate_bps": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The speed the machines agreed on, 0 before they did."
+          },
+          "t38": {
+            "type": "boolean",
+            "description": "Set once the fax runs over T.38."
+          }
+        }
+      },
       "LiveCall": {
         "type": "object",
         "required": [
@@ -72365,7 +73733,7 @@
           "direction",
           "department_id",
           "trunk_id",
-          "emergency",
+          "emergency", "help_line",
           "from",
           "to",
           "answered_by",
@@ -72406,6 +73774,7 @@
           "emergency": {
             "type": "boolean"
           },
+          "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
           "from": {
             "$ref": "#/components/schemas/LiveParty"
           },
@@ -72481,6 +73850,25 @@
           "ended_by": {
             "type": "string",
             "description": "caller, callee or system once the call ended, empty while it is up."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "fax"
+            ],
+            "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
+          },
+          "fax": {
+            "description": "Set for a fax call, null for a voice call.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallFax"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -75206,7 +76594,8 @@
               "emails_duplicate",
               "directory_accounts_disabled",
               "directory_check_held",
-              "directory_accounts_unchecked"
+              "directory_accounts_unchecked",
+              "rtp_blocked_port"
             ]
           },
           "severity": {
@@ -81363,6 +82752,7 @@
               "queues",
               "route_points",
               "voicemail",
+              "fax",
               "accounts",
               "security",
               "audit",
@@ -82147,7 +83537,7 @@
           "state",
           "direction",
           "on_hold",
-          "emergency",
+          "emergency", "help_line",
           "peer",
           "since"
         ],
@@ -82169,6 +83559,7 @@
           "emergency": {
             "type": "boolean"
           },
+          "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
           "peer": {
             "$ref": "#/components/schemas/SwitchboardParty"
           },
@@ -83086,6 +84477,55 @@
         },
         "description": "How many days each log is kept, and the bounds."
       },
+      "FaxAllowed": {
+        "type": "object",
+        "required": [
+          "read",
+          "send",
+          "retry",
+          "cancel",
+          "delete",
+          "unread",
+          "forward",
+          "edit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "read": {
+            "type": "boolean",
+            "description": "See the box and its faxes, their pages and PDFs."
+          },
+          "send": {
+            "type": "boolean",
+            "description": "Send faxes from the box (POST /api/faxes, the preview). A person's own box only with an extension; from a department or shared box a person without one reaches the server's other boxes and is refused an outside number."
+          },
+          "retry": {
+            "type": "boolean",
+            "description": "Send a failed or cancelled fax of the box again."
+          },
+          "cancel": {
+            "type": "boolean",
+            "description": "Stop a fax of the box in the queue."
+          },
+          "delete": {
+            "type": "boolean",
+            "description": "Delete faxes of the box."
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Mark received faxes of the box read and unread."
+          },
+          "forward": {
+            "type": "boolean",
+            "description": "Forward faxes of the box by mail; never while an admin is signed in as the person."
+          },
+          "edit": {
+            "type": "boolean",
+            "description": "Change the box, and delete it unless it is automatic."
+          }
+        },
+        "description": "What the request may do with a box and its faxes, from the same checks the routes run (decision P107). Only on boxes the request sees."
+      },
       "FaxBox": {
         "type": "object",
         "required": [
@@ -83094,6 +84534,7 @@
           "name",
           "kind",
           "extension_id",
+          "user_id",
           "number",
           "fax_number",
           "station_id",
@@ -83101,6 +84542,7 @@
           "mail_to",
           "mail_members",
           "member_ids",
+          "automatic",
           "unread",
           "created_at",
           "updated_at"
@@ -83126,14 +84568,21 @@
               "department",
               "shared"
             ],
-            "description": "Who reads the box: the account of its extension, every member of its department, or the accounts of member_ids."
+            "description": "Who reads the box: the person it belongs to (the person of the extension it is made for), every member of its department, or the accounts of member_ids."
           },
           "extension_id": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The extension of the box's owner, for a user's box; null otherwise."
+            "description": "For a user's box the extension its person has now; null while they have none (they read the box but send from none), and for the other kinds."
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a user's box the person it belongs to: it stays theirs when the extension changes hands, and goes when the account is deleted. Null for the other kinds."
           },
           "number": {
             "type": "string",
@@ -83169,6 +84618,10 @@
             },
             "description": "The accounts that read a shared box; empty for the other kinds."
           },
+          "automatic": {
+            "type": "boolean",
+            "description": "The box the server made for a person (kind user) or a department (kind department). It goes with them: it cannot be deleted or given to someone else, and its name follows theirs while it has none of its own."
+          },
           "unread": {
             "type": "integer",
             "description": "Received faxes nobody opened yet."
@@ -83182,6 +84635,9 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "allowed": {
+            "$ref": "#/components/schemas/FaxAllowed"
           }
         },
         "description": "A fax box: where faxes arrive and what they go out from."
@@ -83286,7 +84742,8 @@
             "type": "string"
           },
           "pages": {
-            "type": "integer"
+            "type": "integer",
+            "description": "The fax's page count: the pages of a sent fax's document, the pages a received fax brought (while it runs, those that arrived whole)."
           },
           "rate_bps": {
             "type": "integer",
@@ -83302,7 +84759,7 @@
           },
           "error": {
             "type": "string",
-            "description": "Why the fax failed or arrived incomplete, as a code: busy, no_answer, unavailable, trunks_failed, no_route, barred, blocked, refused, unknown_number, fax_failed, hung_up, timeout, incomplete, no_pages, too_large, no_extension, recipient_invalid, cancelled, failed. Empty when it went well."
+            "description": "Why the fax failed, arrived incomplete or waits for a retry, from a fixed list: busy, no_answer, unavailable, trunks_failed, number_not_allowed and number_unreachable (the sender's rules refuse the number, no line reaches it; the same words as the refusals fax_number_not_allowed and fax_number_unreachable before a fax is queued), recipient_emergency, recipient_internal, recipient_invalid, no_extension, not_a_fax (the number answered, but no fax machine), negotiation_failed, line_dropped (the line dropped at page pages_done + 1), transmission_failed, document_error, timeout, interrupted (the server restarted while the fax ran and its call ended meanwhile, before it was placed; it goes again), maybe_sent (the same after the call was placed: it may have reached the recipient, so it is not sent again on its own), sender_left (the sender may no longer send from the box), fax_failed (anything else Asterisk reported; detail has its word), and for a received fax incomplete, no_pages, too_large. Faxes from before this list may carry no_route, barred, blocked, refused, unknown_number, hung_up, cancelled or failed. Empty when it went well."
           },
           "detail": {
             "type": "string",
@@ -83375,6 +84832,35 @@
             ],
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds; null while it has not happened."
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "retry_wait",
+              "dialling",
+              "connected",
+              "sending",
+              "receiving",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "description": "How far the fax got, the same in the API, the live events (fax.changed), the webhooks and the CLI (docs/fax.md, Progress). queued: waits for its first try or was sent again by hand. retry_wait: a try failed for error; the next is at next_attempt_at, try attempts+1 of max_attempts. dialling: its call rings. connected: answered, the machines negotiate. sending, receiving: page goes over now. done: sent or received whole. failed: error says why. cancelled: a person stopped it, pages_done went out before."
+          },
+          "pages_done": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The pages that went over the line whole: while it runs, and for a fax that failed or was cancelled the pages that went out before."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The page going over now, 1 for the first; 0 when none does. A sent fax's page never goes past pages."
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether Send again (POST /api/faxes/{id}/retry) would go through for this request: a sent fax that failed or was cancelled, which the request may send again (whoever may send from its box, and fax.edit in its department), whose sender may still send from the box and has an extension, and whose pages are still there. From the same checks the route runs. Set on the answers of the fax routes; absent elsewhere, such as in events."
           }
         },
         "description": "A fax received or sent."
@@ -83403,7 +84889,10 @@
           "department_id",
           "box_id",
           "box_name",
-          "updated_at"
+          "updated_at",
+          "last_calls",
+          "last_calls_matched",
+          "last_calls_unmatched"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83430,6 +84919,18 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "last_calls": {
+            "type": "integer",
+            "description": "How many of the line's last inbound calls were looked at, at most 20."
+          },
+          "last_calls_matched": {
+            "type": "integer",
+            "description": "Of those, how many were for this number."
+          },
+          "last_calls_unmatched": {
+            "type": "integer",
+            "description": "Of those, how many were for no entered number of the line."
           }
         },
         "description": "A DID whose calls are checked for a fax machine first."
@@ -83458,7 +84959,10 @@
           "department_id",
           "box_id",
           "box_name",
-          "updated_at"
+          "updated_at",
+          "last_calls",
+          "last_calls_matched",
+          "last_calls_unmatched"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83484,6 +84988,18 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "last_calls": {
+            "type": "integer",
+            "description": "How many of the line's last inbound calls were looked at, at most 20."
+          },
+          "last_calls_matched": {
+            "type": "integer",
+            "description": "Of those, how many were for an entered number, which the line's detection leaves to the number."
+          },
+          "last_calls_unmatched": {
+            "type": "integer",
+            "description": "Of those, how many were for no entered number: the calls the line listens to."
           }
         },
         "description": "A line whose calls for a number no DID knows are checked for a fax machine first."
@@ -83685,7 +85201,13 @@
           "attempts",
           "retry_minutes",
           "detect_seconds",
-          "cover_template"
+          "max_faxes_per_10_minutes",
+          "cover_template",
+          "detect_new_numbers",
+          "forward",
+          "forward_domains",
+          "forward_addresses",
+          "forwards_per_hour"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83767,11 +85289,56 @@
             "maximum": 15,
             "description": "How long fax detection listens on a voice number."
           },
+          "max_faxes_per_10_minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "How many faxes a person sends from the console or the API in 10 minutes; more answer 429 `fax_rate_limited`. 30 by default. Mail to fax has its own limit."
+          },
           "cover_template": {
             "type": "string",
             "maxLength": 2000,
             "description": "The cover page's text with placeholders such as {to_name} and {pages} (GET /api/fax/limits lists them); empty uses the built-in one in the sender's language. A line whose placeholders are all empty is left out."
-          }
+          },
+          "detect_new_numbers": {
+            "type": "string",
+            "enum": [
+              "all",
+              "direct",
+              "off"
+            ],
+            "description": "Which newly entered numbers listen for fax machines from the start: every one, only one that leads straight to a person, or none. Numbers entered before are never changed by it."
+          },
+          "forward": {
+              "type": "string",
+              "enum": [
+                "any",
+                "domains",
+                "off"
+              ],
+              "description": "Where a fax may be forwarded by mail (POST /api/faxes/{id}/forward): any address, only addresses of `forward_domains`, or not at all. `any` by default."
+            },
+          "forward_domains": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "description": "The domains a fax may be forwarded to with `domains`; an address's domain must be one of them. Taken in either form of an internationalised name (bücher.example or xn--bcher-kva.example) and compared in the ASCII form of IDNA, without a leading @ or a trailing dot; kept in lower case in the readable form. An entry that is no domain, or the same domain twice, is refused with 422 `fax_forward_domain_invalid`, naming it."
+            },
+          "forward_addresses": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "How many addresses one forward goes to. 5 by default."
+            },
+          "forwards_per_hour": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "How many faxes a person forwards in an hour, counted in the database; more answer 429 `fax_forward_limited`. 20 by default."
+            }
         },
         "description": "The fax settings of the server."
       },
@@ -83782,7 +85349,10 @@
           "max_pages",
           "pdf",
           "types",
-          "cover_placeholders"
+          "cover_placeholders",
+          "forward",
+          "forward_domains",
+          "forward_addresses"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83808,9 +85378,29 @@
             "items": {
               "type": "string"
             }
+          },
+          "forward": {
+            "type": "string",
+            "enum": [
+              "any",
+              "domains",
+              "off"
+            ],
+            "description": "Where a fax may be forwarded by mail, as the fax settings say, so a page offers forwarding only where it works."
+          },
+          "forward_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The domains a fax may be forwarded to with `domains`."
+          },
+          "forward_addresses": {
+            "type": "integer",
+            "description": "How many addresses one forward goes to."
           }
         },
-        "description": "What a file to send may be."
+        "description": "What a file to send may be, and where a fax may be forwarded."
       },
       "MeetingRights": {
         "type": "object",
@@ -90403,7 +91993,7 @@
           "department_id",
           "trunk_id",
           "trunk_name",
-          "emergency",
+          "emergency", "help_line",
           "on_hold",
           "from",
           "to",
@@ -90451,6 +92041,7 @@
           "emergency": {
             "type": "boolean"
           },
+          "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
           "on_hold": {
             "type": "boolean"
           },
@@ -90538,6 +92129,25 @@
           },
           "may_park": {
             "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "fax"
+            ],
+            "description": "fax for a call that became a fax (received, detected, taken as a fax, sent from a fax box), voice for every other call."
+          },
+          "fax": {
+            "description": "Set for a fax call, null for a voice call.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CallFax"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "description": "An active call on the supervisor live board."

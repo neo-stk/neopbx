@@ -54,7 +54,7 @@ func seedExtensionPages(ctx context.Context, s *seeder, tx *store.Tx) (string, e
 			return "", fmt.Errorf("%s: %w", number, err)
 		}
 		x.OutboundCallerID = callerID
-		if err := s.calling.UpdateExtension(ctx, tx, x); err != nil {
+		if _, err := s.calling.UpdateExtension(ctx, tx, x); err != nil {
 			return "", fmt.Errorf("%s: %w", number, err)
 		}
 	}

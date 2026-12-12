@@ -386,8 +386,11 @@ Then run these tests in order. Each needs the one before it.
 2. **An inbound call shows where the dialled number arrives.** Call one of the trunk's numbers
    with the DID sent to an extension and the trunk's default destination set to the same
    extension. The call journal's inbound record (`neopbx calls list`, field `did`) shows the number
-   the trunk read. When it is not the DID, set `inbound_source` to `to`, then to `header` with
-   `inbound_header` `P-Called-Party-ID`, and call again.
+   the trunk read. A call to the registered contact (`s`) is read from `P-Called-Party-ID` when the
+   provider sends it, else from To, without a setting. When it is still not the DID, set
+   `inbound_source` to `to`, then to `header` with `inbound_header` `P-Called-Party-ID`, and call
+   again. The line's page lists what the request, To and `P-Called-Party-ID` carried on its last
+   calls, so the place with the full number shows without a probe.
 3. **An outbound call to an own number shows which caller ID form the provider accepts.** From an
    extension that presents one of the trunk's numbers other than its main number, call another
    of its numbers. The caller ID that arrives back on the DID is the presented number when the

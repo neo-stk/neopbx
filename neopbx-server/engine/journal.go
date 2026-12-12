@@ -135,17 +135,20 @@ type CallRecord struct {
 	CallerIDPresented string
 	Anonymous         bool
 	Emergency         bool
-	From              Party
-	To                Party
-	AnsweredBy        *Party
-	StartedAt         time.Time
-	AnsweredAt        time.Time // zero while nobody answered
-	EndedAt           time.Time // zero while the call goes on
-	Outcome           Outcome   // empty while the call goes on
-	EndedBy           EndedBy
-	Cause             asterisk.Cause
-	Legs              []LegRecord
-	Segments          []Segment
+	// HelpLine is set for a call to a help line of the country (decision
+	// P86): the dialled number is stored nowhere, To has none.
+	HelpLine   bool
+	From       Party
+	To         Party
+	AnsweredBy *Party
+	StartedAt  time.Time
+	AnsweredAt time.Time // zero while nobody answered
+	EndedAt    time.Time // zero while the call goes on
+	Outcome    Outcome   // empty while the call goes on
+	EndedBy    EndedBy
+	Cause      asterisk.Cause
+	Legs       []LegRecord
+	Segments   []Segment
 	// OutsideFor is who the call's outside legs count for in the call
 	// limits against toll fraud: the extension's id, or "department:<id>"
 	// for a DID or rule that points outside; OutsideNumber is the outside
@@ -246,6 +249,7 @@ type callJSON struct {
 	CallerIDPresented string        `json:"caller_id_presented"`
 	Anonymous         bool          `json:"anonymous"`
 	Emergency         bool          `json:"emergency"`
+	HelpLine          bool          `json:"help_line"`
 	From              Party         `json:"from"`
 	To                Party         `json:"to"`
 	AnsweredBy        *Party        `json:"answered_by"`
@@ -313,6 +317,7 @@ func (r CallRecord) MarshalJSON() ([]byte, error) {
 		CallerIDPresented: r.CallerIDPresented,
 		Anonymous:         r.Anonymous,
 		Emergency:         r.Emergency,
+		HelpLine:          r.HelpLine,
 		From:              r.From,
 		To:                r.To,
 		AnsweredBy:        r.AnsweredBy,

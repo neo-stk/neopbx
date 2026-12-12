@@ -23,7 +23,8 @@ DID's for a call from outside. A call of a department the permission does not re
 
 The journal, newest first, 50 calls a page. Each row: when it started, who called (name and
 number), who was called, the direction, the talk time, how it ended and the trunk. A call that is
-still up says "Still up".
+still up says "Still up". A call to a help line says "Help line" where the number would be and has
+no call back: the server keeps no number of it ([calling.md](calling.md#help-lines)).
 
 Filters, all in the address so a link shows the same list: part of a number, the direction
 (internal, inbound, outbound, emergency), how it ended (answered, not answered, busy, cancelled, not

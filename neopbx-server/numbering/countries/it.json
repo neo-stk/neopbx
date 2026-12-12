@@ -21,6 +21,15 @@
       "1530": "AGCOM delibera 8/15/CIR, Allegato A, art. 12 (2): coast guard, help at sea; moved into art. 12 by delibera 312/20/CIR"
     }
   },
+  "help_lines": [
+    {"number": "114", "emergency": true, "note": "Emergenza Infanzia, children suffering abuse (AGCOM delibera 8/15/CIR, Allegato A, art. 12 (2)); on the emergency list, so routed as an emergency number and hidden (P92)"},
+    {"number": "1522", "note": "Support for women victims of violence (AGCOM delibera 8/15/CIR, Allegato A, art. 13 (4))"},
+    {"number": "116000", "note": "Hotline for missing children (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
+    {"number": "116006", "note": "Helpline for victims of crime (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
+    {"number": "116111", "note": "Helpline for children (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
+    {"number": "116117", "note": "On-call medical service for non-urgent care (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
+    {"number": "116123", "note": "Emotional support helpline (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"}
+  ],
   "anonymous_prefixes": [],
   "refused_by_default": [
     {"prefix": "+39892", "note": "Premium rate services (892)"},

@@ -73,7 +73,10 @@
 		tone={f.result === 'served' ? 'good' : 'danger'}
 		label={f.result === 'served' ? t('phones.served') : t('phones.refused')}
 	/>
-	<span class="cell-sub">{t(REASON_KEY[f.reason])}</span>{/snippet}
+	<span class="cell-sub">{t(REASON_KEY[f.reason])}</span>
+	{#if f.identity_changed && f.reason !== 'identity_changed'}<span class="cell-sub"
+			>{t('phones.fetch_identity_changed')}</span
+		>{/if}{/snippet}
 {#snippet certCell(f: PhoneFetch)}{f.certificate === 'verified'
 		? t('phones.cert_verified')
 		: f.certificate === 'invalid'

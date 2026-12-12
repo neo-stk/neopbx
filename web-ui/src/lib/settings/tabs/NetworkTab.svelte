@@ -95,13 +95,18 @@
 	);
 	const portError = (field: 'sip_port' | 'sip_tls_port') =>
 		portOk(draft.values[field]) ? '' : t('settings.network.port_invalid');
-	const rtpError = $derived(
-		Number(draft.values.rtp_port_start) >= 1024 &&
-			Number(draft.values.rtp_port_end) <= 65535 &&
-			Number(draft.values.rtp_port_start) < Number(draft.values.rtp_port_end)
-			? ''
-			: t('settings.network.rtp_invalid')
-	);
+	// Browsers never send to port 10080: a new range must leave it out. A
+	// range that holds it already may stay until it is changed.
+	const BROWSER_BLOCKED_PORT = 10080;
+	const rtpError = $derived.by(() => {
+		const start = Number(draft.values.rtp_port_start);
+		const end = Number(draft.values.rtp_port_end);
+		if (!(start >= 1024 && end <= 65535 && start < end)) return t('settings.network.rtp_invalid');
+		const changed = draft.isChanged('rtp_port_start') || draft.isChanged('rtp_port_end');
+		if (changed && start <= BROWSER_BLOCKED_PORT && BROWSER_BLOCKED_PORT <= end)
+			return t('api_errors.network_rtp_blocked_port');
+		return '';
+	});
 </script>
 
 {#snippet port(

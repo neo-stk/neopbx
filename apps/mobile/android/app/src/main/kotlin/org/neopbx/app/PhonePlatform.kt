@@ -60,7 +60,9 @@ class PhonePlatform(context: Context) :
                 }
                 result.success(openSystemDialer(number))
             }
-            "countryIso" -> result.success(detectCountryIso())
+            "telephonyCountry" -> result.success(telephonyCountry())
+            "timeZone" -> result.success(java.util.TimeZone.getDefault().id)
+            "region" -> result.success(Locale.getDefault().country.trim().uppercase(Locale.US).takeIf { it.length == 2 })
             "deviceModel" -> result.success(readableModel())
             "networkStatus" -> result.success(currentNetworkStatus())
             else -> result.notImplemented()
@@ -90,7 +92,8 @@ class PhonePlatform(context: Context) :
         }
     }
 
-    private fun detectCountryIso(): String? {
+    /** The mobile network's country, else the SIM's; null without either (PhoneCountry.dart goes on). */
+    private fun telephonyCountry(): String? {
         try {
             val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
             val network = tm?.networkCountryIso?.trim()?.uppercase(Locale.US)
@@ -98,10 +101,9 @@ class PhonePlatform(context: Context) :
             val sim = tm?.simCountryIso?.trim()?.uppercase(Locale.US)
             if (!sim.isNullOrEmpty() && sim.length == 2) return sim
         } catch (_: Throwable) {
-            // Fall back to locale when telephony service is unavailable.
+            // No telephony service: the time zone and the language decide.
         }
-        val localeCountry = Locale.getDefault().country.trim().uppercase(Locale.US)
-        return if (localeCountry.length == 2) localeCountry else null
+        return null
     }
 
     private fun readableModel(): String {

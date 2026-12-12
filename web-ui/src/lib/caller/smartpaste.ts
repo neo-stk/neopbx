@@ -53,8 +53,14 @@ const MIXED_BEFORE = /(?:\+\s*)?(?:\d\p{L}|\p{L}\d)[\p{L}\d]*[\s\-()/.]*$/u;
 /** A sign-in code or TAN rather than a phone number, tested on the number as dialled ("482 913" too) */
 const CODE_LIKE = /^[1-9]\d{3,7}$/;
 
-const EMERGENCY = new Set(
-	'000 061 080 091 092 100 101 102 103 104 105 107 108 110 111 112 113 114 115 117 118 119 120 122 133 142 144 150 155 158 190 191 192 193 199 911 997 998 999 1414 1669'.split(
+/**
+ * Short numbers a pasted text may hold as a number: emergency numbers
+ * around the world and every emergency number of the countries a NeoPBX
+ * server can be in (#1284; smartpaste.test.ts compares them with the
+ * plans), as the phone app's list.
+ */
+export const EMERGENCY: ReadonlySet<string> = new Set(
+	'15 17 18 000 061 080 091 092 100 101 102 103 104 105 107 108 110 111 112 113 114 115 117 118 119 120 122 128 133 140 141 142 143 144 145 147 150 155 158 190 191 192 193 196 197 199 911 997 998 999 1414 1415 1530 1669 116000 116117'.split(
 		' '
 	)
 );

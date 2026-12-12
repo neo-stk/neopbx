@@ -1,146 +1,28 @@
 /**
- * The fax page's logic: the view in the address, the state of a fax, the
- * text of an error, what may be done with a fax and which files may go.
+ * Words of faxes and boxes (src/lib/fax/fax.ts) and the fax settings as
+ * the settings page edits them. The list, the reader, the progress and
+ * the sender are the web caller's shared parts, tested in
+ * tests/unit/caller.
  */
 import { describe, expect, test } from 'vitest';
-import type { Fax, FaxLimits } from '../../../src/lib/api/fax.ts';
+import { boxGroups, errorKey, mailList } from '../../../src/lib/fax/fax.ts';
+import type { FaxMailSettings, FaxSettings } from '../../../src/lib/api/fax.ts';
 import {
-	canCancel,
-	canDelete,
-	canRetry,
-	errorKey,
-	faxState,
-	faxViewFromParams,
-	faxViewQuery,
-	fileAccept,
-	fileProblem,
-	mailList
-} from '../../../src/lib/fax/fax.ts';
-import type { FaxMailSettings } from '../../../src/lib/api/fax.ts';
-import {
+	ADVANCED_FIELDS,
+	badDomain,
+	domainList,
 	faxChange,
 	faxValues,
 	mailChange,
-	mailNeedsPassword
+	mailNeedsPassword,
+	notDefault
 } from '../../../src/lib/settings/tabs/fax-values.ts';
 
-function fax(over: Partial<Fax> = {}): Fax {
-	return {
-		id: '7',
-		box_id: '1',
-		box_name: 'Office fax',
-		department_id: '1',
-		direction: 'in',
-		status: 'received',
-		remote_number: '+493023125000',
-		remote_name: '',
-		remote_station_id: '',
-		subject: '',
-		pages: 2,
-		rate_bps: 14400,
-		ecm: true,
-		t38: true,
-		error: '',
-		detail: '',
-		call_id: '',
-		file_bytes: 1000,
-		has_document: true,
-		cover: false,
-		attempts: 0,
-		max_attempts: 3,
-		next_attempt_at: null,
-		sent_by: null,
-		read_at: null,
-		created_at: '2026-12-01T10:00:00Z',
-		started_at: null,
-		finished_at: null,
-		...over
-	};
-}
-
-const limits: FaxLimits = {
-	max_upload_bytes: 1000,
-	max_pages: 50,
-	pdf: false,
-	types: ['png', 'jpeg', 'tiff'],
-	cover_placeholders: []
-};
-
-describe('the view in the address', () => {
-	test('reads tab, box, status, unread and page, and drops what does not fit', () => {
-		const p = new URLSearchParams('tab=sent&box=3&status=queued&unread=1&page=4');
-		expect(faxViewFromParams(p)).toEqual({ tab: 'sent', box: '3', status: 'queued', unread: false, page: 4 });
-		const bad = new URLSearchParams('tab=nope&box=x&status=queued&page=-2');
-		expect(faxViewFromParams(bad)).toEqual({ tab: 'received', box: '', status: '', unread: false, page: 1 });
-		expect(faxViewFromParams(new URLSearchParams('unread=1&status=failed'))).toMatchObject({
-			unread: true,
-			status: 'failed'
-		});
-	});
-
-	test('writes only what differs from the defaults and reads back the same view', () => {
-		expect(faxViewQuery({ tab: 'received', box: '', status: '', unread: false, page: 1 })).toBe('');
-		const view = { tab: 'sent', box: '2', status: 'failed', unread: false, page: 3 } as const;
-		const q = faxViewQuery(view);
-		expect(q).toBe('?tab=sent&box=2&status=failed&page=3');
-		expect(faxViewFromParams(new URLSearchParams(q.slice(1)))).toEqual(view);
-	});
-});
-
-describe('the state of a fax', () => {
-	test('received faxes are unread until read, and incomplete with an error', () => {
-		expect(faxState(fax())).toEqual({ key: 'fax.status_unread', tone: 'good' });
-		expect(faxState(fax({ read_at: '2026-12-01T11:00:00Z' })).key).toBe('fax.status_received');
-		expect(faxState(fax({ error: 'incomplete' }))).toEqual({ key: 'fax.status_incomplete', tone: 'warning' });
-	});
-
-	test('a queued fax that was tried before waits for its retry', () => {
-		const out = fax({ direction: 'out', status: 'queued' });
-		expect(faxState(out).key).toBe('fax.status_queued');
-		expect(faxState({ ...out, attempts: 1 }).key).toBe('fax.status_retrying');
-		expect(faxState({ ...out, status: 'failed' }).tone).toBe('danger');
-	});
-
+describe('words of faxes and boxes', () => {
 	test('error codes have their own text, unknown ones the general one', () => {
 		expect(errorKey('')).toBe('');
 		expect(errorKey('busy')).toBe('fax.error.busy');
 		expect(errorKey('something_new')).toBe('fax.error.failed');
-	});
-});
-
-describe('what may be done with a fax', () => {
-	test('only failed or cancelled sent faxes go again, only queued ones can be cancelled', () => {
-		const out = fax({ direction: 'out', status: 'failed' });
-		expect(canRetry(out)).toBe(true);
-		expect(canRetry({ ...out, status: 'cancelled' })).toBe(true);
-		expect(canRetry({ ...out, status: 'sent' })).toBe(false);
-		expect(canRetry(fax({ status: 'failed' }))).toBe(false);
-		expect(canCancel({ ...out, status: 'queued' })).toBe(true);
-		expect(canCancel(out)).toBe(false);
-	});
-
-	test('faxes on their way cannot be deleted', () => {
-		expect(canDelete(fax())).toBe(true);
-		expect(canDelete(fax({ status: 'receiving' }))).toBe(false);
-		expect(canDelete(fax({ direction: 'out', status: 'sending' }))).toBe(false);
-	});
-});
-
-describe('the file to send', () => {
-	test('the input takes the types the server reads', () => {
-		expect(fileAccept(limits)).toBe('image/png,.png,image/jpeg,.jpg,.jpeg,image/tiff,.tif,.tiff');
-		expect(fileAccept({ ...limits, types: ['pdf', 'exe'] })).toBe('application/pdf,.pdf');
-	});
-
-	test('too large, empty and PDF without a reader are refused before upload', () => {
-		const file = (size: number, name: string, type: string) =>
-			new File([new Uint8Array(size)], name, { type });
-		expect(fileProblem(file(10, 'a.png', 'image/png'), limits)).toBe('');
-		expect(fileProblem(file(1001, 'a.png', 'image/png'), limits)).toBe('fax.file_too_large');
-		expect(fileProblem(file(0, 'a.png', 'image/png'), limits)).toBe('fax.file_empty');
-		expect(fileProblem(file(10, 'a.PDF', ''), limits)).toBe('fax.file_pdf_unsupported');
-		expect(fileProblem(file(10, 'a.pdf', 'application/pdf'), { ...limits, pdf: true })).toBe('');
-		expect(fileProblem(null, limits)).toBe('');
 	});
 
 	test('mail addresses split on lines, commas and semicolons', () => {
@@ -152,7 +34,85 @@ describe('the file to send', () => {
 	});
 });
 
+describe('the order of boxes in lists and pickers', () => {
+	const box = (id: string, kind: 'user' | 'department' | 'shared', name: string) => ({ id, kind, name });
+	// A server of 200 people: their own boxes would bury the few others
+	const people = Array.from({ length: 200 }, (_, i) => box(`u${i}`, 'user', `Person ${i}`));
+	// As GET /api/fax/boxes answers them: departments, teams, people, each by name
+	const boxes = [
+		box('d1', 'department', 'Accounting'),
+		box('d2', 'department', 'Sales'),
+		box('s1', 'shared', 'Invoices'),
+		...people,
+		box('u-tina', 'user', 'Tina Müller')
+	];
+	const ids = (bs: { id: string }[]) => bs.map((b) => b.id);
+
+	test('department boxes, then team boxes; the people apart', () => {
+		const g = boxGroups(boxes);
+		expect(ids(g.shared)).toEqual(['d1', 'd2', 's1']);
+		expect(g.people).toHaveLength(201);
+	});
+
+	test("the box in use comes first, a person's too", () => {
+		expect(ids(boxGroups(boxes, '', 'u-tina').shared)).toEqual(['u-tina', 'd1', 'd2', 's1']);
+		expect(ids(boxGroups(boxes, '', 'u-tina').people)).not.toContain('u-tina');
+	});
+
+	test("keeps the server's order of names, also for names outside ASCII (#1556)", () => {
+		// The server puts Zentrale before Ärger (#1515); the browser's locale order would not
+		const g = boxGroups([
+			box('d1', 'department', 'Zentrale'),
+			box('d2', 'department', 'Ärger'),
+			box('s1', 'shared', 'Zoll'),
+			box('s2', 'shared', 'Éditions')
+		]);
+		expect(ids(g.shared)).toEqual(['d1', 'd2', 's1', 's2']);
+	});
+
+	test("a person's name finds their box, without accents or case", () => {
+		const g = boxGroups(boxes, 'tina mull');
+		expect(ids(g.people)).toEqual(['u-tina']);
+		expect(g.shared).toEqual([]);
+		expect(ids(boxGroups(boxes, 'SAL').shared)).toEqual(['d2']);
+	});
+});
+
 describe('the fax settings', () => {
+	test('forwarding: any address by default, its domains as typed, its limits under Advanced', () => {
+		const v = faxValues(null);
+		expect([v.forward, v.forward_domains, v.forward_addresses, v.forwards_per_hour]).toEqual([
+			'any',
+			'',
+			5,
+			20
+		]);
+		const typed = {
+			...v,
+			forward: 'domains' as const,
+			forward_domains: ' Fernhill-IT.de\n@example.com, example.com\n\n'
+		};
+		expect(faxChange(typed, ['forward', 'forward_domains'])).toEqual({
+			forward: 'domains',
+			forward_domains: ['fernhill-it.de', 'example.com']
+		});
+		expect(
+			faxValues({ forward: 'domains', forward_domains: ['a.de', 'b.de'] } as FaxSettings).forward_domains
+		).toBe('a.de\nb.de');
+		expect(notDefault({ ...v, forwards_per_hour: 50 }, ADVANCED_FIELDS)).toEqual(['forwards_per_hour']);
+		expect(ADVANCED_FIELDS).not.toContain('forward');
+	});
+
+	test('a domain list names its first entry that is no domain, as the server checks it', () => {
+		expect(domainList('a.de b.de;a.de')).toEqual(['a.de', 'b.de']);
+		expect(badDomain('fernhill-it.de\nmail.example.com')).toBe('');
+		expect(badDomain('fernhill-it.de\nlocalhost')).toBe('localhost');
+		expect(badDomain('-bad.de')).toBe('-bad.de');
+		expect(badDomain('bad-.de')).toBe('bad-.de');
+		expect(badDomain('a..de')).toBe('a..de');
+		expect(badDomain('ex_ample.com')).toBe('ex_ample.com');
+	});
+
 	test('values show the largest file in MB and give it back in bytes', () => {
 		const v = faxValues(null);
 		expect(v.max_upload_mb).toBe(20);

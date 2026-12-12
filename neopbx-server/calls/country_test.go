@@ -9,6 +9,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // A server in Austria, Switzerland, France, Italy or Luxembourg sends its
@@ -101,8 +102,18 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 					if mode == "engine" {
 						rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", placed))
 						must(t, err)
-						if !rec.Emergency || rec.Direction != engine.DirectionEmergency || rec.To.Number != want {
-							t.Errorf("%s: record emergency %v, direction %s, to %q", dialled, rec.Emergency, rec.Direction, rec.To.Number)
+						// A help line of the plan (Austria's 147, the Swiss 143
+						// and 145) keeps the emergency route but no number
+						// (decision P86); the other emergency numbers show.
+						plan, err := numbering.Get(tc.country)
+						must(t, err)
+						_, help := plan.HelpLine(want)
+						wantTo := want
+						if help {
+							wantTo = ""
+						}
+						if !rec.Emergency || rec.Direction != engine.DirectionEmergency || rec.To.Number != wantTo || rec.HelpLine != help {
+							t.Errorf("%s: record emergency %v, direction %s, to %q, help line %v", dialled, rec.Emergency, rec.Direction, rec.To.Number, rec.HelpLine)
 						}
 					}
 				}

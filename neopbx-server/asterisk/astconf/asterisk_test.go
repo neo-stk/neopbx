@@ -444,7 +444,7 @@ func TestRealAsterisk(t *testing.T) {
 		FailsafeEmergencyContext, FailsafeInboundContext} {
 		mustContain(t, "dialplan "+ctx, c.cli("dialplan show "+ctx), "'"+ctx+"' created by 'pbx_config'")
 	}
-	mustContain(t, "rtp", c.cli("rtp show settings"), "10000", "10999")
+	mustContain(t, "rtp", c.cli("rtp show settings"), "10082", "10999")
 	mustContain(t, "cdr", c.cli("cdr show status"), "Logging:", "Disabled")
 
 	// A malformed packet such as internet scanners send (a CSeq number

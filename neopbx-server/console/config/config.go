@@ -91,7 +91,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_SIP_IPV6", Default: "off", About: "SIP and audio over IPv6 too: on, off, or auto (on when the machine has a public IPv6 address)."},
 	{Env: "NEOPBX_SIP_BIND", About: "The one IP address SIP and audio listen on; empty for every address.", Saved: "sip.bind_address"},
 	{Env: "NEOPBX_SIP_TLS_CIPHERS", About: "TLS 1.2 cipher suites of SIP over TLS in OpenSSL's names, comma separated; empty for ECDHE with AEAD only.", Saved: "sip.tls_ciphers"},
-	{Env: "NEOPBX_RTP_PORT_START", Default: "10000", About: "First UDP port for audio and video.", Saved: "rtp.port_start"},
+	{Env: "NEOPBX_RTP_PORT_START", Default: "10082", About: "First UDP port for audio and video; the range must not hold 10080, which browsers never send to.", Saved: "rtp.port_start"},
 	{Env: "NEOPBX_RTP_PORT_END", Default: "10999", About: "Last UDP port for audio and video.", Saved: "rtp.port_end"},
 	{Env: "NEOPBX_EXTERNAL_ADDRESS", About: "Public IP address or host name for phones outside the local networks.", Saved: "nat.external_address"},
 	{Env: "NEOPBX_LOCAL_NETWORKS", About: "Networks (CIDR, comma separated) whose phones reach the server without NAT.", Saved: "nat.local_networks"},
@@ -650,6 +650,11 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 	}
 	c.AsteriskARIURL, c.ARIHost, c.ARIPort = r.ariURL("NEOPBX_ASTERISK_ARI_URL")
 	r.certSettings(c)
+	if c.RTPPortStart == OldRTPPortStart && c.RTPPortEnd == OldRTPPortEnd {
+		// The default before 10080 left it, as installers and saved
+		// settings still hold it: it moves to the new default by itself.
+		c.RTPPortStart = RTPPortStartDefault
+	}
 	if c.RTPPortStart >= c.RTPPortEnd {
 		r.fail("NEOPBX_RTP_PORT_START", "%d is not below NEOPBX_RTP_PORT_END (%d)", c.RTPPortStart, c.RTPPortEnd)
 	}
@@ -863,4 +868,29 @@ func ParsePublicURL(raw string) (string, error) {
 		}
 	}
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host), nil
+}
+
+// BrowserBlockedPort is the UDP port Chromium and Firefox never send to
+// (their lists of restricted ports, NAT slipstreaming). An Asterisk that
+// takes it for a call's audio leaves a browser on that call without sound,
+// so no RTP range may hold it.
+const BrowserBlockedPort = 10080
+
+// RTPPortStartDefault is the first RTP port by default: above 10080 and
+// 10081, its RTCP pair, and inside the old range 10000 to 10999, so the
+// firewall rules and port forwards of that range still fit.
+const RTPPortStartDefault = 10082
+
+// OldRTPPortStart and OldRTPPortEnd are the default range before it left
+// 10080. A range that is exactly this one, saved or in the environment,
+// becomes RTPPortStartDefault to 10999 when the settings load.
+const (
+	OldRTPPortStart = 10000
+	OldRTPPortEnd   = 10999
+)
+
+// RTPRangeHoldsBlockedPort reports whether the RTP range start to end holds
+// BrowserBlockedPort.
+func RTPRangeHoldsBlockedPort(start, end int) bool {
+	return start <= BrowserBlockedPort && BrowserBlockedPort <= end
 }

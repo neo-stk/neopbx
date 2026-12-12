@@ -10,12 +10,27 @@ import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { pageOf } from './users.ts';
 
+/** What the request may do with a box and its faxes (decision P107), from the same checks the routes run */
+export const FaxAllowed = v.object({
+	read: v.boolean(),
+	send: v.boolean(),
+	retry: v.boolean(),
+	cancel: v.boolean(),
+	delete: v.boolean(),
+	unread: v.boolean(),
+	forward: v.boolean(),
+	edit: v.boolean()
+});
+export type FaxAllowed = v.InferOutput<typeof FaxAllowed>;
+
 export const FaxBox = v.object({
 	id: v.string(),
 	department_id: v.string(),
 	name: v.string(),
 	kind: v.picklist(['user', 'department', 'shared']),
 	extension_id: v.nullable(v.string()),
+	/** The person a user's box belongs to; it stays theirs without an extension */
+	user_id: v.nullable(v.string()),
 	number: v.string(),
 	fax_number: v.string(),
 	station_id: v.string(),
@@ -23,9 +38,12 @@ export const FaxBox = v.object({
 	mail_to: v.array(v.string()),
 	mail_members: v.boolean(),
 	member_ids: v.array(v.string()),
+	/** The box the server made for a person or a department: it goes with them */
+	automatic: v.boolean(),
 	unread: v.number(),
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	allowed: v.optional(FaxAllowed)
 });
 export type FaxBox = v.InferOutput<typeof FaxBox>;
 export const FaxBoxPage = pageOf(FaxBox);
@@ -41,6 +59,20 @@ export const FAX_STATUSES = [
 	'cancelled'
 ] as const;
 export type FaxStatus = (typeof FAX_STATUSES)[number];
+
+/** How far a fax got (docs/fax.md, Progress) */
+export const FAX_STAGES = [
+	'queued',
+	'retry_wait',
+	'dialling',
+	'connected',
+	'sending',
+	'receiving',
+	'done',
+	'failed',
+	'cancelled'
+] as const;
+export type FaxStage = (typeof FAX_STAGES)[number];
 
 export const Fax = v.object({
 	id: v.string(),
@@ -70,7 +102,12 @@ export const Fax = v.object({
 	read_at: v.nullable(v.string()),
 	created_at: v.string(),
 	started_at: v.nullable(v.string()),
-	finished_at: v.nullable(v.string())
+	finished_at: v.nullable(v.string()),
+	stage: v.optional(v.picklist(FAX_STAGES)),
+	pages_done: v.optional(v.number()),
+	page: v.optional(v.number()),
+	/** Whether Send again would go through for this person, from the retry route's own checks (#1576) */
+	retryable: v.optional(v.boolean())
 });
 export type Fax = v.InferOutput<typeof Fax>;
 export const FaxPage = pageOf(Fax);
@@ -81,7 +118,12 @@ export const FaxLimits = v.object({
 	max_pages: v.number(),
 	pdf: v.boolean(),
 	types: v.array(v.string()),
-	cover_placeholders: v.array(v.string())
+	cover_placeholders: v.array(v.string()),
+	/** Where faxes may be forwarded by mail (P109): any address, listed domains only, or not at all */
+	forward: v.picklist(['any', 'domains', 'off']),
+	forward_domains: v.array(v.string()),
+	/** How many addresses one forward goes to */
+	forward_addresses: v.number()
 });
 export type FaxLimits = v.InferOutput<typeof FaxLimits>;
 
@@ -91,7 +133,11 @@ export const FaxDetection = v.object({
 	department_id: v.string(),
 	box_id: v.string(),
 	box_name: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** The line's last inbound calls looked at, and how many were for this (an entered) number or none */
+	last_calls: v.number(),
+	last_calls_matched: v.number(),
+	last_calls_unmatched: v.number()
 });
 export type FaxDetection = v.InferOutput<typeof FaxDetection>;
 export const FaxDetectionPage = pageOf(FaxDetection);
@@ -103,7 +149,11 @@ export const FaxLineDetection = v.object({
 	department_id: v.string(),
 	box_id: v.string(),
 	box_name: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** The line's last inbound calls looked at, and how many were for this (an entered) number or none */
+	last_calls: v.number(),
+	last_calls_matched: v.number(),
+	last_calls_unmatched: v.number()
 });
 export type FaxLineDetection = v.InferOutput<typeof FaxLineDetection>;
 export const FaxLineDetectionPage = pageOf(FaxLineDetection);
@@ -121,22 +171,54 @@ export const FaxSettings = v.object({
 	attempts: v.number(),
 	retry_minutes: v.number(),
 	detect_seconds: v.number(),
-	cover_template: v.string()
+	max_faxes_per_10_minutes: v.number(),
+	cover_template: v.string(),
+	/** Which newly entered numbers listen for fax machines */
+	detect_new_numbers: v.picklist(['all', 'direct', 'off']),
+	/** Where faxes may be forwarded by mail (P109), and the limits of forwarding */
+	forward: v.picklist(['any', 'domains', 'off']),
+	forward_domains: v.array(v.string()),
+	forward_addresses: v.number(),
+	forwards_per_hour: v.number()
 });
 export type FaxSettings = v.InferOutput<typeof FaxSettings>;
 
 const DeleteCount = v.object({ deleted: v.number() });
 
 export function listBoxes(
-	query: { limit: number; offset: number },
+	query: { limit: number; offset: number; mine?: boolean; sendable?: boolean },
 	signal?: AbortSignal
 ): Promise<FaxBoxPage> {
-	return api(wrapped(FaxBoxPage), '/api/fax/boxes', { query: { ...query }, signal });
+	return api(wrapped(FaxBoxPage), '/api/fax/boxes', {
+		query: {
+			limit: query.limit,
+			offset: query.offset,
+			mine: query.mine ? 'true' : undefined,
+			sendable: query.sendable ? 'true' : undefined
+		},
+		signal
+	});
 }
 
-/** Every box one sees, for pickers: up to 500 */
-export async function allBoxes(signal?: AbortSignal): Promise<FaxBox[]> {
-	return (await listBoxes({ limit: 500, offset: 0 }, signal)).items;
+/**
+ * Every box of a query, page by page: a server has a box for every person,
+ * so the boxes in reach of an admin are many more than one page holds.
+ */
+export async function everyBox(
+	query: { mine?: boolean; sendable?: boolean } = {},
+	signal?: AbortSignal
+): Promise<FaxBox[]> {
+	const out: FaxBox[] = [];
+	for (;;) {
+		const page = await listBoxes({ ...query, limit: 500, offset: out.length }, signal);
+		out.push(...page.items);
+		if (!page.items.length || out.length >= page.total) return out;
+	}
+}
+
+/** Every box one sees, for pickers */
+export function allBoxes(signal?: AbortSignal): Promise<FaxBox[]> {
+	return everyBox({}, signal);
 }
 
 export interface BoxFields {
@@ -167,16 +249,18 @@ export function deleteBox(id: string): Promise<unknown> {
 
 export interface FaxQuery {
 	box_id?: string;
-	direction: 'in' | 'out';
+	direction?: 'in' | 'out';
 	status?: string;
 	unread?: boolean;
+	/** Only the boxes one reads oneself, without what fax.view reaches */
+	mine?: boolean;
 	limit: number;
 	offset: number;
 }
 
 export function listFaxes(query: FaxQuery, signal?: AbortSignal): Promise<FaxPage> {
 	return api(wrapped(FaxPage), '/api/faxes', {
-		query: { ...query, unread: query.unread ? 'true' : undefined },
+		query: { ...query, unread: query.unread ? 'true' : undefined, mine: query.mine ? 'true' : undefined },
 		signal
 	});
 }
@@ -189,9 +273,11 @@ export interface NewFax {
 	note: string;
 	cover: boolean;
 	file: File | null;
+	/** Several documents in order, in place of file: their pages become one fax */
+	files?: File[];
 }
 
-export function sendFax(fax: NewFax): Promise<Fax> {
+function faxForm(fax: NewFax): FormData {
 	const form = new FormData();
 	form.set('box_id', fax.box_id);
 	form.set('number', fax.number);
@@ -199,8 +285,39 @@ export function sendFax(fax: NewFax): Promise<Fax> {
 	form.set('subject', fax.subject);
 	form.set('note', fax.note);
 	form.set('cover', fax.cover ? 'true' : 'false');
-	if (fax.file) form.set('file', fax.file);
-	return api(wrapped(Fax), '/api/faxes', { method: 'POST', body: form });
+	for (const f of fax.files ?? (fax.file ? [fax.file] : [])) form.append('file', f);
+	return form;
+}
+
+export function sendFax(fax: NewFax): Promise<Fax> {
+	return api(wrapped(Fax), '/api/faxes', { method: 'POST', body: faxForm(fax) });
+}
+
+export const FaxPreview = v.object({
+	pages: v.number(),
+	width: v.number(),
+	images: v.array(v.string())
+});
+export type FaxPreview = v.InferOutput<typeof FaxPreview>;
+
+/** The pages of a fax as the recipient gets them, before it is sent; refuses what sending would */
+export function previewFax(fax: NewFax, width: number, signal?: AbortSignal): Promise<FaxPreview> {
+	const form = faxForm(fax);
+	form.set('width', String(width));
+	return api(wrapped(FaxPreview), '/api/faxes/preview', { method: 'POST', body: form, signal });
+}
+
+/** A page of a fax as a picture, width pixels wide (120 to 1728) */
+export function pageURL(id: string, page: number, width: number): string {
+	return `/api/faxes/${encodeURIComponent(id)}/pages/${page}?width=${width}`;
+}
+
+export function markUnread(id: string): Promise<Fax> {
+	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}/unread`, { method: 'POST' });
+}
+
+export function getFax(id: string): Promise<Fax> {
+	return api(wrapped(Fax), `/api/faxes/${encodeURIComponent(id)}`);
 }
 
 /** The PDF of a fax: the address a link opens in the browser's viewer */
@@ -239,10 +356,11 @@ export function listDetection(signal?: AbortSignal): Promise<FaxDetection[]> {
 	}).then((p) => p.items);
 }
 
-export function setDetection(didId: string, boxId: string): Promise<FaxDetection> {
+/** Lets a number take faxes; without a box the server picks it (the person's own or the department's) */
+export function setDetection(didId: string, boxId?: string): Promise<FaxDetection> {
 	return api(wrapped(FaxDetection), `/api/fax/detection/${encodeURIComponent(didId)}`, {
 		method: 'PUT',
-		body: { box_id: boxId }
+		body: boxId ? { box_id: boxId } : {}
 	});
 }
 
@@ -266,6 +384,37 @@ export function setLineDetection(trunkId: string, boxId: string): Promise<FaxLin
 
 export function removeLineDetection(trunkId: string): Promise<unknown> {
 	return api(Ok, `/api/fax/detection/lines/${encodeURIComponent(trunkId)}`, { method: 'DELETE' });
+}
+
+/** The box a number's fax machines go to */
+export const DIDFax = v.object({ box_id: v.string(), box_name: v.string() });
+export type DIDFax = v.InferOutput<typeof DIDFax>;
+
+/** A person's own numbers (GET/PUT/DELETE /api/users/{id}/fax) and whether each takes faxes */
+export const PersonFax = v.object({
+	user_id: v.string(),
+	extension_id: v.string(),
+	box_id: v.string(),
+	box_name: v.string(),
+	numbers: v.array(
+		v.object({
+			did_id: v.string(),
+			number: v.string(),
+			department_id: v.string(),
+			fax_detection: v.nullable(DIDFax)
+		})
+	)
+});
+export type PersonFax = v.InferOutput<typeof PersonFax>;
+
+/** Every number that leads straight to the person takes faxes into their own box */
+export function setPersonFax(userId: string): Promise<PersonFax> {
+	return api(wrapped(PersonFax), `/api/users/${encodeURIComponent(userId)}/fax`, { method: 'PUT' });
+}
+
+/** The person's numbers stop taking faxes; the box and its faxes stay */
+export function removePersonFax(userId: string): Promise<PersonFax> {
+	return api(wrapped(PersonFax), `/api/users/${encodeURIComponent(userId)}/fax`, { method: 'DELETE' });
 }
 
 export function getFaxSettings(signal?: AbortSignal): Promise<FaxSettings> {
@@ -334,4 +483,12 @@ export function getMyFaxMail(signal?: AbortSignal): Promise<FaxMailMe> {
 
 export function renewMyFaxMailSecret(): Promise<FaxMailMe> {
 	return api(wrapped(FaxMailMe), '/api/fax/mail-to-fax/me/secret', { method: 'POST' });
+}
+
+/** Mails the fax as PDF to up to ten addresses */
+export function forwardFax(id: string, to: string[]): Promise<{ to: string[] }> {
+	return api(wrapped(v.object({ to: v.array(v.string()) })), `/api/faxes/${encodeURIComponent(id)}/forward`, {
+		method: 'POST',
+		body: { to }
+	});
 }

@@ -259,6 +259,30 @@ export function listTrunkHistory(id: string, signal?: AbortSignal): Promise<Trun
 	}).then((p) => p.items);
 }
 
+/**
+ * What the places of the called number carried on one of a line's last
+ * inbound calls, and where the number was taken from (used: request_uri,
+ * to, header, called_party). trunk.edit for every department.
+ */
+export const TrunkCalledPlace = v.object({
+	at: v.string(),
+	request: v.string(),
+	to: v.string(),
+	called_party: v.string(),
+	header: v.string(),
+	header_value: v.string(),
+	used: v.string()
+});
+export type TrunkCalledPlace = v.InferOutput<typeof TrunkCalledPlace>;
+export const TrunkCalledPlacePage = pageOf(TrunkCalledPlace);
+
+export function listCalledPlaces(id: string, signal?: AbortSignal): Promise<TrunkCalledPlace[]> {
+	return api(wrapped(TrunkCalledPlacePage), `/api/trunks/${encodeURIComponent(id)}/called-places`, {
+		query: { limit: 10 },
+		signal
+	}).then((p) => p.items);
+}
+
 export function listTrunks(signal?: AbortSignal): Promise<TrunkPage> {
 	return api(wrapped(TrunkPage), '/api/trunks', { query: { limit: 500 }, signal });
 }

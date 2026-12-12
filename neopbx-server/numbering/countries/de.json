@@ -16,6 +16,18 @@
       "112": "TKG § 164 (1): the European emergency number"
     }
   },
+  "help_lines": [
+    {"number": "116000", "note": "Hotline for missing children (Bundesnetzagentur, 116xyz assignments)"},
+    {"number": "116006", "note": "Helpline for victims of crime (Bundesnetzagentur, 116xyz assignments)"},
+    {"number": "116016", "note": "Helpline for women affected by violence (Bundesnetzagentur, 116xyz assignments)"},
+    {"number": "116111", "note": "Helpline for children (Bundesnetzagentur, 116xyz assignments)"},
+    {"number": "116117", "note": "On-call medical service (Bundesnetzagentur, 116xyz assignments)"},
+    {"number": "116123", "note": "Emotional support helpline (Bundesnetzagentur, 116xyz assignments)"},
+    {"number": "08001110111", "note": "TelefonSeelsorge (its own page)"},
+    {"number": "08001110222", "note": "TelefonSeelsorge (its own page)"},
+    {"number": "08001110550", "note": "Parents' helpline of Nummer gegen Kummer (its own page)"},
+    {"number": "08002255530", "note": "Helpline on sexual abuse (its own page)"}
+  ],
   "anonymous_prefixes": ["#31#"],
   "refused_by_default": [
     {"prefix": "+49900", "note": "Premium rate services (0900)"},
@@ -33,6 +45,10 @@
   ],
   "sources": [
     {"url": "https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/start.html", "read_date": "2026-12-05"},
-    {"url": "https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/DramaNumbers/artikel.html", "read_date": "2026-12-05"}
+    {"url": "https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/DramaNumbers/artikel.html", "read_date": "2026-12-05"},
+    {"url": "https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/116xyz/start.html", "read_date": "2026-12-10"},
+    {"url": "https://www.telefonseelsorge.de/", "read_date": "2026-12-10"},
+    {"url": "https://www.nummergegenkummer.de/", "read_date": "2026-12-10"},
+    {"url": "https://www.hilfe-portal-missbrauch.de/hilfe-telefon", "read_date": "2026-12-10"}
   ]
 }

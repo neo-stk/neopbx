@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -201,28 +202,48 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 
 // UpdateExtension saves an extension and moves its number with it. When
 // the linked account changes or is cleared, calling devices bound to the
-// previous account's app sessions are detached and removed.
-func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) error {
+// previous account's app sessions are detached and removed. A move to
+// another department takes its devices off the DECT bases of the
+// department it left and the other department's handsets off its own
+// bases (#1118); each device it takes off gets a new SIP password, since
+// the base still holds the old one until it fetches again, and one that
+// never does would go on registering with it (#1246). UpdateExtension
+// returns those devices.
+func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) ([]int64, error) {
 	if err := checkExtension(ctx, tx, x); err != nil {
-		return err
+		return nil, err
 	}
 	var prevAccount *int64
 	if err := tx.QueryRow(ctx, `SELECT account_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount); err != nil && !isNoRows(err) {
-		return err
+		return nil, err
 	}
-	if err := Move(ctx, tx, KindExtension, x.ID, x.Number, x.DepartmentID); err != nil {
-		return err
+	left, err := move(ctx, tx, KindExtension, x.ID, x.Number, x.DepartmentID)
+	if err != nil {
+		return nil, err
+	}
+	var ended []int64
+	for _, id := range left {
+		if _, err := s.RegeneratePassword(ctx, tx, id); err != nil {
+			if errors.Is(err, ErrDeviceNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		ended = append(ended, id)
 	}
 	if prevAccount != nil && (x.AccountID == nil || *x.AccountID != *prevAccount) {
 		if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE extension_id = ? AND app_session_id IS NOT NULL`, x.ID); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	_, err := tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
+	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
 		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, ring_seconds = ?, updated_at = ? WHERE id = ?`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
 		x.OutboundCalls, x.RingSeconds, store.TimeValue(s.now()), x.ID)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return ended, s.directoryWritten(ctx, tx)
 }
 
 // DeleteExtension removes an extension with its devices and frees its
@@ -246,5 +267,5 @@ func (s *Store) DeleteExtension(ctx context.Context, tx *store.Tx, id int64) (Re
 	if n, _ := res.RowsAffected(); n == 0 {
 		return rel, ErrExtensionNotFound
 	}
-	return rel, nil
+	return rel, s.directoryWritten(ctx, tx)
 }

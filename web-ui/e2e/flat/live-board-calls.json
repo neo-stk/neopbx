@@ -8,6 +8,7 @@
 			"trunk_id": "",
 			"trunk_name": "",
 			"emergency": false,
+			"help_line": false,
 			"on_hold": false,
 			"from": {
 				"extension_id": "2",
@@ -72,6 +73,7 @@
 			"trunk_id": "",
 			"trunk_name": "",
 			"emergency": false,
+			"help_line": false,
 			"on_hold": false,
 			"from": {
 				"extension_id": "5",
@@ -119,6 +121,7 @@
 			"trunk_id": "",
 			"trunk_name": "",
 			"emergency": false,
+			"help_line": false,
 			"on_hold": false,
 			"from": {
 				"extension_id": "6",

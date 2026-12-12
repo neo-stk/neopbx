@@ -130,6 +130,11 @@
           "type": "count"
          },
          {
+          "key": "faxes",
+          "label": "Faxes",
+          "type": "count"
+         },
+         {
           "key": "answered_percent",
           "label": "Answered %",
           "type": "percent"
@@ -233,6 +238,11 @@
          {
           "key": "failed",
           "label": "Failed",
+          "type": "count"
+         },
+         {
+          "key": "faxes",
+          "label": "Faxes",
           "type": "count"
          },
          {
@@ -462,6 +472,11 @@
           "type": "count"
          },
          {
+          "key": "faxes",
+          "label": "Faxes",
+          "type": "count"
+         },
+         {
           "key": "answered_percent",
           "label": "Answered %",
           "type": "percent"
@@ -585,6 +600,11 @@
           "type": "count"
          },
          {
+          "key": "faxes",
+          "label": "Faxes",
+          "type": "count"
+         },
+         {
           "key": "answered_percent",
           "label": "Answered %",
           "type": "percent"
@@ -705,6 +725,11 @@
          {
           "key": "failed",
           "label": "Failed",
+          "type": "count"
+         },
+         {
+          "key": "faxes",
+          "label": "Faxes",
           "type": "count"
          },
          {
@@ -2375,6 +2400,11 @@
          {
           "key": "abandoned",
           "label": "Abandoned",
+          "type": "count"
+         },
+         {
+          "key": "faxes",
+          "label": "Faxes",
           "type": "count"
          },
          {

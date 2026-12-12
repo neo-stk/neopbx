@@ -113,7 +113,10 @@
 //	NEOPBX_SIP_TLS_CIPHERS       (none)              Saved sip.tls_ciphers. TLS 1.2 cipher suites of SIP over TLS in
 //	                                                 OpenSSL's names, comma separated, for desk phones that know no
 //	                                                 other; empty takes ECDHE with AEAD only, as HTTPS does.
-//	NEOPBX_RTP_PORT_START        10000               First UDP port for audio and video. Saved: rtp.port_start.
+//	NEOPBX_RTP_PORT_START        10082               First UDP port for audio and video. The range must not hold
+//	                                                 10080, which browsers never send to; exactly 10000 to 10999,
+//	                                                 the old default, becomes 10082 to 10999. Saved:
+//	                                                 rtp.port_start.
 //	NEOPBX_RTP_PORT_END          10999               Last UDP port for audio and video. Saved: rtp.port_end.
 //	NEOPBX_EXTERNAL_ADDRESS      (none)              Public IP address or host name that phones outside the local
 //	                                                 networks reach the server on, for NAT. Saved:

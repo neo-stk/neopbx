@@ -10,6 +10,9 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
 import '../dialpad/number_format.dart';
+import '../fax/fax_providers.dart';
+import '../fax/fax_sender.dart';
+import '../fax/fax_widgets.dart';
 import '../shell/home_shell.dart';
 import 'contacts_models.dart';
 import 'contacts_providers.dart';
@@ -175,6 +178,11 @@ class _ContactDetailPaneState extends ConsumerState<ContactDetailPane> {
             copyLabel: l10n.recentCopyNumber,
             onCall: entry.isFax ? null : () => unawaited(_startCall(entry.number)),
             onCopy: () => unawaited(_copy(formatNumber(entry.number))),
+            // A fax number sends a fax, where the account has fax (P81).
+            onFax: entry.isFax && ref.watch(faxAvailableProvider)
+                ? () => openFaxSender(context, number: entry.number, name: contact.name)
+                : null,
+            faxLabel: l10n.faxSend,
           ),
         if (_notice != null) ...[const SizedBox(height: NeoSpace.s2), NoticeBox(text: _notice!)],
         if (contact.email.isNotEmpty) ...[
@@ -235,8 +243,12 @@ class _ContactNumberRow extends StatelessWidget {
     required this.copyLabel,
     required this.onCall,
     required this.onCopy,
+    this.onFax,
+    this.faxLabel = '',
   });
 
+  final VoidCallback? onFax;
+  final String faxLabel;
   final String displayNumber;
   final String subtitle;
   final String callLabel;
@@ -257,7 +269,7 @@ class _ContactNumberRow extends StatelessWidget {
           Text(
             displayNumber,
             textDirection: TextDirection.ltr,
-            style: NeoText.rowTitle.copyWith(color: onCall == null ? c.ink2 : c.ink),
+            style: NeoText.rowTitle.copyWith(color: onCall == null && onFax == null ? c.ink2 : c.ink),
           ),
           if (subtitle.isNotEmpty)
             Text(
@@ -277,15 +289,23 @@ class _ContactNumberRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: onCall == null
+            child: (onCall ?? onFax) == null
                 ? content
                 : NeoPressable(
-                    onPressed: onCall,
-                    semanticLabel: callLabel,
+                    onPressed: onCall ?? onFax,
+                    semanticLabel: onCall != null ? callLabel : '$faxLabel, $displayNumber',
                     builder: (context, state) =>
                         ColoredBox(color: state.pressed ? c.pressed : Colors.transparent, child: content),
                   ),
           ),
+          if (onFax != null)
+            NeoIconButton(
+              key: ValueKey('contact-fax-$displayNumber'),
+              icon: FaxIcons.fax,
+              label: faxLabel,
+              color: c.ink2,
+              onPressed: onFax,
+            ),
           NeoIconButton(icon: NeoIcons.copy, label: copyLabel, color: c.ink2, onPressed: onCopy),
         ],
       ),

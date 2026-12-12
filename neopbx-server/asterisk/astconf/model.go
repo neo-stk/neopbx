@@ -294,7 +294,8 @@ type Listener struct {
 }
 
 // AMIServer is the manager interface: one user, AMIUser, that may read
-// the security events and do nothing else.
+// the security events and send the call class's actions, of which
+// FAXSessions and FAXSession read how far a running fax got.
 type AMIServer struct {
 	// Port is the TCP port; 0 turns the manager interface off.
 	Port int
@@ -668,7 +669,7 @@ func Defaults() Config {
 			TCP:          Listener{Enabled: true, Address: "0.0.0.0", Port: 5060},
 			TLS:          Listener{Enabled: false, Address: "0.0.0.0", Port: 5061},
 			WebSocket:    true,
-			RTPPortStart: 10000,
+			RTPPortStart: 10082,
 			RTPPortEnd:   10999,
 			HTTP:         HTTPServer{Address: "127.0.0.1", Port: 8088},
 			ToneZone:     "de",

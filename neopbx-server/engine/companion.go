@@ -44,6 +44,10 @@ type snoopRef struct {
 // Attach adds a companion to the call; one with the same name is replaced.
 // Changed runs for it after the current step.
 func (c *Call) Attach(comp Companion) {
+	if c.helpLine {
+		// A call to a help line has no companions: no recording.
+		return
+	}
 	for i, have := range c.companions {
 		if have.Name() == comp.Name() {
 			c.companions[i] = comp
@@ -88,6 +92,9 @@ func (c *Call) partiesChanged() { c.companionsDue = true }
 // companions about changed parties.
 func (e *Engine) stepDone() {
 	for _, c := range e.order {
+		if c.listen != nil {
+			c.listenAnswered()
+		}
 		if c.ended || !c.companionsDue || c.state != CallTalking {
 			continue
 		}
@@ -166,6 +173,9 @@ func (c *Call) StopPlaybackFor(id asterisk.PlaybackID) error {
 // channel the companion made). RecordingStarted and then
 // RecordingFinished or RecordingFailed go to the companion's Event.
 func (c *Call) RecordFor(comp Companion, req asterisk.RecordRequest) error {
+	if err := c.refuseOnHelpLine(); err != nil {
+		return err
+	}
 	if req.Channel == "" && req.Bridge == "" {
 		if !c.bridgeAlive {
 			return errors.New("engine: the call has no bridge")
@@ -192,6 +202,9 @@ func (c *Call) StopRecordingFor(name string) error {
 // (StasisStart first) go to the companion's Event with leg nil; it ends
 // with the leg it snoops on, or when the call ends.
 func (c *Call) SnoopFor(comp Companion, leg *Leg, id asterisk.ChannelID, spy asterisk.Direction) error {
+	if err := c.refuseOnHelpLine(); err != nil {
+		return err
+	}
 	if leg == nil || leg.Gone {
 		return errors.New("engine: no leg to snoop on")
 	}

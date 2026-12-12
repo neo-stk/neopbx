@@ -103,6 +103,7 @@ var publicRoutes = map[string]bool{
 	"POST /api/app/sign-in/passkey":               true,
 	"POST /api/app/sign-in/provider/start":        true,
 	"GET /api/app/sign-in/provider/browser":       true,
+	"GET /api/app/step-up/provider/browser":       true,
 	"POST /api/app/sign-in/provider/confirm":      true,
 	"POST /api/app/sign-in/provider/exchange":     true,
 	"POST /api/app/sign-in/enrolment":             true,

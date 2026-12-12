@@ -1,0 +1,49 @@
+{
+ "id": "fax/settings-forward-domain-invalid",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/fax/settings",
+  "body": {
+   "forward_domains": [
+    "fernhill.example",
+    "*.fernhill.example"
+   ]
+  },
+  "notes": [
+   "header Authorization: Bearer {secret:forward_token}",
+   "no cookies"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 422,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "fax_forward_domain_invalid",
+     "error": "\"*.fernhill.example\" is no domain name, or is listed twice. Type a domain such as fernhill.example, without * or an address.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

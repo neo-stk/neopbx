@@ -1,0 +1,143 @@
+{
+ "id": "calling/emergency-numbers",
+ "request": {
+  "method": "GET",
+  "path": "/api/emergency/numbers"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "country": "DE",
+      "forms": {
+       "#31#+110": "110",
+       "#31#+112": "112",
+       "#31#+490110": "110",
+       "#31#+490112": "112",
+       "#31#+49110": "110",
+       "#31#+49112": "112",
+       "#31#000490110": "110",
+       "#31#000490112": "112",
+       "#31#00049110": "110",
+       "#31#00049112": "112",
+       "#31#00110": "110",
+       "#31#00112": "112",
+       "#31#00490110": "110",
+       "#31#00490112": "112",
+       "#31#0049110": "110",
+       "#31#0049112": "112",
+       "#31#0110": "110",
+       "#31#0112": "112",
+       "#31#110": "110",
+       "#31#112": "112",
+       "*31#+110": "110",
+       "*31#+112": "112",
+       "*31#+490110": "110",
+       "*31#+490112": "112",
+       "*31#+49110": "110",
+       "*31#+49112": "112",
+       "*31#000490110": "110",
+       "*31#000490112": "112",
+       "*31#00049110": "110",
+       "*31#00049112": "112",
+       "*31#00110": "110",
+       "*31#00112": "112",
+       "*31#00490110": "110",
+       "*31#00490112": "112",
+       "*31#0049110": "110",
+       "*31#0049112": "112",
+       "*31#0110": "110",
+       "*31#0112": "112",
+       "*31#110": "110",
+       "*31#112": "112",
+       "+110": "110",
+       "+112": "112",
+       "+490110": "110",
+       "+490112": "112",
+       "+49110": "110",
+       "+49112": "112",
+       "000490110": "110",
+       "000490112": "112",
+       "00049110": "110",
+       "00049112": "112",
+       "00110": "110",
+       "00112": "112",
+       "00490110": "110",
+       "00490112": "112",
+       "0049110": "110",
+       "0049112": "112",
+       "0110": "110",
+       "0112": "112",
+       "110": "110",
+       "112": "112"
+      },
+      "numbers": [
+       "110",
+       "112"
+      ]
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

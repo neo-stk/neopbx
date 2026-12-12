@@ -24,6 +24,18 @@
       "1415": "AEFV Art. 29: air rescue (Air-Glaciers)"
     }
   },
+  "help_lines": [
+    {"number": "143", "emergency": true, "note": "Help for adults (AEFV Art. 28a para. 1 let. a; FDV Art. 81 para. 2); AEFV Art. 28a services are routed like emergency numbers (FDV Art. 27), hidden (P92)"},
+    {"number": "147", "emergency": true, "note": "Help for children and young people (AEFV Art. 28a para. 1 let. b; FDV Art. 81 para. 2); AEFV Art. 28a services are routed like emergency numbers (FDV Art. 27), hidden (P92)"},
+    {"number": "142", "emergency": true, "note": "Victim support (AEFV Art. 28a para. 1 let. c; FDV Art. 81 para. 2); AEFV Art. 28a services are routed like emergency numbers (FDV Art. 27), hidden (P92)"},
+    {"number": "145", "emergency": true, "note": "Help with poisoning (AEFV Art. 28a para. 1 let. d; FDV Art. 81 para. 2); AEFV Art. 28a services are routed like emergency numbers (FDV Art. 27), hidden (P92)"},
+    {"number": "116000", "note": "Hotline for missing children (AEFV Art. 31b; FDV Art. 81 para. 2)"},
+    {"number": "116006", "note": "Helpline for victims of crime (AEFV Art. 31b; FDV Art. 81 para. 2)"},
+    {"number": "116016", "note": "Helpline for women affected by violence (AEFV Art. 31b; FDV Art. 81 para. 2)"},
+    {"number": "116111", "note": "Helpline for children (AEFV Art. 31b; FDV Art. 81 para. 2)"},
+    {"number": "116117", "note": "On-call medical service (AEFV Art. 31b; FDV Art. 81 para. 2)"},
+    {"number": "116123", "note": "Emotional support helpline (AEFV Art. 31b; FDV Art. 81 para. 2)"}
+  ],
   "anonymous_prefixes": [],
   "refused_by_default": [
     {"prefix": "+41900", "note": "Value-added services for business and marketing (0900)"},
@@ -43,6 +55,8 @@
     {"url": "https://www.bakom.admin.ch/dam/de/sd-web/Z0P7gateTOUQ/Def_zur_Sig_TAV_PTA_-_2.2_-_Edition8_-_d.pdf", "read_date": "2026-12-10"},
     {"url": "https://www.geo.admin.ch/de/datensatz-21072025", "read_date": "2026-12-10"},
     {"url": "https://www.bakom.admin.ch/de/weitere-nummern-kostenpflichtig-oder-gratis", "read_date": "2026-12-10"},
-    {"url": "https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/05/05/733a251e-04e0-479d-8a9c-0236bb783062.pdf", "read_date": "2026-12-10"}
+    {"url": "https://cms.news.admin.ch/fileservice/sdweb-docs-prod-nsbcch-files/files/2026/05/05/733a251e-04e0-479d-8a9c-0236bb783062.pdf", "read_date": "2026-12-10"},
+    {"url": "https://fedlex.data.admin.ch/eli/cc/1997/2879_2879_2879", "read_date": "2026-12-10"},
+    {"url": "https://fedlex.data.admin.ch/eli/cc/2007/166", "read_date": "2026-12-10"}
   ]
 }

@@ -9,12 +9,19 @@ installing the app are in [web-push.md](web-push.md), the phonebooks in [phonebo
 Chromium, Firefox, Safari                    neopbx-server                       Asterisk
   softphone (web-ui/src/lib/softphone)
     JsSIP  ── wss://<console>/ws/sip ──▶  console/sipws  ── ws://127.0.0.1:8088/ws ──▶ res_pjsip_transport_websocket
-    RTCPeerConnection ◀──────────── ICE, DTLS-SRTP, Opus or G.711 ────────────────▶ res_rtp_asterisk (10000-10999)
+    RTCPeerConnection ◀──────────── ICE, DTLS-SRTP, Opus or G.711 ────────────────▶ res_rtp_asterisk (10082-10999)
 ```
 
 SIP goes through the server, on the console's own origin and certificate. Audio does not: it runs
 between the browser and Asterisk's RTP ports with ICE and DTLS-SRTP, and Asterisk transcodes Opus
 to the phones' G.711 with its Opus module (`codec_opus_open_source`, decision P28).
+
+The RTP range leaves out UDP port 10080 (decision P85). Chromium and Firefox never send to it
+(Chromium's `kRestrictedPorts` in net/base/port_util.cc, which its WebRTC sockets check, and
+Firefox's `gBadPortList` in netwerk/base/nsIOService.cpp), so a call whose Asterisk port was 10080
+stayed at ICE checking with no sound, about one browser call in 500 with the old range 10000 to
+10999. No other port from 10082 to 10999 is on either list. The server refuses a new range that
+holds 10080, and Admin Home names a range kept from before.
 
 ## The SIP library: JsSIP
 
@@ -296,7 +303,7 @@ fake clock.
 The web caller is its own part of the web app: `web-ui/src/routes/(caller)`, at `/phone` and below,
 for every signed-in person with an extension. Its look is the caller's own design, Quiet
 ([caller-design.md](caller-design.md)): a dial pad first, phone screens first. On a phone it is one
-column with the tab bar Dial pad, Recent, Team, Chat and Voicemail; from 720 px the dial pad has
+column with the tab bar Dial pad, Recent, Team, Chat, Voicemail and Fax (for someone who reads a fax box); from 720 px the dial pad has
 its own column; from 1100 px a third column holds the live call, the chosen item or the team's
 favourites, and the top bar has the search (Ctrl+K). The gear opens the settings, which also lead
 to the console. A person without an extension gets the softphone's sentence
@@ -318,11 +325,16 @@ is on hold or reconnecting.
 | Team (`/phone/team`) | Colleagues with their presence, favourites first, search and favourites only; a person with Call (Pick up while a call rings there), Chat and the favourite switch. The phonebook (`/phone/contacts`) sits under the search as a Quiet screen for colleagues, personal and company contacts (add, edit, delete, CSV/vCard import and export). |
 | Chat (`/phone/chat`) | Built in the Quiet design over the shared `ChatState` (`lib/caller/chat.svelte.ts`): conversation list in the middle column (search, filter chips for agents, New conversation sheet) and the open thread in the right column on desktop (or full column on phones / during a call) with day-grouped bubbles, live presence, Call button, attachments and conversation actions. |
 | Voicemail (`/phone/voicemail`) | The messages of one's own box (`GET /api/voicemail/my-boxes`, then its messages), all, new or heard; a message with its play bar (playing marks it heard), the transcript the speech part made (docs/speech.md), Call back and Delete. |
+| Fax (`/phone/fax`) | The faxes of the boxes one reads oneself (`GET /api/fax/boxes?mine=true`, `GET /api/faxes?mine=true`), received and sent in one list, newest first, unread ones bold with a dot and counted on the tab; a search, and the boxes as a filter for someone who reads more than one. A fax opens beside the list (on a phone in its place) with one page large and the strip of its pages (`GET /api/faxes/{id}/pages/{page}`; arrow keys and Page Up, Page Down move). The server sends the pictures with no-store, so the page holds those of the open fax in memory, fetches each once and only once it comes into view (the strip of a long fax asks for its pages as it scrolls), loads the pages next to the one in view ahead, and lets go of them when the fax closes. The server draws one page or preview at a time for each person, so the page asks one at a time too: the sender's preview, then the large page in view, the pages of the strip in view, then the pages read ahead; a page that leaves the view before it is drawn leaves the line. A page the server refuses for now (429, 503) is asked again after its Retry-After, a few times, and so is one the network drops or that has no answer after a minute (the line then moves on without it); one that still does not come says "This page could not be shown." with Try again. From there the PDF, Answer by fax, Call, Forward by mail, Mark unread and Delete. Forward by mail follows the forwarding setting of the limits answer (`GET /api/fax/limits`, `forward`: `any`, `domains` with `forward_domains`, or `off`; no field means any): off removes the item, listed domains are named under the address. While an admin is signed in as the person, Forward by mail says why it can't be used instead of offering the form. Select picks several faxes to delete them at once (`POST /api/faxes/delete`); a link names a box (`?box=`, the desktop app's printout notification) or a fax to open (`?fax=`). Send fax (also from a contact with a fax number) opens the sender: files dropped or chosen (several become one fax, in order), a number or a contact, the box only when one may send from several, a cover page with a subject and a note, and the pages as the recipient gets them (`POST /api/faxes/preview`), which also refuses a number or a file before anything is dialled. A page of the preview opens large enough to read in the same reader the opened fax has (arrow keys, Page Up and Page Down, a tap on the page zooms, Escape back to the sender with nothing lost); the large pages are asked once at the viewer's width, the fax's 1728 px at most, and kept while the fields stay. In the desktop app a print to the printer NeoPBX Fax opens the sender with its pages, whatever tab shows, and printouts that waited are offered with how many and since when ([desktop-fax.md](desktop-fax.md#how-to-print-to-fax)). A fax on its way says where it stands, with Cancel (a fax the queue started in that moment says so and keeps Cancel, #1518), Delete stops a fax on its way first for whom may send from its box, and Send again after a failure where a new try can work; the reason is the server's `fax.error` text: the stage, page and speed come with each `fax.changed` message (a step of a running fax redraws the line without loading the list). A person without an extension reads their box but sends nothing (`GET /api/fax/boxes?sendable=true` is empty): Send fax, Answer by fax and a contact's Send fax are left out, and the list says once why. The list, its rows, the reader, the progress line, the sender and the store are shared with the console's fax page (`web-ui/src/lib/fax`); each takes its scope, and what can be done with a fax is asked of the scope before the fax's state. `fax.changed` on the events socket loads the list again and tells about a fax that arrived in one of the tab's boxes (the socket also reaches whoever manages a box; those messages are left alone), in the page and, while the tab is hidden, as the browser's notification ([fax.md](fax.md#reading-faxes-in-the-web-caller)). |
 | Settings (`/phone/settings`) | Speaker, microphone with its level and a test, the ringing device and ring tone, the phone system, Your devices (rename and remove the browsers and apps), the status and the forwarding rules (`/phone/status`), notifications, push for this browser and the list of browsers, installing, the console, and the server's push settings for server.config. |
 
 The first time a browser opens the caller it offers an audio test (speaker, microphone with its
 level, a test sound, Start). When the browser blocks the microphone, a call shows what to
 do and one button that asks again.
+
+A call the phone system knows as a fax (`kind: fax` with its `fax` member, kept current by `call.fax`) shows as a fax: the fax mark, "Incoming fax" or "Outgoing fax" with the box, and the page (of the page count when it is a sent fax); it has no controls but Hang up. On an answered voice call from outside, a person with a fax box of their own has Take as fax, a round key with its word like the others (`POST /api/calls/{id}/fax`).
+
+Settings has a Fax part for a person with a fax box of their own: their fax number (what faxes to their box arrive on and theirs go out with), and, while mail to fax is on, their address for faxes by mail (`GET /api/fax/mail-to-fax/me`) with Copy and Make a new address, which asks first and ends the old address (`POST /api/fax/mail-to-fax/me/secret`). The sender then has one line, You can also send by mail, that opens it. Nothing shows without a number or with mail to fax off.
 
 What the call screen offers follows the server (`features` of `GET /api/webcaller/me`); a control the
 server cannot carry out is not shown:

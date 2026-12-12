@@ -31,9 +31,11 @@ type CallSnapshot struct {
 	DepartmentID string
 	TrunkID      string
 	Emergency    bool
-	From         Party
-	To           Party
-	AnsweredBy   *Party
+	// HelpLine is set for a call to a help line: To has no number.
+	HelpLine   bool
+	From       Party
+	To         Party
+	AnsweredBy *Party
 	// Ringing lists the ids of the devices that ring now.
 	Ringing []string
 	// WakeDevices lists the sleeping devices offered this ring attempt.
@@ -59,6 +61,16 @@ type CallSnapshot struct {
 	Monitor *Monitor
 	// Queues are the ids of the queues the call went through, newest last.
 	Queues []string
+	// Fax is set for a fax call: the box, the direction and how far the
+	// fax got (faxprogress.go).
+	Fax *FaxCall
+	// FaxDiverted is set once fax detection took the call from phones
+	// that rang for it; MissedAsFax once such a call ended without a
+	// received page, so it is a missed call for them (docs/fax.md).
+	// Notifications of a ringing call keep waiting through the answer of
+	// a diverted call and say "missed" only for MissedAsFax.
+	FaxDiverted bool
+	MissedAsFax bool
 }
 
 // LiveEventType names a live event.

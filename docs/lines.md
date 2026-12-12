@@ -113,6 +113,29 @@ state does; an event written before it kept that says the refusal by Asterisk's 
 The event log leaves out a line's first state while it is Unregistered (a new line, or every line
 after a start, before the provider first answers), so a new line does not start with "Went down".
 
+## Where the called number arrives
+
+Each inbound call names the number the caller dialled somewhere: in the request, in To or in a
+header such as `P-Called-Party-ID`. The engine reads it as [calling.md](calling.md) says
+(incoming calls, step 2): the place the line's template names, and for a call to the line's
+registration (`s`) `P-Called-Party-ID` when it holds a number, else To. A To that names the account
+the line signs in with (its login, digest user, From user or contact user; providers put it there)
+is no called number: the call log shows none. Anything else in To, such as short direct-dial
+digits, shows as it came. Neither matches an entered number, so such a call takes the line's
+default destination.
+
+The engine keeps what the request, To and `P-Called-Party-ID` carried on each line's last 10 calls,
+and which place it read, until the server restarts. The line's page shows them under "Where the
+last calls carried the called number" (`GET /api/trunks/{id}/called-places`,
+`neopbx trunks called-places`) to accounts whose `trunk.edit` reaches every department, since To
+may hold the account's name. A line made by hand picks the place there ("Called number from":
+automatic, To or `P-Called-Party-ID`, stored as `inbound_source` and `inbound_header`), so a
+person picks the place with the full number without running the probe. A line from a template
+reads the place its template names.
+
+A call that matches no entered number takes the line's default destination, or listens for a fax
+machine first when the line has fax detection ([fax.md](fax.md#fax-detection)).
+
 ## Emergency calls
 
 `GET /api/emergency` says what an emergency call does with the engine's own decision

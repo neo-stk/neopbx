@@ -29,6 +29,12 @@ func newFaxHarness(t *testing.T, change ...func(*Routing)) *faxHarness {
 		r.DIDs["+493023125002"] = d
 	}}, change...)
 	h := &faxHarness{routingHarness: newRoutingHarness(t, all...)}
+	h.registerBox()
+	return h
+}
+
+// registerBox makes the engine resolve the box "box1".
+func (h *faxHarness) registerBox() {
 	h.eng.dests.Register(DestinationFax, ResolverFunc(func(c *Call, ref Ref) (Application, error) {
 		if ref.ID != "box1" {
 			return nil, errors.New("no such box")
@@ -39,7 +45,14 @@ func newFaxHarness(t *testing.T, change ...func(*Routing)) *faxHarness {
 			Done:     func(r FaxResult) { h.results = append(h.results, r) },
 		}), nil
 	}))
-	return h
+}
+
+// restart starts the engine again with a changed configuration.
+func (h *faxHarness) restart(change func(*Config)) {
+	h.stopEngine()
+	change(&h.cfg)
+	h.startEngine()
+	h.registerBox()
 }
 
 // in returns where a channel is in the dialplan and fails the test when it
@@ -162,8 +175,8 @@ func TestFaxDetectionSendsAFaxMachineToTheFaxBox(t *testing.T) {
 	if !h.set(ch, "FAXOPT(faxdetect)", "cng,5") {
 		t.Fatalf("fax detection was not turned on: %v", h.ast.Actions())
 	}
-	if h.a1.Ringing() {
-		t.Fatal("Alice rings while the call is checked for a fax machine")
+	if !h.a1.Ringing() {
+		t.Fatal("Alice does not ring at once while the call listens")
 	}
 	if !h.ast.FaxTone(ch) {
 		t.Fatal("detection is off")
@@ -173,7 +186,7 @@ func TestFaxDetectionSendsAFaxMachineToTheFaxBox(t *testing.T) {
 		t.Fatalf("the detected fax went to %s", got)
 	}
 	if h.a1.Ringing() || h.a2.Ringing() {
-		t.Fatal("Alice rings for a fax")
+		t.Fatal("Alice still rings for a fax")
 	}
 	if err := h.ast.ReturnToApp(ch, []string{astconf.FaxDoneArg}, successVars); err != nil {
 		t.Fatal(err)
@@ -193,17 +206,11 @@ func TestWithoutAFaxToneTheVoiceDestinationRings(t *testing.T) {
 	})
 	ch := h.carrierA.CallIn("03023125001", asterisk.Party{Number: "03023125950"}, nil)
 	h.settle()
-	h.advance(5 * time.Second)
-	if h.a1.Ringing() {
-		t.Fatal("Alice rings before detection is over")
-	}
-	h.advance(time.Second)
 	if !h.a1.Ringing() || !h.a2.Ringing() {
-		t.Fatal("Alice does not ring after detection")
+		t.Fatal("Alice does not ring at once")
 	}
-	if !h.set(ch, "FAXOPT(faxdetect)", "no") {
-		t.Fatal("detection was not turned off")
-	}
+	h.advance(5 * time.Second)
+	h.detectOff(ch)
 	// A tone now no longer counts.
 	if h.ast.FaxTone(ch) {
 		t.Fatal("detection still on while Alice rings")
@@ -365,6 +372,32 @@ func TestCheckingAFaxNumberUsesTheRulesAndDialsNothing(t *testing.T) {
 	}
 	if len(h.carrierA.Dials())+len(h.carrierB.Dials()) != 0 || len(h.results) != 0 {
 		t.Fatal("checking dialled")
+	}
+	h.assertClean()
+}
+
+// A fax goes out under the call id its sender chose, so the sender can
+// store it before the call is placed (#1497); an id a call has is
+// refused.
+func TestAFaxTakesTheCallIDItsSenderChose(t *testing.T) {
+	h := newFaxHarness(t)
+	req := FaxSendRequest{CallID: "fax-1", ExtensionID: "alice", Number: "03023125950", File: "/var/lib/neopbx/media/fax/out-1.tif",
+		Done: func(r FaxResult) { h.results = append(h.results, r) }}
+	if id, err := h.eng.SendFax(context.Background(), req); err != nil || id != "fax-1" {
+		t.Fatalf("send: %q %v", id, err)
+	}
+	if _, err := h.eng.SendFax(context.Background(), req); err == nil {
+		t.Fatal("a second fax took the id of a running call")
+	}
+	if d := h.carrierA.Dials(); len(d) != 1 {
+		t.Fatalf("dials %+v", d)
+	}
+	if err := h.eng.CancelFax(context.Background(), "fax-1"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	if rec := h.call("fax-1"); rec.ID != "fax-1" {
+		t.Fatalf("record %+v", rec)
 	}
 	h.assertClean()
 }

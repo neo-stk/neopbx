@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/generated/neopbx_api.g.dart' hide Provider;
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../recent/recent_screen.dart';
@@ -49,7 +50,7 @@ class _ChatLifecycleObserverState extends ConsumerState<ChatLifecycleObserver> w
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final resumed = state == AppLifecycleState.resumed;
-    ref.read(chatForegroundProvider.notifier).setForeground(resumed);
+    ref.read(chatForegroundProvider.notifier).setForeground(appOnScreen(state));
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _wasBackgrounded = true;
     } else if (resumed && _wasBackgrounded) {

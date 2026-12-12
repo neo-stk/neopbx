@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import '../logging/app_log.dart';
 
 /// How a system lets the desktop app sit at a screen edge.
 enum DockMode {
@@ -56,6 +60,50 @@ class DockCapabilities {
 
 enum DockEdge { left, right }
 
+/// One screen as the runner sees it, in the runner's units (Windows: the
+/// virtual screen's pixels; macOS and Linux: points), [scale] runner units
+/// per logical pixel of the app.
+@immutable
+class ScreenInfo {
+  const ScreenInfo({required this.bounds, required this.work, this.scale = 1, this.primary = false});
+
+  factory ScreenInfo.fromMap(Map<Object?, Object?> raw) {
+    Rect rect(Object? v) {
+      final l = (v as List<Object?>).cast<num>();
+      return Rect.fromLTRB(l[0].toDouble(), l[1].toDouble(), l[2].toDouble(), l[3].toDouble());
+    }
+
+    return ScreenInfo(
+      bounds: rect(raw['bounds']),
+      work: rect(raw['work']),
+      scale: (raw['scale'] as num?)?.toDouble() ?? 1,
+      primary: raw['primary'] == true,
+    );
+  }
+
+  /// The whole screen.
+  final Rect bounds;
+
+  /// The screen less the taskbar, the dock and the menu bar.
+  final Rect work;
+  final double scale;
+  final bool primary;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScreenInfo &&
+      other.bounds == bounds &&
+      other.work == work &&
+      other.scale == scale &&
+      other.primary == primary;
+
+  @override
+  int get hashCode => Object.hash(bounds, work, scale, primary);
+
+  @override
+  String toString() => 'ScreenInfo($bounds, work $work, x$scale${primary ? ', primary' : ''})';
+}
+
 /// The desktop window at a screen edge: [dock] places it, [undock] gives it
 /// back its frame.
 abstract interface class DesktopWindow {
@@ -68,16 +116,67 @@ abstract interface class DesktopWindow {
   Future<void> dock({required DockEdge edge, required int width, required int reserve, required bool focus});
 
   Future<void> undock();
+
+  /// The screens, in the runner's units; empty where the system does not
+  /// say where windows are (Wayland).
+  Future<List<ScreenInfo>> screens();
+
+  /// Where the pointer is, in the same units; null where unknown.
+  Future<Offset?> pointer();
+
+  /// The window's frame, in the same units.
+  Future<Rect?> frame();
+
+  Future<void> setFrame(Rect frame);
+
+  /// Brings the window up and gives it the keyboard (from the tray or the
+  /// shortcut).
+  Future<void> show();
+
+  /// Hides the window; the tray brings it back.
+  Future<void> hide();
+
+  /// While on, closing the window hides it: the tray is there to bring it
+  /// back and to quit.
+  Future<void> setCloseToTray(bool on);
+
+  /// Ends the app, giving back the screen edge first.
+  Future<void> quit();
+
+  /// The person closed the window while [setCloseToTray] is on: the app
+  /// decides whether it keeps running in the tray or quits.
+  Stream<void> get closeRequests;
+
+  /// The small incoming-call window over other programs: [width] by
+  /// [height] at the screen's lower corner on the strip's side, on top,
+  /// without taking the keyboard from the program in front.
+  Future<void> popup({required int width, required int height});
+
+  /// Whether the window is on the screen (not hidden in the tray).
+  Future<bool> visible();
 }
 
 /// [DesktopWindow] over `org.neopbx.app/desktop_window`, in the runners
 /// (`windows/runner/desktop_window.cpp`, `linux/runner/desktop_window.cc`,
 /// `macos/Runner/AppDelegate.swift`).
 class PlatformDesktopWindow implements DesktopWindow {
-  const PlatformDesktopWindow([MethodChannel? channel]) : _channel = channel ?? defaultChannel;
+  PlatformDesktopWindow([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+    _channel.setMethodCallHandler((call) async {
+      // Answered at once: the runner hides the window itself only when
+      // nobody answers.
+      if (call.method == 'onClose') _closes.add(null);
+      // A close without the tray quits: what the log still holds goes to its
+      // file first (the runner closes after the answer, or after 1.5 s).
+      if (call.method == 'beforeQuit') await appLog?.close();
+    });
+  }
 
   static const defaultChannel = MethodChannel('org.neopbx.app/desktop_window');
   final MethodChannel _channel;
+  final _closes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get closeRequests => _closes.stream;
 
   @override
   Future<DockCapabilities> capabilities() async {
@@ -105,9 +204,91 @@ class PlatformDesktopWindow implements DesktopWindow {
   }
 
   @override
-  Future<void> undock() async {
+  Future<void> undock() => _call('undock');
+
+  @override
+  Future<void> show() => _call('show');
+
+  @override
+  Future<void> hide() => _call('hide');
+
+  @override
+  Future<void> setCloseToTray(bool on) => _call('closeToTray', on);
+
+  @override
+  Future<void> quit() async {
+    // What the log still holds goes to its file first, briefly.
+    await appLog?.close();
+    await _call('quit');
+  }
+
+  @override
+  Future<void> popup({required int width, required int height}) => _call('popup', {'width': width, 'height': height});
+
+  @override
+  Future<bool> visible() async {
     try {
-      await _channel.invokeMethod<void>('undock');
+      return await _channel.invokeMethod<bool>('visible') ?? true;
+    } on MissingPluginException {
+      return true;
+    }
+  }
+
+  Future<void> _call(String method, [Object? args]) async {
+    try {
+      await _channel.invokeMethod<void>(method, args);
+    } on MissingPluginException {
+      // A host without the runner's channel: the window stays as it is.
+    }
+  }
+
+  @override
+  Future<List<ScreenInfo>> screens() async {
+    try {
+      final raw = await _channel.invokeMethod<List<Object?>>('screens') ?? const [];
+      return [for (final s in raw) ScreenInfo.fromMap(s! as Map<Object?, Object?>)];
+    } on MissingPluginException {
+      return const [];
+    } on PlatformException {
+      return const [];
+    }
+  }
+
+  @override
+  Future<Offset?> pointer() async {
+    try {
+      final p = (await _channel.invokeMethod<List<Object?>>('pointer'))?.cast<num>();
+      return p == null || p.length < 2 ? null : Offset(p[0].toDouble(), p[1].toDouble());
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @override
+  Future<Rect?> frame() async {
+    try {
+      final r = (await _channel.invokeMethod<List<Object?>>('frame'))?.cast<num>();
+      return r == null || r.length < 4
+          ? null
+          : Rect.fromLTRB(r[0].toDouble(), r[1].toDouble(), r[2].toDouble(), r[3].toDouble());
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setFrame(Rect frame) async {
+    try {
+      await _channel.invokeMethod<void>('setFrame', {
+        'left': frame.left.round(),
+        'top': frame.top.round(),
+        'right': frame.right.round(),
+        'bottom': frame.bottom.round(),
+      });
     } on MissingPluginException {
       // As above.
     }
@@ -116,11 +297,39 @@ class PlatformDesktopWindow implements DesktopWindow {
 
 /// A window that stays where it is: phones and tests.
 class FixedDesktopWindow implements DesktopWindow {
-  FixedDesktopWindow([this.caps = const DockCapabilities(DockMode.window)]);
+  FixedDesktopWindow([this.caps = const DockCapabilities(DockMode.window), this.screenList = const [], this.at]);
 
   final DockCapabilities caps;
+  final List<ScreenInfo> screenList;
+  final _closes = StreamController<void>.broadcast();
+
+  /// The person clicks the window's close button.
+  void close() => _closes.add(null);
+
+  @override
+  Stream<void> get closeRequests => _closes.stream;
   final docks = <({DockEdge edge, int width, int reserve, bool focus})>[];
   int undocks = 0;
+
+  /// The window's frame; every [setFrame] lands here.
+  Rect? at;
+  final frames = <Rect>[];
+  Offset? pointerAt;
+
+  @override
+  Future<List<ScreenInfo>> screens() async => screenList;
+
+  @override
+  Future<Offset?> pointer() async => pointerAt;
+
+  @override
+  Future<Rect?> frame() async => at;
+
+  @override
+  Future<void> setFrame(Rect frame) async {
+    at = frame;
+    frames.add(frame);
+  }
 
   @override
   Future<DockCapabilities> capabilities() async => caps;
@@ -131,4 +340,39 @@ class FixedDesktopWindow implements DesktopWindow {
 
   @override
   Future<void> undock() async => undocks++;
+
+  /// What happened to the window, in order: show, hide, quit.
+  final events = <String>[];
+  bool closeToTray = false;
+
+  @override
+  Future<void> show() async {
+    shown = true;
+    events.add('show');
+  }
+
+  @override
+  Future<void> hide() async {
+    shown = false;
+    events.add('hide');
+  }
+
+  @override
+  Future<void> setCloseToTray(bool on) async => closeToTray = on;
+
+  @override
+  Future<void> quit() async => events.add('quit');
+
+  /// Whether the window is on the screen: hide takes it off, show and
+  /// popup put it on.
+  bool shown = true;
+
+  @override
+  Future<void> popup({required int width, required int height}) async {
+    shown = true;
+    events.add('popup ${width}x$height');
+  }
+
+  @override
+  Future<bool> visible() async => shown;
 }

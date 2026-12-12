@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 
@@ -32,7 +33,7 @@ class NoMicrophonePermissionView extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 300),
           child: Text(
-            l10n.callMicText,
+            isDesktopPlatform ? l10n.desktopMicText : l10n.callMicText,
             textAlign: TextAlign.center,
             style: NeoText.body.copyWith(color: c.ink2),
           ),

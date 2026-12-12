@@ -56,7 +56,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // Config is what the engine is made of. Asterisk, Directory and Journal
@@ -65,6 +67,16 @@ type Config struct {
 	Asterisk  asterisk.Port
 	Directory Directory
 	Journal   Journal
+	// FaxReturned gets the result of a fax whose channel came back from
+	// the fax helper to an engine that does not know it: the fax ran on in
+	// Asterisk while the server restarted. file is the fax's file. It runs
+	// outside the loop. Nil drops the result; the channel is hung up
+	// either way.
+	FaxReturned func(file string, r FaxResult)
+	// FaxSessions reads how far a running fax got (docs/fax.md). Nil
+	// leaves a fax call without its pages while it runs: its stage and
+	// its result still come.
+	FaxSessions FaxSessionReader
 	// Sink receives live state. Nil drops it.
 	Sink Sink
 	// Wakeable reports whether an offline device may receive a mobile wake.
@@ -146,6 +158,11 @@ type Config struct {
 	// out of native RTP bridging, which would carry the digits past
 	// Asterisk's core unseen.
 	BridgeDTMF bool
+	// Recordings reads and deletes Asterisk's stored recordings, for
+	// recordings a call drops (Call.DiscardRecording). Nil uses the port
+	// when it offers them (the fake does); the server's and the call
+	// tests' ports wrap the ARI client and hand it in here.
+	Recordings asterisk.Recordings
 	// CallerNames names the outside party of a call (callernames.go);
 	// nil keeps the name the provider sent.
 	CallerNames CallerNames
@@ -164,6 +181,8 @@ type Engine struct {
 	clock clock.Clock
 	log   *slog.Logger
 	sink  Sink
+	// plan is the number plan of the last routing data read (helpline.go).
+	plan atomic.Pointer[numbering.Plan]
 
 	inbox   chan func()
 	done    chan struct{}
@@ -198,6 +217,10 @@ type Engine struct {
 	conf *confState
 	dc   *discordState
 	seq  int
+
+	// places holds what the places of the called number carried on each
+	// trunk's last inbound calls (CalledPlaces); the console reads it.
+	places calledLog
 }
 
 // mediaRef ties a playback or recording to its call and target leg.
@@ -511,6 +534,11 @@ func (e *Engine) handle(ev asterisk.Event) {
 		if e.discordStray(ev.Channel.ID) {
 			return
 		}
+		if len(ev.Args) > 0 && ev.Args[0] == astconf.FaxDoneArg {
+			// A fax that ran on while the server restarted: no call.
+			e.faxReturned(ev.Channel)
+			return
+		}
 		e.newCall(ev)
 		return
 	case asterisk.BridgeDestroyed:
@@ -560,6 +588,13 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 			c.save()
 		}
 		e.maybeRemove(c)
+		return
+	}
+	if c.listen != nil && c.faxEvent(leg, ev) {
+		// The jump to the fax extension: the call is the fax's now.
+		if !c.ended && c.dirty {
+			c.save()
+		}
 		return
 	}
 	if c.move != nil && c.move.leg == leg {

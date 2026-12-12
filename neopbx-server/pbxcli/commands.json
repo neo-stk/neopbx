@@ -2370,6 +2370,55 @@
       ]
     },
     {
+      "name": "users fax",
+      "summary": "Show which of a person's numbers take faxes.",
+      "description": "Lists the entered numbers that lead straight to the person's extension, whether each listens for fax machines and into which box, and the person's own box.",
+      "route": "GET /api/users/{id}/fax",
+      "permission": "number.view",
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "examples": [
+        "neopbx users fax 15"
+      ]
+    },
+    {
+      "name": "users fax-on",
+      "summary": "Let a person's numbers take faxes into their own box.",
+      "description": "Every entered number that leads straight to the person's extension answers its calls, listens for a fax machine first and sends faxes into the person's own box; other calls go where they went. Needs number.edit in the department of each of the numbers.",
+      "route": "PUT /api/users/{id}/fax",
+      "permission": "number.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "examples": [
+        "neopbx users fax-on 15"
+      ]
+    },
+    {
+      "name": "users fax-off",
+      "summary": "Stop a person's numbers taking faxes.",
+      "description": "The person's box and its faxes stay.",
+      "route": "DELETE /api/users/{id}/fax",
+      "permission": "number.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "destructive": true,
+      "examples": [
+        "neopbx users fax-off 15 --yes"
+      ]
+    },
+    {
       "name": "users system-role",
       "summary": "Give an account a system role, valid in every department, or take it away.",
       "description": "Only the owner may. An empty role takes it away; the last owner keeps the owner role.",
@@ -4371,7 +4420,7 @@
     {
       "name": "phones provisioning",
       "summary": "Show how the phone finds its files: its URL, the DHCP option 66 address and its admin login.",
-      "description": "The URL opens the phone's files and the answer holds the phone's passwords. Reading it is written to the audit log.",
+      "description": "The URL opens the phone's files and the answer holds the phone's admin password. SIP passwords are not in it: manual.device_id and each handset's device_id name the device for neopbx devices password. Reading it is written to the audit log and counts against the account's hourly SIP login limit once per device the phone's file can hold, once an hour per device.",
       "route": "GET /api/phones/{id}/provisioning",
       "permission": "device.edit",
       "args": [
@@ -4382,7 +4431,8 @@
       ],
       "secrets": true,
       "examples": [
-        "neopbx phones provisioning 7 --value url"
+        "neopbx phones provisioning 7 --value url",
+        "neopbx devices password \"$(neopbx phones provisioning 7 --value manual.device_id)\" --value sip_password"
       ]
     },
     {
@@ -4418,6 +4468,7 @@
     {
       "name": "phones open-window",
       "summary": "Open the phone's provisioning window, so it gets its files from a new address.",
+      "description": "Counts against the account's hourly SIP login limit like neopbx phones provisioning.",
       "route": "POST /api/phones/{id}/provisioning/window",
       "permission": "device.edit",
       "args": [
@@ -5410,6 +5461,7 @@
     {
       "name": "devices create",
       "summary": "Add a device; its SIP password is shown this once.",
+      "description": "One account adds at most 100 devices an hour, through every session and API token of the account; past that the server answers device_add_limited.",
       "route": "POST /api/devices",
       "permission": "device.edit",
       "flags": [
@@ -5554,6 +5606,7 @@
     {
       "name": "devices new-password",
       "summary": "Give a device a new SIP password and show it.",
+      "description": "Counts against the same hourly limit as neopbx devices password.",
       "route": "POST /api/devices/{id}/password",
       "permission": "device.edit",
       "args": [
@@ -5571,6 +5624,7 @@
     {
       "name": "devices password",
       "summary": "Show a device's SIP password.",
+      "description": "One account gets at most 30 SIP logins an hour, through every session and API token of the account: this, new-password, and a phone's URL or window once per device its file can hold. Past that the server answers password_reveal_limited and says in how many minutes it can go on. Each one is written to the audit log.",
       "route": "POST /api/devices/{id}/password/reveal",
       "permission": "device.edit",
       "args": [
@@ -6126,6 +6180,30 @@
       ],
       "examples": [
         "neopbx trunks history 2"
+      ]
+    },
+    {
+      "name": "trunks called-places",
+      "summary": "Show where a line's last calls carried the called number.",
+      "description": "The request, To and P-Called-Party-ID of the last inbound calls, and the place the number was read from.",
+      "route": "GET /api/trunks/{id}/called-places",
+      "permission": "trunk.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the line's id, from neopbx trunks list"
+        }
+      ],
+      "list": true,
+      "columns": [
+        "at",
+        "request",
+        "to",
+        "called_party",
+        "used"
+      ],
+      "examples": [
+        "neopbx trunks called-places 2"
       ]
     },
     {
@@ -7132,6 +7210,14 @@
       ]
     },
     {
+      "name": "emergency numbers",
+      "summary": "Show the server's emergency numbers and every form it takes them in.",
+      "route": "GET /api/emergency/numbers",
+      "examples": [
+        "neopbx emergency numbers"
+      ]
+    },
+    {
       "name": "emergency set",
       "summary": "Set the server's emergency trunk and caller ID.",
       "route": "PUT /api/emergency",
@@ -7294,6 +7380,7 @@
         "direction",
         "from_number",
         "to_number",
+        "help_line",
         "outcome"
       ],
       "flags": [
@@ -9423,6 +9510,23 @@
       "examples": [
         "neopbx calls transfer 3f2a9c1e0b7d4a55 --number 203",
         "neopbx calls transfer 3f2a9c1e0b7d4a55 --call 9b1d0e7c2a4f6e81"
+      ]
+    },
+    {
+      "name": "calls fax",
+      "summary": "Take a call as a fax: the other party's fax goes into your own fax box.",
+      "description": "For when you answered a call and hear a fax machine. Your side of the call ends, and the fax lands in your fax box (the box of the kind user for your extension) and shows under Fax like any received fax. Only for your own call: there is no acting for another extension. A calling fax machine gives up some 35 to 60 seconds after the answer, so take the fax within about 30 seconds.",
+      "route": "POST /api/calls/{id}/fax",
+      "args": [
+        {
+          "name": "id",
+          "help": "the call's id, from neopbx calls live"
+        }
+      ],
+      "destructive": true,
+      "exec": true,
+      "examples": [
+        "neopbx calls fax 3f2a9c1e0b7d4a55 --yes"
       ]
     },
     {
@@ -17423,6 +17527,12 @@
       ],
       "flags": [
         {
+          "name": "mine",
+          "in": "query",
+          "type": "bool",
+          "help": "only the boxes you read yourself, without what fax.view and fax.edit reach"
+        },
+        {
           "name": "kind",
           "in": "query",
           "type": "string",
@@ -17456,7 +17566,7 @@
     {
       "name": "fax box-create",
       "summary": "Add a fax box.",
-      "description": "A user's box needs the extension of its owner. The internal number is reserved in the number space; point a DID at the box with neopbx dids update --destination '{\"kind\":\"fax\",\"id\":\"<box>\"}'.",
+      "description": "Only a name and who reads it are needed: a user's box needs the extension of its owner and goes into its department. Every person with an extension and every department has a box of their own already. The internal number is reserved in the number space; point a DID at the box with neopbx dids update --destination '{\"kind\":\"fax\",\"id\":\"<box>\"}'.",
       "route": "POST /api/fax/boxes",
       "permission": "fax.edit",
       "flags": [
@@ -17671,18 +17781,28 @@
     },
     {
       "name": "fax list",
-      "summary": "List the faxes of the boxes you see, newest first.",
+      "summary": "List the faxes of the boxes you see, newest first, with how far each got.",
       "route": "GET /api/faxes",
       "list": true,
       "columns": [
         "id",
         "direction",
-        "status",
+        "stage",
         "remote_number",
+        "page",
+        "pages_done",
         "pages",
+        "error",
+        "next_attempt_at",
         "created_at"
       ],
       "flags": [
+        {
+          "name": "mine",
+          "in": "query",
+          "type": "bool",
+          "help": "only the faxes of the boxes you read yourself"
+        },
         {
           "name": "box",
           "in": "query",
@@ -17730,7 +17850,7 @@
     {
       "name": "fax send",
       "summary": "Send a PDF or an image as a fax.",
-      "description": "The file becomes fax pages on the server before anything is stored. The fax goes out through the outbound rules with your extension's rights and the box's number, and is tried again as the fax settings say; to a fax box of this server it arrives at once.",
+      "description": "The files become fax pages on the server before anything is stored; repeat --file for several documents, which become one fax in that order. Without --box it goes out from your own box. A number your outbound rules refuse is refused before anything is dialled. The fax goes out through the outbound rules with your extension's rights and the box's number, else the number its faxes arrive on or your own, and is tried again as the fax settings say; to a fax box of this server it arrives at once.",
       "route": "POST /api/faxes",
       "upload": "file",
       "flags": [
@@ -17738,9 +17858,8 @@
           "name": "box",
           "in": "body",
           "type": "string",
-          "help": "the box it goes out from",
-          "field": "box_id",
-          "required": true
+          "help": "the box it goes out from; your own when left out",
+          "field": "box_id"
         },
         {
           "name": "number",
@@ -17776,13 +17895,73 @@
         }
       ],
       "examples": [
+        "neopbx fax send --number 030 23125950 --file invoice.pdf",
         "neopbx fax send --box 3 --number 030 23125950 --file invoice.pdf",
+        "neopbx fax send --box 3 --number 030 23125950 --file contract.pdf --file signature.png",
         "neopbx fax send --box 3 --number +493023125950 --cover --subject Offer --file offer.png"
       ]
     },
     {
+      "name": "fax preview",
+      "summary": "Check a fax before sending it: its pages and whether the number is allowed.",
+      "description": "Takes what fax send takes, refuses what fax send would refuse and sends nothing. The answer has the page count and each page as a PNG picture in a data URL; --value data.pages prints the count. Repeat --file for several documents.",
+      "route": "POST /api/faxes/preview",
+      "upload": "file",
+      "flags": [
+        {
+          "name": "box",
+          "in": "body",
+          "type": "string",
+          "help": "the box it would go out from; your own when left out",
+          "field": "box_id"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the recipient's number, or the internal number of a fax box",
+          "required": true
+        },
+        {
+          "name": "recipient-name",
+          "in": "body",
+          "type": "string",
+          "help": "the recipient's name, for the cover page",
+          "field": "recipient_name"
+        },
+        {
+          "name": "subject",
+          "in": "body",
+          "type": "string",
+          "help": "the subject"
+        },
+        {
+          "name": "note",
+          "in": "body",
+          "type": "string",
+          "help": "a note on the cover page"
+        },
+        {
+          "name": "cover",
+          "in": "body",
+          "type": "bool",
+          "help": "put a cover page first"
+        },
+        {
+          "name": "width",
+          "in": "body",
+          "type": "string",
+          "help": "the pictures' width in pixels, 120 to 1728"
+        }
+      ],
+      "examples": [
+        "neopbx fax preview --box 3 --number 030 23125950 --file contract.pdf --file note.png --value data.pages"
+      ]
+    },
+    {
       "name": "fax show",
-      "summary": "Show one fax.",
+      "summary": "Show one fax and how far it got; --follow watches it until it ended.",
+      "description": "stage is queued, retry_wait, dialling, connected, sending, receiving, done, failed or cancelled. While it sends or receives, page is the page going over now and pages_done the pages that went over whole. A fax that waits for its next try names the reason in error, the time in next_attempt_at and its try as attempts + 1 of max_attempts. With --follow it prints a line at each change until the fax is done (exit 0), failed or cancelled (exit 1).",
       "route": "GET /api/faxes/{id}",
       "args": [
         {
@@ -17790,8 +17969,27 @@
           "help": "the fax's id, from neopbx fax list"
         }
       ],
+      "follow": {
+        "field": "stage",
+        "done": [
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "show": [
+          "stage",
+          "page",
+          "pages_done",
+          "pages",
+          "rate_bps",
+          "attempts",
+          "error",
+          "next_attempt_at"
+        ]
+      },
       "examples": [
-        "neopbx fax show 17"
+        "neopbx fax show 17",
+        "neopbx fax show 17 --follow"
       ]
     },
     {
@@ -17832,6 +18030,46 @@
       ]
     },
     {
+      "name": "fax mark-unread",
+      "summary": "Mark a received fax unread again.",
+      "description": "It is unread again for everyone who reads its box.",
+      "route": "POST /api/faxes/{id}/unread",
+      "args": [
+        {
+          "name": "id",
+          "help": "the fax's id, from neopbx fax list"
+        }
+      ],
+      "examples": [
+        "neopbx fax mark-unread 17"
+      ]
+    },
+    {
+      "name": "fax forward",
+      "summary": "Mail a fax as PDF to up to five addresses.",
+      "description": "Any address may get it. You forward at most 20 faxes an hour, and a fax larger than 10 MiB does not go by mail. The server needs its mail settings.",
+      "route": "POST /api/faxes/{id}/forward",
+      "args": [
+        {
+          "name": "id",
+          "help": "the fax's id, from neopbx fax list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "to",
+          "in": "body",
+          "type": "list",
+          "help": "the addresses, 1 to 5, separated by commas",
+          "required": true
+        }
+      ],
+      "examples": [
+        "neopbx fax forward 17 --to orders@supplies.fernhill.example",
+        "neopbx fax forward 17 --to a@fernhill.example,b@fernhill.example"
+      ]
+    },
+    {
       "name": "fax retry",
       "summary": "Send a fax that failed or was cancelled again.",
       "route": "POST /api/faxes/{id}/retry",
@@ -17847,7 +18085,7 @@
     },
     {
       "name": "fax cancel",
-      "summary": "Cancel a fax that waits to be sent.",
+      "summary": "Stop a fax before its last page is out: in the queue, while it dials or mid-page.",
       "route": "POST /api/faxes/{id}/cancel",
       "args": [
         {
@@ -17903,7 +18141,7 @@
     },
     {
       "name": "fax detection-list",
-      "summary": "List the DIDs that listen for fax machines.",
+      "summary": "List the numbers that also take faxes, with the box each sends them to.",
       "route": "GET /api/fax/detection",
       "permission": "number.view",
       "list": true,
@@ -17919,8 +18157,8 @@
     },
     {
       "name": "fax detection-set",
-      "summary": "Let a DID listen for fax machines and send them to a box.",
-      "description": "Calls to the DID are answered and checked for a fax machine's calling tone first; everything else goes to the DID's own destination.",
+      "summary": "Let a number also take faxes: it listens for fax machines while its calls ring as usual.",
+      "description": "Calls to the number are answered at once and go to its own destination without delay, so the caller pays from the first second. While nobody has answered, the server listens for a fax machine's calling tone for up to the fax setting detect_seconds; a tone takes the call into the box. Without --box the faxes go to the person's own box when the number leads straight to one, else to the box of the number's department.",
       "route": "PUT /api/fax/detection/{did}",
       "permission": "number.edit",
       "args": [
@@ -17934,18 +18172,18 @@
           "name": "box",
           "in": "body",
           "type": "string",
-          "help": "the box faxes go to",
-          "field": "box_id",
-          "required": true
+          "help": "the box faxes go to; picked by the server when left out",
+          "field": "box_id"
         }
       ],
       "examples": [
+        "neopbx fax detection-set 4",
         "neopbx fax detection-set 4 --box 3"
       ]
     },
     {
       "name": "fax detection-remove",
-      "summary": "Stop a DID listening for fax machines.",
+      "summary": "Stop a number taking faxes; its calls stay as they are.",
       "route": "DELETE /api/fax/detection/{did}",
       "permission": "number.edit",
       "args": [
@@ -17978,7 +18216,7 @@
     {
       "name": "fax detection-line-set",
       "summary": "Let a line listen for fax machines on calls that match no entered number.",
-      "description": "Such calls are answered and checked for a fax machine's calling tone first; everything else goes to the line's default destination. Needs number.edit in every department that uses the line.",
+      "description": "Such calls are answered at once and go to the line's default destination without delay, while the server listens for a fax machine's calling tone. Needs number.edit in every department that uses the line.",
       "route": "PUT /api/fax/detection/lines/{trunk}",
       "permission": "number.edit",
       "args": [
@@ -18133,16 +18371,69 @@
           "field": "detect_seconds"
         },
         {
+          "name": "max-faxes-per-10-minutes",
+          "in": "body",
+          "type": "int",
+          "help": "how many faxes a person sends from the console or the API in 10 minutes",
+          "field": "max_faxes_per_10_minutes"
+        },
+        {
+          "name": "detect-new-numbers",
+          "in": "body",
+          "type": "string",
+          "help": "which newly entered numbers listen for fax machines; numbers entered before keep what they have",
+          "field": "detect_new_numbers",
+          "enum": [
+            "all",
+            "direct",
+            "off"
+          ]
+        },
+        {
           "name": "cover-template",
           "in": "body",
           "type": "string",
           "help": "the cover page's text with placeholders; empty for the built-in one",
           "field": "cover_template"
+        },
+        {
+          "name": "forward",
+          "in": "body",
+          "type": "string",
+          "help": "where a fax may be forwarded by mail: any address, only the listed domains, or not at all",
+          "enum": [
+            "any",
+            "domains",
+            "off"
+          ]
+        },
+        {
+          "name": "forward-domains",
+          "in": "body",
+          "type": "list",
+          "help": "the domains a fax may be forwarded to with --forward domains",
+          "field": "forward_domains"
+        },
+        {
+          "name": "forward-addresses",
+          "in": "body",
+          "type": "int",
+          "help": "how many addresses one forward goes to",
+          "field": "forward_addresses"
+        },
+        {
+          "name": "forwards-per-hour",
+          "in": "body",
+          "type": "int",
+          "help": "how many faxes a person forwards in an hour",
+          "field": "forwards_per_hour"
         }
       ],
       "examples": [
         "neopbx fax settings-set --attempts 5 --retry-minutes 10",
-        "neopbx fax settings-set --t38=false"
+        "neopbx fax settings-set --t38=false",
+        "neopbx fax settings-set --detect-new-numbers direct",
+        "neopbx fax settings-set --forward domains --forward-domains fernhill.example,supplies.example"
       ]
     },
     {
@@ -22001,6 +22292,10 @@
   ],
   "excluded": [
     {
+      "route": "GET /api/faxes/{id}/pages/{page}",
+      "reason": "Pictures of a fax's pages for the web caller's reader; neopbx fax download saves the whole fax as PDF."
+    },
+    {
       "route": "GET /api/phones",
       "reason": "neopbx phones list lists every desk phone through GET /api/desk-phones; neopbx phones get shows a provisioned one in full."
     },
@@ -22095,6 +22390,14 @@
     {
       "route": "POST /api/app/step-up/passkey/options",
       "reason": "The native app calls it during sign-in with its install key."
+    },
+    {
+      "route": "POST /api/app/step-up/provider/start",
+      "reason": "The native app calls it with its install key to confirm a sensitive action at the identity provider."
+    },
+    {
+      "route": "GET /api/app/step-up/provider/browser",
+      "reason": "The system browser opens the URL returned when an app confirms a sensitive action at the identity provider."
     },
     {
       "route": "POST /api/app/sip-credentials",

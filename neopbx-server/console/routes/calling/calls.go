@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -369,7 +370,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.Number == "" || len(in.Number) > 40 {
+	if in.Number == "" || !numberFits(in.Number) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.number_invalid", "number_invalid")
 		return
 	}
@@ -391,7 +392,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id, DepartmentID: x.DepartmentID,
-			Details: map[string]any{"extension": x.Number, "number": in.Number}})
+			Details: calling.AuditNumber(r.Context(), tx, map[string]any{"extension": x.Number}, in.Number)})
 	})
 	kit.Created(w, r, callStarted{ID: id})
 }
@@ -462,3 +463,15 @@ func (h *handlers) mayReadMonitor(r *http.Request, c engine.CallSnapshot) bool {
 	x, ok := h.ownExtension(r)
 	return ok && c.From.ExtensionID == idText(x.ID)
 }
+
+// maxNumber is the most characters a call or a transfer takes as it was
+// typed, separators and all: every emergency form of the number plans
+// written with a space or a no-break space between all its characters
+// ("3 6 5 1 + 3 3 1 7") fits, so the engine, not this check, decides about
+// it (P84).
+const maxNumber = 40
+
+// numberFits reports whether a dialled string is short enough for
+// POST /api/calls and a blind transfer. It counts characters, not bytes:
+// a no-break space is two bytes.
+func numberFits(s string) bool { return utf8.RuneCountInString(s) <= maxNumber }

@@ -109,6 +109,19 @@ type yealinkSettingSet struct {
 	// Codecs are the codec names of account.X.codec.<name> the firmware
 	// knows (V86.60, "Supported Audio Codecs" per phone model).
 	Codecs []string
+	// NoLangGUI leaves out lang.gui: a DECT base has no screen of its own
+	// and sets the handsets' language apart (W70B guide V85.30)
+	NoLangGUI bool
+	// NoAutoAnswer leaves out account.X.auto_answer, which a DECT base
+	// does not have per account
+	NoAutoAnswer bool
+	// ClearUnused empties the login of every account no line uses: a
+	// base keeps what a file leaves out, and a handset's account passes
+	// to whoever gets the handset next
+	ClearUnused bool
+	// Guide is the guide whose chapters the files' sections name; ""
+	// is the desk phones' Administrator's Guide V86.60
+	Guide string
 }
 
 var yealinkSettingSets = map[string]yealinkSettingSet{
@@ -119,6 +132,11 @@ var yealinkSettingSets = map[string]yealinkSettingSet{
 	// T48G, T46G, T42G, T41P, T29G: last firmware 83, no Opus
 	"83": {LangPrefix: "static.", NoLanguages: []string{"Arabic", "Czech"},
 		Codecs: []string{"g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
+	// W70B DECT base (and its W73P, W76P, W79P bundles): Administrator's
+	// Guide for DECT IP Phones V85.30; one iLBC setting, no G.723, web
+	// languages without Arabic, Czech and Chinese
+	"85-dect": {NoLangGUI: true, NoAutoAnswer: true, ClearUnused: true, Guide: "Administrator's Guide for DECT IP Phones V85.30", NoLanguages: []string{"Arabic", "Czech", "Chinese_S", "Chinese_T"},
+		Codecs: []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "ilbc"}},
 	// T40P, T40G, T23P, T23G, T21P E2, T19P E2: Opus, no G.723
 	"84": {NoLanguages: []string{"Arabic", "Czech"},
 		Codecs: []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
@@ -128,6 +146,14 @@ var yealinkSettingSets = map[string]yealinkSettingSet{
 func yealinkSettingsOf(m *Model) (yealinkSettingSet, bool) {
 	set, ok := yealinkSettingSets[m.Firmware]
 	return set, ok
+}
+
+// yealinkHandset is one DECT handset of a base: the account it rings on
+// and calls out with (handset N has account N), and its name; Line is 0
+// for a handset without a line, which gets the base's default name.
+type yealinkHandset struct {
+	N, Line int
+	Name    string
 }
 
 type yealinkAccount struct {
@@ -158,8 +184,10 @@ type yealinkData struct {
 	ModelName, MACColons                       string
 	Accounts                                   []yealinkAccount
 	UnusedAccounts                             []int
+	Handsets                                   []yealinkHandset
+	NoLangGUI, NoAutoAnswer, ClearUnused       bool
 	TimeZoneOffset, TimeZoneName               string
-	LanguageName, Tones, LangPrefix            string
+	LanguageName, Tones, LangPrefix, Guide     string
 	SSLMethod                                  int
 	LineKeys, ModuleKeys                       []yealinkKey
 	SyslogTransport                            int
@@ -187,7 +215,11 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 	if !ok {
 		return nil, fmt.Errorf("model %s: firmware line %q has no setting set", m.ID, m.Firmware)
 	}
-	d := yealinkData{LangPrefix: set.LangPrefix, ModelName: m.Name, MACColons: FormatMAC(in.MAC), PhoneURL: in.PhoneURL,
+	guide := set.Guide
+	if guide == "" {
+		guide = "Administrator's Guide V86.60"
+	}
+	d := yealinkData{Guide: guide, LangPrefix: set.LangPrefix, NoLangGUI: set.NoLangGUI, NoAutoAnswer: set.NoAutoAnswer, ClearUnused: set.ClearUnused, ModelName: m.Name, MACColons: FormatMAC(in.MAC), PhoneURL: in.PhoneURL,
 		CommonFile: m.Vars["common_file"], MACFile: in.MAC + ".cfg"}
 	if spec.Kind != FileConfig {
 		return d, nil
@@ -207,8 +239,25 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		srtp = 0
 	}
 	transport := map[string]int{TransportUDP: 0, TransportTCP: 1, TransportTLS: 2}[p.Server.Transport]
+	// On a DECT base account N belongs to handset N (Number Assignment,
+	// handset.X.incoming_lines): a handset without a line keeps a
+	// disabled account and never calls with somebody else's login
+	used := map[int]bool{}
 	for i, l := range p.Lines {
-		a := yealinkAccount{N: i + 1, Line: l, Port: p.Server.Port, Transport: transport, SRTP: srtp, Expires: p.Server.RegisterSeconds}
+		n := i + 1
+		if m.DECTHandsets > 0 && l.Handset > 0 {
+			n = l.Handset
+		}
+		if n > m.Lines {
+			return nil, invalid("lines", "the %s holds %d lines", m.Name, m.Lines)
+		}
+		if used[n] {
+			// Two lines on one account would leave the second login in the
+			// first one's account block
+			return nil, invalid("lines", "the %s has two lines on account %d", m.Name, n)
+		}
+		used[n] = true
+		a := yealinkAccount{N: n, Line: l, Port: p.Server.Port, Transport: transport, SRTP: srtp, Expires: p.Server.RegisterSeconds}
 		if a.Label == "" {
 			a.Label = l.Extension
 		}
@@ -225,8 +274,26 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 		}
 		d.Accounts = append(d.Accounts, a)
 	}
-	for n := len(p.Lines) + 1; n <= m.Lines; n++ {
-		d.UnusedAccounts = append(d.UnusedAccounts, n)
+	slices.SortFunc(d.Accounts, func(a, b yealinkAccount) int { return a.N - b.N })
+	for n := 1; n <= m.Lines; n++ {
+		if !used[n] {
+			d.UnusedAccounts = append(d.UnusedAccounts, n)
+		}
+	}
+	for h := 1; h <= min(m.DECTHandsets, m.Lines); h++ {
+		hs := yealinkHandset{N: h}
+		for _, a := range d.Accounts {
+			if a.N == h {
+				hs.Line, hs.Name = h, a.Label
+				// handset.X.name takes 24 characters; blank shows the
+				// base's own "Handset N"
+				if len([]rune(hs.Name)) > 24 {
+					warn("handset %d's name is longer than the base's 24 characters", h)
+					hs.Name = ""
+				}
+			}
+		}
+		d.Handsets = append(d.Handsets, hs)
 	}
 	if p.TimeZone != "" {
 		d.TimeZoneOffset = lookup(v, "time_zone_offset", p.TimeZone, "time zone", warn)

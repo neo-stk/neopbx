@@ -89,6 +89,15 @@
      "data": {
       "items": [
        {
+        "direction": "outgoing",
+        "id": "<id>",
+        "name": "",
+        "number": "",
+        "outcome": "answered",
+        "started_at": "<time>",
+        "talk_ms": 664000
+       },
+       {
         "direction": "incoming",
         "id": "<id>",
         "name": "Hausverwaltung Kranich",
@@ -96,20 +105,11 @@
         "outcome": "answered",
         "started_at": "<time>",
         "talk_ms": 26000
-       },
-       {
-        "direction": "incoming",
-        "id": "<id>",
-        "name": "Caller from Berlin",
-        "number": "+493023125990",
-        "outcome": "answered",
-        "started_at": "<time>",
-        "talk_ms": 192500
        }
       ],
       "limit": 2,
       "offset": 0,
-      "total": 50
+      "total": 51
      },
      "success": true
     }
@@ -144,25 +144,25 @@
        {
         "direction": "outgoing",
         "id": "<id>",
+        "name": "",
+        "number": "",
+        "outcome": "answered",
+        "started_at": "<time>",
+        "talk_ms": 249000
+       },
+       {
+        "direction": "outgoing",
+        "id": "<id>",
         "name": "Spreeblick GmbH",
         "number": "+493023125993",
         "outcome": "answered",
         "started_at": "<time>",
         "talk_ms": 41000
-       },
-       {
-        "direction": "outgoing",
-        "id": "<id>",
-        "name": "",
-        "number": "+493023125991",
-        "outcome": "answered",
-        "started_at": "<time>",
-        "talk_ms": 423000
        }
       ],
       "limit": 2,
       "offset": 0,
-      "total": 7
+      "total": 8
      },
      "success": true
     }

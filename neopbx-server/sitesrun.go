@@ -60,14 +60,14 @@ func newSites(cfg *config.Config, db *store.DB, m *certs.Manager) *siteParts {
 // setHandler starts the phones' listeners of the gateways' provisioning
 // connections, in front of the console's handler, with the same rules as
 // the phones' own ports (provisioning.PhoneServer).
-func (p *siteParts) setHandler(m *certs.Manager, handler http.Handler) {
+func (p *siteParts) setHandler(m *certs.Manager, handler http.Handler, svc *provisioning.Service) {
 	p.handlerSet.Do(func() {
 		if m != nil {
-			srv := provisioning.PhoneServer(handler, certs.ServerTLSConfig(m))
+			srv := provisioning.PhoneServer(handler, certs.ServerTLSConfig(m), svc)
 			srv.ErrorLog = log.New(tlsLogWriter{}, "", 0)
 			go func() { _ = srv.ServeTLS(p.https, "", "") }()
 		}
-		plain := provisioning.PhoneServer(handler, nil)
+		plain := provisioning.PhoneServer(handler, nil, nil)
 		plain.ErrorLog = log.New(logWriter{}, "", 0)
 		go func() { _ = plain.Serve(p.http) }()
 	})

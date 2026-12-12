@@ -313,6 +313,8 @@ export const SwitchboardCall = v.object({
 	direction: v.string(),
 	on_hold: v.boolean(),
 	emergency: v.boolean(),
+	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
+	help_line: v.boolean(),
 	peer: SwitchboardParty,
 	since: v.string()
 });

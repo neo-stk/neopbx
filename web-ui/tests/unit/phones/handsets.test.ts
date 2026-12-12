@@ -209,4 +209,23 @@ describe('HandsetList', () => {
 		await fireEvent.click(screen.getByRole('button', { name: en.phones.handset_save }));
 		await waitFor(() => expect(sent).toEqual(['/api/phones/1/handsets/740']));
 	});
+
+	test('a removal on an older copy loads the phone again instead of only saying so (#1247)', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response(
+						JSON.stringify({ success: false, code: 'changed_meanwhile', error: 'changed meanwhile' }),
+						{ status: 412, headers: { 'Content-Type': 'application/json' } }
+					)
+			)
+		);
+		const changed = vi.fn();
+		const stale = vi.fn();
+		render(HandsetList, { phone: base, model: dp752, canEdit: true, onchanged: changed, onstale: stale });
+		await fireEvent.click(screen.getByRole('button', { name: en.phones.handset_remove }));
+		await waitFor(() => expect(stale).toHaveBeenCalledOnce());
+		expect(changed).not.toHaveBeenCalled();
+	});
 });

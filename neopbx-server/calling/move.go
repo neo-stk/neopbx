@@ -37,8 +37,10 @@ var moveChecks struct {
 // MoveHook runs in the transaction that moves a destination's number to
 // the department dept, after the move: a part outside calling keeps its
 // own rows in step (a DECT handset leaves a base of the department its
-// extension left, #1118).
-type MoveHook func(ctx context.Context, tx *store.Tx, d Destination, dept int64) error
+// extension left, #1118). It returns the devices whose SIP login it took
+// off a phone, which still holds it: UpdateExtension gives them new
+// passwords in the same transaction (#1246).
+type MoveHook func(ctx context.Context, tx *store.Tx, d Destination, dept int64) ([]int64, error)
 
 var moveHooks struct {
 	list []MoveHook
@@ -51,17 +53,22 @@ func RegisterMoveHook(fn MoveHook) {
 	moveHooks.list = append(moveHooks.list, fn)
 }
 
-// moved runs the MoveHooks for a move of the destination to dept.
-func moved(ctx context.Context, tx *store.Tx, d Destination, dept int64) error {
+// moved runs the MoveHooks for a move of the destination to dept and
+// returns the devices whose SIP login they took off a phone.
+func moved(ctx context.Context, tx *store.Tx, d Destination, dept int64) ([]int64, error) {
 	destinations.RLock()
 	hooks := slices.Clone(moveHooks.list)
 	destinations.RUnlock()
+	var left []int64
 	for _, fn := range hooks {
-		if err := fn(ctx, tx, d, dept); err != nil {
-			return err
+		ids, err := fn(ctx, tx, d, dept)
+		if err != nil {
+			return nil, err
 		}
+		left = append(left, ids...)
 	}
-	return nil
+	slices.Sort(left)
+	return slices.Compact(left), nil
 }
 
 // RegisterMoveCheck adds a MoveCheck that CheckMove runs after the

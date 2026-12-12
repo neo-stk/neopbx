@@ -226,6 +226,7 @@ function sampleCall(overrides: Partial<SupervisorLiveCall> = {}): SupervisorLive
 		trunk_id: '1',
 		trunk_name: 'Carrier',
 		emergency: false,
+		help_line: false,
 		on_hold: false,
 		from: {
 			extension_id: '',
@@ -588,6 +589,7 @@ describe('the people of the board load once and follow the events (#850)', () =>
 			direction: 'internal',
 			on_hold: false,
 			emergency: false,
+			help_line: false,
 			peer: { extension_id: '12', number: '202', name: 'Lea Brandt' },
 			since: '2026-12-08T09:59:00.000Z'
 		};

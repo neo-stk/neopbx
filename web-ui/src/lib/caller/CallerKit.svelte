@@ -132,7 +132,8 @@
 		noise: noop,
 		move: noop,
 		moveBack: noop,
-		mini: noop
+		mini: noop,
+		takeFax: noop
 	};
 
 	const STATES: {
@@ -141,6 +142,7 @@
 		parked?: boolean;
 		waiting?: boolean;
 		transferring?: boolean;
+		features?: CallFeatures;
 	}[] = [
 		{ id: 'in-call', call: { ...base, muted: true, recordingSeconds: 12 } },
 		{ id: 'ringing-out', call: { ...base, seconds: null, stateWord: S.ringing, talking: false } },
@@ -150,7 +152,26 @@
 		{ id: 'ask-first', call: { ...base, name: S.lea, seconds: 8 }, parked: true, transferring: true },
 		{ id: 'weak', call: { ...base, quality: 'weak', weakText: S.weak } },
 		{ id: 'reconnecting', call: { ...base, reconnectingSeconds: 4 } },
-		{ id: 'moved', call: { ...base, movedTo: S.desktop } }
+		{ id: 'moved', call: { ...base, movedTo: S.desktop } },
+		{ id: 'take-fax', call: { ...base, seconds: 6 }, features: { ...features, takeFax: true } },
+		{
+			id: 'fax-call',
+			call: {
+				...base,
+				name: 'Kanzlei Berger',
+				number: '+493023125997',
+				fax: { direction: 'in', box: 'Personal', page: 2, pages: 0 }
+			}
+		},
+		{
+			id: 'fax-call-out',
+			call: {
+				...base,
+				name: 'Kanzlei Berger',
+				number: '+493023125997',
+				fax: { direction: 'out', box: 'Office fax', page: 3, pages: 7 }
+			}
+		}
 	];
 
 	let bottomOpen = $state(false);
@@ -261,7 +282,7 @@
 			<div class="frame phone" data-state={s.id}>
 				<CallPanel
 					call={{ ...s.call, id: s.id }}
-					{features}
+					features={s.features ?? features}
 					parked={s.parked ? { id: 'p', name: S.name, heldSeconds: 42 } : null}
 					waiting={s.waiting ? ringing : null}
 					transferring={s.transferring}

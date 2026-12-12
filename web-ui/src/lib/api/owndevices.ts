@@ -15,7 +15,7 @@
 
 import * as v from 'valibot';
 import { api, Ok, wrapped } from './client.ts';
-import { LiveParty } from './calls.ts';
+import { CallFax, LiveParty } from './calls.ts';
 import { pageOf } from './users.ts';
 
 export const CLIENT_KINDS = ['', 'web', 'desktop', 'mobile'] as const;
@@ -74,10 +74,14 @@ export const OwnCall = v.object({
 	remote: LiveParty,
 	on_hold: v.boolean(),
 	emergency: v.boolean(),
+	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
+	help_line: v.boolean(),
 	movable: v.boolean(),
 	move: v.nullable(CallMove),
 	started_at: v.string(),
-	answered_at: v.nullable(v.string())
+	answered_at: v.nullable(v.string()),
+	kind: v.optional(v.picklist(['voice', 'fax'])),
+	fax: v.optional(v.nullable(CallFax))
 });
 export type OwnCall = v.InferOutput<typeof OwnCall>;
 export const OwnCallPage = pageOf(OwnCall);
@@ -127,6 +131,11 @@ export type CallReply = v.InferOutput<typeof CallReply>;
 
 export async function sendMyCallToVoicemail(callId: string): Promise<void> {
 	await api(Ok, `/api/me/calls/${encodeURIComponent(callId)}/voicemail`, { method: 'POST' });
+}
+
+/** Takes one's own answered call as a fax into one's own fax box; one's side of the call ends (POST /api/calls/{id}/fax) */
+export async function takeCallAsFax(callId: string): Promise<void> {
+	await api(Ok, `/api/calls/${encodeURIComponent(callId)}/fax`, { method: 'POST' });
 }
 
 export function replyMyCall(callId: string, body: string): Promise<CallReply> {

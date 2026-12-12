@@ -358,7 +358,13 @@
 		</section>
 
 		{#if dectModel}
-			<HandsetList {phone} model={dectModel} {canEdit} onchanged={(p) => (phone = p)} />
+			<HandsetList
+				{phone}
+				model={dectModel}
+				{canEdit}
+				onchanged={(p) => (phone = p)}
+				onstale={() => void load()}
+			/>
 		{/if}
 
 		<section class="section" aria-labelledby="phone-keys-title">
@@ -437,7 +443,14 @@
 	</div>
 
 	{#if editing}
-		<PhoneSheet {phone} {models} {vendors} onclose={() => (editing = false)} onsaved={(p) => (phone = p)} />
+		<PhoneSheet
+			{phone}
+			{models}
+			{vendors}
+			onclose={() => (editing = false)}
+			onsaved={(p) => (phone = p)}
+			onstale={() => void load()}
+		/>
 	{/if}
 	{#if provisioning}
 		<ProvisioningDialog data={provisioning} onclose={() => (provisioning = null)} />

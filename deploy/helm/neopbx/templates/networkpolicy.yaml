@@ -39,7 +39,7 @@ spec:
         - protocol: UDP
           port: {{ .Values.sip.port }}
         - protocol: UDP
-          port: {{ .Values.sip.rtpStart }}
+          port: {{ include "neopbx.rtpStart" . }}
           endPort: {{ .Values.sip.rtpEnd }}
         - protocol: UDP
           port: 4000

@@ -12,7 +12,8 @@ import type { CallSnapshot } from '#lib/softphone/types.ts';
 import { kindKey } from '#lib/webcaller/owndevices.ts';
 import type { MoveDevice } from './MoveCallSheet.svelte';
 import { qualityLevel, weakReason } from './quality.ts';
-import type { CallView, ParkedView, RingingView } from './types.ts';
+import type { CallView, FaxCallView, ParkedView, RingingView } from './types.ts';
+import type { CallFax } from '#lib/api/calls.ts';
 
 /** Special choice id in MoveCallSheet for moving a call to the person's mobile number */
 export const MOVE_MOBILE_ID = '__mobile__';
@@ -203,4 +204,24 @@ export function conferenceName(
 	nameOf: (number: string, name: string) => string
 ): string {
 	return formatWords(parties.map((p) => nameOf(p.number, p.name) || shownNumber(p.number)));
+}
+
+/**
+ * A call the phone system knows as a fax (kind fax, its fax member) as the
+ * call screen draws it: the direction, the box by the name the person
+ * reads it by, the page now and a sent fax's page count; null for a voice
+ * call.
+ */
+export function faxCallView(
+	call: { kind?: 'voice' | 'fax'; fax?: CallFax | null } | null,
+	boxName: (boxId: string) => string
+): FaxCallView | null {
+	const fx = call?.kind === 'fax' ? call.fax : null;
+	if (!fx) return null;
+	return {
+		direction: fx.direction,
+		box: boxName(fx.box_id),
+		page: fx.page > 0 ? fx.page : null,
+		pages: fx.page_count
+	};
 }

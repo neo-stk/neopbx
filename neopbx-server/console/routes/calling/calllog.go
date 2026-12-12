@@ -32,7 +32,7 @@ const exportBatch = 1000
 var exportColumns = []string{
 	"id", "started_at", "answered_at", "ended_at", "direction", "department_id", "from_number", "from_name",
 	"from_extension_id", "to_number", "to_name", "to_extension_id", "answered_extension_id", "trunk_id", "did",
-	"caller_id_presented", "anonymous", "emergency", "ring_ms", "talk_ms", "outcome", "ended_by", "cause",
+	"caller_id_presented", "anonymous", "emergency", "ring_ms", "talk_ms", "outcome", "ended_by", "cause", "help_line",
 }
 
 func boolCell(b bool) string {
@@ -84,7 +84,7 @@ func (h *handlers) exportCalls(w http.ResponseWriter, r *http.Request) {
 				exportfile.Text(c.FromNumber), exportfile.Text(c.FromName), c.FromExtensionID, exportfile.Text(c.ToNumber),
 				exportfile.Text(c.ToName), c.ToExtensionID, c.AnsweredExtensionID, c.TrunkID, exportfile.Text(c.DID),
 				exportfile.Text(c.CallerIDPresented), boolCell(c.Anonymous), boolCell(c.Emergency), exportfile.Int(c.RingMS),
-				exportfile.Int(c.TalkMS), c.Outcome, c.EndedBy, exportfile.Int(int64(c.Cause)),
+				exportfile.Int(c.TalkMS), c.Outcome, c.EndedBy, exportfile.Int(int64(c.Cause)), boolCell(c.HelpLine),
 			})
 		}
 		if len(batch) < exportBatch {

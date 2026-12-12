@@ -20,6 +20,8 @@
 		"caller_id_presented": "",
 		"anonymous": false,
 		"emergency": false,
+		"help_line": false,
+		"missed_as_fax": false,
 		"started_at": "2026-12-04T08:01:13.000Z",
 		"answered_at": "2026-12-04T08:01:17.000Z",
 		"ended_at": "2026-12-04T08:05:29.000Z",

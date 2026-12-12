@@ -165,6 +165,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callErrorSignedOut => 'サインアウトされました。着信を受けるには再度サインインしてください。';
 
   @override
+  String callFaxIn(String box) {
+    return '着信ファクス、$box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return '発信ファクス、$box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return '$page ページ';
+  }
+
+  @override
+  String get callFaxTaken => 'ファクスはあなたのファクスボックスに届きます。';
+
+  @override
   String get callFindColleague => '同僚を検索';
 
   @override
@@ -200,6 +218,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => '通話がつながると使えます';
+
+  @override
+  String callMicChanged(String name) {
+    return 'マイクを $name に切り替えました';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'マイクをコンピューターの既定に切り替えました';
 
   @override
   String get callMicMissing => 'マイクがオフです。相手にはあなたの声が聞こえません。';
@@ -395,6 +421,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => '保留中、ミュート中';
+
+  @override
+  String get callTakeFax => 'ファクスとして受ける';
 
   @override
   String get callTonesSent => '送信したトーン';
@@ -698,6 +727,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatBackToList => '会話一覧に戻る';
+
+  @override
+  String get chatCameraOff => 'NeoPBX のカメラがオフになっています。スマートフォンの設定で NeoPBX のカメラをオンにしてから、もう一度お試しください。';
 
   @override
   String get chatCameraUnavailable => 'この端末ではカメラを利用できません。';
@@ -1496,7 +1528,57 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopAppLockUnavailable => 'まずこのコンピューターで Windows Hello または Touch ID を設定してください。';
 
   @override
+  String get desktopCallPageAnswered => '応答したとき';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return '発信者の番号が入る位置に $number を含む Web アドレス。例: 顧客システムの検索。何も開かない場合は空欄にします。';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'https:// で始まり、$number を 1 回だけ含む Web アドレスを入力してください。';
+  }
+
+  @override
+  String get desktopCallPageRinging => '着信時';
+
+  @override
+  String get desktopCallPageTitle => '着信用のページ';
+
+  @override
+  String get desktopDock => 'ドッキング';
+
+  @override
+  String get desktopDockMainScreen => 'メイン画面';
+
+  @override
+  String desktopDockScreen(String number) {
+    return '画面 $number';
+  }
+
+  @override
+  String get desktopDockToEdge => '画面の端にドッキング';
+
+  @override
+  String get desktopDockWhere => 'NeoPBX をどこにドッキングしますか？';
+
+  @override
+  String get desktopDockWhereText => 'この画面の両側に別のモニターがあります。画面と端を選んでください。';
+
+  @override
+  String get desktopEnrolAccountNote => '続行する前に、この電話システムを信頼できることを確認してください。このコンピューターはコードを作成したアカウントでサインインします。';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'このコンピューターは既にこの電話システムに $account でサインインしています。続行するとそのサインインが置き換えられます。';
+  }
+
+  @override
   String get desktopIncomingTitle => '着信';
+
+  @override
+  String get desktopKeepInTray => 'ウィンドウを閉じてもトレイで動作を続ける';
 
   @override
   String get desktopLinkEmergency => 'これは緊急番号です。発信する前に確認してください。';
@@ -1516,6 +1598,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopLinkTitle => '電話リンクから発信';
 
   @override
+  String get desktopMicText => '通話の発信と着信には NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから戻ってください。';
+
+  @override
+  String get desktopMoveBack => 'このコンピューターに戻す';
+
+  @override
   String get desktopNameOnComputer => 'このコンピューターでの名前';
 
   @override
@@ -1525,10 +1613,62 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopOpenLinks => '電話リンク (tel:、callto:、sip:) を NeoPBX で開く';
 
   @override
+  String get desktopOpenLogFolder => 'ログフォルダーを開く';
+
+  @override
   String get desktopOpenSystemSettings => 'システム設定を開く';
 
   @override
+  String get desktopPasskeyNone => 'このコンピューターにこの電話システムのパスキーが見つかりませんでした。';
+
+  @override
+  String get desktopPolicyNote => '管理者がこのコンピューター向けに一部の設定を決めています。';
+
+  @override
+  String get desktopPolicyReasonJson => 'ファイルが有効な JSON ではありません';
+
+  @override
+  String get desktopPolicyReasonLink => 'ファイルがリンクです';
+
+  @override
+  String get desktopPolicyReasonOther => '確認できませんでした';
+
+  @override
+  String get desktopPolicyReasonOwner => '所有者が管理者ではありません';
+
+  @override
+  String get desktopPolicyReasonSize => 'ファイルが大きすぎます';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'このコンピューターではファイルを確認できませんでした';
+
+  @override
+  String get desktopPolicyReasonWritable => '他のアカウントがファイルまたはそのフォルダーを変更できます';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'ポリシーファイルが見つかりましたが、使われていません: $reason。';
+  }
+
+  @override
+  String get desktopPolicySet => '管理者が設定';
+
+  @override
+  String desktopPopupOn(String line) {
+    return '$line へ';
+  }
+
+  @override
+  String get desktopRecoveryText => 'このコンピューターを使えなくなったとき、各コードで 1 回サインインできます。安全な場所に保管してください。表示されるのは今だけです。';
+
+  @override
   String get desktopRemoveFromComputer => 'このコンピューターから削除';
+
+  @override
+  String get desktopRingDevice => '着信音の出力先';
+
+  @override
+  String get desktopRingDeviceGone => '接続されていません: コンピューターの出力で鳴ります';
 
   @override
   String get desktopRingToneSystem => 'デフォルト';
@@ -1541,6 +1681,36 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'このコンピューター';
+
+  @override
+  String get desktopSetupPasskey => 'このコンピューターでパスキーを使う';
+
+  @override
+  String get desktopShortcutCallSelection => '選択した番号に発信';
+
+  @override
+  String get desktopShortcutCopy => '任意のプログラムで番号をコピーし、ショートカットを押します。';
+
+  @override
+  String get desktopShortcutInvalid => 'このショートカットは使えません。Ctrl、Alt、Shift などの修飾キーと 1 つのキーを組み合わせてください。例: Ctrl+Shift+D';
+
+  @override
+  String get desktopShortcutNone => 'なし';
+
+  @override
+  String get desktopShortcutPress => 'キーを押してください。なしにするには Backspace';
+
+  @override
+  String get desktopShortcutSelect => '任意のプログラムで番号を選択し、ショートカットを押します。';
+
+  @override
+  String get desktopShortcutTaken => '別のプログラムがこのショートカットを使っています。別のものを選んでください。';
+
+  @override
+  String get desktopShortcutWayland => 'このデスクトップでは、ほかのプログラムが前面にある間、アプリはショートカットを使えません。';
+
+  @override
+  String get desktopShortcutsTitle => 'キーボード';
 
   @override
   String get desktopSignOutComputer => 'このコンピューターからサインアウト';
@@ -1587,6 +1757,40 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopStripSearch => '名前または番号';
+
+  @override
+  String desktopTrayCall(String name) {
+    return '$name に発信';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system から発信';
+  }
+
+  @override
+  String get desktopTrayInCall => '通話中';
+
+  @override
+  String get desktopTrayKeepRunning => '動作を続ける';
+
+  @override
+  String get desktopTrayQuit => '終了';
+
+  @override
+  String get desktopTrayReady => '発信できます';
+
+  @override
+  String get desktopTrayRinging => '着信中です';
+
+  @override
+  String get desktopTraySettings => '設定…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX を表示';
+
+  @override
+  String get desktopVoicemailMicDenied => 'あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1658,6 +1862,467 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get errorTryAgain => '再試行';
+
+  @override
+  String get faxActionFailed => 'うまくいきませんでした。もう一度お試しください。';
+
+  @override
+  String get faxAllBoxes => 'すべて';
+
+  @override
+  String get faxAnswer => 'ファクスで返信';
+
+  @override
+  String get faxApiNoExtension => 'ファクスを送るには内線が必要です。';
+
+  @override
+  String get faxApiNumberNotAllowed => 'あなたの内線はこの番号に発信できないため、ファクスも送れません。管理者に問い合わせてください。';
+
+  @override
+  String get faxApiNumberUnreachable => 'この番号に届く回線がありません。番号を確認するか、管理者に問い合わせてください。';
+
+  @override
+  String get faxApiPagesBusy => 'サーバーがいま多くのファクスページを描画しています。数秒後にもう一度お試しください。';
+
+  @override
+  String get faxApiRecipientEmergency => 'ファクスは緊急番号には送れません。代わりにその番号に電話してください。';
+
+  @override
+  String get faxApiRecipientHelpLine => 'ファクスは相談窓口には送れません。代わりにその番号に電話してください。';
+
+  @override
+  String get faxApiRecipientInternal => 'この内線番号はファクスボックスではありません。ファクス番号を入力してください。';
+
+  @override
+  String get faxApiRecipientOwnBox => 'これはボックス自身の番号です。受信者のファクス番号を入力してください。';
+
+  @override
+  String get faxBack => 'ファクスに戻る';
+
+  @override
+  String get faxCall => '電話';
+
+  @override
+  String faxCancelMessage(String name) {
+    return '$name へのファクスは送信されません。送信済みのページは受信者に残ります。';
+  }
+
+  @override
+  String get faxCancelTitle => 'このファクスを止めますか?';
+
+  @override
+  String get faxCancelled => 'ファクスを止めました。';
+
+  @override
+  String get faxCover => '送付状';
+
+  @override
+  String get faxDelete => '削除';
+
+  @override
+  String get faxDeleteAsk => '削除…';
+
+  @override
+  String get faxDeleteMessage => 'このボックスを読むすべての人からファクスが削除されます。';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return '$name とのファクスを削除しますか?';
+  }
+
+  @override
+  String get faxDeleted => 'ファクスを削除しました。';
+
+  @override
+  String get faxDocuments => '文書';
+
+  @override
+  String get faxDownloadPdf => 'PDF でダウンロード';
+
+  @override
+  String get faxErrorBarred => 'この内線はその番号に発信できません。';
+
+  @override
+  String get faxErrorBlocked => '番号がブロックされています。';
+
+  @override
+  String get faxErrorBusy => '回線が話し中でした。';
+
+  @override
+  String get faxErrorCancelled => 'ファクスはキャンセルされました。';
+
+  @override
+  String get faxErrorDocumentError => 'FAXの文書を読み込めませんでした。';
+
+  @override
+  String get faxErrorFailed => 'ファクスは失敗しました。';
+
+  @override
+  String get faxErrorFaxFailed => 'ファクス機がファクスを完了できませんでした。';
+
+  @override
+  String get faxErrorHungUp => 'ファクスの途中で相手が切断しました。';
+
+  @override
+  String get faxErrorIncomplete => 'すべてのページは届きませんでした。';
+
+  @override
+  String get faxErrorInterrupted => 'FAXの途中でサーバーが再起動しました。';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return '$pageページ目で回線が切れました。';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'FAX同士で送信方法を決められませんでした。';
+
+  @override
+  String get faxErrorNoAnswer => '応答がありませんでした。';
+
+  @override
+  String get faxErrorNoExtension => '送信者に内線がありません。';
+
+  @override
+  String get faxErrorNoPages => 'ページが 1 枚も届きませんでした。';
+
+  @override
+  String get faxErrorNoRoute => 'この番号に当てはまる発信ルールがありません。';
+
+  @override
+  String get faxErrorNotAFax => 'この番号ではFAXが応答しませんでした。';
+
+  @override
+  String get faxErrorRecipientInvalid => 'この番号にはファクスを送れません。';
+
+  @override
+  String get faxErrorRefused => 'この番号への通話は拒否されます。';
+
+  @override
+  String get faxErrorSenderLeft => '送信者はこのボックスから送信できなくなりました。';
+
+  @override
+  String get faxErrorTimeout => 'ファクスに時間がかかりすぎました。';
+
+  @override
+  String get faxErrorTooLarge => 'ファクスが大きすぎて保存できませんでした。';
+
+  @override
+  String get faxErrorTransmissionFailed => 'ページを正しく送れませんでした。';
+
+  @override
+  String get faxErrorTrunksFailed => '通話を受けられるトランクがありませんでした。';
+
+  @override
+  String get faxErrorUnavailable => '番号に接続できませんでした。';
+
+  @override
+  String get faxErrorUnknownNumber => 'その番号は存在しません。';
+
+  @override
+  String faxFileDown(String name) {
+    return '$name を下へ移動';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return '$name を外す';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return '$name を上へ';
+  }
+
+  @override
+  String get faxFiles => 'ファイル';
+
+  @override
+  String get faxForward => 'メールで転送…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return '$domains のアドレスのみ。';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'name@example.com';
+
+  @override
+  String get faxForwardSend => '転送';
+
+  @override
+  String get faxForwardTitle => 'メールで転送';
+
+  @override
+  String get faxForwardTo => '宛先';
+
+  @override
+  String get faxForwardedOne => 'ファクスをメールで送ります。';
+
+  @override
+  String get faxFrom => '送信元';
+
+  @override
+  String get faxLoadFailed => 'ファクスを読み込めませんでした。';
+
+  @override
+  String get faxMarkUnread => '未読にする';
+
+  @override
+  String faxMore(String name) {
+    return '$name とのファクスのその他';
+  }
+
+  @override
+  String get faxMyBox => '個人用';
+
+  @override
+  String get faxNew => '新しいファクス';
+
+  @override
+  String get faxNewTo => 'この番号に新しいファクス';
+
+  @override
+  String get faxNoBoxText => '管理者にファクスボックスを依頼してください。';
+
+  @override
+  String get faxNoBoxTitle => 'ファクスボックスがありません';
+
+  @override
+  String get faxNoCamera => 'この端末にはスキャンに使えるカメラがありません。';
+
+  @override
+  String get faxNoPictures => 'このサーバーではページを表示できません。PDF をダウンロードしてファクスを読んでください。';
+
+  @override
+  String get faxNone => 'まだファクスはありません。';
+
+  @override
+  String get faxNoneFound => '一致するファクスはありません。';
+
+  @override
+  String get faxNote => '送付状のメモ';
+
+  @override
+  String get faxNotePlaceholder => '受信者へのメモ';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return '$name へのファクスは送信されませんでした。$reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return '$name へのファクスを送信しました。';
+  }
+
+  @override
+  String faxPage(String page) {
+    return '$page ページ';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return '$page/$pages ページ';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count ページ';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count ページ';
+  }
+
+  @override
+  String get faxPagesStrip => 'ページ';
+
+  @override
+  String get faxPhotos => '写真';
+
+  @override
+  String get faxPreview => '受信者に届くページ';
+
+  @override
+  String get faxPreviewEmpty => '文書か送付状を追加するとページが表示されます。';
+
+  @override
+  String get faxPreviewLoading => 'ページを準備中';
+
+  @override
+  String get faxPreviewTo => 'ファクス番号か名前を入力して始めます。';
+
+  @override
+  String get faxProgressConnected => '接続済み';
+
+  @override
+  String get faxProgressDialling => '発信中';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return '送信できませんでした。$reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return '受信できませんでした。$reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return '$page ページ目を受信中、$speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason。$time に再試行 ($attempt/$attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return '$page/$pages ページ目を送信中、$speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => '送信待ち';
+
+  @override
+  String get faxReasonBusy => '話し中';
+
+  @override
+  String get faxReasonFailed => '失敗';
+
+  @override
+  String get faxReasonFaxFailed => 'ファクス機同士が通信できませんでした';
+
+  @override
+  String get faxReasonHungUp => '相手が切りました';
+
+  @override
+  String get faxReasonNoAnswer => '応答なし';
+
+  @override
+  String get faxReasonTimeout => '時間がかかりすぎました';
+
+  @override
+  String get faxReasonTrunksFailed => '空き回線なし';
+
+  @override
+  String get faxReasonUnavailable => 'つながりません';
+
+  @override
+  String get faxReceived => '受信';
+
+  @override
+  String get faxRefuseCorrupt => 'ファイルを読み取れません。開いて PDF で保存し直し、もう一度追加してください。';
+
+  @override
+  String get faxRefuseFailed => 'ファクスを準備できません。少ししてからもう一度お試しください。';
+
+  @override
+  String get faxRefuseNoExtension => 'ファクスを送るには内線が必要です。管理者に依頼してください。';
+
+  @override
+  String get faxRefuseNumber => 'ファクス番号ではありません。確認してもう一度入力してください。';
+
+  @override
+  String get faxRefusePdf => 'このサーバーは PDF を読めません。ページを画像で追加するか、管理者に poppler-utils のインストールを依頼してください。';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'ファイルが $size を超えています。一部を外すか、低い解像度でスキャンしてください。';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'ファクスは最大 $pages ページです。ページを減らすか、2 通に分けて送ってください。';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'このファイルは PDF でも画像でもありません。PDF で保存して追加し直してください。';
+
+  @override
+  String get faxRetried => 'ファクスをもう一度送信します。';
+
+  @override
+  String get faxScan => 'スキャン';
+
+  @override
+  String get faxScanAgain => '撮り直す';
+
+  @override
+  String get faxScanCrop => '四隅をページの端までドラッグします。';
+
+  @override
+  String faxScanName(String page) {
+    return 'スキャン $page';
+  }
+
+  @override
+  String get faxScanUse => 'このページを使う';
+
+  @override
+  String get faxSearch => 'ファクスを検索';
+
+  @override
+  String get faxSearchPlaceholder => '名前、番号、件名';
+
+  @override
+  String get faxSend => 'ファクスを送信';
+
+  @override
+  String get faxSendAgain => 'もう一度送信';
+
+  @override
+  String get faxSendNow => '送信';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return '$count ページを送信';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return '$count ページを送信';
+  }
+
+  @override
+  String get faxSent => '送信';
+
+  @override
+  String get faxShare => 'PDF を共有';
+
+  @override
+  String get faxStatusCancelled => 'キャンセル済み';
+
+  @override
+  String get faxStop => 'ファクスを止める';
+
+  @override
+  String get faxSwitch => 'ボイスメールまたはファクス';
+
+  @override
+  String faxTabNew(String count) {
+    return 'ボイスメールとファクス、新着 $count 件';
+  }
+
+  @override
+  String get faxTo => '宛先';
+
+  @override
+  String get faxToChange => '別の宛先を選ぶ';
+
+  @override
+  String get faxToPlaceholder => 'ファクス番号または名前';
+
+  @override
+  String get faxUnknownNumber => '不明な番号';
+
+  @override
+  String get faxUnread => '未読';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2019,6 +2684,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get pushEndedOffline => 'この電話がオフラインの間に通話が終了しました。';
 
   @override
+  String get pushNewFax => '新しいファクス';
+
+  @override
   String get pushNewVoicemail => '新しいボイスメール';
 
   @override
@@ -2165,30 +2833,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recentFactWhen => '日時';
 
   @override
+  String get recentHelpLine => '相談窓口';
+
+  @override
   String get recentHiddenNumber => '非通知';
 
   @override
   String get recentIncoming => '着信';
-
-  @override
-  String recentKindIncoming(String number) {
-    return '着信、$number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return '$line への着信';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return '不在着信、$number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return '発信、$number';
-  }
 
   @override
   String get recentLoadFailed => '通話を読み込めませんでした。';
@@ -2198,6 +2849,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get recentMissed => '不在着信';
+
+  @override
+  String get recentMissedAsFax => '不在着信、ファクス機の音でした';
 
   @override
   String get recentNoExtension => 'アカウントに内線番号がまだありません。';
@@ -2456,6 +3110,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsNotifyCalls => '着信';
 
   @override
+  String get settingsNotifyFax => 'ファクス';
+
+  @override
   String get settingsNotifyHidePreview => '送信者と本文を隠す';
 
   @override
@@ -2518,6 +3175,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'Mac は本体のサウンド出力で鳴ります。';
+
+  @override
   String get settingsRingTone => '着信音';
 
   @override
@@ -2559,6 +3219,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'もう一度サインイン';
+
+  @override
+  String get settingsSignOutNotDeleted => 'サインアウトしました。保存されたサインイン情報をこのデバイスからまだ削除できていません。NeoPBX が再試行します。';
 
   @override
   String get settingsSignOutPhone => 'この端末からサインアウト';
@@ -2736,6 +3399,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'この電話システム用のパスキーがこの端末に見つかりませんでした。';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'このサーバーは管理者が設定しました: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2929,6 +3597,40 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stepUpPasswordRequired => 'パスワードを入力してください。';
 
   @override
+  String stepUpProvider(String name) {
+    return '$name で本人であることを確認してください。ブラウザーで開き、その後アプリに戻ります。';
+  }
+
+  @override
+  String get stepUpProviderContinue => '続ける';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name が再サインインを求めなかったため、本人であることを確認できませんでした。$name からサインアウトし、もう一度サインインしてから再度お試しください。';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return '$name に別の人としてサインインしました。ご自身のアカウントでサインインしてから再度お試しください。';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name は本人であることを確認しませんでした。サインインがキャンセルまたは拒否されました。';
+  }
+
+  @override
+  String get stepUpProviderSignedOut => 'その間にサインアウトされました。もう一度サインインして、変更をやり直してください。';
+
+  @override
+  String get stepUpProviderTooLate => '確認に時間がかかりすぎました。もう一度お試しください。';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '現在 $name に接続できません。しばらくしてからもう一度お試しください。';
+  }
+
+  @override
   String get stepUpTitle => '本人確認';
 
   @override
@@ -2956,6 +3658,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tabsContacts => '連絡先';
+
+  @override
+  String get tabsFax => 'ファクス';
 
   @override
   String get tabsRecent => '履歴';

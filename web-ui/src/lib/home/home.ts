@@ -259,6 +259,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_mail_action')
 			};
 		}
+		case 'rtp_blocked_port':
+			return {
+				title: t('home.att_rtp_blocked_title'),
+				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
+				actionLabel: t('home.att_rtp_blocked_action')
+			};
 		case 'update_ready':
 			return {
 				title: t('home.att_update_title', { available: d.available ?? '' }),

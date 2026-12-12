@@ -1,15 +1,16 @@
 # Print to fax from the desktop
 
 The desktop app ([apps.md](apps.md)) brings a printer named **NeoPBX Fax**. A person prints from any
-program to it; the app shows the pages, asks for the number and sends them as a fax through the
-phone system they are signed in to, over the send route of [fax.md](fax.md). No driver is
+program to it; the web caller's fax sender of the phone system on screen opens with the pages, and
+they go out as a fax through the phone system they are signed in to, over the send route of
+[fax.md](fax.md). No driver is
 installed: on Linux and macOS the printer is an IPP Everywhere printer on the loopback address
 that the system's own driverless printing drives; on Windows it is Windows' own Microsoft Print To
 PDF driver writing into the account's folder, and Windows' own PDF renderer draws the pages.
 
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
 package `neopbx-server/faxprinter`), written in Go without Electron or Node, so a native desktop
-app can take the window over and keep the printer. The app ships it next to itself and starts it;
+app can keep the printer and hand its printouts to a fax sender of its own. The app ships it next to itself and starts it;
 the program ends when the app goes.
 
 | Part | What it is |
@@ -19,7 +20,9 @@ the program ends when the app goes.
 | `faxprinter/setup.go`, `cups.go`, `windows.go`, `state.go` | The printer put into the system and taken out (CUPS on Linux and macOS, Microsoft Print To PDF on Windows), the account's secret and port |
 | `faxprinter/spool.go` | Windows: the printouts taken from the account's spool file and drawn with `Windows.Data.Pdf` |
 | `apps/desktop/src/fax/fax-printer-link.ts` | The app's side of the channel: starts the program, follows its events |
-| `apps/desktop/src/fax/fax-service.ts`, `fax-client.ts`, `fax-numbers.ts`, `../pages/fax.*` | The window, sending through the person's session, following the fax, the notifications |
+| `apps/desktop/src/fax/fax-service.ts`, `fax-client.ts` | Whether the printer should be there, following a sent fax, the notifications |
+| `apps/desktop/src/fax/fax-handoff.ts`, `fax-bridge.ts`, `../preload.ts` | Printouts handed to the web caller's sender over the app's bridge: which page gets one, which ones wait, and the main process's check of every call |
+| `web-ui/src/lib/fax/printouts.svelte.ts`, `web-ui/src/lib/caller/fax.svelte.ts` | The web caller's side: it listens through the bridge, opens the sender and offers the waiting printouts |
 
 ### The channel between the program and the app
 
@@ -38,20 +41,19 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
 | `GET /app/printer`, `POST /app/printer {"want", "admin"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt |
 
-What a native app has to provide to take the window over:
+What a native app has to provide to take this over:
 
 - start the program with `run --dir`, `--media=letter` where people print on Letter and `--icons`,
   read its first line, and close its standard input to stop it;
-- follow the events: open the window for `printouts`, and tell the person why on `refused`;
-- show the window: the pages from the channel, the number with the recent numbers and contacts of
-  the phone system, the system and box to send from, the cover note, Send and Cancel, and
-  **Add its pages to this fax** for a waiting printout (`POST /app/printouts/{id}/join`);
+- follow the events: hand a new printout to its fax sender, and tell the person why on `refused`;
+- give its fax sender the printout's pages as a document (`GET /app/printouts/{id}/fax.tif`), the
+  next waiting one when the person asks (**Add its pages to this fax**), and offer printouts that
+  waited with how many and since when, never opening or sending them by itself;
 - decide whether the printer should be there (the setting, the administrator's policy file, a phone
   system with the person signed in and a box to send from) and say so with `POST /app/printer`;
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
   (`POST /app/printer` with `admin`) where the account needs an administrator once;
-- check the system's limits (`GET /api/fax/limits`), send the TIFF through the person's session
-  with `POST /api/faxes` and then delete the printout;
+- delete the printout once its sender sent it or was closed (`DELETE /app/printouts/{id}`);
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when it is uninstalled (not on an update).
 
@@ -73,25 +75,46 @@ system's admin prompt. On Windows an administrator can set the printer up for an
    permission `fax.send` for a department's boxes, and an extension of your own.
 2. Print from any program and pick the printer **NeoPBX Fax**. Pick the paper as for a letter, A4
    or Letter, portrait or landscape.
-3. The window **Send as fax** shows the pages. Click a page (or Enter on it) to read it at the
-   window's width; the arrow keys turn the pages, **Whole page** shows all of it, Escape goes back.
-   Type or paste the number, or pick one of your recent
-   fax numbers or a contact with a fax number (typing a name searches the phonebooks). Add a note
-   for a cover page if you want one. With several phone systems or fax boxes, pick where it goes
-   out from; the window starts with the one you used last.
-4. **Send fax**. A notification says when the fax waits, went out, or failed and why, with what to
-   do about it (busy and no answer: send it again later from the list of sent faxes; not a fax
-   machine; no right to call the number: ask the administrator). A click opens the sent faxes of
-   the box in the app.
+3. The Fax tab's sender of the phone system on screen opens with the printed pages, whatever tab
+   the app showed, and the window comes up from the tray; a call in it goes on. Type the number or
+   a contact's name, pick the box when you may send from several, and add a cover page with a
+   note if you want one. The preview shows the pages as the recipient gets them; click a page to
+   read it large, turn the pages with the arrow keys, click the page to zoom, and Escape goes back
+   to the sender with nothing lost.
+4. **Send 2 pages**. A notification says when the fax waits, went out, or failed and why, with what
+   to do about it (busy and no answer: send it again later from the list of sent faxes; not a fax
+   machine; no right to call the number: ask the administrator). A click opens the fax in the
+   app's Fax tab (`/phone/fax?box=…&fax=…`).
 
-A second printout while the window is open waits behind the first: two printouts are usually two
-faxes. The window says that one is waiting and offers **Add its pages to this fax** for a document
-printed in parts. Closing the window cancels the printout on screen; a waiting one comes up next.
+A second printout while the sender is open waits: two printouts are usually two faxes. The sender
+says "1 more printout waiting" and offers **Add its pages to this fax** for a document printed in
+parts. Closing the sender, also by a click beside it, loses nothing: its printouts wait again and
+the Fax tab offers them with **Open** and **Discard** (asked first). Only Send or Discard lets a
+printout go.
 
-Printing to a phone system you are signed out of keeps the pages in the window and offers **Sign
-in**, which opens that system's window at its sign-in. Printing while NeoPBX is closed leaves the
-printout in the computer's print queue, where it waits until the app runs (CUPS's queue keeps
-trying, `printer-error-policy retry-job`); the app does not start by itself for it (#1081).
+A printout that is not opened is never silent. When printouts start to wait (none waited before),
+the app shows a notification, such as "2 printouts waiting", with the reason where it knows it
+("Sign in to Fernhill IT to send this fax." or "Fernhill IT cannot be reached right now."); a click
+shows that system's Fax tab. The tray's menu names waiting printouts under its status line. A
+printout whose pages cannot be read is reported ("The printout could not be read. Print it again.")
+and let go, so the ones after it are not stuck behind it.
+
+Printouts live in the printer program's memory. Quitting NeoPBX while some wait asks first ("2
+printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
+the last phone system takes the printer out of the system but keeps the program and its printouts
+until they are sent or discarded: they are offered again at the next sign-in. This is the same on
+Windows, where the program takes a printout from the spool file as soon as it comes.
+
+Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
+were signed out of the phone system on screen (the printer stays while another system has you
+signed in) and ones printed while NeoPBX was closed. When the page starts listening it says "2
+printouts waiting since 08:15", and the Fax tab offers them with **Open**. Printing while NeoPBX is
+closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
+queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
+(#1081). The print system hands those printouts over only once the printer program runs again, so
+the app counts printouts that come in the first 45 seconds after the program started, and in the
+20 seconds after each of them, as waiting ones too.
+
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
 own jobs) and resumes the next once it has taken the last one's file. The spool folder exists only
@@ -105,7 +128,7 @@ restarts it.
 |---|---|---|---|
 | Linux | A CUPS queue `NeoPBX_Fax` (Linux's print dialogs show the queue's name; a second account of the computer gets `NeoPBX_Fax_<account>`), described as "NeoPBX Fax", whose driver CUPS builds from the printer itself (`ppd-name everywhere`). The program adds it over cupsd's local socket. | An account in CUPS's admin group (`lpadmin` on Debian and Ubuntu, where the first account is a member) adds it without a password. Any other account sees "Your account may not add printers. An administrator can allow it once." and **Set up the printer**, which asks for an administrator's password (pkexec) once and adds the account to the group. The elevated step reads the group from CUPS's `SystemGroup` itself, since only root may read `cups-files.conf` on Fedora and RHEL; there it is `sys`, which owns nothing but CUPS's own certificates. Either group makes the account an administrator of every CUPS queue of the computer. Without CUPS the app says to install it. | Removing the deb or rpm takes every account's fax queue out of CUPS; an upgrade keeps them. The AppImage has no uninstall step: turn the printer off in the settings before deleting it. |
 | macOS | The same CUPS queue, shown as "NeoPBX Fax". macOS's cupsd does not build the driver itself: `lpadmin -m everywhere` builds it from the printer's address without the secret, and the address with the secret goes in over the socket. | Administrators add it without a password. A standard account gets **Set up the printer**, which shows macOS's password dialog once and adds the account to `_lpadmin`. | None: a macOS app is removed by moving it to the Bin, which runs nothing. Turn the printer off in the settings first, or remove it in System Settings, Printers. |
-| Windows 10 and 11 | A printer "NeoPBX Fax" on Windows' own Microsoft Print To PDF driver, whose port is a file in the account's folder (`fax-printer\spool\printout.pdf` in the app's data). The program takes each printout from there and draws its pages with Windows' own PDF renderer (`Windows.Data.Pdf`). Its security descriptor lets only this account print to it. Windows' IPP class driver against the IPP printer was the first choice: Windows adds that printer and renders a printout, but on the GitHub runners its IPP port never sent the job (#1112). | Windows adds local printers only for administrators: the app tries with the account's rights, and when Windows refuses, **Set up the printer** asks for elevation (UAC) once. The printer's security descriptor lets the account delete it, so turning the printer off, signing out and uninstalling need no administrator; its port stays behind (only administrators delete ports) and the next set-up takes it again. If a printer cannot be removed, Settings says so and **Remove the printer** asks for elevation once. | Uninstalling runs `neopbx-fax-printer remove`, which removes this account's printer. An update keeps it. |
+| Windows 10 and 11 | A printer "NeoPBX Fax" on Windows' own Microsoft Print To PDF driver, whose port is a file in the account's folder (`fax-printer\spool\printout.pdf` in the app's data). The program takes each printout from there and draws its pages with Windows' own PDF renderer (`Windows.Data.Pdf`). Its security descriptor lets only this account print to it. Windows' IPP class driver against the IPP printer was the first choice: Windows adds that printer and renders a printout, but on the GitHub runners its IPP port never sent the job (#1112). | Windows adds local printers only for administrators: the app tries with the account's rights, and when Windows refuses, **Set up the printer** asks for elevation (UAC) once. The printer's security descriptor lets the account delete it, so turning the printer off, signing out and uninstalling need no administrator; its port stays behind (only administrators delete ports) and the next set-up takes it again. If a printer cannot be removed, Settings says so and **Remove the printer** asks for elevation once. The elevated step takes the account's spool file from the account's profile in the machine's registry (by the SID of the app's token), refuses a junction anywhere on the way and a folder other than the one the app writes to, makes no folder itself (the app makes it first, as the account), and removes only a printer whose port is that file and whose security descriptor is the account's. When another account's printer has the name "NeoPBX Fax", it names the account's "NeoPBX Fax (<account>)". | Uninstalling runs `neopbx-fax-printer remove`, which removes this account's printer. An update keeps it. |
 
 The builds are unsigned (P60). Nothing of the printer needs a signature: Microsoft Print To PDF
 and CUPS's driverless printing are the systems' own. Unsigned builds still bring the warnings of
@@ -113,6 +136,17 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 
 ## Only this person's printouts
 
+- The pages reach a page only through the app's own bridge (`window.neopbxDesktop`), which the
+  app's preload makes only in the top frame of a configured phone system's own origin; the main
+  process answers only that frame (`validatedBridgeHost`, at every call) and hands a printout only
+  to the page of the system on screen that listens; a system in the background cannot take one.
+  Taking or discarding a waiting printout needs a click on the page, one call per click (a trusted
+  click with its transient user activation, checked in the preload), and the window on screen
+  (checked in the main process), so a script on the page cannot take printouts by itself; only a printout the app pushes opens without
+  a click. Nothing comes through a URL parameter, a global another page
+  could call, or `postMessage`. The pages cross as data (one TIFF), never as a path the page could
+  ask the app to read. A printout can come from any program on the computer, so the sender treats
+  it as an upload from a stranger: the server's preview and limits judge it as any file.
 - The printer listens on 127.0.0.1 only, on a port of its own (20000 to 32000, kept in the app's
   data), and refuses requests whose Host is not the loopback address, so nothing from the network
   and no web page reaches it.
@@ -146,10 +180,10 @@ its security descriptor is what keeps other accounts out.
 
 The printer takes documents up to 512 MB after decompression and 200 pages; the app holds at most
 1000 pages waiting. A fax goes out only within the phone system's limits (`GET /api/fax/limits`,
-50 pages and 20 MB by default): the window says "This fax has 60 pages. Fernhill IT sends at most
-50." before anything is sent. The number is checked as the server checks it first (digits, `*`,
-`#`, a `+` only in front, the separators people type, 2 to 32 characters); emergency numbers and
-the outbound rules are the server's to check, and its refusal shows as it comes.
+50 pages and 20 MB by default): the sender's preview (`POST /api/faxes/preview`) checks the pages,
+the size and the number before anything is sent, and the sender says what to change ("A fax takes
+at most 50 pages. Leave some pages out or send two faxes."). Emergency numbers and the outbound
+rules are the server's to check, and its refusal shows as it comes.
 
 ## The pages
 
@@ -187,21 +221,22 @@ the fax printer off.", and the app takes the printer out.
 
 ## The server's side
 
-The window asks the phone system through the person's own session: `GET /api/auth/state`,
-`GET /api/fax/boxes?sendable=true` (the boxes one may send from: the ones one reads and those
-where `fax.send` reaches together with `fax.view` or `fax.edit`), `GET /api/fax/limits`, `GET /api/faxes?direction=out` (recent numbers),
-`GET /api/phonebook?search=` (contacts with a fax number), `POST /api/faxes` and
-`GET /api/faxes/{id}` to follow the fax.
+The app asks the phone system through the person's own session whether the printer should be
+there: `GET /api/auth/state`, `GET /api/fax/boxes?sendable=true` (the boxes one may send from: the
+ones one reads and those where `fax.send` reaches together with `fax.view` or `fax.edit`) and
+`GET /api/fax/limits`, and follows a sent fax with `GET /api/faxes/{id}`. The sender is the web
+caller's, with its own routes ([web-caller.md](web-caller.md)).
 
 ## Tests
 
 | Where | What |
 |---|---|
 | `neopbx-server/faxprinter` | IPP's encoding with hostile messages; the printer's operations and refusals (no secret, too large, a gzip bomb, another format, bad requests); the loopback server with the secret in the path and as the password, the Host check; the app's channel (its token, pages, TIFF, join, delete); PWG raster in three colour kinds and Apple raster read back pixel for pixel, hostile raster; A4 and Letter on the fax line with the frame at the margins intact, landscape turned upright, the TIFF read by the server's own reader, golden pages (`testdata/golden-pages.json`); CUPS against a fake cupsd on a Unix socket (PeerCred, the queue's address, its account, a second account); the Windows security descriptor and scripts; the state file and its rights; the limits of waiting pages |
-| `apps/desktop/tests/unit/fax-parts.test.ts` | Number checks as the server's, pasting, the policy, finding the program, the client of the server's routes |
-| CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server and a fake second system, the printer in a real CUPS, documents printed with `lp`, the window driven like a person, the fax checked page by page in the server's PDF of it, landscape and Letter, a system one is signed out of, signing out takes the printer away; removing the deb takes the queues out |
-| CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`: the printer in the system, a print from Notepad or `lp` into the window and to the system, a second account of the computer refused, signing out and back in, uninstalling on Windows |
+| `apps/desktop/tests/unit/fax-parts.test.ts` | The policy, finding the program, the client of the server's routes |
+| `apps/desktop/tests/unit/fax-handoff.test.ts`, `fax-bridge.test.ts` | Which page gets a printout: one made now opens the sender and brings the window up; ones that waited, also those the print system hands over right after the program started, are only offered; a second one joins when asked; sent or closed lets them go and the next comes; a page that loaded again gets the first one back and the rest wait again; another system, also one in the background, gets nothing; a frame, another origin or another window gets no answer from the main process; the bridge's values checked both ways; a printout not opened said outside the page once per burst; closing the sender keeps its printouts waiting, Discard lets only the waiting ones go; an unreadable printout reported and let go so the next one opens; one navigation listener per window, the page's own unlisten, take and discard only while the window is on screen |
+| `apps/desktop/tests/unit/fax-quit.test.ts` | Quitting while printouts wait asks once, with how many, Go back first |
+| `web-ui/tests/unit/fax/printouts.test.ts` | The web caller's side: nothing without the app's bridge, a printout as a TIFF file named without a path, waiting ones said once and opened only when asked, the ids the sender lets go, Discard through the app |
+| CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server (its web caller built from the branch) and a fake second system, the printer in a real CUPS, documents printed with `lp`, the web caller's sender driven like a person (pages, a page opened large enough to read and back to the sender, number refused as the server refuses it, a second printout joined, cover page), a printout opening the sender while the web caller shows another tab and the window is in the tray, the fax checked page by page in the server's PDF of it, landscape and Letter, printouts that waited offered and never opened by themselves (right after the printer started, and at sign-in after printing while signed out), signing out takes the printer away; removing the deb takes the queues out |
+| CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`, whose page stands in for the web caller's sender over the same bridge: the printer in the system, a print from Out-Printer or `lp` into the sender and to the system, three printouts joined into one fax, printouts made while the app was closed offered once it runs, a second account of the computer refused, signing out and back in, uninstalling on Windows |
 | `neopbx-server/console/fax_routes_test.go` | `sendable=true` in two departments |
-
-The trip of a printed fax on from the server through Asterisk to the carrier simulator is not
-part of these tests; `calls/fax_test.go` covers it from the server's TIFF on (#1083).
+| `neopbx-server/calls/fax_printed_test.go`, CI job `calls` | A fax printed to the printer on to the carrier: an A4 letter and a Letter page on its side printed in a row and joined into one fax, the printer's TIFF sent through Asterisk to the carrier simulator's fax peer over T.38 and as audio, every page compared row by row with what the printer made ([call-tests.md](call-tests.md)) |

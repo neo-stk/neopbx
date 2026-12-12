@@ -174,6 +174,10 @@ func (h *handlers) providerReturnError(w http.ResponseWriter, r *http.Request, f
 }
 
 func (h *handlers) providerComplete(w http.ResponseWriter, r *http.Request, f identity.Finished, signInErr error) {
+	if f.Purpose == identity.PurposeAppStepUp {
+		h.stepUpComplete(w, r, f, signInErr)
+		return
+	}
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	ctx := r.Context()
 	var flow providerFlow

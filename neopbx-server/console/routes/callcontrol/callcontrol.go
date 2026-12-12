@@ -409,6 +409,9 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, engine.ErrNotParty):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_party_not_found", "call_party_not_found")
 		return
+	case errors.Is(err, engine.ErrNotPossibleForThisCall):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.not_possible_for_this_call", "not_possible_for_this_call")
+		return
 	case errors.Is(err, engine.ErrNotAnswered):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_not_answered", "call_not_answered")
 		return

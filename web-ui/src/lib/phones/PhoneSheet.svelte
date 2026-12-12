@@ -46,6 +46,7 @@
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
+	import { ApiError } from '#lib/api/client.ts';
 	import { readMAC } from './phones.ts';
 
 	interface Props {
@@ -57,9 +58,11 @@
 		onsaved: (phone: Phone) => void;
 		/** Another phone was added, to be set up by hand: its device with the SIP login */
 		onbyhand?: (secret: DeviceSecret) => void;
+		/** The phone changed meanwhile (412): load it again */
+		onstale?: () => void;
 	}
 
-	let { phone, models, vendors, onclose, onsaved, onbyhand }: Props = $props();
+	let { phone, models, vendors, onclose, onsaved, onbyhand, onstale }: Props = $props();
 	/** The vendor choice of a phone NeoPBX does not provision */
 	const OTHER = 'other';
 	const adding = untrack(() => phone === null);
@@ -162,6 +165,13 @@
 				saved = await withStepUp(() => updatePhone(id, input));
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
+				if (err instanceof ApiError && err.code === 'changed_meanwhile') {
+					// Someone else changed the phone meanwhile: show what holds now (#1247)
+					toast.info(t('phones.changed_meanwhile'));
+					onstale?.();
+					onclose();
+					return;
+				}
 				throw err;
 			}
 			if (saved.redirect_error) toast.error(t('phones.redirect_out_of_step'));

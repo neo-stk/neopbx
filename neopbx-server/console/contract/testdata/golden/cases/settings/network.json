@@ -106,7 +106,7 @@
        "10.20.0.0/16"
       ],
       "rtp_port_end": 10999,
-      "rtp_port_start": 10000,
+      "rtp_port_start": 10082,
       "sip_port": 5060,
       "sip_tls_port": 5061
      },

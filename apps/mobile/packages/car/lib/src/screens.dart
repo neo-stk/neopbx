@@ -154,6 +154,7 @@ class _Builder {
   String _calledLine(String line) => t.format(CarText.calledLine, {'line': line});
 
   String _phaseText(CarCall call) {
+    if (call.fax) return t[CarText.fax];
     final phase = switch (call.phase) {
       CarCallPhase.incoming => t[CarText.incomingCall],
       CarCallPhase.outgoing => t[CarText.calling],
@@ -639,35 +640,7 @@ class _Builder {
     }
     final talking = call.phase == CarCallPhase.active || call.phase == CarCallPhase.held;
     final rows = <CarItem>[
-      CarItem(
-        id: 'mute',
-        title: call.muted ? t[CarText.unmute] : t[CarText.mute],
-        icon: call.muted ? CarIcon.unmute : CarIcon.mute,
-        selected: call.muted,
-        actionId: SetMuted(muted: !call.muted).id,
-      ),
-      if (talking)
-        CarItem(
-          id: 'hold',
-          title: call.phase == CarCallPhase.held ? t[CarText.resume] : t[CarText.hold],
-          icon: call.phase == CarCallPhase.held ? CarIcon.resume : CarIcon.hold,
-          selected: call.phase == CarCallPhase.held,
-          actionId: SetHeld(held: call.phase != CarCallPhase.held).id,
-        ),
-      if (call.onHoldName case final held? when talking)
-        CarItem(
-          id: 'swap',
-          title: t[CarText.swap],
-          texts: [
-            t.format(CarText.heldCall, {'name': held}),
-          ],
-          icon: CarIcon.swap,
-          actionId: const SwapCalls().id,
-        ),
-      if (talking && call.canTransfer)
-        CarItem(id: 'transfer', title: t[CarText.transfer], icon: CarIcon.transfer, screenId: CarScreenIds.transfer),
-      if (call.phase == CarCallPhase.active && call.canAdd && call.onHoldName == null)
-        CarItem(id: 'add', title: t[CarText.addPerson], icon: CarIcon.addPerson, screenId: CarScreenIds.add),
+      if (!call.fax) ..._controls(call, talking),
       CarItem(id: 'hangup', title: t[CarText.hangUp], icon: CarIcon.hangUp, actionId: const HangUp().id),
     ];
     _add(
@@ -684,7 +657,45 @@ class _Builder {
         ],
       ),
     );
-    if (!talking) return;
+    if (!talking || call.fax) return;
+    _callTargets(call);
+  }
+
+  /// Mute, hold, swap, transfer and add for a call of people; a fax call has
+  /// none of them.
+  List<CarItem> _controls(CarCall call, bool talking) => [
+    CarItem(
+      id: 'mute',
+      title: call.muted ? t[CarText.unmute] : t[CarText.mute],
+      icon: call.muted ? CarIcon.unmute : CarIcon.mute,
+      selected: call.muted,
+      actionId: SetMuted(muted: !call.muted).id,
+    ),
+    if (talking)
+      CarItem(
+        id: 'hold',
+        title: call.phase == CarCallPhase.held ? t[CarText.resume] : t[CarText.hold],
+        icon: call.phase == CarCallPhase.held ? CarIcon.resume : CarIcon.hold,
+        selected: call.phase == CarCallPhase.held,
+        actionId: SetHeld(held: call.phase != CarCallPhase.held).id,
+      ),
+    if (call.onHoldName case final held? when talking)
+      CarItem(
+        id: 'swap',
+        title: t[CarText.swap],
+        texts: [
+          t.format(CarText.heldCall, {'name': held}),
+        ],
+        icon: CarIcon.swap,
+        actionId: const SwapCalls().id,
+      ),
+    if (talking && call.canTransfer)
+      CarItem(id: 'transfer', title: t[CarText.transfer], icon: CarIcon.transfer, screenId: CarScreenIds.transfer),
+    if (call.phase == CarCallPhase.active && call.canAdd && call.onHoldName == null)
+      CarItem(id: 'add', title: t[CarText.addPerson], icon: CarIcon.addPerson, screenId: CarScreenIds.add),
+  ];
+
+  void _callTargets(CarCall call) {
     final targets = _targets(call);
     _add(
       CarScreen(

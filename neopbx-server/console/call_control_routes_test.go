@@ -160,6 +160,24 @@ func TestCallControlRoutes(t *testing.T) {
 			t.Error("uma and bob do not talk after resume")
 		}
 
+		// Taking the call as a fax: only uma, who is on it, for herself and
+		// into her own box; nobody acts for her.
+		if a := vic.do("POST", path+"/fax", nil); a.status != 404 {
+			t.Errorf("fax by a person outside the call: %d %s", a.status, a.raw)
+		}
+		if a := rita.do("POST", path+"/fax", map[string]any{"extension_id": x201}); a.status != 400 {
+			t.Errorf("fax for another extension: %d %s", a.status, a.raw)
+		}
+		// Uma has her own box without anyone making it, so the call is
+		// refused only because bob's phone is no fax machine: the call
+		// stays as it is.
+		if a := umaC.do("POST", path+"/fax", nil); a.status != 409 || a.code() != "call_not_faxable" {
+			t.Errorf("an internal call taken as fax: %d %s", a.status, a.raw)
+		}
+		if !a1.TalksTo(b1) {
+			t.Error("the refused fax changed the call")
+		}
+
 		for _, tc := range []struct {
 			body any
 			code string

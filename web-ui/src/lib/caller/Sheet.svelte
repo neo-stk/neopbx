@@ -29,12 +29,14 @@
 		anchor?: HTMLElement | null;
 		/** A test id for the sheet's root, so specs find a sheet by kind */
 		kind?: string;
+		/** Room for a form beside a preview: a wide box in the middle, over a scrim */
+		wide?: boolean;
 		onclose: () => void;
 		children: Snippet;
 		foot?: Snippet;
 	}
 
-	let { open, title, mode, anchor = null, kind, onclose, children, foot }: Props = $props();
+	let { open, title, mode, anchor = null, kind, wide = false, onclose, children, foot }: Props = $props();
 
 	const uid = `np-sheet-${Math.random().toString(36).slice(2, 8)}`;
 	let element = $state<HTMLElement | null>(null);
@@ -117,10 +119,10 @@
 </script>
 
 {#if open}
-	<div class={['np-sheet-layer', mode]} bind:this={layer} {@attach portal}>
+	<div class={['np-sheet-layer', mode, wide && 'wide']} bind:this={layer} {@attach portal}>
 		<div
 			bind:this={element}
-			class={['np-sheet', mode]}
+			class={['np-sheet', mode, wide && 'wide']}
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="{uid}-title"
@@ -150,7 +152,8 @@
 		inset: 0;
 		z-index: var(--layer-dialog, 60);
 	}
-	.np-sheet-layer.bottom {
+	.np-sheet-layer.bottom,
+	.np-sheet-layer.wide {
 		background: var(--np-scrim);
 		animation: fade-in var(--np-motion-sheet) var(--np-ease-out);
 	}
@@ -182,6 +185,13 @@
 		border: 1px solid var(--np-line);
 		border-radius: var(--np-radius-l);
 		animation: pop-in var(--np-motion-sheet) var(--np-ease-out);
+	}
+	.np-sheet.popover.wide {
+		width: min(960px, calc(100vw - 48px));
+		padding: var(--np-space-2) var(--np-space-5) var(--np-space-5);
+	}
+	.np-sheet.bottom.wide {
+		max-height: calc(100% - 24px);
 	}
 	.grabber {
 		align-self: center;

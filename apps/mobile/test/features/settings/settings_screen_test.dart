@@ -15,11 +15,16 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/app_security.dart';
+import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/design/widgets/buttons.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
+import 'package:neopbx/features/desktop/desktop_integration.dart';
+import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/push/push_providers.dart';
 import 'package:neopbx/features/settings/account_security_repository.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -40,7 +45,51 @@ final _secondSystem = PhoneSystem(
   signedIn: true,
 );
 
+/// A keyring that refuses to delete a session (a dismissed unlock prompt).
+class _RefusingDeletes extends MemorySecretStore {
+  _RefusingDeletes(super.values);
+
+  bool refuse = true;
+
+  @override
+  Future<void> delete(String key) async {
+    if (refuse && key.startsWith('session.')) throw StateError('unlock prompt dismissed');
+    await super.delete(key);
+  }
+}
+
 void main() {
+  testWidgets('a sign-out the keyring would not delete: signed out, and the row says it is tried again', (
+    tester,
+  ) async {
+    final (_, stored) = storesWith([fernhill()]);
+    final keyring = _RefusingDeletes(stored.values);
+    final container = await pumpApp(tester, overrides: [secretStoreProvider.overrideWithValue(keyring)]);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NeoButton, 'Sign out').first);
+    // The server's sign-out goes out on the real clock, the app's own steps
+    // on the test's.
+    bool signedIn() => container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn;
+    for (var i = 0; i < 100 && signedIn(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    expect(find.text('Sign in again'), findsOneWidget);
+    const notice = 'Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.';
+    expect(find.text(notice), findsOneWidget);
+    expect(keyring.values[fernhill().sessionKey], isNotNull);
+
+    keyring.refuse = false;
+    await container.read(phoneSystemsRepositoryProvider).retryDeletes();
+    await tester.pumpAndSettle();
+    expect(find.text(notice), findsNothing);
+    expect(keyring.values[fernhill().sessionKey], isNull);
+  });
+
   testWidgets('phone systems can be renamed, reordered and removed with per-system data cleanup', (tester) async {
     final container = await pumpApp(tester, systems: [fernhill(), _secondSystem]);
     final prefs = container.read(preferencesProvider);
@@ -123,7 +172,11 @@ void main() {
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
     final linux = defaultTargetPlatform == TargetPlatform.linux;
-    await tester.scrollUntilVisible(find.text('Sign out of this computer'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Sign out of this computer'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Sign out of this phone'), findsNothing);
     expect(find.text('Show calls in the phone’s own call list'), findsNothing, reason: 'a computer has no call list');
     expect(find.text('App lock'), linux ? findsNothing : findsOneWidget, reason: 'Linux has no system lock');
@@ -131,6 +184,7 @@ void main() {
       expect(find.textContaining('Windows Hello'), findsOneWidget);
     }
     expect(find.textContaining('fingerprint'), findsNothing);
+    expect(find.text('Calls when the app is closed', skipOffstage: false), findsNothing, reason: 'no push (#1194)');
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.windows}));
 
   testWidgets('a phone keeps its own wording and the call list switch', (tester) async {
@@ -140,6 +194,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Sign out of this phone'), 200);
     expect(find.text('Sign out of this computer'), findsNothing);
     await tester.scrollUntilVisible(find.text('Show calls in the phone’s own call list'), -200);
+    expect(find.text('Calls when the app is closed', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('notifications show system permission state and keep incoming calls always on', (tester) async {
@@ -323,6 +378,50 @@ void main() {
     expect(shield.blockingScreenshots, isFalse);
   });
 
+  testWidgets('on a computer a window without the focus keeps showing the app, with no cover and no lock', (
+    tester,
+  ) async {
+    var clock = DateTime(2026, 12, 7, 10, 0);
+    final bio = FakeBiometricAuthenticator();
+    final container = await pumpApp(
+      tester,
+      size: const Size(416, 900),
+      biometricAuthenticator: bio,
+      overrides: [
+        settingsClockProvider.overrideWithValue(() => clock),
+        desktopWindowProvider.overrideWithValue(FixedDesktopWindow(const DockCapabilities(DockMode.appBar))),
+        // Nothing read from this machine's autostart.
+        desktopIntegrationProvider.overrideWithValue(
+          DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
+        ),
+      ],
+    );
+    // The strip waits for what the window can do (read before the first
+    // frame in the app).
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const ValueKey('strip')), findsOneWidget);
+
+    // Another window takes the focus: the strip stays in view, uncovered.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(find.byKey(const Key('app-switcher-cover')), findsNothing, reason: 'the logo covered the unfocused window');
+    expect(find.byKey(const ValueKey('strip')).hitTestable(), findsOneWidget);
+
+    // With App lock on, focus lost for long is not leaving the app.
+    await container.read(appLockSettingsProvider.notifier).setEnabled(true);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    clock = clock.add(const Duration(minutes: 30));
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app-lock-screen')), findsNothing, reason: 'focus lost locked the app');
+    expect(find.byKey(const Key('app-switcher-cover')), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.linux}));
+
   testWidgets('hides screen in app switcher whenever signed in or sign-in is open, even with app lock off', (
     tester,
   ) async {
@@ -481,12 +580,13 @@ void main() {
   testWidgets('sessions screen lists app and browser sessions, marks this phone, and allows ending this phone', (
     tester,
   ) async {
+    // The server names this phone's session by the id stored here.
     final securityRepo = FakeAccountSecurityRepository(
       initial: FakeAccountSecurityRepository.defaultSnapshot(
-        currentAppSessionId: 'app-this',
+        currentAppSessionId: 'sess-1',
         appSessions: const [
           AppSession(
-            id: 'app-this',
+            id: 'sess-1',
             name: 'NeoPBX on Pixel 9',
             kind: 'mobile',
             createdAt: '2026-12-01T08:00:00.000Z',
@@ -528,12 +628,12 @@ void main() {
     expect(find.text('NeoPBX on ThinkPad'), findsNothing);
 
     // End this phone's own app session: confirms and signs out locally.
-    await tester.tap(find.byKey(const ValueKey('end-app-session-app-this')));
+    await tester.tap(find.byKey(const ValueKey('end-app-session-sess-1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('signs this phone out'), findsOneWidget);
     await tester.tap(find.text('End').last);
     await tester.pumpAndSettle();
-    expect(securityRepo.endedAppSessionIds, ['app-desktop', 'app-this']);
+    expect(securityRepo.endedAppSessionIds, ['app-desktop', 'sess-1']);
     expect(container.read(phoneSystemsProvider).value!.active!.signedIn, isFalse);
   });
 

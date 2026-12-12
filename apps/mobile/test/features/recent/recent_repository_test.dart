@@ -14,6 +14,7 @@ class _FakeRecentServer {
   bool noExtension = false;
   bool profileFail = false;
   bool recordingsForbidden = false;
+  bool helpLineOnly = false;
   final requests = <({String method, String path, Map<String, String> query})>[];
 
   Future<ServerConnection> start() async {
@@ -149,46 +150,60 @@ class _FakeRecentServer {
     if (path == '/api/calls') {
       final offset = int.tryParse(r.uri.queryParameters['offset'] ?? '0') ?? 0;
       final limit = int.tryParse(r.uri.queryParameters['limit'] ?? '30') ?? 30;
-      final all = [
-        _callJson(
-          id: 'call-in',
-          direction: 'inbound',
-          fromNumber: '+493023125417',
-          fromName: '',
-          toNumber: '200',
-          toExtensionId: 'ext-200',
-          answeredExtensionId: 'ext-200',
-          answeredDeviceId: 'dev-phone',
-          trunkId: 'trunk-main',
-          did: '+493023125000',
-          answeredAt: '2026-12-07T09:15:05Z',
-          talkMs: 125000,
-          outcome: 'answered',
-        ),
-        _callJson(
-          id: 'call-missed',
-          direction: 'inbound',
-          fromNumber: '03023125234',
-          fromName: 'Praxis Dr. Albrecht',
-          toNumber: '200',
-          toExtensionId: 'ext-200',
-          outcome: 'missed',
-        ),
-        _callJson(
-          id: 'call-out',
-          direction: 'internal',
-          fromNumber: '200',
-          fromExtensionId: 'ext-200',
-          fromDeviceId: 'dev-phone',
-          toNumber: '',
-          toName: 'Lea Brandt',
-          toExtensionId: 'ext-202',
-          answeredExtensionId: 'ext-202',
-          answeredAt: '2026-12-07T08:00:02Z',
-          talkMs: 45000,
-          outcome: 'answered',
-        ),
-      ];
+      final all = helpLineOnly
+          ? [
+              _callJson(
+                id: 'call-help',
+                direction: 'outbound',
+                fromNumber: '200',
+                fromExtensionId: 'ext-200',
+                fromDeviceId: 'dev-phone',
+                trunkId: 'trunk-main',
+                answeredAt: '2026-12-07T10:00:02Z',
+                talkMs: 600000,
+                helpLine: true,
+              ),
+            ]
+          : [
+              _callJson(
+                id: 'call-in',
+                direction: 'inbound',
+                fromNumber: '+493023125417',
+                fromName: '',
+                toNumber: '200',
+                toExtensionId: 'ext-200',
+                answeredExtensionId: 'ext-200',
+                answeredDeviceId: 'dev-phone',
+                trunkId: 'trunk-main',
+                did: '+493023125000',
+                answeredAt: '2026-12-07T09:15:05Z',
+                talkMs: 125000,
+                outcome: 'answered',
+              ),
+              _callJson(
+                id: 'call-missed',
+                direction: 'inbound',
+                fromNumber: '03023125234',
+                fromName: 'Praxis Dr. Albrecht',
+                toNumber: '200',
+                toExtensionId: 'ext-200',
+                outcome: 'missed',
+              ),
+              _callJson(
+                id: 'call-out',
+                direction: 'internal',
+                fromNumber: '200',
+                fromExtensionId: 'ext-200',
+                fromDeviceId: 'dev-phone',
+                toNumber: '',
+                toName: 'Lea Brandt',
+                toExtensionId: 'ext-202',
+                answeredExtensionId: 'ext-202',
+                answeredAt: '2026-12-07T08:00:02Z',
+                talkMs: 45000,
+                outcome: 'answered',
+              ),
+            ];
       final slice = all.skip(offset).take(limit).toList();
       return _json(r, 200, {
         'success': true,
@@ -424,6 +439,7 @@ class _FakeRecentServer {
     String? answeredAt,
     int talkMs = 0,
     String outcome = 'answered',
+    bool helpLine = false,
   }) => {
     'id': id,
     'department_id': 'dept-1',
@@ -444,6 +460,8 @@ class _FakeRecentServer {
     'caller_id_presented': fromNumber,
     'anonymous': false,
     'emergency': false,
+    'help_line': helpLine,
+    'missed_as_fax': false,
     'started_at': '2026-12-07T09:15:00Z',
     'answered_at': answeredAt,
     'ended_at': '2026-12-07T09:17:10Z',
@@ -457,6 +475,21 @@ class _FakeRecentServer {
 
 void main() {
   setUp(() => HttpOverrides.global = null);
+
+  test('a call to a help line shows as one, with no number and no call back', () async {
+    final server = _FakeRecentServer()..helpLineOnly = true;
+    final conn = await server.start();
+    addTearDown(server.close);
+
+    final page = await ServerRecentRepository(connection: conn).listCalls(limit: 10, offset: 0);
+    final call = page.items.single;
+    expect(call.helpLine, isTrue);
+    expect(call.kind, RecentCallKind.outgoing);
+    expect(call.name, isEmpty);
+    expect(call.number, isEmpty);
+    expect(call.canCallBack, isFalse);
+    expect(call.talkDuration, const Duration(minutes: 10));
+  });
 
   test('paginates own calls, classifies kinds and resolves detail, quality, recording and transcript', () async {
     final server = _FakeRecentServer();

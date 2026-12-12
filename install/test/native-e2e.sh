@@ -67,12 +67,14 @@ build() {
 }
 
 # files: every file and folder of the system the install may touch, for
-# the check that nothing is left behind
+# the check that nothing is left behind. What the system changes by itself
+# during the test stays out: its state folders, and /var/backups, where
+# Debian's dpkg-db-backup writes around midnight (#1326).
 files() {
 	find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /run -o -path /tmp \
 		-o -path /var/tmp -o -path /var/log/journal -o -path /var/lib/systemd -o -path /var/cache/apt \
 		-o -path /var/lib/apt -o -path /var/cache/debconf -o -path /var/cache/ldconfig -o -path /root \
-		-o -path /var/lib/logrotate \
+		-o -path /var/lib/logrotate -o -path /var/backups \
 		-o -path /src -o -path /artifacts \) -prune -o -print 2>/dev/null | LC_ALL=C sort
 }
 

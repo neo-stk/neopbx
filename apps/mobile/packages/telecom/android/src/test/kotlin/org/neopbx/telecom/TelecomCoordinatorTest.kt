@@ -828,14 +828,18 @@ class TelecomCoordinatorTest {
             WirePushWakeKind.ALERT,
             PushMessageParser.parse(mapOf("handle" to "h2", "server_id" to "s", "kind" to "voicemail"))?.kind,
         )
-        assertNull(PushMessageParser.parse(mapOf("handle" to "h3", "server_id" to "s", "kind" to "fax")))
+        assertEquals(
+            WirePushWakeKind.ALERT,
+            PushMessageParser.parse(mapOf("handle" to "h4", "server_id" to "s", "kind" to "fax"))?.kind,
+        )
+        assertNull(PushMessageParser.parse(mapOf("handle" to "h3", "server_id" to "s", "kind" to "telex")))
 
         val h = createHarness()
         val events = mutableListOf<TelecomEvent>()
         h.coordinator.attachEventSink(events::add)
         h.coordinator.handleFcmDataMessage(mapOf("handle" to "h1", "server_id" to "s", "kind" to "message"))
         h.coordinator.handleFcmDataMessage(mapOf("handle" to "h2", "server_id" to "s", "kind" to "voicemail"))
-        h.coordinator.handleFcmDataMessage(mapOf("handle" to "h3", "server_id" to "s", "kind" to "fax"))
+        h.coordinator.handleFcmDataMessage(mapOf("handle" to "h3", "server_id" to "s", "kind" to "telex"))
         assertTrue(h.telecomPort.incomingCalls.isEmpty(), "a message or voicemail wake rang")
         val wakes = events.filterIsInstance<TelecomEvent.PushWakeReceived>()
         assertEquals(listOf("h1", "h2"), wakes.map { it.payload.handle })

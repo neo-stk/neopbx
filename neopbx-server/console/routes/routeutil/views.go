@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/auth/oidc"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
@@ -39,8 +40,11 @@ type User struct {
 	IdentitySource string `json:"identity_source"`
 	// IdentityProviderID and IdentityProviderName name the OpenID Connect
 	// provider of an oidc account; both "" for other accounts.
-	IdentityProviderID   string       `json:"identity_provider_id"`
-	IdentityProviderName string       `json:"identity_provider_name"`
+	IdentityProviderID   string `json:"identity_provider_id"`
+	IdentityProviderName string `json:"identity_provider_name"`
+	// IdentityProviderKind names a provider the console's help knows by
+	// its issuer (oidc.ProviderKind), "" for others and other accounts.
+	IdentityProviderKind string       `json:"identity_provider_kind"`
 	SystemRole           string       `json:"system_role"`
 	SystemRoleLabel      string       `json:"system_role_label"`
 	SecondFactor         string       `json:"second_factor"`
@@ -110,20 +114,22 @@ func UsersOf(ctx context.Context, r *http.Request, q store.Querier, accounts []a
 	}
 	if len(providers) > 0 {
 		in, args := store.In(providers)
-		names := map[string]string{}
-		if err := eachRow(ctx, q, `SELECT id, name FROM oidc_providers WHERE id IN `+in, args, func(s scanner) error {
+		names, kinds := map[string]string{}, map[string]string{}
+		if err := eachRow(ctx, q, `SELECT id, name, issuer_url FROM oidc_providers WHERE id IN `+in, args, func(s scanner) error {
 			var id int64
-			var name string
-			if err := s.Scan(&id, &name); err != nil {
+			var name, issuer string
+			if err := s.Scan(&id, &name, &issuer); err != nil {
 				return err
 			}
 			names[IDText(id)] = name
+			kinds[IDText(id)] = oidc.ProviderKind(issuer)
 			return nil
 		}); err != nil {
 			return nil, err
 		}
 		for i := range out {
 			out[i].IdentityProviderName = names[out[i].IdentityProviderID]
+			out[i].IdentityProviderKind = kinds[out[i].IdentityProviderID]
 		}
 	}
 	in, args := store.In(ids)
