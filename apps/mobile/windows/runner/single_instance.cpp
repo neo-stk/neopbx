@@ -104,6 +104,15 @@ void SetStartArguments(const std::vector<std::string>& arguments) {
   g_start_arguments = arguments;
 }
 
+// --server=https://... : the phone system to set up on the first start.
+std::string StartServer() {
+  const std::string prefix = "--server=";
+  for (const auto& a : g_start_arguments) {
+    if (a.rfind(prefix, 0) == 0) return a.substr(prefix.size());
+  }
+  return std::string();
+}
+
 bool StartedHidden() {
   for (const auto& a : g_start_arguments) {
     if (a == "--hidden") return true;
@@ -126,6 +135,7 @@ void RegisterDesktopLinksChannel(flutter::BinaryMessenger* messenger) {
           result->Success(EncodableValue(EncodableMap{
               {EncodableValue("links"), EncodableValue(std::move(links))},
               {EncodableValue("hidden"), EncodableValue(StartedHidden())},
+              {EncodableValue("server"), EncodableValue(StartServer())},
           }));
           return;
         }

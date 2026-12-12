@@ -92,6 +92,9 @@ func (c *Call) partiesChanged() { c.companionsDue = true }
 // companions about changed parties.
 func (e *Engine) stepDone() {
 	for _, c := range e.order {
+		if c.listen != nil {
+			c.listenAnswered()
+		}
 		if c.ended || !c.companionsDue || c.state != CallTalking {
 			continue
 		}

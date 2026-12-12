@@ -10,7 +10,9 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -163,7 +165,7 @@ func (f *fixture) audits(action string) int {
 }
 
 func TestBoxesKeepTheirNumberAndWhoReadsThem(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		tom := f.account("tom", "tom@fernhill.example", f.sales)
@@ -199,7 +201,8 @@ func TestBoxesKeepTheirNumberAndWhoReadsThem(t *testing.T) {
 			}
 			return strings.Join(out, ", ")
 		}
-		if got := names(jana, access.Scope{}); got != "Jana's fax" {
+		// The default department has the box the server made for it (migration 0063).
+		if got := names(jana, access.Scope{}); got != "Main, Jana's fax" {
 			t.Errorf("Jana reads %q", got)
 		}
 		if got := names(tom, access.Scope{}); got != "Sales fax, Team fax" {
@@ -232,7 +235,7 @@ func TestBoxesKeepTheirNumberAndWhoReadsThem(t *testing.T) {
 // only, so a company's admin cannot let people of another company read
 // its faxes, nor find out which account ids exist there.
 func TestMultiCompanySharedBoxesTakeMembersOfTheirOwnDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		tom := f.account("tom", "tom@fernhill.example", f.sales)
@@ -270,15 +273,26 @@ func faxTIFF(t *testing.T, pages int) []byte {
 }
 
 func TestAReceivedFaxBecomesAPDFAndGoesOutByMail(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		ext := f.extension("201", f.main, jana)
 		b := f.box(Box{DepartmentID: f.main, Name: "Jana's fax", Kind: KindUser, ExtensionID: &ext, MailTo: []string{"office@fernhill.example"}, MailMembers: true})
 		token := newToken()
+		progress := f.s.progressIn(token)
 		f.s.enqueue(job{kind: jobStart, token: token, boxID: b.ID, from: "+493023125950", callID: "c1", at: f.now})
 		f.s.RunOnce(f.ctx)
-		list, _, _ := ListFaxes(f.ctx, db, FaxFilter{Scope: access.Scope{All: true}}, 10, 0)
+		every := FaxFilter{Scope: access.Scope{All: true}, EditScope: access.Scope{All: true}}
+		// Answered, the machines negotiate: nobody sees a fax yet.
+		progress(engine.FaxProgress{CallID: "c1", FaxCall: engine.FaxCall{Direction: engine.FaxIn, Stage: engine.FaxConnected}})
+		f.s.RunOnce(f.ctx)
+		if list, _, _ := ListFaxes(f.ctx, db, every, 10, 0); len(list) != 0 {
+			t.Fatalf("before the first page: %+v", list)
+		}
+		// The first page begins: the fax shows, receiving.
+		progress(engine.FaxProgress{CallID: "c1", FaxCall: engine.FaxCall{Direction: engine.FaxIn, Stage: engine.FaxTransferring, Page: 1}})
+		f.s.RunOnce(f.ctx)
+		list, _, _ := ListFaxes(f.ctx, db, every, 10, 0)
 		if len(list) != 1 || list[0].Status != StatusReceiving || list[0].RemoteNumber != "+493023125950" {
 			t.Fatalf("while receiving: %+v", list)
 		}
@@ -320,16 +334,16 @@ func TestAReceivedFaxBecomesAPDFAndGoesOutByMail(t *testing.T) {
 }
 
 func TestAFaxThatIsNoImageIsRecordedAsFailed(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		b := f.box(Box{DepartmentID: f.main, Name: "Office", Kind: KindDepartment, MailTo: []string{"office@fernhill.example"}})
 		token := newToken()
 		f.s.enqueue(job{kind: jobStart, token: token, boxID: b.ID, from: "", callID: "c1", at: f.now})
 		_ = os.WriteFile(f.s.spoolFile(token), []byte("II*\x00garbage that a stranger sent"), 0o640)
-		f.s.enqueue(job{kind: jobReceived, token: token, result: engine.FaxResult{Status: "FAILED", Error: "HANGUP", Outcome: engine.OutcomeAnswered}})
+		f.s.enqueue(job{kind: jobReceived, token: token, result: engine.FaxResult{Status: "FAILED", Error: "HANGUP", Outcome: engine.OutcomeAnswered, PageStarted: true}})
 		f.s.RunOnce(f.ctx)
-		list, _, _ := ListFaxes(f.ctx, db, FaxFilter{Scope: access.Scope{All: true}}, 10, 0)
-		if len(list) != 1 || list[0].Status != StatusFailed || list[0].Error != "hung_up" || list[0].HasDocument {
+		list, _, _ := ListFaxes(f.ctx, db, FaxFilter{Scope: access.Scope{All: true}, EditScope: access.Scope{All: true}}, 10, 0)
+		if len(list) != 1 || list[0].Status != StatusFailed || list[0].Error != ReasonLineDropped || list[0].HasDocument {
 			t.Fatalf("faxes %+v", list)
 		}
 		if len(f.sinkMails()) != 0 {
@@ -355,7 +369,14 @@ func (s *fakeSender) SendFax(ctx context.Context, req engine.FaxSendRequest) (st
 	return "c" + idText(int64(len(s.reqs))), nil
 }
 
+// pngUpload is a page of stripes as a PNG file. It is drawn once: under
+// the race detector a drawing takes a quarter of a second, and a test that
+// mails dozens of them paid it for each.
 func pngUpload(t *testing.T) []byte {
+	return slices.Clone(stripesPNG())
+}
+
+var stripesPNG = sync.OnceValue(func() []byte {
 	img := image.NewGray(image.Rect(0, 0, 600, 800))
 	for y := 0; y < 800; y++ {
 		for x := 0; x < 600; x++ {
@@ -365,7 +386,7 @@ func pngUpload(t *testing.T) []byte {
 	var b bytes.Buffer
 	_ = png.Encode(&b, img)
 	return b.Bytes()
-}
+})
 
 func (f *fixture) sender() (int64, Box) {
 	jana := f.account("jana", "jana@fernhill.example", f.main)
@@ -382,7 +403,7 @@ func (f *fixture) submit(account int64, b Box, number string, upload []byte, cov
 }
 
 func TestASubmittedFaxIsQueuedSentAndReported(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		x, err := f.submit(jana, b, "030 23125-950", pngUpload(t), true)
@@ -441,7 +462,7 @@ func TestASubmittedFaxIsQueuedSentAndReported(t *testing.T) {
 }
 
 func TestABusyFaxIsTriedAgainThenGivenUp(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		set := DefaultSettings()
 		set.Attempts, set.RetryMinutes = 2, 10
@@ -483,7 +504,7 @@ func TestABusyFaxIsTriedAgainThenGivenUp(t *testing.T) {
 			t.Fatalf("report %+v", mails)
 		}
 		// A retry gives it a new set of tries.
-		got, err = f.s.Retry(f.ctx, got, func(tx *store.Tx) error { return nil })
+		got, err = f.s.Retry(f.ctx, got, *got.SentBy, func(tx *store.Tx) error { return nil })
 		if err != nil || got.Status != StatusQueued || got.MaxAttempts != 4 {
 			t.Fatalf("retry %+v %v", got, err)
 		}
@@ -494,21 +515,21 @@ func TestABusyFaxIsTriedAgainThenGivenUp(t *testing.T) {
 }
 
 func TestARefusedNumberFailsAtOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		x, _ := f.submit(jana, b, "03023125950", pngUpload(t), false)
 		f.s.Attach(&fakeSender{err: &engine.FaxRefusedError{Kind: engine.DecideBarred}})
 		f.s.RunOnce(f.ctx)
 		f.s.RunOnce(f.ctx)
-		if got, _ := GetFax(f.ctx, db, x.ID); got.Status != StatusFailed || got.Error != "barred" || got.Attempts != 1 {
+		if got, _ := GetFax(f.ctx, db, x.ID); got.Status != StatusFailed || got.Error != ReasonNumberNotAllowed || got.Detail != "BARRED" || got.Attempts != 1 {
 			t.Fatalf("barred fax %+v", got)
 		}
 	})
 }
 
 func TestUploadsThatAreNoDocumentLeaveNothingBehind(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		cases := []struct {
@@ -526,9 +547,9 @@ func TestUploadsThatAreNoDocumentLeaveNothingBehind(t *testing.T) {
 				t.Errorf("upload %q: %v, want %v", truncate(c.upload), err, c.want)
 			}
 		}
-		for _, n := range []string{"112", "abc", ""} {
-			if _, err := f.submit(jana, b, n, pngUpload(t), false); !errors.Is(err, ErrRecipientInvalid) {
-				t.Errorf("number %q: %v", n, err)
+		for n, want := range map[string]error{"112": ErrRecipientEmergency, "abc": ErrRecipientInvalid, "": ErrRecipientInvalid} {
+			if _, err := f.submit(jana, b, n, pngUpload(t), false); !errors.Is(err, want) {
+				t.Errorf("number %q: %v, want %v", n, err, want)
 			}
 		}
 		var n int
@@ -553,7 +574,7 @@ func truncate(b []byte) string {
 }
 
 func TestAFaxToAnInternalBoxArrivesAtOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		office := f.box(Box{DepartmentID: f.main, Name: "Office", Kind: KindDepartment, Number: "888", MailTo: []string{"office@fernhill.example"}})
@@ -575,7 +596,7 @@ func TestAFaxToAnInternalBoxArrivesAtOnce(t *testing.T) {
 }
 
 func TestRetentionDeletesOldFaxesWithTheirFiles(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		old, _ := f.submit(jana, b, "888", nil, true)
@@ -603,7 +624,7 @@ func TestRetentionDeletesOldFaxesWithTheirFiles(t *testing.T) {
 }
 
 func TestFaxDetectionMarksTheDIDsThatListen(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		b := f.box(Box{DepartmentID: f.main, Name: "Office", Kind: KindDepartment})
 		f.s.cache.Load().detect["+493023125001"] = b.ID
@@ -631,7 +652,7 @@ func TestTheCoverLeavesOutEmptyLines(t *testing.T) {
 }
 
 func TestThePartTurnsOnT38ForAdapters(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		ext := f.extension("201", f.main, 0)
 		var adapter, phone int64

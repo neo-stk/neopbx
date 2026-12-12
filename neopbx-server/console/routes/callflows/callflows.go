@@ -163,20 +163,9 @@ func (h *handlers) env(ctx context.Context, flowID, dept int64) (callflows.Env, 
 			}
 			return strconv.FormatInt(flowID, 10)
 		}(),
-		SendsTo: func(id string) []string {
-			n, err := strconv.ParseInt(id, 10, 64)
-			if err != nil {
-				return nil
-			}
-			f, err := callflows.Get(ctx, q, n)
-			if err != nil || f.PublishedVersion == 0 {
-				return nil
-			}
-			d, _, err := callflows.GetVersion(ctx, q, n, f.PublishedVersion)
-			if err != nil {
-				return nil
-			}
-			return callflows.FlowTargets(d)
+		SendsTo: func(d calling.Destination) []calling.Destination {
+			out, _ := calling.Onward(ctx, q, d)
+			return out
 		},
 		Language: func(code string) bool {
 			base, _, _ := strings.Cut(code, "-")

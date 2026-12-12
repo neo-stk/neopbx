@@ -93,4 +93,33 @@ describe('emergency numbers in the desktop app (#1258, P90)', () => {
 			)
 		).toBeNull();
 	});
+
+	it('a list over the limits counts as none (#1363)', () => {
+		const forms = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`0${i}`, '112']));
+		const list = (numbers: string[], f: Record<string, string>) => ({ country: 'DE', numbers, forms: f });
+		expect(parseEmergencyList(list(['110', '112'], forms(5000)))).not.toBeNull();
+		expect(parseEmergencyList(list(['110', '112'], forms(5001)))).toBeNull();
+		expect(
+			parseEmergencyList(
+				list(
+					Array.from({ length: 65 }, (_, i) => `1${i}`),
+					forms(2)
+				)
+			)
+		).toBeNull();
+		expect(parseEmergencyList(list(['112'], { ['1'.repeat(41)]: '112' }))).toBeNull();
+		expect(parseEmergencyList(list(['112'], { '0112': '1'.repeat(41) }))).toBeNull();
+		// Without a list, every country's numbers count
+		expect(isEmergencyNumber('17', [parseEmergencyList(list(['110', '112'], forms(5001)))])).toBe(true);
+	});
+
+	it('gives up on a server that does not answer within the time a link waits (#1362)', async () => {
+		const silent = (_url: string, init: RequestInit) =>
+			new Promise<Response>((_, reject) =>
+				init.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+			);
+		const started = Date.now();
+		expect(await fetchEmergencyList('https://one.example.com', silent, 50)).toBeNull();
+		expect(Date.now() - started).toBeLessThan(1_000);
+	});
 });

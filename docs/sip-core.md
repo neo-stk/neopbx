@@ -20,9 +20,10 @@ at any ordinary SIP server, over UDP, TCP or TLS, with RTP or SRTP.
 
 ## What it does
 
-- TLS checks the server's certificate and host name, with TLS 1.2 at least, against the
-  authorities in the engine's CA file. The system's trust store is not loaded yet (#1353): without
-  a CA file no TLS account registers.
+- TLS checks the server's certificate and host name, with TLS 1.2 at least. Without a CA file the
+  system's authorities count: OpenSSL's default paths on Linux, the system's folders on Android,
+  and on Windows, macOS and iOS the system itself checks the chain (so roots it fetches on demand
+  and those a profile or an administrator added count too). A CA file replaces them.
 - Accounts by address, password, outbound proxy, transport (UDP, TCP, TLS, WS, WSS), media
   encryption (RTP, SDES-SRTP optional or required, DTLS-SRTP), STUN, TURN and ICE, codecs, the
   message lamp and RFC 5626 keep-alives. Several at once.
@@ -36,22 +37,27 @@ at any ordinary SIP server, over UDP, TCP or TLS, with RTP or SRTP.
   suppresses noise; on the phones the system's voice processing does (AAudio's voice
   communication preset, iOS's voice processing unit).
 
-Every function runs on the engine's thread and returns when it is done there. Events (a call
-rings, a registration fails, a lamp changes) come in order on `SipCore.events`.
+Every function runs on the engine's thread, called from a helper isolate one after the other, and
+completes when it is done there, so an engine that hangs never freezes the app. Events (a call
+rings, a registration fails, a lamp changes) come in order on `SipCore.events`, through a native
+port of the isolate that started the engine. When that isolate ends (a hot restart, a background
+isolate that is done) the engine runs on, keeps the events, and the next `start()` takes it over
+with its accounts and calls.
 
 ```dart
-final core = SipCore.instance..start();
+final core = SipCore.instance;
 core.events.listen(print);
-core.addAccount('office', const SipAccountConfig(
+await core.start();
+await core.addAccount('office', const SipAccountConfig(
   aor: 'sip:201@pbx.example.com',
   password: '…',
   transport: SipTransport.tls,
   mediaEncryption: SipMediaEncryption.sdes,
   messageWaiting: true,
 ));
-final call = core.dial('office', 'sip:202@pbx.example.com');
-core.hold(call);
-core.attendedTransfer(call, consult);
+final call = await core.dial('office', 'sip:202@pbx.example.com');
+await core.hold(call);
+await core.attendedTransfer(call, consult);
 ```
 
 ## Building
@@ -61,9 +67,10 @@ target takes some minutes and is kept in the hooks' folder (`.dart_tool/hooks_ru
 `native/` changes. The hook needs:
 
 - bash (on Windows the one of Git for Windows), git, CMake 3.18 and a C compiler;
-- perl and make for OpenSSL on Android, iOS and macOS, which is built from source there;
-- OpenSSL 3 on Linux (`libssl-dev`) and on Windows (`C:\Program Files\OpenSSL`, for example from
-  `choco install openssl`; its DLLs are bundled next to the engine's);
+- OpenSSL is built from source for Android, iOS, macOS and Windows: perl and make on Android, iOS
+  and macOS; Strawberry Perl and Visual Studio's C++ tools (nmake) on Windows (`OPENSSL_PERL`
+  names another Windows perl);
+- OpenSSL 3 on Linux (`libssl-dev`);
 - on Linux `libpulse-dev` and `libasound2-dev` for the sound drivers;
 - for Android the NDK the app builds with, and a Linux or macOS machine (OpenSSL's build needs
   make).
@@ -86,6 +93,11 @@ native/selftest.sh /tmp/sipcore/prefix/bin/sipcore-cli
   audio cannot ride out (`SIPCORE_SELFTEST_NO_AEC=1` leaves them out). A variant still running
   after 180 s fails (`SIPCORE_SELFTEST_LIMIT` sets other seconds). `SIPCORE_AEC_DEBUG=1` prints
   the echo canceller's alignment every second.
+- `native/trusttest.sh` with `native/test/trust-ca.sh`: TLS without a CA file. A throwaway
+  authority's certificate is refused, then accepted once the authority is in the system's store,
+  and its certificate for another address stays refused. Each CI job adds the authority to its
+  system's store (`update-ca-certificates`, `security add-trusted-cert`, `certutil`, the
+  simulator's keychain, /system in the emulator with `native/test/android-trust.sh`).
 - `native/test/patches_test.c`: the baresip patch, failing without it.
 - `neopbx-server/calls/sipcore`: the engine as an ordinary SIP device of NeoPBX's Asterisk, with
   phones of the farm at the other end: registration over UDP and over TLS, the busy lamp and the
@@ -93,7 +105,10 @@ native/selftest.sh /tmp/sipcore/prefix/bin/sipcore-cli
   ways, blind and attended transfer, a local conference of three
   (`NEOPBX_SIPCORE_DIR=<build>/bin go test -tags calls ./calls/sipcore/`).
 - `test/sip_core_test.dart` (`dart test`) and `example/integration_test` (`flutter test
-  integration_test -d <device>`): the loopback call through the Dart interface.
+  integration_test -d <device>`): the loopback call through the Dart interface. The Dart test also
+  starts the engine in an isolate that ends, has the engine report events while no isolate listens
+  and takes it over; and checks that a call into a stuck engine (`testStall`) leaves the calling
+  isolate running and that calls keep their order.
 
 CI runs them in the jobs "sip core on Linux", "… on macOS", "… on Windows", "… on Android" (the
 example app built for arm, arm64 and x86_64, the call in the emulator) and "… on iOS" (built for

@@ -96,9 +96,6 @@ macos-arm64|macos-x64)
 	;;
 windows-x64)
 	cmake_args+=(-A x64)
-	openssl_root=${OPENSSL_ROOT_DIR:-"C:/Program Files/OpenSSL"}
-	# The system's OpenSSL DLLs go next to sipcore.dll.
-	openssl_dynamic=1
 	modules="$modules;wasapi"
 	;;
 android-*)
@@ -149,9 +146,40 @@ macos-*|ios-*)
 	;;
 esac
 
-# OpenSSL for the phones and macOS: built here, static, no programs, so
-# nothing of the build machine's ends up in the app.
+# OpenSSL for every system but Linux (which has its own): built here,
+# static, no programs, so nothing of the build machine's ends up in the app.
 case $target in
+windows-x64)
+	fetch openssl "$OPENSSL_REPO" "$OPENSSL_TAG" "$OPENSSL_COMMIT"
+	if [ ! -f "$prefix/lib/libssl.lib" ]; then
+		say "building OpenSSL for $target"
+		rm -rf "$out/openssl" && cp -R "$src/openssl" "$out/openssl"
+		# OpenSSL's Windows build wants a Windows perl (Strawberry Perl),
+		# not Git's, and nmake from Visual Studio's environment.
+		perl=${OPENSSL_PERL:-}
+		[ -n "$perl" ] || for c in /c/Strawberry/perl/bin/perl.exe "/c/Program Files/Strawberry/perl/bin/perl.exe"; do
+			[ -x "$c" ] && perl=$c && break
+		done
+		[ -n "$perl" ] || { say "OpenSSL needs Strawberry Perl (or OPENSSL_PERL)"; exit 1; }
+		vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+		vs=$("$vswhere" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
+			-property installationPath | tr -d '\r')
+		[ -n "$vs" ] || { say "OpenSSL needs Visual Studio's C++ tools"; exit 1; }
+		# no-asm: no NASM to install; AES for SRTP and TLS stays fast enough
+		# for calls.
+		cat > "$out/openssl/sipcore-build.bat" <<BAT
+@echo off
+call "$(cygpath -w "$vs")\VC\Auxiliary\Build\vcvars64.bat" > nul || exit /b 1
+"$(cygpath -w "$perl")" Configure VC-WIN64A no-shared no-asm no-tests no-apps no-docs ^
+  --prefix="$(cygpath -w "$prefix")" --openssldir="$(cygpath -w "$prefix")\ssl" --libdir=lib > nul || exit /b 1
+nmake /nologo build_libs > nul || exit /b 1
+nmake /nologo install_dev > nul || exit /b 1
+BAT
+		(cd "$out/openssl" && MSYS2_ARG_CONV_EXCL='*' cmd /c sipcore-build.bat) > "$out/build-openssl.log" 2>&1 ||
+			{ tail -40 "$out/build-openssl.log"; exit 1; }
+	fi
+	openssl_root=$prefix
+	;;
 android-*|ios-*|macos-*)
 	fetch openssl "$OPENSSL_REPO" "$OPENSSL_TAG" "$OPENSSL_COMMIT"
 	if [ ! -f "$prefix/lib/libssl.a" ]; then
@@ -194,8 +222,7 @@ android-*|ios-*|macos-*)
 	;;
 esac
 if [ -n "$openssl_root" ]; then
-	cmake_args+=(-DOPENSSL_ROOT_DIR="$(p "$openssl_root")")
-	[ "${openssl_dynamic:-0}" = 1 ] || cmake_args+=(-DOPENSSL_USE_STATIC_LIBS=TRUE)
+	cmake_args+=(-DOPENSSL_ROOT_DIR="$(p "$openssl_root")" -DOPENSSL_USE_STATIC_LIBS=TRUE)
 fi
 
 build() { # name source-dir extra-args...

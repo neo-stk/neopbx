@@ -126,6 +126,8 @@ export const Call = v.object({
 	emergency: v.boolean(),
 	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
 	help_line: v.boolean(),
+	/** Fax detection took it from ringing phones and no page arrived: a missed call (docs/fax.md) */
+	missed_as_fax: v.boolean(),
 	started_at: v.string(),
 	answered_at: TimeOrNull,
 	ended_at: TimeOrNull,
@@ -143,7 +145,9 @@ export const Call = v.object({
 	menu_name: v.optional(v.string()),
 	/** Only in GET /api/calls/{id} */
 	legs: v.optional(v.array(CallLeg)),
-	segments: v.optional(v.array(CallSegment))
+	segments: v.optional(v.array(CallSegment)),
+	kind: v.optional(v.picklist(['voice', 'fax'])),
+	fax_box_id: v.optional(v.string())
 });
 export type Call = v.InferOutput<typeof Call>;
 
@@ -230,6 +234,19 @@ export type LiveParty = v.InferOutput<typeof LiveParty>;
 
 export const LIVE_STATES = ['routing', 'ringing', 'talking', 'ended'] as const;
 
+/** The fax of a fax call (docs/fax.md, A fax call in the call data) */
+export const CallFax = v.object({
+	box_id: v.string(),
+	direction: v.picklist(['in', 'out']),
+	stage: v.picklist(['dialling', 'connected', 'transferring', 'ended']),
+	page: v.number(),
+	pages_done: v.number(),
+	page_count: v.number(),
+	rate_bps: v.number(),
+	t38: v.boolean()
+});
+export type CallFax = v.InferOutput<typeof CallFax>;
+
 export const LiveCall = v.object({
 	id: v.string(),
 	state: v.picklist(LIVE_STATES),
@@ -253,7 +270,9 @@ export const LiveCall = v.object({
 	/** Who talks now: two, or three in a conference of three; empty while it rings */
 	parties: v.array(LiveParty),
 	/** The party that holds the call */
-	held_by: v.nullable(LiveParty)
+	held_by: v.nullable(LiveParty),
+	kind: v.optional(v.picklist(['voice', 'fax'])),
+	fax: v.optional(v.nullable(CallFax))
 });
 export type LiveCall = v.InferOutput<typeof LiveCall>;
 

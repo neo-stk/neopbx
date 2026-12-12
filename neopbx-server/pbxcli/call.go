@@ -130,14 +130,17 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 	}
 	switch {
 	case cmd.Upload != "":
-		if o.file == "" {
+		if len(o.files) == 0 {
 			return req, usagef("%s needs --file PATH", cmd.Name)
 		}
 		if cmd.Upload == rawUpload {
 			if len(body) != 0 {
 				return req, usagef("%s takes only the file as its request body", cmd.Name)
 			}
-			req.upload = &upload{path: o.file}
+			if len(o.files) > 1 {
+				return req, usagef("%s takes one file", cmd.Name)
+			}
+			req.upload = &upload{paths: o.files}
 			break
 		}
 		fields := map[string]string{}
@@ -150,13 +153,13 @@ func buildRequest(cmd *Command, o *options, stdin io.Reader) (request, error) {
 				fields[k] = string(b)
 			}
 		}
-		req.upload = &upload{field: cmd.Upload, path: o.file, fields: fields}
+		req.upload = &upload{field: cmd.Upload, paths: o.files, fields: fields}
 	case len(body) > 0:
 		if req.method == "GET" {
 			return req, usagef("%s only reads: give its options as flags or -q key=value, not as body fields", cmd.Name)
 		}
 		req.body = body
-	case o.file != "":
+	case len(o.files) > 0:
 		return req, usagef("%s takes no file", cmd.Name)
 	}
 	return req, nil
@@ -286,6 +289,13 @@ func callCommand(cmd *Command, o *options, env *Env) int {
 		return reportConnError(env, err)
 	} else if failed != nil {
 		return show(env, cmd, o, failed)
+	}
+	if o.follow {
+		if cmd.Follow == nil {
+			fmt.Fprintf(env.Stderr, "neopbx: %s takes no --follow\n", cmd.Name)
+			return ExitUsage
+		}
+		return follow(cmd, o, env, c, req)
 	}
 	var res *response
 	if cmd.List && o.all {

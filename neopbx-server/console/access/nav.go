@@ -147,7 +147,6 @@ var navigation = []navAreaDef{
 			{id: "phone-queues", href: "/phone/queues", textKey: "server.nav.my_queues", keywords: "agent break login"},
 			{id: "phone-status", href: "/phone/status", textKey: "server.nav.my_status", keywords: "forwarding rules dnd pin"},
 			{id: "phone-voicemail", href: "/phone/voicemail/manage", textKey: "server.nav.my_voicemail", keywords: "voicemail greetings pin mailbox"},
-			{id: "phone-fax", href: "/phone/fax", textKey: "server.nav.fax", keywords: "send receive pdf"},
 			{id: "phone-recordings", href: "/phone/recordings", textKey: "server.nav.recordings", keywords: "audio listen"},
 			{id: "phone-transcripts", href: "/phone/transcripts", textKey: "server.nav.transcripts", keywords: "speech summary search"},
 			{id: "phone-calls", href: "/phone/calls", textKey: "server.nav.call_log", keywords: "history cdr export"},
@@ -169,7 +168,7 @@ var navigation = []navAreaDef{
 			},
 			{id: "wallboard", href: "/supervisor/wallboard", textKey: "server.nav.wallboard", keywords: "kiosk screen display queue", permission: "queue.view", panel: "queues"},
 			{
-				id: "calls", textKey: "server.nav.entry_calls", keywords: "call log history cdr recordings transcripts faxes",
+				id: "calls", textKey: "server.nav.entry_calls", keywords: "call log history cdr recordings transcripts faxes fax boxes",
 				tabs: []navTabDef{
 					{
 						id: "call-log", href: "/supervisor/calls", textKey: "server.nav.call_log", keywords: "history cdr export recordings transcripts speech summary",
@@ -179,7 +178,24 @@ var navigation = []navAreaDef{
 							{permission: "voicemail.view", panel: "voicemail"},
 						},
 					},
-					{id: "faxes", href: "/supervisor/calls/faxes", textKey: "server.nav.faxes", keywords: "fax pdf send receive", permission: "fax.view", panel: "fax"},
+					{
+						id: "faxes", href: "/supervisor/calls/faxes", textKey: "server.nav.faxes", keywords: "fax pdf send receive",
+						anyOf: []navCheck{
+							{permission: "fax.view", panel: "fax"},
+							// fax.edit is no level of the fax panel; Has still
+							// follows the panel's cap
+							{permission: "fax.edit"},
+						},
+					},
+					{
+						// The boxes are a view of the fax page: one row of tabs
+						// for the entry, no second row on the page (#1548)
+						id: "fax-boxes", href: "/supervisor/calls/faxes?tab=boxes", textKey: "server.nav.fax_boxes", keywords: "fax box mailbox members numbers",
+						anyOf: []navCheck{
+							{permission: "fax.view", panel: "fax"},
+							{permission: "fax.edit"},
+						},
+					},
 				},
 			},
 			{id: "reports", href: "/supervisor/reports", textKey: "server.nav.reports", keywords: "statistics analytics schedule csv", permission: "report.view", panel: "reports"},
@@ -209,7 +225,6 @@ var navigation = []navAreaDef{
 					{id: "call-flows", href: "/admin/incoming-calls/call-flows", textKey: "server.nav.call_flows", keywords: "flow designer routing", permission: "callflow.view", panel: "call_flows"},
 					{id: "announcements", href: "/admin/incoming-calls/announcements", textKey: "server.nav.announcements", keywords: "prompts audio greetings music on hold moh", permission: "prompt.view", panel: "prompts"},
 					{id: "shared-voicemail", href: "/admin/incoming-calls/voicemail", textKey: "server.nav.shared_voicemail", keywords: "mailboxes voicemail boxes", permission: "voicemail.view", panel: "voicemail"},
-					{id: "fax-numbers", href: "/admin/incoming-calls/fax", textKey: "server.nav.fax_numbers", keywords: "fax boxes detection", permission: "fax.edit", panel: "fax"},
 				},
 			},
 			{
@@ -309,7 +324,6 @@ var panelPages = []PanelPage{
 	{Prefix: "/admin/incoming-calls/call-flows", Section: "call_flows"},
 	{Prefix: "/admin/incoming-calls/announcements", Section: "prompts"},
 	{Prefix: "/admin/incoming-calls/voicemail", Section: "voicemail"},
-	{Prefix: "/admin/incoming-calls/fax", Section: "fax"},
 	// Admin > Lines
 	{Path: "/admin/lines", Section: "trunks"},
 	{Prefix: "/admin/lines/providers", Section: "trunks"},

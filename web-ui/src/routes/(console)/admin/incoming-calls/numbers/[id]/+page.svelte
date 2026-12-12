@@ -17,6 +17,12 @@
   - 4 Outside office hours, and during breaks and on holidays when they
     differ.
 
+  Under the heading Fax, apart from the path and its Save, "Takes faxes"
+  is one switch that acts at once
+  (PUT/DELETE /api/fax/detection/{did}, number.edit): the server picks the
+  box, the line under it names the box and Change picks another one. When
+  the line's last calls never reached the number, one line says so.
+
   Save path saves each part through its own route: the number
   (PATCH /api/dids/{id}, number.edit), the menu, ring group or queue. The
   server checks every permission again. Number settings (number, line,
@@ -50,6 +56,9 @@
 		type Trunk
 	} from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
+	import { allBoxes, listDetection, removeDetection, setDetection, type DIDFax } from '#lib/api/fax.ts';
+	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
+	import { numberNote, type Line } from '#lib/fax/listen.ts';
 	import { formatPhone, formatWeekday } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import PathLine from '#lib/incoming/PathLine.svelte';
@@ -117,6 +126,10 @@
 	let notFound = $state(false);
 	let menuScheduleId = $state('');
 	let forwardingExceptions = $state(0);
+	/** The box the number's fax machines go to, null when it takes no faxes */
+	let fax = $state.raw<DIDFax | null>(null);
+	/** What the line's last calls say about the switch, when it is on */
+	let faxNote = $state.raw<Line | null>(null);
 	/** What is saved, to send only the parts that changed */
 	let saved: Values | null = null;
 
@@ -312,6 +325,16 @@
 		};
 	}
 
+	async function loadFaxNote(didId: string, on: boolean) {
+		faxNote = null;
+		if (!on) return;
+		try {
+			faxNote = numberNote((await listDetection()).find((x) => x.did_id === didId));
+		} catch {
+			// The line is a hint; the switch works without it
+		}
+	}
+
 	async function load() {
 		try {
 			const [d, p] = await Promise.all([getDID(id), getIncomingPath(id)]);
@@ -327,6 +350,8 @@
 			};
 			did = d;
 			path = p;
+			fax = d.fax_detection;
+			void loadFaxNote(d.id, !!d.fax_detection);
 			preview = null;
 			menuScheduleId = part.menuScheduleId;
 			forwardingExceptions = part.exceptions;
@@ -566,9 +591,6 @@
 				{preview ? t('incoming.preview_title') : t('incoming.what_happens')}
 			</h2>
 			<PathLine path={shown} />
-			{#if shown.fax_detect}
-				<p class="note">{t('incoming.fax_detect')}</p>
-			{/if}
 			{#if shown.caller_rules > 0}
 				<p class="note">
 					{t('incoming.caller_rules', { count: shown.caller_rules })}
@@ -600,6 +622,29 @@
 					{/if}
 				</p>
 			{/if}
+		</section>
+
+		<section class="number-fax-section" aria-labelledby="number-fax-title">
+			<h2 id="number-fax-title" class="path-preview-label">{t('fax.section')}</h2>
+			<FaxSwitch
+				class="number-fax"
+				label={t('fax.switch_number_label')}
+				bind:value={fax}
+				editable={canNumber}
+				turnOn={(box) => setDetection(did?.id ?? '', box)}
+				turnOff={() => removeDetection(did?.id ?? '').then(() => {})}
+				loadBoxes={() => allBoxes()}
+				note={faxNote ? t(faxNote.key, faxNote.values) : ''}
+				onchange={(v) => {
+					if (did) {
+						void loadFaxNote(did.id, !!v);
+						getIncomingPath(did.id).then(
+							(next) => (path = next),
+							() => {}
+						);
+					}
+				}}
+			/>
 		</section>
 
 		<form id={form.id} onsubmit={form.onsubmit} novalidate>
@@ -872,6 +917,10 @@
 		display: grid;
 		gap: 8px;
 		padding-block: 12px;
+	}
+	.number-fax-section {
+		display: grid;
+		gap: var(--space-2);
 	}
 	.path-preview-label {
 		margin: 0;

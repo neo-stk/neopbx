@@ -34,6 +34,20 @@ func init() {
 		}, Departments: calling.DepartmentsIn("call_flows")})
 	// The number space names a call flow's number by the flow.
 	calling.RegisterNumberNames(Kind, "call_flows")
+	calling.RegisterOnward(Kind, func(ctx context.Context, q store.Querier, id int64) ([]calling.Destination, error) {
+		f, err := Get(ctx, q, id)
+		if errors.Is(err, ErrNotFound) || (err == nil && f.PublishedVersion == 0) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		d, _, err := GetVersion(ctx, q, id, f.PublishedVersion)
+		if err != nil {
+			return nil, err
+		}
+		return Targets(d), nil
+	})
 }
 
 // Flow is a row of call_flows: the flow's number and name, and which

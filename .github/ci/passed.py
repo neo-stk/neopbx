@@ -15,6 +15,10 @@ def verdict(needs):
     """Returns the problems with the run, an empty list when it passed."""
     problems = []
     changes = needs.get("changes")
+    if changes and changes.get("result") == "skipped":
+        # Its one condition: the pause of pull request runs (ci.yml)
+        return ["pull request runs are paused (repository variable PR_RUNS_PAUSED) while another "
+                "repository's release gate runs; nothing ran, and the run starts again when the pause ends"]
     if not changes or changes.get("result") != "success":
         return ["the changes job did not succeed, so nobody knows which jobs had to run"]
     try:

@@ -111,6 +111,28 @@ void main() {
       expect(stats.packetsLostPercent, isNull);
       expect(stats.codec, isNull);
     });
+
+    test('reads the seconds captured from the local track, and only from it', () {
+      RtcStatEntry source(String track, Object? seconds) => RtcStatEntry(
+            id: 'source-$track',
+            type: 'media-source',
+            values: <String, Object?>{
+              'kind': 'audio',
+              'trackIdentifier': track,
+              'totalSamplesDuration': seconds,
+            },
+          );
+      final video = RtcStatEntry(
+        id: 'video',
+        type: 'media-source',
+        values: const <String, Object?>{'kind': 'video', 'totalSamplesDuration': 9.0},
+      );
+      expect(capturedAudioSeconds([video, source('mic-2', 3.5)], 'mic-2'), 3.5);
+      expect(capturedAudioSeconds([source('mic-1', 3.5)], 'mic-2'), isNull, reason: 'another track');
+      expect(capturedAudioSeconds([source('mic-2', '1.25')], 'mic-2'), 1.25);
+      expect(capturedAudioSeconds([video], 'mic-2'), isNull);
+      expect(capturedAudioSeconds(const <RtcStatEntry>[], 'mic-2'), isNull);
+    });
   });
 
   group('dialTarget, normalizeDtmfTones, mapSessionEndReason, matchEngineCall',

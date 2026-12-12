@@ -64,6 +64,13 @@ func newTracingPort(p asterisk.Port, t *trace) *tracingPort {
 
 func (p *tracingPort) Events() <-chan asterisk.Event { return p.events }
 
+// Recordings is the ARI client's access to stored recordings, which the
+// tracing port does not pass on as a port.
+func (p *tracingPort) Recordings() asterisk.Recordings {
+	r, _ := p.Port.(asterisk.Recordings)
+	return r
+}
+
 // pump copies events until ctx ends.
 func (p *tracingPort) pump(ctx context.Context) {
 	in := p.Port.Events()

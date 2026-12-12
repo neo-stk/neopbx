@@ -83,6 +83,7 @@ func (s *Service) removeFolder(token string) error {
 	if err := os.RemoveAll(dir); err != nil {
 		return fmt.Errorf("fax: remove %s: %w", token, err)
 	}
+	s.pages.ready().pictures.forget(token)
 	return nil
 }
 

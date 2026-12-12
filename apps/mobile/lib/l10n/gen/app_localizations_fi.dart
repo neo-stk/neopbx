@@ -168,6 +168,24 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callErrorSignedOut => 'Sinut kirjattiin ulos. Kirjaudu uudelleen vastaanottaaksesi puheluita.';
 
   @override
+  String callFaxIn(String box) {
+    return 'Saapuva faksi, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return 'Lähtevä faksi, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return 'Sivu $page';
+  }
+
+  @override
+  String get callFaxTaken => 'Faksi menee faksilaatikkoosi.';
+
+  @override
   String get callFindColleague => 'Etsi kollega';
 
   @override
@@ -203,6 +221,14 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'Toimii, kun puheluun on vastattu';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Mikrofoni vaihdettu: $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofoni vaihdettu tietokoneen oletukseen';
 
   @override
   String get callMicMissing => 'Mikrofonisi on pois päältä: toinen osapuoli ei kuule sinua.';
@@ -400,6 +426,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => 'Pidossa, mykistetty';
+
+  @override
+  String get callTakeFax => 'Ota vastaan faksina';
 
   @override
   String get callTonesSent => 'Lähetetyt äänet';
@@ -703,6 +732,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chatBackToList => 'Takaisin keskusteluihin';
+
+  @override
+  String get chatCameraOff =>
+      'Kamera on poistettu käytöstä NeoPBX:ltä. Ota Kamera käyttöön NeoPBX:lle puhelimen asetuksista ja yritä uudelleen.';
 
   @override
   String get chatCameraUnavailable => 'Tässä laitteessa ei ole kameraa.';
@@ -1505,6 +1538,25 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopAppLockUnavailable => 'Ota ensin Windows Hello tai Touch ID käyttöön tällä tietokoneella.';
 
   @override
+  String get desktopCallPageAnswered => 'Kun vastaan';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Verkko-osoite, jossa $number on soittajan numeron paikalla, esimerkiksi haku asiakasjärjestelmässäsi. Jätä tyhjäksi, jos mitään ei avata.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Kirjoita verkko-osoite, joka alkaa https:// ja sisältää $number kerran.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Kun puhelin soi';
+
+  @override
+  String get desktopCallPageTitle => 'Sivu saapuville puheluille';
+
+  @override
   String get desktopDock => 'Telakoi';
 
   @override
@@ -1525,7 +1577,19 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopDockWhereText => 'Tämän näytön molemmin puolin alkaa toinen näyttö. Valitse näyttö ja reuna.';
 
   @override
+  String get desktopEnrolAccountNote =>
+      'Varmista ennen jatkamista, että luotat tähän puhelinjärjestelmään. Tämä tietokone kirjautuu tilille, joka loi koodin.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'Tällä tietokoneella on jo $account tässä puhelinjärjestelmässä. Jatkaminen korvaa tämän kirjautumisen.';
+  }
+
+  @override
   String get desktopIncomingTitle => 'Saapuva puhelu';
+
+  @override
+  String get desktopKeepInTray => 'Jatka ilmaisinalueella, kun suljet ikkunan';
 
   @override
   String get desktopLinkEmergency => 'Tämä on hätänumero. Tarkista se ennen soittamista.';
@@ -1545,6 +1609,13 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopLinkTitle => 'Soita puhelinlinkistä';
 
   @override
+  String get desktopMicText =>
+      'NeoPBX tarvitsee mikrofonia puheluiden soittamiseen ja vastaanottamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja palaa sitten takaisin.';
+
+  @override
+  String get desktopMoveBack => 'Siirrä takaisin tähän tietokoneeseen';
+
+  @override
   String get desktopNameOnComputer => 'Nimi tällä tietokoneella';
 
   @override
@@ -1554,10 +1625,63 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopOpenLinks => 'Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä';
 
   @override
+  String get desktopOpenLogFolder => 'Avaa lokikansio';
+
+  @override
   String get desktopOpenSystemSettings => 'Avaa järjestelmäasetukset';
 
   @override
+  String get desktopPasskeyNone => 'Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.';
+
+  @override
+  String get desktopPolicyNote => 'Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.';
+
+  @override
+  String get desktopPolicyReasonJson => 'tiedosto ei ole kelvollista JSONia';
+
+  @override
+  String get desktopPolicyReasonLink => 'tiedosto on linkki';
+
+  @override
+  String get desktopPolicyReasonOther => 'sitä ei voitu tarkistaa';
+
+  @override
+  String get desktopPolicyReasonOwner => 'sen omistaja ei ole ylläpitäjä';
+
+  @override
+  String get desktopPolicyReasonSize => 'tiedosto on liian suuri';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'tiedostoa ei voitu tarkistaa tällä tietokoneella';
+
+  @override
+  String get desktopPolicyReasonWritable => 'muut tilit voivat muuttaa tiedostoa tai sen kansiota';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'Käytäntötiedosto löytyi, mutta sitä ei käytetä: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => 'Ylläpitäjäsi asettama';
+
+  @override
+  String desktopPopupOn(String line) {
+    return 'Linjalla $line';
+  }
+
+  @override
+  String get desktopRecoveryText =>
+      'Jokainen koodi kirjaa sinut sisään kerran, jos et voi enää käyttää tätä tietokonetta. Säilytä ne turvallisessa paikassa. Näet ne vain nyt.';
+
+  @override
   String get desktopRemoveFromComputer => 'Poista tältä tietokoneelta';
+
+  @override
+  String get desktopRingDevice => 'Soita laitteella';
+
+  @override
+  String get desktopRingDeviceGone => 'Ei yhdistetty: soi tietokoneen omasta lähdöstä';
 
   @override
   String get desktopRingToneSystem => 'Oletus';
@@ -1571,6 +1695,38 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'Tämä tietokone';
+
+  @override
+  String get desktopSetupPasskey => 'Käytä pääsyavainta tällä tietokoneella';
+
+  @override
+  String get desktopShortcutCallSelection => 'Soita valittuun numeroon';
+
+  @override
+  String get desktopShortcutCopy => 'Kopioi numero missä tahansa ohjelmassa ja paina pikanäppäintä.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Tämä pikanäppäin ei toimi. Käytä muokkausnäppäintä, kuten Ctrl, Alt tai Vaihto, ja yhtä näppäintä, esimerkiksi Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Ei mitään';
+
+  @override
+  String get desktopShortcutPress => 'Paina näppäimiä, tai askelpalautinta, jos ei mitään';
+
+  @override
+  String get desktopShortcutSelect => 'Valitse numero missä tahansa ohjelmassa ja paina pikanäppäintä.';
+
+  @override
+  String get desktopShortcutTaken => 'Toinen ohjelma käyttää tätä pikanäppäintä. Valitse toinen.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Tämä työpöytä ei anna sovelluksille pikanäppäimiä, kun toinen ohjelma on edessä.';
+
+  @override
+  String get desktopShortcutsTitle => 'Näppäimistö';
 
   @override
   String get desktopSignOutComputer => 'Kirjaudu ulos tältä tietokoneelta';
@@ -1619,6 +1775,41 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopStripSearch => 'Nimi tai numero';
+
+  @override
+  String desktopTrayCall(String name) {
+    return 'Soita: $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Soita järjestelmästä $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Puhelussa';
+
+  @override
+  String get desktopTrayKeepRunning => 'Jatka käynnissä';
+
+  @override
+  String get desktopTrayQuit => 'Lopeta';
+
+  @override
+  String get desktopTrayReady => 'Valmis soittamaan';
+
+  @override
+  String get desktopTrayRinging => 'Puhelu soi';
+
+  @override
+  String get desktopTraySettings => 'Asetukset…';
+
+  @override
+  String get desktopTrayShow => 'Näytä NeoPBX';
+
+  @override
+  String get desktopVoicemailMicDenied =>
+      'NeoPBX tarvitsee mikrofonia tervehdyksen nauhoittamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja yritä uudelleen.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1690,6 +1881,470 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get errorTryAgain => 'Yritä uudelleen';
+
+  @override
+  String get faxActionFailed => 'Se ei onnistunut. Yritä uudelleen.';
+
+  @override
+  String get faxAllBoxes => 'Kaikki';
+
+  @override
+  String get faxAnswer => 'Vastaa faksilla';
+
+  @override
+  String get faxApiNoExtension => 'Tarvitset alanumeron faksien lähettämiseen.';
+
+  @override
+  String get faxApiNumberNotAllowed =>
+      'Alanumerosi ei saa soittaa tähän numeroon, joten se ei voi myöskään saada sinulta faksia. Kysy ylläpitäjältä.';
+
+  @override
+  String get faxApiNumberUnreachable => 'Mikään linja ei tavoita tätä numeroa. Tarkista numero tai kysy ylläpitäjältä.';
+
+  @override
+  String get faxApiPagesBusy =>
+      'Palvelin piirtää juuri nyt monta faksisivua. Yritä uudelleen muutaman sekunnin päästä.';
+
+  @override
+  String get faxApiRecipientEmergency => 'Fakseja ei koskaan lähetetä hätänumeroihin. Soita numeroon.';
+
+  @override
+  String get faxApiRecipientHelpLine => 'Fakseja ei koskaan lähetetä auttaviin puhelimiin. Soita numeroon.';
+
+  @override
+  String get faxApiRecipientInternal => 'Tämä sisäinen numero ei ole faksilaatikko. Anna faksinumero.';
+
+  @override
+  String get faxApiRecipientOwnBox => 'Tämä on laatikon oma numero. Anna vastaanottajan faksinumero.';
+
+  @override
+  String get faxBack => 'Takaisin fakseihin';
+
+  @override
+  String get faxCall => 'Soita';
+
+  @override
+  String faxCancelMessage(String name) {
+    return 'Faksia vastaanottajalle $name ei lähetetä. Jo lähteneet sivut jäävät vastaanottajalle.';
+  }
+
+  @override
+  String get faxCancelTitle => 'Pysäytetäänkö tämä faksi?';
+
+  @override
+  String get faxCancelled => 'Faksi pysäytettiin.';
+
+  @override
+  String get faxCover => 'Saatesivu';
+
+  @override
+  String get faxDelete => 'Poista';
+
+  @override
+  String get faxDeleteAsk => 'Poista…';
+
+  @override
+  String get faxDeleteMessage => 'Faksi poistuu kaikilta tämän faksilaatikon lukijoilta.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return 'Poistetaanko faksi, jonka osapuoli on $name?';
+  }
+
+  @override
+  String get faxDeleted => 'Faksi poistettiin.';
+
+  @override
+  String get faxDocuments => 'Asiakirjat';
+
+  @override
+  String get faxDownloadPdf => 'Lataa PDF-tiedostona';
+
+  @override
+  String get faxErrorBarred => 'Tämä alanumero ei saa soittaa numeroon.';
+
+  @override
+  String get faxErrorBlocked => 'Numero on estetty.';
+
+  @override
+  String get faxErrorBusy => 'Linja oli varattu.';
+
+  @override
+  String get faxErrorCancelled => 'Faksi peruttiin.';
+
+  @override
+  String get faxErrorDocumentError => 'Faksiasiakirjaa ei voitu lukea.';
+
+  @override
+  String get faxErrorFailed => 'Faksi epäonnistui.';
+
+  @override
+  String get faxErrorFaxFailed => 'Faksilaitteet eivät saaneet faksia valmiiksi.';
+
+  @override
+  String get faxErrorHungUp => 'Toinen osapuoli katkaisi faksin aikana.';
+
+  @override
+  String get faxErrorIncomplete => 'Kaikki sivut eivät tulleet perille.';
+
+  @override
+  String get faxErrorInterrupted => 'Palvelin käynnistyi uudelleen faksin aikana.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return 'Yhteys katkesi sivulla $page.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'Faksit eivät päässeet sopuun lähetystavasta.';
+
+  @override
+  String get faxErrorNoAnswer => 'Kukaan ei vastannut.';
+
+  @override
+  String get faxErrorNoExtension => 'Lähettäjällä ei ole alanumeroa.';
+
+  @override
+  String get faxErrorNoPages => 'Yhtään sivua ei tullut perille.';
+
+  @override
+  String get faxErrorNoRoute => 'Mikään lähtevien sääntö ei kata tätä numeroa.';
+
+  @override
+  String get faxErrorNotAFax => 'Numerossa ei vastannut faksi.';
+
+  @override
+  String get faxErrorRecipientInvalid => 'Fakseja ei voi lähettää tähän numeroon.';
+
+  @override
+  String get faxErrorRefused => 'Puhelut tähän numeroon hylätään.';
+
+  @override
+  String get faxErrorSenderLeft => 'Lähettäjä ei enää saa lähettää tästä laatikosta.';
+
+  @override
+  String get faxErrorTimeout => 'Faksi kesti liian kauan.';
+
+  @override
+  String get faxErrorTooLarge => 'Faksi oli liian suuri tallennettavaksi.';
+
+  @override
+  String get faxErrorTransmissionFailed => 'Sivut eivät menneet läpi virheittä.';
+
+  @override
+  String get faxErrorTrunksFailed => 'Mikään runkolinja ei voinut ottaa puhelua.';
+
+  @override
+  String get faxErrorUnavailable => 'Numeroa ei tavoitettu.';
+
+  @override
+  String get faxErrorUnknownNumber => 'Numeroa ei ole olemassa.';
+
+  @override
+  String faxFileDown(String name) {
+    return 'Siirrä $name alas';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return 'Poista $name';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return 'Siirrä $name ylös';
+  }
+
+  @override
+  String get faxFiles => 'Tiedostot';
+
+  @override
+  String get faxForward => 'Välitä sähköpostilla…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return 'Vain osoitteet verkkotunnuksissa $domains.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'nimi@example.com';
+
+  @override
+  String get faxForwardSend => 'Välitä';
+
+  @override
+  String get faxForwardTitle => 'Välitä sähköpostilla';
+
+  @override
+  String get faxForwardTo => 'Vastaanottaja';
+
+  @override
+  String get faxForwardedOne => 'Faksi lähtee sähköpostilla.';
+
+  @override
+  String get faxFrom => 'Lähettäjä';
+
+  @override
+  String get faxLoadFailed => 'Fakseja ei voitu ladata.';
+
+  @override
+  String get faxMarkUnread => 'Merkitse lukemattomaksi';
+
+  @override
+  String faxMore(String name) {
+    return 'Lisää faksille: $name';
+  }
+
+  @override
+  String get faxMyBox => 'Oma';
+
+  @override
+  String get faxNew => 'Uusi faksi';
+
+  @override
+  String get faxNewTo => 'Uusi faksi tähän numeroon';
+
+  @override
+  String get faxNoBoxText => 'Pyydä ylläpitäjältä faksilaatikko.';
+
+  @override
+  String get faxNoBoxTitle => 'Ei faksilaatikkoa';
+
+  @override
+  String get faxNoCamera => 'Laitteessa ei ole kameraa skannaukseen.';
+
+  @override
+  String get faxNoPictures => 'Palvelin ei voi näyttää sivuja. Lataa PDF lukeaksesi faksin.';
+
+  @override
+  String get faxNone => 'Ei vielä fakseja.';
+
+  @override
+  String get faxNoneFound => 'Mikään faksi ei vastaa.';
+
+  @override
+  String get faxNote => 'Huomautus saatesivulla';
+
+  @override
+  String get faxNotePlaceholder => 'Huomautus vastaanottajalle';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return 'Faksia vastaanottajalle $name ei lähetetty. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return 'Faksi vastaanottajalle $name lähti.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return 'Sivu $page';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return 'Sivu $page/$pages';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count sivu';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count sivua';
+  }
+
+  @override
+  String get faxPagesStrip => 'Sivut';
+
+  @override
+  String get faxPhotos => 'Kuvat';
+
+  @override
+  String get faxPreview => 'Sivut niin kuin vastaanottaja ne saa';
+
+  @override
+  String get faxPreviewEmpty => 'Lisää asiakirja tai saatesivu nähdäksesi sivut.';
+
+  @override
+  String get faxPreviewLoading => 'Valmistellaan sivuja';
+
+  @override
+  String get faxPreviewTo => 'Aloita kirjoittamalla faksinumero tai nimi.';
+
+  @override
+  String get faxProgressConnected => 'Yhdistetty';
+
+  @override
+  String get faxProgressDialling => 'Soittaa';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return 'Ei lähetetty. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return 'Ei vastaanotettu. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return 'Vastaanottaa sivua $page, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, uusi yritys klo $time ($attempt/$attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return 'Lähettää sivua $page/$pages, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => 'Odottaa lähetystä';
+
+  @override
+  String get faxReasonBusy => 'Varattu';
+
+  @override
+  String get faxReasonFailed => 'Epäonnistui';
+
+  @override
+  String get faxReasonFaxFailed => 'Faksilaitteet eivät ymmärtäneet toisiaan';
+
+  @override
+  String get faxReasonHungUp => 'Toinen osapuoli katkaisi';
+
+  @override
+  String get faxReasonNoAnswer => 'Ei vastausta';
+
+  @override
+  String get faxReasonTimeout => 'Kesti liian kauan';
+
+  @override
+  String get faxReasonTrunksFailed => 'Ei vapaata linjaa';
+
+  @override
+  String get faxReasonUnavailable => 'Ei tavoitettavissa';
+
+  @override
+  String get faxReceived => 'vastaanotettu';
+
+  @override
+  String get faxRefuseCorrupt => 'Tiedostoa ei voi lukea. Avaa se, tallenna PDF-muotoon ja lisää uudelleen.';
+
+  @override
+  String get faxRefuseFailed => 'Faksia ei voi valmistella. Yritä hetken päästä uudelleen.';
+
+  @override
+  String get faxRefuseNoExtension => 'Tarvitset alanumeron faksien lähettämiseen. Pyydä sellainen ylläpitäjältä.';
+
+  @override
+  String get faxRefuseNumber => 'Tämä ei ole faksinumero. Tarkista se ja kirjoita uudelleen.';
+
+  @override
+  String get faxRefusePdf =>
+      'Palvelin ei lue PDF-tiedostoja. Lisää sivut kuvina tai pyydä ylläpitäjää asentamaan poppler-utils.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'Tiedostot ovat suurempia kuin $size. Jätä osa pois tai skannaa pienemmällä tarkkuudella.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'Faksissa on enintään $pages sivua. Jätä sivuja pois tai lähetä kaksi faksia.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'Tiedosto ei ole PDF eikä kuva. Tallenna se PDF-muotoon ja lisää uudelleen.';
+
+  @override
+  String get faxRetried => 'Faksi lähetetään uudelleen.';
+
+  @override
+  String get faxScan => 'Skannaa';
+
+  @override
+  String get faxScanAgain => 'Ota uudelleen';
+
+  @override
+  String get faxScanCrop => 'Vedä kulmat sivun reunoihin.';
+
+  @override
+  String faxScanName(String page) {
+    return 'Skannaus $page';
+  }
+
+  @override
+  String get faxScanUse => 'Käytä sivua';
+
+  @override
+  String get faxSearch => 'Hae fakseista';
+
+  @override
+  String get faxSearchPlaceholder => 'Nimi, numero tai aihe';
+
+  @override
+  String get faxSend => 'Lähetä faksi';
+
+  @override
+  String get faxSendAgain => 'Lähetä uudelleen';
+
+  @override
+  String get faxSendNow => 'Lähetä';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return 'Lähetä $count sivu';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return 'Lähetä $count sivua';
+  }
+
+  @override
+  String get faxSent => 'lähetetty';
+
+  @override
+  String get faxShare => 'Jaa PDF';
+
+  @override
+  String get faxStatusCancelled => 'Peruttu';
+
+  @override
+  String get faxStop => 'Pysäytä faksi';
+
+  @override
+  String get faxSwitch => 'Vastaaja tai faksi';
+
+  @override
+  String faxTabNew(String count) {
+    return 'Vastaaja ja faksi, $count uutta';
+  }
+
+  @override
+  String get faxTo => 'Vastaanottaja';
+
+  @override
+  String get faxToChange => 'Valitse toinen vastaanottaja';
+
+  @override
+  String get faxToPlaceholder => 'Faksinumero tai nimi';
+
+  @override
+  String get faxUnknownNumber => 'Tuntematon numero';
+
+  @override
+  String get faxUnread => 'lukematon';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2063,6 +2718,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get pushEndedOffline => 'Puhelu päättyi, kun tämä puhelin oli offline-tilassa.';
 
   @override
+  String get pushNewFax => 'Uusi faksi';
+
+  @override
   String get pushNewVoicemail => 'Uusi vastaajaviesti';
 
   @override
@@ -2221,26 +2879,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String get recentIncoming => 'Saapuva';
 
   @override
-  String recentKindIncoming(String number) {
-    return 'Saapunut, $number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return 'Saapunut linjalla $line';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return 'Vastaamaton, $number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return 'Soitettu, $number';
-  }
-
-  @override
   String get recentLoadFailed => 'Puheluita ei voitu ladata.';
 
   @override
@@ -2248,6 +2886,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get recentMissed => 'Vastaamaton';
+
+  @override
+  String get recentMissedAsFax => 'Vastaamaton puhelu, kuulosti faksilaitteelta';
 
   @override
   String get recentNoExtension => 'Tililläsi ei ole vielä alanumeroa.';
@@ -2512,6 +3153,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get settingsNotifyCalls => 'Saapuvat puhelut';
 
   @override
+  String get settingsNotifyFax => 'Faksit';
+
+  @override
   String get settingsNotifyHidePreview => 'Piilota lähettäjä ja viestin teksti';
 
   @override
@@ -2575,6 +3219,9 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'Mac soi omasta äänilähdöstään.';
+
+  @override
   String get settingsRingTone => 'Soittoääni';
 
   @override
@@ -2616,6 +3263,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'Kirjaudu uudelleen';
+
+  @override
+  String get settingsSignOutNotDeleted =>
+      'Kirjauduttu ulos. Tallennettua kirjautumista ei vielä voitu poistaa tältä laitteelta. NeoPBX yrittää uudelleen.';
 
   @override
   String get settingsSignOutPhone => 'Kirjaudu ulos tästä puhelimesta';
@@ -2803,6 +3454,11 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'Tästä puhelimesta ei löytynyt pääsyavainta tälle puhelinjärjestelmälle.';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'Ylläpitäjäsi on asettanut tämän palvelimen: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2997,6 +3653,41 @@ class AppLocalizationsFi extends AppLocalizations {
   String get stepUpPasswordRequired => 'Anna salasanasi.';
 
   @override
+  String stepUpProvider(String name) {
+    return 'Vahvista palvelussa $name, että olet sinä. Se avautuu selaimeesi, ja sen jälkeen palaat sovellukseen.';
+  }
+
+  @override
+  String get stepUpProviderContinue => 'Jatka';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name ei pyytänyt sinua kirjautumaan uudelleen, joten se ei voinut vahvistaa, että olet sinä. Kirjaudu ulos palvelusta $name, kirjaudu sinne uudelleen ja yritä vielä kerran.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return 'Kirjauduit palveluun $name jonkun toisen tunnuksilla. Kirjaudu sinne omilla tunnuksillasi ja yritä uudelleen.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name ei vahvistanut, että olet sinä. Kirjautuminen siellä peruttiin tai hylättiin.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut =>
+      'Sinut kirjattiin sillä välin ulos. Kirjaudu uudelleen ja tee muutos vielä kerran.';
+
+  @override
+  String get stepUpProviderTooLate => 'Vahvistus kesti liian kauan. Yritä uudelleen.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return 'Palveluun $name ei saada juuri nyt yhteyttä. Yritä hetken kuluttua uudelleen.';
+  }
+
+  @override
   String get stepUpTitle => 'Vahvista, että se olet sinä';
 
   @override
@@ -3024,6 +3715,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get tabsContacts => 'Yhteystiedot';
+
+  @override
+  String get tabsFax => 'Faksi';
 
   @override
   String get tabsRecent => 'Viimeisimmät';

@@ -161,6 +161,9 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 		Password string        `json:"password"`
 		Code     string        `json:"code"`
 		Passkey  *passkeyInput `json:"passkey"`
+		// Provider is the answer of a step-up through the identity
+		// provider (stepup_provider.go)
+		Provider *providerProof `json:"provider"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -169,7 +172,10 @@ func (h *handlers) stepUp(w http.ResponseWriter, r *http.Request) {
 	ctx, ip := r.Context(), kit.ClientIP(r)
 	method, confirmed := "password", false
 	var stepErr error
-	if in.Passkey != nil {
+	if in.Provider != nil {
+		method = "provider"
+		confirmed = h.takeProviderProof(r, p, *in.Provider)
+	} else if in.Passkey != nil {
 		method = "passkey"
 		res, err := h.assertPasskey(r, *in.Passkey, passkeys.PurposeConfirm, p.Account.ID, "app-session:"+p.App.ID)
 		if err == nil && res.Verified {

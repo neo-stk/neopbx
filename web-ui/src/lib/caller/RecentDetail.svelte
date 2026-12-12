@@ -122,11 +122,13 @@
 	}
 
 	const callKind = $derived(
-		row.line && row.kind !== 'outgoing'
-			? t(row.kind === 'incoming' ? 'caller.recent.line_incoming_on' : 'caller.recent.line_missed_on', {
-					line: row.line
-				})
-			: t(KIND_LABEL[row.kind].key)
+		row.asFax
+			? t('caller.recent.missed_fax')
+			: row.line && row.kind !== 'outgoing'
+				? t(row.kind === 'incoming' ? 'caller.recent.line_incoming_on' : 'caller.recent.line_missed_on', {
+						line: row.line
+					})
+				: t(KIND_LABEL[row.kind].key)
 	);
 
 	const facts = $derived([

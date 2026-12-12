@@ -630,8 +630,12 @@ class FakeVoicemailRepository implements VoicemailRepository {
     );
   }
 
+  /// Holds [markHeard] until it completes (tests).
+  Completer<void>? heardHold;
+
   @override
   Future<VoicemailEntry> markHeard(String messageId, {required bool heard}) async {
+    await heardHold?.future;
     if (writeError != null) throw writeError!;
     for (final entry in _messages.entries) {
       final i = entry.value.indexWhere((m) => m.id == messageId);

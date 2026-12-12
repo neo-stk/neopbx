@@ -35,8 +35,9 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
   late int _step = widget.initialStep.clamp(0, _totalSteps - 1);
 
   /// The steps this phone goes through: choosing a phone system only when
-  /// there are several to choose from.
-  List<int> _steps(PhoneSystems systems) => [if (systems.systems.length > 1) 0, 1, 2, 3, 4];
+  /// there are several to choose from. A computer has no push, so the
+  /// check that calls reach the app while it is closed is left out (#1194).
+  List<int> _steps(PhoneSystems systems) => [if (systems.systems.length > 1) 0, 1, 2, 3, if (!isDesktopPlatform) 4];
 
   /// The step shown: [_step], or the first one when [_step] is left out.
   int _current(List<int> steps) => steps.contains(_step) ? _step : steps.first;

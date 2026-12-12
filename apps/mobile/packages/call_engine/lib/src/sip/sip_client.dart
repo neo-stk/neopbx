@@ -4,6 +4,7 @@ import 'dart:math';
 import '../models/call_snapshot.dart';
 import '../models/call_state.dart';
 import 'digest_auth.dart';
+import 'late_sockets.dart';
 import 'sip_message.dart';
 import 'sip_socket.dart';
 import 'sip_ua.dart';
@@ -27,8 +28,10 @@ class SipClient implements SipUserAgent {
     required SipUaConfig config,
     required SipSocketConnector connectSocket,
     Random? random,
+    LateSockets? lateSockets,
   })  : _config = config,
         _connectSocket = connectSocket,
+        _late = lateSockets ?? LateSockets(),
         _random = random ?? Random.secure(),
         _digest = DigestAuth(random: random) {
     _instanceHost = '${_randomToken(12)}.invalid';
@@ -42,6 +45,8 @@ class SipClient implements SipUserAgent {
 
   final SipUaConfig _config;
   final SipSocketConnector _connectSocket;
+  final LateSockets _late;
+  LateSocketAttempt? _attempt;
   final Random _random;
   final DigestAuth _digest;
 
@@ -67,6 +72,9 @@ class SipClient implements SipUserAgent {
   // A reconnect asked for while a socket was still opening: that socket is
   // closed as soon as it opens, and then the next one opens (#1061).
   bool _reconnectWhenOpen = false;
+  // reconnectIfStuck asked for a new socket if the open handshake takes
+  // longer than _handshakeWait; one that opens in time stays (#1294).
+  bool _abandonIfSlow = false;
   bool _registered = false;
   int _reconnectAttempt = 0;
   int _registerRetryAttempt = 0;
@@ -128,9 +136,13 @@ class SipClient implements SipUserAgent {
     if (_stopped) {
       return;
     }
+    if (_connecting) {
+      _attempt?.leave(_late);
+    }
     _stopped = true;
     _started = false;
     _reconnectWhenOpen = false;
+    _abandonIfSlow = false;
     _connectGeneration++;
     _cancelTimers();
 
@@ -206,12 +218,55 @@ class SipClient implements SipUserAgent {
     unawaited(_reconnectSequence(_connectGeneration));
   }
 
+  @override
+  Future<bool> checkAlive(Duration timeout) async {
+    if (_stopped || !_started || _socket == null || !_socket!.isOpen || !_registered) {
+      return false;
+    }
+    final socket = _socket;
+    try {
+      final response = await _sendRegister(
+        expiresSeconds: _config.registerExpires.inSeconds,
+      ).timeout(timeout);
+      if (response.isSuccess) {
+        _scheduleRegisterRefresh(_parseRegisterExpires(
+          response,
+          fallbackSeconds: _config.registerExpires.inSeconds,
+        ));
+        return true;
+      }
+    } catch (_) {
+      // No answer in time: the socket is half-open
+    }
+    if (identical(_socket, socket)) {
+      // Closing a dead socket can take seconds: say at once that this
+      // registration is gone, so no waiter takes it for the new one
+      if (_registered) {
+        _registered = false;
+        onUnregistered?.call();
+      }
+      reconnectNow();
+    }
+    return false;
+  }
+
+  @override
+  void reconnectIfStuck() {
+    if (_stopped || !_started || !_connecting) {
+      return;
+    }
+    _abandonIfSlow = true;
+    _handshakeWaitTimer ??= Timer(_handshakeWait, _abandonHandshake);
+  }
+
   void _abandonHandshake() {
     _handshakeWaitTimer = null;
-    if (_stopped || !_connecting || !_reconnectWhenOpen) {
+    if (_stopped || !_connecting || !(_reconnectWhenOpen || _abandonIfSlow)) {
       return;
     }
     _reconnectWhenOpen = false;
+    _abandonIfSlow = false;
+    _attempt?.leave(_late);
     _connecting = false;
     // _openSocket moves the generation on: the stuck socket is closed as
     // superseded if it ever opens.
@@ -270,11 +325,18 @@ class SipClient implements SipUserAgent {
     }
     _connecting = true;
     final generation = ++_connectGeneration;
+    final attempt = LateSocketAttempt();
+    _attempt = attempt;
     try {
-      final socket = await _connectSocket(
-        _config.socketUri,
-        headers: _socketHeaders,
-      );
+      final SipSocket socket;
+      try {
+        socket = await _connectSocket(
+          _config.socketUri,
+          headers: _socketHeaders,
+        );
+      } finally {
+        attempt.settle(_late);
+      }
       if (_stopped || generation != _connectGeneration) {
         await socket.close(1000, 'superseded');
         return;
@@ -290,6 +352,9 @@ class SipClient implements SipUserAgent {
         await _openSocket();
         return;
       }
+      // A handshake that opened in time is kept
+      _abandonIfSlow = false;
+      _cancelHandshakeWait();
       _socket = socket;
       _connecting = false;
       _reconnectAttempt = 0;
@@ -309,6 +374,7 @@ class SipClient implements SipUserAgent {
       if (generation == _connectGeneration) {
         _connecting = false;
         _reconnectWhenOpen = false;
+        _abandonIfSlow = false;
         _cancelHandshakeWait();
       }
       if (_stopped || generation != _connectGeneration) {
@@ -322,6 +388,7 @@ class SipClient implements SipUserAgent {
       if (generation == _connectGeneration) {
         _connecting = false;
         _reconnectWhenOpen = false;
+        _abandonIfSlow = false;
         _cancelHandshakeWait();
       }
       if (_stopped || generation != _connectGeneration) {
@@ -331,7 +398,14 @@ class SipClient implements SipUserAgent {
     }
   }
 
-  void _handleSocketClosed(SipSocketCloseEvent event) {
+  void _handleSocketClosed(SipSocketCloseEvent closed) {
+    var event = closed;
+    if (event.code == 4000 && _late.take()) {
+      // A handshake this app left opened after this socket: the server kept
+      // that one and closed this one. Not another app: connect again, once
+      // for each left handshake (#1295).
+      event = const SipSocketCloseEvent(code: 1006, reason: 'replaced by a late socket of this app');
+    }
     _cancelSocketTimers();
     if (_messageSub != null) {
       unawaited(_messageSub!.cancel());

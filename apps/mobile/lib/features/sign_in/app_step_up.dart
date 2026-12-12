@@ -8,15 +8,21 @@ import '../../core/phone_systems/connection.dart';
 import '../../core/platform/passkey_sign_in.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import 'provider_step_up.dart';
 
 /// What the person proves in the app's step-up: the password when the
-/// account has one, and the code of a second factor when it has one.
+/// account has one, and the code of a second factor when it has one. An
+/// account of an identity provider confirms there instead ([provider] is
+/// its name).
 @immutable
 class AppStepUpNeeds {
-  const AppStepUpNeeds({required this.password, required this.code});
+  const AppStepUpNeeds({required this.password, required this.code, this.provider = ''});
 
   final bool password;
   final bool code;
+
+  /// The identity provider the account signs in through, '' for none.
+  final String provider;
 }
 
 /// The app's own step-up, `POST /api/app/step-up`. The server asks for it
@@ -30,6 +36,9 @@ abstract interface class AppStepUp {
 
   /// Confirms with a passkey on this phone; false when the person cancelled.
   Future<bool> withPasskey();
+
+  /// Confirms at the account's identity provider in the system browser.
+  Future<ProviderStepUpResult> withProvider();
 }
 
 /// Server-backed [AppStepUp] on the active phone system.
@@ -48,7 +57,18 @@ class ServerAppStepUp implements AppStepUp {
   Future<AppStepUpNeeds> needs() async {
     final c = await _connection();
     final me = await c.api.getMe();
-    return AppStepUpNeeds(password: me.hasPassword, code: me.secondFactor.isNotEmpty);
+    final provider = me.identitySource == 'oidc' ? me.identityProviderName : '';
+    return AppStepUpNeeds(
+      password: me.hasPassword && provider.isEmpty,
+      code: me.secondFactor.isNotEmpty,
+      provider: provider,
+    );
+  }
+
+  @override
+  Future<ProviderStepUpResult> withProvider() async {
+    final c = await _connection();
+    return ProviderStepUp(_ref.read(browserSignInProvider)).run(c);
   }
 
   @override
@@ -160,6 +180,43 @@ class _StepUpSheetState extends State<_StepUpSheet> {
 
   Future<void> _passkey() => _run(widget.stepUp.withPasskey, failed: context.l10n.stepUpPasskeyFailed);
 
+  /// Confirms at the identity provider; on a failure the sheet says why and
+  /// the button tries again.
+  Future<void> _provider() async {
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    ProviderStepUpResult result;
+    try {
+      result = await widget.stepUp.withProvider();
+    } on Object {
+      result = const ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.refused);
+    }
+    if (!mounted) return;
+    if (result.outcome == ProviderStepUpOutcome.confirmed) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _problem = result.outcome == ProviderStepUpOutcome.cancelled ? null : _providerProblem(result.reason);
+    });
+  }
+
+  String _providerProblem(ProviderStepUpReason? reason) {
+    final l10n = context.l10n;
+    final name = _needs.provider;
+    return switch (reason) {
+      ProviderStepUpReason.notSignedInAgain => l10n.stepUpProviderNotAgain(name),
+      ProviderStepUpReason.otherPerson => l10n.stepUpProviderOtherPerson(name),
+      ProviderStepUpReason.tooLate => l10n.stepUpProviderTooLate,
+      ProviderStepUpReason.unavailable => l10n.stepUpProviderUnavailable(name),
+      ProviderStepUpReason.signedOut => l10n.stepUpProviderSignedOut,
+      ProviderStepUpReason.refused || null => l10n.stepUpProviderRefused(name),
+    };
+  }
+
   Future<void> _run(Future<bool> Function() step, {required String failed}) async {
     setState(() {
       _busy = true;
@@ -199,7 +256,10 @@ class _StepUpSheetState extends State<_StepUpSheet> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.stepUpMessage, style: NeoText.body.copyWith(color: c.ink2)),
+          Text(
+            _needs.provider.isEmpty ? l10n.stepUpMessage : l10n.stepUpProvider(_needs.provider),
+            style: NeoText.body.copyWith(color: c.ink2),
+          ),
           const SizedBox(height: NeoSpace.s4),
           if (_needs.password) ...[
             NeoTextField(
@@ -242,6 +302,14 @@ class _StepUpSheetState extends State<_StepUpSheet> {
       ),
       actions: [
         NeoButton(label: l10n.cancel, height: height, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
+        if (_needs.provider.isNotEmpty)
+          NeoButton(
+            key: const ValueKey('step-up-provider'),
+            label: _problem != null ? l10n.errorTryAgain : l10n.stepUpProviderContinue,
+            kind: NeoButtonKind.primary,
+            height: height,
+            onPressed: _busy ? null : _provider,
+          ),
         if (_needs.password)
           NeoButton(
             key: const ValueKey('step-up-confirm'),

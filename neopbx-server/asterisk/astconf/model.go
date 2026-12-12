@@ -294,7 +294,8 @@ type Listener struct {
 }
 
 // AMIServer is the manager interface: one user, AMIUser, that may read
-// the security events and do nothing else.
+// the security events and send the call class's actions, of which
+// FAXSessions and FAXSession read how far a running fax got.
 type AMIServer struct {
 	// Port is the TCP port; 0 turns the manager interface off.
 	Port int

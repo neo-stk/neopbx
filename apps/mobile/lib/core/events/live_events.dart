@@ -13,6 +13,9 @@ class LiveMessage {
   /// The frame that says messages were left out: load the state again.
   static const resync = 'resync';
 
+  /// The server's country, and so its emergency numbers, changed (#1362).
+  static const emergencyChanged = 'emergency.changed';
+
   /// "call.answered", "extension.presence", ..., or [resync].
   final String type;
   final DateTime? at;

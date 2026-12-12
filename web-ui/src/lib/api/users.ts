@@ -43,6 +43,8 @@ export const User = v.object({
 	/** The provider of an oidc account; '' otherwise */
 	identity_provider_id: v.string(),
 	identity_provider_name: v.string(),
+	/** A provider the help knows by its issuer (microsoft_entra_id, keycloak, authentik); '' otherwise */
+	identity_provider_kind: v.string(),
 	/** '' for none */
 	system_role: v.string(),
 	system_role_label: v.string(),

@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -187,6 +189,85 @@ func TestCallFlowRoutesKeepDraftsVersionsAndSecrets(t *testing.T) {
 			t.Error("the secret's value is in the audit log")
 		}
 	})
+}
+
+// The check of a draft warns about a transfer to a destination whose own
+// way on sends the call back to the flow: a ring group when nobody
+// answers, a menu's key, a queue's timeout, a route point's fallback, a
+// voicemail box's operator, an extension's forwarding, and chains of
+// them (#1267). A destination that ends elsewhere gets no warning.
+func TestCallFlowCheckWarnsAboutRoundsThroughOtherDestinations(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		id := owner.do("POST", "/api/call-flows", map[string]any{"number": "700", "name": "Front desk"}).want(t, 201, "flow").data()["id"].(string)
+		flow := map[string]any{"kind": "call_flow", "id": id}
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Uma"}).want(t, 201, "extension").data()["id"].(string)
+		quiet := owner.do("POST", "/api/extensions", map[string]any{"number": "302", "name": "Desk"}).want(t, 201, "extension").data()["id"].(string)
+		owner.do("POST", "/api/extensions/"+ext+"/forwarding/exceptions", map[string]any{"caller_pattern": "anonymous",
+			"destination": flow}).want(t, 201, "exception")
+		group := owner.do("POST", "/api/ring-groups", map[string]any{"number": "600", "name": "Sales",
+			"no_answer_destination": flow}).want(t, 201, "ring group").data()["id"].(string)
+		menu := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Main menu",
+			"options": []any{map[string]any{"key": "1", "action": "destination", "destination": flow}}}).want(t, 201, "menu").data()["id"].(string)
+		chain := owner.do("POST", "/api/ring-groups", map[string]any{"number": "601", "name": "Support",
+			"no_answer_destination": map[string]any{"kind": "ivr_menu", "id": menu}}).want(t, 201, "ring group").data()["id"].(string)
+		queue := owner.do("POST", "/api/queues", map[string]any{"number": "801", "name": "Support",
+			"timeout_destination": flow}).want(t, 201, "queue").data()["id"].(string)
+		point := owner.do("POST", "/api/route-points", map[string]any{"number": "250", "name": "Hotline",
+			"fallback": flow}).want(t, 201, "route point").data()["id"].(string)
+		box := owner.do("POST", "/api/voicemail/boxes", map[string]any{"number": "610", "name": "Shared messages",
+			"members": []string{quiet}}).want(t, 201, "voicemail box").data()["id"].(string)
+		owner.do("PATCH", "/api/voicemail/boxes/"+box, map[string]any{"operator": flow}).want(t, 200, "operator")
+		ends := owner.do("POST", "/api/ring-groups", map[string]any{"number": "602", "name": "Back office",
+			"no_answer_destination": map[string]any{"kind": "extension", "id": quiet}}).want(t, 201, "ring group").data()["id"].(string)
+		for _, tc := range []struct {
+			kind, id string
+			want     bool
+		}{
+			{"ring_group", group, true}, {"ivr_menu", menu, true}, {"ring_group", chain, true}, {"queue", queue, true},
+			{"route_point", point, true}, {"voicemail", box, true}, {"extension", ext, true},
+			{"ring_group", ends, false}, {"extension", quiet, false},
+		} {
+			doc := map[string]any{"format": callflows.Format, "version": 1,
+				"nodes": []any{
+					map[string]any{"id": "start", "type": "start", "label": "", "x": 0, "y": 0, "config": map[string]any{}},
+					map[string]any{"id": "on", "type": "transfer", "label": "", "x": 0, "y": 0, "config": map[string]any{"target": "destination",
+						"destination": map[string]any{"kind": tc.kind, "id": tc.id}}},
+				},
+				"edges": []any{map[string]any{"from": "start", "port": "next", "to": "on"}}}
+			chk := owner.do("POST", "/api/call-flows/check", map[string]any{"document": doc, "flow_id": id}).want(t, 200, "check").data()
+			got := false
+			for _, f := range chk["findings"].([]any) {
+				f := f.(map[string]any)
+				if f["code"] == "transfer_round" && f["node_id"] == "on" {
+					got = true
+				}
+			}
+			if got != tc.want {
+				t.Errorf("a transfer to %s %s: findings %v", tc.kind, tc.id, chk["findings"])
+			}
+		}
+	})
+}
+
+// Every owner of onward destination columns is a destination kind, so a
+// misspelt kind does not leave its record's way on unchecked.
+func TestEveryOnwardOwnerIsADestinationKind(t *testing.T) {
+	kinds := calling.DestinationKinds()
+	n := 0
+	for _, c := range calling.RegisteredDestinationColumns() {
+		if c.Owner == "" {
+			continue
+		}
+		n++
+		if !slices.Contains(kinds, c.Owner) {
+			t.Errorf("%s.%s names the owner %q, which is no destination kind", c.Table, c.KindColumn, c.Owner)
+		}
+	}
+	if n == 0 {
+		t.Error("no column names an owner")
+	}
 }
 
 func TestCallFlowRoutesKeepDepartmentsApart(t *testing.T) {

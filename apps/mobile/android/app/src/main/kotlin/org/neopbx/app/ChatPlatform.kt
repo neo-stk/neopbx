@@ -1,6 +1,8 @@
 package org.neopbx.app
 
+import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,6 +12,8 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -113,25 +117,11 @@ class ChatPlatform(context: Context) {
                         result.error("camera_unavailable", "Camera not available", null)
                         return@setMethodCallHandler
                     }
-                    val dir = File(appContext.cacheDir, "chat_picked").apply { mkdirs() }
-                    val file = File(dir, "photo_${System.currentTimeMillis()}_${UUID.randomUUID()}.jpg")
-                    val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
-                    val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    if (intent.resolveActivity(appContext.packageManager) == null) {
-                        result.error("camera_unavailable", "Camera not available", null)
-                        return@setMethodCallHandler
-                    }
-                    pendingCameraFile = file
                     startPending(REQ_TAKE_PHOTO, result)
-                    try {
-                        @Suppress("DEPRECATION")
-                        act.startActivityForResult(intent, REQ_TAKE_PHOTO)
-                    } catch (e: Exception) {
-                        clearPending()
-                        result.error("camera_unavailable", e.message, null)
+                    // The camera app opens only once the permission is there (CameraGate)
+                    when (cameraGate(act).before()) {
+                        CameraGate.Step.CAPTURE -> capturePhoto(act)
+                        else -> Unit
                     }
                 }
 
@@ -153,6 +143,36 @@ class ChatPlatform(context: Context) {
                         val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
                         val intent = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(uri, mimeType)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        act.startActivity(Intent.createChooser(intent, null))
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+
+                "shareFile" -> {
+                    val act = currentActivity
+                    val path = call.argument<String>("path")
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    val fileName = call.argument<String>("fileName") ?: ""
+                    if (act == null || path.isNullOrBlank()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val file = File(path)
+                    if (!file.exists() || !isSafeToOpen(fileName.ifEmpty { file.name }, mimeType)) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        // The share sheet: apps that send the file on, not a viewer (ACTION_VIEW)
+                        val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = mimeType
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri(fileName.ifEmpty { file.name }, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         act.startActivity(Intent.createChooser(intent, null))
@@ -297,6 +317,63 @@ class ChatPlatform(context: Context) {
         return false
     }
 
+    private fun cameraGate(act: Activity) = CameraGate(
+        granted = {
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        },
+        request = { ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.CAMERA), REQ_CAMERA_PERMISSION) },
+        wouldAskAgain = { ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.CAMERA) },
+    )
+
+    /**
+     * Android's answer to the camera question of takePhoto: the camera app
+     * opens, or the photo ends with camera_denied ("once" when the next
+     * photo asks again, "for_good" when only the phone's settings help).
+     */
+    fun handlePermissionsResult(requestCode: Int, grantResults: IntArray): Boolean {
+        if (requestCode != REQ_CAMERA_PERMISSION) return false
+        val act = currentActivity
+        if (pendingResult == null || pendingRequestCode != REQ_TAKE_PHOTO || act == null) return true
+        val allowed = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        when (cameraGate(act).answered(allowed)) {
+            CameraGate.Step.CAPTURE -> capturePhoto(act)
+            CameraGate.Step.REFUSED_FOR_GOOD -> failPhoto("camera_denied", "for_good")
+            else -> failPhoto("camera_denied", "once")
+        }
+        return true
+    }
+
+    private fun failPhoto(code: String, details: String?) {
+        val callback = pendingResult
+        clearPending()
+        callback?.error(code, null, details)
+    }
+
+    /** Opens the phone's camera app for a photo into the private cache; the pending result waits for it */
+    private fun capturePhoto(act: Activity) {
+        val dir = File(appContext.cacheDir, "chat_picked").apply { mkdirs() }
+        val file = File(dir, "photo_${System.currentTimeMillis()}_${UUID.randomUUID()}.jpg")
+        val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+        val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (intent.resolveActivity(appContext.packageManager) == null) {
+            failPhoto("camera_unavailable", null)
+            return
+        }
+        pendingCameraFile = file
+        try {
+            @Suppress("DEPRECATION")
+            act.startActivityForResult(intent, REQ_TAKE_PHOTO)
+        } catch (_: SecurityException) {
+            // The permission went between the check and the start
+            failPhoto("camera_denied", "once")
+        } catch (_: Exception) {
+            failPhoto("camera_unavailable", null)
+        }
+    }
+
     private fun startPending(code: Int, result: MethodChannel.Result) {
         pendingResult?.success(null)
         pendingResult = result
@@ -391,6 +468,7 @@ class ChatPlatform(context: Context) {
         private const val REQ_PICK_PHOTO = 4102
         private const val REQ_TAKE_PHOTO = 4103
         private const val REQ_SAVE_FILE = 4104
+        private const val REQ_CAMERA_PERMISSION = 4131
 
         private val BLOCKED_OPEN_EXT = setOf(
             "apk", "aab", "dex", "jar", "html", "htm", "xhtml", "svg", "svgz",

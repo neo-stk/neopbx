@@ -74,7 +74,7 @@ describe('ProvisioningDialog', () => {
 	});
 
 	test('past the limit the dialog says so', async () => {
-		const limited = en.api_errors.password_reveal_limited;
+		const limited = en.api_errors.sip_limit_show_password;
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async () => json(429, { success: false, error: limited, code: 'password_reveal_limited' }))

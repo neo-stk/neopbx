@@ -40,8 +40,7 @@ extern "C" {
 typedef struct sipcore_config {
 	const char *user_agent;   /* NULL: "NeoPBX" */
 	const char *ca_file;      /* PEM file of trusted authorities; NULL:
-				     none yet, so TLS fails until the
-				     system's store is loaded (#1353) */
+				     the system's (trust.c) */
 	int32_t verify_server;    /* 1: check TLS certificates (the
 				     default when the struct is NULL) */
 	const char *listen;       /* "address:port" to bind; NULL: any */
@@ -108,6 +107,15 @@ typedef struct sipcore_event {
 /* pending: how many events the queue holds now. */
 typedef void (*sipcore_notify_cb)(int32_t pending);
 SIPCORE_API void sipcore_set_notify(sipcore_notify_cb cb);
+/* Dart: NativeApi.initializeApiDLData once per process, then the native
+ * port (ReceivePort.sendPort.nativePort) that gets the pending count as an
+ * integer after each event; 0 stops it. A port whose isolate has ended
+ * drops what is posted, so the engine runs on until another isolate takes
+ * it over with its own port. */
+SIPCORE_API int sipcore_dart_init(void *api_dl_data);
+SIPCORE_API void sipcore_set_notify_port(int64_t port);
+/* 1 while the engine runs, whichever isolate or thread started it. */
+SIPCORE_API int sipcore_running(void);
 /* 1 and the oldest event in out, or 0 when the queue is empty. */
 SIPCORE_API int sipcore_next_event(sipcore_event *out);
 /* The same, waiting up to timeout_ms for one (C callers and tests). */
@@ -232,10 +240,15 @@ SIPCORE_API int sipcore_audio_processing(int32_t echo_cancel,
 					 int32_t noise_suppress);
 
 /* For tests: the test audio driver "sctest" (testaudio.c), a throwaway TLS
- * certificate for the listener, the SIP trace on standard error. */
+ * certificate for the listener or one from a PEM file (certificate and
+ * key), the SIP trace on standard error. */
 SIPCORE_API int sipcore_test_tone(int32_t hz);
 SIPCORE_API int sipcore_test_hears(char *json, size_t size);
 SIPCORE_API int sipcore_test_selfsigned(void);
+SIPCORE_API int sipcore_test_certificate(const char *pem_file);
+
+/* Holds the engine's thread for ms, as a stuck engine would. */
+SIPCORE_API int sipcore_test_stall(int32_t ms);
 SIPCORE_API int sipcore_test_trace(int32_t on);
 
 #ifdef __cplusplus

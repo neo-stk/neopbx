@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -613,6 +614,314 @@ func TestProviderSettingsTakeAnAPITokenWithoutStepUp(t *testing.T) {
 		reader.bearer = ro
 		if a := reader.do("PATCH", "/api/settings/oidc/providers/"+v["id"].(string), map[string]any{"enabled": true}); a.status != 403 {
 			t.Errorf("a read-only token changes a provider: %d %s", a.status, a.raw)
+		}
+	})
+}
+
+// Two step-ups at once in one browser (two tabs, or Open again): each
+// window's callback finds its own state and gets its own answer. A fifth
+// running at once pushes out the oldest, which goes to the sign-in page.
+func TestTwoProviderStepUpsAtOnceEachGetTheirAnswer(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		c := s.client("192.0.2.96")
+		providerSignIn(t, c, p, id, mira)
+		start := func(page string) *url.URL {
+			a := c.do("GET", "/api/auth/oidc/step-up?return_to="+url.QueryEscape(page), nil)
+			p.Next(mira)
+			return browse(t, a.header.Get("Location"))
+		}
+		first, second := start("/admin/settings/server"), start("/account")
+		if got := c.do("GET", second.Path+"?"+second.RawQuery, nil).header.Get("Location"); got != "/account?step_up=done" {
+			t.Errorf("second: %s", got)
+		}
+		if got := c.do("GET", first.Path+"?"+first.RawQuery, nil).header.Get("Location"); got != "/admin/settings/server?step_up=done" {
+			t.Errorf("first, after the second: %s", got)
+		}
+		// Each state answers once
+		if got := c.do("GET", first.Path+"?"+first.RawQuery, nil).header.Get("Location"); got != "/login?error=sign_in_ended" {
+			t.Errorf("first again: %s", got)
+		}
+		var backs []*url.URL
+		for i := range 5 {
+			backs = append(backs, start(fmt.Sprintf("/account?tab=%d", i)))
+		}
+		if got := c.do("GET", backs[0].Path+"?"+backs[0].RawQuery, nil).header.Get("Location"); got != "/login?error=sign_in_ended" {
+			t.Errorf("the oldest of five: %s", got)
+		}
+		for i := 1; i < 5; i++ {
+			if got := c.do("GET", backs[i].Path+"?"+backs[i].RawQuery, nil).header.Get("Location"); got != fmt.Sprintf("/account?tab=%d&step_up=done", i) {
+				t.Errorf("step-up %d of five: %s", i, got)
+			}
+		}
+	})
+}
+
+// A step-up whose session ended before the provider answered says so,
+// not that someone else signed in: signed out, or signed in anew in the
+// same browser. The new session is not stepped up by it.
+func TestAProviderStepUpAfterSigningOutSaysSo(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		c := s.client("192.0.2.97")
+		providerSignIn(t, c, p, id, mira)
+		a := c.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+		p.Next(mira)
+		back := browse(t, a.header.Get("Location"))
+		c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout")
+		if got := c.do("GET", back.Path+"?"+back.RawQuery, nil).header.Get("Location"); got != "/account?step_up=signed_out" {
+			t.Errorf("signed out: %s", got)
+		}
+
+		providerSignIn(t, c, p, id, mira)
+		a = c.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+		p.Next(mira)
+		back = browse(t, a.header.Get("Location"))
+		c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout")
+		providerSignIn(t, c, p, id, mira)
+		if got := c.do("GET", back.Path+"?"+back.RawQuery, nil).header.Get("Location"); got != "/account?step_up=signed_out" {
+			t.Errorf("signed in anew: %s", got)
+		}
+		if stepUpAt(t, db) != "" {
+			t.Error("the new session was stepped up by the old one's step-up")
+		}
+	})
+}
+
+// A step-up whose session ended never steps up anything: not when another
+// person signs in in the same browser (whoever the provider names), not a
+// session that timed out, not a disabled account's. Its stored sign-in
+// outlives the session only until the callback or its ten minutes.
+func TestAnEndedSessionsProviderStepUpStepsUpNobody(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		ctx := context.Background()
+		held := func() (all, orphaned int) {
+			t.Helper()
+			if err := db.QueryRow(ctx, `SELECT COUNT(*), COUNT(*) - COUNT(session_id) FROM oidc_sign_ins WHERE purpose = 'step_up'`).Scan(&all, &orphaned); err != nil {
+				t.Fatal(err)
+			}
+			return all, orphaned
+		}
+		steppedUp := func() int {
+			t.Helper()
+			var n int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM sessions WHERE step_up_at IS NOT NULL
+				AND account_id IN (SELECT id FROM accounts WHERE identity_source = 'oidc')`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		c := s.client("192.0.2.98")
+		providerSignIn(t, c, p, id, ben)
+		c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout")
+		for _, answers := range []fakeoidc.Person{mira, ben} {
+			providerSignIn(t, c, p, id, mira)
+			a := c.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+			p.Next(answers)
+			back := browse(t, a.header.Get("Location"))
+			c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout")
+			if all, orphaned := held(); all != 1 || orphaned != 1 {
+				t.Fatalf("stored step-ups after the sign-out: %d, without a session %d", all, orphaned)
+			}
+			providerSignIn(t, c, p, id, ben)
+			if got := c.do("GET", back.Path+"?"+back.RawQuery, nil).header.Get("Location"); got != "/account?step_up=signed_out" {
+				t.Errorf("provider answers %s, browser signed in as ben: %s", answers.Username, got)
+			}
+			if n := steppedUp(); n != 0 {
+				t.Fatalf("%d sessions stepped up by another session's step-up", n)
+			}
+			// The audit log does not pin the failure on ben, who did not ask
+			var actor *int64
+			var reason string
+			if err := db.QueryRow(ctx, `SELECT actor_id, details FROM audit_log WHERE action = 'auth.step_up_failed' ORDER BY id DESC LIMIT 1`).Scan(&actor, &reason); err != nil {
+				t.Fatal(err)
+			}
+			if actor != nil || !strings.Contains(reason, "signed_out") {
+				t.Errorf("audit of the ended session's step-up: actor %v, %s", actor, reason)
+			}
+			if all, _ := held(); all != 0 {
+				t.Errorf("%d stored step-ups left after the callback", all)
+			}
+			c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout")
+		}
+
+		// Signed in anew without signing out: the old session is still
+		// there, its step-up is no use to the browser's new one
+		for _, again := range []fakeoidc.Person{mira, ben} {
+			providerSignIn(t, c, p, id, mira)
+			a := c.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+			p.Next(mira)
+			back := browse(t, a.header.Get("Location"))
+			providerSignIn(t, c, p, id, again)
+			if got := c.do("GET", back.Path+"?"+back.RawQuery, nil).header.Get("Location"); got != "/account?step_up=signed_out" {
+				t.Errorf("signed in anew as %s without signing out: %s", again.Username, got)
+			}
+			if n := steppedUp(); n != 0 {
+				t.Fatalf("signed in anew as %s: %d sessions stepped up", again.Username, n)
+			}
+			c.do("POST", "/api/auth/logout", nil).want(t, 200, "logout")
+		}
+
+		// Timed out: the session row is still there, the browser's cookie no longer counts
+		providerSignIn(t, c, p, id, mira)
+		a := c.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+		p.Next(mira)
+		back := browse(t, a.header.Get("Location"))
+		if _, err := db.Exec(ctx, `UPDATE sessions SET expires_at = created_at, last_seen_at = created_at`); err != nil {
+			t.Fatal(err)
+		}
+		s.clock.Add(time.Minute)
+		if got := c.do("GET", back.Path+"?"+back.RawQuery, nil).header.Get("Location"); got != "/account?step_up=signed_out" {
+			t.Errorf("timed out: %s", got)
+		}
+		if n := steppedUp(); n != 0 {
+			t.Fatal("a session that timed out was stepped up")
+		}
+
+		// Disabled in between
+		c = s.client("192.0.2.99")
+		providerSignIn(t, c, p, id, mira)
+		a = c.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+		p.Next(mira)
+		back = browse(t, a.header.Get("Location"))
+		if _, err := db.Exec(ctx, `UPDATE accounts SET status = 'disabled' WHERE username = 'mira.novak'`); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.do("GET", back.Path+"?"+back.RawQuery, nil).header.Get("Location"); got != "/account?step_up=signed_out" {
+			t.Errorf("disabled: %s", got)
+		}
+		if n := steppedUp(); n != 0 {
+			t.Fatal("a disabled account's session was stepped up")
+		}
+	})
+}
+
+// A callback with a state this browser does not hold (a crafted link, or
+// another browser's) is refused and leaves the browser's own sign-ins
+// going: its pending step-up still gets its answer.
+func TestAForeignCallbackLeavesThePendingStepUp(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		id := addProvider(t, owner, p, nil)
+		victim := s.client("192.0.2.100")
+		providerSignIn(t, victim, p, id, mira)
+		a := victim.do("GET", "/api/auth/oidc/step-up?return_to=/account", nil)
+		p.Next(mira)
+		mine := browse(t, a.header.Get("Location"))
+
+		attacker := s.client("192.0.2.101")
+		start := attacker.do("GET", "/api/auth/oidc/"+id+"/start", nil)
+		p.Next(ben)
+		crafted := browse(t, start.header.Get("Location"))
+		if got := victim.do("GET", crafted.Path+"?"+crafted.RawQuery, nil).header.Get("Location"); got != "/login?error=sign_in_ended" {
+			t.Errorf("crafted callback: %s", got)
+		}
+		swapped := crafted.Query()
+		swapped.Set("code", mine.Query().Get("code"))
+		if got := victim.do("GET", crafted.Path+"?"+swapped.Encode(), nil).header.Get("Location"); got != "/login?error=sign_in_ended" {
+			t.Errorf("the victim's code with the attacker's state: %s", got)
+		}
+		if got := victim.do("GET", mine.Path+"?"+mine.RawQuery, nil).header.Get("Location"); got != "/account?step_up=done" {
+			t.Errorf("the victim's own step-up after a crafted callback: %s", got)
+		}
+		// The attacker's own browser still holds its state; the code it
+		// carries was never redeemed by the victim
+		if got := attacker.do("GET", crafted.Path+"?"+crafted.RawQuery, nil).header.Get("Location"); got != "/users" && got != "/" {
+			t.Errorf("the attacker's own sign-in: %s", got)
+		}
+	})
+}
+
+// providerAuthTime is what the provider's settings say of auth_time.
+func providerAuthTime(t *testing.T, owner *client, id string) string {
+	t.Helper()
+	v, _ := owner.do("GET", "/api/settings/oidc/providers/"+id, nil).want(t, 200, "provider").data()["auth_time_claim"].(string)
+	return v
+}
+
+// A provider that sends no auth_time (Microsoft Entra ID until an
+// administrator adds the optional claim): the provider's settings say so
+// after the first sign-in, and a step-up is refused with its own answer,
+// not as a provider that did not ask. The rule stays: no step-up without
+// auth_time.
+func TestAProviderWithoutAuthTimeIsNamedForWhatItIs(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		p.WithoutAuthTime()
+		id := addProvider(t, owner, p, nil)
+		if got := providerAuthTime(t, owner, id); got != "unknown" {
+			t.Errorf("before a sign-in: %q", got)
+		}
+		c := s.client("192.0.2.98")
+		if a := providerSignIn(t, c, p, id, mira); a.header.Get("Location") != "/users" {
+			t.Fatalf("a sign-in needs no auth_time: %s", a.header.Get("Location"))
+		}
+		if got := providerAuthTime(t, owner, id); got != "missing" {
+			t.Errorf("after a sign-in without auth_time: %q", got)
+		}
+		if got := providerStepUp(t, c, p, mira); got != "/admin/settings/server?step_up=no_sign_in_time" {
+			t.Errorf("step-up: %s", got)
+		}
+		if stepUpAt(t, db) != "" {
+			t.Error("a step-up without auth_time counted")
+		}
+		var details string
+		_ = db.QueryRow(context.Background(), `SELECT details FROM audit_log WHERE action = 'auth.step_up_failed' ORDER BY id DESC LIMIT 1`).Scan(&details)
+		if !strings.Contains(details, "no_sign_in_time") {
+			t.Errorf("audit: %q", details)
+		}
+		// Once the provider sends it, the settings say so at the next sign-in
+		p2 := idp(t, s)
+		id2 := addProvider(t, owner, p2, map[string]any{"name": "Fernhill Login 2"})
+		providerSignIn(t, s.client("192.0.2.99"), p2, id2, ben)
+		if got := providerAuthTime(t, owner, id2); got != "sent" {
+			t.Errorf("a provider that sends it: %q", got)
+		}
+	})
+}
+
+// A provider that takes the claims parameter (claims_parameter_supported)
+// is asked for auth_time as an essential claim, so one that leaves it out
+// by default sends it, and its step-ups work with no setting.
+func TestTheClaimsParameterGetsAuthTimeWhereTheProviderTakesIt(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		p := idp(t, s)
+		p.WithoutAuthTime()
+		p.TakesClaimsParameter()
+		id := addProvider(t, owner, p, nil)
+		c := s.client("192.0.2.100")
+		providerSignIn(t, c, p, id, mira)
+		if got := providerAuthTime(t, owner, id); got != "sent" {
+			t.Errorf("after a sign-in: %q", got)
+		}
+		if got := providerStepUp(t, c, p, mira); got != "/admin/settings/server?step_up=done" {
+			t.Errorf("step-up: %s", got)
+		}
+		reqs := p.Requests()
+		if q := reqs[len(reqs)-1].Query; q.Get("claims") != `{"id_token":{"auth_time":{"essential":true}}}` {
+			t.Errorf("claims parameter: %q", q.Get("claims"))
 		}
 	})
 }

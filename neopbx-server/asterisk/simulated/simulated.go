@@ -4,18 +4,22 @@
 // asterisk/fake on the real clock, with a phone for every device and
 // every trunk that is on. The phones answer after a few seconds and hang
 // up after a long while, so calls made through the API (POST /api/calls)
-// stay up long enough to look at. Nothing leaves the process: no SIP, no
-// audio.
+// stay up long enough to look at. Every fax plays page by page as a fax
+// machine would send or take it (fake.FaxScript): two seconds to
+// negotiate, then four seconds a page. Nothing leaves the process: no SIP,
+// no audio.
 package simulated
 
 import (
 	"context"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ari"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -51,10 +55,33 @@ type Link struct {
 
 // New returns a simulation whose phones follow list.
 func New(list Lister) *Link {
-	return &Link{
+	l := &Link{
 		Fake: fake.New(clock.Real(), fake.Options{}), list: list, started: time.Now().UTC(),
 		phones: map[string]*fake.Phone{},
 	}
+	l.PlayFaxes(fake.FaxScript{Negotiate: 2 * time.Second, PageTime: faxPageTime, PagesOf: tiffPages, RemoteStationID: "+49 30 23125999"})
+	return l
+}
+
+// faxPageTime is how long a simulated fax takes for a page.
+const faxPageTime = 4 * time.Second
+
+// tiffPages counts the pages of the TIFF a sent fax goes out from: the
+// simulation runs on the server's machine and reads the server's file.
+func tiffPages(file string) int {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	_, _ = document.ReadTIFF(data, document.ReceiveLimits, func(*document.Page) error { n++; return nil })
+	return n
+}
+
+// FaxSession tells how far the simulated fax on a channel got, as AMI's
+// FAXSession does for a real Asterisk.
+func (l *Link) FaxSession(ctx context.Context, channel string) (fake.FaxSessionInfo, bool) {
+	return l.Fake.FaxSession(channel)
 }
 
 // Run adds the phones, connects, and keeps the phones in step with the

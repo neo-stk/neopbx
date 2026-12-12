@@ -61,7 +61,8 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 | Event | Push | To |
 |---|---|---|
 | `call.ringing` | `{"type":"call","call_id":"...","at":"..."}`, TTL 45 s, Urgency high, Topic the call's id | the accounts of the called extension and of every extension whose device rings, once per call and account |
-| `call.ended` without an answer | `{"type":"missed","call_id":"...","at":"..."}`, TTL 1 hour | the accounts that got the call's push |
+| `call.ended` without an answer, or taken by fax detection without a page | `{"type":"missed","call_id":"...","at":"..."}`, with `"as_fax":true` for a call fax detection took that brought no page; TTL 1 hour | the accounts that got the call's push |
+| A fax arrives in a box (`fax.Service.SetReceivedPush`) | `{"type":"fax","fax_id":"...","at":"..."}`, never with a sender, number or subject | the people who read the box (`fax.Readers`, the same as the phone app's fax push; a person's own box only them, P107) |
 | `POST /api/webcaller/push/test` | `{"type":"test","at":"..."}`, at most 3 a minute per person (429 `push_test_rate_limited`, #465) | the signed-in account |
 
 - No push goes to the caller's own extension, to an extension without an account or switched off,
@@ -72,13 +73,17 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
   browser (RFC 8291, aes128gcm, one record of at most 4096 bytes), so the push service cannot read
   it either way; the setting decides whether the caller leaves the server at all.
 - "Push incoming calls to browsers without an open tab" (`webcaller.push`, on by default) switches
-  all of it off. Both settings are in `GET` and `PATCH /api/webcaller/settings` (server.config),
+  all of it off, the chat and fax pushes too (`notifications.Notifier` checks it for each). Both settings are in `GET` and `PATCH /api/webcaller/settings` (server.config),
   `neopbx webcaller settings-set`, and in the web caller's settings for people with that permission.
   A change from a browser session needs the password again (step-up); an API token does not.
 - A push service that answers 404 or 410 has forgotten the subscription: the server deletes it.
   Any other failure is kept as the subscription's `last_error`.
 
-The service worker shows `call` and `missed` with the same tag, so "Missed call" replaces "Incoming
+A `fax` push shows "New fax" with "Open NeoPBX to read it." and opens `/phone/fax?fax=<id>`; the
+tab opens the fax only if the person still reads it. It has the tag of the page's own notice of a new
+fax (`neopbx-fax-<id>`), so a hidden open tab and the push show one notification.
+
+The service worker shows `call` and `missed` with the same tag (a `missed` with `as_fax` says "Missed call, sounded like a fax machine"), so "Missed call" replaces "Incoming
 call". It takes the sentences in the person's language from the app (the app hands them over when it
 starts); until then they are English.
 

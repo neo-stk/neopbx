@@ -207,6 +207,8 @@ func (a *dialInApp) goodbye(c *engine.Call, prompt string) {
 		c.End(engine.OutcomeNoAnswer, engine.EndedBySystem, asterisk.CauseNormal)
 		return
 	}
+	// The goodbye says why: a listening number adds no announcement.
+	c.SaidWhy()
 	c.After("goodbye", 30*time.Second)
 }
 

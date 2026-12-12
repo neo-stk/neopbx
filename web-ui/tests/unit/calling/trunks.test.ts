@@ -315,7 +315,8 @@ describe('the numbers of a trunk', () => {
 			break_destination: null,
 			holiday_destination: null,
 			created_at: '',
-			updated_at: ''
+			updated_at: '',
+			fax_detection: null
 		}));
 		expect(trunkNumbers({ id: trunk.id, main_number: '+493023125001' }, dids)).toEqual([
 			'+493023125001',

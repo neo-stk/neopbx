@@ -138,9 +138,13 @@ type Provider struct {
 	infoSpoil  map[string]Spoil
 	requests   []Request
 	signOuts   int
-	behaviour  Behaviour
-	sessions   map[string]*session
-	signIns    int
+	// noAuthTime leaves auth_time out of ID tokens, unless takesClaims
+	// and the request asked for it as an essential claim
+	noAuthTime  bool
+	takesClaims bool
+	behaviour   Behaviour
+	sessions    map[string]*session
+	signIns     int
 }
 
 type grant struct {
@@ -149,6 +153,9 @@ type grant struct {
 	challenge   string
 	redirectURI string
 	authTime    time.Time
+	// askedAuthTime: the request's claims parameter asked for auth_time
+	// in the ID token as an essential claim
+	askedAuthTime bool
 }
 
 // Start runs a provider on a free port of 127.0.0.1.
@@ -208,6 +215,15 @@ func (p *Provider) SetBehaviour(b Behaviour) {
 // setBehaviour is SetBehaviour for a browser test: POST /test/behaviour
 // with behaviour= one of the Behaviours. It also ends every session.
 func (p *Provider) setBehaviour(w http.ResponseWriter, r *http.Request) {
+	if v := r.FormValue("auth_time"); v != "" {
+		// auth_time=omit leaves it out of ID tokens, auth_time=send puts
+		// it back
+		p.mu.Lock()
+		p.noAuthTime = v == "omit"
+		p.mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	b := Behaviour(r.FormValue("behaviour"))
 	if b != AlwaysAgain && b != LikeAuthentik && b != NeverAgain {
 		http.Error(w, "unknown behaviour", http.StatusBadRequest)
@@ -264,6 +280,39 @@ func (p *Provider) SetBrowserURL(u string) {
 	p.mu.Unlock()
 }
 
+// WithoutAuthTime leaves auth_time out of the ID tokens, as Microsoft
+// Entra ID does until an administrator adds it as an optional claim.
+func (p *Provider) WithoutAuthTime() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.noAuthTime = true
+}
+
+// TakesClaimsParameter makes the discovery document say
+// claims_parameter_supported, and a request whose claims parameter asks for
+// auth_time in the ID token as an essential claim gets it even
+// WithoutAuthTime (OpenID Connect Core 1.0, 5.5).
+func (p *Provider) TakesClaimsParameter() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.takesClaims = true
+}
+
+// asksAuthTime reads a claims request parameter: does it ask for auth_time
+// in the ID token as an essential claim?
+func asksAuthTime(raw string) bool {
+	var req struct {
+		IDToken map[string]*struct {
+			Essential bool `json:"essential"`
+		} `json:"id_token"`
+	}
+	if raw == "" || json.Unmarshal([]byte(raw), &req) != nil {
+		return false
+	}
+	c := req.IDToken["auth_time"]
+	return c != nil && c.Essential
+}
+
 // NeverVerifiesAddresses makes the discovery document list the claims the
 // provider sends without email_verified, as Microsoft Entra ID's does.
 func (p *Provider) NeverVerifiesAddresses() {
@@ -279,11 +328,12 @@ func (p *Provider) discovery(w http.ResponseWriter, _ *http.Request) {
 	if p.noVerified {
 		claims = []string{"sub", "iss", "aud", "exp", "iat", "nonce", "name", "preferred_username", "email", "groups"}
 	}
+	takesClaims := p.takesClaims
 	p.mu.Unlock()
 	if browser == "" {
 		browser = p.URL
 	}
-	writeJSON(w, 200, map[string]any{
+	doc := map[string]any{
 		"issuer":                                p.URL,
 		"authorization_endpoint":                browser + "/authorize",
 		"token_endpoint":                        p.URL + "/token",
@@ -296,7 +346,11 @@ func (p *Provider) discovery(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"claims_supported":                      claims,
-	})
+	}
+	if takesClaims {
+		doc["claims_parameter_supported"] = true
+	}
+	writeJSON(w, 200, doc)
 }
 
 func (p *Provider) jwks(w http.ResponseWriter, _ *http.Request) {
@@ -412,7 +466,8 @@ func (p *Provider) redirect(w http.ResponseWriter, r *http.Request, q url.Values
 func (p *Provider) answer(w http.ResponseWriter, r *http.Request, q url.Values, person Person, authTime time.Time) {
 	code := base64.RawURLEncoding.EncodeToString(randomBytes(24))
 	p.mu.Lock()
-	p.codes[code] = grant{person: person, nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), redirectURI: q.Get("redirect_uri"), authTime: authTime}
+	p.codes[code] = grant{person: person, nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), redirectURI: q.Get("redirect_uri"), authTime: authTime,
+		askedAuthTime: asksAuthTime(q.Get("claims"))}
 	p.mu.Unlock()
 	back, err := url.Parse(q.Get("redirect_uri"))
 	if err != nil {
@@ -476,6 +531,11 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		"preferred_username": g.person.Username, "email": g.person.Email, "email_verified": g.person.EmailVerified,
 		"name": g.person.Name, "groups": g.person.Groups,
 	}
+	p.mu.Lock()
+	if p.noAuthTime && !(p.takesClaims && g.askedAuthTime) {
+		delete(claims, "auth_time")
+	}
+	p.mu.Unlock()
 	if g.person.Picture != "" {
 		claims["picture"] = g.person.Picture
 	}

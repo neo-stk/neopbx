@@ -35,6 +35,19 @@ export interface CallView {
 	talking: boolean;
 	/** The call went to another of your devices: its name; null while here (several devices part) */
 	movedTo: string | null;
+	/** The call is a fax: the box, the direction and the pages so far; null for a voice call (#1451) */
+	fax?: FaxCallView | null;
+}
+
+/** A fax call on the call screen */
+export interface FaxCallView {
+	direction: 'in' | 'out';
+	/** The box's name */
+	box: string;
+	/** The page being sent or received, null before the first */
+	page: number | null;
+	/** A sent fax's page count, 0 for a received one */
+	pages: number;
 }
 
 /** The call waiting on hold while another one is up */
@@ -70,4 +83,6 @@ export interface CallFeatures {
 	keypad: boolean;
 	/** Tooltips with the keys (the desktop) */
 	tips: boolean;
+	/** Take as fax: an answered call from outside, for a person with a fax box of their own */
+	takeFax?: boolean;
 }

@@ -165,6 +165,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callErrorSignedOut => '로그아웃되었습니다. 전화를 받으려면 다시 로그인하세요.';
 
   @override
+  String callFaxIn(String box) {
+    return '받는 팩스, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return '보내는 팩스, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return '$page페이지';
+  }
+
+  @override
+  String get callFaxTaken => '팩스가 내 팩스함으로 갑니다.';
+
+  @override
   String get callFindColleague => '동료 찾기';
 
   @override
@@ -200,6 +218,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => '통화가 연결되면 사용할 수 있습니다';
+
+  @override
+  String callMicChanged(String name) {
+    return '마이크가 $name(으)로 바뀌었습니다';
+  }
+
+  @override
+  String get callMicChangedUnnamed => '마이크가 컴퓨터 기본값으로 바뀌었습니다';
 
   @override
   String get callMicMissing => '마이크가 꺼져 있습니다. 상대방이 내 목소리를 들을 수 없습니다.';
@@ -395,6 +421,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => '보류 중, 음소거됨';
+
+  @override
+  String get callTakeFax => '팩스로 받기';
 
   @override
   String get callTonesSent => '보낸 톤';
@@ -698,6 +727,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatBackToList => '대화 목록으로 돌아가기';
+
+  @override
+  String get chatCameraOff => 'NeoPBX의 카메라가 꺼져 있습니다. 휴대전화 설정에서 NeoPBX의 카메라를 켠 다음 다시 시도하세요.';
 
   @override
   String get chatCameraUnavailable => '이 기기에서 카메라를 사용할 수 없습니다.';
@@ -1496,6 +1528,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopAppLockUnavailable => '먼저 이 컴퓨터에서 Windows Hello 또는 Touch ID를 설정하세요.';
 
   @override
+  String get desktopCallPageAnswered => '내가 받을 때';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return '발신자 번호 자리에 $number가 들어간 웹 주소, 예: 고객 시스템 검색. 아무것도 열지 않으려면 비워 두세요.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'https://로 시작하고 $number를 한 번 포함하는 웹 주소를 입력하세요.';
+  }
+
+  @override
+  String get desktopCallPageRinging => '벨이 울릴 때';
+
+  @override
+  String get desktopCallPageTitle => '수신 전화용 페이지';
+
+  @override
   String get desktopDock => '고정';
 
   @override
@@ -1516,7 +1567,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopDockWhereText => '이 화면의 양쪽에 다른 모니터가 있습니다. 화면과 가장자리를 선택하세요.';
 
   @override
+  String get desktopEnrolAccountNote => '계속하기 전에 이 전화 시스템을 신뢰할 수 있는지 확인하세요. 이 컴퓨터는 코드를 만든 계정으로 로그인됩니다.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return '이 컴퓨터는 이미 이 전화 시스템에 $account(으)로 로그인되어 있습니다. 계속하면 그 로그인이 대체됩니다.';
+  }
+
+  @override
   String get desktopIncomingTitle => '수신 전화';
+
+  @override
+  String get desktopKeepInTray => '창을 닫아도 트레이에서 계속 실행';
 
   @override
   String get desktopLinkEmergency => '긴급 번호입니다. 전화하기 전에 확인하세요.';
@@ -1536,6 +1598,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopLinkTitle => '전화 링크에서 발신';
 
   @override
+  String get desktopMicText => '전화를 걸고 받으려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 돌아오세요.';
+
+  @override
+  String get desktopMoveBack => '이 컴퓨터로 다시 옮기기';
+
+  @override
   String get desktopNameOnComputer => '이 컴퓨터에서의 이름';
 
   @override
@@ -1545,10 +1613,62 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopOpenLinks => 'NeoPBX로 전화 링크(tel:, callto:, sip:) 열기';
 
   @override
+  String get desktopOpenLogFolder => '로그 폴더 열기';
+
+  @override
   String get desktopOpenSystemSettings => '시스템 설정 열기';
 
   @override
+  String get desktopPasskeyNone => '이 컴퓨터에서 이 전화 시스템의 패스키를 찾지 못했습니다.';
+
+  @override
+  String get desktopPolicyNote => '관리자가 이 컴퓨터의 일부 설정을 지정했습니다.';
+
+  @override
+  String get desktopPolicyReasonJson => '파일이 올바른 JSON이 아닙니다';
+
+  @override
+  String get desktopPolicyReasonLink => '파일이 링크입니다';
+
+  @override
+  String get desktopPolicyReasonOther => '확인할 수 없습니다';
+
+  @override
+  String get desktopPolicyReasonOwner => '소유자가 관리자가 아닙니다';
+
+  @override
+  String get desktopPolicyReasonSize => '파일이 너무 큽니다';
+
+  @override
+  String get desktopPolicyReasonUnchecked => '이 컴퓨터에서 파일을 확인할 수 없습니다';
+
+  @override
+  String get desktopPolicyReasonWritable => '다른 계정이 파일이나 폴더를 변경할 수 있습니다';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return '정책 파일을 찾았지만 사용하지 않습니다: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => '관리자가 설정함';
+
+  @override
+  String desktopPopupOn(String line) {
+    return '$line(으)로';
+  }
+
+  @override
+  String get desktopRecoveryText => '이 컴퓨터를 더 이상 쓸 수 없을 때 각 코드로 한 번 로그인할 수 있습니다. 안전한 곳에 보관하세요. 지금만 볼 수 있습니다.';
+
+  @override
   String get desktopRemoveFromComputer => '이 컴퓨터에서 제거';
+
+  @override
+  String get desktopRingDevice => '벨소리 출력';
+
+  @override
+  String get desktopRingDeviceGone => '연결되지 않음: 컴퓨터 출력으로 울립니다';
 
   @override
   String get desktopRingToneSystem => '기본값';
@@ -1561,6 +1681,36 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => '이 컴퓨터';
+
+  @override
+  String get desktopSetupPasskey => '이 컴퓨터에서 패스키 사용';
+
+  @override
+  String get desktopShortcutCallSelection => '선택한 번호로 전화';
+
+  @override
+  String get desktopShortcutCopy => '아무 프로그램에서 번호를 복사하고 단축키를 누르세요.';
+
+  @override
+  String get desktopShortcutInvalid => '이 단축키는 쓸 수 없습니다. Ctrl, Alt, Shift 같은 보조 키와 키 하나를 함께 쓰세요. 예: Ctrl+Shift+D';
+
+  @override
+  String get desktopShortcutNone => '없음';
+
+  @override
+  String get desktopShortcutPress => '키를 누르세요. 없애려면 Backspace';
+
+  @override
+  String get desktopShortcutSelect => '아무 프로그램에서 번호를 선택하고 단축키를 누르세요.';
+
+  @override
+  String get desktopShortcutTaken => '다른 프로그램이 이 단축키를 쓰고 있습니다. 다른 것을 고르세요.';
+
+  @override
+  String get desktopShortcutWayland => '이 데스크톱은 다른 프로그램이 앞에 있는 동안 앱에 단축키를 주지 않습니다.';
+
+  @override
+  String get desktopShortcutsTitle => '키보드';
 
   @override
   String get desktopSignOutComputer => '이 컴퓨터에서 로그아웃';
@@ -1607,6 +1757,40 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopStripSearch => '이름 또는 번호';
+
+  @override
+  String desktopTrayCall(String name) {
+    return '$name에게 전화';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return '$system에서 전화 걸기';
+  }
+
+  @override
+  String get desktopTrayInCall => '통화 중';
+
+  @override
+  String get desktopTrayKeepRunning => '계속 실행';
+
+  @override
+  String get desktopTrayQuit => '종료';
+
+  @override
+  String get desktopTrayReady => '전화 걸 준비 완료';
+
+  @override
+  String get desktopTrayRinging => '전화가 울리고 있습니다';
+
+  @override
+  String get desktopTraySettings => '설정…';
+
+  @override
+  String get desktopTrayShow => 'NeoPBX 보기';
+
+  @override
+  String get desktopVoicemailMicDenied => '인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1678,6 +1862,467 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get errorTryAgain => '다시 시도';
+
+  @override
+  String get faxActionFailed => '실패했습니다. 다시 시도하세요.';
+
+  @override
+  String get faxAllBoxes => '전체';
+
+  @override
+  String get faxAnswer => '팩스로 답장';
+
+  @override
+  String get faxApiNoExtension => '팩스를 보내려면 내선이 필요합니다.';
+
+  @override
+  String get faxApiNumberNotAllowed => '내 내선은 이 번호로 전화할 수 없으므로 팩스도 보낼 수 없습니다. 관리자에게 문의하세요.';
+
+  @override
+  String get faxApiNumberUnreachable => '이 번호에 닿는 회선이 없습니다. 번호를 확인하거나 관리자에게 문의하세요.';
+
+  @override
+  String get faxApiPagesBusy => '서버가 지금 많은 팩스 페이지를 그리고 있습니다. 몇 초 후에 다시 시도하세요.';
+
+  @override
+  String get faxApiRecipientEmergency => '팩스는 긴급 번호로 보내지 않습니다. 대신 그 번호로 전화하세요.';
+
+  @override
+  String get faxApiRecipientHelpLine => '팩스는 상담 전화로 보내지 않습니다. 대신 그 번호로 전화하세요.';
+
+  @override
+  String get faxApiRecipientInternal => '이 내선 번호는 팩스함이 아닙니다. 팩스 번호를 입력하세요.';
+
+  @override
+  String get faxApiRecipientOwnBox => '이 번호는 팩스함 자신의 번호입니다. 받는 사람의 팩스 번호를 입력하세요.';
+
+  @override
+  String get faxBack => '팩스로 돌아가기';
+
+  @override
+  String get faxCall => '전화';
+
+  @override
+  String faxCancelMessage(String name) {
+    return '$name에게 팩스를 보내지 않습니다. 이미 보낸 페이지는 받는 사람에게 남습니다.';
+  }
+
+  @override
+  String get faxCancelTitle => '이 팩스를 멈출까요?';
+
+  @override
+  String get faxCancelled => '팩스를 멈췄습니다.';
+
+  @override
+  String get faxCover => '표지';
+
+  @override
+  String get faxDelete => '삭제';
+
+  @override
+  String get faxDeleteAsk => '삭제…';
+
+  @override
+  String get faxDeleteMessage => '이 팩스함을 읽는 모든 사람에게서 팩스가 삭제됩니다.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return '$name와(과)의 팩스를 삭제할까요?';
+  }
+
+  @override
+  String get faxDeleted => '팩스를 삭제했습니다.';
+
+  @override
+  String get faxDocuments => '문서';
+
+  @override
+  String get faxDownloadPdf => 'PDF로 내려받기';
+
+  @override
+  String get faxErrorBarred => '이 내선은 해당 번호로 전화할 수 없습니다.';
+
+  @override
+  String get faxErrorBlocked => '번호가 차단되었습니다.';
+
+  @override
+  String get faxErrorBusy => '회선이 통화 중이었습니다.';
+
+  @override
+  String get faxErrorCancelled => '팩스가 취소되었습니다.';
+
+  @override
+  String get faxErrorDocumentError => '팩스 문서를 읽을 수 없었습니다.';
+
+  @override
+  String get faxErrorFailed => '팩스가 실패했습니다.';
+
+  @override
+  String get faxErrorFaxFailed => '팩스기가 팩스를 마치지 못했습니다.';
+
+  @override
+  String get faxErrorHungUp => '팩스 도중 상대방이 끊었습니다.';
+
+  @override
+  String get faxErrorIncomplete => '모든 페이지가 도착하지는 않았습니다.';
+
+  @override
+  String get faxErrorInterrupted => '팩스 도중 서버가 다시 시작되었습니다.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return '$page페이지에서 회선이 끊겼습니다.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => '팩스끼리 전송 방식을 맞추지 못했습니다.';
+
+  @override
+  String get faxErrorNoAnswer => '아무도 받지 않았습니다.';
+
+  @override
+  String get faxErrorNoExtension => '보낸 사람에게 내선이 없습니다.';
+
+  @override
+  String get faxErrorNoPages => '도착한 페이지가 없습니다.';
+
+  @override
+  String get faxErrorNoRoute => '이 번호에 해당하는 발신 규칙이 없습니다.';
+
+  @override
+  String get faxErrorNotAFax => '이 번호에서 팩스가 응답하지 않았습니다.';
+
+  @override
+  String get faxErrorRecipientInvalid => '이 번호로는 팩스를 보낼 수 없습니다.';
+
+  @override
+  String get faxErrorRefused => '이 번호로 거는 통화는 거부됩니다.';
+
+  @override
+  String get faxErrorSenderLeft => '보낸 사람이 더 이상 이 팩스함에서 보낼 수 없습니다.';
+
+  @override
+  String get faxErrorTimeout => '팩스가 너무 오래 걸렸습니다.';
+
+  @override
+  String get faxErrorTooLarge => '팩스가 너무 커서 보관할 수 없었습니다.';
+
+  @override
+  String get faxErrorTransmissionFailed => '페이지가 제대로 전송되지 않았습니다.';
+
+  @override
+  String get faxErrorTrunksFailed => '통화를 받을 수 있는 트렁크가 없었습니다.';
+
+  @override
+  String get faxErrorUnavailable => '번호에 연결할 수 없었습니다.';
+
+  @override
+  String get faxErrorUnknownNumber => '없는 번호입니다.';
+
+  @override
+  String faxFileDown(String name) {
+    return '$name 아래로 이동';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return '$name 빼기';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return '$name 위로';
+  }
+
+  @override
+  String get faxFiles => '파일';
+
+  @override
+  String get faxForward => '메일로 전달…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return '$domains의 주소만 가능합니다.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'name@example.com';
+
+  @override
+  String get faxForwardSend => '전달';
+
+  @override
+  String get faxForwardTitle => '메일로 전달';
+
+  @override
+  String get faxForwardTo => '받는 사람';
+
+  @override
+  String get faxForwardedOne => '팩스를 메일로 보냅니다.';
+
+  @override
+  String get faxFrom => '보내는 곳';
+
+  @override
+  String get faxLoadFailed => '팩스를 불러올 수 없습니다.';
+
+  @override
+  String get faxMarkUnread => '읽지 않음으로 표시';
+
+  @override
+  String faxMore(String name) {
+    return '$name와(과)의 팩스 더 보기';
+  }
+
+  @override
+  String get faxMyBox => '개인';
+
+  @override
+  String get faxNew => '새 팩스';
+
+  @override
+  String get faxNewTo => '이 번호로 새 팩스';
+
+  @override
+  String get faxNoBoxText => '관리자에게 팩스함을 요청하세요.';
+
+  @override
+  String get faxNoBoxTitle => '팩스함 없음';
+
+  @override
+  String get faxNoCamera => '이 기기에는 스캔할 카메라가 없습니다.';
+
+  @override
+  String get faxNoPictures => '이 서버는 페이지를 보여줄 수 없습니다. PDF를 내려받아 팩스를 읽으세요.';
+
+  @override
+  String get faxNone => '아직 팩스가 없습니다.';
+
+  @override
+  String get faxNoneFound => '일치하는 팩스가 없습니다.';
+
+  @override
+  String get faxNote => '표지 메모';
+
+  @override
+  String get faxNotePlaceholder => '받는 사람에게 남길 메모';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return '$name에게 팩스를 보내지 못했습니다. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return '$name에게 팩스를 보냈습니다.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return '$page페이지';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return '$pages페이지 중 $page페이지';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count페이지';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count페이지';
+  }
+
+  @override
+  String get faxPagesStrip => '페이지';
+
+  @override
+  String get faxPhotos => '사진';
+
+  @override
+  String get faxPreview => '받는 사람이 받는 페이지';
+
+  @override
+  String get faxPreviewEmpty => '문서나 표지를 추가하면 페이지가 보입니다.';
+
+  @override
+  String get faxPreviewLoading => '페이지 준비 중';
+
+  @override
+  String get faxPreviewTo => '팩스 번호나 이름을 입력해 시작하세요.';
+
+  @override
+  String get faxProgressConnected => '연결됨';
+
+  @override
+  String get faxProgressDialling => '전화 거는 중';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return '보내지 못했습니다. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return '받지 못했습니다. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return '$page페이지 받는 중, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, $time에 다시 시도 ($attempts회 중 $attempt회)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return '$pages페이지 중 $page페이지 보내는 중, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => '보내기 대기 중';
+
+  @override
+  String get faxReasonBusy => '통화 중';
+
+  @override
+  String get faxReasonFailed => '실패';
+
+  @override
+  String get faxReasonFaxFailed => '팩스기끼리 통신하지 못했습니다';
+
+  @override
+  String get faxReasonHungUp => '상대방이 끊었습니다';
+
+  @override
+  String get faxReasonNoAnswer => '응답 없음';
+
+  @override
+  String get faxReasonTimeout => '너무 오래 걸렸습니다';
+
+  @override
+  String get faxReasonTrunksFailed => '빈 회선 없음';
+
+  @override
+  String get faxReasonUnavailable => '연결할 수 없음';
+
+  @override
+  String get faxReceived => '받음';
+
+  @override
+  String get faxRefuseCorrupt => '파일을 읽을 수 없습니다. 열어서 PDF로 다시 저장한 뒤 다시 추가하세요.';
+
+  @override
+  String get faxRefuseFailed => '팩스를 준비할 수 없습니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get faxRefuseNoExtension => '팩스를 보내려면 내선이 필요합니다. 관리자에게 요청하세요.';
+
+  @override
+  String get faxRefuseNumber => '팩스 번호가 아닙니다. 확인하고 다시 입력하세요.';
+
+  @override
+  String get faxRefusePdf => '이 서버는 PDF를 읽지 못합니다. 페이지를 이미지로 추가하거나 관리자에게 poppler-utils 설치를 요청하세요.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return '파일이 $size보다 큽니다. 일부를 빼거나 낮은 해상도로 스캔하세요.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return '팩스는 최대 $pages페이지입니다. 페이지를 빼거나 두 번에 나눠 보내세요.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => '이 파일은 PDF도 이미지도 아닙니다. PDF로 저장해 다시 추가하세요.';
+
+  @override
+  String get faxRetried => '팩스를 다시 보냅니다.';
+
+  @override
+  String get faxScan => '스캔';
+
+  @override
+  String get faxScanAgain => '다시 찍기';
+
+  @override
+  String get faxScanCrop => '모서리를 페이지 가장자리로 끌어 놓으세요.';
+
+  @override
+  String faxScanName(String page) {
+    return '스캔 $page';
+  }
+
+  @override
+  String get faxScanUse => '페이지 사용';
+
+  @override
+  String get faxSearch => '팩스 검색';
+
+  @override
+  String get faxSearchPlaceholder => '이름, 번호 또는 제목';
+
+  @override
+  String get faxSend => '팩스 보내기';
+
+  @override
+  String get faxSendAgain => '다시 보내기';
+
+  @override
+  String get faxSendNow => '보내기';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return '$count페이지 보내기';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return '$count페이지 보내기';
+  }
+
+  @override
+  String get faxSent => '보냄';
+
+  @override
+  String get faxShare => 'PDF 공유';
+
+  @override
+  String get faxStatusCancelled => '취소됨';
+
+  @override
+  String get faxStop => '팩스 멈추기';
+
+  @override
+  String get faxSwitch => '음성 사서함 또는 팩스';
+
+  @override
+  String faxTabNew(String count) {
+    return '음성 사서함과 팩스, 새 항목 $count개';
+  }
+
+  @override
+  String get faxTo => '받는 사람';
+
+  @override
+  String get faxToChange => '다른 받는 사람 선택';
+
+  @override
+  String get faxToPlaceholder => '팩스 번호 또는 이름';
+
+  @override
+  String get faxUnknownNumber => '알 수 없는 번호';
+
+  @override
+  String get faxUnread => '읽지 않음';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2039,6 +2684,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pushEndedOffline => '이 전화가 오프라인인 동안 통화가 끝났습니다.';
 
   @override
+  String get pushNewFax => '새 팩스';
+
+  @override
   String get pushNewVoicemail => '새 음성 메시지';
 
   @override
@@ -2194,26 +2842,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get recentIncoming => '수신';
 
   @override
-  String recentKindIncoming(String number) {
-    return '수신, $number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return '$line 수신';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return '부재중, $number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return '발신, $number';
-  }
-
-  @override
   String get recentLoadFailed => '통화를 불러올 수 없습니다.';
 
   @override
@@ -2221,6 +2849,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get recentMissed => '부재중';
+
+  @override
+  String get recentMissedAsFax => '부재중 전화, 팩스기 소리였습니다';
 
   @override
   String get recentNoExtension => '계정에 아직 내선 번호가 없습니다.';
@@ -2479,6 +3110,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsNotifyCalls => '수신 전화';
 
   @override
+  String get settingsNotifyFax => '팩스';
+
+  @override
   String get settingsNotifyHidePreview => '보낸 사람과 메시지 내용 숨기기';
 
   @override
@@ -2541,6 +3175,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'Mac은 자체 사운드 출력으로 울립니다.';
+
+  @override
   String get settingsRingTone => '벨소리';
 
   @override
@@ -2582,6 +3219,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => '다시 로그인';
+
+  @override
+  String get settingsSignOutNotDeleted => '로그아웃했습니다. 저장된 로그인 정보를 아직 이 기기에서 삭제하지 못했습니다. NeoPBX가 다시 시도합니다.';
 
   @override
   String get settingsSignOutPhone => '이 기기에서 로그아웃';
@@ -2760,6 +3400,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => '이 휴대폰에서 이 전화 시스템의 패스키를 찾을 수 없습니다.';
+
+  @override
+  String signInPresetServer(String host) {
+    return '관리자가 이 서버를 지정했습니다: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2953,6 +3598,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stepUpPasswordRequired => '비밀번호를 입력하세요.';
 
   @override
+  String stepUpProvider(String name) {
+    return '$name에서 본인임을 확인하세요. 브라우저에서 열리며, 그다음 앱으로 돌아옵니다.';
+  }
+
+  @override
+  String get stepUpProviderContinue => '계속';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name이(가) 다시 로그인하라고 요청하지 않아 본인임을 확인할 수 없었습니다. $name에서 로그아웃한 뒤 다시 로그인하고 한 번 더 시도하세요.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return '$name에 다른 사람으로 로그인했습니다. 본인 계정으로 로그인한 뒤 다시 시도하세요.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name이(가) 본인임을 확인하지 않았습니다. 그곳의 로그인이 취소되었거나 거부되었습니다.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut => '그 사이에 로그아웃되었습니다. 다시 로그인한 뒤 변경을 한 번 더 하세요.';
+
+  @override
+  String get stepUpProviderTooLate => '확인에 시간이 너무 오래 걸렸습니다. 다시 시도하세요.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '지금은 $name에 연결할 수 없습니다. 잠시 후 다시 시도하세요.';
+  }
+
+  @override
   String get stepUpTitle => '본인 확인';
 
   @override
@@ -2980,6 +3659,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tabsContacts => '연락처';
+
+  @override
+  String get tabsFax => '팩스';
 
   @override
   String get tabsRecent => '최근';

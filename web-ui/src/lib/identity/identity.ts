@@ -14,6 +14,7 @@ import type {
 	OidcProviderInput
 } from '#lib/api/identity.ts';
 import type { User } from '#lib/api/users.ts';
+import { DOCS_URL } from '#lib/util/links.ts';
 
 /** The provider's sign-in start, with where to go afterwards and whether to remember the session */
 export function startHref(id: string, returnPath: string | null, remember: boolean): string {
@@ -22,6 +23,43 @@ export function startHref(id: string, returnPath: string | null, remember: boole
 	if (remember) q.set('remember', '1');
 	const s = q.toString();
 	return `/api/auth/oidc/${encodeURIComponent(id)}/start${s ? `?${s}` : ''}`;
+}
+
+/** The section of the provider check page (docs) for a provider's kind */
+const PROVIDER_CHECK_SECTION: Readonly<Record<string, string>> = {
+	microsoft_entra_id: 'microsoft-entra-id',
+	keycloak: 'keycloak',
+	authentik: 'authentik'
+};
+
+/** Where the docs say how to check a provider of this kind ('' for any other) */
+export function providerCheckHref(kind: string): string {
+	return `${DOCS_URL}/administration/provider-check#${PROVIDER_CHECK_SECTION[kind] ?? 'what-neopbx-asks-for'}`;
+}
+
+/**
+ * What a provider's settings say of auth_time, which confirmations of
+ * protected changes need: the last sign-in's ID token had none (missing),
+ * or the provider is Microsoft Entra ID, which sends it only after an
+ * administrator adds the optional claim (before a sign-in showed it).
+ * null when there is nothing to say.
+ */
+export function authTimeNote(
+	p: Pick<OidcProvider, 'auth_time_claim'> | null,
+	kind: string,
+	name: string
+): { key: string; name: string; kind: string; missing: boolean } | null {
+	const entra = kind === 'microsoft_entra_id';
+	if (p?.auth_time_claim === 'missing')
+		return {
+			key: entra ? 'identity.auth_time_missing_entra' : 'identity.auth_time_missing',
+			name,
+			kind,
+			missing: true
+		};
+	if (entra && p?.auth_time_claim !== 'sent')
+		return { key: 'identity.auth_time_entra', name, kind, missing: false };
+	return null;
 }
 
 /** The provider step-up's start, coming back to the page */

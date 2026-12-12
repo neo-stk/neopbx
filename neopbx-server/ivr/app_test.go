@@ -63,6 +63,8 @@ type harness struct {
 	trunk             *fake.Phone
 	speaker           ToneSpeaker
 	ids               int
+	routing           *engine.Routing
+	dests             *engine.Destinations
 }
 
 const extBob = "202"
@@ -112,6 +114,7 @@ func newHarness(t *testing.T, ms ...Menu) *harness {
 		}}
 	dests := engine.NewDestinations(30 * time.Second)
 	dests.Register(Kind, res)
+	h.routing, h.dests = routing, dests
 	h.eng, err = engine.New(engine.Config{
 		Asterisk: h.ast, Directory: directory{h.dir, h.menus}, Journal: h.journal, Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,

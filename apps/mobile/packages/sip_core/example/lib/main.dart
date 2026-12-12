@@ -8,21 +8,31 @@ void main() => runApp(const EngineInfo());
 class EngineInfo extends StatelessWidget {
   const EngineInfo({super.key});
 
+  static Future<List<String>> _lines() async {
+    final core = SipCore.instance;
+    await core.start();
+    return [
+      core.version,
+      for (final d in await core.audioDevices(SipAudioRole.input)) 'in: $d',
+      for (final d in await core.audioDevices(SipAudioRole.output)) 'out: $d',
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final core = SipCore.instance..start();
-    final lines = [
-      core.version,
-      for (final d in core.audioDevices(SipAudioRole.input)) 'in: $d',
-      for (final d in core.audioDevices(SipAudioRole.output)) 'out: $d',
-    ];
     return Directionality(
       textDirection: TextDirection.ltr,
       child: ColoredBox(
         color: const Color(0xFFFFFFFF),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [for (final l in lines) Text(l, style: const TextStyle(color: Color(0xFF000000)))],
+        child: FutureBuilder<List<String>>(
+          future: _lines(),
+          builder: (context, snapshot) => ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              for (final l in snapshot.data ?? [if (snapshot.hasError) '${snapshot.error}'])
+                Text(l, style: const TextStyle(color: Color(0xFF000000))),
+            ],
+          ),
         ),
       ),
     );

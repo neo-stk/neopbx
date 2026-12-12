@@ -649,6 +649,23 @@
         "id": "<id>",
         "last_used_at": "<time>",
         "last_used_ip": "<client-ip>",
+        "name": "Fax forwarding script",
+        "permissions": [
+         "server.config"
+        ],
+        "purpose": "",
+        "read_only": false,
+        "revoked_at": "<time>",
+        "user_id": "<id>",
+        "username": "e2e_owner"
+       },
+       {
+        "created_at": "<time>",
+        "expires_at": null,
+        "full": false,
+        "id": "<id>",
+        "last_used_at": "<time>",
+        "last_used_ip": "<client-ip>",
         "name": "Discord script",
         "permissions": [
          "discord.edit",
@@ -842,7 +859,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 18
+      "total": 19
      },
      "success": true
     }

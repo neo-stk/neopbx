@@ -5,16 +5,20 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 )
 
 func (h *handlers) registerRules() {
@@ -965,6 +969,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
+	countryChanged := in.Country != nil && *in.Country != cur.Country
 	if in.Country != nil {
 		cur.Country = *in.Country
 	}
@@ -1006,6 +1011,13 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			Details: map[string]any{"country": cur.Country, "area_code": cur.AreaCode, "journal_retention_days": cur.JournalRetentionDays}})
 	}) {
 		return
+	}
+	if countryChanged && h.d.Bus != nil {
+		// Another country, other emergency numbers: every signed-in app
+		// reads them again (#1362).
+		h.d.Bus.Publish(events.Event{Type: live.BusType, Payload: &live.Message{
+			Type: live.TypeEmergencyChanged, At: httpx.TimeOf(time.Now()),
+		}})
 	}
 	h.getSettings(w, r)
 }

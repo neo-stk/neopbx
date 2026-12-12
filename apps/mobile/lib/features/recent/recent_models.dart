@@ -76,10 +76,18 @@ class RecentCallItem {
     this.anonymous = false,
     this.hasRecording = false,
     this.helpLine = false,
+    this.fax = false,
+    this.missedAsFax = false,
   });
 
   final String id;
   final RecentCallKind kind;
+
+  /// The call was a fax (`kind: fax`): its own icon and the word Fax.
+  final bool fax;
+
+  /// A missed call that was diverted as a fax and delivered no page
+  /// (`missed_as_fax`): "Missed call, sounded like a fax machine".
 
   /// The other side's name; empty when unknown.
   final String name;
@@ -109,6 +117,8 @@ class RecentCallItem {
   /// A call to a help line: the server keeps no number of it (decision
   /// P86), the list shows "Help line" and offers no call back.
   final bool helpLine;
+
+  final bool missedAsFax;
 
   bool get canCallBack => callbackNumber.isNotEmpty;
 }

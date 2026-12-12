@@ -130,6 +130,7 @@
         "department_id": null,
         "file": "001565aabb01.cfg",
         "id": "<id>",
+        "identity_changed": false,
         "mac": "",
         "phone_id": "{phone}",
         "reason": "wrong_token",

@@ -137,6 +137,7 @@
          "id": "<id>",
          "kind": "ivr_menu"
         },
+        "fax_detection": null,
         "holiday_destination": null,
         "id": "{did}",
         "name": "Main number",

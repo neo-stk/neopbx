@@ -43,7 +43,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan a NeoPBX setup QR code or take a photo to send in a conversation.</string>
+	<string>Scan a NeoPBX setup QR code, take a photo to send in a conversation, or scan pages to send as a fax.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>NeoPBX reads your contacts on this phone to match names as you dial and saves a number when you ask. Contacts are never uploaded.</string>
 	<key>NSFaceIDUsageDescription</key>

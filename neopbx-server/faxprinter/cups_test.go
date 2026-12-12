@@ -252,14 +252,44 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	if _, err := PrinterSDDL("S-1-5-21; rm"); err == nil {
 		t.Error("a bad identifier")
 	}
-	script, err := WindowsAddScript("NeoPBX Fax (o'brien)", `C:\Users\clara\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf`, Registration{SID: "S-1-5-21-1", Port: 23456, Secret: testSecret})
-	if err != nil || !strings.Contains(script, "'NeoPBX Fax (o''brien)'") || !strings.Contains(script, "$old.PortName -ne $port") || !strings.Contains(script, "-DriverName 'Microsoft Print To PDF' -PortName $port") ||
-		!strings.Contains(script, `'C:\Users\clara\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf'`) || !strings.Contains(script, "-PermissionSDDL") {
+	spool := `C:\Users\clara\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf`
+	script, err := WindowsAddScript("NeoPBX Fax", "NeoPBX Fax (o'brien)", spool, Registration{SID: "S-1-5-21-1", User: "o'brien", Port: 23456, Secret: testSecret})
+	if err != nil || !strings.Contains(script, "'NeoPBX Fax (o''brien)'") || !strings.Contains(script, "-DriverName 'Microsoft Print To PDF' -PortName $port") ||
+		!strings.Contains(script, "-PermissionSDDL") {
 		t.Fatal(script)
 	}
-	// The spool folder comes and goes; Windows adds the port only where its folder is
-	if mk, port := strings.Index(script, "New-Item -ItemType Directory"), strings.Index(script, "Add-PrinterPort"); mk < 0 || mk > port {
-		t.Fatal("the add script does not make the spool folder first")
+	remove, err := windowsRemoveScript(spool, Registration{SID: "S-1-5-21-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, s := range map[string]string{"add": script, "remove": remove} {
+		// The elevated step takes the port from the account's profile, refuses junctions, and only acts
+		// when the app writes there: neither the folder the app names nor its state can steer it
+		if !strings.Contains(s, `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\`) || !strings.Contains(s, "$port = SpoolOf 'S-1-5-21-1'") ||
+			!strings.Contains(s, "[IO.FileAttributes]::ReparsePoint") || !strings.Contains(s, "if ($port -ne '"+spool+"') { throw") {
+			t.Fatalf("%s: %s", what, s)
+		}
+		// It makes no folder: the account's own process does, before elevating
+		if strings.Contains(s, "New-Item") || strings.Contains(s, "CreateDirectory") {
+			t.Fatalf("%s makes a folder elevated", what)
+		}
+	}
+	// A name the account's state file holds is not the elevated step's to give
+	if spoofed, _ := WindowsAddScript("Office printer", "NeoPBX Fax (o'brien)", spool, Registration{SID: "S-1-5-21-1"}); !strings.Contains(spoofed,
+		"if ($name -ne 'NeoPBX Fax' -and $name -ne $alt) { $name = 'NeoPBX Fax' }") {
+		t.Fatal(spoofed)
+	}
+	// Another account's printer of the same name is never replaced: the account's gets the other name
+	if !strings.Contains(script, "if ($old -and $old.PortName -ne $port) { $name = $alt;") {
+		t.Fatal(script)
+	}
+	// Removal goes by the account's port and its own security descriptor, never by a name
+	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "$_.SecurityIdentifier.Value -eq 'S-1-5-21-1'") ||
+		!strings.Contains(remove, "([int64]$_.AccessMask -band 0x10008) -eq 0x10008") || strings.Contains(remove, "Get-Printer -Name") {
+		t.Fatal(remove)
+	}
+	if _, err := windowsRemoveScript(spool, Registration{SID: "S-1-5; rm"}); err == nil {
+		t.Error("a bad identifier for removal")
 	}
 }
 

@@ -180,23 +180,10 @@ export class PrinterLink {
 		return (await res.json()) as PrintoutView[];
 	}
 
-	async page(id: string, n: number): Promise<Buffer | null> {
-		if (!/^[a-f0-9]{16}$/.test(id)) return null;
-		const res = await this.call(`/printouts/${id}/pages/${n}.png`);
-		return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
-	}
-
 	async tiff(id: string): Promise<Buffer | null> {
 		if (!/^[a-f0-9]{16}$/.test(id)) return null;
 		const res = await this.call(`/printouts/${id}/fax.tif`);
 		return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
-	}
-
-	async join(id: string, maxPages: number): Promise<'joined' | 'too_many_pages' | 'nothing_to_join'> {
-		const res = await this.call(`/printouts/${id}/join?max_pages=${maxPages}`, { method: 'POST' });
-		if (res.ok) return 'joined';
-		const v = (await res.json().catch(() => ({}))) as { code?: string };
-		return v.code === 'too_many_pages' ? 'too_many_pages' : 'nothing_to_join';
 	}
 
 	async drop(id: string): Promise<void> {

@@ -122,6 +122,8 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_party_not_found"
 	case errors.Is(err, engine.ErrNotPossibleForThisCall):
 		code = "not_possible_for_this_call"
+	case errors.Is(err, engine.ErrFaxCall):
+		code = "call_is_fax"
 	case errors.Is(err, engine.ErrNotAnswered):
 		code = "call_not_answered"
 	case errors.Is(err, engine.ErrMonitorRefused), errors.Is(err, supervisor.ErrNotAllowed):

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Packages the Windows build of the desktop app as an installer for one
+# person (NSIS, windows/packaging/neopbx.nsi) and an MSI for roll-out (WiX 5,
+# windows/packaging/neopbx.wxs) in build/packages/ (docs/mobile.md,
+# "Packages"). Usage, in Git Bash from apps/mobile, after `flutter build
+# windows --release --build-name=<version> --dart-define=NEOPBX_VERSION=<version>`:
+#
+#   tool/package_windows.sh <version>
+#
+# makensis (MAKENSIS, on PATH or in NSIS's folder) and wix (on PATH) make them.
+set -euo pipefail
+
+version="${1:?version, such as 0.0.284}"
+if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "package_windows.sh: the version is X.Y.Z, not $version" >&2
+  exit 2
+fi
+cd "$(dirname "$0")/.."
+build="$PWD/build/windows/x64/runner/Release"
+if [ ! -f "$build/neopbx.exe" ]; then
+  echo "package_windows.sh: no release build in $build" >&2
+  exit 1
+fi
+out="$PWD/build/packages"
+mkdir -p "$out"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+makensis="${MAKENSIS:-}"
+if [ -z "$makensis" ]; then
+  if command -v makensis >/dev/null; then
+    makensis=makensis
+  else
+    makensis="/c/Program Files (x86)/NSIS/makensis.exe"
+  fi
+fi
+
+win() { cygpath -w "$1"; }
+
+# The installer for one person. Options with - so Git Bash leaves them alone.
+(cd windows/packaging && "$makensis" -V2 -DVERSION="$version" -DBUILD="$(win "$build")" \
+  -DOUT="$(win "$out/neopbx-desktop-$version-windows-x64.exe")" neopbx.nsi)
+
+# The MSI, with its package-kind file from a folder of its own.
+mkdir -p "$work/kind"
+printf 'msi\r\n' >"$work/kind/package-kind"
+(cd windows/packaging && wix build -arch x64 -d Version="$version" -d Build="$(win "$build")" \
+  -d Kind="$(win "$work/kind")" -o "$(win "$out/neopbx-desktop-$version-windows-x64.msi")" neopbx.wxs)
+rm -f "$out"/*.wixpdb
+ls -l "$out"

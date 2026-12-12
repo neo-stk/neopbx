@@ -137,6 +137,10 @@
          "id": "<id>",
          "kind": "ivr_menu"
         },
+        "fax_detection": {
+         "box_id": "<id>",
+         "box_name": "Office fax"
+        },
         "holiday_destination": null,
         "id": "<id>",
         "name": "Main number",

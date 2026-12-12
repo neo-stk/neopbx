@@ -6,7 +6,7 @@ import { ensureKit } from './vite-plugins/kit.ts';
 import { licenses } from './vite-plugins/licenses.ts';
 import { withRoutesList } from './vite-plugins/routes.ts';
 
-// The shared UI kit (web-ui/kit) is there before anything reads an import
+// The shared UI kit (web-ui/kit) is there, at the pinned commit, before anything reads an import
 ensureKit();
 
 // Where the console is served from: the root, or the path in NEOPBX_UI_BASE

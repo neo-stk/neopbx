@@ -362,7 +362,7 @@ func (s *Service) Delete(ctx context.Context, tx *store.Tx, id int64) error {
 type Message struct {
 	// Type is "call" (a call rings), "missed" (it stopped ringing and
 	// nobody took it), "chat" (a conversation has a new message; package
-	// chat) or "test".
+	// chat), "fax" (a fax arrived; package fax) or "test".
 	Type   string `json:"type"`
 	CallID string `json:"call_id,omitempty"`
 	// ConversationID is the chat conversation of a "chat" message. Such a
@@ -372,6 +372,13 @@ type Message struct {
 	// FromName and FromNumber are set only with SettingShowCaller on.
 	FromName   string `json:"from_name,omitempty"`
 	FromNumber string `json:"from_number,omitempty"`
+	// FaxID names the fax of a "fax" message (a fax arrived in a box the
+	// person reads). Such a message names no sender, number or subject.
+	FaxID string `json:"fax_id,omitempty"`
+	// AsFax marks a "missed" message of a call fax detection took from the
+	// ringing phones and that brought no page: the notification says it
+	// sounded like a fax machine.
+	AsFax bool `json:"as_fax,omitempty"`
 }
 
 // Urgency and lifetime of a message: a call is worth something only while
@@ -388,6 +395,14 @@ type Result struct {
 	// deleted.
 	Gone bool
 	Err  error
+}
+
+// On reports whether pushes to browsers are on for the server
+// (webcaller.push, "Push incoming calls to browsers without an open tab");
+// a setting that cannot be read counts as off.
+func (s *Service) On(ctx context.Context) bool {
+	st, err := ReadSettings(ctx, s.o.DB)
+	return err == nil && st.Enabled
 }
 
 // SendTo sends a message to every subscription of the accounts and

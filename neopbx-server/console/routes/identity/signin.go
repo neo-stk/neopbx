@@ -64,23 +64,73 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	d.Router.Post("/api/settings/ldap/test", h.testDirectory, edit)
 }
 
-// cookieName holds the state of a provider's sign-in in the browser that
-// started it, so a callback in another browser does nothing.
+// cookieName holds the states of the provider sign-ins the browser
+// started, so a callback in another browser does nothing. It keeps the
+// newest maxHeldStates, dot-separated: two tabs that each start a step-up
+// both get their answer, and each callback takes out only its own.
 const (
 	cookieName = "neopbx_oidc"
 	cookiePath = "/api/auth/oidc"
 	// CallbackPath is where providers send the browser back to.
 	CallbackPath = "/api/auth/oidc/callback"
+	// maxHeldStates is how many sign-ins one browser can have going at
+	// once; the oldest falls out
+	maxHeldStates = 4
 )
 
-func SetSignInCookie(w http.ResponseWriter, r *http.Request, state string) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: state, Path: cookiePath, HttpOnly: true, Secure: kit.Secure(r),
-		SameSite: http.SameSiteLaxMode, MaxAge: int(identity.SignInLifetime / time.Second)})
+// heldStates are the states the request's cookie holds, newest first.
+func heldStates(r *http.Request) []string {
+	c, err := r.Cookie(cookieName)
+	if err != nil || c.Value == "" {
+		return nil
+	}
+	var out []string
+	for _, s := range strings.Split(c.Value, ".") {
+		if s != "" && len(out) < maxHeldStates {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
-func (h *handlers) clearCookie(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: cookiePath, HttpOnly: true, Secure: kit.Secure(r),
-		SameSite: http.SameSiteLaxMode, MaxAge: -1, Expires: time.Unix(0, 0)})
+// setHeld writes the states into the cookie, or clears it when none are left.
+func setHeld(w http.ResponseWriter, r *http.Request, states []string) {
+	c := &http.Cookie{Name: cookieName, Path: cookiePath, HttpOnly: true, Secure: kit.Secure(r), SameSite: http.SameSiteLaxMode}
+	if len(states) == 0 {
+		c.MaxAge, c.Expires = -1, time.Unix(0, 0)
+	} else {
+		c.Value, c.MaxAge = strings.Join(states, "."), int(identity.SignInLifetime/time.Second)
+	}
+	http.SetCookie(w, c)
+}
+
+// SetSignInCookie adds the state of a sign-in the browser starts to the
+// ones it holds.
+func SetSignInCookie(w http.ResponseWriter, r *http.Request, state string) {
+	states := append([]string{state}, heldStates(r)...)
+	if len(states) > maxHeldStates {
+		states = states[:maxHeldStates]
+	}
+	setHeld(w, r, states)
+}
+
+// takeState takes the state out of the ones the browser holds and answers
+// whether it held it. A browser that holds none gets its cookie cleared.
+func takeState(w http.ResponseWriter, r *http.Request, state string) bool {
+	held := heldStates(r)
+	found := false
+	rest := held[:0:0]
+	for _, s := range held {
+		if state != "" && subtle.ConstantTimeCompare([]byte(s), []byte(state)) == 1 {
+			found = true
+			continue
+		}
+		rest = append(rest, s)
+	}
+	if found || len(held) == 0 {
+		setHeld(w, r, rest)
+	}
+	return found
 }
 
 // redirectURL is the callback address on the host the browser used.
@@ -234,8 +284,7 @@ func withQuery(path, name, value string) string {
 func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	state := q.Get("state")
-	held, _ := r.Cookie(cookieName)
-	h.clearCookie(w, r)
+	held := takeState(w, r, state)
 	ctx := r.Context()
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: kit.ClientIP(r)}
 	refuse := func(code string, providerID int64) {
@@ -243,14 +292,14 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 			TargetID: idOrEmpty(providerID), Details: map[string]any{"reason": code}})
 		failPage(w, r, code)
 	}
-	if state == "" || held == nil || subtle.ConstantTimeCompare([]byte(held.Value), []byte(state)) != 1 {
+	if !held {
 		refuse(identity.ErrSignInEnded.Error(), 0)
 		return
 	}
 	if q.Get("error") != "" || q.Get("code") == "" {
 		// The provider said no; the stored sign-in is used up all the same
 		f, ok := h.id.Drop(ctx, state)
-		if ok && f.Purpose == identity.PurposeAppSignIn && h.appComplete != nil {
+		if ok && (f.Purpose == identity.PurposeAppSignIn || f.Purpose == identity.PurposeAppStepUp) && h.appComplete != nil {
 			h.appComplete(w, r, f, identity.ErrRefused)
 			return
 		}
@@ -270,7 +319,7 @@ func (h *handlers) callback(w http.ResponseWriter, r *http.Request) {
 		}
 		securitymail.New(h.d).Wake()
 	}
-	if f.Purpose == identity.PurposeAppSignIn && h.appComplete != nil {
+	if (f.Purpose == identity.PurposeAppSignIn || f.Purpose == identity.PurposeAppStepUp) && h.appComplete != nil {
 		h.appComplete(w, r, f, err)
 		return
 	}
@@ -341,14 +390,26 @@ const (
 	StepUpRefused = "refused"
 	// StepUpUnavailable: the provider could not be reached or is off.
 	StepUpUnavailable = "unavailable"
+	// StepUpNoSignInTime: the provider confirmed but its token says nothing
+	// of when the person signed in (no auth_time).
+	StepUpNoSignInTime = "no_sign_in_time"
+	// StepUpSignedOut: the session the step-up was for ended before the
+	// provider answered, or this browser has another one now. An app's
+	// step-up answers it when its app session ended.
+	StepUpSignedOut = "signed_out"
 )
 
-// stepUpAnswer is the answer of a failed step-up, "" for an error that is
-// none of the known refusals.
-func stepUpAnswer(err error) string {
+// StepUpAnswer is the answer of a failed step-up, "" for an error that is
+// none of the known refusals. The apps' step-up through the provider
+// answers with the same words.
+func StepUpAnswer(err error) string {
 	switch {
 	case errors.Is(err, identity.ErrNotAgain):
 		return StepUpNotAgain
+	case errors.Is(err, identity.ErrNoSignInTime):
+		return StepUpNoSignInTime
+	case errors.Is(err, identity.ErrSessionEnded):
+		return StepUpSignedOut
 	case errors.Is(err, identity.ErrNotYours):
 		return StepUpOtherPerson
 	case errors.Is(err, identity.ErrSignInEnded):
@@ -364,19 +425,25 @@ func stepUpAnswer(err error) string {
 func (h *handlers) finishStepUp(w http.ResponseWriter, r *http.Request, f identity.Finished, err error) {
 	back := SafeReturn(f.ReturnTo)
 	p := authn.From(r)
-	if err == nil && (p == nil || p.Session == nil || p.Session.ID != f.SessionID) {
-		err = identity.ErrNotYours
+	// The browser's session must still be the one that asked: signed out
+	// or signed in anew in between, the answer is no use to it
+	if !errors.Is(err, identity.ErrNotYours) && (p == nil || p.Session == nil || p.Session.ID != f.SessionID) {
+		err = identity.ErrSessionEnded
 	}
 	if err != nil {
-		answer := stepUpAnswer(err)
+		answer := StepUpAnswer(err)
 		if answer == "" {
 			routeutil.Internal(w, r, "provider step-up", err)
 			return
 		}
-		if p != nil && p.Session != nil {
-			_ = auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: "auth.step_up_failed", TargetType: "session",
-				TargetID: routeutil.IDText(p.Session.ID), Details: map[string]any{"identity_source": authn.SourceOIDC, "reason": answer}})
+		// Written against the session that asked; a browser that signed
+		// in anew (perhaps as someone else) is not the one that failed
+		actor, target := auditlog.Actor{Via: auditlog.ViaSession, IP: kit.ClientIP(r)}, idOrEmpty(f.SessionID)
+		if p != nil && p.Session != nil && p.Session.ID == f.SessionID {
+			actor = authn.Actor(r)
 		}
+		_ = auditlog.Write(r.Context(), h.d.Store, actor, auditlog.Entry{Action: "auth.step_up_failed", TargetType: "session",
+			TargetID: target, Details: map[string]any{"identity_source": authn.SourceOIDC, "reason": answer}})
 		http.Redirect(w, r, withQuery(back, "step_up", answer), http.StatusFound)
 		return
 	}

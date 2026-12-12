@@ -16,6 +16,7 @@
 			'M5 9h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Zm1 0V6a6 6 0 0 1 12 0v3M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01M16 16.5h.01',
 		noise: 'M4 10v4m4-7v10m4-14v18m4-14v10m4-7v4',
 		mini: 'M3 5h18v14H3V5Zm9 6h7v6h-7v-6Z',
+		fax: 'M7 9V3.5h7.5L17 6v3M4.5 9h15A1.5 1.5 0 0 1 21 10.5v7a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-7A1.5 1.5 0 0 1 4.5 9ZM7 13h6m-6 3h6m4-3h.01M17 16h.01',
 		bell_off:
 			'M10 19a2 2 0 0 0 4 0M17 16H5l1.5-2V10a5.5 5.5 0 0 1 .4-2.1M9.5 4.8A5.5 5.5 0 0 1 17.5 10v3.5M3 3l18 18'
 	} as const;
@@ -63,7 +64,8 @@
 		edit: 'edit',
 		trash: 'delete',
 		upload: 'upload',
-		download: 'download'
+		download: 'download',
+		description: 'description'
 	} as const;
 
 	export type GlyphName = keyof typeof DRAWN | keyof typeof FONT_ICONS;

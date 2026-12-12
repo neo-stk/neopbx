@@ -1,0 +1,66 @@
+/**
+ * Quitting while the printer holds printouts: they live only in the printer
+ * program, so they would be lost. The app asks once, and Go back keeps the
+ * app running. Signing out of the last phone system does not lose them: the
+ * printer goes out of the system and the program keeps them until they are
+ * sent or discarded (fax-service.ts).
+ */
+
+import type { T } from '../strings.ts';
+
+/** What the question needs from Electron's dialog: the index of the chosen button */
+export type Ask = (o: {
+	message: string;
+	buttons: string[];
+	defaultId: number;
+	cancelId: number;
+}) => Promise<number>;
+
+/** True when the app may quit: nothing waits, or the person chose to discard */
+export async function quitWithPrintouts(count: number, tr: T, ask: Ask): Promise<boolean> {
+	if (count <= 0) return true;
+	const message =
+		count === 1 ? tr('desktop.fax_quit_waiting_one') : tr('desktop.fax_quit_waiting_other', { count });
+	const chosen = await ask({
+		message,
+		buttons: [tr('desktop.fax_quit_back'), tr('desktop.fax_quit_discard')],
+		defaultId: 0,
+		cancelId: 0
+	});
+	return chosen === 1;
+}
+
+/**
+ * The question at quit as the app asks it (main.ts, before-quit): one
+ * question at a time however often Quit is chosen meanwhile, and after
+ * Quit and discard the quit goes through.
+ */
+export class QuitQuestion {
+	private asking = false;
+	private discard = false;
+
+	constructor(
+		private readonly tr: () => T,
+		private readonly ask: Ask,
+		private readonly quit: () => void
+	) {}
+
+	/** At before-quit: true lets the quit go on, false holds it while the person is asked */
+	allows(count: number): boolean {
+		if (count <= 0 || this.discard) return true;
+		if (this.asking) return false;
+		this.asking = true;
+		void quitWithPrintouts(count, this.tr(), this.ask).then(
+			(yes) => {
+				this.asking = false;
+				if (!yes) return;
+				this.discard = true;
+				this.quit();
+			},
+			() => {
+				this.asking = false;
+			}
+		);
+		return false;
+	}
+}

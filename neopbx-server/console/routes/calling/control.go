@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 )
 
 // Call control: hold, resume, transfer and merge, and the call handling
@@ -22,6 +23,7 @@ func (h *handlers) registerControl() {
 	d.Router.Post("/api/calls/{id}/resume", h.resume, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/transfer", h.transfer, d.RequireAuth)
 	d.Router.Post("/api/calls/{id}/merge", h.merge, d.RequireAuth)
+	d.Router.Post("/api/calls/{id}/fax", h.takeAsFax, d.RequireAuth)
 	d.Router.Get("/api/calling/call-handling", h.getCallHandling, d.RequirePermission("server.config"))
 	d.Router.Patch("/api/calling/call-handling", h.setCallHandling, d.RequirePermission("server.config"))
 }
@@ -125,6 +127,10 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_party_not_found"
 	case errors.Is(err, engine.ErrNotPossibleForThisCall):
 		code = "not_possible_for_this_call"
+	case errors.Is(err, engine.ErrFaxCall):
+		code = "call_is_fax"
+	case errors.Is(err, engine.ErrNotFaxable):
+		code = "call_not_faxable"
 	case errors.Is(err, engine.ErrNotAnswered):
 		code = "call_not_answered"
 	case errors.Is(err, engine.ErrNotTwoParties):
@@ -290,4 +296,48 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, c)
+}
+
+// takeAsFax takes a call as a fax: the person on the call hears a fax
+// machine, the other party's fax goes into the person's own fax box and
+// the person's side ends (docs/fax.md, Take as fax). Only a party of the
+// call does it, for themselves and their own box; there is no acting for
+// another extension.
+func (h *handlers) takeAsFax(w http.ResponseWriter, r *http.Request) {
+	var in struct{}
+	if !kit.BindOptional(w, r, &in) {
+		return
+	}
+	call, ok := h.visibleCall(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	own, isOwn := h.ownExtension(r)
+	if !isOwn {
+		problem(w, r, calling.ErrExtensionNotFound)
+		return
+	}
+	box := engine.Ref{}
+	var err error = fax.ErrNoOwnBox
+	if h.d.Fax != nil {
+		box, err = h.d.Fax.OwnBox(r.Context(), own.ID)
+	}
+	if p, ok := fax.AsProblem(err); ok {
+		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
+		return
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "own fax box", err)
+		return
+	}
+	if err := h.d.PBX.TakeAsFax(r.Context(), call.ID, idText(own.ID), box); err != nil {
+		controlFailed(w, r, err)
+		return
+	}
+	dept, _ := routeutil.ParseID(call.DepartmentID)
+	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		return audit(r, tx, auditlog.Entry{Action: "call.taken_as_fax", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
+			Details: map[string]any{"extension": own.Number, "fax_box": box.ID}})
+	})
+	kit.OK(w, r, nil)
 }

@@ -7,6 +7,16 @@ class MainFlutterWindow: NSWindow {
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { true }
 
+  // While the tray is there, closing the window asks the app, which keeps
+  // it running in the tray or quits; Quit in the tray menu ends the app.
+  override func performClose(_ sender: Any?) {
+    if DesktopWindowPlugin.closeToTray {
+      DesktopWindowPlugin.closeRequested(self)
+      return
+    }
+    super.performClose(sender)
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController

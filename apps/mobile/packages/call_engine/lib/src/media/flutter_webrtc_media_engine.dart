@@ -43,6 +43,16 @@ class FlutterWebRtcLocalAudioTrack implements LocalAudioTrack {
   String get id => nativeTrack.id ?? '';
 
   @override
+  String? get deviceId {
+    try {
+      final id = nativeTrack.getSettings()['deviceId'];
+      return id is String && id.isNotEmpty ? id : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
   bool get enabled => _enabled;
 
   @override
@@ -512,6 +522,12 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
   final Duration defaultIceGatheringTimeout;
   final bool disableHardwareAudioProcessing;
 
+  /// On a computer the microphones come and go during a call (a headset
+  /// unplugged); a phone's own stays, and its routes have their own hooks.
+  @override
+  MicrophoneWatch? get microphoneWatch =>
+      rtc.WebRTC.platformIsDesktop ? FlutterWebRtcMicrophoneWatch.instance : null;
+
   Future<void> _ensureInitialized({required bool disableHardware}) async {
     if (!disableHardware || rtc.WebRTC.initialized) {
       return;
@@ -595,5 +611,52 @@ class FlutterWebRtcMediaEngine implements MediaEngine {
       iceServers: iceServers,
       iceGatheringTimeout: iceGatheringTimeout ?? defaultIceGatheringTimeout,
     );
+  }
+}
+
+/// [MicrophoneWatch] over `flutter_webrtc`'s device list and its
+/// `ondevicechange`, which the desktop plugin fires from the audio device
+/// module.
+class FlutterWebRtcMicrophoneWatch implements MicrophoneWatch {
+  FlutterWebRtcMicrophoneWatch._();
+
+  static final FlutterWebRtcMicrophoneWatch instance =
+      FlutterWebRtcMicrophoneWatch._();
+
+  StreamController<void>? _changes;
+
+  @override
+  Stream<void> get changes {
+    // Lives as long as the app: one watch for every engine.
+    // ignore: close_sinks
+    final controller = _changes ??= StreamController<void>.broadcast(
+      onListen: () {
+        rtc.navigator.mediaDevices.ondevicechange = (_) => _changes?.add(null);
+      },
+      onCancel: () {
+        rtc.navigator.mediaDevices.ondevicechange = null;
+      },
+    );
+    return controller.stream;
+  }
+
+  @override
+  Future<List<String>> microphones() async {
+    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
+    return <String>[
+      for (final d in devices)
+        if (d.kind == 'audioinput' && d.deviceId.isNotEmpty) d.deviceId,
+    ];
+  }
+
+  @override
+  Future<String?> nameOf(String deviceId) async {
+    final devices = await rtc.navigator.mediaDevices.enumerateDevices();
+    for (final d in devices) {
+      if (d.kind == 'audioinput' && d.deviceId == deviceId) {
+        return d.label.isEmpty ? null : d.label;
+      }
+    }
+    return null;
   }
 }

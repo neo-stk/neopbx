@@ -60,7 +60,11 @@
 			move: (anchor: HTMLElement) => void;
 			moveBack: () => void;
 			mini: () => void;
+			/** Take as fax (features.takeFax) */
+			takeFax?: () => void;
 		};
+		/** Take as fax is on its way */
+		takingFax?: boolean;
 	}
 
 	let {
@@ -74,7 +78,8 @@
 		contact = null,
 		moveBusy = false,
 		moveNote = null,
-		on
+		on,
+		takingFax = false
 	}: Props = $props();
 
 	const reconnecting = $derived(call.reconnectingSeconds !== null);
@@ -131,11 +136,29 @@
 		</div>
 	{/if}
 
-	<div class={['party', call.held && 'held']}>
-		<Avatar name={call.name} number={call.number} size="l" pictureOnly />
+	<div class={['party', call.held && 'held', call.fax && 'fax']}>
+		{#if call.fax}
+			<span class="fax-mark" aria-hidden="true"><Glyph name="fax" size={40} /></span>
+		{:else}
+			<Avatar name={call.name} number={call.number} size="l" pictureOnly />
+		{/if}
 		<h2 class="name">{call.name}</h2>
-		{#if call.meta}<p class="meta">{call.meta}</p>{/if}
-		{#if reconnecting}
+		{#if call.fax}
+			<p class="meta">
+				{call.fax.box
+					? t(call.fax.direction === 'in' ? 'caller.call.fax_in' : 'caller.call.fax_out', {
+							box: call.fax.box
+						})
+					: t(call.fax.direction === 'in' ? 'caller.fax.received' : 'caller.fax.sent')}
+			</p>
+		{:else if call.meta}<p class="meta">{call.meta}</p>{/if}
+		{#if call.fax && call.fax.page !== null}
+			<p class="time">
+				{call.fax.pages
+					? t('fax.progress.page_of', { page: call.fax.page, pages: call.fax.pages })
+					: t('fax.progress.page', { page: call.fax.page })}
+			</p>
+		{:else if reconnecting}
 			<p class="time quiet">
 				{t('caller.call.reconnecting', { seconds: formatNumber(call.reconnectingSeconds) })}
 			</p>
@@ -160,7 +183,9 @@
 		>
 	{/if}
 
-	{#if call.movedTo}
+	{#if call.fax}
+		<!-- A fax call has no controls: the machines talk, only Hang up stays -->
+	{:else if call.movedTo}
 		<div class="moved">
 			<p class="moved-line">
 				<Glyph name="move" /><span>{t('caller.move.now_on', { device: call.movedTo })}</span>
@@ -244,6 +269,14 @@
 					onclick={(e) => on.move(anchor(e))}
 				/>
 			{/if}
+			{#if features.takeFax && on.takeFax}
+				<Control
+					label={t('caller.call.take_fax')}
+					glyph="fax"
+					disabled={off || takingFax}
+					onclick={on.takeFax}
+				/>
+			{/if}
 			{#if features.noise}
 				<Control
 					label={t('caller.call.noise')}
@@ -294,6 +327,14 @@
 	.party {
 		padding-top: var(--np-space-7);
 		text-align: center;
+	}
+	/* A fax call shows the fax mark where a voice call shows the person, without a frame */
+	.fax-mark {
+		display: grid;
+		place-items: center;
+		height: var(--np-avatar-call);
+		margin: 0 auto var(--np-space-4);
+		color: var(--np-ink);
 	}
 	.party > :global(.np-avatar) {
 		margin: 0 auto var(--np-space-4);

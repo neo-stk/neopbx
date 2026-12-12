@@ -396,11 +396,19 @@ class TypedNumber extends StatefulWidget {
     super.key,
     this.onPaste,
     this.pasteLabel,
+    this.fitWhole = false,
   });
 
   /// The number as it is shown, with its group spaces.
   final String text;
+
+  /// Shown while nothing is typed; empty shows nothing (a computer, where
+  /// the column's own field above says it).
   final String placeholder;
+
+  /// A number longer than the smallest step is drawn smaller to fit whole,
+  /// instead of keeping its last digits in view (a computer: nothing is cut).
+  final bool fitWhole;
 
   /// What a screen reader says while nothing is typed.
   final String emptyLabel;
@@ -494,13 +502,15 @@ class _TypedNumberState extends State<TypedNumber> {
             width: double.infinity,
             height: NeoType.line6,
             child: Center(
-              child: Text(
-                widget.placeholder,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: NeoText.timer.copyWith(color: c.ink2),
-                textScaler: TextScaler.noScaling,
-              ),
+              child: widget.placeholder.isEmpty
+                  ? const SizedBox.shrink()
+                  : Text(
+                      widget.placeholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NeoText.timer.copyWith(color: c.ink2),
+                      textScaler: TextScaler.noScaling,
+                    ),
             ),
           ),
         ),
@@ -522,6 +532,30 @@ class _TypedNumberState extends State<TypedNumber> {
               final style = NeoText.typedNumber(size).copyWith(color: c.ink);
               final last = text.substring(text.length - 1);
               final head = text.substring(0, text.length - 1);
+              if (widget.fitWhole) {
+                // Whole, a little smaller where even the smallest step is
+                // too wide: no digit is cut off.
+                return SizedBox(
+                  width: double.infinity,
+                  height: NeoType.line6,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        key: ValueKey(size),
+                        children: [
+                          Text(head, style: style, textScaler: TextScaler.noScaling, maxLines: 1, softWrap: false),
+                          _NewDigit(
+                            key: ValueKey(text.length),
+                            child: Text(last, style: style, textScaler: TextScaler.noScaling, maxLines: 1),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
               return SizedBox(
                 width: double.infinity,
                 height: NeoType.line6,

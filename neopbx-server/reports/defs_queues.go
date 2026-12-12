@@ -34,7 +34,7 @@ func (q *query) queueVisits() string {
 		v.no_agents, v.callback, CASE WHEN v.answered_pos >= 0 THEN 1 ELSE 0 END AS answered,
 		CASE WHEN v.answered_pos >= 0 THEN c.talk_ms ELSE 0 END AS talk_ms, c.from_number AS from_number, c.from_name AS from_name,
 		CASE WHEN v.answered_pos >= 0 THEN COALESCE(NULLIF(t.extension_id, ''), c.answered_extension_id) ELSE '' END AS agent
-		FROM v JOIN calls c ON c.id = v.call_id AND ` + notCalls + `
+		FROM v JOIN calls c ON c.id = v.call_id AND ` + notCalls + ` AND NOT ` + condFaxMachine + `
 		LEFT JOIN call_segments t ON t.call_id = v.call_id AND t.position = v.answered_pos + 1
 		WHERE v.entered_at < ` + q.to() + `),
 	cb AS (SELECT s.target_id AS queue_id, c.id AS call_id, c.started_at AS placed_at, s.extension_id AS agent, c.to_number AS number,

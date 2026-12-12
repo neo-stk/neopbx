@@ -117,10 +117,12 @@ type Env struct {
 	// Self is the flow's own id: a transfer or a fallback to it starts the
 	// flow again from the top, which is warned about (#1013).
 	Self string
-	// SendsTo lists the call flows the published version of a flow sends
-	// calls to (FlowTargets), so a transfer into flows that send the call
-	// back is warned about (#1057); nil checks nothing of other flows.
-	SendsTo func(id string) []string
+	// SendsTo lists where a destination sends a call on: the transfers
+	// and the fallback of a call flow's published version (Targets), a
+	// ring group's no-answer destination, a menu's keys (calling.Onward).
+	// A transfer or fallback whose way on leads back to this flow is
+	// warned about (#1057, #1267); nil checks nothing beyond the flow.
+	SendsTo func(d calling.Destination) []calling.Destination
 	// Language reports whether the server has prompts in a language (a
 	// sound pack, or English, which every server has); nil takes every
 	// language.
@@ -305,7 +307,7 @@ func (c *checker) document() {
 	if d.Fallback != nil && c.toSelf(d.Fallback) {
 		c.add(SeverityWarning, FindSelfTransfer, "fallback", nil)
 	} else if d.Fallback != nil && c.comesBack(d.Fallback) {
-		c.add(SeverityWarning, FindFlowRound, "fallback", map[string]string{"flow": d.Fallback.ID})
+		c.add(SeverityWarning, FindFlowRound, "fallback", nil)
 	}
 }
 
@@ -583,20 +585,23 @@ func sortedTargets(m map[string]string) []string {
 	return out
 }
 
-// comesBack reports whether a destination is another call flow whose
-// published version, or a flow it sends calls to and so on, sends the
-// call back to this one.
+// maxRoundSearch is how many destinations comesBack looks at at most.
+const maxRoundSearch = 200
+
+// comesBack reports whether a destination sends the call on back to this
+// flow: another call flow's published version, a ring group when nobody
+// answers, a queue's overflow, a menu's keys, and so on from there.
 func (c *checker) comesBack(d *calling.Destination) bool {
-	if d == nil || d.Kind != Kind || c.env.Self == "" || c.env.SendsTo == nil || d.ID == c.env.Self {
+	if d == nil || c.env.Self == "" || c.env.SendsTo == nil || c.toSelf(d) {
 		return false
 	}
-	seen := map[string]bool{d.ID: true}
-	next := []string{d.ID}
-	for len(next) > 0 && len(seen) <= 100 {
-		id := next[0]
+	seen := map[calling.Destination]bool{*d: true}
+	next := []calling.Destination{*d}
+	for len(next) > 0 && len(seen) <= maxRoundSearch {
+		at := next[0]
 		next = next[1:]
-		for _, to := range c.env.SendsTo(id) {
-			if to == c.env.Self {
+		for _, to := range c.env.SendsTo(at) {
+			if c.toSelf(&to) {
 				return true
 			}
 			if !seen[to] {
@@ -608,13 +613,13 @@ func (c *checker) comesBack(d *calling.Destination) bool {
 	return false
 }
 
-// FlowTargets lists the call flows a document sends calls to: by a
+// Targets lists the destinations a document sends calls to: by a
 // transfer or as its fallback.
-func FlowTargets(d Document) []string {
-	var out []string
+func Targets(d Document) []calling.Destination {
+	var out []calling.Destination
 	add := func(x *calling.Destination) {
-		if x != nil && x.Kind == Kind && !slices.Contains(out, x.ID) {
-			out = append(out, x.ID)
+		if x != nil && !x.IsZero() && !slices.Contains(out, *x) {
+			out = append(out, *x)
 		}
 	}
 	add(d.Fallback)

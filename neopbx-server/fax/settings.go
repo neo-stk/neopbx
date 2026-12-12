@@ -8,6 +8,8 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax/document"
+
+	"golang.org/x/net/idna"
 )
 
 // SettingsKey is the row of server_config that holds the fax settings as
@@ -41,17 +43,62 @@ type Settings struct {
 	RetryMinutes int `json:"retry_minutes"`
 	// DetectSeconds is how long fax detection listens on a voice number.
 	DetectSeconds int `json:"detect_seconds"`
+	// MaxFaxesPer10Minutes is how many faxes a person sends from the
+	// console or the API in SendWindow; more are refused with
+	// ErrRateLimited (#490). Mail to fax has its own limit.
+	MaxFaxesPer10Minutes int `json:"max_faxes_per_10_minutes"`
 	// CoverTemplate is the text of the cover page, with the placeholders
 	// of CoverFields; empty uses the built-in one in the sender's
 	// language.
 	CoverTemplate string `json:"cover_template"`
+	// DetectNewNumbers says which newly entered numbers listen for fax
+	// machines from the start: DetectAll, DetectDirect or DetectOff.
+	// Numbers entered before are never changed by it.
+	DetectNewNumbers string `json:"detect_new_numbers"`
+	// Forward says where a fax may be forwarded by mail (decision P109):
+	// ForwardAny, ForwardDomains (only to addresses of ForwardDomainList)
+	// or ForwardOff.
+	Forward string `json:"forward"`
+	// ForwardDomainList are the domains a fax may be forwarded to with
+	// ForwardDomains, in lower case; an address's domain must be one of
+	// them exactly.
+	ForwardDomainList []string `json:"forward_domains"`
+	// ForwardAddresses is how many addresses one forward goes to.
+	ForwardAddresses int `json:"forward_addresses"`
+	// ForwardsPerHour is how many forwards a person makes in an hour.
+	ForwardsPerHour int `json:"forwards_per_hour"`
 }
+
+// The values of Forward: to any address, only to listed domains, never.
+const (
+	ForwardAny     = "any"
+	ForwardDomains = "domains"
+	ForwardOff     = "off"
+)
+
+// MaxForwardDomains is how many domains ForwardDomainList holds.
+const MaxForwardDomains = 50
+
+// The values of DetectNewNumbers: every new number, only a number that
+// leads straight to a person, none.
+const (
+	DetectAll    = "all"
+	DetectDirect = "direct"
+	DetectOff    = "off"
+)
+
+// DefaultDetectNewNumbers is what a new server does with newly entered
+// numbers (decision P104). A server updated from before keeps "off"
+// (migration 0063).
+const DefaultDetectNewNumbers = DetectAll
 
 // DefaultSettings are the settings of a new server.
 func DefaultSettings() Settings {
 	return Settings{
 		ECM: true, MinRateBPS: 2400, MaxRateBPS: 14400, T38: true, AdapterT38: true, Resolution: "fine",
-		RetentionDays: 365, MaxUploadBytes: 20_000_000, MaxPages: 50, Attempts: 3, RetryMinutes: 5, DetectSeconds: 5,
+		RetentionDays: 365, MaxUploadBytes: 20_000_000, MaxPages: 50, Attempts: 3, RetryMinutes: 5, DetectSeconds: 5, MaxFaxesPer10Minutes: 30,
+		DetectNewNumbers: DefaultDetectNewNumbers,
+		Forward:          ForwardAny, ForwardDomainList: []string{}, ForwardAddresses: 5, ForwardsPerHour: 20,
 	}
 }
 
@@ -75,13 +122,134 @@ func (s Settings) Check() error {
 		s.Attempts < 1, s.Attempts > 10,
 		s.RetryMinutes < 1, s.RetryMinutes > 1440,
 		s.DetectSeconds < 2, s.DetectSeconds > 15,
-		len(s.CoverTemplate) > maxCoverTemplate:
+		s.MaxFaxesPer10Minutes < 1, s.MaxFaxesPer10Minutes > 1000,
+		len(s.CoverTemplate) > maxCoverTemplate,
+		s.DetectNewNumbers != DetectAll && s.DetectNewNumbers != DetectDirect && s.DetectNewNumbers != DetectOff,
+		s.Forward != ForwardAny && s.Forward != ForwardDomains && s.Forward != ForwardOff,
+		s.Forward == ForwardDomains && len(s.ForwardDomainList) == 0,
+		len(s.ForwardDomainList) > MaxForwardDomains,
+		s.ForwardAddresses < 1, s.ForwardAddresses > 20,
+		s.ForwardsPerHour < 1, s.ForwardsPerHour > 1000:
+		return ErrSettingsInvalid
+	}
+	if BadForwardDomain(s.ForwardDomainList) != "" {
 		return ErrSettingsInvalid
 	}
 	if strings.ContainsRune(s.CoverTemplate, 0) {
 		return ErrSettingsInvalid
 	}
 	return nil
+}
+
+// isDomain reports whether d is a domain name in lower case with at least
+// two labels: letters, digits and hyphens, no label starting or ending
+// with a hyphen.
+func isDomain(d string) bool {
+	if len(d) > 253 || !strings.Contains(d, ".") {
+		return false
+	}
+	for _, label := range strings.Split(d, ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// ForwardDomainsOf reads a list of domains as typed: trimmed, in lower
+// case, without a leading @ or a trailing dot, empty entries left out. A
+// domain in either form of an internationalised name (bücher.example or
+// xn--bcher-kva.example) is kept in its readable form; one that is no
+// domain stays as typed, for BadForwardDomain to name.
+func ForwardDomainsOf(in []string) []string {
+	out := []string{}
+	for _, d := range in {
+		d = strings.TrimSuffix(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(d)), "@"), ".")
+		if d == "" {
+			continue
+		}
+		if ascii, ok := domainKey(d); ok {
+			if u, err := idna.Lookup.ToUnicode(ascii); err == nil {
+				d = u
+			}
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// domainKey is the form two domains are compared in: the ASCII form of
+// IDNA (UTS 46 lookup, lower case, without a trailing dot), which must
+// be a domain name of at least two labels. ok is false for anything else.
+func domainKey(d string) (string, bool) {
+	ascii, err := idna.Lookup.ToASCII(strings.TrimSuffix(strings.TrimSpace(d), "."))
+	if err != nil || !isDomain(ascii) {
+		return "", false
+	}
+	return ascii, true
+}
+
+// asciiAddress is an address with its domain in the form it was checked
+// in (domainKey), so a forward goes to the domain the list allowed: a
+// mail server that reads an internationalised name another way (ß as ss
+// in IDNA 2003) would otherwise deliver it to another domain. An address
+// whose domain has no such form stays as it is.
+func asciiAddress(address string) string {
+	at := strings.LastIndexByte(address, '@')
+	if at < 0 {
+		return address
+	}
+	if key, ok := domainKey(address[at+1:]); ok {
+		return address[:at+1] + key
+	}
+	return address
+}
+
+// BadForwardDomain names the first entry of a list of forward domains
+// that is no domain name or the same domain as an earlier one (in either
+// form); "" when all are good.
+func BadForwardDomain(list []string) string {
+	seen := map[string]bool{}
+	for _, d := range list {
+		key, ok := domainKey(d)
+		if !ok || seen[key] {
+			return d
+		}
+		seen[key] = true
+	}
+	return ""
+}
+
+// ForwardAllowed reports whether a fax may be forwarded to address under
+// the settings: always with ForwardAny, never with ForwardOff, and with
+// ForwardDomains when the address's domain is one of the list exactly.
+func (s Settings) ForwardAllowed(address string) bool {
+	switch s.Forward {
+	case ForwardAny:
+		return true
+	case ForwardDomains:
+		at := strings.LastIndexByte(address, '@')
+		if at < 0 {
+			return false
+		}
+		// Both sides in the ASCII form, so a domain listed or typed in
+		// either form of an internationalised name matches (#1541).
+		domain, ok := domainKey(address[at+1:])
+		if !ok {
+			return false
+		}
+		for _, d := range s.ForwardDomainList {
+			if key, ok := domainKey(d); ok && key == domain {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // YRes is the vertical resolution of pages sent.
@@ -105,8 +273,15 @@ func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	if err != nil {
 		return s, err
 	}
+	// Settings saved by a server from before detect_new_numbers (also an
+	// old server still running while the update migrates) leave new
+	// numbers off: only a new server lets them listen (decision P104).
+	s.DetectNewNumbers = DetectOff
 	saved := s
 	if json.Unmarshal([]byte(raw), &saved) == nil && saved.Check() == nil {
+		if saved.ForwardDomainList == nil {
+			saved.ForwardDomainList = []string{}
+		}
 		return saved, nil
 	}
 	return s, nil

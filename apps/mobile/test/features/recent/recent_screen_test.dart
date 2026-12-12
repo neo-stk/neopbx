@@ -113,7 +113,9 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Yesterday'), findsOneWidget);
     expect(find.text('Praxis Dr. Albrecht'), findsOneWidget);
-    expect(find.text('Missed, 030 23125 234'), findsOneWidget);
+    // The arrow says it was missed; the second line is the number alone, whole.
+    expect(find.text('030 23125 234'), findsOneWidget);
+    expect(find.text('Missed, 030 23125 234'), findsNothing);
 
     // Filter chips narrow the list.
     await tester.tap(find.bySemanticsLabel('Missed'));
