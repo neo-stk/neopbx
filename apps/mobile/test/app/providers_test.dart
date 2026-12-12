@@ -492,9 +492,20 @@ void main() {
     );
     expect(container.read(activeReachabilityBlockProvider)?.kind, AppReachabilityKind.serverError);
     expect(await keys.hasKey('key-kanzlei'), isTrue);
-    // A gateway's answer may have lost a renewal: on a phone the token's note
-    // is in the app's preferences (#1189).
+    // A 503 (the server restarting behind its proxy) did not arrive: no note.
     bool noted() => prefs.values.keys.any((k) => k.startsWith('spent_notes.'));
+    expect(noted(), isFalse);
+
+    // A gateway that timed out waiting for the server (504) may have lost a
+    // renewal: on a phone the token's note is in the app's preferences
+    // (#1189).
+    refreshStatus = 504;
+    refreshCode = 'gateway_timeout';
+    refreshMessage = 'Gateway timeout.';
+    await expectLater(
+      conn.caller.json('GET', '/api/me'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 504)),
+    );
     expect(noted(), isTrue);
 
     // 4. Returning to 200 rotates tokens and clears activeReachabilityBlockProvider.

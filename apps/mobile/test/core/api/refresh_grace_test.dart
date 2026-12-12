@@ -185,12 +185,12 @@ void main() {
     });
   });
 
-  group('a gateway\'s 502, 503 or 504 may have lost a renewal (decision 7)', () {
+  group('a gateway\'s 504 may have lost a renewal; a 502 or 503 did not arrive (decision 7)', () {
     test('inside the window the next renewal is the retry and renews', () async {
       final app = start();
       pass(const Duration(minutes: 11));
       server.gatewayAnswers = 1;
-      await expectLater(app.refresh(), throwsA(isA<ApiException>().having((e) => e.status, 'status', 503)));
+      await expectLater(app.refresh(), throwsA(isA<ApiException>().having((e) => e.status, 'status', 504)));
       expect(notes.notes[('sys-1', 'app-sess-1')], isNotEmpty, reason: 'the note stays');
       pass(const Duration(seconds: 5));
       final renewed = await app.refresh();
@@ -198,6 +198,32 @@ void main() {
       expect(server.reuse, isFalse);
       expect(reasons, isEmpty);
     });
+
+    for (final status in [502, 503]) {
+      test(
+        'a server restarting behind its proxy ($status for 60 s): the same token renews after, nobody signs in',
+        () async {
+          final app = start();
+          pass(const Duration(minutes: 11));
+          final token = stored.refreshToken;
+          server.downStatus = status;
+          for (var i = 0; i < 6; i++) {
+            await expectLater(app.refresh(), throwsA(isA<ApiException>().having((e) => e.status, 'status', status)));
+            expect(notes.notes, isEmpty, reason: 'not arrived: no note left behind');
+            pass(const Duration(seconds: 10));
+          }
+          server.downStatus = null;
+          final renewed = await app.refresh();
+          expect(server.refreshes, 1, reason: 'the first request that reached the server');
+          expect(server.proxied, 6);
+          expect(renewed.refreshToken, server.current);
+          expect(renewed.refreshToken, isNot(token));
+          expect(reasons, isEmpty);
+          expect(server.reuse, isFalse);
+          expect(notes.notes, isEmpty);
+        },
+      );
+    }
 
     test('past the window the app asks to sign in and sends nothing', () async {
       final app = start();

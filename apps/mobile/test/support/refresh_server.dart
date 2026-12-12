@@ -51,15 +51,22 @@ class RefreshServer {
   /// acted all the same).
   int loseAnswers = 0;
 
-  /// How many of the next answers are a gateway's 503 after the server
-  /// acted.
+  /// How many of the next answers are a gateway's 504 after the server
+  /// acted (it timed out waiting for the server's answer).
   int gatewayAnswers = 0;
+
+  /// The server is down behind its proxy, which answers each request with
+  /// this status (502, 503) and nothing reaches the server.
+  int? downStatus;
 
   /// The request fails before it leaves, as this.
   ApiException? failBeforeSending;
 
   /// Refresh requests that reached the server.
   int refreshes = 0;
+
+  /// Refresh requests the proxy answered while the server was down.
+  int proxied = 0;
 
   AppSessionCredentials pair() {
     _n++;
@@ -86,6 +93,11 @@ class RefreshServer {
     onSend?.call();
     final before = failBeforeSending;
     if (before != null) throw before;
+    final down = downStatus;
+    if (down != null) {
+      proxied++;
+      return _json(down, {'success': false, 'code': 'unavailable', 'error': 'Service unavailable.'});
+    }
     if (timeout != null && arrival >= timeout) {
       // Gave up before it arrived.
       throw const ApiException(ApiFailure.network, message: 'timeout');
@@ -118,7 +130,7 @@ class RefreshServer {
     }
     if (gatewayAnswers > 0) {
       gatewayAnswers--;
-      return _json(503, {'success': false, 'code': 'unavailable', 'error': 'Service unavailable.'});
+      return _json(504, {'success': false, 'code': 'unavailable', 'error': 'Gateway timeout.'});
     }
     return _json(200, {
       'success': true,

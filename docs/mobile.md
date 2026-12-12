@@ -1033,8 +1033,10 @@ Who else can use the install key and the session on the same computer:
   arrive: it leaves by 15 seconds after the first request and gives up 1 second before the window
   ends. In one run the monotonic clock counts, and the wall clock when it says more (a phone's
   monotonic clock stops while it sleeps); after a restart the wall clock, and a time behind the
-  note's (a clock stepped back) is outside the window. A gateway's 502, 503 or 504 keeps the note:
-  the next renewal is the retry. The token never goes out a second time, never after the window,
+  note's (a clock stepped back) is outside the window. A gateway's 504 (it had the server on the
+  line) keeps the note: the next renewal is the retry. A 502 or 503 (the server restarting behind
+  its proxy, for an update) counts as not arrived: the note goes back and the next renewal renews as
+  usual. The token never goes out a second time, never after the window,
   and never once the server answered with the pair after it; then the app asks to sign in again
   ("Your renewed session could not be saved."), since sending it would read as a stolen token and
   end the session with a reuse entry in the audit log.

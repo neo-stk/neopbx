@@ -1378,11 +1378,14 @@ class AppSessionManager {
         throw error;
       }
 
-      // A gateway's answer: the server behind it may have rotated before it
-      // went away, so the note stays. Nothing goes out again now (a server
-      // that is down answers the same); the next refresh is the token's one
-      // retry, inside the window, or asks to sign in after it.
-      if (const {502, 503, 504}.contains(error.status)) {
+      // A gateway that timed out waiting for the server (504) had it on the
+      // line: it may have rotated, so the note stays. Nothing goes out again
+      // now; the next refresh is the token's one retry, inside the window,
+      // or asks to sign in after it. A 502 or 503 (the server restarting
+      // behind its proxy, for an update) counts as not arrived below: the
+      // note goes back and the next refresh renews as usual. A rotation the
+      // moment the connection broke then costs one sign-in.
+      if (error.status == 504) {
         outcomeUnknown = true;
         final block = AppReachabilityBlock.fromRefreshError(error);
         if (block != null) recordReachabilityBlock(block);
