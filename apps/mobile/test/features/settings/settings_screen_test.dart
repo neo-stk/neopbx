@@ -18,6 +18,7 @@ import 'package:neopbx/core/platform/app_security.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/design/widgets/buttons.dart';
 import 'package:neopbx/features/chat/chat_notifications.dart';
 import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
@@ -44,7 +45,51 @@ final _secondSystem = PhoneSystem(
   signedIn: true,
 );
 
+/// A keyring that refuses to delete a session (a dismissed unlock prompt).
+class _RefusingDeletes extends MemorySecretStore {
+  _RefusingDeletes(super.values);
+
+  bool refuse = true;
+
+  @override
+  Future<void> delete(String key) async {
+    if (refuse && key.startsWith('session.')) throw StateError('unlock prompt dismissed');
+    await super.delete(key);
+  }
+}
+
 void main() {
+  testWidgets('a sign-out the keyring would not delete: signed out, and the row says it is tried again', (
+    tester,
+  ) async {
+    final (_, stored) = storesWith([fernhill()]);
+    final keyring = _RefusingDeletes(stored.values);
+    final container = await pumpApp(tester, overrides: [secretStoreProvider.overrideWithValue(keyring)]);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NeoButton, 'Sign out').first);
+    // The server's sign-out goes out on the real clock, the app's own steps
+    // on the test's.
+    bool signedIn() => container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn;
+    for (var i = 0; i < 100 && signedIn(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    expect(find.text('Sign in again'), findsOneWidget);
+    const notice = 'Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.';
+    expect(find.text(notice), findsOneWidget);
+    expect(keyring.values[fernhill().sessionKey], isNotNull);
+
+    keyring.refuse = false;
+    await container.read(phoneSystemsRepositoryProvider).retryDeletes();
+    await tester.pumpAndSettle();
+    expect(find.text(notice), findsNothing);
+    expect(keyring.values[fernhill().sessionKey], isNull);
+  });
+
   testWidgets('phone systems can be renamed, reordered and removed with per-system data cleanup', (tester) async {
     final container = await pumpApp(tester, systems: [fernhill(), _secondSystem]);
     final prefs = container.read(preferencesProvider);
@@ -127,7 +172,11 @@ void main() {
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
     final linux = defaultTargetPlatform == TargetPlatform.linux;
-    await tester.scrollUntilVisible(find.text('Sign out of this computer'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Sign out of this computer'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Sign out of this phone'), findsNothing);
     expect(find.text('Show calls in the phone’s own call list'), findsNothing, reason: 'a computer has no call list');
     expect(find.text('App lock'), linux ? findsNothing : findsOneWidget, reason: 'Linux has no system lock');
@@ -135,6 +184,7 @@ void main() {
       expect(find.textContaining('Windows Hello'), findsOneWidget);
     }
     expect(find.textContaining('fingerprint'), findsNothing);
+    expect(find.text('Calls when the app is closed', skipOffstage: false), findsNothing, reason: 'no push (#1194)');
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.windows}));
 
   testWidgets('a phone keeps its own wording and the call list switch', (tester) async {
@@ -144,6 +194,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Sign out of this phone'), 200);
     expect(find.text('Sign out of this computer'), findsNothing);
     await tester.scrollUntilVisible(find.text('Show calls in the phone’s own call list'), -200);
+    expect(find.text('Calls when the app is closed', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('notifications show system permission state and keep incoming calls always on', (tester) async {
@@ -529,12 +580,13 @@ void main() {
   testWidgets('sessions screen lists app and browser sessions, marks this phone, and allows ending this phone', (
     tester,
   ) async {
+    // The server names this phone's session by the id stored here.
     final securityRepo = FakeAccountSecurityRepository(
       initial: FakeAccountSecurityRepository.defaultSnapshot(
-        currentAppSessionId: 'app-this',
+        currentAppSessionId: 'sess-1',
         appSessions: const [
           AppSession(
-            id: 'app-this',
+            id: 'sess-1',
             name: 'NeoPBX on Pixel 9',
             kind: 'mobile',
             createdAt: '2026-12-01T08:00:00.000Z',
@@ -576,12 +628,12 @@ void main() {
     expect(find.text('NeoPBX on ThinkPad'), findsNothing);
 
     // End this phone's own app session: confirms and signs out locally.
-    await tester.tap(find.byKey(const ValueKey('end-app-session-app-this')));
+    await tester.tap(find.byKey(const ValueKey('end-app-session-sess-1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('signs this phone out'), findsOneWidget);
     await tester.tap(find.text('End').last);
     await tester.pumpAndSettle();
-    expect(securityRepo.endedAppSessionIds, ['app-desktop', 'app-this']);
+    expect(securityRepo.endedAppSessionIds, ['app-desktop', 'sess-1']);
     expect(container.read(phoneSystemsProvider).value!.active!.signedIn, isFalse);
   });
 

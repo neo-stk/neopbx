@@ -22,6 +22,8 @@ export interface HistoryRow {
 	elsewhere: boolean;
 	/** The line or queue an incoming call came through, '' for a direct call */
 	line: string;
+	/** Fax detection took it from the ringing phones and no page came: missed, it sounded like a fax machine */
+	asFax: boolean;
 	/** The other side's extension id when it is an internal extension, '' otherwise */
 	extension_id: string;
 }
@@ -46,7 +48,9 @@ export function historyRow(
 	const name = helpLine ? helpLineLabel : outgoing ? call.to_name : call.from_name;
 	// An internal caller is journalled by its extension; its number comes from the directory
 	const number = helpLine ? '' : (outgoing ? call.to_number : call.from_number) || extNumber(extension_id);
-	const answered = call.answered_at !== null;
+	// A call the fax took that brought no page was answered by the fax, but missed for the person
+	const asFax = !outgoing && call.missed_as_fax;
+	const answered = call.answered_at !== null && !asFax;
 	const kind: HistoryKind = outgoing ? 'outgoing' : answered ? 'incoming' : 'missed';
 	return {
 		id: call.id,
@@ -59,7 +63,8 @@ export function historyRow(
 		elsewhere:
 			!outgoing && answered && call.answered_extension_id !== '' && call.answered_extension_id !== mine,
 		line: !outgoing && call.to_extension_id === '' ? call.to_name : '',
-		extension_id
+		extension_id,
+		asFax
 	};
 }
 

@@ -130,6 +130,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_not_ready", "recording_not_ready")
 	case errors.Is(err, recording.ErrDecrypt):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_unreadable", "recording_unreadable")
+	case errors.Is(err, engine.ErrFaxCall):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_is_fax", "call_is_fax")
 	case errors.Is(err, recording.ErrNoRecorder), errors.Is(err, engine.ErrCallNotFound):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 	case errors.Is(err, engine.ErrStopped), errors.Is(err, pbx.ErrOff):

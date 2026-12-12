@@ -45,6 +45,7 @@
       "has_password": true,
       "id": "{target}",
       "identity_provider_id": "",
+      "identity_provider_kind": "",
       "identity_provider_name": "",
       "identity_source": "local",
       "language": "",

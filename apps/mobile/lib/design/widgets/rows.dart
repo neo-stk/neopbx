@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../icons.dart';
@@ -35,6 +37,67 @@ class GroupLabel extends StatelessWidget {
   );
 }
 
+/// A second line that holds a phone number: the number whole or not at all,
+/// and the words before or after it (a company, a line) cut at their end
+/// where the room ends.
+class NumberLine extends StatelessWidget {
+  const NumberLine({required this.number, this.before = '', this.after = '', this.style, super.key});
+
+  final String number;
+  final String before;
+  final String after;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = style ?? NeoText.body.copyWith(color: context.neo.ink2);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        double width(String text) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: textStyle),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final w = painter.width;
+          painter.dispose();
+          return w;
+        }
+
+        Widget cut(String text) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: textStyle);
+        final numberWidth = number.isEmpty ? 0.0 : width(number);
+        if (number.isEmpty || numberWidth > constraints.maxWidth) {
+          final rest = [before, after].where((t) => t.isNotEmpty).join(', ');
+          return rest.isEmpty ? const SizedBox.shrink() : cut(rest);
+        }
+        // A word beside the number is shown whole, or cut where at least a
+        // few letters and the dots fit; never squeezed to an empty gap.
+        final least = width('Mmm…, ');
+        var room = constraints.maxWidth - numberWidth;
+        final beforeWidth = before.isEmpty ? 0.0 : width('$before, ');
+        final showBefore = before.isNotEmpty && room >= math.min(beforeWidth, least);
+        if (showBefore) room -= math.min(beforeWidth, room);
+        final showAfter = after.isNotEmpty && room >= math.min(width(', $after'), least);
+        final whole = Text(number, maxLines: 1, softWrap: false, style: textStyle, textDirection: TextDirection.ltr);
+        return Row(
+          children: [
+            if (showBefore) Flexible(child: cut('$before, ')),
+            whole,
+            if (showAfter) Flexible(child: cut(', $after')),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// True when [text] is a phone number and nothing else ("030 23125 234",
+/// "+49 30 23125 000"): six digits or more with spaces, dashes, slashes or
+/// brackets between them.
+bool isPhoneNumberText(String text) =>
+    RegExp(r'^\+?[\d ()/-]+$').hasMatch(text.trim()) && RegExp(r'\d').allMatches(text).length >= 6;
+
 /// A list row, at least 56 high, with a hairline under it: a leading mark,
 /// a title and a second line, and something at the end (a time, a presence).
 class NeoRow extends StatelessWidget {
@@ -49,6 +112,8 @@ class NeoRow extends StatelessWidget {
     this.selected = false,
     this.emphasized = false,
     this.semanticLabel,
+    this.wrap = false,
+    this.tooltip,
   });
 
   final String title;
@@ -65,8 +130,38 @@ class NeoRow extends StatelessWidget {
   final bool emphasized;
   final String? semanticLabel;
 
+  /// Title and subtitle wrap onto more lines instead of being cut off: rows
+  /// of settings, whose words are longer in some languages. Lists of names
+  /// and numbers keep one line.
+  final bool wrap;
+
+  /// Shown on hover (a computer): the whole title where it may be cut.
+  final String? tooltip;
+
   @override
   Widget build(BuildContext context) {
+    final row = _row(context);
+    final tip = tooltip;
+    return tip == null || tip.isEmpty
+        ? row
+        : Tooltip(message: tip, waitDuration: const Duration(milliseconds: 600), child: row);
+  }
+
+  /// A title or second line: a phone number alone is drawn whole, smaller
+  /// where the room ends, never cut in the middle; words wrap or are cut at
+  /// their end.
+  Widget _line(String text, TextStyle style) {
+    if (isPhoneNumberText(text)) {
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(text, maxLines: 1, softWrap: false, style: style, textDirection: TextDirection.ltr),
+      );
+    }
+    return Text(text, maxLines: wrap ? null : 1, overflow: wrap ? null : TextOverflow.ellipsis, style: style);
+  }
+
+  Widget _row(BuildContext context) {
     final c = context.neo;
     return NeoPressable(
       onPressed: onPressed,
@@ -98,24 +193,14 @@ class NeoRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  _line(
                     title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: NeoText.rowTitle.copyWith(
-                      color: c.ink,
-                      fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
-                    ),
+                    NeoText.rowTitle.copyWith(color: c.ink, fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500),
                   ),
                   if (subtitleWidget != null)
                     subtitleWidget!
                   else if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: NeoText.body.copyWith(color: c.ink2),
-                    ),
+                    _line(subtitle!, NeoText.body.copyWith(color: c.ink2)),
                 ],
               ),
             ),

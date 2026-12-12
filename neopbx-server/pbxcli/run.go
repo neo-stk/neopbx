@@ -15,15 +15,19 @@ type kv struct{ key, value string }
 
 // options are the parsed command line.
 type options struct {
-	url, token, tokenFile, config, output, caCert, data, file string
-	json, insecure, allowHTTP, verbose, yes, help, version    bool
-	timeout                                                   time.Duration
-	queries, fields, rawFields                                []kv
+	url, token, tokenFile, config, output, caCert, data string
+	// files are the --file paths in order; a multipart command sends them all
+	files                                                  []string
+	json, insecure, allowHTTP, verbose, yes, help, version bool
+	timeout                                                time.Duration
+	queries, fields, rawFields                             []kv
 	// values are the fields --value prints, plain, for scripts.
 	values []string
 	// limit, offset and all page through a list.
 	limit, offset int
 	all           bool
+	// follow watches a record until it ended (Command.Follow).
+	follow bool
 	// flags are the command's own flags as given: name to values.
 	flags map[string][]string
 	// fromStdin are the secret flags to read from standard input
@@ -56,7 +60,7 @@ var globalValue = map[string]string{
 // globalBool are the flags every command has that are switches.
 var globalBool = map[string]string{
 	"json": "json", "insecure": "insecure", "allow-http": "allow-http", "verbose": "verbose", "v": "verbose",
-	"yes": "yes", "y": "yes", "help": "help", "h": "help", "version": "version", "all": "all",
+	"yes": "yes", "y": "yes", "help": "help", "h": "help", "version": "version", "all": "all", "follow": "follow",
 }
 
 // usageError is a mistake in the command line: exit 2.
@@ -173,6 +177,8 @@ func parseOptions(args []string, cmd *Command) (*options, error) {
 				o.version = on
 			case "all":
 				o.all = on
+			case "follow":
+				o.follow = on
 			}
 			continue
 		}
@@ -197,7 +203,7 @@ func parseOptions(args []string, cmd *Command) (*options, error) {
 			case "data":
 				o.data = v
 			case "file":
-				o.file = v
+				o.files = append(o.files, v)
 			case "value":
 				if strings.TrimSpace(v) == "" {
 					return nil, usagef("--value takes a field name, like id or data.status")

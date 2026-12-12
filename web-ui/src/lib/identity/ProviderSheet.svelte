@@ -8,7 +8,10 @@
   The client secret is write-only: the server only says whether one is
   stored. Typing one replaces it; Remove the stored secret sends ''.
   Test discovery reads the issuer's discovery document and keys with the
-  values on the sheet, saved or not. Saving asks for the password again
+  values on the sheet, saved or not. Under it the sheet says when
+  confirmations through the provider cannot work: the last sign-in's ID
+  token carried no auth_time, or the issuer is Microsoft Entra ID, which
+  sends it only once the optional claim is added (#1409). Saving asks for the password again
   when the server wants a step-up (withStepUp, StepUpHost on the page).
 -->
 <script lang="ts">
@@ -44,8 +47,11 @@
 	import { ICONS } from '#lib/util/display.ts';
 	import GroupMapEditor from './GroupMapEditor.svelte';
 	import { choices } from './choices.svelte.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import {
+		authTimeNote,
 		fieldOfCode,
+		providerCheckHref,
 		networkProblem,
 		providerBody,
 		providerProblems,
@@ -156,6 +162,16 @@
 
 	let test = $state<{ message: string; tone: 'neutral' | 'ok' | 'error' }>({ message: '', tone: 'neutral' });
 	let testing = $state(false);
+	/** The kind Test discovery found for the issuer on the sheet; null before a test */
+	let testedKind = $state<string | null>(null);
+	/** What the sheet says of auth_time, if anything (authTimeNote in identity.ts) */
+	const authTime = $derived(
+		authTimeNote(
+			editing,
+			testedKind ?? editing?.kind ?? '',
+			form.values.name.trim() || editing?.name || 'Microsoft Entra ID'
+		)
+	);
 
 	async function runTest() {
 		if (testing) return;
@@ -166,6 +182,7 @@
 			return;
 		}
 		testing = true;
+		testedKind = null;
 		test = { message: t('identity.testing'), tone: 'neutral' };
 		try {
 			const r = await discoverOidc({
@@ -181,6 +198,7 @@
 				message: t('identity.discovery_ok', { keys: formatNumber(r.signing_keys), issuer: r.issuer }),
 				tone: 'ok'
 			};
+			testedKind = r.asks_auth_time ? '' : r.kind;
 		} catch (err) {
 			test = { message: failureText(err, t('identity.discovery_failed')) ?? '', tone: 'error' };
 		} finally {
@@ -260,6 +278,14 @@
 				>
 				<FormStatus message={test.message} tone={test.tone} />
 			</div>
+			{#if authTime}
+				<Notice class="auth-time-note" tone={authTime.missing ? 'warning' : 'info'}>
+					{t(authTime.key, { name: authTime.name })}
+					<a href={providerCheckHref(authTime.kind)} target="_blank" rel="noopener noreferrer"
+						>{t('identity.auth_time_how')}</a
+					>
+				</Notice>
+			{/if}
 			<Field label={t('identity.client_id')} error={form.errors.client_id} required>
 				{#snippet children(f)}<Input
 						{...f}

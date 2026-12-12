@@ -251,13 +251,15 @@ callback sets the session's step-up only when the ID token names the same person
 | Answer | When |
 | --- | --- |
 | `done` | the step-up counts |
-| `not_signed_in_again` | `auth_time` is missing or older: the provider let the person through on an earlier sign-in |
+| `not_signed_in_again` | `auth_time` is older: the provider let the person through on an earlier sign-in |
+| `no_sign_in_time` | the ID token has no `auth_time`: the provider confirmed but did not say when (Microsoft Entra ID until an administrator adds the optional claim) |
 | `other_person` | someone else signed in at the provider |
 | `too_late` | the step-up took longer than the sign-in waits (ten minutes) |
 | `refused` | the provider answered with an error (also when the person cancelled there) or its token failed a check |
 | `unavailable` | the provider could not be reached or is switched off |
+| `signed_out` | the session that asked ended (signed out, timed out, or this browser signed in anew) before the provider answered; the console offers the sign-in page |
 
-Each failure writes `auth.step_up_failed` with the answer as `reason`.
+Each failure writes `auth.step_up_failed` with the answer as `reason`. The browser's `neopbx_oidc` cookie holds the states of up to four sign-ins at once (two tabs that each confirm a change); each callback takes out only its own. A stored step-up outlives its session (`session_id` becomes NULL), so the callback still knows where it came from.
 
 The two parameters together work with the providers we know of. One that honours `prompt=login`
 asks every time. authentik honours `prompt=login` only once per session (its authorize view keeps
@@ -268,7 +270,25 @@ the window the server accepts anyway. A provider that ignores both never re-auth
 step-up is refused with `not_signed_in_again` once its sign-in is older than five minutes, and the
 person gets in by signing out at the provider and signing in there again. In those five minutes
 they can add a passkey, which steps up without the provider from then on. The server never accepts
-the provider's word without `auth_time`.
+the provider's word without `auth_time`. The phone and desktop apps confirm the same way in the system browser
+([app-sign-in.md](app-sign-in.md), "Step-up through the identity provider").
+
+**`auth_time` and the providers that leave it out.** Microsoft Entra ID sends `auth_time` only as an
+optional claim an administrator adds to the app registration (Microsoft: "Optional claims
+reference"); its discovery document does not say it takes the `claims` parameter. So:
+
+- every sign-in asks a provider whose discovery document says `claims_parameter_supported` for
+  `auth_time` as an essential claim (`claims={"id_token":{"auth_time":{"essential":true}}}`, OpenID
+  Connect Core 1.0, 5.5), which such a provider must then send; others get no `claims` parameter;
+- each sign-in notes in `oidc_providers.auth_time_claim` whether its ID token carried `auth_time`
+  (`sent`, `missing`, `unknown` before the first), and nothing else of the token. The provider's
+  answer has it, with `kind` (`oidc.ProviderKind`: `microsoft_entra_id`, `keycloak`, `authentik` by
+  the issuer address, `""` for others). The provider list in Settings says under a provider with
+  `missing` what to change, and the provider sheet says so too, for Microsoft Entra ID already before
+  the first sign-in and after **Test discovery** (whose answer has `kind` and `asks_auth_time`);
+- a step-up whose token has no `auth_time` is refused with `no_sign_in_time`, its own sentence and
+  a link to the provider check page of the website (`identity_provider_kind` of `GET /api/me` picks
+  the section).
 
 The console opens the step-up in a window of its own (`lib/identity/provider-step-up.ts`): the
 callback brings that window back to `/step-up?attempt=<id>&step_up=<answer>`, which hands the

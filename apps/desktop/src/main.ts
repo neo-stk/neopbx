@@ -132,7 +132,9 @@ import {
 	trayStatus
 } from './tray-model.ts';
 import { NoUpdater, type Updater } from './updater.ts';
+import { registerFaxBridge } from './fax/fax-bridge.ts';
 import { FaxService } from './fax/fax-service.ts';
+import { QuitQuestion } from './fax/fax-quit.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
 
@@ -235,6 +237,14 @@ let baseTrayIcon: { bgra: Buffer; width: number; height: number } | null = null;
 let lastChecked = '';
 let appReady = false;
 let quitting = false;
+/** Printouts the fax printer holds: named in the tray, asked about on quit */
+let printoutsHeld = 0;
+/** Asked at quit while printouts wait: they live only in the printer program */
+const quitQuestion = new QuitQuestion(
+	() => tr,
+	async (o) => (await dialog.showMessageBox({ type: 'question', ...o })).response,
+	() => app.quit()
+);
 let hotkeyConflicts: Partial<Record<HotkeyAction, HotkeyError>> = {};
 let dndActive = false;
 let networkOnline = true;
@@ -301,23 +311,10 @@ function displayAreas(): { displays: DisplayArea[]; primary: DisplayArea } {
 
 const OFFLINE_ASSETS = new Set(['offline.html', 'offline.js', 'page.css', 'app-icon-64.png']);
 
-/** The pages of the printout in the fax window come from the printer program. */
-async function faxPageResponse(name: string): Promise<Response | null> {
-	const m = /^fax-pages\/([a-f0-9]{16})-(\d{1,3})\.png$/.exec(name);
-	if (!m) return null;
-	const buf = await faxService?.page(m[1]!, Number(m[2]));
-	if (!buf) return new Response('Not found', { status: 404 });
-	return new Response(new Uint8Array(buf), {
-		headers: { 'Content-Type': 'image/png', 'Content-Security-Policy': CSP, 'Cache-Control': 'no-store' }
-	});
-}
-
 function handleAppSchemeRequest(req: Request, offlineOnly: boolean): Response | Promise<Response> {
 	const u = new URL(req.url);
 	if (u.host !== 'pages') return new Response('Not found', { status: 404 });
 	const name = u.pathname.replace(/^\/+/, '');
-	if (!offlineOnly && name.startsWith('fax-pages/'))
-		return faxPageResponse(name).then((r) => r ?? new Response('Not found', { status: 404 }));
 	const thumb = /^thumbnails\/([a-f0-9]{16,32})\.png$/.exec(name);
 	if (thumb) {
 		if (offlineOnly) return new Response('Not found', { status: 404 });
@@ -833,11 +830,22 @@ const validStatusLabel = (v: unknown): v is string =>
 	typeof v === 'string' && [...v].length <= 40 && !/[\u0000-\u001f\u007f]/.test(v);
 
 /** Reads the phone system's emergency numbers, which decide whether a link to a number says it may be one. */
-async function refreshEmergencyList(host: SystemHost): Promise<void> {
+async function refreshEmergencyList(host: SystemHost, timeoutMs?: number): Promise<void> {
 	if (host.offline || host.window.isDestroyed()) return;
-	const list = await fetchEmergencyList(host.system.origin, (u, init) => host.session.fetch(u, init));
+	const list = await fetchEmergencyList(
+		host.system.origin,
+		(u, init) => host.session.fetch(u, init),
+		timeoutMs
+	);
 	if (list) emergencyLists?.set(host.system.id, list);
 }
+
+/**
+ * How long a link waits for the phone systems' current emergency lists
+ * before the kept ones decide: the country may have changed since a page
+ * loaded (#1362).
+ */
+const LINK_LIST_WAIT_MS = 1_500;
 
 /** Reads the signed-in user's status from the server so the tray menu reflects it even before caller-ui reports it. */
 async function refreshSystemStatusFromServer(host: SystemHost): Promise<void> {
@@ -921,11 +929,29 @@ function showSystemAt(systemId: string, at: string): void {
 	const host = hosts.get(systemId);
 	if (!host || host.window.isDestroyed()) return;
 	switchToSystem(systemId, { show: true, focus: true });
-	if (!host.offline && /^\/[A-Za-z0-9/_?&=.%-]*$/.test(at)) void host.window.loadURL(`${host.system.origin}${at}`);
+	if (!host.offline && /^\/[A-Za-z0-9/_?&=.%-]*$/.test(at))
+		void host.window.loadURL(`${host.system.origin}${at}`);
 }
 
 /** Countries that print on Letter: the printer starts with Letter there. */
-const LETTER = new Set(['US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'CR', 'PA', 'DO', 'PR', 'SV', 'NI', 'HN', 'BZ']);
+const LETTER = new Set([
+	'US',
+	'CA',
+	'MX',
+	'PH',
+	'CL',
+	'CO',
+	'VE',
+	'GT',
+	'CR',
+	'PA',
+	'DO',
+	'PR',
+	'SV',
+	'NI',
+	'HN',
+	'BZ'
+]);
 
 function startFaxService(): void {
 	const resources = process.resourcesPath ?? '';
@@ -935,10 +961,19 @@ function startFaxService(): void {
 	if (LETTER.has(app.getLocaleCountryCode().toUpperCase())) args.push('--media=letter');
 	// The printer's requests in the app's log, for a printer that gets nothing (docs/desktop-fax.md)
 	if (process.env.NEOPBX_FAX_PRINTER_DEBUG === '1') args.push('--debug');
-	args.push(`--icons=${app.isPackaged ? path.join(resources, 'fax-printer', 'icons') : path.join(__dirname, '..', 'build', 'icons')}`);
+	args.push(
+		`--icons=${app.isPackaged ? path.join(resources, 'fax-printer', 'icons') : path.join(__dirname, '..', 'build', 'icons')}`
+	);
 	faxService = new FaxService({
 		dataDir: app.getPath('userData'),
-		program: programPath({ packaged: app.isPackaged, resources, appDir: path.join(__dirname, '..'), env: process.env, platform: process.platform, arch: process.arch }),
+		program: programPath({
+			packaged: app.isPackaged,
+			resources,
+			appDir: path.join(__dirname, '..'),
+			env: process.env,
+			platform: process.platform,
+			arch: process.arch
+		}),
 		programArgs: args,
 		tr: () => tr,
 		systems: () => settings.systems.map((s) => ({ id: s.id, name: s.name, origin: s.origin })),
@@ -949,15 +984,25 @@ function startFaxService(): void {
 		offline: (id) => hosts.get(id)?.offline ?? true,
 		showSystem: showSystemAt,
 		openSettings: () => openSetup('settings'),
-		pageWindow,
-		appUrl: (page) => appUrl(page),
-		isTrackedAppPage,
 		icon: () => icon(64),
 		info: (ev, detail) => diagnostics.info(ev, detail),
 		warn: (ev, detail) => diagnostics.warn(ev, detail),
 		settingOn: () => settings.faxPrinter,
 		policyAllows: () => policy.faxPrinter !== false,
-		quiet: () => dndActive
+		quiet: () => dndActive,
+		activeSystem: () => settings.activeSystemId ?? '',
+		bringUp: (id) => {
+			// From the tray too, and without loading the page again: a call may run in it
+			switchToSystem(id, { show: true, focus: true });
+		},
+		toPage: (id, ev) => {
+			const host = hosts.get(id);
+			if (host && !host.window.isDestroyed()) host.window.webContents.send(CHANNEL.faxPrintout, ev);
+		},
+		printoutsChanged: (count) => {
+			printoutsHeld = count;
+			updateTray();
+		}
 	});
 	void faxService.start().catch((e: Error) => diagnostics.warn('fax.start_failed', e.message.slice(0, 200)));
 }
@@ -1072,6 +1117,12 @@ function openSetup(mode: 'first' | 'add' | 'settings', address = ''): void {
 }
 
 function handleIncomingLink(link: string): void {
+	void Promise.all([...hosts.values()].map((h) => refreshEmergencyList(h, LINK_LIST_WAIT_MS))).then(() =>
+		decideIncomingLink(link)
+	);
+}
+
+function decideIncomingLink(link: string): void {
 	const decision = decideLinkAction(link, {
 		systems: settings.systems,
 		activeSystemId: settings.activeSystemId,
@@ -1528,6 +1579,18 @@ function updateTray(): void {
 
 	const template: MenuItemConstructorOptions[] = [
 		{ label: statusLine, enabled: false },
+		// Printouts that wait: one click to the Fax tab, where Open and Discard are
+		...(printoutsHeld > 0 && settings.activeSystemId
+			? [
+					{
+						label:
+							printoutsHeld === 1
+								? tr('desktop.fax_printouts_waiting_one')
+								: tr('desktop.fax_printouts_waiting_other', { count: printoutsHeld }),
+						click: () => showSystemAt(settings.activeSystemId, '/phone/fax')
+					}
+				]
+			: []),
 		{ type: 'separator' },
 		{ label: tr('desktop.tray_show'), click: showMain, enabled: settings.systems.length > 0 },
 		...(settings.systems.length > 0
@@ -2194,6 +2257,17 @@ function handleIpc(): void {
 		updateAllUi();
 	});
 
+	// The fax printer's printouts for the web caller's sender (fax/fax-handoff.ts)
+	registerFaxBridge(
+		ipcMain,
+		(e) => validatedBridgeHost(e)?.system.id ?? null,
+		() => faxService,
+		(e) => {
+			const w = validatedBridgeHost(e)?.window;
+			return !!w && !w.isDestroyed() && w.isVisible() && !w.isMinimized();
+		}
+	);
+
 	ipcMain.handle(CHANNEL.systemsGet, (e) => {
 		if (!validatedBridgeHost(e)) return { activeId: '', systems: [] };
 		return buildSystemsSnapshot(settings.systems, settings.activeSystemId, runtimeMap());
@@ -2384,7 +2458,12 @@ function start(): void {
 	});
 
 	app.on('web-contents-created', (_e, contents) => hardenContents(contents));
-	app.on('before-quit', () => {
+	app.on('before-quit', (e) => {
+		// Printouts live only in the printer program: ask once before they are lost
+		if (!quitQuestion.allows(faxService?.handoff.total ?? 0)) {
+			e.preventDefault();
+			return;
+		}
 		quitting = true;
 		if (boundsTimer) clearTimeout(boundsTimer);
 		if (networkTimer) clearInterval(networkTimer);

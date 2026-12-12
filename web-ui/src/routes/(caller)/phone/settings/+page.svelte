@@ -24,6 +24,7 @@
 	} from '#lib/api/webcaller.ts';
 	import Btn from '#lib/caller/Btn.svelte';
 	import DeviceSelect from '#lib/caller/DeviceSelect.svelte';
+	import FaxSettings from '#lib/caller/FaxSettings.svelte';
 	import LevelMeter from '#lib/caller/LevelMeter.svelte';
 	import LineRow from '#lib/caller/LineRow.svelte';
 	import ListState from '#lib/caller/ListState.svelte';
@@ -439,6 +440,8 @@
 					<LineRow label={t('webcaller.status.forwarding')} glyph="transfer" href={link('/phone/status')} />
 				</div>
 			</div>
+
+			<FaxSettings />
 
 			<div class="group">
 				<h2 class="label">{t('webcaller.settings.install')}</h2>

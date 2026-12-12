@@ -170,6 +170,7 @@ type harness struct {
 	ids        int
 	multi      bool
 	routing    *engine.Routing
+	dests      *engine.Destinations
 	states     map[string]string
 }
 
@@ -222,6 +223,7 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 	dests := engine.NewDestinations(30 * time.Second)
 	dests.Register(Kind, h.rt)
 	dests.Register(KindExternal, external{refs: &h.externals})
+	h.dests = dests
 	h.eng, err = engine.New(engine.Config{
 		Asterisk: h.ast, Directory: directory{h.dir, numbers}, Journal: h.journal, Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,

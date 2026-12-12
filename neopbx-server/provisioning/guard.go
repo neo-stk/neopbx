@@ -158,6 +158,14 @@ func CheckDeviceCertificate(state *tls.ConnectionState, v *Vendor, mac string, n
 		return CertNone
 	}
 	leaf := state.PeerCertificates[0]
+	// Go refuses SHA-1 signatures in a chain, so a phone with an older
+	// SHA-1 certificate cannot prove itself: it counts as a phone without
+	// one (vendors/snom/ca/SOURCE.md), not as a forged certificate
+	for _, c := range state.PeerCertificates {
+		if c.SignatureAlgorithm == x509.SHA1WithRSA || c.SignatureAlgorithm == x509.ECDSAWithSHA1 {
+			return CertNone
+		}
+	}
 	inter := x509.NewCertPool()
 	for _, c := range state.PeerCertificates[1:] {
 		inter.AddCert(c)

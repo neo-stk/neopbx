@@ -10,6 +10,10 @@
  *   sipcore-cli --selftest <udp|tcp|tls> <PCMU|PCMA|G722|opus> [srtp]
  *       a call with audio both ways, the codec and SRTP, hold and resume,
  *       RFC 4733 keys, hang up
+ *   sipcore-cli --selftest trust <pem file>
+ *       a call over TLS that checks the certificate, without a CA file:
+ *       ok only when the system trusts the file's authority
+ *       (test/trust-ca.sh makes one)
  *   sipcore-cli --selftest aec [codec]
  *       a's microphone hears a's speaker 60 ms later, 6 dB down: b hears
  *       its own tone back until echo cancellation is on; then c's
@@ -245,7 +249,14 @@ static double steady_level(const char *dev)
 	return v[4];
 }
 
+static int start_verifying(int *port, int verify);
+
 static int start(int *port)
+{
+	return start_verifying(port, 0);
+}
+
+static int start_verifying(int *port, int verify)
 {
 	sipcore_config cfg;
 	char listen[64];
@@ -258,7 +269,7 @@ static int start(int *port)
 		*port = 20000 + rand() % 20000;
 		snprintf(listen, sizeof(listen), "127.0.0.1:%d", *port);
 		memset(&cfg, 0, sizeof(cfg));
-		cfg.verify_server = 0;
+		cfg.verify_server = verify;
 		cfg.listen = listen;
 		cfg.loopback = 1;
 		err = sipcore_start(&cfg);
@@ -484,6 +495,34 @@ static int aec_test(const char *codec)
 	return 0;
 }
 
+/* A call over TLS that checks the certificate, with no CA file: it
+ * connects only when the system's store trusts the authority that issued
+ * pem_file (certificate and key, for 127.0.0.1). */
+static int trust_test(const char *pem_file)
+{
+	char acall[SIPCORE_HANDLE], bcall[SIPCORE_HANDLE];
+	int port;
+
+	if (start_verifying(&port, 1))
+		return failed("start", NULL);
+	printf("selftest: %s, the system's certificate authorities, port %d\n",
+	       sipcore_version(), port);
+	if (sipcore_test_certificate(pem_file))
+		return failed("certificate", pem_file);
+	sipcore_audio_processing(0, 0);
+	if (add("a", SIPCORE_TLS, "PCMU", 0, "sctest,1700") ||
+	    add("b", SIPCORE_TLS, "PCMU", 0, "sctest,1900"))
+		return failed("account", NULL);
+	if (connect_ab(port, "tls", acall, bcall))
+		return failed("trust", "no call over TLS: the system does not "
+			      "trust the certificate's authority");
+	printf("selftest: call over TLS with the certificate checked\n");
+	sipcore_call_hangup(acall, 0);
+	sipcore_stop();
+	printf("selftest: ok\n");
+	return 0;
+}
+
 int selftest(int argc, char *argv[])
 {
 	const char *limit = getenv("SIPCORE_SELFTEST_LIMIT");
@@ -493,10 +532,12 @@ int selftest(int argc, char *argv[])
 	if (limit_s <= 0)
 		limit_s = LIMIT_S;
 	start_watchdog();
+	if (argc >= 2 && !strcmp(argv[0], "trust"))
+		return trust_test(argv[1]);
 	if (argc >= 1 && !strcmp(argv[0], "aec"))
 		return aec_test(argc > 1 ? argv[1] : "PCMU");
 	if (argc < 2)
-		return failed("arguments", "<udp|tcp|tls> <codec> [srtp] | aec");
+		return failed("arguments", "<udp|tcp|tls> <codec> [srtp] | aec [codec] | trust <pem>");
 	return call_test(argv[0], argv[1], argc > 2 && !strcmp(argv[2], "srtp"));
 }
 

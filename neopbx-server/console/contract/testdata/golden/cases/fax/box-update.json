@@ -127,6 +127,17 @@
     "kind": "json",
     "json": {
      "data": {
+      "allowed": {
+       "cancel": true,
+       "delete": true,
+       "edit": true,
+       "forward": true,
+       "read": true,
+       "retry": true,
+       "send": true,
+       "unread": true
+      },
+      "automatic": false,
       "created_at": "<time>",
       "department_id": "<id>",
       "extension_id": null,
@@ -143,7 +154,8 @@
       "number": "889",
       "station_id": "",
       "unread": 0,
-      "updated_at": "<time>"
+      "updated_at": "<time>",
+      "user_id": null
      },
      "success": true
     }

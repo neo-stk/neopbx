@@ -370,6 +370,22 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 	check("200", LineInCall, false)
 	check("400", LineInCall, false)
 	check("300", LineInCall, false)
+
+	// A fax Mira sends is a call of her extension, dialling and then
+	// sending, but no phone of hers is in it: her line stays idle (#1523)
+	fax := []engine.CallSnapshot{{ID: "c3", State: engine.CallRouting, Direction: engine.DirectionOutbound,
+		From: engine.Party{ExtensionID: ext(o.mira)}, To: engine.Party{Number: "+493023125950"}, Fax: &engine.FaxCall{BoxID: "1", Direction: engine.FaxOut}}}
+	for _, state := range []engine.CallState{engine.CallRouting, engine.CallTalking} {
+		fax[0].State = state
+		if state == engine.CallTalking {
+			fax[0].AnsweredBy = &engine.Party{TrunkID: "1"}
+		}
+		got = map[string]Entry{}
+		for _, e := range entries(w, nil, fax, online, nil) {
+			got[e.Number] = e
+		}
+		check("300", LineIdle, false)
+	}
 }
 
 func TestSetMessagesSetsTheMailboxOfTheExtension(t *testing.T) {

@@ -133,6 +133,12 @@ type providerView struct {
 	RedirectURL         string      `json:"redirect_url"`
 	CreatedAt           httpx.Time  `json:"created_at"`
 	UpdatedAt           httpx.Time  `json:"updated_at"`
+	// AuthTimeClaim: whether the last sign-in's ID token carried auth_time
+	// (sent, missing, unknown); confirmations need it
+	AuthTimeClaim string `json:"auth_time_claim"`
+	// Kind names a provider the help knows by its issuer
+	// (oidc.ProviderKind), "" for others
+	Kind string `json:"kind"`
 }
 
 func (h *handlers) view(ctx context.Context, r *http.Request, p identity.Provider) (providerView, error) {
@@ -150,6 +156,7 @@ func (h *handlers) view(ctx context.Context, r *http.Request, p identity.Provide
 		LinkByEmail: p.LinkByEmail, DefaultDepartmentID: routeutil.IDText(p.Mapping.DefaultDepartmentID),
 		DefaultRole: p.Mapping.DefaultRole, GroupMap: rulesOut(p.Mapping), SignOutAtProvider: p.SignOutAtProvider,
 		FreshSignInDays: p.FreshSignInDays, LinkedAccounts: n, RedirectURL: h.registeredRedirectURL(r), CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+		AuthTimeClaim: p.AuthTimeClaim, Kind: oidc.ProviderKind(p.IssuerURL),
 	}, nil
 }
 
@@ -457,6 +464,11 @@ func (h *handlers) deleteProvider(w http.ResponseWriter, r *http.Request) {
 
 // discovered is what a discovery test found.
 type discovered struct {
+	// Kind names a provider the help knows (oidc.ProviderKind)
+	Kind string `json:"kind"`
+	// AsksAuthTime: the provider takes the claims parameter, and each
+	// sign-in asks it for auth_time as an essential claim
+	AsksAuthTime          bool   `json:"asks_auth_time"`
 	Issuer                string `json:"issuer"`
 	AuthorizationEndpoint string `json:"authorization_endpoint"`
 	TokenEndpoint         string `json:"token_endpoint"`
@@ -520,7 +532,7 @@ func (h *handlers) discover(w http.ResponseWriter, r *http.Request) {
 		reachError(w, r, err, "api_errors.discovery_failed", "discovery_failed")
 		return
 	}
-	kit.OK(w, r, discovered{Issuer: m.Issuer, AuthorizationEndpoint: m.AuthorizationEndpoint, TokenEndpoint: m.TokenEndpoint,
+	kit.OK(w, r, discovered{Kind: oidc.ProviderKind(m.Issuer), AsksAuthTime: m.ClaimsParameterSupported, Issuer: m.Issuer, AuthorizationEndpoint: m.AuthorizationEndpoint, TokenEndpoint: m.TokenEndpoint,
 		UserinfoEndpoint: m.UserinfoEndpoint, JWKSURI: m.JWKSURI, EndSessionEndpoint: m.EndSessionEndpoint, SigningKeys: keys})
 }
 

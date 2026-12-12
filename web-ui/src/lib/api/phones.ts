@@ -155,6 +155,7 @@ export const FETCH_REASONS = [
 	'needs_https',
 	'first_contact',
 	'not_ready',
+	'identity_changed',
 	'untrusted_proxy',
 	'tls_refused',
 	'error'
@@ -174,7 +175,9 @@ export const PhoneFetch = v.object({
 	result: v.picklist(['served', 'refused']),
 	reason: v.picklist(FETCH_REASONS),
 	secure: v.boolean(),
-	certificate: v.picklist(['verified', 'none', 'invalid'])
+	certificate: v.picklist(['verified', 'none', 'invalid']),
+	// The phone identified itself differently from its last fetch (P98)
+	identity_changed: v.boolean()
 });
 export type PhoneFetch = v.InferOutput<typeof PhoneFetch>;
 export const PhoneFetchPage = pageOf(PhoneFetch);

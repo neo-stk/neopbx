@@ -1,16 +1,21 @@
 <!--
-  Settings › Fax (server.config): how faxes go (error correction, T.38,
-  the speed, T.38 on analogue adapters), how faxes are sent (resolution,
-  tries, the largest file, the cover page text), fax detection's listening
-  time and how long faxes are kept (GET and PATCH /api/fax/settings). A
-  browser session proves the password again before a save (decision P26).
-  Every change applies to the next fax.
+  Settings › Fax (server.config, GET and PATCH /api/fax/settings). On top
+  what admins change: which new numbers take faxes (and what that costs a
+  caller), where faxes may be forwarded by mail (decision P109: any
+  address, only listed domains, or off), how long faxes are kept, the
+  cover page text. Mail to fax and
+  Advanced are closed: Advanced holds how faxes go (error correction, T.38,
+  speeds), how they are sent (resolution, tries, upload limits), the
+  listening time, the sending limit and the limits of forwarding, each with a default that works.
+  The head of Advanced names the settings in it that are not at their
+  default, so a changed one shows without opening it. A browser session
+  proves the password again before a save (decision P26).
 
-  Mail to fax (GET and PATCH /api/fax/mail-to-fax) is a group of its own
-  on the same page: the mailbox the server reads, how a sender is proven,
-  the limits, and a check that signs in to the mailbox. Its password never
-  comes back: the field stays empty and says whether one is stored. One
-  save sends each PATCH for the fields that changed.
+  Mail to fax (GET and PATCH /api/fax/mail-to-fax): the mailbox the server
+  reads, how a sender is proven, the limits, and a check that signs in to
+  the mailbox. Its password never comes back: the field stays empty and
+  says whether one is stored. One save sends each PATCH for the fields
+  that changed.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -24,7 +29,7 @@
 		type FaxMailSettings,
 		type FaxSettings
 	} from '#lib/api/fax.ts';
-	import { formatModemRate, formatNumber } from '#lib/i18n/format.ts';
+	import { formatModemRate, formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
@@ -42,15 +47,32 @@
 	import { SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import Time from '#lib/ui/Time.svelte';
 	import {
+		ADVANCED_FIELDS,
 		FAX_RATES,
 		MAIL_PORT,
+		notDefault,
 		faxChange,
 		faxValues,
 		isMailField,
 		mailChange,
 		mailNeedsPassword,
+		badDomain,
 		type FaxValues
 	} from './fax-values.ts';
+
+	/** The words of the choices for new numbers, named literally for the language check */
+	const NEW_NUMBERS_KEY = {
+		all: 'settings.fax.detect_new_all',
+		direct: 'settings.fax.detect_new_direct',
+		off: 'settings.fax.detect_new_off'
+	} as const;
+
+	/** The words of where faxes may be forwarded, named literally for the language check */
+	const FORWARD_KEY = {
+		any: 'settings.fax.forward_any',
+		domains: 'settings.fax.forward_domains_only',
+		off: 'settings.fax.forward_off'
+	} as const;
 
 	const draft = new SettingsDraft<FaxValues>(faxValues(null), {
 		ecm: { label: t('settings.fax.ecm') },
@@ -65,7 +87,19 @@
 		max_pages: { label: t('settings.fax.max_pages') },
 		cover_template: { label: t('settings.fax.cover_template') },
 		detect_seconds: { label: t('settings.fax.detect_seconds') },
+		max_faxes_per_10_minutes: { label: t('settings.fax.max_faxes_per_10_minutes') },
 		retention_days: { label: t('settings.fax.retention_days') },
+		detect_new_numbers: {
+			label: t('settings.fax.detect_new_numbers'),
+			format: (v) => t(NEW_NUMBERS_KEY[v as FaxValues['detect_new_numbers']])
+		},
+		forward: {
+			label: t('settings.fax.forward'),
+			format: (v) => t(FORWARD_KEY[v as FaxValues['forward']])
+		},
+		forward_domains: { label: t('settings.fax.forward_domain_list') },
+		forward_addresses: { label: t('settings.fax.forward_addresses') },
+		forwards_per_hour: { label: t('settings.fax.forwards_per_hour') },
 		mail_enabled: { label: t('settings.fax.mail_enabled') },
 		mail_address: { label: t('settings.fax.mail_address') },
 		mail_number_in: {
@@ -124,8 +158,16 @@
 
 	const passwordNeeded = $derived(mailNeedsPassword(draft.values, mailSaved));
 
+	/** What is wrong with the domains of forward 'domains'; '' when they work */
+	const domainsError = $derived.by(() => {
+		if (draft.values.forward !== 'domains') return '';
+		if (!draft.values.forward_domains.trim()) return t('settings.fax.forward_domains_needed');
+		const bad = badDomain(draft.values.forward_domains);
+		return bad ? t('settings.fax.forward_domain_invalid', { domain: bad }) : '';
+	});
+
 	async function save() {
-		if (passwordNeeded) return;
+		if (passwordNeeded || domainsError) return;
 		await saveAndConfirm(draft, async (changes) => {
 			const fields = changes.map((c) => c.field as keyof FaxValues);
 			if (fields.some((f) => !isMailField(String(f)))) {
@@ -179,10 +221,24 @@
 		| 'max_upload_mb'
 		| 'max_pages'
 		| 'detect_seconds'
+		| 'max_faxes_per_10_minutes'
 		| 'retention_days'
+		| 'forward_addresses'
+		| 'forwards_per_hour'
 		| 'mail_port'
 		| 'mail_max_per_hour'
 		| 'mail_poll_seconds';
+
+	const forwardOptions = $derived(
+		(['any', 'domains', 'off'] as const).map((v) => ({ value: v, label: t(FORWARD_KEY[v]) }))
+	);
+	const newNumberOptions = $derived(
+		(['all', 'direct', 'off'] as const).map((v) => ({ value: v, label: t(NEW_NUMBERS_KEY[v]) }))
+	);
+	/** The settings under Advanced that are not at their default, by name */
+	const advancedChanged = $derived(
+		notDefault(draft.values, ADVANCED_FIELDS).map((f) => draft.label(String(f)))
+	);
 
 	const rateOptions = $derived(FAX_RATES.map((r) => ({ value: r, label: formatModemRate(r) })));
 	const resolutionOptions = $derived([
@@ -245,119 +301,70 @@
 	<States kind="loading" />
 {:else}
 	<SettingsBody>
-		<SettingsGroup
-			id="fax-transfer-group"
-			title={t('settings.fax.transfer_title')}
-			description={t('settings.fax.transfer_desc')}
-			consequence={t('settings.fax.next_fax')}
-		>
+		<SettingsGroup id="fax-settings" title={t('settings.fax.title')}>
 			<SettingRow
-				id="fax-ecm"
-				label={t('settings.fax.ecm')}
-				help={t('settings.fax.ecm_help')}
-				checked={draft.values.ecm}
-				onchange={(on) => draft.set('ecm', on)}
-				changed={draft.isChanged('ecm')}
-			/>
-			<SettingRow
-				id="fax-t38"
-				label={t('settings.fax.t38')}
-				help={t('settings.fax.t38_help')}
-				checked={draft.values.t38}
-				onchange={(on) => draft.set('t38', on)}
-				changed={draft.isChanged('t38')}
-			/>
-			<SettingRow
-				id="fax-adapter-t38"
-				label={t('settings.fax.adapter_t38')}
-				checked={draft.values.adapter_t38}
-				onchange={(on) => draft.set('adapter_t38', on)}
-				changed={draft.isChanged('adapter_t38')}
-			/>
-			<SettingRow
-				id="fax-min-rate"
-				label={t('settings.fax.min_rate')}
-				changed={draft.isChanged('min_rate_bps')}
-				error={rateError}
-			>
-				{#snippet control(f)}<Select
-						id={f.id}
-						describedby={f.describedby}
-						width="medium"
-						options={rateOptions}
-						value={draft.values.min_rate_bps}
-						onchange={(e) => draft.set('min_rate_bps', Number(e.currentTarget.value))}
-					/>{/snippet}
-			</SettingRow>
-			<SettingRow
-				id="fax-max-rate"
-				label={t('settings.fax.max_rate')}
-				help={t('settings.fax.max_rate_help')}
-				changed={draft.isChanged('max_rate_bps')}
-			>
-				{#snippet control(f)}<Select
-						id={f.id}
-						describedby={f.describedby}
-						width="medium"
-						options={rateOptions}
-						value={draft.values.max_rate_bps}
-						onchange={(e) => draft.set('max_rate_bps', Number(e.currentTarget.value))}
-					/>{/snippet}
-			</SettingRow>
-		</SettingsGroup>
-
-		<SettingsGroup
-			id="fax-sending-group"
-			title={t('settings.fax.sending_title')}
-			description={t('settings.fax.sending_desc')}
-			consequence={t('settings.fax.next_fax')}
-		>
-			<SettingRow
-				id="fax-resolution"
-				label={t('settings.fax.resolution')}
-				help={t('settings.fax.resolution_help')}
-				changed={draft.isChanged('resolution')}
+				id="fax-detect-new-numbers"
+				label={t('settings.fax.detect_new_numbers')}
+				help={t('settings.fax.detect_new_numbers_help')}
+				changed={draft.isChanged('detect_new_numbers')}
 			>
 				{#snippet control(f)}<Select
 						id={f.id}
 						describedby={f.describedby}
 						width="host"
-						options={resolutionOptions}
-						value={draft.values.resolution}
-						onchange={(e) => draft.set('resolution', e.currentTarget.value === 'normal' ? 'normal' : 'fine')}
+						options={newNumberOptions}
+						value={draft.values.detect_new_numbers}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							draft.set('detect_new_numbers', v === 'direct' || v === 'off' ? v : 'all');
+						}}
 					/>{/snippet}
 			</SettingRow>
 			<SettingRow
-				id="fax-attempts"
-				label={t('settings.fax.attempts')}
-				changed={draft.isChanged('attempts')}
-				error={range('attempts', 1, 10)}
+				id="fax-forward"
+				label={t('settings.fax.forward')}
+				help={t('settings.fax.forward_help')}
+				changed={draft.isChanged('forward')}
 			>
-				{#snippet control(f)}{@render number('attempts', 1, 10, f)}{/snippet}
+				{#snippet control(f)}<Select
+						id={f.id}
+						describedby={f.describedby}
+						width="host"
+						options={forwardOptions}
+						value={draft.values.forward}
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							draft.set('forward', v === 'domains' || v === 'off' ? v : 'any');
+						}}
+					/>{/snippet}
 			</SettingRow>
+			{#if draft.values.forward === 'domains'}
+				<SettingRow
+					id="fax-forward-domains"
+					label={t('settings.fax.forward_domain_list')}
+					help={t('settings.fax.forward_domain_list_help')}
+					changed={draft.isChanged('forward_domains')}
+					error={domainsError}
+				>
+					{#snippet control(f)}<Textarea
+							id={f.id}
+							describedby={f.describedby}
+							rows={3}
+							spellcheck={false}
+							placeholder={t('settings.fax.forward_domain_placeholder')}
+							value={draft.values.forward_domains}
+							oninput={(e) => draft.set('forward_domains', e.currentTarget.value)}
+						/>{/snippet}
+				</SettingRow>
+			{/if}
 			<SettingRow
-				id="fax-retry-minutes"
-				label={t('settings.fax.retry_minutes')}
-				changed={draft.isChanged('retry_minutes')}
-				error={range('retry_minutes', 1, 1440)}
+				id="fax-retention-days"
+				label={t('settings.fax.retention_days')}
+				help={t('settings.fax.retention_days_help')}
+				changed={draft.isChanged('retention_days')}
+				error={range('retention_days', 0, 3650)}
 			>
-				{#snippet control(f)}{@render number('retry_minutes', 1, 1440, f)}{/snippet}
-			</SettingRow>
-			<SettingRow
-				id="fax-max-upload"
-				label={t('settings.fax.max_upload')}
-				changed={draft.isChanged('max_upload_mb')}
-				error={range('max_upload_mb', 1, 50)}
-			>
-				{#snippet control(f)}{@render number('max_upload_mb', 1, 50, f)}{/snippet}
-			</SettingRow>
-			<SettingRow
-				id="fax-max-pages"
-				label={t('settings.fax.max_pages')}
-				changed={draft.isChanged('max_pages')}
-				error={range('max_pages', 1, 200)}
-			>
-				{#snippet control(f)}{@render number('max_pages', 1, 200, f)}{/snippet}
+				{#snippet control(f)}{@render number('retention_days', 0, 3650, f)}{/snippet}
 			</SettingRow>
 			<SettingRow
 				id="fax-cover-template"
@@ -378,11 +385,15 @@
 			</SettingRow>
 		</SettingsGroup>
 
-		<SettingsMore id="fax-more" title={t('settings.fax.more')}>
-			{#if mailSaved}
+		{#if mailSaved}
+			<SettingsMore
+				id="fax-mail-more"
+				title={t('settings.fax.mail_title')}
+				meta={draft.values.mail_enabled ? t('common.on') : t('common.off')}
+			>
 				<SettingsGroup
 					id="fax-mail-group"
-					title={t('settings.fax.mail_title')}
+					title={t('settings.fax.mail_box_title')}
 					description={t('settings.fax.mail_desc')}
 					consequence={t('settings.applies_now')}
 				>
@@ -538,13 +549,132 @@
 					</div>
 					<FormStatus message={checkLine.message} tone={checkLine.tone} />
 				</section>
-			{/if}
+			</SettingsMore>
+		{/if}
+
+		<SettingsMore
+			id="fax-more"
+			title={t('settings.fax.advanced')}
+			meta={advancedChanged.length
+				? t('settings.fax.advanced_changed', { settings: formatWords(advancedChanged) })
+				: ''}
+		>
+			<SettingsGroup
+				id="fax-transfer-group"
+				title={t('settings.fax.transfer_title')}
+				consequence={t('settings.fax.next_fax')}
+			>
+				<SettingRow
+					id="fax-ecm"
+					label={t('settings.fax.ecm')}
+					help={t('settings.fax.ecm_help')}
+					checked={draft.values.ecm}
+					onchange={(on) => draft.set('ecm', on)}
+					changed={draft.isChanged('ecm')}
+				/>
+				<SettingRow
+					id="fax-t38"
+					label={t('settings.fax.t38')}
+					help={t('settings.fax.t38_help')}
+					checked={draft.values.t38}
+					onchange={(on) => draft.set('t38', on)}
+					changed={draft.isChanged('t38')}
+				/>
+				<SettingRow
+					id="fax-adapter-t38"
+					label={t('settings.fax.adapter_t38')}
+					checked={draft.values.adapter_t38}
+					onchange={(on) => draft.set('adapter_t38', on)}
+					changed={draft.isChanged('adapter_t38')}
+				/>
+				<SettingRow
+					id="fax-min-rate"
+					label={t('settings.fax.min_rate')}
+					changed={draft.isChanged('min_rate_bps')}
+					error={rateError}
+				>
+					{#snippet control(f)}<Select
+							id={f.id}
+							describedby={f.describedby}
+							width="medium"
+							options={rateOptions}
+							value={draft.values.min_rate_bps}
+							onchange={(e) => draft.set('min_rate_bps', Number(e.currentTarget.value))}
+						/>{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-max-rate"
+					label={t('settings.fax.max_rate')}
+					help={t('settings.fax.max_rate_help')}
+					changed={draft.isChanged('max_rate_bps')}
+				>
+					{#snippet control(f)}<Select
+							id={f.id}
+							describedby={f.describedby}
+							width="medium"
+							options={rateOptions}
+							value={draft.values.max_rate_bps}
+							onchange={(e) => draft.set('max_rate_bps', Number(e.currentTarget.value))}
+						/>{/snippet}
+				</SettingRow>
+			</SettingsGroup>
 
 			<SettingsGroup
-				id="fax-keeping-group"
-				title={t('settings.fax.keeping_title')}
-				description={t('settings.fax.keeping_desc')}
+				id="fax-sending-group"
+				title={t('settings.fax.sending_title')}
+				consequence={t('settings.fax.next_fax')}
 			>
+				<SettingRow
+					id="fax-resolution"
+					label={t('settings.fax.resolution')}
+					help={t('settings.fax.resolution_help')}
+					changed={draft.isChanged('resolution')}
+				>
+					{#snippet control(f)}<Select
+							id={f.id}
+							describedby={f.describedby}
+							width="host"
+							options={resolutionOptions}
+							value={draft.values.resolution}
+							onchange={(e) =>
+								draft.set('resolution', e.currentTarget.value === 'normal' ? 'normal' : 'fine')}
+						/>{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-attempts"
+					label={t('settings.fax.attempts')}
+					changed={draft.isChanged('attempts')}
+					error={range('attempts', 1, 10)}
+				>
+					{#snippet control(f)}{@render number('attempts', 1, 10, f)}{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-retry-minutes"
+					label={t('settings.fax.retry_minutes')}
+					changed={draft.isChanged('retry_minutes')}
+					error={range('retry_minutes', 1, 1440)}
+				>
+					{#snippet control(f)}{@render number('retry_minutes', 1, 1440, f)}{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-max-upload"
+					label={t('settings.fax.max_upload')}
+					changed={draft.isChanged('max_upload_mb')}
+					error={range('max_upload_mb', 1, 50)}
+				>
+					{#snippet control(f)}{@render number('max_upload_mb', 1, 50, f)}{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-max-pages"
+					label={t('settings.fax.max_pages')}
+					changed={draft.isChanged('max_pages')}
+					error={range('max_pages', 1, 200)}
+				>
+					{#snippet control(f)}{@render number('max_pages', 1, 200, f)}{/snippet}
+				</SettingRow>
+			</SettingsGroup>
+
+			<SettingsGroup id="fax-limits-group" title={t('settings.fax.limits_title')}>
 				<SettingRow
 					id="fax-detect-seconds"
 					label={t('settings.fax.detect_seconds')}
@@ -555,13 +685,30 @@
 					{#snippet control(f)}{@render number('detect_seconds', 2, 15, f)}{/snippet}
 				</SettingRow>
 				<SettingRow
-					id="fax-retention-days"
-					label={t('settings.fax.retention_days')}
-					help={t('settings.fax.retention_days_help')}
-					changed={draft.isChanged('retention_days')}
-					error={range('retention_days', 0, 3650)}
+					id="fax-max-faxes-per-10-minutes"
+					label={t('settings.fax.max_faxes_per_10_minutes')}
+					help={t('settings.fax.max_faxes_per_10_minutes_help')}
+					changed={draft.isChanged('max_faxes_per_10_minutes')}
+					error={range('max_faxes_per_10_minutes', 1, 1000)}
 				>
-					{#snippet control(f)}{@render number('retention_days', 0, 3650, f)}{/snippet}
+					{#snippet control(f)}{@render number('max_faxes_per_10_minutes', 1, 1000, f)}{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-forward-addresses"
+					label={t('settings.fax.forward_addresses')}
+					changed={draft.isChanged('forward_addresses')}
+					error={range('forward_addresses', 1, 20)}
+				>
+					{#snippet control(f)}{@render number('forward_addresses', 1, 20, f)}{/snippet}
+				</SettingRow>
+				<SettingRow
+					id="fax-forwards-per-hour"
+					label={t('settings.fax.forwards_per_hour')}
+					help={t('settings.fax.forwards_per_hour_help')}
+					changed={draft.isChanged('forwards_per_hour')}
+					error={range('forwards_per_hour', 1, 1000)}
+				>
+					{#snippet control(f)}{@render number('forwards_per_hour', 1, 1000, f)}{/snippet}
 				</SettingRow>
 			</SettingsGroup>
 		</SettingsMore>

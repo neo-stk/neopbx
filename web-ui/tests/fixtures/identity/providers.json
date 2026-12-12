@@ -37,6 +37,8 @@
 				],
 				"sign_out_at_provider": false,
 				"fresh_sign_in_days": 0,
+				"auth_time_claim": "unknown",
+				"kind": "",
 				"linked_accounts": 0,
 				"redirect_url": "https://pbx.fernhill.example/api/auth/oidc/callback",
 				"created_at": "2026-12-05T12:43:52.303Z",

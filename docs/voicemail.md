@@ -65,6 +65,13 @@ The engine's application `voicemail`:
    `voicemail.message_received` and deletes the recording from Asterisk's folder. The call ends
    with the outcome `voicemail`.
 
+On a number that listens for fax machines, a call whose fax machine is heard during the greeting,
+the recording or the review leaves no message: the recording is discarded with its file, nothing
+is mailed, pushed, counted or transcribed, the segment `voicemail` ends with `fax`, and the fax goes
+to the fax box. When no page of the fax began, the call is a missed call for the extension it was
+for, which is the box's person when the call came from their extension
+([fax.md](fax.md#a-detected-fax-that-brings-no-page-is-a-missed-call)).
+
 Asterisk records into `<spool>/recording`, which it does not make itself; the installers make it
 (owner asterisk, 0750). The recording is 16-bit PCM WAV at 8 kHz, which Asterisk plays back in the
 menu and every browser plays.

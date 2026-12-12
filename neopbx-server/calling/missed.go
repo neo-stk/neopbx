@@ -35,9 +35,12 @@ func readMissedSeen(ctx context.Context, q store.Querier, accountID int64) (*htt
 	return &seen, nil
 }
 
-// missedCallOutcomesWhere excludes non-call journal rows (feature codes and
-// directed pickup attempts that never rang the target extension).
-const missedCallOutcomesWhere = `outcome NOT IN ('', 'feature', 'nothing_to_pick_up', 'pickup_refused', 'self_call')`
+// missedCallWhere keeps the missed calls of calls c: ended unanswered
+// calls, without non-call journal rows (feature codes and directed pickup
+// attempts that never rang the target extension), and calls fax detection
+// took from ringing phones that brought no page (MissedAsFaxCond).
+const missedCallWhere = `((c.answered_at IS NULL AND c.ended_at IS NOT NULL
+	AND c.outcome NOT IN ('', 'feature', 'nothing_to_pick_up', 'pickup_refused', 'self_call')) OR ` + MissedAsFaxCond + `)`
 
 // CountUnseenMissedCalls counts ended unanswered calls directed to extID
 // (not originated by extID) after the account's missed_calls_seen watermark.
@@ -54,18 +57,16 @@ func CountUnseenMissedCalls(ctx context.Context, q store.Querier, accountID int6
 	var n int
 	if seen == nil {
 		err = q.QueryRow(ctx, `
-			SELECT COUNT(*) FROM calls
-			WHERE to_extension_id = ? AND from_extension_id <> ?
-			  AND answered_at IS NULL AND ended_at IS NOT NULL
-			  AND `+missedCallOutcomesWhere,
+			SELECT COUNT(*) FROM calls c
+			WHERE c.to_extension_id = ? AND c.from_extension_id <> ?
+			  AND `+missedCallWhere,
 			extID, extID).Scan(&n)
 	} else {
 		err = q.QueryRow(ctx, `
-			SELECT COUNT(*) FROM calls
-			WHERE to_extension_id = ? AND from_extension_id <> ?
-			  AND answered_at IS NULL AND ended_at IS NOT NULL
-			  AND `+missedCallOutcomesWhere+`
-			  AND ended_at > ?`,
+			SELECT COUNT(*) FROM calls c
+			WHERE c.to_extension_id = ? AND c.from_extension_id <> ?
+			  AND `+missedCallWhere+`
+			  AND c.ended_at > ?`,
 			extID, extID, store.TimeValue(seen.Time)).Scan(&n)
 	}
 	if err != nil {
@@ -83,10 +84,9 @@ func LatestMissedCallTime(ctx context.Context, q store.Querier, extID string) (t
 	}
 	var latest httpx.Time
 	err := q.QueryRow(ctx, `
-		SELECT MAX(ended_at) FROM calls
-		WHERE to_extension_id = ? AND from_extension_id <> ?
-		  AND answered_at IS NULL AND ended_at IS NOT NULL
-		  AND `+missedCallOutcomesWhere,
+		SELECT MAX(c.ended_at) FROM calls c
+		WHERE c.to_extension_id = ? AND c.from_extension_id <> ?
+		  AND `+missedCallWhere,
 		extID, extID).Scan(&latest)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("latest missed call: %w", err)

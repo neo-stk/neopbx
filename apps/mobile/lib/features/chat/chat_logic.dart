@@ -548,7 +548,8 @@ String conversationPreviewText(
   if (conversation.kind == 'direct') {
     return isMine ? l10n.chatPreviewBy(l10n.chatYou, text) : text;
   }
-  if (authorName.isEmpty) return text;
+  // The title already names who wrote (an outside number's conversation).
+  if (authorName.isEmpty || (!isMine && authorName == sanitizeChatSingleLine(conversation.title))) return text;
   return l10n.chatPreviewBy(isMine ? l10n.chatYou : authorName, text);
 }
 

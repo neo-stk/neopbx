@@ -2,6 +2,8 @@
   Single sign-on (OpenID Connect) providers inside Settings > Sign-in and security.
   Requires integration.view; Add/Edit/Remove require integration.edit.
   Step-up dialogs are hosted once on the parent section page.
+  Under the list, a row for each provider whose last sign-in carried no
+  auth_time: confirmations through it cannot work until it sends one.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -9,6 +11,8 @@
 	import { deleteOidcProvider, listOidcProviders, type OidcProvider } from '#lib/api/identity.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import ProviderSheet from '#lib/identity/ProviderSheet.svelte';
+	import { authTimeNote, providerCheckHref } from '#lib/identity/identity.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
@@ -118,6 +122,17 @@
 					<ListRow empty title={t('identity.providers_empty')} />
 				{/each}
 			</RowList>
+			{#each rows as p (p.id)}
+				{@const note = p.auth_time_claim === 'missing' ? authTimeNote(p, p.kind, p.name) : null}
+				{#if note}
+					<Notice class="auth-time-row" tone="warning">
+						{t(note.key, { name: note.name })}
+						<a href={providerCheckHref(note.kind)} target="_blank" rel="noopener noreferrer"
+							>{t('identity.auth_time_how')}</a
+						>
+					</Notice>
+				{/if}
+			{/each}
 		{/if}
 	</div>
 </SettingsGroup>

@@ -52,16 +52,67 @@ final connectivityMonitorProvider = Provider<ce.ConnectivityMonitor>((ref) {
   return monitor;
 });
 
+/// The system's own sound player on Windows and Linux (the ring tones,
+/// and the outputs they can ring on); none elsewhere.
+final soundPlayerProvider = Provider<SoundPlayer?>(
+  (ref) => switch (defaultTargetPlatform) {
+    TargetPlatform.windows => WindowsSoundPlayer(),
+    TargetPlatform.linux => LinuxSoundPlayer(),
+    _ => null,
+  },
+);
+
+/// Whether the last tone played on the computer's own output because the
+/// chosen one was not there (#1291).
+final soundFellBackProvider = NotifierProvider<SoundFellBack, bool>(SoundFellBack.new);
+
+class SoundFellBack extends Notifier<bool> {
+  @override
+  bool build() {
+    final player = ref.watch(soundPlayerProvider);
+    if (player == null) return false;
+    void follow() => state = player.fellBack.value;
+    player.fellBack.addListener(follow);
+    ref.onDispose(() => player.fellBack.removeListener(follow));
+    return player.fellBack.value;
+  }
+}
+
+/// The outputs a computer can ring on; none where there is no list.
+final soundDevicesProvider = FutureProvider<List<SoundDevice>>((ref) async {
+  final player = ref.watch(soundPlayerProvider);
+  return player == null ? const [] : player.devices();
+});
+
 /// Ringback, ringtone and speaker test tone player.
+/// The tone player of Windows and Linux: the system's own sound player, the
+/// ringer on the output picked in Settings.
+DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
+  ref.read(soundPlayerProvider)!,
+  // A call that rings right after the start waits for the saved settings
+  // (they load in milliseconds), at most a second.
+  ringDevice: () async {
+    try {
+      final settings = await ref.read(callSettingsProvider.future).timeout(const Duration(seconds: 1));
+      return settings.ringDevice;
+    } on Object {
+      return ref.read(callSettingsProvider).value?.ringDevice;
+    }
+  },
+);
+
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
   // just_audio plays on Android, iOS and macOS; Windows and Linux play the
   // tones with the system's own player.
   final fallback = switch (defaultTargetPlatform) {
-    TargetPlatform.windows => DesktopTonePlayer(const WindowsSoundPlayer()),
-    TargetPlatform.linux => DesktopTonePlayer(LinuxSoundPlayer()),
+    TargetPlatform.windows || TargetPlatform.linux => desktopTonePlayer(ref),
     _ => JustAudioCallTonePlayer(),
   };
-  final player = TelecomCallTonePlayer(telecom: ref.watch(telecomProvider), fallback: fallback);
+  final player = TelecomCallTonePlayer(
+    telecom: ref.watch(telecomProvider),
+    fallback: fallback,
+    systemPlaysCallWaiting: !isDesktopPlatform,
+  );
   ref.onDispose(() => unawaited(player.dispose()));
   return player;
 });
@@ -88,8 +139,13 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     },
     onReplyMessage: (systemId, party, text) => _sendReplyToCaller(ref, systemId, party, text),
     onOpenMicrophoneSettings: () => ref.read(permissionsProvider.notifier).openAppSettings(),
-    onSignedOut: (systemId) =>
-        ref.read(phoneSystemsProvider.notifier).markSignedOut(systemId, reason: AppSignOutReason.refreshRefused),
+    onSignedOut: (systemId, sessionId) => ref
+        .read(phoneSystemsProvider.notifier)
+        .markSignedOut(
+          systemId,
+          reason: AppSignOutReason.refreshRefused,
+          session: sessionId == null ? null : (sessionId: sessionId, keyId: ''),
+        ),
     // The busy and ended tones play this long before the call leaves Telecom.
     endToneHold: const Duration(milliseconds: 1500),
     emergencyToPhoneDialer: !isDesktopPlatform,

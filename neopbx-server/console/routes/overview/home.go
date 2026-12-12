@@ -1418,7 +1418,7 @@ func isActivityNoise(action string) bool {
 	switch action {
 	case "auth.signed_in", "auth.signed_out", "auth.stepped_up", "auth.signed_out_everywhere",
 		"auth.passkey_sign_in", "auth.sign_in_failed", "auth.provider_sign_in_failed", "auth.step_up_failed",
-		"app_session.signed_in", "app_session.stepped_up", "app_session.sip_credentials_issued",
+		"app_session.signed_in", "app_session.stepped_up", "app_session.step_up_failed", "app_session.sip_credentials_issued",
 		"webcaller.credentials_issued",
 		"queue.agent_logged_in", "queue.agent_logged_out", "queue.break_started", "queue.break_ended",
 		"recording.played", "recording.downloaded",

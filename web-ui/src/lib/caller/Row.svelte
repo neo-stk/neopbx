@@ -14,6 +14,8 @@
 		selected?: boolean;
 		strong?: boolean;
 		expanded?: boolean;
+		/** A row picked in a list where several can be picked (aria-pressed) */
+		pressed?: boolean;
 		start?: Snippet;
 		sub?: Snippet;
 		end?: Snippet;
@@ -27,6 +29,7 @@
 		selected = false,
 		strong = false,
 		expanded,
+		pressed,
 		start,
 		sub,
 		end,
@@ -39,6 +42,7 @@
 	class={['np-row', strong && 'strong']}
 	aria-current={selected ? 'true' : undefined}
 	aria-expanded={expanded}
+	aria-pressed={pressed}
 	aria-label={label}
 	{onclick}
 >

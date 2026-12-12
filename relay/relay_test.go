@@ -255,16 +255,16 @@ func TestWakesSendOnlyOpaqueData(t *testing.T) {
 		kind     protocol.Kind
 	}{
 		{protocol.IOSVoIP, protocol.IncomingCall}, {protocol.IOSAlert, protocol.EndedElsewhere},
-		{protocol.IOSAlert, protocol.Message}, {protocol.IOSAlert, protocol.Voicemail},
+		{protocol.IOSAlert, protocol.Message}, {protocol.IOSAlert, protocol.Voicemail}, {protocol.IOSAlert, protocol.Fax},
 		{protocol.Android, protocol.IncomingCall}, {protocol.Android, protocol.EndedElsewhere},
-		{protocol.Android, protocol.Message}, {protocol.Android, protocol.Voicemail},
+		{protocol.Android, protocol.Message}, {protocol.Android, protocol.Voicemail}, {protocol.Android, protocol.Fax},
 	} {
 		w := protocol.Wake{Token: deviceToken, Platform: case_.platform, Kind: case_.kind, Handle: protocol.Handle()}
 		if res, err := c.Send(t.Context(), cred, w, time.Now()); res != protocol.Sent || err != nil {
 			t.Fatalf("%s %s: %s %v", w.Platform, w.Kind, res, err)
 		}
 	}
-	if len(apnf.Requests()) != 4 || len(fcmf.Requests()) != 4 {
+	if len(apnf.Requests()) != 5 || len(fcmf.Requests()) != 5 {
 		t.Fatal("wrong delivery count")
 	}
 	if strings.Contains(logs.String(), deviceToken) {

@@ -725,8 +725,9 @@ func (m *menu) Leave(c *engine.Call) {
 	m.stop(c)
 	if m.recording {
 		m.recording = false
-		name := m.rec
-		_ = c.Do("cancel recording", func(ctx context.Context, p asterisk.Port) error { return p.CancelRecording(ctx, name) })
+		// Cancelled, and its stored file removed when the channel left
+		// at the same moment (fax detection's jump).
+		c.DiscardRecording(m.rec)
 	}
 }
 

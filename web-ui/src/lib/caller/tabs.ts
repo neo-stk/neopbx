@@ -7,14 +7,15 @@
 import type { GlyphName } from './Glyph.svelte';
 import type { CallerLayout } from './viewport.svelte.ts';
 
-export type CallerTab = 'dial' | 'recent' | 'team' | 'chat' | 'voicemail' | 'settings' | 'contacts';
+export type CallerTab = 'dial' | 'recent' | 'team' | 'chat' | 'voicemail' | 'fax' | 'settings' | 'contacts';
 
 export const CALLER_TABS: readonly { id: CallerTab; href: string; key: string; glyph: GlyphName }[] = [
 	{ id: 'dial', href: '/phone', key: 'caller.tabs.dial', glyph: 'dialpad' },
 	{ id: 'recent', href: '/phone/recent', key: 'caller.tabs.recent', glyph: 'history' },
 	{ id: 'team', href: '/phone/team', key: 'caller.tabs.team', glyph: 'group' },
 	{ id: 'chat', href: '/phone/chat', key: 'caller.tabs.chat', glyph: 'chat' },
-	{ id: 'voicemail', href: '/phone/voicemail', key: 'caller.tabs.voicemail', glyph: 'voicemail' }
+	{ id: 'voicemail', href: '/phone/voicemail', key: 'caller.tabs.voicemail', glyph: 'voicemail' },
+	{ id: 'fax', href: '/phone/fax', key: 'caller.tabs.fax', glyph: 'fax' }
 ];
 
 /** The tab or page an address shows; the base in front of /phone does not count */
@@ -33,6 +34,8 @@ export function tabOf(pathname: string, layout: CallerLayout): CallerTab {
 			return 'chat';
 		case '/phone/voicemail':
 			return 'voicemail';
+		case '/phone/fax':
+			return 'fax';
 		case '/phone/settings':
 			return 'settings';
 		default:

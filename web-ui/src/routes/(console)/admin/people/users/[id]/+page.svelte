@@ -49,7 +49,10 @@
 		type PasswordLink
 	} from '#lib/api/users.ts';
 	import { getBox, listBoxes, updateBox, type Box } from '#lib/api/voicemail.ts';
+	import { removePersonFax, setPersonFax, type DIDFax, type PersonFax } from '#lib/api/fax.ts';
 	import ExtensionSheet from '#lib/extensions/ExtensionSheet.svelte';
+	import FaxSwitch from '#lib/fax/FaxSwitch.svelte';
+	import { directNumbers, personTakesFaxes } from '#lib/fax/listen.ts';
 	import { profileForm, profileOf, firstIncomplete, type ProfileForm } from '#lib/forwarding/forwarding.ts';
 	import TargetPicker, { type BoxChoice, type ExtensionChoice } from '#lib/forwarding/TargetPicker.svelte';
 	import { formatPhone, formatWords, timeZones } from '#lib/i18n/format.ts';
@@ -185,6 +188,22 @@
 
 	let departments = $state.raw<Department[]>([]);
 	let dids = $state.raw<DID[]>([]);
+
+	// The person's own numbers (#1300): one switch lets all of them take
+	// faxes into the person's own box (PUT/DELETE /api/users/{id}/fax)
+	const ownNumbers = $derived(directNumbers(dids, person?.extension?.id));
+	const personFax = $derived<DIDFax | null>(
+		personTakesFaxes(ownNumbers) ? (ownNumbers[0]?.fax_detection ?? null) : null
+	);
+
+	/** Takes the numbers' new state from the answer, so the switch and the list agree */
+	function keepFax(r: PersonFax): DIDFax | null {
+		const by = new Map(r.numbers.map((n) => [n.did_id, n.fax_detection]));
+		dids = dids.map((d) => (by.has(d.id) ? { ...d, fax_detection: by.get(d.id) ?? null } : d));
+		return personTakesFaxes(directNumbers(dids, person?.extension?.id))
+			? { box_id: r.box_id, box_name: r.box_name }
+			: null;
+	}
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let boxes = $state.raw<BoxChoice[]>([]);
 	$effect(() => {
@@ -1024,6 +1043,27 @@
 				<SaveBar label={t('users.save')} {dirty} {busy} {status} />
 			{/if}
 		</form>
+
+		{#if ownNumbers.length}
+			<section class="section" aria-labelledby="person-fax-title">
+				<h2 id="person-fax-title" class="section-title">{t('fax.section')}</h2>
+				<FaxSwitch
+					class="person-fax"
+					label={t(ownNumbers.length === 1 ? 'fax.switch_person_label_one' : 'fax.switch_person_label_other')}
+					value={personFax}
+					editable={canWrite('number.edit')}
+					covers={formatWords(ownNumbers.map((d) => formatPhone(d.number)))}
+					turnOn={async () => {
+						const r = keepFax(await setPersonFax(p.user.id));
+						if (!r) throw new Error(t('fax.action_failed'));
+						return r;
+					}}
+					turnOff={async () => {
+						keepFax(await removePersonFax(p.user.id));
+					}}
+				/>
+			</section>
+		{/if}
 
 		{#if !self}
 			<InvitationsSection user={p.user} canEdit={canEditAccount} {inviteRequest} />

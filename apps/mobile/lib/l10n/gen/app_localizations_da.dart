@@ -167,6 +167,24 @@ class AppLocalizationsDa extends AppLocalizations {
   String get callErrorSignedOut => 'Du blev logget ud. Log ind igen for at tage opkald.';
 
   @override
+  String callFaxIn(String box) {
+    return 'Indgående fax, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return 'Udgående fax, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return 'Side $page';
+  }
+
+  @override
+  String get callFaxTaken => 'Faxen går til din faxboks.';
+
+  @override
   String get callFindColleague => 'Find en kollega';
 
   @override
@@ -202,6 +220,14 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'Virker, når opkaldet er besvaret';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Mikrofonen er skiftet til $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofonen er skiftet til computerens standard';
 
   @override
   String get callMicMissing => 'Din mikrofon er slået fra: den anden part kan ikke høre dig.';
@@ -399,6 +425,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => 'Parkeret, lyd slået fra';
+
+  @override
+  String get callTakeFax => 'Tag som fax';
 
   @override
   String get callTonesSent => 'Sendte toner';
@@ -703,6 +732,10 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get chatBackToList => 'Tilbage til samtalerne';
+
+  @override
+  String get chatCameraOff =>
+      'Kameraet er slået fra for NeoPBX. Slå Kamera til for NeoPBX i telefonens indstillinger, og prøv igen.';
 
   @override
   String get chatCameraUnavailable => 'Der er intet kamera på denne enhed.';
@@ -1503,6 +1536,25 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopAppLockUnavailable => 'Konfigurer først Windows Hello eller Touch ID på denne computer.';
 
   @override
+  String get desktopCallPageAnswered => 'Når jeg svarer';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'En webadresse med $number der, hvor opkalderens nummer skal stå, for eksempel en søgning i dit kundesystem. Lad feltet være tomt for ikke at åbne noget.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Indtast en webadresse, der begynder med https:// og indeholder $number én gang.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Når det ringer';
+
+  @override
+  String get desktopCallPageTitle => 'Side for indgående opkald';
+
+  @override
   String get desktopDock => 'Dok';
 
   @override
@@ -1524,7 +1576,19 @@ class AppLocalizationsDa extends AppLocalizations {
       'Der begynder andre skærme på begge sider af denne skærm. Vælg en skærm og en kant.';
 
   @override
+  String get desktopEnrolAccountNote =>
+      'Sørg for, at du stoler på dette telefonsystem, før du fortsætter. Det logger denne computer ind på den konto, der lavede koden.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'Denne computer har allerede $account på dette telefonsystem. Hvis du fortsætter, erstattes det login.';
+  }
+
+  @override
   String get desktopIncomingTitle => 'Indgående opkald';
+
+  @override
+  String get desktopKeepInTray => 'Bliv ved med at køre i systembakken, når du lukker vinduet';
 
   @override
   String get desktopLinkEmergency => 'Dette er et alarmnummer. Tjek det, før du ringer.';
@@ -1544,6 +1608,13 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopLinkTitle => 'Ring op fra telefonlink';
 
   @override
+  String get desktopMicText =>
+      'NeoPBX skal bruge mikrofonen for at foretage og modtage opkald. Tillad mikrofonen for NeoPBX i computerens indstillinger, og kom så tilbage.';
+
+  @override
+  String get desktopMoveBack => 'Flyt tilbage til denne computer';
+
+  @override
   String get desktopNameOnComputer => 'Navn på denne computer';
 
   @override
@@ -1553,10 +1624,63 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopOpenLinks => 'Åbn telefonlinks (tel:, callto: og sip:) med NeoPBX';
 
   @override
+  String get desktopOpenLogFolder => 'Åbn logmappe';
+
+  @override
   String get desktopOpenSystemSettings => 'Åbn systemindstillinger';
 
   @override
+  String get desktopPasskeyNone => 'Der blev ikke fundet nogen adgangsnøgle til dette telefonsystem på denne computer.';
+
+  @override
+  String get desktopPolicyNote => 'Din administrator har fastsat nogle af disse indstillinger for denne computer.';
+
+  @override
+  String get desktopPolicyReasonJson => 'filen er ikke gyldig JSON';
+
+  @override
+  String get desktopPolicyReasonLink => 'filen er et link';
+
+  @override
+  String get desktopPolicyReasonOther => 'den kunne ikke kontrolleres';
+
+  @override
+  String get desktopPolicyReasonOwner => 'dens ejer er ikke administrator';
+
+  @override
+  String get desktopPolicyReasonSize => 'filen er for stor';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'filen kunne ikke kontrolleres på denne computer';
+
+  @override
+  String get desktopPolicyReasonWritable => 'andre konti kan ændre filen eller dens mappe';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'Der blev fundet en politikfil, men den bruges ikke: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => 'Fastsat af din administrator';
+
+  @override
+  String desktopPopupOn(String line) {
+    return 'På $line';
+  }
+
+  @override
+  String get desktopRecoveryText =>
+      'Hver kode logger dig ind én gang, hvis du ikke længere kan bruge denne computer. Opbevar dem et sikkert sted. Du ser dem kun nu.';
+
+  @override
   String get desktopRemoveFromComputer => 'Fjern fra denne computer';
+
+  @override
+  String get desktopRingDevice => 'Ring på';
+
+  @override
+  String get desktopRingDeviceGone => 'Ikke tilsluttet: ringer på computerens udgang';
 
   @override
   String get desktopRingToneSystem => 'Standard';
@@ -1570,6 +1694,37 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'Denne computer';
+
+  @override
+  String get desktopSetupPasskey => 'Brug en adgangsnøgle på denne computer';
+
+  @override
+  String get desktopShortcutCallSelection => 'Ring til det markerede nummer';
+
+  @override
+  String get desktopShortcutCopy => 'Kopiér et nummer i et hvilket som helst program, og tryk på genvejen.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Denne genvej virker ikke. Brug en ændringstast som Ctrl, Alt eller Skift med én tast, for eksempel Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Ingen';
+
+  @override
+  String get desktopShortcutPress => 'Tryk på tasterne, eller Tilbage for ingen';
+
+  @override
+  String get desktopShortcutSelect => 'Markér et nummer i et hvilket som helst program, og tryk på genvejen.';
+
+  @override
+  String get desktopShortcutTaken => 'Et andet program bruger denne genvej. Vælg en anden.';
+
+  @override
+  String get desktopShortcutWayland => 'Dette skrivebord giver ingen app genveje, mens et andet program er forrest.';
+
+  @override
+  String get desktopShortcutsTitle => 'Tastatur';
 
   @override
   String get desktopSignOutComputer => 'Log ud på denne computer';
@@ -1618,6 +1773,41 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get desktopStripSearch => 'Navn eller nummer';
+
+  @override
+  String desktopTrayCall(String name) {
+    return 'Ring til $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Ring fra $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'I et opkald';
+
+  @override
+  String get desktopTrayKeepRunning => 'Bliv ved med at køre';
+
+  @override
+  String get desktopTrayQuit => 'Afslut';
+
+  @override
+  String get desktopTrayReady => 'Klar til at ringe';
+
+  @override
+  String get desktopTrayRinging => 'Et opkald ringer';
+
+  @override
+  String get desktopTraySettings => 'Indstillinger…';
+
+  @override
+  String get desktopTrayShow => 'Vis NeoPBX';
+
+  @override
+  String get desktopVoicemailMicDenied =>
+      'NeoPBX skal bruge mikrofonen for at optage en hilsen. Tillad mikrofonen for NeoPBX i computerens indstillinger, og prøv igen.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1689,6 +1879,469 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get errorTryAgain => 'Prøv igen';
+
+  @override
+  String get faxActionFailed => 'Det lykkedes ikke. Prøv igen.';
+
+  @override
+  String get faxAllBoxes => 'Alle';
+
+  @override
+  String get faxAnswer => 'Svar med fax';
+
+  @override
+  String get faxApiNoExtension => 'Du skal have et lokalnummer for at sende faxer.';
+
+  @override
+  String get faxApiNumberNotAllowed =>
+      'Dit lokalnummer må ikke ringe til dette nummer, så det kan heller ikke få en fax fra dig. Spørg en administrator.';
+
+  @override
+  String get faxApiNumberUnreachable => 'Ingen linje når dette nummer. Tjek nummeret, eller spørg en administrator.';
+
+  @override
+  String get faxApiPagesBusy => 'Serveren tegner mange faxsider lige nu. Prøv igen om et par sekunder.';
+
+  @override
+  String get faxApiRecipientEmergency => 'Faxer sendes aldrig til alarmnumre. Ring til nummeret i stedet.';
+
+  @override
+  String get faxApiRecipientHelpLine => 'Faxer sendes aldrig til hjælpelinjer. Ring til nummeret i stedet.';
+
+  @override
+  String get faxApiRecipientInternal => 'Dette interne nummer er ikke en faxboks. Skriv et faxnummer.';
+
+  @override
+  String get faxApiRecipientOwnBox => 'Det er boksens eget nummer. Skriv modtagerens faxnummer.';
+
+  @override
+  String get faxBack => 'Tilbage til faxer';
+
+  @override
+  String get faxCall => 'Ring op';
+
+  @override
+  String faxCancelMessage(String name) {
+    return 'Faxen til $name bliver ikke sendt. Sider, der allerede er sendt, bliver hos modtageren.';
+  }
+
+  @override
+  String get faxCancelTitle => 'Stop denne fax?';
+
+  @override
+  String get faxCancelled => 'Faxen blev stoppet.';
+
+  @override
+  String get faxCover => 'Forside';
+
+  @override
+  String get faxDelete => 'Slet';
+
+  @override
+  String get faxDeleteAsk => 'Slet…';
+
+  @override
+  String get faxDeleteMessage => 'Faxen fjernes for alle, der læser denne faxboks.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return 'Slet faxen med $name?';
+  }
+
+  @override
+  String get faxDeleted => 'Faxen blev slettet.';
+
+  @override
+  String get faxDocuments => 'Dokumenter';
+
+  @override
+  String get faxDownloadPdf => 'Hent som PDF';
+
+  @override
+  String get faxErrorBarred => 'Dette lokalnummer må ikke ringe til nummeret.';
+
+  @override
+  String get faxErrorBlocked => 'Nummeret er spærret.';
+
+  @override
+  String get faxErrorBusy => 'Linjen var optaget.';
+
+  @override
+  String get faxErrorCancelled => 'Faxen blev annulleret.';
+
+  @override
+  String get faxErrorDocumentError => 'Faxdokumentet kunne ikke læses.';
+
+  @override
+  String get faxErrorFailed => 'Faxen fejlede.';
+
+  @override
+  String get faxErrorFaxFailed => 'Faxmaskinerne kunne ikke gøre faxen færdig.';
+
+  @override
+  String get faxErrorHungUp => 'Den anden part lagde på under faxen.';
+
+  @override
+  String get faxErrorIncomplete => 'Ikke alle sider kom frem.';
+
+  @override
+  String get faxErrorInterrupted => 'Serveren genstartede, mens faxen kørte.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return 'Forbindelsen blev afbrudt ved side $page.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'Faxene kunne ikke blive enige om, hvordan der sendes.';
+
+  @override
+  String get faxErrorNoAnswer => 'Ingen svarede.';
+
+  @override
+  String get faxErrorNoExtension => 'Afsenderen har intet lokalnummer.';
+
+  @override
+  String get faxErrorNoPages => 'Ingen side kom frem.';
+
+  @override
+  String get faxErrorNoRoute => 'Ingen udgående regel dækker dette nummer.';
+
+  @override
+  String get faxErrorNotAFax => 'Nummeret svarede ikke som en fax.';
+
+  @override
+  String get faxErrorRecipientInvalid => 'Faxer kan ikke gå til dette nummer.';
+
+  @override
+  String get faxErrorRefused => 'Opkald til dette nummer afvises.';
+
+  @override
+  String get faxErrorSenderLeft => 'Afsenderen må ikke længere sende fra denne boks.';
+
+  @override
+  String get faxErrorTimeout => 'Faxen tog for lang tid.';
+
+  @override
+  String get faxErrorTooLarge => 'Faxen var for stor til at gemme.';
+
+  @override
+  String get faxErrorTransmissionFailed => 'Siderne kom ikke fejlfrit igennem.';
+
+  @override
+  String get faxErrorTrunksFailed => 'Ingen trunk kunne tage opkaldet.';
+
+  @override
+  String get faxErrorUnavailable => 'Nummeret kunne ikke nås.';
+
+  @override
+  String get faxErrorUnknownNumber => 'Nummeret findes ikke.';
+
+  @override
+  String faxFileDown(String name) {
+    return 'Flyt $name ned';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return 'Fjern $name';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return 'Flyt $name op';
+  }
+
+  @override
+  String get faxFiles => 'Filer';
+
+  @override
+  String get faxForward => 'Videresend med mail…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return 'Kun adresser hos $domains.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'navn@example.com';
+
+  @override
+  String get faxForwardSend => 'Videresend';
+
+  @override
+  String get faxForwardTitle => 'Videresend med mail';
+
+  @override
+  String get faxForwardTo => 'Til';
+
+  @override
+  String get faxForwardedOne => 'Faxen sendes med mail.';
+
+  @override
+  String get faxFrom => 'Fra';
+
+  @override
+  String get faxLoadFailed => 'Faxerne kunne ikke hentes.';
+
+  @override
+  String get faxMarkUnread => 'Markér som ulæst';
+
+  @override
+  String faxMore(String name) {
+    return 'Mere til faxen med $name';
+  }
+
+  @override
+  String get faxMyBox => 'Personlig';
+
+  @override
+  String get faxNew => 'Ny fax';
+
+  @override
+  String get faxNewTo => 'Ny fax til dette nummer';
+
+  @override
+  String get faxNoBoxText => 'Bed en administrator om en faxboks.';
+
+  @override
+  String get faxNoBoxTitle => 'Ingen faxboks';
+
+  @override
+  String get faxNoCamera => 'Enheden har intet kamera at scanne med.';
+
+  @override
+  String get faxNoPictures => 'Serveren kan ikke vise siderne. Hent PDF\'en for at læse faxen.';
+
+  @override
+  String get faxNone => 'Ingen faxer endnu.';
+
+  @override
+  String get faxNoneFound => 'Ingen fax passer.';
+
+  @override
+  String get faxNote => 'Note på forsiden';
+
+  @override
+  String get faxNotePlaceholder => 'En note til modtageren';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return 'Faxen til $name blev ikke sendt. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return 'Faxen til $name er sendt.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return 'Side $page';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return 'Side $page af $pages';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count side';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count sider';
+  }
+
+  @override
+  String get faxPagesStrip => 'Sider';
+
+  @override
+  String get faxPhotos => 'Billeder';
+
+  @override
+  String get faxPreview => 'Siderne, som modtageren får dem';
+
+  @override
+  String get faxPreviewEmpty => 'Tilføj et dokument eller forsiden for at se siderne.';
+
+  @override
+  String get faxPreviewLoading => 'Klargør siderne';
+
+  @override
+  String get faxPreviewTo => 'Skriv et faxnummer eller et navn for at begynde.';
+
+  @override
+  String get faxProgressConnected => 'Forbundet';
+
+  @override
+  String get faxProgressDialling => 'Ringer op';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return 'Ikke sendt. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return 'Ikke modtaget. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return 'Modtager side $page, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, prøver igen kl. $time ($attempt af $attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return 'Sender side $page af $pages, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => 'Venter på at blive sendt';
+
+  @override
+  String get faxReasonBusy => 'Optaget';
+
+  @override
+  String get faxReasonFailed => 'Mislykkedes';
+
+  @override
+  String get faxReasonFaxFailed => 'Faxmaskinerne forstod ikke hinanden';
+
+  @override
+  String get faxReasonHungUp => 'Den anden part lagde på';
+
+  @override
+  String get faxReasonNoAnswer => 'Intet svar';
+
+  @override
+  String get faxReasonTimeout => 'Tog for lang tid';
+
+  @override
+  String get faxReasonTrunksFailed => 'Ingen ledig linje';
+
+  @override
+  String get faxReasonUnavailable => 'Kan ikke nås';
+
+  @override
+  String get faxReceived => 'modtaget';
+
+  @override
+  String get faxRefuseCorrupt => 'En fil kan ikke læses. Åbn den, gem den igen som PDF, og tilføj den igen.';
+
+  @override
+  String get faxRefuseFailed => 'Faxen kan ikke klargøres. Prøv igen om lidt.';
+
+  @override
+  String get faxRefuseNoExtension => 'Du skal have et lokalnummer for at sende faxer. Bed en administrator om et.';
+
+  @override
+  String get faxRefuseNumber => 'Det er ikke et faxnummer. Tjek det, og skriv det igen.';
+
+  @override
+  String get faxRefusePdf =>
+      'Serveren kan ikke læse PDF-filer. Tilføj siderne som billeder, eller bed en administrator installere poppler-utils.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'Filerne er større end $size. Udelad nogle, eller scan dem med lavere opløsning.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'En fax har højst $pages sider. Udelad sider, eller send to faxer.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'Filen er hverken PDF eller billede. Gem den som PDF, og tilføj den igen.';
+
+  @override
+  String get faxRetried => 'Faxen sendes igen.';
+
+  @override
+  String get faxScan => 'Scan';
+
+  @override
+  String get faxScanAgain => 'Tag igen';
+
+  @override
+  String get faxScanCrop => 'Træk hjørnerne ud til sidens kanter.';
+
+  @override
+  String faxScanName(String page) {
+    return 'Scanning $page';
+  }
+
+  @override
+  String get faxScanUse => 'Brug siden';
+
+  @override
+  String get faxSearch => 'Søg i faxer';
+
+  @override
+  String get faxSearchPlaceholder => 'Navn, nummer eller emne';
+
+  @override
+  String get faxSend => 'Send fax';
+
+  @override
+  String get faxSendAgain => 'Send igen';
+
+  @override
+  String get faxSendNow => 'Send';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return 'Send $count side';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return 'Send $count sider';
+  }
+
+  @override
+  String get faxSent => 'sendt';
+
+  @override
+  String get faxShare => 'Del PDF';
+
+  @override
+  String get faxStatusCancelled => 'Annulleret';
+
+  @override
+  String get faxStop => 'Stop faxen';
+
+  @override
+  String get faxSwitch => 'Telefonsvarer eller fax';
+
+  @override
+  String faxTabNew(String count) {
+    return 'Telefonsvarer og fax, $count nye';
+  }
+
+  @override
+  String get faxTo => 'Til';
+
+  @override
+  String get faxToChange => 'Vælg en anden modtager';
+
+  @override
+  String get faxToPlaceholder => 'Faxnummer eller navn';
+
+  @override
+  String get faxUnknownNumber => 'Ukendt nummer';
+
+  @override
+  String get faxUnread => 'ulæst';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2061,6 +2714,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get pushEndedOffline => 'Opkaldet sluttede, mens denne telefon var offline.';
 
   @override
+  String get pushNewFax => 'Ny fax';
+
+  @override
   String get pushNewVoicemail => 'Ny talebesked';
 
   @override
@@ -2218,26 +2874,6 @@ class AppLocalizationsDa extends AppLocalizations {
   String get recentIncoming => 'Indgående';
 
   @override
-  String recentKindIncoming(String number) {
-    return 'Indgående, $number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return 'Indgående på $line';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return 'Ubesvaret, $number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return 'Udgående, $number';
-  }
-
-  @override
   String get recentLoadFailed => 'Opkaldene kunne ikke indlæses.';
 
   @override
@@ -2245,6 +2881,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get recentMissed => 'Ubesvaret';
+
+  @override
+  String get recentMissedAsFax => 'Ubesvaret opkald, lød som en faxmaskine';
 
   @override
   String get recentNoExtension => 'Din konto har ikke noget lokalnummer endnu.';
@@ -2508,6 +3147,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get settingsNotifyCalls => 'Indgående opkald';
 
   @override
+  String get settingsNotifyFax => 'Faxer';
+
+  @override
   String get settingsNotifyHidePreview => 'Skjul afsender og beskedtekst';
 
   @override
@@ -2570,6 +3212,9 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'En Mac ringer på sin egen lydudgang.';
+
+  @override
   String get settingsRingTone => 'Ringetone';
 
   @override
@@ -2611,6 +3256,10 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'Log ind igen';
+
+  @override
+  String get settingsSignOutNotDeleted =>
+      'Logget ud. Det gemte login kunne endnu ikke slettes fra denne enhed. NeoPBX prøver igen.';
 
   @override
   String get settingsSignOutPhone => 'Log ud på denne telefon';
@@ -2799,6 +3448,11 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'Der blev ikke fundet nogen adgangsnøgle til dette telefonsystem på denne telefon.';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'Din administrator har valgt denne server: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2994,6 +3648,41 @@ class AppLocalizationsDa extends AppLocalizations {
   String get stepUpPasswordRequired => 'Indtast din adgangskode.';
 
   @override
+  String stepUpProvider(String name) {
+    return 'Bekræft hos $name, at det er dig. Det åbner i din browser, og bagefter kommer du tilbage til appen.';
+  }
+
+  @override
+  String get stepUpProviderContinue => 'Fortsæt';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name bad dig ikke om at logge ind igen og kunne derfor ikke bekræfte, at det er dig. Log ud hos $name, log ind der igen, og prøv en gang til.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return 'Du loggede ind hos $name som en anden. Log ind der som dig selv, og prøv igen.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name bekræftede ikke, at det er dig. Login der blev annulleret eller afvist.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut =>
+      'Du er blevet logget ud i mellemtiden. Log ind igen, og foretag ændringen en gang til.';
+
+  @override
+  String get stepUpProviderTooLate => 'Bekræftelsen tog for lang tid. Prøv igen.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '$name kan ikke nås lige nu. Prøv igen om lidt.';
+  }
+
+  @override
   String get stepUpTitle => 'Bekræft, at det er dig';
 
   @override
@@ -3021,6 +3710,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get tabsContacts => 'Kontakter';
+
+  @override
+  String get tabsFax => 'Fax';
 
   @override
   String get tabsRecent => 'Seneste';

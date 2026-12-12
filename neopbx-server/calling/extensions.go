@@ -243,7 +243,7 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	if err != nil {
 		return nil, err
 	}
-	return ended, nil
+	return ended, s.directoryWritten(ctx, tx)
 }
 
 // DeleteExtension removes an extension with its devices and frees its
@@ -267,5 +267,5 @@ func (s *Store) DeleteExtension(ctx context.Context, tx *store.Tx, id int64) (Re
 	if n, _ := res.RowsAffected(); n == 0 {
 		return rel, ErrExtensionNotFound
 	}
-	return rel, nil
+	return rel, s.directoryWritten(ctx, tx)
 }

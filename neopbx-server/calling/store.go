@@ -35,6 +35,13 @@ type Store struct {
 	// onChange runs after Changed: the directory's cache and the link to
 	// Asterisk (pbx.Service.Changed) hang here.
 	onChange []func()
+	// onDIDsCreated runs in the transaction of the DIDs made (fax
+	// detection on new numbers), once for a range.
+	onDIDsCreated []func(ctx context.Context, tx *store.Tx, dids []DID, now time.Time) error
+	// onDirectoryWritten runs in the transaction of a write that can
+	// change whom an extension or a number leads to (fax detection that
+	// follows the person).
+	onDirectoryWritten []func(ctx context.Context, tx *store.Tx, now time.Time) error
 
 	dirOnce sync.Once
 	dir     *Directory
@@ -108,6 +115,43 @@ func (s *Store) Open(sealed string) (string, error) { return s.sealer.Open(seale
 
 // OnChange adds a function Changed runs.
 func (s *Store) OnChange(fn func()) { s.onChange = append(s.onChange, fn) }
+
+// OnDIDsCreated adds a function that runs in the transaction of the DIDs
+// CreateDID and CreateDIDs make, with the DIDs and their ids: once for
+// one DID, and once for all of a range, so it can do in a few statements
+// what a range needs (#1495). An error refuses the DIDs. Register it
+// before the store is used.
+func (s *Store) OnDIDsCreated(fn func(ctx context.Context, tx *store.Tx, dids []DID, now time.Time) error) {
+	s.onDIDsCreated = append(s.onDIDsCreated, fn)
+}
+
+// didsCreated runs the OnDIDsCreated functions.
+func (s *Store) didsCreated(ctx context.Context, tx *store.Tx, dids []DID) error {
+	for _, fn := range s.onDIDsCreated {
+		if err := fn(ctx, tx, dids, s.now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// OnDirectoryWritten adds a function that runs at the end of the
+// transaction of every UpdateExtension, DeleteExtension and UpdateDID: an
+// extension that changes hands or goes, or a number that leads elsewhere.
+// An error refuses the write. Register it before the store is used.
+func (s *Store) OnDirectoryWritten(fn func(ctx context.Context, tx *store.Tx, now time.Time) error) {
+	s.onDirectoryWritten = append(s.onDirectoryWritten, fn)
+}
+
+// directoryWritten runs the OnDirectoryWritten functions.
+func (s *Store) directoryWritten(ctx context.Context, tx *store.Tx) error {
+	for _, fn := range s.onDirectoryWritten {
+		if err := fn(ctx, tx, s.now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 type guardBox struct{ g engine.CallGuard }
 

@@ -111,7 +111,9 @@ export function schemeOfLink(link: string): LinkScheme | null {
  * Examples: "tel:+49-30-23125000", "callto://202", "sip:202@pbx.example.com".
  */
 export function numberOfLink(link: string): string | null {
-	const m = /^(tel|callto|sip):(?:\/\/)?([^?;#]*)/i.exec(link.trim());
+	// A raw # belongs to the number ("tel:*31#112", as the phone app reads it),
+	// not to a fragment: RFC 3966 wants %23, but pages and apps write it raw.
+	const m = /^(tel|callto|sip):(?:\/\/)?([^?;]*)/i.exec(link.trim());
 	if (!m) return null;
 	const scheme = m[1]!.toLowerCase();
 	let target = m[2]!;
@@ -144,18 +146,28 @@ export interface EmergencyList {
  * one. A list without numbers or forms counts as none, so every country's
  * numbers count (P90), as in the phone app.
  */
+/**
+ * The most a phone system's emergency list may hold; the largest plan
+ * (France) has 12 numbers and 480 forms. A list over these, from a broken or
+ * hostile server, counts as none (#1363), as in the phone app.
+ */
+export const LIST_LIMITS = { numbers: 64, forms: 5000, formLength: 40 } as const;
+
 export function parseEmergencyList(data: unknown): EmergencyList | null {
 	if (!data || typeof data !== 'object') return null;
 	const d = data as Record<string, unknown>;
 	if (typeof d.country !== 'string' || !Array.isArray(d.numbers) || !d.forms || typeof d.forms !== 'object')
 		return null;
 	if (!d.numbers.every((n) => typeof n === 'string')) return null;
+	const long = (v: string) => v.length > LIST_LIMITS.formLength;
+	if (d.numbers.length > LIST_LIMITS.numbers || (d.numbers as string[]).some(long)) return null;
 	const forms: Record<string, string> = {};
+	let count = 0;
 	for (const [k, v] of Object.entries(d.forms as Record<string, unknown>)) {
-		if (typeof v !== 'string') return null;
+		if (typeof v !== 'string' || long(k) || long(v) || ++count > LIST_LIMITS.forms) return null;
 		forms[k] = v;
 	}
-	if (d.numbers.length === 0 || Object.keys(forms).length === 0) return null;
+	if (d.numbers.length === 0 || count === 0) return null;
 	return { country: d.country, numbers: d.numbers as string[], forms };
 }
 

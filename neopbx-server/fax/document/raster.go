@@ -1,7 +1,9 @@
 package document
 
 import (
+	"bytes"
 	"image"
+	"image/png"
 	"math"
 )
 
@@ -157,4 +159,50 @@ func ditherInto(page *Page, g *Gray, left int) {
 		cur, next = next, cur
 		clear(next)
 	}
+}
+
+// Picture draws a fax page width pixels wide in gray, each pixel the share
+// of white in the part of the page it covers, with the page's own aspect
+// (its two resolutions taken into account).
+func (p *Page) Picture(width int) *Gray {
+	if width < 1 {
+		width = 1
+	}
+	height := int(float64(p.Height)*p.XRes/p.YRes*float64(width)/float64(p.Width) + 0.5)
+	if height < 1 {
+		height = 1
+	}
+	g := &Gray{Width: width, Height: height, Pix: make([]uint8, width*height)}
+	for y := 0; y < height; y++ {
+		y0, y1 := y*p.Height/height, (y+1)*p.Height/height
+		if y1 <= y0 {
+			y1 = y0 + 1
+		}
+		for x := 0; x < width; x++ {
+			x0, x1 := x*p.Width/width, (x+1)*p.Width/width
+			if x1 <= x0 {
+				x1 = x0 + 1
+			}
+			black := 0
+			for sy := y0; sy < y1; sy++ {
+				for sx := x0; sx < x1; sx++ {
+					if p.Black(sx, sy) {
+						black++
+					}
+				}
+			}
+			g.Pix[y*width+x] = uint8(255 - black*255/((y1-y0)*(x1-x0)))
+		}
+	}
+	return g
+}
+
+// PNG encodes the picture as PNG.
+func (g *Gray) PNG() ([]byte, error) {
+	img := &image.Gray{Pix: g.Pix, Stride: g.Width, Rect: image.Rect(0, 0, g.Width, g.Height)}
+	var b bytes.Buffer
+	if err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&b, img); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
 }

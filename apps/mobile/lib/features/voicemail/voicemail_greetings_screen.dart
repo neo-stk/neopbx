@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_caller.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'voicemail_models.dart';
@@ -697,7 +698,7 @@ class _GreetingRecorderSheetState extends ConsumerState<_GreetingRecorderSheet> 
           ),
           const SizedBox(height: NeoSpace.s2),
           Text(
-            l10n.voicemailMicDeniedText,
+            isDesktopPlatform ? l10n.desktopVoicemailMicDenied : l10n.voicemailMicDeniedText,
             textAlign: TextAlign.center,
             style: NeoText.body.copyWith(color: c.ink2),
           ),

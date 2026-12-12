@@ -170,6 +170,24 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callErrorSignedOut => 'Kijelentkeztettünk. Jelentkezz be újra a hívások fogadásához.';
 
   @override
+  String callFaxIn(String box) {
+    return 'Bejövő fax, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return 'Kimenő fax, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return '$page. oldal';
+  }
+
+  @override
+  String get callFaxTaken => 'A fax a faxfiókodba kerül.';
+
+  @override
   String get callFindColleague => 'Kolléga keresése';
 
   @override
@@ -205,6 +223,14 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'A hívás fogadása után működik';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Mikrofon átváltva: $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon átváltva a számítógép alapértelmezettjére';
 
   @override
   String get callMicMissing => 'A mikrofonod ki van kapcsolva: a másik fél nem hall téged.';
@@ -402,6 +428,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => 'Tartásban, némítva';
+
+  @override
+  String get callTakeFax => 'Átvétel faxként';
 
   @override
   String get callTonesSent => 'Elküldött hangok';
@@ -706,6 +735,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get chatBackToList => 'Vissza a beszélgetésekhez';
+
+  @override
+  String get chatCameraOff =>
+      'A kamera ki van kapcsolva a NeoPBX számára. Kapcsolja be a Kamera engedélyt a NeoPBX-hez a telefon beállításaiban, majd próbálja újra.';
 
   @override
   String get chatCameraUnavailable => 'Ezen az eszközön nem érhető el kamera.';
@@ -1508,6 +1541,25 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopAppLockUnavailable => 'Előbb állítsd be a Windows Hellót vagy a Touch ID-t ezen a számítógépen.';
 
   @override
+  String get desktopCallPageAnswered => 'Amikor felveszem';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Egy webcím, amelyben $number áll a hívó száma helyén, például egy keresés az ügyfélrendszeredben. Hagyd üresen, ha semmit sem akarsz megnyitni.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Írj be egy https://-sel kezdődő webcímet, amely pontosan egyszer tartalmazza ezt: $number.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Amikor csörög';
+
+  @override
+  String get desktopCallPageTitle => 'Oldal a bejövő hívásokhoz';
+
+  @override
   String get desktopDock => 'Rögzítés';
 
   @override
@@ -1529,7 +1581,19 @@ class AppLocalizationsHu extends AppLocalizations {
       'Ennek a képernyőnek mindkét oldalán másik monitor kezdődik. Válassz képernyőt és szélt.';
 
   @override
+  String get desktopEnrolAccountNote =>
+      'Folytatás előtt győződj meg róla, hogy megbízol ebben a telefonrendszerben. Ez a számítógép annak a fióknak a nevében jelentkezik be, amely a kódot létrehozta.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'Ezen a számítógépen már be van jelentkezve $account ebbe a telefonrendszerbe. Ha folytatod, ez a bejelentkezés lecserélődik.';
+  }
+
+  @override
   String get desktopIncomingTitle => 'Bejövő hívás';
+
+  @override
+  String get desktopKeepInTray => 'Az ablak bezárása után fusson tovább a tálcán';
 
   @override
   String get desktopLinkEmergency => 'Ez egy segélyhívó szám. Hívás előtt ellenőrizd.';
@@ -1549,6 +1613,13 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopLinkTitle => 'Hívás telefonhivatkozásból';
 
   @override
+  String get desktopMicText =>
+      'A NeoPBX-nek mikrofon kell a hívások indításához és fogadásához. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd gyere vissza.';
+
+  @override
+  String get desktopMoveBack => 'Vissza erre a számítógépre';
+
+  @override
   String get desktopNameOnComputer => 'Név ezen a számítógépen';
 
   @override
@@ -1558,10 +1629,63 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopOpenLinks => 'Telefonhivatkozások (tel:, callto: és sip:) megnyitása a NeoPBX-szel';
 
   @override
+  String get desktopOpenLogFolder => 'Naplómappa megnyitása';
+
+  @override
   String get desktopOpenSystemSettings => 'Rendszerbeállítások megnyitása';
 
   @override
+  String get desktopPasskeyNone => 'Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.';
+
+  @override
+  String get desktopPolicyNote => 'A rendszergazda ezen a számítógépen beállított néhányat ezek közül.';
+
+  @override
+  String get desktopPolicyReasonJson => 'a fájl nem érvényes JSON';
+
+  @override
+  String get desktopPolicyReasonLink => 'a fájl egy hivatkozás';
+
+  @override
+  String get desktopPolicyReasonOther => 'nem sikerült ellenőrizni';
+
+  @override
+  String get desktopPolicyReasonOwner => 'a tulajdonosa nem rendszergazda';
+
+  @override
+  String get desktopPolicyReasonSize => 'a fájl túl nagy';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'a fájlt nem sikerült ellenőrizni ezen a számítógépen';
+
+  @override
+  String get desktopPolicyReasonWritable => 'más fiókok módosíthatják a fájlt vagy a mappáját';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'Találtunk egy házirendfájlt, de nincs használatban: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => 'A rendszergazda állította be';
+
+  @override
+  String desktopPopupOn(String line) {
+    return 'Vonal: $line';
+  }
+
+  @override
+  String get desktopRecoveryText =>
+      'Mindegyik kód egyszer bejelentkeztet, ha már nem tudod használni ezt a számítógépet. Tartsd őket biztonságos helyen. Csak most látod őket.';
+
+  @override
   String get desktopRemoveFromComputer => 'Eltávolítás erről a számítógépről';
+
+  @override
+  String get desktopRingDevice => 'Csörgés ezen';
+
+  @override
+  String get desktopRingDeviceGone => 'Nincs csatlakoztatva: a számítógép kimenetén cseng';
 
   @override
   String get desktopRingToneSystem => 'Alapértelmezett';
@@ -1575,6 +1699,39 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'Ez a számítógép';
+
+  @override
+  String get desktopSetupPasskey => 'Hozzáférési kulcs ezen a számítógépen';
+
+  @override
+  String get desktopShortcutCallSelection => 'A kijelölt szám hívása';
+
+  @override
+  String get desktopShortcutCopy => 'Másoljon ki egy számot bármelyik programban, és nyomja meg a billentyűparancsot.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Ez a billentyűparancs nem működik. Használj egy módosítóbillentyűt, például Ctrl, Alt vagy Shift, egy billentyűvel, például Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Nincs';
+
+  @override
+  String get desktopShortcutPress => 'Nyomja le a billentyűket, vagy a Backspace-t, ha nem kell';
+
+  @override
+  String get desktopShortcutSelect =>
+      'Jelöljön ki egy számot bármelyik programban, és nyomja meg a billentyűparancsot.';
+
+  @override
+  String get desktopShortcutTaken => 'Egy másik program használja ezt a billentyűparancsot. Válassz másikat.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Ez az asztal nem ad billentyűparancsot alkalmazásoknak, amíg másik program van elöl.';
+
+  @override
+  String get desktopShortcutsTitle => 'Billentyűzet';
 
   @override
   String get desktopSignOutComputer => 'Kijelentkezés erről a számítógépről';
@@ -1623,6 +1780,41 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopStripSearch => 'Név vagy szám';
+
+  @override
+  String desktopTrayCall(String name) {
+    return '$name hívása';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Hívás innen: $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'Hívásban';
+
+  @override
+  String get desktopTrayKeepRunning => 'Fusson tovább';
+
+  @override
+  String get desktopTrayQuit => 'Kilépés';
+
+  @override
+  String get desktopTrayReady => 'Hívásra kész';
+
+  @override
+  String get desktopTrayRinging => 'Hívás csörög';
+
+  @override
+  String get desktopTraySettings => 'Beállítások…';
+
+  @override
+  String get desktopTrayShow => 'A NeoPBX megjelenítése';
+
+  @override
+  String get desktopVoicemailMicDenied =>
+      'A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1694,6 +1886,471 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get errorTryAgain => 'Újrapróbálás';
+
+  @override
+  String get faxActionFailed => 'Ez nem sikerült. Próbáld újra.';
+
+  @override
+  String get faxAllBoxes => 'Mind';
+
+  @override
+  String get faxAnswer => 'Válasz faxon';
+
+  @override
+  String get faxApiNoExtension => 'Faxküldéshez mellék kell.';
+
+  @override
+  String get faxApiNumberNotAllowed =>
+      'A melléked nem hívhatja ezt a számot, így faxot sem kaphat tőled. Kérdezz meg egy rendszergazdát.';
+
+  @override
+  String get faxApiNumberUnreachable =>
+      'Egyik vonal sem éri el ezt a számot. Ellenőrizd a számot, vagy kérdezz meg egy rendszergazdát.';
+
+  @override
+  String get faxApiPagesBusy => 'A szerver most sok faxoldalt rajzol. Próbáld újra néhány másodperc múlva.';
+
+  @override
+  String get faxApiRecipientEmergency => 'Fax soha nem megy segélyhívó számra. Inkább hívd fel a számot.';
+
+  @override
+  String get faxApiRecipientHelpLine => 'Fax soha nem megy segélyvonalra. Inkább hívd fel a számot.';
+
+  @override
+  String get faxApiRecipientInternal => 'Ez a belső szám nem faxfiók. Adj meg egy faxszámot.';
+
+  @override
+  String get faxApiRecipientOwnBox => 'Ez a fiók saját száma. Add meg a címzett faxszámát.';
+
+  @override
+  String get faxBack => 'Vissza a faxokhoz';
+
+  @override
+  String get faxCall => 'Hívás';
+
+  @override
+  String faxCancelMessage(String name) {
+    return 'A fax nem megy el ide: $name. A már elküldött oldalak a címzettnél maradnak.';
+  }
+
+  @override
+  String get faxCancelTitle => 'Leállítod ezt a faxot?';
+
+  @override
+  String get faxCancelled => 'A fax leállt.';
+
+  @override
+  String get faxCover => 'Fedőlap';
+
+  @override
+  String get faxDelete => 'Törlés';
+
+  @override
+  String get faxDeleteAsk => 'Törlés…';
+
+  @override
+  String get faxDeleteMessage => 'A fax mindenkinél eltűnik, aki ezt a fiókot olvassa.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return 'Törlöd a faxot ($name)?';
+  }
+
+  @override
+  String get faxDeleted => 'A fax törölve.';
+
+  @override
+  String get faxDocuments => 'Dokumentumok';
+
+  @override
+  String get faxDownloadPdf => 'Letöltés PDF-ként';
+
+  @override
+  String get faxErrorBarred => 'Ez a mellék nem hívhatja ezt a számot.';
+
+  @override
+  String get faxErrorBlocked => 'A szám tiltva van.';
+
+  @override
+  String get faxErrorBusy => 'A vonal foglalt volt.';
+
+  @override
+  String get faxErrorCancelled => 'A faxot megszakították.';
+
+  @override
+  String get faxErrorDocumentError => 'A fax dokumentumát nem lehetett beolvasni.';
+
+  @override
+  String get faxErrorFailed => 'A fax sikertelen volt.';
+
+  @override
+  String get faxErrorFaxFailed => 'A faxgépek nem tudták befejezni a faxot.';
+
+  @override
+  String get faxErrorHungUp => 'A másik fél a fax közben letette.';
+
+  @override
+  String get faxErrorIncomplete => 'Nem érkezett meg minden oldal.';
+
+  @override
+  String get faxErrorInterrupted => 'A szerver a fax közben újraindult.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return 'A vonal a(z) $page. oldalnál megszakadt.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'A faxok nem tudtak megegyezni a küldés módjáról.';
+
+  @override
+  String get faxErrorNoAnswer => 'Senki sem vette fel.';
+
+  @override
+  String get faxErrorNoExtension => 'A feladónak nincs melléke.';
+
+  @override
+  String get faxErrorNoPages => 'Egyetlen oldal sem érkezett meg.';
+
+  @override
+  String get faxErrorNoRoute => 'Egyik kimenő szabály sem fedi le ezt a számot.';
+
+  @override
+  String get faxErrorNotAFax => 'A számon nem fax válaszolt.';
+
+  @override
+  String get faxErrorRecipientInvalid => 'Erre a számra nem mehet fax.';
+
+  @override
+  String get faxErrorRefused => 'Az erre a számra irányuló hívásokat elutasítják.';
+
+  @override
+  String get faxErrorSenderLeft => 'A feladó már nem küldhet ebből a fiókból.';
+
+  @override
+  String get faxErrorTimeout => 'A fax túl sokáig tartott.';
+
+  @override
+  String get faxErrorTooLarge => 'A fax túl nagy volt a tároláshoz.';
+
+  @override
+  String get faxErrorTransmissionFailed => 'Az oldalak nem mentek át hibátlanul.';
+
+  @override
+  String get faxErrorTrunksFailed => 'Egyik trönk sem tudta fogadni a hívást.';
+
+  @override
+  String get faxErrorUnavailable => 'A szám nem volt elérhető.';
+
+  @override
+  String get faxErrorUnknownNumber => 'A szám nem létezik.';
+
+  @override
+  String faxFileDown(String name) {
+    return '$name lejjebb';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return '$name eltávolítása';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return '$name feljebb';
+  }
+
+  @override
+  String get faxFiles => 'Fájlok';
+
+  @override
+  String get faxForward => 'Továbbítás e-mailben…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return 'Csak ezekben a tartományokban lévő címek: $domains.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'nev@example.com';
+
+  @override
+  String get faxForwardSend => 'Továbbítás';
+
+  @override
+  String get faxForwardTitle => 'Továbbítás e-mailben';
+
+  @override
+  String get faxForwardTo => 'Címzett';
+
+  @override
+  String get faxForwardedOne => 'A fax e-mailben megy.';
+
+  @override
+  String get faxFrom => 'Feladó';
+
+  @override
+  String get faxLoadFailed => 'A faxokat nem sikerült betölteni.';
+
+  @override
+  String get faxMarkUnread => 'Olvasatlannak jelölés';
+
+  @override
+  String faxMore(String name) {
+    return 'Továbbiak a faxhoz ($name)';
+  }
+
+  @override
+  String get faxMyBox => 'Személyes';
+
+  @override
+  String get faxNew => 'Új fax';
+
+  @override
+  String get faxNewTo => 'Új fax erre a számra';
+
+  @override
+  String get faxNoBoxText => 'Kérj faxfiókot a rendszergazdától.';
+
+  @override
+  String get faxNoBoxTitle => 'Nincs faxfiók';
+
+  @override
+  String get faxNoCamera => 'Ezen az eszközön nincs kamera a beolvasáshoz.';
+
+  @override
+  String get faxNoPictures =>
+      'Ez a szerver nem tudja megjeleníteni az oldalakat. Töltsd le a PDF-et a fax elolvasásához.';
+
+  @override
+  String get faxNone => 'Még nincs fax.';
+
+  @override
+  String get faxNoneFound => 'Nincs egyező fax.';
+
+  @override
+  String get faxNote => 'Megjegyzés a fedőlapon';
+
+  @override
+  String get faxNotePlaceholder => 'Megjegyzés a címzettnek';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return 'A fax nem ment el ide: $name. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return 'A fax elment ide: $name.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return '$page. oldal';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return '$page. oldal / $pages';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count oldal';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return '$count oldal';
+  }
+
+  @override
+  String get faxPagesStrip => 'Oldalak';
+
+  @override
+  String get faxPhotos => 'Fotók';
+
+  @override
+  String get faxPreview => 'Oldalak, ahogy a címzett megkapja';
+
+  @override
+  String get faxPreviewEmpty => 'Adj hozzá egy dokumentumot vagy a fedőlapot az oldalak megtekintéséhez.';
+
+  @override
+  String get faxPreviewLoading => 'Oldalak előkészítése';
+
+  @override
+  String get faxPreviewTo => 'Kezdésként írj be egy faxszámot vagy nevet.';
+
+  @override
+  String get faxProgressConnected => 'Kapcsolódva';
+
+  @override
+  String get faxProgressDialling => 'Tárcsáz';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return 'Nem ment el. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return 'Nem érkezett meg. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return '$page. oldal fogadása, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, új próba: $time ($attempt/$attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return '$page. oldal küldése / $pages, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => 'Küldésre vár';
+
+  @override
+  String get faxReasonBusy => 'Foglalt';
+
+  @override
+  String get faxReasonFailed => 'Sikertelen';
+
+  @override
+  String get faxReasonFaxFailed => 'A faxgépek nem értették egymást';
+
+  @override
+  String get faxReasonHungUp => 'A másik fél letette';
+
+  @override
+  String get faxReasonNoAnswer => 'Nincs válasz';
+
+  @override
+  String get faxReasonTimeout => 'Túl sokáig tartott';
+
+  @override
+  String get faxReasonTrunksFailed => 'Nincs szabad vonal';
+
+  @override
+  String get faxReasonUnavailable => 'Nem elérhető';
+
+  @override
+  String get faxReceived => 'fogadott';
+
+  @override
+  String get faxRefuseCorrupt => 'Egy fájl nem olvasható. Nyisd meg, mentsd újra PDF-ként, és add hozzá újra.';
+
+  @override
+  String get faxRefuseFailed => 'A faxot most nem lehet előkészíteni. Próbáld újra egy kicsit később.';
+
+  @override
+  String get faxRefuseNoExtension => 'Faxküldéshez mellék kell. Kérj egyet a rendszergazdától.';
+
+  @override
+  String get faxRefuseNumber => 'Ez nem faxszám. Ellenőrizd, és írd be újra.';
+
+  @override
+  String get faxRefusePdf =>
+      'Ez a szerver nem olvas PDF-et. Add hozzá az oldalakat képként, vagy kérd meg a rendszergazdát, hogy telepítse a poppler-utils csomagot.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'A fájlok nagyobbak, mint $size. Hagyj ki néhányat, vagy szkenneld kisebb felbontással.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'Egy fax legfeljebb $pages oldal. Hagyj ki oldalakat, vagy küldj két faxot.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'Ez a fájl se nem PDF, se nem kép. Mentsd PDF-ként, és add hozzá újra.';
+
+  @override
+  String get faxRetried => 'A fax újra megy.';
+
+  @override
+  String get faxScan => 'Beolvasás';
+
+  @override
+  String get faxScanAgain => 'Újra';
+
+  @override
+  String get faxScanCrop => 'Húzd a sarkokat az oldal széleihez.';
+
+  @override
+  String faxScanName(String page) {
+    return '$page. beolvasás';
+  }
+
+  @override
+  String get faxScanUse => 'Oldal használata';
+
+  @override
+  String get faxSearch => 'Keresés a faxokban';
+
+  @override
+  String get faxSearchPlaceholder => 'Név, szám vagy tárgy';
+
+  @override
+  String get faxSend => 'Fax küldése';
+
+  @override
+  String get faxSendAgain => 'Küldés újra';
+
+  @override
+  String get faxSendNow => 'Küldés';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return '$count oldal küldése';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return '$count oldal küldése';
+  }
+
+  @override
+  String get faxSent => 'küldött';
+
+  @override
+  String get faxShare => 'PDF megosztása';
+
+  @override
+  String get faxStatusCancelled => 'Megszakítva';
+
+  @override
+  String get faxStop => 'Fax leállítása';
+
+  @override
+  String get faxSwitch => 'Hangposta vagy fax';
+
+  @override
+  String faxTabNew(String count) {
+    return 'Hangposta és fax, $count új';
+  }
+
+  @override
+  String get faxTo => 'Címzett';
+
+  @override
+  String get faxToChange => 'Másik címzett';
+
+  @override
+  String get faxToPlaceholder => 'Faxszám vagy név';
+
+  @override
+  String get faxUnknownNumber => 'Ismeretlen szám';
+
+  @override
+  String get faxUnread => 'olvasatlan';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2068,6 +2725,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get pushEndedOffline => 'A hívás akkor ért véget, amikor ez a telefon offline volt.';
 
   @override
+  String get pushNewFax => 'Új fax';
+
+  @override
   String get pushNewVoicemail => 'Új hangüzenet';
 
   @override
@@ -2227,26 +2887,6 @@ class AppLocalizationsHu extends AppLocalizations {
   String get recentIncoming => 'Bejövő';
 
   @override
-  String recentKindIncoming(String number) {
-    return 'Bejövő, $number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return 'Bejövő itt: $line';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return 'Nem fogadott, $number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return 'Kimenő, $number';
-  }
-
-  @override
   String get recentLoadFailed => 'A hívásokat nem sikerült betölteni.';
 
   @override
@@ -2254,6 +2894,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get recentMissed => 'Nem fogadott';
+
+  @override
+  String get recentMissedAsFax => 'Nem fogadott hívás, faxgépnek hangzott';
 
   @override
   String get recentNoExtension => 'A fiókodhoz még nincs mellék rendelve.';
@@ -2517,6 +3160,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get settingsNotifyCalls => 'Bejövő hívások';
 
   @override
+  String get settingsNotifyFax => 'Faxok';
+
+  @override
   String get settingsNotifyHidePreview => 'Feladó és üzenetszöveg elrejtése';
 
   @override
@@ -2580,6 +3226,9 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'A Mac a saját hangkimenetén cseng.';
+
+  @override
   String get settingsRingTone => 'Csengőhang';
 
   @override
@@ -2621,6 +3270,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'Bejelentkezés újra';
+
+  @override
+  String get settingsSignOutNotDeleted =>
+      'Kijelentkezve. A mentett bejelentkezést még nem sikerült törölni erről az eszközről. A NeoPBX újra megpróbálja.';
 
   @override
   String get settingsSignOutPhone => 'Kijelentkezés ezen a telefonon';
@@ -2809,6 +3462,11 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'Ezen a telefonon nem található hozzáférési kulcs ehhez a telefonrendszerhez.';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'Ezt a kiszolgálót a rendszergazda állította be: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -3004,6 +3662,41 @@ class AppLocalizationsHu extends AppLocalizations {
   String get stepUpPasswordRequired => 'Add meg a jelszavad.';
 
   @override
+  String stepUpProvider(String name) {
+    return 'Erősítsd meg itt: $name, hogy te vagy az. A böngésződben nyílik meg, utána visszatérsz az alkalmazásba.';
+  }
+
+  @override
+  String get stepUpProviderContinue => 'Tovább';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name nem kért újra bejelentkezést, ezért nem tudta megerősíteni, hogy te vagy az. Jelentkezz ki itt: $name, jelentkezz be újra, és próbáld meg még egyszer.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return 'Itt: $name, valaki más nevében jelentkeztél be. Jelentkezz be a saját fiókoddal, és próbáld újra.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name nem erősítette meg, hogy te vagy az. Az ottani bejelentkezést megszakították vagy elutasították.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut =>
+      'Közben kijelentkeztettünk. Jelentkezz be újra, és végezd el még egyszer a módosítást.';
+
+  @override
+  String get stepUpProviderTooLate => 'A megerősítés túl sokáig tartott. Próbáld újra.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '$name most nem érhető el. Próbáld újra egy kicsit később.';
+  }
+
+  @override
   String get stepUpTitle => 'Erősítsd meg, hogy te vagy';
 
   @override
@@ -3031,6 +3724,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get tabsContacts => 'Névjegyek';
+
+  @override
+  String get tabsFax => 'Fax';
 
   @override
   String get tabsRecent => 'Legutóbbi';

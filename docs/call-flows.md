@@ -52,8 +52,10 @@ the flow's fallback takes the call, once per call and only when it is not a call
 flows that are each other's fallback cannot send the call between them without end. Otherwise
 the caller hears that the service is not available and the call ends. A call also stops after
 5000 steps in all its flows together, without a fallback. The check warns at a transfer or a
-fallback that sends the call into the flow itself (`transfer_to_itself`), or into another flow
-whose published version, or a flow after it, sends the call back (`transfer_round`).
+fallback that sends the call into the flow itself (`transfer_to_itself`), or to a destination
+whose way on can send the call back (`transfer_round`): another flow's published version, a ring
+group's no-answer destination, a queue's overflow, a voice menu's keys and office hours, a route
+point's fallback, a voicemail box's operator, an extension's forwarding, and so on from there.
 
 ## Components
 

@@ -35,6 +35,10 @@ abstract interface class ChatPlatform {
   /// share/Files sheet on iOS).
   Future<bool> saveFile(String localPath, {required String mimeType, required String fileName});
 
+  /// Hands a file in the app's cache to the system's share sheet: the apps
+  /// that send it on (mail, messengers, files), not a viewer.
+  Future<bool> shareFile(String localPath, {required String mimeType, required String fileName});
+
   /// Removes one temporary picked or captured file once uploaded or discarded.
   Future<void> deleteTemporaryFile(String localPath);
 
@@ -160,6 +164,22 @@ class PlatformChatPlatform implements ChatPlatform {
   }
 
   @override
+  Future<bool> shareFile(String localPath, {required String mimeType, required String fileName}) async {
+    try {
+      final ok = await channel.invokeMethod<bool>('shareFile', {
+        'path': localPath,
+        'mimeType': mimeType,
+        'fileName': fileName,
+      });
+      return ok ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
   Future<Directory?> cacheRoot() async {
     try {
       final path = await channel.invokeMethod<String>('cacheDir');
@@ -201,6 +221,7 @@ class FakeChatPlatform implements ChatPlatform {
     this.nextPhoto,
     this.nextCameraPhoto,
     this.cameraUnavailable = false,
+    this.cameraDenied,
     this.photoUnsupported = false,
     this.openUrlResult = true,
     this.openFileResult = true,
@@ -213,6 +234,9 @@ class FakeChatPlatform implements ChatPlatform {
   ChatPickedFile? nextPhoto;
   ChatPickedFile? nextCameraPhoto;
   bool cameraUnavailable;
+
+  /// Android's camera permission refused: 'once' or 'for_good'
+  String? cameraDenied;
   bool photoUnsupported;
   bool openUrlResult;
   bool openFileResult;
@@ -223,6 +247,7 @@ class FakeChatPlatform implements ChatPlatform {
   final openedUrls = <Uri>[];
   final openedFiles = <(String, String, String)>[];
   final savedFiles = <(String, String, String)>[];
+  final sharedFiles = <(String, String, String)>[];
   final deletedTempPaths = <String>[];
   int clearedTempFilesCount = 0;
 
@@ -249,6 +274,9 @@ class FakeChatPlatform implements ChatPlatform {
     if (cameraUnavailable) {
       throw PlatformException(code: 'camera_unavailable');
     }
+    if (cameraDenied != null) {
+      throw PlatformException(code: 'camera_denied', details: cameraDenied);
+    }
     if (photoUnsupported) {
       throw PlatformException(code: 'photo_unsupported');
     }
@@ -266,6 +294,12 @@ class FakeChatPlatform implements ChatPlatform {
   Future<bool> saveFile(String localPath, {required String mimeType, required String fileName}) async {
     savedFiles.add((localPath, mimeType, fileName));
     return saveFileResult;
+  }
+
+  @override
+  Future<bool> shareFile(String localPath, {required String mimeType, required String fileName}) async {
+    sharedFiles.add((localPath, mimeType, fileName));
+    return openFileResult;
   }
 
   @override

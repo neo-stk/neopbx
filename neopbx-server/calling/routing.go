@@ -105,15 +105,29 @@ func destParts(d *Destination) (string, string) {
 
 // CreateDID adds a DID.
 func (s *Store) CreateDID(ctx context.Context, tx *store.Tx, d DID) (int64, error) {
+	id, err := s.insertDID(ctx, tx, d)
+	if err != nil {
+		return 0, err
+	}
+	d.ID = id
+	return id, s.didsCreated(ctx, tx, []DID{d})
+}
+
+// insertDID checks and writes a DID, without the OnDIDsCreated hooks.
+func (s *Store) insertDID(ctx context.Context, tx *store.Tx, d DID) (int64, error) {
 	if err := checkDID(ctx, tx, d); err != nil {
 		return 0, err
 	}
 	kind, dest := destParts(d.Destination)
 	now := store.TimeValue(s.now())
 	args := append([]any{d.Number, d.TrunkID, d.DepartmentID, d.Name, kind, dest}, d.OfficeHours.values()...)
-	return tx.Insert(ctx, `INSERT INTO dids (number, trunk_id, department_id, name, destination_kind, destination_id,
+	id, err := tx.Insert(ctx, `INSERT INTO dids (number, trunk_id, department_id, name, destination_kind, destination_id,
 		schedule_id, closed_kind, closed_id, break_kind, break_id, holiday_kind, holiday_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, append(args, now, now)...)
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // UpdateDID saves a DID.
@@ -126,7 +140,10 @@ func (s *Store) UpdateDID(ctx context.Context, tx *store.Tx, d DID) error {
 	_, err := tx.Exec(ctx, `UPDATE dids SET number = ?, trunk_id = ?, department_id = ?, name = ?, destination_kind = ?,
 		destination_id = ?, schedule_id = ?, closed_kind = ?, closed_id = ?, break_kind = ?, break_id = ?, holiday_kind = ?,
 		holiday_id = ?, updated_at = ? WHERE id = ?`, append(args, store.TimeValue(s.now()), d.ID)...)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.directoryWritten(ctx, tx)
 }
 
 // DeleteDID removes a DID with its inbound rules.

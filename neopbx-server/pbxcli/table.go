@@ -81,6 +81,10 @@ type Command struct {
 	// roles, departments, tokens, sign-in settings. An AI agent needs the
 	// person's yes before it runs.
 	ChangesAccess bool `json:"changes_access,omitempty"`
+	// Follow lets the command take --follow: it reads the route again
+	// every second and prints the record each time it changes, until it
+	// ended. Only a command that reads one record has it.
+	Follow *Follow `json:"follow,omitempty"`
 	// Upload is the multipart field a file goes in (--file), "*" for a raw
 	// file body, or empty for JSON.
 	Upload string `json:"upload,omitempty"`
@@ -328,4 +332,14 @@ func RouteKey(route string) string {
 		path = strings.TrimSuffix(path, "/")
 	}
 	return method + " " + path
+}
+
+// Follow says how --follow watches a record: Field is the field whose
+// value says how far it got, Done the values that end the watch (the first
+// with exit 0, the others with exit 1), Show the fields a change of which
+// prints a line.
+type Follow struct {
+	Field string   `json:"field"`
+	Done  []string `json:"done"`
+	Show  []string `json:"show"`
 }

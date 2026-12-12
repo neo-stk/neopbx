@@ -13,6 +13,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -74,11 +75,34 @@ func Enable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
 	return err
 }
 
+var deleteCleanups struct {
+	sync.Mutex
+	fns []func(ctx context.Context, tx *store.Tx, id int64) error
+}
+
+// RegisterDeleteCleanup adds a function Delete runs in its transaction
+// before the account goes, for what belongs to the person and goes with
+// them (their fax boxes). A package calls it from init.
+func RegisterDeleteCleanup(fn func(ctx context.Context, tx *store.Tx, id int64) error) {
+	deleteCleanups.Lock()
+	defer deleteCleanups.Unlock()
+	deleteCleanups.fns = append(deleteCleanups.fns, fn)
+}
+
 // Delete removes the account with its sessions, tokens, memberships and
-// panel access rows.
+// panel access rows, and what the parts registered to go with it
+// (RegisterDeleteCleanup).
 func Delete(ctx context.Context, tx *store.Tx, id int64) error {
 	if err := guardOwner(ctx, tx, id); err != nil {
 		return err
+	}
+	deleteCleanups.Lock()
+	fns := append([]func(ctx context.Context, tx *store.Tx, id int64) error{}, deleteCleanups.fns...)
+	deleteCleanups.Unlock()
+	for _, fn := range fns {
+		if err := fn(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE sessions SET impersonating_id = NULL WHERE impersonating_id = ?`, id); err != nil {
 		return err

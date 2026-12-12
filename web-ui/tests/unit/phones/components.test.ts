@@ -218,6 +218,8 @@ describe('FetchLog', () => {
 		expect(await screen.findByText(en.phones.reason_unknown_phone)).toBeInTheDocument();
 		expect(screen.getAllByText(en.phones.reason_config).length).toBeGreaterThan(0);
 		expect(screen.getAllByText(en.phones.refused).length).toBeGreaterThan(0);
+		// A fetch that named itself differently is marked (P98)
+		expect(screen.getAllByText(en.phones.fetch_identity_changed)).toHaveLength(1);
 	});
 
 	test('a failed load says so and offers to try again', async () => {

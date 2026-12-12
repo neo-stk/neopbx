@@ -21,6 +21,12 @@ describe('numbers from outside', () => {
 		expect(numberOfLink('sip:clara@example.com')).toBeNull();
 		expect(numberOfLink('mailto:clara@example.com')).toBeNull();
 		expect(numberOfLink('tel:call-me')).toBeNull();
+		// A raw # is part of the number, never where it is cut (#1364)
+		expect(numberOfLink('tel:*31#112')).toBe('*31#112');
+		expect(numberOfLink('tel:#31#112')).toBe('#31#112');
+		expect(numberOfLink('tel:%2331%23112')).toBe('#31#112');
+		expect(numberOfLink('tel:#31#+49-112')).toBe('#31#+49112');
+		expect(numberOfLink('tel:112#section')).toBeNull();
 		expect(schemeOfLink('SIP:202@example.com')).toBe('sip');
 		expect(schemeOfLink('TEL:202')).toBe('tel');
 		expect(schemeOfLink('callto:202')).toBe('callto');

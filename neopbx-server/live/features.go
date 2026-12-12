@@ -15,6 +15,9 @@ const (
 	TypeConference           = "conference.changed"
 	TypeHotDesk              = "hotdesk.changed"
 	TypeAppEnrolmentRedeemed = "app_enrolment.redeemed"
+	// TypeEmergencyChanged says that the server's emergency numbers changed
+	// (its country): the apps read GET /api/emergency/numbers again (#1362).
+	TypeEmergencyChanged = "emergency.changed"
 )
 
 // ParkSlot is a parking slot after a call was parked on it or left it.

@@ -139,6 +139,11 @@
         "type": "count"
        },
        {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
         "key": "answered_percent",
         "label": "Answered %",
         "type": "percent"
@@ -173,6 +178,7 @@
         "calls": 29,
         "direction": "internal",
         "failed": 0,
+        "faxes": 0,
         "missed": 10,
         "ring_ms_avg": 5364,
         "talk_ms": 1279000,
@@ -186,6 +192,7 @@
         "calls": 6,
         "direction": "inbound",
         "failed": 0,
+        "faxes": 0,
         "missed": 2,
         "ring_ms_avg": 4500,
         "talk_ms": 548000,
@@ -199,6 +206,7 @@
         "calls": 0,
         "direction": "outbound",
         "failed": 0,
+        "faxes": 0,
         "missed": 0,
         "ring_ms_avg": null,
         "talk_ms": 0,
@@ -212,6 +220,7 @@
         "calls": 0,
         "direction": "emergency",
         "failed": 0,
+        "faxes": 0,
         "missed": 0,
         "ring_ms_avg": null,
         "talk_ms": 0,
@@ -234,6 +243,7 @@
        "calls": 35,
        "direction": null,
        "failed": 0,
+       "faxes": 0,
        "missed": 12,
        "ring_ms_avg": 5133,
        "talk_ms": 1827000,
@@ -314,6 +324,11 @@
         "type": "count"
        },
        {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
         "key": "answered_percent",
         "label": "Answered %",
         "type": "percent"
@@ -348,6 +363,7 @@
         "calls": 45,
         "direction": "internal",
         "failed": 0,
+        "faxes": 0,
         "missed": 13,
         "ring_ms_avg": 5333,
         "talk_ms": 2702000,
@@ -361,6 +377,7 @@
         "calls": 87,
         "direction": "inbound",
         "failed": 0,
+        "faxes": 0,
         "missed": 29,
         "ring_ms_avg": 18405,
         "talk_ms": 10687500,
@@ -374,6 +391,7 @@
         "calls": 25,
         "direction": "outbound",
         "failed": 5,
+        "faxes": 0,
         "missed": 3,
         "ring_ms_avg": 6418,
         "talk_ms": 6375000,
@@ -387,6 +405,7 @@
         "calls": 0,
         "direction": "emergency",
         "failed": 0,
+        "faxes": 0,
         "missed": 0,
         "ring_ms_avg": null,
         "talk_ms": 0,
@@ -409,6 +428,7 @@
        "calls": 157,
        "direction": null,
        "failed": 5,
+       "faxes": 0,
        "missed": 45,
        "ring_ms_avg": 12273,
        "talk_ms": 19764500,

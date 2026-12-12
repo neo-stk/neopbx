@@ -115,6 +115,23 @@ CallStatistics parseCallStatistics(
   );
 }
 
+/// Seconds of audio captured so far from the local track [trackId], from
+/// its `media-source` report; null when the report does not say.
+///
+/// It stops growing when the microphone stops delivering sound (unplugged,
+/// taken by another program, switched off in the system's privacy
+/// settings), also while the track is attached and the call goes on.
+double? capturedAudioSeconds(Iterable<RtcStatEntry> reports, String trackId) {
+  for (final s in reports) {
+    if (s.type != 'media-source' || s.values['kind'] != 'audio') continue;
+    final track = s.values['trackIdentifier'];
+    if (track != null && track.toString() != trackId) continue;
+    final seconds = _asDouble(s.values['totalSamplesDuration']);
+    if (seconds != null) return seconds;
+  }
+  return null;
+}
+
 double? _asDouble(Object? value) {
   if (value is num && value.isFinite) {
     return value.toDouble();

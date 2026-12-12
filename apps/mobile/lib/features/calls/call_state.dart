@@ -17,6 +17,52 @@ class CallParty {
   final String? detail;
 }
 
+/// The fax of a call that became a fax (docs/fax.md, "A fax call in the
+/// call data"): which box, which way, how far. Such a call has no controls
+/// but ending it.
+@immutable
+class CallFax {
+  const CallFax({
+    required this.incoming,
+    this.boxId = '',
+    this.boxName = '',
+    this.stage = '',
+    this.page = 0,
+    this.pagesDone = 0,
+    this.pageCount = 0,
+  });
+
+  final bool incoming;
+  final String boxId;
+
+  /// The box's name where the app knows it; empty otherwise.
+  final String boxName;
+
+  /// dialling, connected, transferring or ended.
+  final String stage;
+
+  /// The page going over now, 1 for the first; 0 when none does.
+  final int page;
+  final int pagesDone;
+
+  /// A sent fax's page count; 0 for a received one.
+  final int pageCount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CallFax &&
+      other.incoming == incoming &&
+      other.boxId == boxId &&
+      other.boxName == boxName &&
+      other.stage == stage &&
+      other.page == page &&
+      other.pagesDone == pagesDone &&
+      other.pageCount == pageCount;
+
+  @override
+  int get hashCode => Object.hash(incoming, boxId, boxName, stage, page, pagesDone, pageCount);
+}
+
 /// Where a call is.
 enum CallPhase {
   /// Ringing here, not answered yet.
@@ -127,6 +173,12 @@ enum CallNoticeKind {
   transferDone,
   recordingRefused,
   callEnded,
+
+  /// The call went to the person's fax box ("Take as fax").
+  faxTaken,
+
+  /// The server refused to take the call as a fax; [CallNotice.detail] says why.
+  faxTakeFailed,
 }
 
 /// One transient notice emitted by the call service for the UI to display.
@@ -183,7 +235,10 @@ class CallViewState {
     this.audioRouteItems = const [],
     this.notice,
     this.microphoneMissing = false,
+    this.microphoneChangedTo,
     this.others = const [],
+    this.fax,
+    this.takeFaxAllowed = false,
   });
 
   final CallParty party;
@@ -276,9 +331,20 @@ class CallViewState {
   /// the other side hears nothing until it is turned on.
   final bool microphoneMissing;
 
+  /// The microphone the call took when its own went away ('' without a
+  /// name); null while it has its first.
+  final String? microphoneChangedTo;
+
   /// Everyone else in a call of three or more, after Join: the call screen
   /// names them all instead of [party]. Empty for a call of two.
   final List<String> others;
+
+  /// The call is a fax: the screen shows it as one, with only Hang up.
+  final CallFax? fax;
+
+  /// "Take as fax" can work: an answered call of two with someone from
+  /// outside, on a NeoPBX account (docs/fax.md, "Take as fax").
+  final bool takeFaxAllowed;
 }
 
 /// What the call screens can ask for. The call engine implements it; the
@@ -309,6 +375,10 @@ abstract interface class CallActions {
   void swap();
   void join();
   void holdAndAnswer();
+
+  /// Takes the answered call as a fax into the person's own fax box
+  /// (`POST /api/calls/{id}/fax`); the person's side of the call ends.
+  void takeAsFax();
 
   /// The phone's settings page of the app, for the microphone permission.
   void openMicrophoneSettings();
@@ -359,6 +429,8 @@ class _NoActions implements CallActions {
   void holdAndAnswer() {}
   @override
   void openMicrophoneSettings() {}
+  @override
+  void takeAsFax() {}
 }
 
 /// The one place the shell reads calls from. The call engine fills it; until

@@ -43,6 +43,13 @@ type harness struct {
 
 func newHarness(t *testing.T, rules []Rule, change ...func(*Settings)) *harness {
 	t.Helper()
+	return newEngineHarness(t, rules, nil, change...)
+}
+
+// newEngineHarness is newHarness with a change of the engine's
+// configuration, such as routing for calls from a line.
+func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Config), change ...func(*Settings)) *harness {
+	t.Helper()
 	h := &harness{t: t, clk: clock.NewManual(start), done: make(chan struct{})}
 	h.ast = fake.New(h.clk, fake.Options{MediaLength: 4 * time.Second})
 	h.dir = engine.NewMemoryDirectory()
@@ -70,7 +77,7 @@ func newHarness(t *testing.T, rules []Rule, change ...func(*Settings)) *harness 
 	h.svc.rulesV.Store(&rules)
 	h.svc.CheckStorage(context.Background())
 	h.svc.SetPort(h.ast)
-	h.eng, err = engine.New(engine.Config{
+	cfg := engine.Config{
 		Asterisk: h.ast, Directory: h.dir, Journal: h.journal, Clock: h.clk, RingTimeout: 30 * time.Second,
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Companions: h.svc.Companions,
@@ -78,7 +85,11 @@ func newHarness(t *testing.T, rules []Rule, change ...func(*Settings)) *harness 
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)
 		},
-	})
+	}
+	if engineChange != nil {
+		engineChange(&cfg)
+	}
+	h.eng, err = engine.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

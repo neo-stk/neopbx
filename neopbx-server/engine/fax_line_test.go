@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -29,8 +30,8 @@ func TestLineDetectionSendsAFaxForAnUnknownNumberToTheBox(t *testing.T) {
 	if !h.set(ch, "FAXOPT(faxdetect)", "cng,5") {
 		t.Fatalf("fax detection was not turned on: %v", h.ast.Actions())
 	}
-	if h.a1.Ringing() {
-		t.Fatal("Alice rings while the call is checked for a fax machine")
+	if !h.a1.Ringing() {
+		t.Fatal("Alice does not ring at once while the call listens")
 	}
 	if !h.ast.FaxTone(ch) {
 		t.Fatal("detection is off")
@@ -56,16 +57,13 @@ func TestLineDetectionWithoutAToneRingsTheDefaultDestination(t *testing.T) {
 	h := newFaxHarness(t, lineDetect(toAlice))
 	ch := h.carrierA.CallIn("150", asterisk.Party{Number: "03023125950"}, nil)
 	h.settle()
-	h.advance(5 * time.Second)
-	if h.a1.Ringing() {
-		t.Fatal("Alice rings before the listening is over")
-	}
-	h.advance(time.Second)
 	if !h.a1.Ringing() || !h.a2.Ringing() {
-		t.Fatal("Alice does not ring after the listening")
+		t.Fatal("Alice does not ring at once")
 	}
-	if !h.set(ch, "FAXOPT(faxdetect)", "no") {
-		t.Fatal("detection was not turned off")
+	h.advance(5 * time.Second)
+	h.detectOff(ch)
+	if !h.a1.Ringing() {
+		t.Fatal("Alice stopped ringing when the listening ended")
 	}
 	h.a1.Answer()
 	h.advance(time.Second)
@@ -90,10 +88,10 @@ func TestACallerHangingUpWhileTheLineListensEndsTheCall(t *testing.T) {
 	h.advance(2 * time.Second)
 	h.carrierA.HangUp()
 	h.settle()
-	h.advance(5 * time.Second)
 	if h.a1.Ringing() {
 		t.Fatal("Alice rings for a caller who hung up")
 	}
+	h.advance(5 * time.Second)
 	if rec := h.call("c1"); rec.Outcome != OutcomeCancelled || rec.EndedBy != EndedByCaller {
 		t.Fatalf("record %+v", rec)
 	}
@@ -183,11 +181,23 @@ func TestALineWithoutDefaultTakesFaxesAndRefusesVoiceAfterListening(t *testing.T
 		t.Fatalf("results %+v", h.results)
 	}
 
-	h.carrierA.CallIn("151", asterisk.Party{Number: "03023125950"}, nil)
+	ch = h.carrierA.CallIn("151", asterisk.Party{Number: "03023125950"}, nil)
 	h.settle()
-	h.advance(6 * time.Second)
+	if got := h.carrierA.Hears(); got != "ringback" {
+		t.Fatalf("the caller hears %s while the line listens", got)
+	}
+	h.advance(5 * time.Second)
+	// Answered for the listening, so the refusal is the congestion tone
+	// before the hang-up.
+	if !strings.Contains(strings.Join(h.ast.Actions(), "\n"), "tone:congestion") {
+		t.Fatalf("no congestion tone: %v", h.ast.Actions())
+	}
+	h.advance(4 * time.Second)
 	if rec := h.call("c2"); rec.Outcome != OutcomeUnknownNumber || rec.EndedBy != EndedBySystem {
 		t.Fatalf("record %+v", rec)
+	}
+	if !h.ast.Did("hangup " + string(ch) + " unallocated") {
+		t.Fatalf("the caller did not get the line's refusal cause: %v", h.ast.Actions())
 	}
 	h.assertClean()
 }

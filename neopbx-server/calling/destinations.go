@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"sync"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -112,6 +113,13 @@ type DestinationColumns struct {
 	// to move a destination to another company while rows of another
 	// department point at it.
 	Department string
+	// Owner is the destination kind of the record a row belongs to, when
+	// the row's destination is where that record sends a call on, by
+	// itself or by the caller's choice (a ring group's no-answer
+	// destination, a queue's overflow); OwnerID is the column of that
+	// record's id, "id" when empty. Onward follows these.
+	Owner   string
+	OwnerID string
 }
 
 // DestinationSetting is a calling setting in server_config that holds the
@@ -128,7 +136,78 @@ var destinations = struct {
 	columns  []DestinationColumns
 	settings []DestinationSetting
 	releases []ReleaseFunc
-}{kinds: map[string]DestinationKind{}}
+	onward   map[string]OnwardFunc
+}{kinds: map[string]DestinationKind{}, onward: map[string]OnwardFunc{}}
+
+// OnwardFunc lists where a record of one kind sends a call on that is not
+// a pair of registered columns, such as the keys of an IVR menu kept as
+// JSON or the transfers of a call flow.
+type OnwardFunc func(ctx context.Context, q store.Querier, id int64) ([]Destination, error)
+
+// RegisterOnward adds the OnwardFunc of a kind. A second call for a kind
+// replaces the first.
+func RegisterOnward(kind string, fn OnwardFunc) {
+	destinations.Lock()
+	defer destinations.Unlock()
+	destinations.onward[kind] = fn
+}
+
+// Onward lists the destinations a destination can send a call on to: the
+// registered columns its record owns and its OnwardFunc. A destination
+// without a record of its own, or whose record is gone, sends calls
+// nowhere. The list holds each destination once.
+func Onward(ctx context.Context, q store.Querier, d Destination) ([]Destination, error) {
+	id, err := strconv.ParseInt(d.ID, 10, 64)
+	if err != nil {
+		return nil, nil
+	}
+	destinations.RLock()
+	columns := slices.Clone(destinations.columns)
+	fn := destinations.onward[d.Kind]
+	destinations.RUnlock()
+	var out []Destination
+	add := func(x Destination) {
+		if !x.IsZero() && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	for _, c := range columns {
+		if c.Owner != d.Kind {
+			continue
+		}
+		owner := c.OwnerID
+		if owner == "" {
+			owner = "id"
+		}
+		rows, err := q.Query(ctx, fmt.Sprintf(`SELECT %s, %s FROM %s WHERE %s = ?`, c.KindColumn, c.IDColumn, c.Table, owner), id)
+		if err != nil {
+			return nil, fmt.Errorf("onward destinations in %s: %w", c.Table, err)
+		}
+		for rows.Next() {
+			var x Destination
+			if err := rows.Scan(&x.Kind, &x.ID); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			add(x)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if fn != nil {
+		more, err := fn(ctx, q, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range more {
+			add(x)
+		}
+	}
+	return out, nil
+}
 
 // ReleaseFunc lets go of references to a destination that are not a pair
 // of columns, such as the keys of IVR menus kept as JSON. It runs in the

@@ -141,6 +141,7 @@ const call = (over: Partial<Call>): Call => ({
 	anonymous: false,
 	emergency: false,
 	help_line: false,
+	missed_as_fax: false,
 	started_at: '2026-12-05T09:00:00.000Z',
 	answered_at: null,
 	ended_at: '2026-12-05T09:00:20.000Z',
@@ -220,6 +221,15 @@ describe('history from one extension', () => {
 			extension_id: ''
 		});
 		expect(historyRow(call({}), '1').line).toBe('');
+	});
+
+	test('a call the fax took from the ringing phones without a page is missed, and says so', () => {
+		const faxed = call({ answered_at: '2026-12-05T09:00:05.000Z', missed_as_fax: true });
+		expect(historyRow(faxed, '1')).toMatchObject({ kind: 'missed', asFax: true, elsewhere: false });
+		expect(historyRow(call({ answered_at: '2026-12-05T09:00:05.000Z' }), '1')).toMatchObject({
+			kind: 'incoming',
+			asFax: false
+		});
 	});
 });
 
@@ -446,7 +456,28 @@ describe('the service worker', () => {
 		expect(withCaller.options.body).toBe('Ben Kohl 202');
 		const missed = notificationFor({ type: 'missed', call_id: 'c1' }, ENGLISH_TEXTS, '/', '/i.png');
 		expect(missed.title).toBe('Missed call');
+		// A call the fax took that brought no page sounded like a fax machine
+		const asFax = notificationFor(
+			readPush({ type: 'missed', call_id: 'c2', as_fax: true })!,
+			ENGLISH_TEXTS,
+			'/',
+			'/i.png'
+		);
+		expect(asFax.title).toBe('Missed call, sounded like a fax machine');
+		expect(readPush({ type: 'missed', call_id: 'c2', as_fax: 'yes' })!.as_fax).toBeUndefined();
 		expect(missed.options.tag).toBe('push-call-c1');
+		// A fax that arrived: no sender, and the Fax tab with that fax
+		const fax = notificationFor(
+			readPush({ type: 'fax', fax_id: '41', at: '2026-12-05T09:00:00.000Z' })!,
+			ENGLISH_TEXTS,
+			'/',
+			'/i.png'
+		);
+		expect(fax.title).toBe('New fax');
+		expect(fax.options.body).toBe('Open NeoPBX to read it.');
+		// The tag of the page's own notice of it (caller/fax.svelte.ts): one replaces the other
+		expect(fax.options.tag).toBe('neopbx-fax-41');
+		expect((fax.options.data as { url: string }).url).toBe('/phone/fax?fax=41');
 		expect(readPush({ type: 'other' })).toBeNull();
 		expect(readPush('nonsense')).toBeNull();
 	});

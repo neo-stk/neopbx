@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/discordcalls"
 	"log"
 	"os"
@@ -124,7 +125,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// The address list becomes Asterisk's SIP ACL, after the trunks,
 	// whose addresses it always permits; the manager interface reports
 	// failed SIP requests (docs/security.md).
-	source.Add(securityPart(cfg, sec, password, registry))
+	secPart, faxSessions := securityPart(cfg, sec, password, registry)
+	source.Add(secPart)
 	// The guest slots of the live chat widgets' calls.
 	if widgets != nil {
 		source.Add(widget.Part{S: widgets})
@@ -243,6 +245,14 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 				widgets.Tune(c)
 			}
 			c.CallerNames = lookups.EngineNames()
+			// The pages of a running fax, from the manager interface (or
+			// the simulation), and the result of a fax that ran on while
+			// the server restarted.
+			c.FaxSessions = faxSessions
+			if sim, ok := link.(*simulated.Link); ok {
+				c.FaxSessions = simulatedFaxSessions{sim}
+			}
+			c.FaxReturned = faxes.Returned
 			// Discord voice channels: their numbers and the rooms
 			// (docs/discord.md).
 			if dsc != nil {
@@ -273,6 +283,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		widgets.SetCallsReady(svc.Connected)
 	}
 	faxes.Attach(svc)
+	if running, ok := faxSessions.(fax.SessionChecker); ok {
+		faxes.SetSessions(running)
+	}
 	faxes.OnChange(calls.Changed)
 	// Voicemail reads its recordings over ARI and lights the lamps
 	// through presence. The simulated Asterisk keeps no recordings, so
@@ -338,4 +351,15 @@ func (s sinks) Publish(ev engine.LiveEvent) {
 	for _, x := range s {
 		x.Publish(ev)
 	}
+}
+
+// simulatedFaxSessions reads the simulated Asterisk's running faxes.
+type simulatedFaxSessions struct{ l *simulated.Link }
+
+func (s simulatedFaxSessions) FaxSession(ctx context.Context, channel string) (engine.FaxSessionState, error) {
+	info, ok := s.l.FaxSession(ctx, channel)
+	if !ok {
+		return engine.FaxSessionState{}, errors.New("no simulated fax on the channel")
+	}
+	return engine.FaxSessionState{Page: info.Page, PagesDone: info.PagesDone, RateBPS: info.RateBPS, Negotiated: info.Negotiated}, nil
 }

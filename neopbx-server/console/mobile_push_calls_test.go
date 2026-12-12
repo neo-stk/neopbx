@@ -254,3 +254,74 @@ func TestAWokenPhoneDeclinesItsCall(t *testing.T) {
 		}
 	})
 }
+
+// A call fax detection took from the ringing phones (#1488, #1493): its
+// answer by the fax keeps the woken phone's call ringing until the end,
+// and the end closes it when the fax brought a page (answered elsewhere,
+// no missed call) and makes it missed when it brought none.
+func TestAWokenPhonesCallTakenAsAFax(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		relay := newFakeRelay(t)
+		s, mobile := mobileServer(t, db, relay.srv, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", pushSettingsPath, map[string]any{"mode": "own", "url": relay.srv.URL, "register": true}).want(t, 200, "register relay")
+		department := defaultDepartment(t, owner)
+		nora := s.addUser(owner, "nora", department, "user")
+		phone := s.login("nora", "nora-password", "192.0.2.60")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "204", "name": "Nora", "account_id": nora}).want(t, 201, "extension").data()["id"].(string)
+		app, password := mobileDevice(t, owner, ext, "Nora phone")
+		cred := protocol.Handle() + protocol.Handle()
+		phone.headers["X-Neopbx-Sip-Password"] = password
+		phone.do("PUT", "/api/me/devices/"+app+"/push", pushRegistration(protocol.Android, strings.Repeat("f", 64), cred)).want(t, 200, "register")
+		device := s.client("192.0.2.61")
+		device.headers["Authorization"] = "Device " + cred
+		pending := "/api/me/devices/" + app + "/push/pending"
+		state := func(handle string) string {
+			var st string
+			if err := db.QueryRow(t.Context(), `SELECT state FROM mobile_push_pending WHERE handle = ?`, handle).Scan(&st); err != nil {
+				t.Fatal(err)
+			}
+			return st
+		}
+
+		for _, c := range []struct {
+			name   string
+			missed bool
+			want   string
+		}{
+			{"a fax that brought a page", false, "closed"},
+			{"a fax without a page", true, "missed"},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				before := len(relay.sent())
+				id := "fax-call-" + c.want
+				call := &engine.CallSnapshot{ID: id, WakeDevices: []string{app}, WakeCaller: asterisk.Party{Name: "Nordlicht", Number: "+493023125417"}}
+				mobile.Publish(engine.LiveEvent{Type: engine.LiveCallRinging, At: time.Now(), Call: call})
+				waitMobile(t, "the phone is woken", func() bool { return len(relay.sent()) == before+1 })
+				handle := relay.sent()[before].Handle
+				if len(device.do("GET", pending+"?handle="+handle, nil).want(t, 200, "pending").items()) != 1 {
+					t.Fatal("the woken call is not pending")
+				}
+
+				// The fax machine answered: the call is still the phone's,
+				// whether it was missed is known at its end.
+				diverted := &engine.CallSnapshot{ID: id, FaxDiverted: true}
+				mobile.Publish(engine.LiveEvent{Type: engine.LiveCallAnswered, At: time.Now(), Call: diverted})
+				time.Sleep(200 * time.Millisecond)
+				if got := state(handle); got != "ringing" {
+					t.Fatalf("after the fax answered the call is %q, want ringing until it ends", got)
+				}
+
+				ended := &engine.CallSnapshot{ID: id, FaxDiverted: true, MissedAsFax: c.missed}
+				mobile.Publish(engine.LiveEvent{Type: engine.LiveCallEnded, At: time.Now(), Call: ended})
+				waitMobile(t, "the call's end", func() bool { return state(handle) == c.want })
+				// The ringing notification goes: the phone hears the end.
+				waitMobile(t, "the end reaches the phone", func() bool { return len(relay.sent()) == before+2 })
+				if w := relay.sent()[before+1]; w.Kind != protocol.EndedElsewhere || w.Handle != handle {
+					t.Fatalf("end wake %+v", w)
+				}
+			})
+		}
+	})
+}

@@ -85,6 +85,9 @@
        "subject",
        "note"
       ],
+      "forward": "any",
+      "forward_addresses": 5,
+      "forward_domains": [],
       "max_pages": 50,
       "max_upload_bytes": 20000000,
       "pdf": false,

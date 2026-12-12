@@ -3,6 +3,8 @@ package reports
 import (
 	"strings"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 )
 
 // Column helpers.
@@ -14,14 +16,35 @@ func derivedCol(k string, t ColumnType, fn func(Row) any) Column {
 	return Column{Key: k, Type: t, Agg: AggDerived, Derive: fn}
 }
 
-// The classes of a call by its outcome (docs/reports.md): answered, missed
-// (nobody answered, busy, not reachable), abandoned (the caller hung up
-// first) and failed (refused, no route, any other failure).
+// The classes of a call (docs/reports.md): a fax (a call that became a
+// fax: received, detected, taken as a fax, sent from a fax box), and for
+// every other call by its outcome: answered, missed (nobody answered,
+// busy, not reachable), abandoned (the caller hung up first) and failed
+// (refused, no route, any other failure). A fax call counts as a fax only,
+// never as an answered or missed call. A call that fax detection took
+// from ringing phones and that brought no page (missed as a fax, #1488)
+// is no fax call: it is a missed call whatever its outcome, and the time
+// the fax machine was on it is no talk time.
 const (
-	condAnswered  = "c.outcome = 'answered'"
-	condAbandoned = "c.outcome = 'cancelled'"
-	condMissed    = "c.outcome IN ('no_answer', 'busy', 'unavailable')"
-	condFailed    = "c.outcome NOT IN ('answered', 'cancelled', 'no_answer', 'busy', 'unavailable')"
+	condFax = calling.FaxCallCond
+	// condFaxMachine: a fax machine was on the call, also when it brought
+	// no page; queues and ring groups count no such caller (queues/wait.go).
+	condFaxMachine  = "EXISTS (SELECT 1 FROM call_segments fm WHERE fm.call_id = c.id AND fm.kind = 'fax')"
+	condVoice       = "NOT " + condFax
+	condMissedAsFax = calling.MissedAsFaxCond
+	condTalk        = condVoice + " AND NOT " + condMissedAsFax
+	condAnswered    = "c.outcome = 'answered' AND " + condTalk
+	condAbandoned   = "c.outcome = 'cancelled' AND " + condTalk
+	condMissed      = "(c.outcome IN ('no_answer', 'busy', 'unavailable') OR " + condMissedAsFax + ") AND " + condVoice
+	condFailed      = "c.outcome NOT IN ('answered', 'cancelled', 'no_answer', 'busy', 'unavailable') AND " + condTalk
+)
+
+// The classes of a call on a line (the trunk reports): what the line
+// carried and costs, a fax call like any other.
+const (
+	lineAnswered   = "c.outcome = 'answered'"
+	lineUnanswered = "c.outcome IN ('no_answer', 'busy', 'unavailable', 'cancelled')"
+	lineFailed     = "c.outcome NOT IN ('answered', 'cancelled', 'no_answer', 'busy', 'unavailable')"
 )
 
 // notCalls leaves out calls still up (no outcome yet) and journal entries
@@ -74,25 +97,26 @@ func (q *query) callWhere(dept string) string {
 // callMeasures are the numbers of a group of calls.
 func (q *query) callMeasures() string {
 	return strings.Join([]string{
-		q.count("1=1") + " AS calls",
+		q.count(condVoice) + " AS calls",
+		q.count(condFax) + " AS faxes",
 		q.count(condAnswered) + " AS answered",
 		q.count(condMissed) + " AS missed",
 		q.count(condAbandoned) + " AS abandoned",
 		q.count(condFailed) + " AS failed",
 		q.sum("CASE WHEN "+condAnswered+" THEN c.ring_ms ELSE 0 END") + " AS ring_ms_sum",
 		q.max("CASE WHEN "+condAnswered+" THEN c.ring_ms ELSE 0 END") + " AS ring_ms_max",
-		q.sum("c.talk_ms") + " AS talk_ms",
-		q.max("c.talk_ms") + " AS talk_ms_max",
+		q.sum("CASE WHEN "+condTalk+" THEN c.talk_ms ELSE 0 END") + " AS talk_ms",
+		q.max("CASE WHEN "+condTalk+" THEN c.talk_ms ELSE 0 END") + " AS talk_ms_max",
 	}, ", ")
 }
 
 // directionCounts count a group's calls by direction.
 func (q *query) directionCounts() string {
 	return strings.Join([]string{
-		q.count("c.direction = 'inbound'") + " AS inbound",
-		q.count("c.direction = 'outbound'") + " AS outbound",
-		q.count("c.direction = 'internal'") + " AS internal",
-		q.count("c.direction = 'emergency'") + " AS emergency",
+		q.count("c.direction = 'inbound' AND "+condVoice) + " AS inbound",
+		q.count("c.direction = 'outbound' AND "+condVoice) + " AS outbound",
+		q.count("c.direction = 'internal' AND "+condVoice) + " AS internal",
+		q.count("c.direction = 'emergency' AND "+condVoice) + " AS emergency",
 	}, ", ")
 }
 
@@ -100,7 +124,7 @@ func (q *query) directionCounts() string {
 func callColumns() []Column {
 	return []Column{
 		sumCol("calls", TypeCount), sumCol("answered", TypeCount), sumCol("missed", TypeCount),
-		sumCol("abandoned", TypeCount), sumCol("failed", TypeCount),
+		sumCol("abandoned", TypeCount), sumCol("failed", TypeCount), sumCol("faxes", TypeCount),
 		derivedCol("answered_percent", TypePercent, derivePercent("answered", "calls")),
 		hiddenSum("ring_ms_sum"),
 		derivedCol("ring_ms_avg", TypeDurationMS, deriveAvg("ring_ms_sum", "answered")),
@@ -232,7 +256,7 @@ func init() {
 		},
 		rows: func(q *query) ([]Row, int, error) {
 			rows, err := q.readRows(`WITH p AS (SELECT c.from_extension_id, c.to_extension_id, c.answered_extension_id, c.outcome, c.talk_ms, c.ring_ms
-				FROM calls c WHERE ` + q.callWhere("-") + `),
+				FROM calls c WHERE ` + q.callWhere("-") + ` AND ` + condVoice + `),
 			r AS (
 				SELECT from_extension_id AS ext, 1 AS made, CASE WHEN outcome = 'answered' THEN 1 ELSE 0 END AS made_answered,
 					0 AS received, 0 AS answered, talk_ms AS talk, 0 AS ring FROM p WHERE from_extension_id <> ''
@@ -349,7 +373,7 @@ func init() {
 		},
 		rows: func(q *query) ([]Row, int, error) {
 			rows, err := q.readRows(`WITH p AS (SELECT ` + q.localDay("c.started_at") + ` AS period, c.from_extension_id, c.to_extension_id,
-				c.answered_extension_id, c.talk_ms FROM calls c WHERE ` + q.callWhere("-") + `),
+				c.answered_extension_id, c.talk_ms FROM calls c WHERE ` + q.callWhere("-") + ` AND ` + condVoice + `),
 			r AS (
 				SELECT period, from_extension_id AS ext, 1 AS made, 0 AS received, 0 AS answered, talk_ms AS talk FROM p WHERE from_extension_id <> ''
 				UNION ALL

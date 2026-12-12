@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_caller.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/device_contacts.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
@@ -122,16 +123,21 @@ class _ContactsListPane extends ConsumerWidget {
             (state.phoneContacts.isNotEmpty || state.query.isNotEmpty));
 
     final content = <Widget>[
-      FilterChips<ContactsSection>(
-        values: ContactsSection.values,
-        selected: state.section,
-        labelOf: (s) => switch (s) {
-          ContactsSection.phonebook => l10n.contactsPhonebook,
-          ContactsSection.phone => l10n.contactsOnPhone,
-        },
-        onChanged: (s) => unawaited(notifier.setSection(s)),
-      ),
-      if (showSearch) ...[
+      // A computer has no address book the app reads: the phonebook alone,
+      // without a choice of one (#1194).
+      if (!isDesktopPlatform)
+        FilterChips<ContactsSection>(
+          values: ContactsSection.values,
+          selected: state.section,
+          labelOf: (s) => switch (s) {
+            ContactsSection.phonebook => l10n.contactsPhonebook,
+            ContactsSection.phone => l10n.contactsOnPhone,
+          },
+          onChanged: (s) => unawaited(notifier.setSection(s)),
+        ),
+      // On a computer the column's own field searches the contacts (one
+      // search field per screen).
+      if (showSearch && !isDesktopPlatform) ...[
         const SizedBox(height: NeoSpace.s2),
         NeoTextField(
           label: l10n.contactsSearch,
@@ -268,14 +274,15 @@ class _ContactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final primary = contact.primaryCallableNumber ?? contact.numbers.firstOrNull;
     final formatted = primary == null ? '' : formatNumber(primary.number);
-    final subtitle = contact.company.isNotEmpty && contact.company != contact.name
-        ? (formatted.isNotEmpty ? '${contact.company}, $formatted' : contact.company)
-        : formatted;
+    final company = contact.company.isNotEmpty && contact.company != contact.name ? contact.company : '';
+    final subtitle = [company, formatted].where((t) => t.isNotEmpty).join(', ');
 
     return NeoRow(
       leading: Avatar(name: contact.name),
       title: contact.name,
-      subtitle: subtitle.isEmpty ? null : subtitle,
+      // The company may be cut at its end; the number is whole or not there.
+      subtitleWidget: subtitle.isEmpty ? null : NumberLine(before: company, number: formatted),
+      tooltip: isDesktopPlatform ? contact.name : null,
       trailing: const Icon(NeoIcons.next),
       selected: selected,
       semanticLabel: subtitle.isEmpty ? contact.name : '${contact.name}, $subtitle',

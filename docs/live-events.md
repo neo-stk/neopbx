@@ -65,7 +65,7 @@ is about.
 
 | Type | Member | Who gets it |
 |---|---|---|
-| `call.started`, `call.ringing`, `call.answered`, `call.held`, `call.resumed`, `call.changed`, `call.transferred`, `call.ended` | `call` | `call.view` in the call's department, and the people whose extension takes part |
+| `call.started`, `call.ringing`, `call.answered`, `call.held`, `call.resumed`, `call.changed`, `call.transferred`, `call.fax`, `call.ended` | `call` | `call.view` in the call's department, and the people whose extension takes part |
 | `call.move` | `move` | the person whose call moves, and `call.view` in the call's department ([own-devices.md](own-devices.md)) |
 | `device.registration` | `device` | `device.view` in the device's department, and the owner of its extension |
 | `trunk.state`, `trunk.calls`, `trunk.testing` | `trunk` | `trunk.view` in a department the trunk is assigned to, as `GET /api/trunks` lists it; a trunk without departments only for system roles |
@@ -74,11 +74,13 @@ is about.
 | `pbx.link` | `link` | everyone signed in |
 | `queue.changed` | `queue` | `queue.view` in the queue's department, the queue's supervisors (full view), and the queue's own agents (only `id`, `waiting`, `logged_in`, `state`) ([supervisor.md](supervisor.md#live-events)) |
 | `parking.changed` | `slot` | `parking.view` in the slot's department |
+| `emergency.changed` | none | everyone signed in: the server's country and so its emergency numbers changed; the apps read `GET /api/emergency/numbers` again |
 | `conference.changed` | `room` | `conference.view` in the room's department, and the people of its moderator extensions |
 | `hotdesk.changed` | `desk` | `device.view` in the phone's department, and the person logged in |
 | `chat.message`, `chat.conversation`, `chat.read`, `chat.typing` | `chat` | the conversation's readers (members, candidates or assignee, plus `chat.edit` supervisors for external conversations) ([chat.md](chat.md#live-events-and-notifications)) |
 | `chat.online` | `chat` | other accounts that may see the person in `GET /api/chat/people` (own departments, `presence.view`, or published departments outside multi-company mode) or share a direct/group conversation within the same company (or with a host system role) |
 | `voicemail.message_created`, `voicemail.message_updated`, `voicemail.message_deleted`, `voicemail.box_updated` | `voicemail` | the box's owner extension, the member extensions of a shared box, and `voicemail.view` or `voicemail.edit` in the box's department |
+| `fax.changed` | `fax` | the box's readers (the person of a personal box, the members of a team's box, the members of a department's box), `fax.edit` in the box's department, and `fax.view` there for every box but a person's own (decision P107) |
 | `calls.missed_seen` | `missed_calls` | only the signed-in account whose missed calls were marked seen |
 | `app_enrolment.redeemed` | `enrolment` | the account whose setup code was redeemed (own sockets only, not while an admin is signed in as that account) |
 
@@ -117,7 +119,9 @@ The shape of `GET /api/calls/live` (`LiveCall` in openapi.json):
       {"extension_id": "1", "extension": "200", "name": "Clara Fernhill", "device_id": "1", "number": "", "trunk_id": ""},
       {"extension_id": "6", "extension": "301", "name": "Ben Schulz", "device_id": "9", "number": "", "trunk_id": ""}
     ],
-    "held_by": null
+    "held_by": null,
+    "kind": "voice",
+    "fax": null
   }
 }
 ```
@@ -130,6 +134,13 @@ The shape of `GET /api/calls/live` (`LiveCall` in openapi.json):
   transfer handling), so `call.ended` follows at once.
 - `call.ended` carries `outcome` (as in the call journal), `ended_by` (`caller`, `callee`,
   `system`) and `ended_at`. The call then leaves the live list; the journal has its record.
+- `kind` is `fax` for a call that became a fax (received into a box, detected, taken as a fax, or
+  sent from a box from its first moment) and `voice` for every other. A fax call's `fax` has
+  `box_id`, `direction` (`in`, `out`), `stage` (`dialling`, `connected`, `transferring`, `ended`),
+  `page`, `pages_done`, `page_count` (a sent fax's, 0 for a received one), `rate_bps` and `t38`;
+  a voice call's is null. `call.fax` carries a fax call whose fax got further (a page, the speed,
+  the stage), at most once a second ([fax.md](fax.md#a-fax-call-in-the-call-data)). Webhooks do not
+  get `call.fax`.
 
 ### move
 
@@ -275,6 +286,23 @@ Sent when a voicemail message arrives, changes (heard state or transcript status
 - `message_id`, `heard` and `transcript_status` are omitted on `voicemail.box_updated` and when empty; `deleted` is true on `voicemail.box_updated` when a box was deleted.
 - Moving a message between boxes publishes `voicemail.message_deleted` for the source box (to its audience) and `voicemail.message_created` for the destination box (to its audience).
 - Delivered only to accounts that may open the box over HTTP: the box's owner extension, shared box members, and accounts with `voicemail.view` or `voicemail.edit` in the box's department.
+
+### fax
+
+Sent when a fax of a box arrives or is queued, at each step of its sending or receiving, and when
+it is read, marked unread or deleted. `event` says what happened: `received`, `queued`, `sending`,
+`receiving`, `progress` (a running fax got further: a page, the speed, the stage), `sent`,
+`failed`, `retry_scheduled`, `cancelled`, `read`, `unread` or `deleted`. The message carries how far
+the fax got, with the members of `GET /api/faxes/{id}`: `stage`, `page`, `pages_done`, `pages`,
+`rate_bps`, `t38`, `attempts`, `max_attempts`, `next_attempt_at` and `error`
+([fax.md](fax.md#progress), which has the model and two example sequences). A running fax goes out
+at most once a second, with its newest state. The web caller's Fax tab loads its list and its unread
+count again and tells about a fax that arrived ([fax.md](fax.md#reading-faxes-in-the-web-caller)).
+
+```json
+{"type": "fax.changed", "at": "…", "fax": {"id": "41", "box_id": "3", "department_id": "2", "direction": "out", "status": "sending", "event": "progress", "stage": "sending", "page": 3, "pages_done": 2, "pages": 7, "rate_bps": 14400, "t38": true, "attempts": 1, "max_attempts": 3, "next_attempt_at": null, "error": ""}}
+{"type": "fax.changed", "at": "…", "fax": {"id": "31", "box_id": "4", "department_id": "1", "direction": "in", "status": "received", "event": "read", "stage": "done", "page": 0, "pages_done": 2, "pages": 2, "rate_bps": 9600, "t38": false, "attempts": 0, "max_attempts": 1, "next_attempt_at": null, "error": ""}}
+```
 
 ### missed_calls
 

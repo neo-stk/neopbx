@@ -6,6 +6,8 @@
   call.ended over /ws/console-events (no polling loop).
 -->
 <script lang="ts">
+	import Icon from '#lib/ui/Icon.svelte';
+	import { allBoxes } from '#lib/api/fax.ts';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -244,7 +246,21 @@
 			);
 		});
 	});
-	const names = $derived(callNameLookupFrom(filters));
+	// The names of the fax boxes in reach, for fax calls; read once a fax call shows
+	let faxBoxNames = $state.raw(new Map<string, string>());
+	let faxBoxesAsked = false;
+	$effect(() => {
+		if (faxBoxesAsked || !rows.some((c) => c.kind === 'fax')) return;
+		faxBoxesAsked = true;
+		allBoxes().then(
+			(boxes) => (faxBoxNames = new Map(boxes.map((b) => [b.id, b.name]))),
+			() => {}
+		);
+	});
+	const names = $derived({
+		...callNameLookupFrom(filters),
+		faxBox: (id: string) => faxBoxNames.get(id) ?? ''
+	});
 	const quickQueues = $derived((filters?.queues ?? []).slice(0, 3));
 
 	// Live call.ended updates over WebSocket (zero polling loop)
@@ -672,7 +688,8 @@
 				<div class="list-rows" bind:this={listEl} tabindex="-1">
 					{#each rows as c (c.id)}
 						{@const primary = callPrimaryParty(c, t('calls.anonymous'), t('calls.help_line'))}
-						{@const missed = isMissedCall(c)}
+						{@const fax = c.kind === 'fax'}
+						{@const missed = !fax && isMissedCall(c)}
 						{@const subParts = callRowSummaryParts(c, names, t)}
 						{@const durSec = callDurationSeconds(c)}
 						<a
@@ -682,12 +699,16 @@
 						>
 							<span
 								class={['dir-ic', missed && 'is-missed']}
-								title={missed
-									? t('supervisor.calls_filter_missed')
-									: t(DIRECTION_KEY[c.direction] ?? 'calls.direction_inbound')}
+								title={fax
+									? t('fax.call_fax')
+									: missed
+										? t('supervisor.calls_filter_missed')
+										: t(DIRECTION_KEY[c.direction] ?? 'calls.direction_inbound')}
 								aria-hidden="true"
 							>
-								{#if missed}
+								{#if fax}
+									<Icon name="fax" />
+								{:else if missed}
 									<svg
 										viewBox="0 0 24 24"
 										width="16"

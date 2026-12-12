@@ -115,8 +115,10 @@ ring together.
   of Asterisk's configuration, within seconds. Adding a device and New password ask for the same
   step-up as Show password, because each hands out a working SIP login (#372). Show password and
   New password count against one limit of the account that acts, 30 an hour through its sessions
-  and API tokens together, the admin's during "sign in as"; past it the console says to wait and the
-  refusal goes into the audit log (`device.password_reveal_refused`).
+  and API tokens together, the admin's during "sign in as", shared with a phone's URL and window
+  (provisioning.md, "SIP logins from the console"); past it the console says what the person can do
+  and in how many minutes, and the refusal goes into the audit log (`device.password_reveal_refused`).
+  Adding a device has its own limit of 100 an hour (`device_add_limited`).
 - **Edit** changes the name, the transport, the device's emergency caller ID and whether it is on.
   The kind stays; a device of another kind is a new device.
 - **Registration** comes from Asterisk's endpoint events, which the link to Asterisk follows

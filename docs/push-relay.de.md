@@ -1,6 +1,6 @@
 # Push für die Handy-App
 
-NeoPBX weckt die Handy-App bei Anrufen, Chatnachrichten und neuen Sprachnachrichten. Die App
+NeoPBX weckt die Handy-App bei Anrufen, Chatnachrichten, neuen Sprachnachrichten und Faxen. Die App
 liest die Details von deiner Telefonanlage. Unter Einstellungen → Allgemein → Push für die
 Handy-App kannst du den Dienst ausschalten oder ein eigenes Relay auswählen. Standardmäßig
 verwendet NeoPBX `https://push.neopbx.org`. Auf der Seite Telefonanlage siehst du die Registrierung
@@ -10,7 +10,7 @@ und die Zustellzahlen seit dem Start der Telefonanlage.
 
 Das Relay erhält das Push-Token des Geräts, die Plattform, die Art des Wecksignals und eine
 zufällige Kennung. Apple und Google erhalten das Push-Token und ein Signal mit der zufälligen
-Kennung. Name und Nummer der anrufenden Person, Chattexte und Sprachnachrichten bleiben auf
+Kennung. Name und Nummer der anrufenden Person, Chattexte, Sprachnachrichten und Faxe bleiben auf
 deiner Telefonanlage. Das Relay protokolliert bei Zustellfehlern einen kurzen Hash des Tokens.
 Die Kennung allein berechtigt niemanden, Daten von deiner Telefonanlage abzurufen. Da das Relay
 keine Geräteliste führt, kann ein registrierter Server ein ihm bekanntes Push-Token nur mit seiner

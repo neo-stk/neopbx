@@ -3,14 +3,14 @@
 // with the app. Built from the pinned sources, so no app depends on files
 // from CI.
 //
-// The first build of a target takes some minutes (OpenSSL for the phones
-// and macOS, then libre, baresip, Opus, libg722, speexdsp); it is kept in
+// The first build of a target takes some minutes (OpenSSL for every system
+// but Linux, then libre, baresip, Opus, libg722, speexdsp); it is kept in
 // the hooks' shared folder and built again only when native/ changes.
 //
 // It needs bash (on Windows the one of Git for Windows), git, CMake and a C
-// compiler; perl and make for OpenSSL (Android, iOS, macOS); OpenSSL 3 on
-// Linux (libssl-dev) and Windows (C:\Program Files\OpenSSL); and for
-// Android the NDK the app builds with.
+// compiler; perl and make for OpenSSL (Android, iOS, macOS), on Windows
+// Strawberry Perl and Visual Studio's C++ tools; OpenSSL 3 on Linux
+// (libssl-dev); and for Android the NDK the app builds with.
 import 'dart:convert';
 import 'dart:io';
 
@@ -45,17 +45,6 @@ void main(List<String> args) async {
         file: lib.uri,
       ),
     );
-    // Windows: the OpenSSL DLLs sipcore.dll was linked against, beside it.
-    if (code.targetOS == OS.windows) {
-      for (final dll in Directory.fromUri(out.uri.resolve('prefix/bin/')).listSync().whereType<File>()) {
-        final name = dll.uri.pathSegments.last;
-        if (name.startsWith('libssl-') || name.startsWith('libcrypto-')) {
-          output.assets.code.add(
-            CodeAsset(package: input.packageName, name: 'src/$name', linkMode: DynamicLoadingBundled(), file: dll.uri),
-          );
-        }
-      }
-    }
   });
 }
 

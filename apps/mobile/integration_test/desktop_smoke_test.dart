@@ -26,11 +26,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:neopbx/app/app.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/headset/headset_buttons.dart';
+import 'package:neopbx/features/desktop/policy.dart';
+import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 
 import '../tool/src/ecdsa_p256.dart';
 
@@ -69,6 +74,17 @@ void main() {
     return future;
   }
 
+  // The app takes the policy file the smoke test made: phone links off and
+  // fixed by the administrator.
+  Future<void> expectApplied(WidgetTester tester, ProviderContainer container) async {
+    container.invalidate(desktopPolicyProvider);
+    final policy = await pumpWhileWaiting(tester, container.read(desktopPolicyProvider.future));
+    expect(policy.openPhoneLinks, isFalse, reason: 'problems: ${policy.problems}');
+    final settings = await pumpWhileWaiting(tester, container.read(desktopSettingsProvider.future));
+    expect(settings.openPhoneLinks, isFalse);
+    debugPrint('desktop smoke: the app applied the policy file');
+  }
+
   testWidgets('desktop: signs in with the system key store, takes a second start\'s link, carries audio over WebRTC', (
     tester,
   ) async {
@@ -104,6 +120,43 @@ void main() {
     }
 
     final before = await pumpWhileWaiting(tester, windowState());
+
+    // The log on this system: its folder is the account's alone (on
+    // Windows an access list with one entry), and lines reach the file.
+    final logDir = Directory.systemTemp.createTempSync('neopbx-smoke-log');
+    addTearDown(() => logDir.deleteSync(recursive: true));
+    final log = AppLog('${logDir.path}${Platform.pathSeparator}logs');
+    log.log('lifecycle', {'state': 'resumed'});
+    await pumpWhileWaiting(tester, log.flush());
+    expect(log.on, isTrue, reason: 'the log made its folder the account\'s alone: ${log.problem}');
+    expect(File(log.path).readAsStringSync(), contains('"event":"lifecycle"'));
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      // Protected, owned by the account, the account's full control its only
+      // entry; the file takes the folder's.
+      final acl = await pumpWhileWaiting(
+        tester,
+        Process.run(
+          'powershell',
+          [
+            '-NoProfile',
+            '-Command',
+            r'$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; '
+                r'$sid = [System.Security.Principal.SecurityIdentifier]; '
+                r'foreach ($p in @($env:LOG_DIR, $env:LOG_FILE)) { $a = Get-Acl -LiteralPath $p; '
+                r'"$($a.AreAccessRulesProtected) $($a.GetOwner($sid).Value -eq $me) '
+                r'$(@($a.GetAccessRules($true, $true, $sid) | Where-Object { $_.IdentityReference.Value -ne $me }).Count) '
+                r'$(@($a.GetAccessRules($true, $true, $sid)).Count)" }',
+          ],
+          environment: {'LOG_DIR': log.directory, 'LOG_FILE': log.path},
+        ),
+      );
+      debugPrint('desktop smoke: the log\'s access lists: ${acl.stdout}');
+      expect('${acl.stdout}'.trim().split(RegExp(r'\s*\n\s*')), ['True True 0 1', 'False True 0 1']);
+    } else {
+      expect(FileStat.statSync(log.directory).mode & 0x1ff, 0x1c0);
+      expect(FileStat.statSync(log.path).mode & 0x1ff, 0x180);
+    }
+    await pumpWhileWaiting(tester, log.close());
 
     // 1. Sign in through the screens.
     await waitForFinder(tester, find.byKey(const ValueKey('address')));
@@ -179,6 +232,49 @@ void main() {
       expect(values![1], greaterThanOrEqualTo(76));
     }
 
+    // The tray: Windows' notification area and macOS's menu bar take the
+    // icon; the Linux runner's session has no StatusNotifier host.
+    container.listen(trayProvider, (_, _) {});
+    final trayEnd = DateTime.now().add(const Duration(seconds: 10));
+    while (!container.read(trayShownProvider) && DateTime.now().isBefore(trayEnd)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final trayShown = container.read(trayShownProvider);
+    debugPrint('desktop smoke: tray icon ${trayShown ? 'shown' : 'not shown (no tray on this desktop)'}');
+    if (defaultTargetPlatform != TargetPlatform.linux) {
+      expect(trayShown, isTrue, reason: 'the system takes the tray icon');
+    }
+
+    // The shortcut Show NeoPBX opens the column from wherever the person
+    // is: pressed for real through the X server (Linux) or SendInput
+    // (Windows). macOS sends keys to apps only with accessibility rights.
+    container.listen(shortcutsProvider, (_, _) {});
+    final canPress =
+        defaultTargetPlatform == TargetPlatform.windows ||
+        (defaultTargetPlatform == TargetPlatform.linux && caps.mode == DockMode.x11Dock);
+    if (canPress) {
+      expect(await pumpWhileWaiting(tester, container.read(globalShortcutsSupportedProvider.future)), isTrue);
+      await tester.pump(const Duration(milliseconds: 500));
+      container.read(stripProvider.notifier).fold();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(container.read(stripProvider).expanded, isFalse);
+      final press = defaultTargetPlatform == TargetPlatform.linux
+          ? Process.run('xdotool', ['key', 'ctrl+shift+space'])
+          : Process.run('powershell', [
+              '-NoProfile',
+              '-Command',
+              r"Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^+ ')",
+            ]);
+      final pressed = await pumpWhileWaiting(tester, press);
+      expect(pressed.exitCode, 0, reason: '${pressed.stderr}');
+      final shortcutEnd = DateTime.now().add(const Duration(seconds: 10));
+      while (!container.read(stripProvider).expanded && DateTime.now().isBefore(shortcutEnd)) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(container.read(stripProvider).expanded, isTrue, reason: 'Ctrl+Shift+Space opens the column');
+      debugPrint('desktop smoke: the global shortcut Ctrl+Shift+Space opened the column');
+    }
+
     // 4. A second start hands its link to this app, which asks before it
     // calls: one NeoPBX per session.
     final exe = Platform.resolvedExecutable;
@@ -217,6 +313,194 @@ void main() {
         expect(undocked!['appBar'], isFalse);
         expect(undocked['workArea'], before!['workArea'], reason: 'the shell has its edge back');
       }
+    }
+
+    // Closing the window (a window again) with the tray there: Windows
+    // sends WM_CLOSE, the runner hands it to the app (onClose), and the
+    // first close asks once whether NeoPBX keeps running. Keep running
+    // hides the window.
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      final close = await pumpWhileWaiting(
+        tester,
+        Process.run('powershell', [
+          '-NoProfile',
+          '-Command',
+          r'$t = Add-Type -PassThru -Name W -Namespace N -MemberDefinition '
+              "'[DllImport(\"user32.dll\")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'; "
+              r'[void]$t::PostMessage((Get-Process -Id '
+              '$pid'
+              r').MainWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)',
+        ]),
+      );
+      expect(close.exitCode, 0, reason: '${close.stderr}');
+      await waitForFinder(tester, find.byKey(const ValueKey('tray-close')), timeout: const Duration(seconds: 10));
+      await tapWhenReachable(tester, find.byKey(const ValueKey('tray-close-keep')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(container.read(desktopSettingsProvider).value?.keepInTray, isTrue);
+      await pumpWhileWaiting(tester, container.read(desktopWindowProvider).show());
+    }
+
+    // The policy file on a real Windows (#1476): made by hand as the
+    // runner's administrator with the access ProgramData gives, it is read;
+    // then one change at a time that would let a standard user change or
+    // replace it, and each is refused.
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      final programData = Platform.environment['ProgramData'] ?? r'C:\ProgramData';
+      final folder = Directory('$programData\\NeoPBX');
+      expect(folder.existsSync(), isFalse, reason: 'the runner has no policy of its own');
+      // No file: the check starts no PowerShell, as at every start without one.
+      final started = <String>[];
+      final none = await pumpWhileWaiting(
+        tester,
+        readPolicyFile(
+          '${folder.path}\\policy.json',
+          platform: TargetPlatform.windows,
+          run: (exe, args) async {
+            started.add(exe);
+            return (exitCode: 0, stdout: 'NONE', stderr: '');
+          },
+        ),
+      );
+      expect(none, same(PolicyFile.none));
+      expect(started, isEmpty);
+      debugPrint('desktop smoke: no policy file, no PowerShell started');
+      folder.createSync();
+      final file = File('${folder.path}\\policy.json')..writeAsStringSync('{"open_phone_links": false}');
+      addTearDown(() {
+        if (Link(folder.path).existsSync()) Link(folder.path).deleteSync();
+        for (final d in [folder, Directory('${folder.path}-real')]) {
+          if (d.existsSync()) d.deleteSync(recursive: true);
+        }
+      });
+      Future<PolicyFile> readIt() => pumpWhileWaiting(
+        tester,
+        readPolicyFile(file.path, platform: TargetPlatform.windows, deadline: const Duration(seconds: 60)),
+      );
+      Future<void> run(String program, List<String> args) async {
+        final r = await pumpWhileWaiting(tester, Process.run(program, args));
+        expect(r.exitCode, 0, reason: '$program ${args.join(' ')}: ${r.stdout} ${r.stderr}');
+      }
+
+      final made = await readIt();
+      debugPrint('desktop smoke: the policy file made by hand: ${made.problem ?? 'read'}');
+      expect(made.problem, isNull);
+      expect(made.text, '{"open_phone_links": false}');
+      await expectApplied(tester, container);
+
+      // Every user may change the file.
+      await run('icacls', [file.path, '/grant', '*S-1-5-32-545:(M)']);
+      expect((await readIt()).problem, 'file_writable');
+      await run('icacls', [file.path, '/remove:g', '*S-1-5-32-545']);
+      expect((await readIt()).problem, isNull);
+
+      // Every user may delete what is in the folder.
+      await run('icacls', [folder.path, '/grant', '*S-1-5-32-545:(DC)']);
+      expect((await readIt()).problem, 'file_writable');
+      await run('icacls', [folder.path, '/remove:g', '*S-1-5-32-545']);
+      expect((await readIt()).problem, isNull);
+
+      // A standard user's file.
+      final user = 'neopbxsmoke';
+      // 14 characters at most, or net user stops to ask.
+      final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+      final password = 'Np7!${stamp.substring(stamp.length - 8)}xQ';
+      final added = await pumpWhileWaiting(tester, Process.run('net', ['user', user, password, '/add', '/y']));
+      if (added.exitCode == 0) {
+        addTearDown(() => Process.runSync('net', ['user', user, '/delete']));
+        await run('icacls', [file.path, '/setowner', user]);
+        expect((await readIt()).problem, 'file_owner');
+        await run('icacls', [file.path, '/setowner', '*S-1-5-32-544']);
+        expect((await readIt()).problem, isNull);
+      } else {
+        debugPrint('desktop smoke: no standard user on this runner: ${added.stdout} ${added.stderr}');
+      }
+
+      // The folder is a junction to another one.
+      folder.renameSync('${folder.path}-real');
+      await run('cmd', ['/c', 'mklink', '/J', folder.path, '${folder.path}-real']);
+      expect((await readIt()).problem, 'file_link');
+      debugPrint('desktop smoke: the policy file is read as made, and refused for each change');
+    }
+
+    // Linux and macOS: root's file in root's folder, made through sudo where
+    // the runner allows it, is read; on macOS an access list that lets
+    // another account write it is refused.
+    if (defaultTargetPlatform == TargetPlatform.linux || defaultTargetPlatform == TargetPlatform.macOS) {
+      final mac = defaultTargetPlatform == TargetPlatform.macOS;
+      final path = policyFilePath(defaultTargetPlatform, const {})!;
+      final folder = path.substring(0, path.lastIndexOf('/'));
+      Future<ProcessResult> sudo(List<String> args) => pumpWhileWaiting(tester, Process.run('sudo', ['-n', ...args]));
+      final exists = await pumpWhileWaiting(tester, Process.run('test', ['-e', folder]));
+      final made = exists.exitCode != 0 && (await sudo(['mkdir', '-p', '-m', '755', folder])).exitCode == 0;
+      if (made) {
+        addTearDown(() => Process.runSync('sudo', ['-n', 'rm', '-rf', folder]));
+        final tmp = File('${Directory.systemTemp.path}/neopbx-policy-${DateTime.now().microsecondsSinceEpoch}.json')
+          ..writeAsStringSync('{"open_phone_links": false}');
+        expect((await sudo(['install', '-m', '644', '-o', 'root', tmp.path, path])).exitCode, 0);
+        tmp.deleteSync();
+        Future<PolicyFile> readIt() => pumpWhileWaiting(tester, readPolicyFile(path, platform: defaultTargetPlatform));
+        final read = await readIt();
+        debugPrint('desktop smoke: root\'s policy file: ${read.problem ?? 'read'}');
+        expect(read.text, '{"open_phone_links": false}');
+        await expectApplied(tester, container);
+        if (mac) {
+          final user = Platform.environment['USER'] ?? 'runner';
+          expect((await sudo(['chmod', '+a', 'user:$user allow write', path])).exitCode, 0);
+          expect((await readIt()).problem, 'file_access_list');
+          expect((await sudo(['chmod', '-N', path])).exitCode, 0);
+          expect((await sudo(['chmod', '+a', 'group:everyone deny delete', path])).exitCode, 0);
+          expect((await readIt()).problem, isNull, reason: 'a deny entry is fine');
+        }
+      } else {
+        debugPrint('desktop smoke: no root\'s policy file made on this runner');
+        expect(
+          const String.fromEnvironment('NEOPBX_TEST_ROOT_POLICY'),
+          isNot('required'),
+          reason: 'this runner allows sudo: root\'s policy file must be made and read',
+        );
+      }
+    }
+
+    // A headset's buttons (#1482): Windows sends them as WM_APPCOMMAND to
+    // the window in front. The app takes them only while a call rings or
+    // runs; posted before, they are not the app's.
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      final buttons = container.read(headsetButtonsProvider);
+      final pressed = <HeadsetButton>[];
+      final sub = buttons.pressed.listen(pressed.add);
+      Future<void> appCommand(int command) async {
+        final posted = await pumpWhileWaiting(
+          tester,
+          Process.run('powershell', [
+            '-NoProfile',
+            '-Command',
+            r'$t = Add-Type -PassThru -Name A -Namespace N -MemberDefinition '
+                "'[DllImport(\"user32.dll\")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'; "
+                r'[void]$t::PostMessage((Get-Process -Id '
+                '$pid'
+                r').MainWindowHandle, 0x319, [IntPtr]::Zero, [IntPtr]'
+                '${command << 16})',
+          ]),
+        );
+        expect(posted.exitCode, 0, reason: '${posted.stderr}');
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      // APPCOMMAND_MEDIA_PLAY_PAUSE (14), APPCOMMAND_MIC_ON_OFF_TOGGLE (44),
+      // APPCOMMAND_MEDIA_STOP (13).
+      await appCommand(14);
+      expect(pressed, isEmpty, reason: 'no call: the buttons are not the app\'s');
+      await pumpWhileWaiting(tester, buttons.setActive(true));
+      await appCommand(14);
+      await appCommand(44);
+      await appCommand(13);
+      await pumpWhileWaiting(tester, buttons.setActive(false));
+      await appCommand(14);
+      await sub.cancel();
+      expect(pressed, [HeadsetButton.call, HeadsetButton.mute, HeadsetButton.hangUp]);
+      debugPrint('desktop smoke: a headset\'s play/pause, microphone and stop reached the app as app commands');
     }
 
     // The rest needs no phone system: stop the call service now, so that a

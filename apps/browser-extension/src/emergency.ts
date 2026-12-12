@@ -23,16 +23,33 @@ export function keptList(s: Stored): EmergencyList | null {
 /** Reads the server's list and keeps it; keeps the old one when the server does not answer. */
 export async function refreshEmergencyList(
 	f: Fetch,
-	area: chrome.storage.StorageArea = chrome.storage.local
+	area: chrome.storage.StorageArea = chrome.storage.local,
+	timeoutMs?: number
 ): Promise<void> {
 	const s = await load(area);
 	if (!s.server || !s.token || s.token_ended) return;
 	try {
-		const list = await emergencyNumbers(f, s.server, s.token);
+		const list = await emergencyNumbers(f, s.server, s.token, timeoutMs);
 		await area.set({ emergency_list: JSON.stringify({ server: s.server, list }) });
 	} catch {
 		// Not reachable: the kept list, or every country's numbers
 	}
+}
+
+/**
+ * How long a link or a selection waits for the server's current list before
+ * the kept one decides: the country may have changed since (#1362).
+ */
+export const FRESH_LIST_WAIT_MS = 1_500;
+
+/** Whether a number is an emergency number of the paired server, by its list read just now when it answers in time. */
+export async function isEmergencyCallNow(
+	number: string,
+	f: Fetch,
+	area: chrome.storage.StorageArea = chrome.storage.local
+): Promise<boolean> {
+	await refreshEmergencyList(f, area, FRESH_LIST_WAIT_MS);
+	return isEmergencyCall(number, area);
 }
 
 /** Whether a number is an emergency number of the paired server. */

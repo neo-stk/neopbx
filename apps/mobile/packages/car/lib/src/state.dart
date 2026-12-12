@@ -278,7 +278,11 @@ class CarCall {
     this.onHoldName,
     this.canTransfer = true,
     this.canAdd = true,
+    this.fax = false,
   });
+
+  /// The call is a fax: the car shows it as one, with Hang up only.
+  final bool fax;
 
   final String name;
   final String number;

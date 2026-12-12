@@ -21,6 +21,7 @@
 		"anonymous": false,
 		"emergency": false,
 		"help_line": false,
+		"missed_as_fax": false,
 		"started_at": "2026-12-04T17:57:13.000Z",
 		"answered_at": null,
 		"ended_at": "2026-12-04T17:57:15.000Z",

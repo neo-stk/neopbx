@@ -1,0 +1,423 @@
+{
+ "id": "fax/boxes-sendable",
+ "request": {
+  "method": "GET",
+  "path": "/api/fax/boxes?kind=user&sendable=true"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "+493023125004",
+        "header": "Fernhill IT Support",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Ben Schulz",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "receptionist"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Lea Brandt",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "group_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Tobias Lang",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Mira Novak",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Jonas Weber",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Clara Fernhill",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

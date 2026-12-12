@@ -16,6 +16,9 @@ import '../calls/call_service.dart';
 import '../chat/chat_providers.dart';
 import '../chat/chat_screen.dart';
 import '../dialpad/dial_screen.dart';
+import '../fax/fax_notifications.dart';
+import '../fax/fax_providers.dart';
+import '../fax/fax_shell.dart';
 import '../recent/recent_providers.dart';
 import '../voicemail/voicemail_providers.dart';
 
@@ -26,7 +29,11 @@ enum HomeTab {
   dial('/dial'),
   recent('/recent'),
   chat('/chat'),
-  voicemail('/voicemail');
+  voicemail('/voicemail'),
+
+  /// Fax: on a phone behind the Voicemail tab's switch (the bar keeps the
+  /// six tabs of P67), elsewhere an entry of its own.
+  fax('/fax');
 
   const HomeTab(this.path);
 
@@ -34,6 +41,9 @@ enum HomeTab {
 }
 
 const _tabletTabs = [HomeTab.team, HomeTab.contacts, HomeTab.recent, HomeTab.chat, HomeTab.voicemail];
+
+/// The tablet's list tabs: Fax next to Voicemail when the account has fax.
+List<HomeTab> tabletTabs({required bool fax}) => [..._tabletTabs, if (fax) HomeTab.fax];
 
 /// While a call is up the person can look at the tabs; the call then sits
 /// in the "Back to the call" strip.
@@ -74,12 +84,29 @@ class HomeShell extends ConsumerWidget {
     final missedCount = ref.watch(missedCallsCountProvider);
     final recentSemantic = missedCount > 0 ? l10n.tabsRecentCount('$missedCount') : l10n.tabsRecent;
     final voicemailUnread = ref.watch(voicemailUnreadCountProvider);
+    final hasFax = ref.watch(faxAvailableProvider);
+    ref.watch(faxEndNotifierProvider);
+    final faxUnread = hasFax ? ref.watch(faxUnreadCountProvider) : 0;
     final voicemailSemantic = voicemailUnread > 0 ? l10n.voicemailTabNewLabel('$voicemailUnread') : l10n.tabsVoicemail;
+    // On a phone the Voicemail tab holds both, with one count.
+    final messagesUnread = voicemailUnread + faxUnread;
+    final messagesSemantic = !hasFax
+        ? voicemailSemantic
+        : (messagesUnread > 0 ? l10n.faxTabNew('$messagesUnread') : '${l10n.tabsVoicemail}, ${l10n.tabsFax}');
+    final onMessages =
+        shell.currentIndex == HomeTab.voicemail.index || (hasFax && shell.currentIndex == HomeTab.fax.index);
 
     void goTab(int index) {
       if (call != null) ref.read(callBrowsingProvider.notifier).set(true);
       if (index == HomeTab.recent.index) {
         unawaited(ref.read(missedCallsSeenProvider.notifier).markSeen());
+      }
+      // The Voicemail tab of a phone opens the side of its switch the person
+      // used last; tapped again it goes back to that side's list.
+      if (!layout.isTablet && hasFax && index == HomeTab.voicemail.index) {
+        final last = ref.read(messagesSideProvider) ? HomeTab.fax.index : HomeTab.voicemail.index;
+        shell.goBranch(last, initialLocation: onMessages);
+        return;
       }
       shell.goBranch(index, initialLocation: index == shell.currentIndex);
     }
@@ -97,6 +124,9 @@ class HomeShell extends ConsumerWidget {
         call: elsewhere,
         onTake: source is MobileCallService ? () => unawaited(source.takeElsewhereCall(elsewhere)) : null,
       );
+    } else if (call == null && hasFax && shell.currentIndex != HomeTab.fax.index) {
+      // A fax being sent stays in sight outside the Fax view.
+      strip = const FaxSendingStrip();
     }
     final callView = call == null ? null : CallView(state: call, actions: source.actions);
 
@@ -106,9 +136,10 @@ class HomeShell extends ConsumerWidget {
         // The dial pad is always on the start side; the end side shows a list.
         WidgetsBinding.instance.addPostFrameCallback((_) => shell.goBranch(HomeTab.recent.index));
       }
+      final tabs = tabletTabs(fax: hasFax);
       final currentTab = HomeTab.values[shell.currentIndex];
-      final currentIdx = _tabletTabs.indexOf(currentTab);
-      final current = currentIdx >= 0 ? currentIdx : _tabletTabs.indexOf(HomeTab.recent);
+      final currentIdx = tabs.indexOf(currentTab);
+      final current = currentIdx >= 0 ? currentIdx : tabs.indexOf(HomeTab.recent);
       body = Row(
         children: [
           const SizedBox(width: NeoLayout.dialColumnWidth, child: DialScreen()),
@@ -120,14 +151,22 @@ class HomeShell extends ConsumerWidget {
                     children: [
                       ?strip,
                       NeoListTabs(
-                        tabs: [l10n.tabsTeam, l10n.tabsContacts, l10n.tabsRecent, l10n.tabsChat, l10n.tabsVoicemail],
-                        badges: [0, 0, missedCount, chatUnread, voicemailUnread],
-                        badgeKeys: const [
+                        tabs: [
+                          l10n.tabsTeam,
+                          l10n.tabsContacts,
+                          l10n.tabsRecent,
+                          l10n.tabsChat,
+                          l10n.tabsVoicemail,
+                          if (hasFax) l10n.tabsFax,
+                        ],
+                        badges: [0, 0, missedCount, chatUnread, voicemailUnread, if (hasFax) faxUnread],
+                        badgeKeys: [
                           null,
                           null,
-                          Key('recent_tab_badge'),
-                          Key('chat_tab_badge'),
-                          Key('voicemail_tab_badge'),
+                          const Key('recent_tab_badge'),
+                          const Key('chat_tab_badge'),
+                          const Key('voicemail_tab_badge'),
+                          if (hasFax) const Key('fax_tab_badge'),
                         ],
                         semanticLabels: [
                           l10n.tabsTeam,
@@ -135,9 +174,10 @@ class HomeShell extends ConsumerWidget {
                           recentSemantic,
                           chatSemantic,
                           voicemailSemantic,
+                          if (hasFax) faxUnread > 0 ? '${l10n.tabsFax}, $faxUnread' : l10n.tabsFax,
                         ],
                         current: current,
-                        onSelected: (i) => goTab(_tabletTabs[i].index),
+                        onSelected: (i) => goTab(tabs[i].index),
                       ),
                       Expanded(child: shell),
                     ],
@@ -151,6 +191,16 @@ class HomeShell extends ConsumerWidget {
           : Column(
               children: [
                 ?strip,
+                if (hasFax && onMessages)
+                  MessagesSwitch(
+                    fax: shell.currentIndex == HomeTab.fax.index,
+                    voicemailCount: voicemailUnread,
+                    faxCount: faxUnread,
+                    onChanged: (fax) {
+                      ref.read(messagesSideProvider.notifier).set(fax);
+                      shell.goBranch(fax ? HomeTab.fax.index : HomeTab.voicemail.index);
+                    },
+                  ),
                 Expanded(child: shell),
               ],
             );
@@ -203,7 +253,7 @@ class HomeShell extends ConsumerWidget {
                 ),
                 if (!layout.isTablet)
                   NeoTabBar(
-                    current: showCall ? null : shell.currentIndex,
+                    current: showCall ? null : (onMessages ? HomeTab.voicemail.index : shell.currentIndex),
                     onSelected: goTab,
                     tabs: [
                       NeoTab(icon: NeoIcons.team, label: l10n.tabsTeam),
@@ -226,9 +276,9 @@ class HomeShell extends ConsumerWidget {
                       NeoTab(
                         icon: NeoIcons.voicemail,
                         label: l10n.tabsVoicemail,
-                        badgeCount: voicemailUnread,
+                        badgeCount: messagesUnread,
                         badgeKey: const Key('voicemail_tab_badge'),
-                        semanticLabel: voicemailSemantic,
+                        semanticLabel: messagesSemantic,
                       ),
                     ],
                   ),

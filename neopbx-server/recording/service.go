@@ -179,6 +179,10 @@ type ended struct {
 	Pauses []Pause
 	Result string
 	Tracks []trackInfo
+	// LimitMS is the longest the file may be, 0 for no limit: a span
+	// that stopped because the call became a fax ends where it stopped,
+	// also when Asterisk stopped the tracks late.
+	LimitMS int64
 }
 
 type trackDone struct {
@@ -535,7 +539,7 @@ func (s *Service) finish(ctx context.Context, id string, p *pending) {
 	if p.start != nil {
 		retention, start = p.start.RetentionDays, p.start.At
 	}
-	if err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At); err != nil {
+	if err := s.makeFile(ctx, id, p.end.Tracks, retention, start, p.end.At, p.end.LimitMS); err != nil {
 		s.log.Error("could not make the file of a recording", "recording", id, "err", err)
 		_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, errorCode(err), id)
 	}
@@ -557,8 +561,9 @@ func errorCode(err error) string {
 
 // makeFile fetches a span's tracks from Asterisk, joins them into one
 // file in the media folder (encrypted when the setting says so) and marks
-// the recording ready. retention -1 keeps what the row has.
-func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time) error {
+// the recording ready. retention -1 keeps what the row has; limitMS > 0
+// cuts the file at that length.
+func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, retention int, start, end time.Time, limitMS int64) error {
 	port := s.recordings()
 	if port == nil {
 		return errors.New("recording: no link to Asterisk")
@@ -602,7 +607,7 @@ func (s *Service) makeFile(ctx context.Context, id string, tracks []trackInfo, r
 		return err
 	}
 	defer os.Remove(merged.Name())
-	duration, channels, err := mergeTracks(merged, parts)
+	duration, channels, err := mergeTracks(merged, parts, limitMS)
 	if cerr := merged.Close(); err == nil {
 		err = cerr
 	}
@@ -755,7 +760,7 @@ func (s *Service) recover(ctx context.Context) bool {
 		for _, t := range l.tracks {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
-		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{})
+		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, 0)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
@@ -855,6 +860,10 @@ func (s *Service) CheckStorage(ctx context.Context) StorageStatus {
 func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action, ext string, account int64) (State, error) {
 	var st State
 	err := withCall(ctx, callID, func(c *engine.Call) error {
+		if c.FaxCall() {
+			// A fax is never recorded (docs/fax.md).
+			return engine.ErrFaxCall
+		}
 		r, ok := c.Companion(CompanionName).(*recorder)
 		if !ok {
 			return ErrNoRecorder

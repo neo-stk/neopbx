@@ -62,7 +62,8 @@ const did = (id: string, number: string, dest: string | null = null, department 
 	break_destination: null,
 	holiday_destination: null,
 	created_at: '2026-12-05T09:00:00.000Z',
-	updated_at: '2026-12-05T09:00:00.000Z'
+	updated_at: '2026-12-05T09:00:00.000Z',
+	fax_detection: null
 });
 
 describe('the extension list in the address', () => {

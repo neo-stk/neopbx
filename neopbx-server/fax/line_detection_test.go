@@ -16,7 +16,7 @@ import (
 // reloaded, gives the engine's trunk its fax destination; in multi-company
 // mode only while the box is of a department the line is assigned to.
 func TestLineDetectionReachesTheEngine(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		b := f.box(Box{DepartmentID: f.sales, Name: "Sales fax", Kind: KindDepartment})
 		var trunk calling.Trunk
@@ -91,7 +91,7 @@ func TestLineDetectionReachesTheEngine(t *testing.T) {
 // no entered number, and a line whose calls all matched entered numbers,
 // so its own detection never listened.
 func TestDetectionSaysWhatTheLinesLastCallsWereFor(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		b := f.box(Box{DepartmentID: f.main, Name: "Office", Kind: KindDepartment})
 		var trunk calling.Trunk

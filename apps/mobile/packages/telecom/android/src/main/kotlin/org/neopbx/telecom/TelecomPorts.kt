@@ -44,7 +44,7 @@ object PushMessageParser {
             "incoming_call", "call" -> WirePushWakeKind.INCOMING_CALL
             "ended_elsewhere", "call_ended_elsewhere", "cancel" ->
                 WirePushWakeKind.CALL_ENDED_ELSEWHERE
-            "message", "voicemail", "alert", "chat", "missed" -> WirePushWakeKind.ALERT
+            "message", "voicemail", "fax", "alert", "chat", "missed" -> WirePushWakeKind.ALERT
             else -> return null
         }
         val callId = sanitizeField(data["call_id"]) ?: sanitizeField(data["callId"])

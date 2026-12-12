@@ -166,6 +166,24 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callErrorSignedOut => 'Byl jsi odhlášen. Přihlas se znovu, abys mohl přijímat hovory.';
 
   @override
+  String callFaxIn(String box) {
+    return 'Příchozí fax, $box';
+  }
+
+  @override
+  String callFaxOut(String box) {
+    return 'Odchozí fax, $box';
+  }
+
+  @override
+  String callFaxPage(String page) {
+    return 'Stránka $page';
+  }
+
+  @override
+  String get callFaxTaken => 'Fax půjde do tvé faxové schránky.';
+
+  @override
   String get callFindColleague => 'Najít kolegu';
 
   @override
@@ -201,6 +219,14 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get callKeyOffUntilAnswered => 'Funguje, jakmile je hovor přijat';
+
+  @override
+  String callMicChanged(String name) {
+    return 'Mikrofon změněn na $name';
+  }
+
+  @override
+  String get callMicChangedUnnamed => 'Mikrofon změněn na výchozí mikrofon počítače';
 
   @override
   String get callMicMissing => 'Mikrofon je vypnutý: druhá strana vás neslyší.';
@@ -398,6 +424,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get callSystemOnHoldMuted => 'Přidrženo, ztlumeno';
+
+  @override
+  String get callTakeFax => 'Přijmout jako fax';
 
   @override
   String get callTonesSent => 'Odeslané tóny';
@@ -701,6 +730,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get chatBackToList => 'Zpět na konverzace';
+
+  @override
+  String get chatCameraOff =>
+      'Fotoaparát je pro NeoPBX vypnutý. Zapněte Fotoaparát pro NeoPBX v nastavení telefonu a zkuste to znovu.';
 
   @override
   String get chatCameraUnavailable => 'Na tomto zařízení není dostupný fotoaparát.';
@@ -1502,6 +1535,25 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopAppLockUnavailable => 'Nejprve na tomto počítači nastavte Windows Hello nebo Touch ID.';
 
   @override
+  String get desktopCallPageAnswered => 'Když přijmu';
+
+  @override
+  String desktopCallPageHint(String number) {
+    return 'Webová adresa s $number na místě čísla volajícího, například hledání ve vašem zákaznickém systému. Nechte prázdné, aby se nic neotevíralo.';
+  }
+
+  @override
+  String desktopCallPageInvalid(String number) {
+    return 'Zadejte webovou adresu, která začíná https:// a obsahuje $number právě jednou.';
+  }
+
+  @override
+  String get desktopCallPageRinging => 'Když zvoní';
+
+  @override
+  String get desktopCallPageTitle => 'Stránka pro příchozí hovory';
+
+  @override
   String get desktopDock => 'Ukotvit';
 
   @override
@@ -1523,7 +1575,19 @@ class AppLocalizationsCs extends AppLocalizations {
       'Na obou stranách této obrazovky začínají další monitory. Vyberte obrazovku a okraj.';
 
   @override
+  String get desktopEnrolAccountNote =>
+      'Než budete pokračovat, ověřte, že této telefonní ústředně důvěřujete. Tento počítač se přihlásí k účtu, který kód vytvořil.';
+
+  @override
+  String desktopEnrolReplaceNote(String account) {
+    return 'Na tomto počítači je už k této telefonní ústředně přihlášen účet $account. Pokračováním toto přihlášení nahradíte.';
+  }
+
+  @override
   String get desktopIncomingTitle => 'Příchozí hovor';
+
+  @override
+  String get desktopKeepInTray => 'Po zavření okna běžet dál v oznamovací oblasti';
 
   @override
   String get desktopLinkEmergency => 'Toto je tísňové číslo. Před voláním ho zkontrolujte.';
@@ -1543,6 +1607,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopLinkTitle => 'Volat z telefonního odkazu';
 
   @override
+  String get desktopMicText =>
+      'NeoPBX potřebuje mikrofon, aby mohl volat a přijímat hovory. Povolte mikrofon pro NeoPBX v nastavení počítače a pak se vraťte.';
+
+  @override
+  String get desktopMoveBack => 'Přesunout zpět na tento počítač';
+
+  @override
   String get desktopNameOnComputer => 'Název na tomto počítači';
 
   @override
@@ -1552,10 +1623,63 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopOpenLinks => 'Otevírat telefonní odkazy (tel:, callto: a sip:) v NeoPBX';
 
   @override
+  String get desktopOpenLogFolder => 'Otevřít složku s protokoly';
+
+  @override
   String get desktopOpenSystemSettings => 'Otevřít nastavení systému';
 
   @override
+  String get desktopPasskeyNone => 'Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.';
+
+  @override
+  String get desktopPolicyNote => 'Správce nastavil některá z těchto nastavení pro tento počítač.';
+
+  @override
+  String get desktopPolicyReasonJson => 'soubor není platný JSON';
+
+  @override
+  String get desktopPolicyReasonLink => 'soubor je odkaz';
+
+  @override
+  String get desktopPolicyReasonOther => 'nepodařilo se ho ověřit';
+
+  @override
+  String get desktopPolicyReasonOwner => 'jeho vlastník není správce';
+
+  @override
+  String get desktopPolicyReasonSize => 'soubor je příliš velký';
+
+  @override
+  String get desktopPolicyReasonUnchecked => 'soubor se na tomto počítači nepodařilo ověřit';
+
+  @override
+  String get desktopPolicyReasonWritable => 'jiné účty mohou soubor nebo jeho složku změnit';
+
+  @override
+  String desktopPolicyRefused(String reason) {
+    return 'Byl nalezen soubor zásad, ale nepoužívá se: $reason.';
+  }
+
+  @override
+  String get desktopPolicySet => 'Nastavil správce';
+
+  @override
+  String desktopPopupOn(String line) {
+    return 'Na $line';
+  }
+
+  @override
+  String get desktopRecoveryText =>
+      'Každý kód vás jednou přihlásí, pokud už tento počítač nebudete moci používat. Uložte je na bezpečné místo. Vidíte je jen teď.';
+
+  @override
   String get desktopRemoveFromComputer => 'Odebrat z tohoto počítače';
+
+  @override
+  String get desktopRingDevice => 'Zvonit na';
+
+  @override
+  String get desktopRingDeviceGone => 'Nepřipojeno: zvoní na výstupu počítače';
 
   @override
   String get desktopRingToneSystem => 'Výchozí';
@@ -1569,6 +1693,38 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopSessionsThisComputer => 'Tento počítač';
+
+  @override
+  String get desktopSetupPasskey => 'Použít přístupový klíč na tomto počítači';
+
+  @override
+  String get desktopShortcutCallSelection => 'Zavolat na označené číslo';
+
+  @override
+  String get desktopShortcutCopy => 'Zkopírujte číslo v libovolném programu a stiskněte zkratku.';
+
+  @override
+  String get desktopShortcutInvalid =>
+      'Tato zkratka nefunguje. Použijte modifikační klávesu jako Ctrl, Alt nebo Shift s jednou klávesou, například Ctrl+Shift+D.';
+
+  @override
+  String get desktopShortcutNone => 'Žádná';
+
+  @override
+  String get desktopShortcutPress => 'Stiskněte klávesy, nebo Backspace pro žádnou';
+
+  @override
+  String get desktopShortcutSelect => 'Označte číslo v libovolném programu a stiskněte zkratku.';
+
+  @override
+  String get desktopShortcutTaken => 'Tuto zkratku používá jiný program. Zvolte jinou.';
+
+  @override
+  String get desktopShortcutWayland =>
+      'Tato plocha nedovolí aplikacím klávesové zkratky, když je vepředu jiný program.';
+
+  @override
+  String get desktopShortcutsTitle => 'Klávesnice';
 
   @override
   String get desktopSignOutComputer => 'Odhlásit z tohoto počítače';
@@ -1617,6 +1773,41 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopStripSearch => 'Jméno nebo číslo';
+
+  @override
+  String desktopTrayCall(String name) {
+    return 'Volat $name';
+  }
+
+  @override
+  String desktopTrayCallFrom(String system) {
+    return 'Volat přes $system';
+  }
+
+  @override
+  String get desktopTrayInCall => 'V hovoru';
+
+  @override
+  String get desktopTrayKeepRunning => 'Nechat běžet';
+
+  @override
+  String get desktopTrayQuit => 'Ukončit';
+
+  @override
+  String get desktopTrayReady => 'Připraveno k volání';
+
+  @override
+  String get desktopTrayRinging => 'Zvoní hovor';
+
+  @override
+  String get desktopTraySettings => 'Nastavení…';
+
+  @override
+  String get desktopTrayShow => 'Zobrazit NeoPBX';
+
+  @override
+  String get desktopVoicemailMicDenied =>
+      'NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.';
 
   @override
   String dialCallAgain(String name, String number) {
@@ -1688,6 +1879,469 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get errorTryAgain => 'Zkusit znovu';
+
+  @override
+  String get faxActionFailed => 'To se nepovedlo. Zkus to znovu.';
+
+  @override
+  String get faxAllBoxes => 'Všechny';
+
+  @override
+  String get faxAnswer => 'Odpovědět faxem';
+
+  @override
+  String get faxApiNoExtension => 'K odesílání faxů potřebuješ linku.';
+
+  @override
+  String get faxApiNumberNotAllowed =>
+      'Tvoje linka na toto číslo volat nesmí, takže od tebe nemůže dostat ani fax. Zeptej se správce.';
+
+  @override
+  String get faxApiNumberUnreachable => 'Na toto číslo nevede žádná linka. Zkontroluj číslo nebo se zeptej správce.';
+
+  @override
+  String get faxApiPagesBusy => 'Server právě kreslí mnoho stránek faxů. Zkus to znovu za pár sekund.';
+
+  @override
+  String get faxApiRecipientEmergency => 'Faxy nikdy nejdou na tísňová čísla. Raději na číslo zavolej.';
+
+  @override
+  String get faxApiRecipientHelpLine => 'Faxy nikdy nejdou na linky pomoci. Raději na číslo zavolej.';
+
+  @override
+  String get faxApiRecipientInternal => 'Toto interní číslo není faxová schránka. Zadej faxové číslo.';
+
+  @override
+  String get faxApiRecipientOwnBox => 'To je vlastní číslo schránky. Zadej faxové číslo příjemce.';
+
+  @override
+  String get faxBack => 'Zpět na faxy';
+
+  @override
+  String get faxCall => 'Zavolat';
+
+  @override
+  String faxCancelMessage(String name) {
+    return 'Fax pro $name se neodešle. Stránky, které už odešly, zůstanou u příjemce.';
+  }
+
+  @override
+  String get faxCancelTitle => 'Zastavit tento fax?';
+
+  @override
+  String get faxCancelled => 'Fax byl zastaven.';
+
+  @override
+  String get faxCover => 'Titulní strana';
+
+  @override
+  String get faxDelete => 'Smazat';
+
+  @override
+  String get faxDeleteAsk => 'Smazat…';
+
+  @override
+  String get faxDeleteMessage => 'Fax zmizí všem, kdo tuto schránku čtou.';
+
+  @override
+  String faxDeleteTitle(String name) {
+    return 'Smazat fax s $name?';
+  }
+
+  @override
+  String get faxDeleted => 'Fax byl smazán.';
+
+  @override
+  String get faxDocuments => 'Dokumenty';
+
+  @override
+  String get faxDownloadPdf => 'Stáhnout jako PDF';
+
+  @override
+  String get faxErrorBarred => 'Tato linka nesmí volat na toto číslo.';
+
+  @override
+  String get faxErrorBlocked => 'Číslo je blokované.';
+
+  @override
+  String get faxErrorBusy => 'Linka byla obsazená.';
+
+  @override
+  String get faxErrorCancelled => 'Fax byl zrušen.';
+
+  @override
+  String get faxErrorDocumentError => 'Dokument faxu nešlo přečíst.';
+
+  @override
+  String get faxErrorFailed => 'Fax selhal.';
+
+  @override
+  String get faxErrorFaxFailed => 'Faxy nedokázaly přenos dokončit.';
+
+  @override
+  String get faxErrorHungUp => 'Druhá strana během faxu zavěsila.';
+
+  @override
+  String get faxErrorIncomplete => 'Nedorazily všechny strany.';
+
+  @override
+  String get faxErrorInterrupted => 'Server se během faxu restartoval.';
+
+  @override
+  String faxErrorLineDropped(String page) {
+    return 'Spojení se přerušilo na straně $page.';
+  }
+
+  @override
+  String get faxErrorNegotiationFailed => 'Faxy se nedohodly, jak odesílat.';
+
+  @override
+  String get faxErrorNoAnswer => 'Nikdo to nevzal.';
+
+  @override
+  String get faxErrorNoExtension => 'Odesílatel nemá linku.';
+
+  @override
+  String get faxErrorNoPages => 'Nedorazila žádná strana.';
+
+  @override
+  String get faxErrorNoRoute => 'Žádné odchozí pravidlo nepokrývá toto číslo.';
+
+  @override
+  String get faxErrorNotAFax => 'Na čísle neodpověděl fax.';
+
+  @override
+  String get faxErrorRecipientInvalid => 'Faxy nemohou jít na toto číslo.';
+
+  @override
+  String get faxErrorRefused => 'Hovory na toto číslo se odmítají.';
+
+  @override
+  String get faxErrorSenderLeft => 'Odesílatel už z této schránky nesmí odesílat.';
+
+  @override
+  String get faxErrorTimeout => 'Fax trval příliš dlouho.';
+
+  @override
+  String get faxErrorTooLarge => 'Fax byl příliš velký na uložení.';
+
+  @override
+  String get faxErrorTransmissionFailed => 'Strany neprošly bez chyb.';
+
+  @override
+  String get faxErrorTrunksFailed => 'Žádný trunk nemohl hovor přijmout.';
+
+  @override
+  String get faxErrorUnavailable => 'Číslo nebylo dostupné.';
+
+  @override
+  String get faxErrorUnknownNumber => 'Číslo neexistuje.';
+
+  @override
+  String faxFileDown(String name) {
+    return 'Posunout $name dolů';
+  }
+
+  @override
+  String faxFileRemove(String name) {
+    return 'Odebrat $name';
+  }
+
+  @override
+  String faxFileUp(String name) {
+    return 'Posunout $name nahoru';
+  }
+
+  @override
+  String get faxFiles => 'Soubory';
+
+  @override
+  String get faxForward => 'Přeposlat e-mailem…';
+
+  @override
+  String faxForwardDomains(String domains) {
+    return 'Jen adresy v doménách $domains.';
+  }
+
+  @override
+  String get faxForwardPlaceholder => 'jmeno@example.com';
+
+  @override
+  String get faxForwardSend => 'Přeposlat';
+
+  @override
+  String get faxForwardTitle => 'Přeposlat e-mailem';
+
+  @override
+  String get faxForwardTo => 'Komu';
+
+  @override
+  String get faxForwardedOne => 'Fax odchází e-mailem.';
+
+  @override
+  String get faxFrom => 'Od';
+
+  @override
+  String get faxLoadFailed => 'Faxy se nepodařilo načíst.';
+
+  @override
+  String get faxMarkUnread => 'Označit jako nepřečtené';
+
+  @override
+  String faxMore(String name) {
+    return 'Další pro fax s $name';
+  }
+
+  @override
+  String get faxMyBox => 'Osobní';
+
+  @override
+  String get faxNew => 'Nový fax';
+
+  @override
+  String get faxNewTo => 'Nový fax na toto číslo';
+
+  @override
+  String get faxNoBoxText => 'Požádej správce o faxovou schránku.';
+
+  @override
+  String get faxNoBoxTitle => 'Žádná faxová schránka';
+
+  @override
+  String get faxNoCamera => 'Toto zařízení nemá fotoaparát ke skenování.';
+
+  @override
+  String get faxNoPictures => 'Tento server neumí zobrazit stránky. Stáhni PDF a přečti si fax.';
+
+  @override
+  String get faxNone => 'Zatím žádné faxy.';
+
+  @override
+  String get faxNoneFound => 'Žádný fax neodpovídá.';
+
+  @override
+  String get faxNote => 'Poznámka na titulní straně';
+
+  @override
+  String get faxNotePlaceholder => 'Poznámka pro příjemce';
+
+  @override
+  String faxNotifyFailed(String name, String reason) {
+    return 'Fax pro $name nebyl odeslán. $reason';
+  }
+
+  @override
+  String faxNotifySent(String name) {
+    return 'Fax pro $name byl odeslán.';
+  }
+
+  @override
+  String faxPage(String page) {
+    return 'Stránka $page';
+  }
+
+  @override
+  String faxPageOf(String page, String pages) {
+    return 'Stránka $page z $pages';
+  }
+
+  @override
+  String faxPagesOne(String count) {
+    return '$count stránka';
+  }
+
+  @override
+  String faxPagesOther(String count) {
+    return 'Stránky: $count';
+  }
+
+  @override
+  String get faxPagesStrip => 'Stránky';
+
+  @override
+  String get faxPhotos => 'Fotky';
+
+  @override
+  String get faxPreview => 'Stránky tak, jak je dostane příjemce';
+
+  @override
+  String get faxPreviewEmpty => 'Přidej dokument nebo titulní stranu a uvidíš stránky.';
+
+  @override
+  String get faxPreviewLoading => 'Připravují se stránky';
+
+  @override
+  String get faxPreviewTo => 'Začni zadáním faxového čísla nebo jména.';
+
+  @override
+  String get faxProgressConnected => 'Spojeno';
+
+  @override
+  String get faxProgressDialling => 'Vytáčí';
+
+  @override
+  String faxProgressFailed(String reason) {
+    return 'Neodesláno. $reason';
+  }
+
+  @override
+  String faxProgressNotReceived(String reason) {
+    return 'Nepřijato. $reason';
+  }
+
+  @override
+  String faxProgressReceiving(String page, String speed) {
+    return 'Přijímá stránku $page, $speed kbit/s';
+  }
+
+  @override
+  String faxProgressRetry(String attempt, String attempts, String reason, String time) {
+    return '$reason, další pokus v $time ($attempt z $attempts)';
+  }
+
+  @override
+  String faxProgressSendingOf(String page, String pages, String speed) {
+    return 'Odesílá stránku $page z $pages, $speed kbit/s';
+  }
+
+  @override
+  String get faxProgressWaiting => 'Čeká na odeslání';
+
+  @override
+  String get faxReasonBusy => 'Obsazeno';
+
+  @override
+  String get faxReasonFailed => 'Nezdařilo se';
+
+  @override
+  String get faxReasonFaxFailed => 'Faxy se nedorozuměly';
+
+  @override
+  String get faxReasonHungUp => 'Druhá strana zavěsila';
+
+  @override
+  String get faxReasonNoAnswer => 'Bez odpovědi';
+
+  @override
+  String get faxReasonTimeout => 'Trvalo příliš dlouho';
+
+  @override
+  String get faxReasonTrunksFailed => 'Žádná volná linka';
+
+  @override
+  String get faxReasonUnavailable => 'Nedostupné';
+
+  @override
+  String get faxReceived => 'přijatý';
+
+  @override
+  String get faxRefuseCorrupt => 'Soubor nejde přečíst. Otevři ho, ulož znovu jako PDF a přidej znovu.';
+
+  @override
+  String get faxRefuseFailed => 'Fax teď nejde připravit. Zkus to za chvíli.';
+
+  @override
+  String get faxRefuseNoExtension => 'K odesílání faxů potřebuješ linku. Požádej o ni správce.';
+
+  @override
+  String get faxRefuseNumber => 'Tohle není faxové číslo. Zkontroluj ho a zadej znovu.';
+
+  @override
+  String get faxRefusePdf =>
+      'Tento server nečte PDF. Přidej stránky jako obrázky nebo požádej správce o instalaci poppler-utils.';
+
+  @override
+  String faxRefuseTooLarge(String size) {
+    return 'Soubory jsou větší než $size. Některé vynech nebo je naskenuj v nižším rozlišení.';
+  }
+
+  @override
+  String faxRefuseTooManyPages(String pages) {
+    return 'Fax má nejvýš $pages stránek. Vynech stránky nebo pošli dva faxy.';
+  }
+
+  @override
+  String get faxRefuseUnsupported => 'Tento soubor není PDF ani obrázek. Ulož ho jako PDF a přidej znovu.';
+
+  @override
+  String get faxRetried => 'Fax se odesílá znovu.';
+
+  @override
+  String get faxScan => 'Skenovat';
+
+  @override
+  String get faxScanAgain => 'Vyfotit znovu';
+
+  @override
+  String get faxScanCrop => 'Přetáhni rohy k okrajům stránky.';
+
+  @override
+  String faxScanName(String page) {
+    return 'Sken $page';
+  }
+
+  @override
+  String get faxScanUse => 'Použít stránku';
+
+  @override
+  String get faxSearch => 'Hledat faxy';
+
+  @override
+  String get faxSearchPlaceholder => 'Jméno, číslo nebo předmět';
+
+  @override
+  String get faxSend => 'Odeslat fax';
+
+  @override
+  String get faxSendAgain => 'Odeslat znovu';
+
+  @override
+  String get faxSendNow => 'Odeslat';
+
+  @override
+  String faxSendPagesOne(String count) {
+    return 'Odeslat $count stránku';
+  }
+
+  @override
+  String faxSendPagesOther(String count) {
+    return 'Odeslat stránky: $count';
+  }
+
+  @override
+  String get faxSent => 'odeslaný';
+
+  @override
+  String get faxShare => 'Sdílet PDF';
+
+  @override
+  String get faxStatusCancelled => 'Zrušený';
+
+  @override
+  String get faxStop => 'Zastavit fax';
+
+  @override
+  String get faxSwitch => 'Hlasová schránka nebo fax';
+
+  @override
+  String faxTabNew(String count) {
+    return 'Hlasová schránka a fax, nové: $count';
+  }
+
+  @override
+  String get faxTo => 'Komu';
+
+  @override
+  String get faxToChange => 'Vybrat jiného příjemce';
+
+  @override
+  String get faxToPlaceholder => 'Faxové číslo nebo jméno';
+
+  @override
+  String get faxUnknownNumber => 'Neznámé číslo';
+
+  @override
+  String get faxUnread => 'nepřečtený';
 
   @override
   String forwardingAllCallers(String when) {
@@ -2059,6 +2713,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get pushEndedOffline => 'Hovor skončil, když byl tento telefon offline.';
 
   @override
+  String get pushNewFax => 'Nový fax';
+
+  @override
   String get pushNewVoicemail => 'Nová hlasová zpráva';
 
   @override
@@ -2217,26 +2874,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get recentIncoming => 'Příchozí';
 
   @override
-  String recentKindIncoming(String number) {
-    return 'Příchozí, $number';
-  }
-
-  @override
-  String recentKindIncomingLine(String line) {
-    return 'Příchozí na $line';
-  }
-
-  @override
-  String recentKindMissed(String number) {
-    return 'Zmeškaný, $number';
-  }
-
-  @override
-  String recentKindOutgoing(String number) {
-    return 'Odchozí, $number';
-  }
-
-  @override
   String get recentLoadFailed => 'Hovory se nepodařilo načíst.';
 
   @override
@@ -2244,6 +2881,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get recentMissed => 'Zmeškaný';
+
+  @override
+  String get recentMissedAsFax => 'Zmeškaný hovor, zněl jako fax';
 
   @override
   String get recentNoExtension => 'Váš účet zatím nemá klapku.';
@@ -2506,6 +3146,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get settingsNotifyCalls => 'Příchozí hovory';
 
   @override
+  String get settingsNotifyFax => 'Faxy';
+
+  @override
   String get settingsNotifyHidePreview => 'Skrýt odesílatele a text zprávy';
 
   @override
@@ -2568,6 +3211,9 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get settingsRingMacOutput => 'Mac zvoní na svém vlastním zvukovém výstupu.';
+
+  @override
   String get settingsRingTone => 'Vyzvánění';
 
   @override
@@ -2609,6 +3255,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get settingsSignInAgain => 'Znovu se přihlásit';
+
+  @override
+  String get settingsSignOutNotDeleted =>
+      'Odhlášeno. Uložené přihlášení se z tohoto zařízení zatím nepodařilo smazat. NeoPBX to zkusí znovu.';
 
   @override
   String get settingsSignOutPhone => 'Odhlásit se v tomto telefonu';
@@ -2795,6 +3445,11 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get signInPasskeyNone => 'V tomto telefonu nebyl nalezen žádný přístupový klíč pro tuto ústřednu.';
+
+  @override
+  String signInPresetServer(String host) {
+    return 'Správce nastavil tento server: $host';
+  }
 
   @override
   String signInProvider(String name) {
@@ -2989,6 +3644,41 @@ class AppLocalizationsCs extends AppLocalizations {
   String get stepUpPasswordRequired => 'Zadej heslo.';
 
   @override
+  String stepUpProvider(String name) {
+    return 'Potvrďte u $name, že jste to vy. Otevře se to v prohlížeči a potom se vrátíte do aplikace.';
+  }
+
+  @override
+  String get stepUpProviderContinue => 'Pokračovat';
+
+  @override
+  String stepUpProviderNotAgain(String name) {
+    return '$name vás nepožádal o nové přihlášení, a proto nemohl potvrdit, že jste to vy. Odhlaste se u $name, znovu se tam přihlaste a zkuste to ještě jednou.';
+  }
+
+  @override
+  String stepUpProviderOtherPerson(String name) {
+    return 'U $name jste se přihlásili jako někdo jiný. Přihlaste se tam svým účtem a zkuste to znovu.';
+  }
+
+  @override
+  String stepUpProviderRefused(String name) {
+    return '$name nepotvrdil, že jste to vy. Přihlášení tam bylo zrušeno nebo odmítnuto.';
+  }
+
+  @override
+  String get stepUpProviderSignedOut =>
+      'Mezitím jste byli odhlášeni. Přihlaste se znovu a proveďte změnu ještě jednou.';
+
+  @override
+  String get stepUpProviderTooLate => 'Potvrzení trvalo příliš dlouho. Zkuste to znovu.';
+
+  @override
+  String stepUpProviderUnavailable(String name) {
+    return '$name teď není dostupný. Zkuste to za chvíli znovu.';
+  }
+
+  @override
   String get stepUpTitle => 'Potvrď, že jsi to ty';
 
   @override
@@ -3016,6 +3706,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get tabsContacts => 'Kontakty';
+
+  @override
+  String get tabsFax => 'Fax';
 
   @override
   String get tabsRecent => 'Nedávné';

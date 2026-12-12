@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,8 +183,11 @@ const (
 	ReasonNeedsHTTPS   = "needs_https"
 	ReasonFirstContact = "first_contact"
 	ReasonNotReady     = "not_ready"
-	ReasonProxy        = "untrusted_proxy"
-	ReasonError        = "error"
+	// ReasonIdentity: outside an open window, the phone identified itself
+	// differently from its last fetch (decision P98)
+	ReasonIdentity = "identity_changed"
+	ReasonProxy    = "untrusted_proxy"
+	ReasonError    = "error"
 	// ReasonTLSRefused: the connection ended before its TLS handshake
 	// did, a firmware without TLS 1.2 or the listener's cipher suites, or
 	// a phone that does not trust the server's certificate
@@ -206,6 +210,9 @@ type outcome struct {
 	failure  bool
 	retry    time.Duration
 	firmware string
+	// identityChanged marks a request whose identification differs from
+	// the phone's last fetch
+	identityChanged bool
 	// quiet leaves the request out of the fetch log: a blocked address
 	// gets one line per lockout or minute, not one per request
 	quiet bool
@@ -227,7 +234,8 @@ func (s *Service) ServePhone(w http.ResponseWriter, r *http.Request, req PhoneRe
 			Details: map[string]any{"minutes": int(s.Guard.Lockout / time.Minute)}})
 	}
 	f := Fetch{At: s.now().UTC(), MAC: o.mac, Address: req.Address, UserAgent: truncate(req.UserAgent, 256),
-		File: truncate(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused"}
+		File: truncate(req.File, 128), Status: o.status, Reason: o.reason, Secure: req.Secure, Certificate: o.cert, Result: "refused",
+		IdentityChanged: o.identityChanged}
 	if o.status == http.StatusOK {
 		f.Result = "served"
 	}
@@ -457,11 +465,23 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	}
 	v := d.Vendor()
 	base.cert = CheckDeviceCertificate(req.TLS, v, ph.MAC, s.now())
+	// The version the phone's settings tell it to install is an update the
+	// server itself asked for: its new firmware line is no other phone
+	pushed := ""
+	if fw := ph.Settings.Firmware; fw != nil {
+		pushed = fw.Version
+	}
+	base.identityChanged = identityChanged(d, ph.LastFetch, req.UserAgent, ua, pushed)
 	switch {
 	case base.cert == CertInvalid:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertInvalid, true
 		return base
 	case base.cert == CertNone && v.HasClientCA() && set.ClientCertificates == CertificatesRequire:
+		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
+		return base
+	case base.cert == CertNone && ph.CertifiedMAC != "" && ph.CertifiedMAC == ph.MAC:
+		// The phone proved itself with its factory certificate before: a
+		// phone does not lose it, so a request without it is not the phone
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
 		return base
 	}
@@ -487,7 +507,60 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 		}
 		return base
 	}
+	// Outside a window a person opened, the request must identify itself as
+	// the phone did last time: a known address is often a whole office's,
+	// and a window a resync opens is bound to it. Not counted against the
+	// address, so an office is not locked out by one phone
+	if base.identityChanged && !(open && ph.WindowAddress == "") {
+		base.status, base.reason = http.StatusNotFound, ReasonIdentity
+		return base
+	}
 	return base
+}
+
+// identityChanged reports whether a request identifies itself differently
+// from the phone's last fetch: in the form of its user agent with the
+// firmware and the MAC address taken out, in the model, in whether it names
+// the MAC and which, or in the firmware line (the first two parts of the
+// version, firmwareLine). A firmware update within its line keeps the
+// identity, and so does one to pushed, the version the server tells the
+// phone to install.
+func identityChanged(d Driver, last *LastFetch, raw string, ua UserAgent, pushed string) bool {
+	if last == nil || last.UserAgent == "" {
+		return false
+	}
+	before, ok := d.ParseUserAgent(last.UserAgent)
+	if !ok {
+		return true
+	}
+	return !strings.EqualFold(before.Model, ua.Model) || before.MAC != ua.MAC ||
+		firmwareLine(before.Firmware) != firmwareLine(ua.Firmware) && (pushed == "" || ua.Firmware != pushed) ||
+		userAgentForm(last.UserAgent, before) != userAgentForm(raw, ua)
+}
+
+// firmwareLine is the line of a version: its parts but the last, two at
+// most ("96.86" of 96.86.0.100, "11" of Panasonic's 11.190, "11-1" of
+// Cisco's 11-1-0MPP-16). A version of one part is its own line.
+func firmwareLine(v string) string {
+	parts := versionParts.Split(v, -1)
+	if len(parts) < 2 {
+		return v
+	}
+	return strings.Join(parts[:min(2, len(parts)-1)], ".")
+}
+
+var versionParts = regexp.MustCompile(`[.-]`)
+
+// macInText finds a MAC address written with or without separators.
+var macInText = regexp.MustCompile(`(?i)[0-9a-f]{2}(?:[:.-]?[0-9a-f]{2}){5}`)
+
+// userAgentForm is a user agent with its firmware version and MAC address
+// taken out: what stays the same while a phone updates within its line.
+func userAgentForm(raw string, ua UserAgent) string {
+	if ua.Firmware != "" {
+		raw = strings.ReplaceAll(raw, ua.Firmware, "")
+	}
+	return macInText.ReplaceAllString(raw, "")
 }
 
 // served records what the phone showed and answers the file.
@@ -497,7 +570,8 @@ func (s *Service) served(ctx context.Context, set Settings, req PhoneRequest, ph
 	if s.windowOpen(ph, req.Address) && !req.Proxied {
 		remember = addressKey(req.Address)
 	}
-	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware}
+	last := LastFetch{At: now.UTC(), Address: req.Address, UserAgent: truncate(req.UserAgent, 256), Firmware: o.firmware,
+		Certified: o.cert == CertVerified}
 	if err := s.Store.RecordPhoneFetch(ctx, ph.ID, last, remember); err != nil {
 		logging.Logf("provisioning", "ERROR: remember the fetch of %s: %v", ph, err)
 	}

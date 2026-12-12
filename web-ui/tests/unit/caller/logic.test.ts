@@ -166,6 +166,12 @@ describe('the keyboard map', () => {
 		expect(key('H', call)).toEqual({ do: 'hold' });
 		expect(key('3', call)).toEqual({ do: 'tone', key: '3' });
 		expect(key('3', { ...call, desktop: false })).toEqual({ do: 'none' });
+		// A fax call: no key mutes, holds or sends a tone into it; Escape twice still hangs up
+		const fax = { inCall: true, fax: true };
+		expect(key('m', fax)).toEqual({ do: 'none' });
+		expect(key('h', fax)).toEqual({ do: 'none' });
+		expect(key('3', fax)).toEqual({ do: 'none' });
+		expect(key('Escape', { ...fax, escapeAt: 9_000 })).toEqual({ do: 'hangup' });
 	});
 
 	test('Escape declines a ringing call, and hangs up only when pressed twice within two seconds', () => {
@@ -313,6 +319,7 @@ describe('the search', () => {
 		elsewhere: false,
 		line: '',
 		extension_id: '',
+		asFax: false,
 		...over
 	});
 	const s = {

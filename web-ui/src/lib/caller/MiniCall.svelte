@@ -66,34 +66,35 @@
 			>
 		</div>
 		<div class="actions">
-			<button
-				type="button"
-				class="key np-has-tip"
-				aria-label={t('caller.call.mute')}
-				aria-pressed={call.muted}
-				aria-describedby="np-mini-tip-{call.id}-mute"
-				disabled={call.reconnectingSeconds !== null}
-				onclick={on.mute}
-				><Glyph name={call.muted ? 'mic_off' : 'mic'} /><KeyTip
-					id="np-mini-tip-{call.id}-mute"
-					label={t('caller.call.mute')}
-					keys={['M']}
-				/></button
-			>
-			<button
-				type="button"
-				class="key np-has-tip"
-				aria-label={t('caller.call.hold')}
-				aria-pressed={call.held}
-				aria-describedby="np-mini-tip-{call.id}-hold"
-				disabled={call.reconnectingSeconds !== null}
-				onclick={on.hold}
-				><Glyph name="pause" /><KeyTip
-					id="np-mini-tip-{call.id}-hold"
-					label={t('caller.call.hold')}
-					keys={['H']}
-				/></button
-			>
+			<!-- A fax call has Hang up only -->
+			{#if !call.fax}<button
+					type="button"
+					class="key np-has-tip"
+					aria-label={t('caller.call.mute')}
+					aria-pressed={call.muted}
+					aria-describedby="np-mini-tip-{call.id}-mute"
+					disabled={call.reconnectingSeconds !== null}
+					onclick={on.mute}
+					><Glyph name={call.muted ? 'mic_off' : 'mic'} /><KeyTip
+						id="np-mini-tip-{call.id}-mute"
+						label={t('caller.call.mute')}
+						keys={['M']}
+					/></button
+				>
+				<button
+					type="button"
+					class="key np-has-tip"
+					aria-label={t('caller.call.hold')}
+					aria-pressed={call.held}
+					aria-describedby="np-mini-tip-{call.id}-hold"
+					disabled={call.reconnectingSeconds !== null}
+					onclick={on.hold}
+					><Glyph name="pause" /><KeyTip
+						id="np-mini-tip-{call.id}-hold"
+						label={t('caller.call.hold')}
+						keys={['H']}
+					/></button
+				>{/if}
 			<button type="button" class="hangup" onclick={on.hangup}
 				><Glyph name="end" /><span>{t('caller.call.hangup')}</span></button
 			>

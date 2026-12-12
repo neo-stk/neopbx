@@ -75,7 +75,11 @@ export const OidcProvider = v.object({
 	/** The callback to register at the provider */
 	redirect_url: v.string(),
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** Whether the last sign-in's ID token carried auth_time; confirmations need it */
+	auth_time_claim: v.picklist(['sent', 'missing', 'unknown']),
+	/** A provider the help knows by its issuer; '' otherwise */
+	kind: v.string()
 });
 export type OidcProvider = v.InferOutput<typeof OidcProvider>;
 
@@ -93,6 +97,8 @@ export type OidcProviderInput = Partial<
 		| 'redirect_url'
 		| 'created_at'
 		| 'updated_at'
+		| 'auth_time_claim'
+		| 'kind'
 	>
 > & { client_secret?: string };
 
@@ -136,7 +142,11 @@ export const OidcDiscovery = v.object({
 	userinfo_endpoint: v.string(),
 	jwks_uri: v.string(),
 	end_session_endpoint: v.string(),
-	signing_keys: v.number()
+	signing_keys: v.number(),
+	/** A provider the help knows by its issuer; '' otherwise */
+	kind: v.string(),
+	/** The provider takes the claims parameter: every sign-in asks it for auth_time */
+	asks_auth_time: v.boolean()
 });
 export type OidcDiscovery = v.InferOutput<typeof OidcDiscovery>;
 

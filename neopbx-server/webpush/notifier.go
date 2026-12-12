@@ -111,7 +111,12 @@ func (n *Notifier) handle(ctx context.Context, ev engine.LiveEvent) error {
 		return n.ringing(ctx, c, ev.At)
 	case engine.LiveCallAnswered:
 		// Taken: nothing more to say about it; the app learns it from the
-		// live calls when someone opens the notification.
+		// live calls when someone opens the notification. A call fax
+		// detection took is answered by the fax: whether it was missed
+		// is known at its end (MissedAsFax).
+		if c.FaxDiverted {
+			return nil
+		}
 		n.mu.Lock()
 		delete(n.pushed, c.ID)
 		n.mu.Unlock()
@@ -120,7 +125,7 @@ func (n *Notifier) handle(ctx context.Context, ev engine.LiveEvent) error {
 		p := n.pushed[c.ID]
 		delete(n.pushed, c.ID)
 		n.mu.Unlock()
-		if p == nil || c.AnsweredBy != nil || !c.AnsweredAt.IsZero() {
+		if p == nil || !c.MissedAsFax && (c.AnsweredBy != nil || !c.AnsweredAt.IsZero()) {
 			return nil
 		}
 		accounts := make([]int64, 0, len(p.accounts))
@@ -131,6 +136,7 @@ func (n *Notifier) handle(ctx context.Context, ev engine.LiveEvent) error {
 		if err != nil {
 			return err
 		}
+		m.AsFax = c.MissedAsFax
 		_, _, err = n.s.SendTo(ctx, accounts, m)
 		return err
 	}

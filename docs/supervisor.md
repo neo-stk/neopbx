@@ -20,6 +20,8 @@ on NeoPBX.
 
 Nobody listens to a call to a help line: the board offers no listening for it, and the engine
 refuses all three modes with "That is not possible for this call." ([calling.md](calling.md#help-lines)).
+Nobody listens to a fax either: a call that turns into one ends the sessions that listened, and the
+engine refuses new ones with "This call is a fax. You can only end it." ([fax.md](fax.md#fax-calls-are-not-recorded)).
 
 A supervisor joins a call in one of three modes. The engine makes a snoop channel on the agent's
 channel of the call (`asterisk.Port.Snoop`) and bridges it with the supervisor's device in a call

@@ -62,6 +62,46 @@
      "data": {
       "items": [
        {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": null,
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "department",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Support",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": null
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": "<id>",
@@ -76,12 +116,13 @@
         "number": "",
         "station_id": "",
         "unread": 0,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": "<id>"
        }
       ],
       "limit": 5,
       "offset": 0,
-      "total": 1
+      "total": 2
      },
      "success": true
     }
@@ -114,6 +155,17 @@
      "data": {
       "items": [
        {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": null,
@@ -130,12 +182,42 @@
         "number": "888",
         "station_id": "",
         "unread": 1,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": null
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Lea Brandt",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
        }
       ],
       "limit": 5,
       "offset": 0,
-      "total": 1
+      "total": 2
      },
      "success": true
     }
@@ -166,77 +248,64 @@
     "kind": "json",
     "json": {
      "data": {
-      "items": [],
-      "limit": 5,
-      "offset": 0,
-      "total": 0
-     },
-     "success": true
-    }
-   }
-  },
-  {
-   "roles": [
-    "manager"
-   ],
-   "status": 200,
-   "headers": {
-    "cache-control": "no-store",
-    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-    "content-type": "application/json; charset=utf-8",
-    "cross-origin-opener-policy": "same-origin",
-    "cross-origin-resource-policy": "same-origin",
-    "etag": "<present>",
-    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
-    "ratelimit-limit": "1000000",
-    "ratelimit-policy": "1000000;w=60",
-    "ratelimit-remaining": "<n>",
-    "ratelimit-reset": "<n>",
-    "referrer-policy": "strict-origin-when-cross-origin",
-    "x-content-type-options": "nosniff",
-    "x-frame-options": "DENY"
-   },
-   "body": {
-    "kind": "json",
-    "json": {
-     "data": {
       "items": [
        {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": null,
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "department",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Sales",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": null
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": "<id>",
-        "fax_number": "+493023125004",
-        "header": "Fernhill IT Support",
+        "fax_number": "",
+        "header": "",
         "id": "<id>",
         "kind": "user",
         "mail_members": true,
         "mail_to": [],
         "member_ids": [],
-        "name": "Ben Schulz",
+        "name": "Tobias Lang",
         "number": "",
         "station_id": "",
         "unread": 0,
-        "updated_at": "<time>"
-       },
-       {
-        "created_at": "<time>",
-        "department_id": "<id>",
-        "extension_id": null,
-        "fax_number": "+493023125008",
-        "header": "",
-        "id": "<id>",
-        "kind": "shared",
-        "mail_members": true,
-        "mail_to": [],
-        "member_ids": [
-         "<id>",
-         "<id>"
-        ],
-        "name": "Invoices",
-        "number": "887",
-        "station_id": "",
-        "unread": 1,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": "<id>"
        }
       ],
       "limit": 5,
@@ -249,7 +318,7 @@
   },
   {
    "roles": [
-    "system_admin"
+    "manager"
    ],
    "status": 200,
    "headers": {
@@ -276,61 +345,48 @@
      "data": {
       "items": [
        {
-        "created_at": "<time>",
-        "department_id": "<id>",
-        "extension_id": "<id>",
-        "fax_number": "+493023125004",
-        "header": "Fernhill IT Support",
-        "id": "<id>",
-        "kind": "user",
-        "mail_members": true,
-        "mail_to": [],
-        "member_ids": [],
-        "name": "Ben Schulz",
-        "number": "",
-        "station_id": "",
-        "unread": 0,
-        "updated_at": "<time>"
-       },
-       {
-        "created_at": "<time>",
-        "department_id": "<id>",
-        "extension_id": null,
-        "fax_number": "+493023125089",
-        "header": "",
-        "id": "{fax_box}",
-        "kind": "shared",
-        "mail_members": true,
-        "mail_to": [
-         "fax@fernhill.example"
-        ],
-        "member_ids": [],
-        "name": "Contract fax",
-        "number": "889",
-        "station_id": "",
-        "unread": 0,
-        "updated_at": "<time>"
-       },
-       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": null,
         "fax_number": "",
         "header": "",
-        "id": "{fax_box2}",
+        "id": "<id>",
         "kind": "department",
         "mail_members": true,
         "mail_to": [],
         "member_ids": [],
-        "name": "Contract inbox",
-        "number": "890",
+        "name": "Support",
+        "number": "",
         "station_id": "",
         "unread": 0,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": null
        },
        {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": false,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": false,
         "created_at": "<time>",
-        "department_id": "{fax_box}",
+        "department_id": "<id>",
         "extension_id": null,
         "fax_number": "+493023125008",
         "header": "",
@@ -346,26 +402,95 @@
         "number": "887",
         "station_id": "",
         "unread": 1,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": null
        },
        {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": false,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
-        "extension_id": null,
-        "fax_number": "+493023125009",
-        "header": "Fernhill IT",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
         "id": "<id>",
-        "kind": "department",
-        "mail_members": false,
-        "mail_to": [
-         "office@fernhill.example"
-        ],
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
         "member_ids": [],
-        "name": "Office fax",
-        "number": "888",
+        "name": "Ada Kim",
+        "number": "",
         "station_id": "",
-        "unread": 1,
-        "updated_at": "<time>"
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": false,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "+493023125004",
+        "header": "Fernhill IT Support",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Ben Schulz",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": "<id>",
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "user",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Mira Novak",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": "<id>"
        }
       ],
       "limit": 5,
@@ -378,6 +503,7 @@
   },
   {
    "roles": [
+    "system_admin",
     "owner"
    ],
    "status": 200,
@@ -405,42 +531,46 @@
      "data": {
       "items": [
        {
-        "created_at": "<time>",
-        "department_id": "<id>",
-        "extension_id": "{fax_box}",
-        "fax_number": "+493023125004",
-        "header": "Fernhill IT Support",
-        "id": "<id>",
-        "kind": "user",
-        "mail_members": true,
-        "mail_to": [],
-        "member_ids": [],
-        "name": "Ben Schulz",
-        "number": "",
-        "station_id": "",
-        "unread": 0,
-        "updated_at": "<time>"
-       },
-       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": null,
-        "fax_number": "+493023125089",
+        "fax_number": "",
         "header": "",
-        "id": "{fax_box}",
-        "kind": "shared",
+        "id": "<id>",
+        "kind": "department",
         "mail_members": true,
-        "mail_to": [
-         "fax@fernhill.example"
-        ],
+        "mail_to": [],
         "member_ids": [],
-        "name": "Contract fax",
-        "number": "889",
+        "name": "Accounting",
+        "number": "",
         "station_id": "",
         "unread": 0,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": null
        },
        {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": false,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": null,
@@ -455,29 +585,21 @@
         "number": "890",
         "station_id": "",
         "unread": 0,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": null
        },
        {
-        "created_at": "<time>",
-        "department_id": "<id>",
-        "extension_id": null,
-        "fax_number": "+493023125008",
-        "header": "",
-        "id": "<id>",
-        "kind": "shared",
-        "mail_members": true,
-        "mail_to": [],
-        "member_ids": [
-         "<id>",
-         "<id>"
-        ],
-        "name": "Invoices",
-        "number": "887",
-        "station_id": "",
-        "unread": 1,
-        "updated_at": "<time>"
-       },
-       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
         "created_at": "<time>",
         "department_id": "<id>",
         "extension_id": null,
@@ -494,12 +616,71 @@
         "number": "888",
         "station_id": "",
         "unread": 1,
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "user_id": null
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": null,
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "department",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Sales",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": null
+       },
+       {
+        "allowed": {
+         "cancel": true,
+         "delete": true,
+         "edit": true,
+         "forward": true,
+         "read": true,
+         "retry": true,
+         "send": true,
+         "unread": true
+        },
+        "automatic": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "extension_id": null,
+        "fax_number": "",
+        "header": "",
+        "id": "<id>",
+        "kind": "department",
+        "mail_members": true,
+        "mail_to": [],
+        "member_ids": [],
+        "name": "Support",
+        "number": "",
+        "station_id": "",
+        "unread": 0,
+        "updated_at": "<time>",
+        "user_id": null
        }
       ],
       "limit": 5,
       "offset": 0,
-      "total": 5
+      "total": 16
      },
      "success": true
     }

@@ -5,9 +5,11 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
@@ -76,5 +78,33 @@ func TestEveryoneReadsTheEmergencyNumbersNotTheRoutes(t *testing.T) {
 		check("FR", "in multi-company mode")
 
 		s.client("192.0.2.193").do("GET", "/api/emergency/numbers", nil).want(t, 401, "signed out")
+	})
+}
+
+// When the server's country changes, every signed-in person's live socket
+// learns it (emergency.changed), so the apps read the new list at once;
+// saving the settings with the same country says nothing (#1362).
+func TestEveryoneLearnsWhenTheEmergencyNumbersChange(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ls := newLiveServer(t, db)
+		owner := ls.setup()
+		owner.stepUp(ownerPassword)
+		sales := ls.department(owner, "Sales")
+		support := ls.department(owner, "Support")
+		ls.addUser(owner, "ulla", sales, "user")
+		ls.addUser(owner, "udo", support, "user")
+		ullaSock, _ := ls.dial(ls.login("ulla", "ulla-password", "192.0.2.194"))
+		udoSock, _ := ls.dial(ls.login("udo", "udo-password", "192.0.2.195"))
+		changed := func(ev map[string]any) bool { return ev["type"] == live.TypeEmergencyChanged }
+
+		owner.do("PATCH", "/api/calling/settings", map[string]any{"country": "DE"}).want(t, 200, "the same country")
+		assertNoLiveEvent(t, ullaSock, 500*time.Millisecond, changed, "the same country")
+
+		owner.do("PATCH", "/api/calling/settings", map[string]any{"country": "FR"}).want(t, 200, "a French server")
+		for name, s := range map[string]*sock{"ulla": ullaSock, "udo": udoSock} {
+			if waitLiveEvent(t, s, 3*time.Second, changed) == nil {
+				t.Fatalf("%s got no %s", name, live.TypeEmergencyChanged)
+			}
+		}
 	})
 }

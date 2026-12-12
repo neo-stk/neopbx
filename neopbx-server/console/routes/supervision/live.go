@@ -864,27 +864,48 @@ func callsByExtension(g *access.Grants, ownID string, calls []engine.CallSnapsho
 		if !callVisible(g, ownID, c) {
 			continue
 		}
-		add := func(ext string, peer engine.Party) {
-			if ext == "" {
-				return
-			}
-			byExt[ext] = append(byExt[ext], boardCall{
-				CallID: c.ID, State: string(c.State), Direction: string(c.Direction),
-				OnHold: c.Held, Emergency: c.Emergency, Peer: partyOf(peer), Since: httpx.TimeOf(c.StartedAt),
-			})
-		}
-		if c.State == engine.CallTalking && len(c.Parties) > 0 {
-			for i, p := range c.Parties {
-				add(p.ExtensionID, c.Parties[(i+1)%len(c.Parties)])
-			}
-			continue
-		}
-		add(c.From.ExtensionID, c.To)
-		if c.To.ExtensionID != c.From.ExtensionID {
-			add(c.To.ExtensionID, c.From)
+		for _, r := range rowsOf(c) {
+			byExt[r.ext] = append(byExt[r.ext], r.call)
 		}
 	}
 	return byExt
+}
+
+// extensionRow is a call as one extension's row shows it.
+type extensionRow struct {
+	ext  string
+	call boardCall
+}
+
+// rowsOf are the rows a call puts on the extensions in it, with the other
+// side as the peer, for the people list of the live board and the
+// switchboard. A fax call puts none: a sent fax is a call of the sender's
+// extension (docs/fax.md) and a received one went to a box, but no phone
+// of the person is in it, so they are neither ringing nor talking (#1523);
+// the active calls show it as a fax.
+func rowsOf(c engine.CallSnapshot) []extensionRow {
+	if c.Fax != nil {
+		return nil
+	}
+	var out []extensionRow
+	add := func(ext string, peer engine.Party) {
+		if ext == "" {
+			return
+		}
+		out = append(out, extensionRow{ext: ext, call: boardCall{CallID: c.ID, State: string(c.State), Direction: string(c.Direction),
+			OnHold: c.Held, Emergency: c.Emergency, HelpLine: c.HelpLine, Peer: partyOf(peer), Since: httpx.TimeOf(c.StartedAt)}})
+	}
+	if c.State == engine.CallTalking && len(c.Parties) > 0 {
+		for i, p := range c.Parties {
+			add(p.ExtensionID, c.Parties[(i+1)%len(c.Parties)])
+		}
+		return out
+	}
+	add(c.From.ExtensionID, c.To)
+	if c.To.ExtensionID != c.From.ExtensionID {
+		add(c.To.ExtensionID, c.From)
+	}
+	return out
 }
 
 // extensionDepartments reads with one query the departments of the
