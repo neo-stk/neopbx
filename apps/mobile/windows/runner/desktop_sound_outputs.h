@@ -30,4 +30,31 @@ std::optional<unsigned> FindSoundOutput(const std::vector<SoundOutput>& outputs,
 // What the picker shows: the name, numbered where two outputs share it.
 std::vector<std::wstring> SoundOutputLabels(const std::vector<SoundOutput>& outputs);
 
+// Where a ring plays: the chosen output, the system's own, or nowhere (the
+// system's own refused too).
+enum class RingRoute { kChosen, kDefault, kNone };
+
+// What a ring plays through; desktop_sound.cpp hands in waveOut and
+// PlaySound, the test what it likes.
+struct RingSinks {
+  // The chosen output's index now; empty when it is gone.
+  std::function<std::optional<unsigned>()> find;
+  // Plays on output [index]; false when it will not (a write error).
+  std::function<bool(unsigned index)> on_output;
+  // Stops what plays on the chosen output.
+  std::function<void()> stop_output;
+  // Plays on the system's own output: 0, or the error code why not.
+  std::function<unsigned long()> on_default;
+};
+
+// Starts a ring: on the chosen output when [chosen], it is there and plays;
+// else on the system's own. When that fails too: kNone, and [error] says
+// why.
+RingRoute StartRing(const RingSinks& sinks, bool chosen, unsigned long* error);
+
+// Once a second while a ring plays on the chosen output: when the output is
+// gone, or [write_failed] (the device stopped taking the sound), the ring
+// goes on on the system's own output. kChosen while it plays on.
+RingRoute KeepRinging(const RingSinks& sinks, bool write_failed, unsigned long* error);
+
 #endif  // RUNNER_DESKTOP_SOUND_OUTPUTS_H_

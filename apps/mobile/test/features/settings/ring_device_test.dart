@@ -1,9 +1,14 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/router.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -140,6 +145,33 @@ void main() {
     await tester.runAsync(tones.dispose);
   }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
+  testWidgets('unplugged during a ring: the runner rings on the system\'s own, and the row says so', (tester) async {
+    final runner = _Runner([..._two])..install();
+    addTearDown(runner.uninstall);
+    final container = await _settings(
+      tester,
+      overrides: [
+        callSettingsProvider.overrideWith(() => _Settings(const CallSettings(ringDevice: '{0.0.0.00000000}.{usb}'))),
+      ],
+    );
+    await tester.pumpAndSettle();
+    final tones = container.read(callTonePlayerProvider);
+    await tester.runAsync(() => tones.playRingtone(RingToneChoice.chord));
+    await tester.pumpAndSettle();
+    expect(_rowSays('USB speaker'), findsOneWidget);
+    // The runner's watch finds the output gone and rings on the default.
+    await tester.runAsync(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+        WindowsSoundPlayer.defaultChannel.name,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('fellBack')),
+        (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_rowSays('Not connected: rings on the computer\'s output'), findsOneWidget);
+    await tester.runAsync(tones.dispose);
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+
   testWidgets('no list of outputs, no ring output row', (tester) async {
     final runner = _Runner(const [])..install();
     addTearDown(runner.uninstall);
@@ -166,6 +198,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A Mac rings on its own sound output.'), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  test('a ring the computer cannot play goes into the log with the system\'s code', () async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-ring-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      WindowsSoundPlayer.defaultChannel,
+      (call) async => throw PlatformException(code: 'play_failed', details: 263),
+    );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        WindowsSoundPlayer.defaultChannel,
+        null,
+      ),
+    );
+    final player = WindowsSoundPlayer();
+    await expectLater(player.play('ring.wav', loop: true), throwsA(isA<PlatformException>()));
+    await log.flush(limit: const Duration(minutes: 2));
+    final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    expect(records.where((r) => r['event'] == 'ring_failed').single['error'], 263);
+    await log.close();
+  });
 
   test('the ring output is kept with the call settings, and cleared again', () {
     const set = CallSettings(ringDevice: 'usb-speaker');

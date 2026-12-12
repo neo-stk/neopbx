@@ -50,7 +50,7 @@ int main() {
   Check(FindSoundOutput(outputs, L"{0.0.0.00000000}.{speakers}") == std::optional<unsigned>(3u),
         "an output after one that failed keeps its own index");
   Check(!FindSoundOutput(outputs, L"{0.0.0.00000000}.{unplugged}").has_value(),
-        "an output that is gone is not found: the system's own output plays");
+        "an output that is gone is not found");
   Check(!FindSoundOutput(outputs, L"").has_value(), "no choice plays on the system's own output");
 
   auto labels = SoundOutputLabels(outputs);
@@ -58,12 +58,63 @@ int main() {
             labels[1] == L"Headset Earphone (Jabra Evo (2)" && labels[2] == L"Speakers",
         "two outputs with the same name are told apart in the picker");
 
-  // The device list changes: the saved choice follows its endpoint.
-  ids = {{0, L"{0.0.0.00000000}.{speakers}"}, {1, L"{0.0.0.00000000}.{headset-b}"}};
-  names = {{0, L"Speakers"}, {1, L"Headset Earphone (Jabra Evo"}};
+  // The device list changes: the saved choice follows its endpoint from
+  // index 1 to index 0.
+  ids = {{0, L"{0.0.0.00000000}.{headset-b}"}, {1, L"{0.0.0.00000000}.{speakers}"}};
+  names = {{0, L"Headset Earphone (Jabra Evo"}, {1, L"Speakers"}};
   auto later = SoundOutputs(2, endpoint, name);
-  Check(FindSoundOutput(later, L"{0.0.0.00000000}.{headset-b}") == std::optional<unsigned>(1u),
+  Check(FindSoundOutput(later, L"{0.0.0.00000000}.{headset-b}") == std::optional<unsigned>(0u),
         "a saved output is found at its new index");
+
+  // A ring, with each part of the way able to fail.
+  std::optional<unsigned> there = 1u;
+  bool output_plays = true;
+  unsigned long default_code = 0;
+  std::string log;
+  RingSinks sinks{
+      [&]() { return there; },
+      [&](unsigned index) {
+        log += "output" + std::to_string(index) + " ";
+        return output_plays;
+      },
+      [&]() { log += "stop "; },
+      [&]() {
+        log += "default ";
+        return default_code;
+      },
+  };
+  unsigned long error = 0;
+  Check(StartRing(sinks, true, &error) == RingRoute::kChosen && log == "output1 ",
+        "a chosen output that is there rings");
+  Check(KeepRinging(sinks, false, &error) == RingRoute::kChosen, "and rings on while it is there");
+
+  log.clear();
+  there.reset();
+  Check(KeepRinging(sinks, false, &error) == RingRoute::kDefault && log == "stop default ",
+        "unplugged during the ring: it goes on on the system's own output");
+
+  log.clear();
+  there = 1u;
+  Check(KeepRinging(sinks, true, &error) == RingRoute::kDefault && log == "stop default ",
+        "the device stops taking the sound: the system's own output");
+
+  log.clear();
+  output_plays = false;
+  Check(StartRing(sinks, true, &error) == RingRoute::kDefault && log == "output1 default ",
+        "a chosen output that will not take the sound: the system's own output");
+
+  log.clear();
+  there.reset();
+  Check(StartRing(sinks, true, &error) == RingRoute::kDefault && log == "default ",
+        "a chosen output that is gone: the system's own output");
+
+  log.clear();
+  Check(StartRing(sinks, false, &error) == RingRoute::kDefault && log == "default ", "no choice: the system's own");
+
+  default_code = 263;
+  error = 0;
+  Check(StartRing(sinks, false, &error) == RingRoute::kNone && error == 263,
+        "the system's own refused too: said with its code, not swallowed");
 
   std::printf("%d failed\n", failures);
   return failures == 0 ? 0 : 1;

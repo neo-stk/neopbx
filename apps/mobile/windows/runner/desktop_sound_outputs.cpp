@@ -34,3 +34,26 @@ std::vector<std::wstring> SoundOutputLabels(const std::vector<SoundOutput>& outp
   }
   return labels;
 }
+
+namespace {
+RingRoute OnDefault(const RingSinks& sinks, unsigned long* error) {
+  const unsigned long code = sinks.on_default();
+  if (code == 0) return RingRoute::kDefault;
+  if (error != nullptr) *error = code;
+  return RingRoute::kNone;
+}
+}  // namespace
+
+RingRoute StartRing(const RingSinks& sinks, bool chosen, unsigned long* error) {
+  if (chosen) {
+    const auto index = sinks.find();
+    if (index && sinks.on_output(*index)) return RingRoute::kChosen;
+  }
+  return OnDefault(sinks, error);
+}
+
+RingRoute KeepRinging(const RingSinks& sinks, bool write_failed, unsigned long* error) {
+  if (!write_failed && sinks.find()) return RingRoute::kChosen;
+  sinks.stop_output();
+  return OnDefault(sinks, error);
+}

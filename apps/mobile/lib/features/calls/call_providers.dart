@@ -89,7 +89,16 @@ final soundDevicesProvider = FutureProvider<List<SoundDevice>>((ref) async {
 /// ringer on the output picked in Settings.
 DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
   ref.read(soundPlayerProvider)!,
-  ringDevice: () => ref.read(callSettingsProvider).value?.ringDevice,
+  // A call that rings right after the start waits for the saved settings
+  // (they load in milliseconds), at most a second.
+  ringDevice: () async {
+    try {
+      final settings = await ref.read(callSettingsProvider.future).timeout(const Duration(seconds: 1));
+      return settings.ringDevice;
+    } on Object {
+      return ref.read(callSettingsProvider).value?.ringDevice;
+    }
+  },
 );
 
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
@@ -99,7 +108,11 @@ final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
     TargetPlatform.windows || TargetPlatform.linux => desktopTonePlayer(ref),
     _ => JustAudioCallTonePlayer(),
   };
-  final player = TelecomCallTonePlayer(telecom: ref.watch(telecomProvider), fallback: fallback);
+  final player = TelecomCallTonePlayer(
+    telecom: ref.watch(telecomProvider),
+    fallback: fallback,
+    systemPlaysCallWaiting: !isDesktopPlatform,
+  );
   ref.onDispose(() => unawaited(player.dispose()));
   return player;
 });

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/logging/app_log.dart';
 import '../calls/call_tones.dart';
 import '../settings/call_audio_service.dart';
 
@@ -48,7 +49,21 @@ abstract interface class SoundPlayer {
 
 /// Windows: `PlaySound` in the runner (`windows/runner/desktop_sound.cpp`).
 class WindowsSoundPlayer implements SoundPlayer {
-  WindowsSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel;
+  WindowsSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+    // The runner says when a ring on the chosen output went over to the
+    // system's own (unplugged during the ring), or could not go on at all.
+    _channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'fellBack':
+          _fellBack.value = true;
+        case 'failed':
+          _ringFailed(call.arguments);
+      }
+    });
+  }
+
+  /// A ring that does not sound goes into the log with the system's code.
+  static void _ringFailed(Object? code) => appLog?.log('ring_failed', {'error': code is int ? code : -1});
 
   static const defaultChannel = MethodChannel('org.neopbx.app/desktop_sound');
   final MethodChannel _channel;
@@ -64,6 +79,10 @@ class WindowsSoundPlayer implements SoundPlayer {
       _fellBack.value = answer is Map && answer['fallback'] == true;
     } on MissingPluginException {
       // A host without the runner: silent.
+    } on PlatformException catch (e) {
+      // The system's own output refused it too: logged, then said.
+      _ringFailed(e.details);
+      rethrow;
     }
   }
 
@@ -155,6 +174,9 @@ class LinuxSoundPlayer implements SoundPlayer {
     final generation = ++_generation;
     var on = device;
     _fellBack.value = false;
+    // A player that failed at an earlier ring is tried again: the sound
+    // service may be back.
+    _broken.clear();
     Future<void> once() async {
       final launched = await _launch(path, on);
       if (launched == null || generation != _generation) {
@@ -163,6 +185,8 @@ class LinuxSoundPlayer implements SoundPlayer {
       }
       final (process, player) = launched;
       _process = process;
+      // A player that cannot name the output plays on the system's own.
+      if (on != null && deviceArguments(player, on).isEmpty) _fellBack.value = true;
       unawaited(process.stdout.drain<void>());
       unawaited(process.stderr.drain<void>());
       final code = await process.exitCode;
@@ -233,7 +257,7 @@ List<SoundDevice> parsePactlSinks(String json) {
 /// The tones are the phone app's (`CallToneGenerator`), written once to the
 /// app's temporary folder.
 class DesktopTonePlayer implements CallTonePlayer {
-  DesktopTonePlayer(this._player, {Future<Directory> Function()? folder, String? Function()? ringDevice})
+  DesktopTonePlayer(this._player, {Future<Directory> Function()? folder, FutureOr<String?> Function()? ringDevice})
     : _folder = folder ?? (() => Directory.systemTemp.createTemp('neopbx-tones-')),
       _ringDevice = ringDevice ?? (() => null);
 
@@ -241,7 +265,26 @@ class DesktopTonePlayer implements CallTonePlayer {
 
   /// The output the ringer and the test tone play on (#1291); ring-back and
   /// the call-waiting tone belong to the call and play where it plays.
-  final String? Function() _ringDevice;
+  final FutureOr<String?> Function() _ringDevice;
+
+  /// Counts the asks for the ringer, the preview and the test tone, each on
+  /// its own: one stopped while its output was looked up does not start
+  /// after.
+  final Map<String, int> _asks = {};
+
+  /// [kind] with [tone] on the output picked in Settings, once it is known.
+  Future<void> _wantOnRingDevice(String kind, _Wanted Function(String? device) tone) async {
+    final ask = _asks[kind] = (_asks[kind] ?? 0) + 1;
+    final device = await _ringDevice();
+    if (ask != _asks[kind]) return;
+    await _want(kind, tone(device));
+  }
+
+  Future<void> _stopOnRingDevice(String kind) {
+    _asks[kind] = (_asks[kind] ?? 0) + 1;
+    return _unwant(kind);
+  }
+
   final Future<Directory> Function() _folder;
   Directory? _dir;
   final Map<String, String> _files = {};
@@ -325,22 +368,22 @@ class DesktopTonePlayer implements CallTonePlayer {
   Future<void> stopEndTone() async {}
 
   @override
-  Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) => _want(
+  Future<void> playRingtone(RingToneChoice tone, {bool loop = true}) => _wantOnRingDevice(
     'ring',
-    _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: loop, device: _ringDevice()),
+    (device) => _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: loop, device: device),
   );
 
   @override
-  Future<void> stopRingtone() => _unwant('ring');
+  Future<void> stopRingtone() => _stopOnRingDevice('ring');
 
   @override
-  Future<void> playRingtonePreview(RingToneChoice tone) => _want(
+  Future<void> playRingtonePreview(RingToneChoice tone) => _wantOnRingDevice(
     'preview',
-    _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: false, device: _ringDevice()),
+    (device) => _Wanted('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone), loop: false, device: device),
   );
 
   @override
-  Future<void> stopRingtonePreview() => _unwant('preview');
+  Future<void> stopRingtonePreview() => _stopOnRingDevice('preview');
 
   @override
   Future<void> playCallWaiting() =>
@@ -350,11 +393,13 @@ class DesktopTonePlayer implements CallTonePlayer {
   Future<void> stopCallWaiting() => _unwant('call_waiting');
 
   @override
-  Future<void> playTestTone() =>
-      _want('test', _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: _ringDevice()));
+  Future<void> playTestTone() => _wantOnRingDevice(
+    'test',
+    (device) => _Wanted('test_tone', CallToneGenerator.testToneWav, loop: false, device: device),
+  );
 
   @override
-  Future<void> stopTestTone() => _unwant('test');
+  Future<void> stopTestTone() => _stopOnRingDevice('test');
 
   @override
   Future<void> dispose() async {

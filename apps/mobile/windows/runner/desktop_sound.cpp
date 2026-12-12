@@ -135,6 +135,56 @@ bool PlayOnOutput(const std::wstring& path, UINT index, bool loop) {
   return true;
 }
 
+// The ring that plays on a chosen output, watched once a second: unplugged,
+// or no longer taking the sound, it goes on on the system's own output.
+std::wstring g_device;
+bool g_looped = false;
+UINT_PTR g_watch = 0;
+
+unsigned long PlayDefault() {
+  DWORD flags = SND_FILENAME | SND_ASYNC | SND_NODEFAULT | (g_looped ? SND_LOOP : 0);
+  if (PlaySoundW(g_path.c_str(), nullptr, flags)) return 0;
+  const DWORD code = GetLastError();
+  return code != 0 ? code : 1;
+}
+
+RingSinks Sinks() {
+  return RingSinks{
+      []() { return FindSoundOutput(Outputs(), g_device); },
+      [](unsigned index) { return PlayOnOutput(g_path, index, g_looped); },
+      []() { StopOutput(); },
+      []() { return PlayDefault(); },
+  };
+}
+
+void StopWatch() {
+  if (g_watch != 0) KillTimer(nullptr, g_watch);
+  g_watch = 0;
+}
+
+void CALLBACK WatchRing(HWND, UINT, UINT_PTR, DWORD) {
+  if (g_out == nullptr) {
+    StopWatch();
+    return;
+  }
+  MMTIME position{};
+  position.wType = TIME_BYTES;
+  const bool write_failed = waveOutGetPosition(g_out, &position, sizeof(position)) != MMSYSERR_NOERROR;
+  unsigned long error = 0;
+  switch (KeepRinging(Sinks(), write_failed, &error)) {
+    case RingRoute::kChosen:
+      return;
+    case RingRoute::kDefault:
+      StopWatch();
+      g_channel->InvokeMethod("fellBack", nullptr);
+      return;
+    case RingRoute::kNone:
+      StopWatch();
+      g_channel->InvokeMethod("failed", std::make_unique<EncodableValue>(static_cast<int64_t>(error)));
+      return;
+  }
+}
+
 }  // namespace
 
 void RegisterDesktopSoundChannel(flutter::BinaryMessenger* messenger) {
@@ -152,28 +202,33 @@ void RegisterDesktopSoundChannel(flutter::BinaryMessenger* messenger) {
       }
       bool looped = loop != args->end() && std::holds_alternative<bool>(loop->second) &&
                     std::get<bool>(loop->second);
+      StopWatch();
       PlaySoundW(nullptr, nullptr, 0);
       StopOutput();
       g_path = Wide(std::get<std::string>(path->second));
+      g_looped = looped;
       // A chosen output that is still there plays it, found by its endpoint
-      // ID; one that is gone, or a file it will not take, rings on the
-      // system's own output, never silent, and the answer says so.
+      // ID; one that is gone, or will not take the sound, rings on the
+      // system's own output, never silent, and the answer says so. A ring
+      // on the chosen output is watched while it plays (WatchRing).
       auto device = args->find(EncodableValue("device"));
       bool chosen = device != args->end() && std::holds_alternative<std::string>(device->second);
-      if (chosen) {
-        auto index = FindSoundOutput(Outputs(), Wide(std::get<std::string>(device->second)));
-        if (index && PlayOnOutput(g_path, *index, looped)) {
+      g_device = chosen ? Wide(std::get<std::string>(device->second)) : std::wstring();
+      unsigned long error = 0;
+      switch (StartRing(Sinks(), chosen, &error)) {
+        case RingRoute::kChosen:
+          if (looped) g_watch = SetTimer(nullptr, 0, 1000, WatchRing);
           result->Success(EncodableValue(EncodableMap{{EncodableValue("fallback"), EncodableValue(false)}}));
           return;
-        }
+        case RingRoute::kDefault:
+          result->Success(EncodableValue(EncodableMap{{EncodableValue("fallback"), EncodableValue(chosen)}}));
+          return;
+        case RingRoute::kNone:
+          result->Error("play_failed", "PlaySound refused the file", EncodableValue(static_cast<int64_t>(error)));
+          return;
       }
-      DWORD flags = SND_FILENAME | SND_ASYNC | SND_NODEFAULT | (looped ? SND_LOOP : 0);
-      if (!PlaySoundW(g_path.c_str(), nullptr, flags)) {
-        result->Error("play_failed", "PlaySound refused the file");
-        return;
-      }
-      result->Success(EncodableValue(EncodableMap{{EncodableValue("fallback"), EncodableValue(chosen)}}));
     } else if (call.method_name() == "stop") {
+      StopWatch();
       PlaySoundW(nullptr, nullptr, 0);
       StopOutput();
       result->Success();

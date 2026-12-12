@@ -50,6 +50,8 @@ const Map<String, Map<String, LogField>> logEvents = {
   },
   'window': {'frame': LogField.rect, 'placed': LogField.flag, 'docked': LogField.flag},
   'dock': {'on': LogField.flag, 'edge': LogField.code, 'screen': LogField.rect},
+  // A ring the computer could not play, with the system's error code.
+  'ring_failed': {'error': LogField.integer},
   'lifecycle': {'state': LogField.code},
   'phone_systems': {'count': LogField.integer, 'signed_in': LogField.integer},
   'sip_registration': {'system': LogField.integer, 'state': LogField.code, 'error': LogField.code},

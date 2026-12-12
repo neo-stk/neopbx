@@ -58,6 +58,13 @@ void main() {
     expect(playing().map((p) => p.file), [endsWith('ring_chord.wav')]);
   });
 
+  test('a preview still being made when a call rings does not start after it', () async {
+    final previewing = tones.playRingtonePreview(RingToneChoice.bright); // its file is written meanwhile
+    await tones.playRingtone(RingToneChoice.chord);
+    await previewing;
+    expect(playing().map((p) => p.file), [endsWith('ring_chord.wav')]);
+  });
+
   test('a call that rings ends the preview', () async {
     await tones.playRingtonePreview(RingToneChoice.bright);
     expect(playing().map((p) => p.file), [endsWith('ring_bright.wav')]);

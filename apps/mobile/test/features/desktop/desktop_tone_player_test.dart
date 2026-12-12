@@ -1,12 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
+import 'package:neopbx/features/settings/settings_providers.dart';
+import 'package:telecom/telecom.dart' as tc;
 
 class _Recorder implements SoundPlayer {
   final played = <(String, bool)>[];
@@ -294,6 +301,66 @@ void main() {
     await player.stop();
   });
 
+  test('Linux: a player that failed at one ring is tried again at the next, not switched off for good', () async {
+    final started = <List<String>>[];
+    final processes = <_FakeProcess>[];
+    final player = LinuxSoundPlayer(
+      start: (exe, args) async {
+        started.add([exe, ...args]);
+        final p = _FakeProcess();
+        processes.add(p);
+        return p;
+      },
+    );
+    await player.play('/tmp/ring.wav', loop: false);
+    await _until(() => started.isNotEmpty);
+    processes.last.finish(1); // paplay: no sound server right now
+    await _until(() => started.length >= 2);
+    expect(started[1].first, 'pw-play');
+    processes.last.finish();
+
+    // The next ring: pw-play fails now, and paplay is asked again (the
+    // sound server is back), not left out until the app restarts.
+    await player.play('/tmp/ring.wav', loop: false);
+    await _until(() => started.length >= 3);
+    expect(started[2].first, 'pw-play');
+    processes.last.finish(1);
+    await _until(() => started.length >= 4);
+    expect(started[3].first, 'paplay');
+    await player.stop();
+  });
+
+  test('Linux: a player that cannot name the output rings on the system\'s own and says so', () async {
+    final player = LinuxSoundPlayer(players: const ['aplay'], start: (exe, args) async => _FakeProcess());
+    await player.play('/tmp/ring.wav', loop: false, device: 'usb-speaker');
+    await _until(() => player.fellBack.value);
+    expect(player.fellBack.value, isTrue);
+    await player.stop();
+  });
+
+  test('a call that rings before the saved settings are read rings on the saved output', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final sound = _Recorder();
+    // Settings that take a moment to read, as from the disk at the start.
+    final slow = _SlowPrefs({
+      CallSettingsController.key: jsonEncode(const CallSettings(ringDevice: 'usb-speaker').toJson()),
+    });
+    final container = ProviderContainer(
+      overrides: [
+        soundPlayerProvider.overrideWithValue(sound),
+        telecomProvider.overrideWithValue(tc.FakeTelecom()),
+        preferencesProvider.overrideWithValue(slow),
+      ],
+    );
+    addTearDown(container.dispose);
+    final tones = container.read(callTonePlayerProvider);
+    await tones.playRingtone(RingToneChoice.chord);
+    await _until(() => sound.devicesUsed.isNotEmpty);
+    expect(sound.devicesUsed.single, 'usb-speaker');
+    await tones.dispose();
+  });
+
   test('Linux: the outputs are PulseAudio\'s sinks, by their description', () async {
     const json =
         '[{"index":0,"name":"alsa_output.pci-0000_00_1f.3.analog-stereo","description":"Built-in Audio Analog Stereo"},'
@@ -306,4 +373,15 @@ void main() {
     final none = LinuxSoundPlayer(run: (exe, args) async => throw const ProcessException('pactl', [], 'not found'));
     expect(await none.devices(), isEmpty);
   });
+}
+
+/// Preferences that answer after a short while, as a disk at the start.
+class _SlowPrefs extends MemoryPreferencesStore {
+  _SlowPrefs(super.values);
+
+  @override
+  Future<String?> getString(String key) async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    return super.getString(key);
+  }
 }

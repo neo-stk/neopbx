@@ -187,7 +187,11 @@ abstract interface class CallTonePlayer {
 /// silent there once Telecom holds the call's audio focus. Elsewhere (iOS)
 /// it falls back to [fallback].
 class TelecomCallTonePlayer implements CallTonePlayer {
-  TelecomCallTonePlayer({required this._telecom, required this._fallback});
+  TelecomCallTonePlayer({required this._telecom, required this._fallback, this.systemPlaysCallWaiting = true});
+
+  /// Whether the phone's call system plays the call-waiting tone; a
+  /// computer has none, and [_fallback] plays it there (#1289).
+  final bool systemPlaysCallWaiting;
 
   final tc.Telecom _telecom;
   final CallTonePlayer _fallback;
@@ -272,12 +276,17 @@ class TelecomCallTonePlayer implements CallTonePlayer {
   @override
   Future<void> stopRingtonePreview() => _fallback.stopRingtonePreview();
 
-  // The phone's call system plays the call-waiting tone itself.
+  // A phone's call system plays the call-waiting tone itself; a computer's
+  // player does.
   @override
-  Future<void> playCallWaiting() async {}
+  Future<void> playCallWaiting() async {
+    if (!systemPlaysCallWaiting) await _fallback.playCallWaiting();
+  }
 
   @override
-  Future<void> stopCallWaiting() async {}
+  Future<void> stopCallWaiting() async {
+    if (!systemPlaysCallWaiting) await _fallback.stopCallWaiting();
+  }
 
   @override
   Future<void> playTestTone() => _fallback.playTestTone();
@@ -310,6 +319,7 @@ class JustAudioCallTonePlayer implements CallTonePlayer {
   AudioPlayer? _ringtonePlayer;
   AudioPlayer? _previewPlayer;
   bool _ringing = false;
+  int _previewAsks = 0;
   AudioPlayer? _testPlayer;
   AudioPlayer? _waitingPlayer;
   final Map<String, File> _tempFiles = <String, File>{};
@@ -385,10 +395,14 @@ class JustAudioCallTonePlayer implements CallTonePlayer {
   @override
   Future<void> playRingtonePreview(RingToneChoice tone) async {
     if (_disposed || _ringing) return;
+    final ask = ++_previewAsks;
     try {
       final player = _previewPlayer ??= _createPlayer();
       final file = await _wavFile('ring_${tone.name}', () => CallToneGenerator.ringToneWav(tone));
+      // A call that rang, or a stop, while the file was made wins.
+      if (_disposed || _ringing || ask != _previewAsks) return;
       await player.setFilePath(file.path);
+      if (_disposed || _ringing || ask != _previewAsks) return;
       await player.setLoopMode(LoopMode.off);
       unawaited(player.play());
     } on Object {
@@ -398,6 +412,7 @@ class JustAudioCallTonePlayer implements CallTonePlayer {
 
   @override
   Future<void> stopRingtonePreview() async {
+    _previewAsks++;
     try {
       await _previewPlayer?.stop();
     } on Object {
