@@ -67,7 +67,7 @@ func (f *fixture) ownBox(ext int64) Box {
 // person's box in their extension's department. Who reads the boxes does
 // not widen: a person's box only the person, a department's its members.
 func TestEveryPersonAndDepartmentHasABoxOfTheirOwn(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		tom := f.account("tom", "tom@fernhill.example", f.main) // no extension
@@ -248,7 +248,7 @@ func (f *fixture) receivedFax(box Box) int64 {
 // and has it back as theirs with another extension; deleting the
 // extension deletes no fax.
 func TestAPersonsBoxBelongsToThePerson(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		WatchNumbers(f.calls)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
@@ -328,7 +328,7 @@ func TestAPersonsBoxBelongsToThePerson(t *testing.T) {
 // started; when the person is deleted the number goes on into the
 // department's box.
 func TestANumberFollowsThePersonItLeadsTo(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		WatchNumbers(f.calls)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
@@ -396,7 +396,7 @@ func TestANumberFollowsThePersonItLeadsTo(t *testing.T) {
 // (no_extension); one of a person who only changed extension goes out
 // with the new one.
 func TestAQueuedFaxOfAPersonWhoChangedExtension(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		ext := f.extension("201", f.main, jana)
@@ -434,7 +434,7 @@ func TestAQueuedFaxOfAPersonWhoChangedExtension(t *testing.T) {
 // A department's box goes with the department, which an automatic box
 // does not keep from being deleted.
 func TestADepartmentsBoxGoesWithIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var dept int64
 		f.tx(func(tx *store.Tx) error {
@@ -474,7 +474,7 @@ func TestADepartmentsBoxGoesWithIt(t *testing.T) {
 // leads straight to a person into their own box, any other into its
 // department's. Numbers entered before are never touched.
 func TestNewNumbersListenAsTheSettingSays(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		WatchNumbers(f.calls)
 		jana := f.account("jana", "jana@fernhill.example", f.main)

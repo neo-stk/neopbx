@@ -197,7 +197,7 @@ func refusals(mails []mail.SinkMail) []mail.SinkMail {
 }
 
 func TestAProvenMailBecomesAFaxFromTheSendersBox(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		snd := &checker{}
 		m.s.Attach(snd)
@@ -247,7 +247,7 @@ func TestAProvenMailBecomesAFaxFromTheSendersBox(t *testing.T) {
 }
 
 func TestAPersonalSecretProvesAMailWithoutTheServersChecks(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		secret, err := m.s.MailSecret(m.ctx, db, m.jana, false)
 		if err != nil || len(secret) != 12 {
@@ -298,7 +298,7 @@ func TestAPersonalSecretProvesAMailWithoutTheServersChecks(t *testing.T) {
 }
 
 func TestTheServersChecksProveOnlyTheFromDomain(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		cases := []struct {
 			name string
@@ -421,7 +421,7 @@ func TestRefusedMailsAreAnsweredWithTheReason(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 				m := newMailFixture(t, db)
 				if c.setup != nil {
 					c.setup(m)
@@ -458,7 +458,7 @@ func (m *mailFixture) box2(kind string) Box {
 }
 
 func TestAMailBombSendsAtMostTheLimitAndAnswersOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		m.set.MaxPerHour = 5
 		m.save()
@@ -512,7 +512,7 @@ func TestAMailBombSendsAtMostTheLimitAndAnswersOnce(t *testing.T) {
 // A person with an extension sends by mail from the box the server made
 // for them, without an admin making one first.
 func TestANewPersonSendsByMailFromTheirOwnBox(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		ole := m.account("ole", "ole@example.com", m.sales)
 		m.extension("301", m.sales, ole)
@@ -533,7 +533,7 @@ func TestANewPersonSendsByMailFromTheirOwnBox(t *testing.T) {
 }
 
 func TestTheSameMailFetchedTwiceIsSentOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		m.set.Delete = false
 		m.save()
@@ -556,7 +556,7 @@ func TestTheSameMailFetchedTwiceIsSentOnce(t *testing.T) {
 }
 
 func TestAStrangerCannotUseAMessageIDToStopAFax(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		// The stranger's mail comes first, unproven, with Jana's
 		// Message-ID and her address in From.
@@ -580,7 +580,7 @@ func TestAStrangerCannotUseAMessageIDToStopAFax(t *testing.T) {
 }
 
 func TestAMailWithMoreThanOneSenderIsRefused(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		m.add(msg{auth: []string{dkimPass}, from: "jana@example.com, mallory@attacker.example.org", atts: []att{{"a.png", "image/png", pngUpload(t)}}})
 		m.add(msg{auth: []string{dkimPass}, headers: []string{"From: mallory@attacker.example.org"}, from: "jana@example.com",
@@ -596,7 +596,7 @@ func TestAMailWithMoreThanOneSenderIsRefused(t *testing.T) {
 }
 
 func TestAutomaticMailsAreNeverAnswered(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		m.add(msg{auth: []string{dkimPass}, headers: []string{"Auto-Submitted: auto-replied"}, subject: "Out of office"})
 		m.add(msg{auth: []string{dkimPass}, headers: []string{"Return-Path: <>"}, subject: "Undeliverable"})
@@ -611,7 +611,7 @@ func TestAutomaticMailsAreNeverAnswered(t *testing.T) {
 }
 
 func TestTheNumberCanBeInTheSubject(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		m.set.NumberIn = NumberInSubject
 		m.save()
@@ -629,7 +629,7 @@ func TestTheNumberCanBeInTheSubject(t *testing.T) {
 }
 
 func TestTheMailboxSettingsAreCheckedAndSealed(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		var raw string
 		_ = db.QueryRow(m.ctx, `SELECT value FROM server_config WHERE key = ?`, MailSettingsKey).Scan(&raw)
@@ -678,7 +678,7 @@ func TestTheMailboxSettingsAreCheckedAndSealed(t *testing.T) {
 }
 
 func TestStartTLSMailboxesWork(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		m := newMailFixture(t, db)
 		srv := imaptest.Start(t, imaptest.Options{User: "fax@fax.example.com", Password: imapPassword, StartTLS: true})
 		m.s.o.MailRootCAs = srv.Roots

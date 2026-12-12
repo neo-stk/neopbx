@@ -14,7 +14,7 @@ import (
 // them by the line and in order without walking the call history or
 // sorting it.
 func TestALinesLastCallsAreReadAlongTheIndex(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		if _, err := db.Migrate(ctx); err != nil {
 			t.Fatal(err)

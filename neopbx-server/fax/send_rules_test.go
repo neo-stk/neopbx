@@ -66,7 +66,7 @@ func (f *fixture) sendOne(account int64, b Box) (Fax, *fakeSender) {
 // the fax goes out, so a changed number is followed; the box's own values
 // win.
 func TestAFaxGoesOutAsThePersonAndTheCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		ext := f.extension("201", f.main, jana)
@@ -139,7 +139,7 @@ func TestHeaderTextIsPlainASCII(t *testing.T) {
 // A fax in the queue does not go out once its sender was disabled or lost
 // the box (#492): it fails with sender_left and no call is made.
 func TestAQueuedFaxStaysHomeWhenItsSenderLeft(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		x, err := f.submit(jana, b, "03023125950", pngUpload(t), false)
@@ -206,7 +206,7 @@ func (p *blockingPDF) Rasterize(ctx context.Context, pdf []byte, dpi, maxPages i
 // wait their turn and are refused with fax_busy when it does not come in
 // time.
 func TestOnlyAFewUploadsAreConvertedAtOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		pdf := &blockingPDF{started: make(chan struct{}, 8), release: make(chan struct{})}
@@ -260,7 +260,7 @@ func TestOnlyAFewUploadsAreConvertedAtOnce(t *testing.T) {
 // Service on the same database), and the setting is followed at once
 // (#1486).
 func TestAPersonSendsALimitedNumberOfFaxesInARow(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		if limit := DefaultSettings().MaxFaxesPer10Minutes; limit != 30 {
 			t.Fatalf("the default limit is %d", limit)
@@ -326,7 +326,7 @@ func TestAPersonSendsALimitedNumberOfFaxesInARow(t *testing.T) {
 // converter of the server: a second upload of the same account waits for
 // the first while another account's goes ahead (#1486).
 func TestOneAccountConvertsOneUploadAtATime(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana, b := f.sender()
 		pdf := &blockingPDF{started: make(chan struct{}, 8), release: make(chan struct{})}
@@ -370,7 +370,7 @@ func TestOneAccountConvertsOneUploadAtATime(t *testing.T) {
 // colleague with fax.send in the department may send from its department
 // and shared boxes, not from the person's (decision P107).
 func TestOnlyThePersonSendsFromTheirBox(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		jana := f.account("jana", "jana@fernhill.example", f.main)
 		rita := f.account("rita", "rita@fernhill.example", f.main)
