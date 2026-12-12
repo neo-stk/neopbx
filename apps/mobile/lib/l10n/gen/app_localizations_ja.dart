@@ -1665,6 +1665,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopRemoveFromComputer => 'このコンピューターから削除';
 
   @override
+  String get desktopRingDevice => '着信音の出力先';
+
+  @override
+  String get desktopRingDeviceGone => '接続されていません: コンピューターの出力で鳴ります';
+
+  @override
   String get desktopRingToneSystem => 'デフォルト';
 
   @override
@@ -3167,6 +3173,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name を削除しますか?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac は本体のサウンド出力で鳴ります。';
 
   @override
   String get settingsRingTone => '着信音';

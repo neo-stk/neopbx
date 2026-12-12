@@ -4,8 +4,11 @@ import 'dart:io';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/cookie_jar.dart';
@@ -16,11 +19,13 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/phone_platform.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_quality.dart';
 import 'package:neopbx/features/calls/call_service.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/calls/call_tones.dart';
 import 'package:neopbx/features/calls/emergency_numbers.dart';
+import 'package:neopbx/features/desktop/desktop_tone_player.dart';
 import 'package:neopbx/features/push/push_api.dart';
 import 'package:neopbx/features/push/push_service.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -1783,6 +1788,71 @@ void main() {
       await _pumpMicrotasks();
       expect(desktop.current?.phase, CallPhase.incoming);
       expect(localTones.ringtonePlaying, isNull);
+    });
+
+    test('a computer plays the call-waiting tone through the app\'s own tone player (#1289)', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final sound = _RecordedSound();
+      final localTelecom = tc.FakeTelecom();
+      final container = ProviderContainer(
+        overrides: [
+          soundPlayerProvider.overrideWithValue(sound),
+          telecomProvider.overrideWithValue(localTelecom),
+          preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+        ],
+      );
+      addTearDown(container.dispose);
+      // The tone player the app uses on a computer, as the app makes it.
+      final productionTones = container.read(callTonePlayerProvider);
+      final localUas = <String, _FakeSipUa>{};
+      final desktop = MobileCallService(
+        telecom: localTelecom,
+        permissions: permissions,
+        phoneDialer: dialer,
+        connectivity: connectivity,
+        tonePlayer: productionTones,
+        ringsItself: true,
+        engineBuilder: (systemId, config) => ce.CallEngine(
+          ce.CallEngineConfig(
+            socketBase: config.socketBase,
+            credentialProvider: config.credentialProvider,
+            iceServerProvider: config.iceServerProvider,
+            connectivityMonitor: config.connectivityMonitor,
+            audioRouteController: config.audioRouteController,
+            noiseSuppressionController: config.noiseSuppressionController,
+            mergeDelegate: config.mergeDelegate,
+            mediaEngine: media,
+            userAgentFactory: (uaCfg) {
+              final ua = _FakeSipUa(uaCfg);
+              localUas[systemId] = ua;
+              return ua;
+            },
+            clock: config.clock,
+            statisticsInterval: const Duration(hours: 1),
+          ),
+        ),
+      );
+      addTearDown(desktop.dispose);
+      final s1 = _system('fernhill');
+      await desktop.syncSystems(
+        [s1],
+        activeSystemId: 'fernhill',
+        connectionFor: (_) async => _conn(s1, _FakeApiCaller()),
+      );
+      await _pumpMicrotasks();
+
+      localUas['fernhill']!.simulateIncoming(number: '203', displayName: 'Lukas');
+      await _pumpUntil(() => sound.played.isNotEmpty);
+      desktop.answer();
+      await _pumpMicrotasks();
+      sound.played.clear();
+
+      // A second call during the call: the call-waiting tone sounds.
+      localUas['fernhill']!.simulateIncoming(number: '202', displayName: 'Lea');
+      bool waiting() => sound.played.any((p) => p.endsWith('call_waiting.wav'));
+      await _pumpUntil(waiting);
+      expect(sound.played, contains(endsWith('call_waiting.wav')));
     });
 
     test('on a phone the call system rings, not the app', () async {
@@ -4203,4 +4273,30 @@ class _DelayedCountryPhoneDialer implements PhoneDialer {
 
   @override
   Future<String> deviceModel() async => 'iPhone';
+}
+
+/// The system's sound player as the app's tone player drives it.
+class _RecordedSound implements SoundPlayer {
+  final played = <String>[];
+
+  @override
+  ValueListenable<bool> get fellBack => ValueNotifier(false);
+
+  @override
+  Future<List<SoundDevice>> devices() async => const [];
+
+  @override
+  Future<void> play(String path, {required bool loop, String? device}) async => played.add(path);
+
+  @override
+  Future<void> stop() async {}
+}
+
+/// Lets real file writes and microtasks run until [done], half a minute at
+/// most (a busy machine writes the tone files slowly).
+Future<void> _pumpUntil(bool Function() done) async {
+  final waited = Stopwatch()..start();
+  while (!done() && waited.elapsed < const Duration(seconds: 30)) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
 }

@@ -1676,6 +1676,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopRemoveFromComputer => 'Odebrat z tohoto počítače';
 
   @override
+  String get desktopRingDevice => 'Zvonit na';
+
+  @override
+  String get desktopRingDeviceGone => 'Nepřipojeno: zvoní na výstupu počítače';
+
+  @override
   String get desktopRingToneSystem => 'Výchozí';
 
   @override
@@ -3203,6 +3209,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Odebrat $name?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac zvoní na svém vlastním zvukovém výstupu.';
 
   @override
   String get settingsRingTone => 'Vyzvánění';

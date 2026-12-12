@@ -1665,6 +1665,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopRemoveFromComputer => '이 컴퓨터에서 제거';
 
   @override
+  String get desktopRingDevice => '벨소리 출력';
+
+  @override
+  String get desktopRingDeviceGone => '연결되지 않음: 컴퓨터 출력으로 울립니다';
+
+  @override
   String get desktopRingToneSystem => '기본값';
 
   @override
@@ -3167,6 +3173,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name을(를) 제거할까요?';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac은 자체 사운드 출력으로 울립니다.';
 
   @override
   String get settingsRingTone => '벨소리';

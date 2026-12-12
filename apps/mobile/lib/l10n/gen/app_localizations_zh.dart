@@ -1665,6 +1665,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopRemoveFromComputer => '从此电脑移除';
 
   @override
+  String get desktopRingDevice => '响铃设备';
+
+  @override
+  String get desktopRingDeviceGone => '未连接：在电脑的输出响铃';
+
+  @override
   String get desktopRingToneSystem => '默认';
 
   @override
@@ -3167,6 +3173,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '移除 $name？';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac 会在自身的声音输出响铃。';
 
   @override
   String get settingsRingTone => '铃声';
@@ -5795,6 +5804,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopRemoveFromComputer => '從這台電腦移除';
 
   @override
+  String get desktopRingDevice => '響鈴裝置';
+
+  @override
+  String get desktopRingDeviceGone => '未連接：在電腦的輸出響鈴';
+
+  @override
   String get desktopRingToneSystem => '預設';
 
   @override
@@ -7297,6 +7312,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String settingsRemoveTitle(String name) {
     return '移除 $name？';
   }
+
+  @override
+  String get settingsRingMacOutput => 'Mac 會在本機的聲音輸出響鈴。';
 
   @override
   String get settingsRingTone => '鈴聲';
