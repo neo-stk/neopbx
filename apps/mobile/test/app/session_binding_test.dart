@@ -13,6 +13,7 @@ import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/phone_systems/phone_systems_repository.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/settings/account_security_repository.dart';
+import 'package:neopbx/features/status/status_repository.dart';
 
 import '../support/harness.dart';
 import '../support/memory_install_key.dart';
@@ -178,6 +179,24 @@ void _tests() {
       expect(await keys.hasKey('key-fernhill'), isFalse);
     },
   );
+
+  test('a sign-out the status\' live events report for an older sign-in leaves the newer one', () async {
+    final c = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    await keys.ensureKey('key-new');
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(phoneSystemsProvider.future);
+    final status = c.read(statusRepositoryProvider) as ServerStatusRepository;
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+    status.onSignedOut!('sess-1');
+    await _settle();
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isTrue);
+    status.onSignedOut!('sess-new');
+    for (var i = 0; i < 50 && c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn; i++) {
+      await _settle();
+    }
+    expect(c.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+  });
 
   test('a sign-out whose keyring read fails ends signed out all the same', () async {
     final c = containerWith([fernhill()]);

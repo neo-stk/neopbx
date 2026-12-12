@@ -535,9 +535,12 @@ class ChatController extends Notifier<ChatListState> {
       return;
     }
     _activeRepo = repo;
+    // The session the repository's connection is signed in with: a sign-out
+    // its live events report ends only that one.
+    final sessionId = ref.read(connectionProvider(systemId)).value?.appSessionId;
 
     _liveMessagesSub = repo.liveMessages.listen((msg) => _onLiveMessage(epoch, systemId, msg));
-    _liveStatesSub = repo.liveStates.listen((conn) => _onLiveState(epoch, systemId, conn));
+    _liveStatesSub = repo.liveStates.listen((conn) => _onLiveState(epoch, systemId, conn, sessionId));
     repo.startLive();
 
     await _loadFromServer(epoch, systemId, repo);
@@ -945,7 +948,7 @@ class ChatController extends Notifier<ChatListState> {
     });
   }
 
-  void _onLiveState(int epoch, String systemId, LiveConnection conn) {
+  void _onLiveState(int epoch, String systemId, LiveConnection conn, String? sessionId) {
     if (epoch != _epoch || state.systemId != systemId) return;
     final previous = _liveStatus;
     _liveStatus = conn.status;
@@ -962,7 +965,11 @@ class ChatController extends Notifier<ChatListState> {
       state = state.copyWith(offline: true);
     } else if (conn.status == LiveStatus.signedOut) {
       state = state.copyWith(signedOut: true);
-      unawaited(ref.read(phoneSystemsProvider.notifier).markSignedOut(systemId));
+      unawaited(
+        ref
+            .read(phoneSystemsProvider.notifier)
+            .markSignedOut(systemId, session: sessionId == null ? null : (sessionId: sessionId, keyId: '')),
+      );
     }
   }
 

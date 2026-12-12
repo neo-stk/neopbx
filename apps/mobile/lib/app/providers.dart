@@ -184,7 +184,14 @@ final liveEventMessagesProvider = StreamProvider<LiveMessage>((ref) {
   void handleState(LiveConnection conn) {
     if (conn.status == LiveStatus.signedOut) {
       unawaited(
-        ref.read(phoneSystemsProvider.notifier).markSignedOut(system.id, reason: AppSignOutReason.refreshRefused),
+        ref
+            .read(phoneSystemsProvider.notifier)
+            .markSignedOut(
+              system.id,
+              reason: AppSignOutReason.refreshRefused,
+              // Only this socket's session: a newer sign-in stays.
+              session: connection.appSessionId == null ? null : (sessionId: connection.appSessionId!, keyId: ''),
+            ),
       );
     }
   }

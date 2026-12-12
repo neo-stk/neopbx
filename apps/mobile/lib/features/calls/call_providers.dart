@@ -139,8 +139,13 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     },
     onReplyMessage: (systemId, party, text) => _sendReplyToCaller(ref, systemId, party, text),
     onOpenMicrophoneSettings: () => ref.read(permissionsProvider.notifier).openAppSettings(),
-    onSignedOut: (systemId) =>
-        ref.read(phoneSystemsProvider.notifier).markSignedOut(systemId, reason: AppSignOutReason.refreshRefused),
+    onSignedOut: (systemId, sessionId) => ref
+        .read(phoneSystemsProvider.notifier)
+        .markSignedOut(
+          systemId,
+          reason: AppSignOutReason.refreshRefused,
+          session: sessionId == null ? null : (sessionId: sessionId, keyId: ''),
+        ),
     // The busy and ended tones play this long before the call leaves Telecom.
     endToneHold: const Duration(milliseconds: 1500),
     emergencyToPhoneDialer: !isDesktopPlatform,
