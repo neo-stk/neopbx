@@ -109,8 +109,12 @@ type Phone struct {
 	Redirect string
 	// LastFetch is the last file the phone got, nil before the first.
 	LastFetch *LastFetch
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// CertifiedMAC is the MAC address the phone once proved with its
+	// maker's factory certificate, "" before. While it is the phone's MAC,
+	// every fetch of the phone needs the certificate (decision P98).
+	CertifiedMAC string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 	// Version is the UpdatedAt the phone had when the store read it.
 	// UpdatePhone refuses the write with ErrPhoneChanged when the stored
 	// phone has another one by then, so a change made on an older copy
@@ -150,6 +154,8 @@ type LastFetch struct {
 	UserAgent string
 	// Firmware is the version the user agent named.
 	Firmware string
+	// Certified says the fetch carried a verified factory certificate.
+	Certified bool
 }
 
 // PhoneSettings are a phone's own settings; zero values keep the server's.
@@ -265,6 +271,10 @@ type Fetch struct {
 	Secure bool
 	// Certificate is "verified", "none" or "invalid".
 	Certificate string
+	// IdentityChanged says the phone identified itself differently from
+	// its last fetch: another form of user agent, firmware line or MAC
+	// (decision P98).
+	IdentityChanged bool
 }
 
 // MemoryStore keeps everything in memory. Tests use it, and the server
@@ -464,6 +474,9 @@ func (s *MemoryStore) RecordPhoneFetch(_ context.Context, id string, last LastFe
 		}
 	}
 	p.LastFetch = &last
+	if last.Certified {
+		p.CertifiedMAC = p.MAC
+	}
 	s.phones[id] = p
 	return nil
 }

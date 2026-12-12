@@ -81,7 +81,7 @@ under `caller.` (or an older `webcaller.` key) in all 26 language files.
 
 | Layout | Width | What it shows |
 |---|---|---|
-| phone | below 720 px | Top bar, one screen, the tab bar (Dial pad, Recent, Team, Chat, Voicemail). A live call covers the screen; looking at a tab during a call shows the "Back to the call" strip. |
+| phone | below 720 px | Top bar, one screen, the tab bar (Dial pad, Recent, Team, Chat, Voicemail, and Fax for someone who reads a fax box). A live call covers the screen; looking at a tab during a call shows the "Back to the call" strip. |
 | split | 720 to 1099 px | The dial pad (312 px) beside one column with the tabs on top; a live call covers that column. |
 | wide | from 1100 px | Dial pad (312 px), the lists with their tabs, and a 364 to 480 px column with the call, the chosen item, or the team's favourites; capped at 1600 px on very wide screens. Settings and chat take the last two columns while no call is up. Search in the top bar. |
 
@@ -146,6 +146,8 @@ yet, so the controls stay hidden until they set it.
 | Reconnecting | `CallView.reconnectingSeconds: number \| null` | today the softphone's `recovering` state, timed by `ui.recoveringSince` | "Reconnecting, 4 s", controls dimmed, Hang up live |
 | Noise suppression | `CallFeatures.noise: { on: boolean } \| null`, `on.noise()` | the media's suppression setting (#671) | the switch row |
 | Video | not yet | | a round key in the grid |
+| Fax | `CallFeatures.takeFax: boolean`, `on.takeFax()` | an answered call from outside, for a person with a fax box of their own | the round key "Take as fax" (`POST /api/calls/{id}/fax`) |
+| Fax | `CallView.fax: { direction, box, page } \| null` | the live call data once it says a call is a fax (#1451) | the fax mark instead of the person, "Incoming fax, {box}" and the page; no controls, Hang up stays |
 
 ## The phone apps
 

@@ -32,8 +32,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "fax_recipient_invalid",
-     "error": "Faxes go to outside numbers or to another fax box of this server, never to emergency numbers.",
+     "code": "fax_recipient_emergency",
+     "error": "Faxes never go to emergency numbers. Call the number instead.",
      "success": false
     }
    }

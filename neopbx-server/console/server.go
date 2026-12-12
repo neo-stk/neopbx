@@ -45,6 +45,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
@@ -357,6 +358,17 @@ func New(o Options) (*Server, error) {
 			}
 		}
 		o.Fax.SetMail(mailer)
+		// Numbers entered from now on listen for fax machines as the fax
+		// settings say, and the engine learns about it with the next
+		// change of calling (fax.Changed tells calling, so this only
+		// reads the boxes again instead).
+		fax.WatchNumbers(o.Calling)
+		faxes := o.Fax
+		o.Calling.OnChange(func() {
+			if err := faxes.Reload(context.Background()); err != nil {
+				logging.Logf("fax", "WARN: reload: %v", err)
+			}
+		})
 		o.Jobs.Add("fax", o.Fax.Run)
 		if auth != nil {
 			o.Fax.SetSealer(auth.Sealer())
@@ -536,6 +548,10 @@ func New(o Options) (*Server, error) {
 		}
 		if o.Voicemail != nil {
 			o.Voicemail.SetPush(o.Notifier.Voicemail)
+		}
+		if o.Fax != nil {
+			o.Fax.SetPush(o.Notifier.Fax)
+			o.Fax.SetReceivedPush(o.Notifier.FaxReceived)
 		}
 	}
 	chatGroup := registerRoutes(d, auth, phones, o.Push, o.MobilePush, o.Notifier, flows)

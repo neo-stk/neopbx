@@ -105,7 +105,31 @@ export interface DesktopStateExtras {
 	recent_numbers?: RecentNumber[];
 }
 
-export interface DesktopBridge {
+/** A printout of the app's fax printer: its pages as one TIFF of fax pages (image/tiff) */
+export interface FaxPrintout {
+	id: string;
+	name: string;
+	pages: number;
+	file: Uint8Array;
+}
+
+/** A printout to open in the fax sender now, and how many wait since when (RFC 3339, '' for none) */
+export interface FaxPrintoutsEvent {
+	open: FaxPrintout | null;
+	waiting: number;
+	since: string;
+}
+
+/** The bridge's members for printouts (lib/fax/printouts.svelte.ts, docs/desktop-fax.md) */
+export interface FaxPrintoutsBridge {
+	onFaxPrintouts?(listener: (e: FaxPrintoutsEvent) => void): () => void;
+	takeFaxPrintout?(): Promise<FaxPrintout | null>;
+	faxPrintoutDone?(ids: string[], result: { sent: boolean; faxId?: string }): void;
+	/** Discard on the waiting printouts (a click): they go for good; how many went */
+	discardFaxPrintouts?(): Promise<number>;
+}
+
+export interface DesktopBridge extends FaxPrintoutsBridge {
 	readonly version: 1;
 	/** The computer's name, which names the app's device on the server (docs/own-devices.md). */
 	readonly deviceName?: string;

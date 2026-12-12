@@ -229,6 +229,36 @@ an older browser, or a person who does not have the app installed). It sends
 the one-time code in the URL fragment stays in the browser. Tapping **Open NeoPBX** passes
 the same fragment to the server's registered custom scheme.
 
+## Step-up through the identity provider
+
+An app session confirms a protected action (ending another sign-in of the person) with
+`POST /api/app/step-up`: the password and code, a passkey, or, for an account that signs in
+through an identity provider, a confirmation at that provider. The last one works like the
+console's step-up ([identity.md](identity.md), "Step-up") and like the app's own provider
+sign-in above:
+
+1. Make a random `state` and a PKCE `code_verifier` as for the sign-in. Send `return_url`, `state`
+   and `code_challenge` with the app session's access token and a DPoP proof to
+   `POST /api/app/step-up/provider/start`. An account without a provider gets 409
+   `not_provider_account`.
+2. Check that `browser_url` is this server's `/api/app/step-up/provider/browser?ticket=...` and open
+   it in the system browser (ASWebAuthenticationSession on iOS and macOS, Auth Tab or Custom Tabs
+   on Android, the default browser on a computer), never in a web view inside the app. The ticket
+   works once and expires after two minutes. The server asks the provider for a sign-in no older
+   than five minutes (`prompt=login`, `max_age=300`), and the ID token's `auth_time` must lie inside
+   them.
+3. The browser comes back to the return address with `code` and `state` in the fragment, or with
+   `error` and `state`. There is no confirmation page: the code is no use to anyone but this app
+   session. `error` is the console's word for why: `not_signed_in_again` (the provider let the
+   person through on an older sign-in), `other_person`, `too_late`, `refused` (also a cancel at the
+   provider), `unavailable` or `signed_out` (the app session ended meanwhile). Check the address
+   and the state as for the sign-in.
+4. Send `{"provider": {"code", "code_verifier", "state", "return_url"}}` to `POST /api/app/step-up`
+   from the same app session. The code works once and for one minute, only for the app session
+   that started it (its id and creation time), with the account's current `app_auth_version`, the
+   verifier of the challenge, the same state, return address and server origin. A code that does
+   not fit is spent and answered 403 `step_up_failed`.
+
 ## QR, link and setup file
 
 1. In the web caller, desktop caller or **Your account**, open **Set up the phone app**.

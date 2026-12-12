@@ -171,6 +171,7 @@ type harness struct {
 	ids        int
 	multi      bool
 	routing    *engine.Routing
+	dests      *engine.Destinations
 	states     map[string]string
 	// menus are voice menus the test runs beside its flows (ivr.Kind).
 	menus ivrMenus
@@ -242,6 +243,7 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 		Extensions: func(context.Context) ([]engine.Extension, error) {
 			return []engine.Extension{{ID: "alice", Number: "201", DepartmentID: "1"}, {ID: "bob", Number: "202", DepartmentID: "1"}}, nil
 		}})
+	h.dests = dests
 	h.eng, err = engine.New(engine.Config{
 		Asterisk: h.ast, Directory: directory{h.dir, numbers}, Journal: h.journal, Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,

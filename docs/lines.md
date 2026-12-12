@@ -118,9 +118,11 @@ after a start, before the provider first answers), so a new line does not start 
 Each inbound call names the number the caller dialled somewhere: in the request, in To or in a
 header such as `P-Called-Party-ID`. The engine reads it as [calling.md](calling.md) says
 (incoming calls, step 2): the place the line's template names, and for a call to the line's
-registration (`s`) `P-Called-Party-ID` when it holds a number, else To. A To that holds no number
-(providers put their account's name there) is no called number: the call log shows none and the
-call takes the line's default destination.
+registration (`s`) `P-Called-Party-ID` when it holds a number, else To. A To that names the account
+the line signs in with (its login, digest user, From user or contact user; providers put it there)
+is no called number: the call log shows none. Anything else in To, such as short direct-dial
+digits, shows as it came. Neither matches an entered number, so such a call takes the line's
+default destination.
 
 The engine keeps what the request, To and `P-Called-Party-ID` carried on each line's last 10 calls,
 and which place it read, until the server restarts. The line's page shows them under "Where the

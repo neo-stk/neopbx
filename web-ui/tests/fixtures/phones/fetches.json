@@ -15,7 +15,8 @@
 				"result": "refused",
 				"reason": "unknown_phone",
 				"secure": false,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": false
 			},
 			{
 				"id": "5",
@@ -30,7 +31,8 @@
 				"result": "refused",
 				"reason": "user_agent_mismatch",
 				"secure": true,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": false
 			},
 			{
 				"id": "4",
@@ -45,7 +47,8 @@
 				"result": "served",
 				"reason": "config",
 				"secure": true,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": true
 			},
 			{
 				"id": "3",
@@ -60,7 +63,8 @@
 				"result": "served",
 				"reason": "config",
 				"secure": true,
-				"certificate": "none"
+				"certificate": "none",
+				"identity_changed": false
 			},
 			{
 				"id": "2",
@@ -75,7 +79,8 @@
 				"result": "served",
 				"reason": "config",
 				"secure": true,
-				"certificate": "verified"
+				"certificate": "verified",
+				"identity_changed": false
 			},
 			{
 				"id": "1",
@@ -90,7 +95,8 @@
 				"result": "served",
 				"reason": "bootstrap",
 				"secure": true,
-				"certificate": "verified"
+				"certificate": "verified",
+				"identity_changed": false
 			}
 		],
 		"total": 6,

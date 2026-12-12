@@ -69,6 +69,23 @@ Future<({int exitCode, String stdout})> runProgram(String executable, List<Strin
   return (exitCode: result.exitCode, stdout: '${result.stdout}');
 }
 
+/// Opens the folder [path] in the system's file manager (the log folder).
+Future<bool> openFolder(String path, {ProgramRunner? run, TargetPlatform? platform}) async {
+  final runner = run ?? runProgram;
+  try {
+    final r = switch (platform ?? defaultTargetPlatform) {
+      TargetPlatform.windows => await runner('explorer.exe', [path]),
+      TargetPlatform.macOS => await runner('open', [path]),
+      TargetPlatform.linux => await runner('xdg-open', [path]),
+      _ => (exitCode: 1, stdout: ''),
+    };
+    // Explorer answers 1 also when it opened the folder.
+    return r.exitCode == 0 || (platform ?? defaultTargetPlatform) == TargetPlatform.windows;
+  } on Object {
+    return false;
+  }
+}
+
 /// Opens [url] in the person's default browser. Only `https` (and `http`
 /// for this computer's own addresses, the test stack) is opened: never a
 /// link of another scheme. False when nothing could open it.

@@ -227,6 +227,28 @@ void main() {
       expect(ran.where((r) => r[1] == 'add' && r[2].contains(r'\tel')), isEmpty);
     });
 
+    test('Windows: start at sign-in as the Run key has it, and not known when the query fails', () async {
+      var answer = (exitCode: 0, stdout: '');
+      final d = DesktopIntegration(
+        platform: TargetPlatform.windows,
+        environment: const {},
+        executable: r'C:\NeoPBX\neopbx.exe',
+        run: (e, args) async => answer,
+      );
+      answer = (
+        exitCode: 0,
+        stdout:
+            '\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n'
+            '    OneDrive    REG_SZ    "C:\\OneDrive.exe" /background\r\n'
+            '    NeoPBX    REG_SZ    "C:\\NeoPBX\\neopbx.exe" --hidden\r\n',
+      );
+      expect(await d.autostartEnabled(), isTrue);
+      answer = (exitCode: 0, stdout: '    OneDrive    REG_SZ    "C:\\OneDrive.exe" /background\r\n');
+      expect(await d.autostartEnabled(), isFalse);
+      answer = (exitCode: 1, stdout: '');
+      await expectLater(d.autostartEnabled(), throwsA(isA<FileSystemException>()));
+    });
+
     test('Windows: another program\'s phone links stay', () async {
       final ran = <List<String>>[];
       final d = DesktopIntegration(

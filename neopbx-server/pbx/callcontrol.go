@@ -46,6 +46,15 @@ func (s *Service) Merge(ctx context.Context, callID, otherID, extensionID string
 	return s.eng.Merge(ctx, callID, otherID, extensionID)
 }
 
+// TakeAsFax receives a fax from the other party of an extension's call
+// into box and ends the extension's side (engine.TakeAsFax).
+func (s *Service) TakeAsFax(ctx context.Context, callID, extensionID string, box engine.Ref) error {
+	if s == nil {
+		return ErrOff
+	}
+	return s.eng.TakeAsFax(ctx, callID, extensionID, box)
+}
+
 // SendDTMF plays digits into a call for an extension's party.
 func (s *Service) SendDTMF(ctx context.Context, callID, extensionID, digits string) error {
 	if s == nil {

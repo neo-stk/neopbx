@@ -50,12 +50,13 @@ export class EmergencyLists {
 /** A phone system's list from its server, or null when it gives none. */
 export async function fetchEmergencyList(
 	origin: string,
-	fetchFn: (url: string, init: RequestInit) => Promise<Response>
+	fetchFn: (url: string, init: RequestInit) => Promise<Response>,
+	timeoutMs = 8_000
 ): Promise<EmergencyList | null> {
 	try {
 		const res = await fetchFn(`${origin}/api/emergency/numbers`, {
 			redirect: 'error',
-			signal: AbortSignal.timeout(8_000)
+			signal: AbortSignal.timeout(timeoutMs)
 		});
 		if (!res.ok) return null;
 		const body = (await res.json()) as { data?: unknown };

@@ -28,7 +28,7 @@ const virtual: Plugin = {
 	}
 };
 
-const PAGE_SCRIPTS = ['setup', 'incoming', 'offline', 'link-confirm', 'hid-picker', 'screen-picker', 'fax'];
+const PAGE_SCRIPTS = ['setup', 'incoming', 'offline', 'link-confirm', 'hid-picker', 'screen-picker'];
 
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(path.join(dist, 'pages', 'fonts'), { recursive: true });

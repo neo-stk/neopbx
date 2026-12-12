@@ -6,6 +6,7 @@
  * thread through an mqueue and waits until they ran there, so baresip and
  * libre are only ever touched from the thread that runs re_main.
  */
+#include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #ifdef __APPLE__
@@ -16,6 +17,12 @@
 #include "sipcore.h"
 #include "testaudio.h"
 #include "speexaec.h"
+#include "trust.h"
+/* From the Dart SDK (third_party/dart, BSD-3-Clause): the layout of the
+ * table NativeApi.initializeApiDLData points to. Only Dart_PostInteger is
+ * looked up, into a static pointer, so nothing of Dart's is exported. */
+#include "dart_version.h"
+#include "internal/dart_api_dl_impl.h"
 
 #define SIPCORE_VERSION "0.2.0"
 #define QUEUE_MAX 1024
@@ -89,7 +96,13 @@ static struct {
 	unsigned head, n;
 	unsigned dropped;
 	sipcore_notify_cb notify;
+	int64_t port;           /* a Dart isolate's native port, or 0 */
 } q;
+
+/* Dart_PostInteger: posting to a port whose isolate has ended returns
+ * false and does nothing, so the engine outlives the isolate that started
+ * it. */
+static bool (*post_integer)(int64_t port, int64_t message);
 
 static char version[96];
 
@@ -107,6 +120,7 @@ static struct log logh = {LE_INIT, log_handler};
 static void push(const sipcore_event *e)
 {
 	sipcore_notify_cb notify;
+	int64_t port;
 	int32_t pending;
 
 	mtx_lock(&q.lock);
@@ -127,10 +141,13 @@ static void push(const sipcore_event *e)
 	q.n++;
 	pending = (int32_t)q.n;
 	notify = q.notify;
+	port = q.port;
 	cnd_broadcast(&q.cond);
 	mtx_unlock(&q.lock);
 	if (notify)
 		notify(pending);
+	if (port && post_integer)
+		(void)post_integer(port, pending);
 }
 
 
@@ -1347,6 +1364,55 @@ int sipcore_test_selfsigned(void)
 }
 
 
+static int do_certificate(void *arg)
+{
+	const char *file = arg;
+	struct mbuf *mb = mbuf_alloc(8192);
+	char buf[4096];
+	size_t n;
+	FILE *f;
+	int err = 0;
+
+	if (!mb)
+		return ENOMEM;
+	f = fopen(file, "rb");
+	if (!f) {
+		mem_deref(mb);
+		return ENOENT;
+	}
+	while (!err && (n = fread(buf, 1, sizeof(buf), f)) > 0)
+		err = mbuf_write_mem(mb, (uint8_t *)buf, n);
+	fclose(f);
+	if (!err)
+		err = tls_set_certificate(uag_tls(), (char *)mb->buf, mb->end);
+	mem_deref(mb);
+	return err;
+}
+
+
+int sipcore_test_certificate(const char *pem_file)
+{
+	if (!pem_file || !*pem_file)
+		return EINVAL;
+	return run(do_certificate, (void *)pem_file);
+}
+
+
+static int do_stall(void *arg)
+{
+	sys_msleep(*(int32_t *)arg);
+	return 0;
+}
+
+
+int sipcore_test_stall(int32_t ms)
+{
+	if (ms < 0 || ms > 10000)
+		return EINVAL;
+	return run(do_stall, &ms);
+}
+
+
 int sipcore_test_trace(int32_t on)
 {
 	struct text_args x = {NULL, 0, on};
@@ -1472,6 +1538,13 @@ static int engine_thread(void *arg)
 		      "NeoPBX", true, true, true);
 	if (err)
 		goto out3;
+	/* Without a CA file of the app's, the system's authorities. */
+	if (!(c && c->ca_file && *c->ca_file)) {
+		int terr = trust_system(uag_tls());
+		if (terr)
+			warning("sipcore: no certificate authorities of the "
+				"system (%m)\n", terr);
+	}
 	uag_set_exit_handler(exit_handler, NULL);
 	err = bevent_register(bevent_handler, NULL);
 	if (err)
@@ -1518,6 +1591,20 @@ static int engine_thread(void *arg)
 }
 
 
+static int queue_init(void)
+{
+	if (q.init)
+		return 0;
+	q.v = calloc(QUEUE_MAX, sizeof(*q.v));
+	if (!q.v)
+		return ENOMEM;
+	mtx_init(&q.lock, mtx_plain);
+	cnd_init(&q.cond);
+	q.init = true;
+	return 0;
+}
+
+
 int sipcore_start(const sipcore_config *config)
 {
 	int err;
@@ -1525,14 +1612,8 @@ int sipcore_start(const sipcore_config *config)
 	if (g.running)
 		return EALREADY;
 	memset(&g, 0, sizeof(g));
-	if (!q.init) {
-		q.v = calloc(QUEUE_MAX, sizeof(*q.v));
-		if (!q.v)
-			return ENOMEM;
-		mtx_init(&q.lock, mtx_plain);
-		cnd_init(&q.cond);
-		q.init = true;
-	}
+	if (queue_init())
+		return ENOMEM;
 	mtx_init(&g.lock, mtx_plain);
 	cnd_init(&g.cond);
 	/* config is read on the engine thread before ready(): the caller's
@@ -1568,20 +1649,54 @@ void sipcore_set_notify(sipcore_notify_cb cb)
 {
 	int32_t pending;
 
-	if (!q.init) {
-		q.v = calloc(QUEUE_MAX, sizeof(*q.v));
-		if (!q.v)
-			return;
-		mtx_init(&q.lock, mtx_plain);
-		cnd_init(&q.cond);
-		q.init = true;
-	}
+	if (queue_init())
+		return;
 	mtx_lock(&q.lock);
 	q.notify = cb;
 	pending = (int32_t)q.n;
 	mtx_unlock(&q.lock);
 	if (cb && pending)
 		cb(pending);
+}
+
+
+int sipcore_dart_init(void *api_dl_data)
+{
+	const DartApi *api = api_dl_data;
+	const DartApiEntry *e;
+
+	if (!api)
+		return EINVAL;
+	if (api->major != DART_API_DL_MAJOR_VERSION)
+		return ENOTSUP;
+	for (e = api->functions; e && e->name; e++) {
+		if (!strcmp(e->name, "Dart_PostInteger")) {
+			post_integer = (bool (*)(int64_t, int64_t))e->function;
+			return 0;
+		}
+	}
+	return ENOTSUP;
+}
+
+
+void sipcore_set_notify_port(int64_t port)
+{
+	int32_t pending;
+
+	if (queue_init())
+		return;
+	mtx_lock(&q.lock);
+	q.port = port;
+	pending = (int32_t)q.n;
+	mtx_unlock(&q.lock);
+	if (port && pending && post_integer)
+		(void)post_integer(port, pending);
+}
+
+
+int sipcore_running(void)
+{
+	return g.running ? 1 : 0;
 }
 
 

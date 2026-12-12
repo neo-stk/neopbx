@@ -41,6 +41,9 @@ const (
 	EndedElsewhere Kind = "ended_elsewhere"
 	Message        Kind = "message"
 	Voicemail      Kind = "voicemail"
+	// Fax is a fax that arrived in a box the person reads, or the end of
+	// one they sent.
+	Fax Kind = "fax"
 )
 
 type Result string
@@ -116,7 +119,7 @@ func (w Wake) Valid() bool {
 	switch w.Kind {
 	case IncomingCall:
 		return w.Platform != IOSAlert
-	case EndedElsewhere, Message, Voicemail:
+	case EndedElsewhere, Message, Voicemail, Fax:
 		return w.Platform != IOSVoIP
 	default:
 		return false

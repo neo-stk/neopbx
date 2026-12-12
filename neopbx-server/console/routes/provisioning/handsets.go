@@ -110,7 +110,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 	} else if !h.handsetDevice(w, r, ph, *in.DeviceID) {
 		return
 	}
-	if !h.steppedUp(w, r) {
+	if !h.steppedUp(w, r) || !h.countLine(w, r, ph) {
 		return
 	}
 	before := ph
@@ -164,6 +164,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "phone", err)
 		return
 	}
+	h.logins.Added(r, *in.DeviceID)
 	told, code := h.tellBase(r, updated)
 	h.audit(r, "phone.handset_set", told, map[string]any{"slot": slot, "device_id": *in.DeviceID,
 		"device_id_before": replaced, "url_rotated": updated.TokenGeneration != before.TokenGeneration, "resync": resyncResult(code)})

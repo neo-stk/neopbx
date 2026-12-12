@@ -6,8 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import 'call_page_settings.dart';
 import 'desktop_providers.dart';
+import 'policy.dart';
+import 'shortcuts/shortcut_settings.dart';
 import 'strip/strip_state.dart';
+import 'tray/tray_providers.dart';
 import 'window/window_layout.dart';
 
 /// Settings of the computer: start at sign-in, docking to a screen edge and
@@ -22,6 +26,10 @@ class DesktopSettingsSection extends ConsumerWidget {
     if (settings == null) return const SizedBox.shrink();
     final controller = ref.read(desktopSettingsProvider.notifier);
     final mode = ref.watch(dockCapabilitiesProvider).value?.mode;
+    final policy = ref.watch(desktopPolicyProvider).value ?? DesktopPolicy.none;
+    // The administrator's server only: a flag of the start is not theirs.
+    final preset = ref.watch(presetServerProvider).value;
+    final presetHost = preset?.source == PresetSource.policy ? serverHostText(preset!.server) : null;
     // One sentence where the system does not give the strip all it wants.
     final note = switch (mode) {
       DockMode.window => l10n.desktopStripNoDock,
@@ -33,6 +41,35 @@ class DesktopSettingsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (policy.locksSomething)
+          Padding(
+            key: const ValueKey('desktop-policy-note'),
+            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+            child: Text(l10n.desktopPolicyNote, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+          ),
+        if (policy.refusedReason case final reason?)
+          Padding(
+            key: const ValueKey('desktop-policy-refused'),
+            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+            child: Text(
+              l10n.desktopPolicyRefused(switch (reason) {
+                'file_owner' => l10n.desktopPolicyReasonOwner,
+                'file_writable' || 'file_access_list' => l10n.desktopPolicyReasonWritable,
+                'file_link' => l10n.desktopPolicyReasonLink,
+                'file_too_large' => l10n.desktopPolicyReasonSize,
+                'file_unchecked' => l10n.desktopPolicyReasonUnchecked,
+                'not_json' || 'not_object' || 'file_not_utf8' => l10n.desktopPolicyReasonJson,
+                _ => l10n.desktopPolicyReasonOther,
+              }),
+              style: NeoText.caption.copyWith(color: context.neo.ink2),
+            ),
+          ),
+        if (presetHost != null)
+          Padding(
+            key: const ValueKey('desktop-preset-server'),
+            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+            child: Text(l10n.signInPresetServer(presetHost), style: NeoText.caption.copyWith(color: context.neo.ink2)),
+          ),
         GroupLabel(l10n.desktopStartTitle),
         const Hairline(),
         LineRow(
@@ -40,8 +77,30 @@ class DesktopSettingsSection extends ConsumerWidget {
           icon: NeoIcons.desktop,
           label: l10n.desktopStartAtSignIn,
           switchValue: settings.startAtSignIn,
-          onPressed: () => unawaited(controller.setStartAtSignIn(!settings.startAtSignIn)),
+          onPressed: policy.startAtSignIn != null
+              ? null
+              : () => unawaited(controller.setStartAtSignIn(!settings.startAtSignIn)),
         ),
+        // Only while the system shows the tray: without it, closing quits.
+        if (ref.watch(trayShownProvider))
+          LineRow(
+            key: const ValueKey('desktop-keep-in-tray'),
+            icon: NeoIcons.desktop,
+            label: l10n.desktopKeepInTray,
+            switchValue: settings.keepInTray,
+            onPressed: () => unawaited(controller.setKeepInTray(!settings.keepInTray)),
+          ),
+        LineRow(
+          key: const ValueKey('desktop-open-links'),
+          icon: NeoIcons.call,
+          label: l10n.desktopOpenLinks,
+          switchValue: settings.openPhoneLinks,
+          onPressed: policy.openPhoneLinks != null
+              ? null
+              : () => unawaited(controller.setOpenPhoneLinks(!settings.openPhoneLinks)),
+        ),
+        const ShortcutSettings(),
+        const CallPageSettingsView(),
         // Docking only where the system can do it right (P87: off by default).
         if (docks) ...[
           GroupLabel(l10n.desktopStripEdge),
@@ -51,7 +110,11 @@ class DesktopSettingsSection extends ConsumerWidget {
             icon: NeoIcons.desktop,
             label: l10n.desktopDockToEdge,
             switchValue: docked,
-            onPressed: () => unawaited(docked ? controller.setDock(false) : turnOnDocking(context, ref)),
+            onPressed: () => unawaited(
+              docked
+                  ? controller.setDock(false)
+                  : turnOnDocking(context, window: ref.read(desktopWindowProvider), controller: controller),
+            ),
           ),
           if (docked) ...[
             for (final edge in DockEdge.values)
@@ -76,13 +139,6 @@ class DesktopSettingsSection extends ConsumerWidget {
               ),
           ],
         ],
-        LineRow(
-          key: const ValueKey('desktop-open-links'),
-          icon: NeoIcons.call,
-          label: l10n.desktopOpenLinks,
-          switchValue: settings.openPhoneLinks,
-          onPressed: () => unawaited(controller.setOpenPhoneLinks(!settings.openPhoneLinks)),
-        ),
       ],
     );
   }
@@ -91,9 +147,11 @@ class DesktopSettingsSection extends ConsumerWidget {
 /// Turns docking on: at an outer edge of the window's screen by itself, or,
 /// where another monitor begins at both sides, after the person picked a
 /// screen and an edge. Nothing docks before.
-Future<void> turnOnDocking(BuildContext context, WidgetRef ref) async {
-  final window = ref.read(desktopWindowProvider);
-  final controller = ref.read(desktopSettingsProvider.notifier);
+Future<void> turnOnDocking(
+  BuildContext context, {
+  required DesktopWindow window,
+  required DesktopSettingsController controller,
+}) async {
   final screens = await window.screens();
   final frame = await window.frame();
   if (screens.isEmpty) {

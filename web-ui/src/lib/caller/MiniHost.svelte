@@ -11,7 +11,7 @@
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
-	import { callView, parkedView, ringingView } from './views.ts';
+	import { callView, faxCallView, parkedView, ringingView } from './views.ts';
 
 	let { win }: { win: Window } = $props();
 
@@ -34,6 +34,9 @@
 		recordingSince: ui.recordingSince
 	});
 
+	// A fax call has Hang up only, as on the call screen
+	const faxView = $derived(faxCallView(current ? caller.ownCallOf(current) : null, () => ''));
+
 	// The window goes once nothing is up or ringing any more
 	$effect(() => {
 		if (!up.length && !ringing.length) mini.hide();
@@ -50,6 +53,7 @@
 					onButton: false,
 					ringing: !current && ringing.length > 0,
 					inCall: !!current,
+					fax: !!faxView,
 					dialing: false,
 					hasNumber: false,
 					escapeAt: ui.escapeAt,
@@ -71,7 +75,7 @@
 </script>
 
 <MiniCall
-	call={current ? callView(current, ctx) : null}
+	call={current ? { ...callView(current, ctx), fax: faxView } : null}
 	ringing={ringing[0] ? ringingView(ringing[0], nameOf) : null}
 	parkedName={other ? parkedView(other, ctx).name : ''}
 	on={{

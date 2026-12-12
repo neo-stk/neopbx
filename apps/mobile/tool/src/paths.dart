@@ -37,3 +37,10 @@ const licencesDartPath = 'lib/core/licences.g.dart';
 
 /// The shared DPoP test vectors verified by both Go and Dart.
 const dpopVectorsPath = '../../neopbx-server/console/appsession/testdata/dpop_vectors.json';
+
+/// The tz database's folder with zone.tab and tzdata.zi (its version), as a
+/// system ships it.
+const tzdataDir = '/usr/share/zoneinfo';
+
+/// The table of time zones and their countries made from [tzdataDir].
+const timeZoneCountriesPath = 'lib/core/platform/time_zone_countries.dart';

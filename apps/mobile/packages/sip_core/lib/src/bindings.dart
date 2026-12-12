@@ -125,8 +125,14 @@ external void sipcoreStop();
 @Native<Pointer<Utf8> Function()>(symbol: 'sipcore_version')
 external Pointer<Utf8> sipcoreVersion();
 
-@Native<Void Function(Pointer<NativeFunction<Void Function(Int32)>>)>(symbol: 'sipcore_set_notify')
-external void sipcoreSetNotify(Pointer<NativeFunction<Void Function(Int32)>> cb);
+@Native<Int32 Function(Pointer<Void>)>(symbol: 'sipcore_dart_init')
+external int sipcoreDartInit(Pointer<Void> apiDlData);
+
+@Native<Void Function(Int64)>(symbol: 'sipcore_set_notify_port')
+external void sipcoreSetNotifyPort(int port);
+
+@Native<Int32 Function()>(symbol: 'sipcore_running')
+external int sipcoreRunning();
 
 @Native<Int32 Function(Pointer<SipcoreEvent>)>(symbol: 'sipcore_next_event')
 external int sipcoreNextEvent(Pointer<SipcoreEvent> out);
@@ -199,3 +205,6 @@ external int sipcoreTestSelfsigned();
 
 @Native<Int32 Function(Int32)>(symbol: 'sipcore_test_trace')
 external int sipcoreTestTrace(int on);
+
+@Native<Int32 Function(Int32)>(symbol: 'sipcore_test_stall')
+external int sipcoreTestStall(int ms);

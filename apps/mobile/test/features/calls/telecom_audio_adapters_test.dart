@@ -79,10 +79,12 @@ void main() {
       final service = TelecomCallAudioService(telecom: telecom, tonePlayer: tonePlayer);
       addTearDown(service.dispose);
 
+      // A preview, not a call's ringing: a ring that comes goes over it.
       await service.playRingTone(RingToneChoice.bright);
-      expect(tonePlayer.ringtonePlaying, RingToneChoice.bright);
-      await service.stopRingTone();
+      expect(tonePlayer.previewPlaying, RingToneChoice.bright);
       expect(tonePlayer.ringtonePlaying, isNull);
+      await service.stopRingTone();
+      expect(tonePlayer.previewPlaying, isNull);
 
       await service.playTestTone();
       expect(tonePlayer.testTonePlaying, isTrue);

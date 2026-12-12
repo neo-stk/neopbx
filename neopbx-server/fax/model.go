@@ -5,7 +5,7 @@
 // numbers, retention and the pbx.Part that turns on the dialplan helpers.
 //
 // The pages themselves are package fax/document; the calls are the call
-// engine's (engine.FaxReceive, engine.FaxDetect, Engine.SendFax).
+// engine's (engine.FaxReceive, Call.ListenForFax, Engine.SendFax).
 package fax
 
 import (
@@ -28,12 +28,19 @@ const (
 	DirectionOut = "out"
 
 	StatusReceiving = "receiving"
-	StatusReceived  = "received"
-	StatusQueued    = "queued"
-	StatusSending   = "sending"
-	StatusSent      = "sent"
-	StatusFailed    = "failed"
-	StatusCancelled = "cancelled"
+	// StatusConnecting is a fax received whose call was answered and
+	// whose first page has not begun: the row keeps its box and its call
+	// for a restart, and nobody sees it. It becomes receiving when the
+	// first page begins, and goes when the call ends without one, so a
+	// call that only sounded like a fax leaves no failed fax (docs/fax.md,
+	// A call that is no fax).
+	StatusConnecting = "connecting"
+	StatusReceived   = "received"
+	StatusQueued     = "queued"
+	StatusSending    = "sending"
+	StatusSent       = "sent"
+	StatusFailed     = "failed"
+	StatusCancelled  = "cancelled"
 )
 
 // NumberKind is the kind of a fax box's internal number in the number
@@ -46,8 +53,13 @@ type Box struct {
 	DepartmentID int64  `json:"department_id,string"`
 	Name         string `json:"name"`
 	Kind         string `json:"kind"`
-	// ExtensionID is the extension of the box's owner, for a user's box.
+	// ExtensionID is the extension of the box's owner now, for a user's
+	// box; null when the owner has none (they read it, they cannot send
+	// from it).
 	ExtensionID *int64 `json:"extension_id,string"`
+	// UserID is the person a user's box belongs to (decision P108): the
+	// box stays theirs when the extension changes hands.
+	UserID *int64 `json:"user_id,string"`
 	// Number is the box's internal number, "" for none.
 	Number string `json:"number"`
 	// FaxNumber is the outside number of the box (E.164).
@@ -62,10 +74,29 @@ type Box struct {
 	MailMembers bool `json:"mail_members"`
 	// MemberIDs are the accounts that read a shared box.
 	MemberIDs []string `json:"member_ids"`
+	// Automatic marks the box the server made for a person or a
+	// department (EnsureBoxes). It goes with them: it cannot be deleted
+	// or given to someone else, and its name follows theirs until it is
+	// given one of its own.
+	Automatic bool `json:"automatic"`
 	// Unread counts the received faxes nobody opened yet.
 	Unread    int        `json:"unread"`
 	CreatedAt httpx.Time `json:"created_at"`
 	UpdatedAt httpx.Time `json:"updated_at"`
+	// Allowed is what the request may do with the box and its faxes, set
+	// by the routes from the same checks they run (nil inside the server).
+	Allowed *Allowed `json:"allowed,omitempty"`
+
+	// stored is the name as saved: "" for a box whose name follows its
+	// person or department.
+	stored string
+}
+
+// Rename gives the box a name of its own; "" lets the name of an
+// automatic box follow its person or department again.
+func (b *Box) Rename(name string) {
+	b.Name = name
+	b.stored = name
 }
 
 // Fax is one fax received or sent.
@@ -98,6 +129,23 @@ type Fax struct {
 	CreatedAt       httpx.Time `json:"created_at"`
 	StartedAt       httpx.Time `json:"started_at"`
 	FinishedAt      httpx.Time `json:"finished_at"`
+
+	// Stage is how far the fax got (progress.go): queued, retry_wait,
+	// dialling, connected, sending, receiving, done, failed, cancelled.
+	// Pages is the fax's page count (a sent fax's document, the pages a
+	// received one brought); PagesDone went over the line whole, Page is
+	// the page going over now (0 when none does). Error is the reason it
+	// failed or waits for a retry, from the fixed list of progress.go, and
+	// Detail Asterisk's own word for it.
+	Stage     string `json:"stage"`
+	PagesDone int    `json:"pages_done"`
+	Page      int    `json:"page"`
+
+	// Retryable says whether Send again (POST /api/faxes/{id}/retry)
+	// would go through for the request that read the fax, from the same
+	// checks the route runs (#1576). The console's routes set it; it is
+	// absent where nobody asks (events, webhooks).
+	Retryable *bool `json:"retryable,omitempty"`
 
 	file string
 }
@@ -178,12 +226,29 @@ var (
 	ErrUploadCorrupt     = problem(http.StatusUnprocessableEntity, "fax_upload_corrupt")
 	ErrPDFUnsupported    = problem(http.StatusUnprocessableEntity, "fax_pdf_unsupported")
 	ErrNoExtension       = problem(http.StatusConflict, "fax_no_extension")
-	ErrNotRetryable      = problem(http.StatusConflict, "fax_not_retryable")
-	ErrNotCancellable    = problem(http.StatusConflict, "fax_not_cancellable")
-	ErrSettingsInvalid   = problem(http.StatusUnprocessableEntity, "fax_settings_invalid")
-	ErrNoDocument        = problem(http.StatusNotFound, "fax_no_document")
-	ErrBoxInUse          = problem(http.StatusConflict, "fax_box_in_use")
-	ErrDIDNotFound       = problem(http.StatusNotFound, "did_not_found")
+	// ErrSenderLeft refuses sending a fax again whose sender can no
+	// longer send it (no extension, disabled, lost the box), when someone
+	// else asks; the sender themselves gets ErrNoExtension.
+	ErrSenderLeft      = problem(http.StatusConflict, "fax_sender_left")
+	ErrNotRetryable    = problem(http.StatusConflict, "fax_not_retryable")
+	ErrNotCancellable  = problem(http.StatusConflict, "fax_not_cancellable")
+	ErrSettingsInvalid = problem(http.StatusUnprocessableEntity, "fax_settings_invalid")
+	ErrNoDocument      = problem(http.StatusNotFound, "fax_no_document")
+	ErrBoxInUse        = problem(http.StatusConflict, "fax_box_in_use")
+	// ErrBoxAutomatic refuses deleting a box the server made for a person
+	// or a department, or giving it to someone else.
+	ErrBoxAutomatic = problem(http.StatusConflict, "fax_box_automatic")
+	// ErrNoDirectNumber answers a person's fax switch when no entered
+	// number leads straight to their extension.
+	ErrNoDirectNumber = problem(http.StatusConflict, "fax_no_direct_number")
+	// ErrNumbersNotCovered refuses a person's fax switch to an account
+	// whose number.edit misses the department of one of their numbers.
+	ErrNumbersNotCovered = problem(http.StatusForbidden, "fax_numbers_not_covered")
+	// ErrBusy answers an upload that found the converters busy for too
+	// long; ErrRateLimited a person who sent too many faxes in a row.
+	ErrBusy        = problem(http.StatusServiceUnavailable, "fax_busy")
+	ErrRateLimited = problem(http.StatusTooManyRequests, "fax_rate_limited")
+	ErrDIDNotFound = problem(http.StatusNotFound, "did_not_found")
 	// ErrLineNotCovered refuses a change of a line's detection to an
 	// account whose number.edit misses a department of the line.
 	ErrLineNotCovered = problem(http.StatusForbidden, "fax_line_not_covered")
@@ -196,3 +261,24 @@ var (
 	ErrMailLogin            = problem(http.StatusBadGateway, "fax_mail_login_failed")
 	ErrMailFolder           = problem(http.StatusBadGateway, "fax_mail_folder_missing")
 )
+
+// Allowed is what a request may do with a box and its faxes. It is set
+// only on boxes the request sees, so it says nothing about other boxes.
+type Allowed struct {
+	// Read: see the box and its faxes, their pages and PDFs.
+	Read bool `json:"read"`
+	// Send faxes from the box: the request may send from it, and from a
+	// person's own box only with an extension.
+	Send bool `json:"send"`
+	// Retry a failed or cancelled fax of the box, Cancel one in the queue.
+	Retry  bool `json:"retry"`
+	Cancel bool `json:"cancel"`
+	// Delete faxes of the box.
+	Delete bool `json:"delete"`
+	// Mark received faxes of the box read and unread.
+	Unread bool `json:"unread"`
+	// Forward faxes of the box by mail.
+	Forward bool `json:"forward"`
+	// Edit the box: change it, and delete it unless it is automatic.
+	Edit bool `json:"edit"`
+}

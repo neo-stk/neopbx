@@ -604,3 +604,34 @@ func TestTheCallLogFindsCallsByTheirTags(t *testing.T) {
 		}
 	})
 }
+
+// TestTheEngineKnowsTheUsersALineSignsInWith (#1344): the user names of a
+// registration go to the engine's trunk, so To naming one of them on a
+// call to the registered contact is no called number.
+func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		var id int64
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			id, err = f.s.CreateTrunk(f.ctx, tx, Trunk{
+				Name: "Registered", TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true,
+				Settings: GenericSettings{Mode: "register", Host: "192.0.2.10", Port: 5060, Username: "150", AuthUsername: "fernhill-auth"},
+			}, "test-only-password")
+			return err
+		})
+		r, err := f.s.Directory().Routing(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := r.Trunks[idText(id)].AccountUsers
+		if !slices.Contains(got, "150") || !slices.Contains(got, "fernhill-auth") {
+			t.Fatalf("account users %v", got)
+		}
+		for _, u := range got {
+			if u == "" {
+				t.Fatalf("an empty account user: %v", got)
+			}
+		}
+	})
+}

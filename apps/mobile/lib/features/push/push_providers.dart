@@ -9,6 +9,9 @@ import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
 import '../chat/chat_notifications.dart';
 import '../chat/chat_providers.dart';
+import '../fax/fax_models.dart';
+import '../fax/fax_notifications.dart';
+import '../fax/fax_repository.dart';
 import '../settings/settings_providers.dart';
 import 'push_api.dart';
 import 'push_service.dart';
@@ -150,6 +153,20 @@ class _AppPushAlertSink implements PushAlertSink {
         hidePreview: true,
       ),
     );
+  }
+
+  @override
+  Future<void> fax({required String systemId, required String faxId}) async {
+    if (!(await _settings()).fax) return;
+    final l10n = pushL10n(_ref.read(localeProvider).value);
+    FaxItem? fax;
+    try {
+      final connection = await _ref.read(connectionProvider(systemId).future);
+      if (connection != null) fax = await ServerFaxRepository(connection).get(faxId);
+    } on Object {
+      fax = null;
+    }
+    await showFaxNotification(_ref, systemId: systemId, faxId: faxId, fax: fax, l10n: l10n);
   }
 
   @override

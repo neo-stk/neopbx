@@ -137,6 +137,7 @@
          "id": "{account200}",
          "kind": "extension"
         },
+        "fax_detection": null,
         "holiday_destination": null,
         "id": "<id>",
         "name": "Line of 200",

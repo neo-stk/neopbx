@@ -111,6 +111,7 @@
    "status": 201,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -122,6 +123,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -136,6 +138,10 @@
         "created_at": "<time>",
         "department_id": "<id>",
         "destination": null,
+        "fax_detection": {
+         "box_id": "<id>",
+         "box_name": "Office fax"
+        },
         "holiday_destination": null,
         "id": "{r0}",
         "name": "Contract block",
@@ -150,6 +156,10 @@
         "created_at": "<time>",
         "department_id": "<id>",
         "destination": null,
+        "fax_detection": {
+         "box_id": "<id>",
+         "box_name": "Office fax"
+        },
         "holiday_destination": null,
         "id": "{r1}",
         "name": "Contract block",
@@ -164,6 +174,10 @@
         "created_at": "<time>",
         "department_id": "<id>",
         "destination": null,
+        "fax_detection": {
+         "box_id": "<id>",
+         "box_name": "Office fax"
+        },
         "holiday_destination": null,
         "id": "{r2}",
         "name": "Contract block",

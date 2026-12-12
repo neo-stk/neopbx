@@ -12,6 +12,7 @@ import '../../core/api/generated/neopbx_api.g.dart' hide Provider;
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
+import '../settings/settings_providers.dart';
 import 'chat_logic.dart';
 import 'chat_models.dart';
 import 'chat_providers.dart';
@@ -37,6 +38,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
   final _inputFocus = FocusNode();
   late final ChatOpenConversationNotifier _openNotifier;
   String? _bannerNotice;
+
+  /// The camera is off for NeoPBX: the banner offers the phone's settings
+  bool _bannerCameraOff = false;
   bool _bannerIsError = false;
   Timer? _noticeTimer;
 
@@ -95,11 +99,12 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     }
   }
 
-  void _showNotice(String text, {bool isError = false}) {
+  void _showNotice(String text, {bool isError = false, bool cameraOff = false}) {
     _noticeTimer?.cancel();
     setState(() {
       _bannerNotice = text;
       _bannerIsError = isError;
+      _bannerCameraOff = cameraOff;
     });
     if (!isError) {
       _noticeTimer = Timer(const Duration(seconds: 3), () {
@@ -139,10 +144,13 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
       _stageFiles([file.copyWith(stripMetadata: true)], l10n);
     } on PlatformException catch (e) {
       if (!mounted) return;
-      final text = e.code == 'photo_unsupported'
-          ? l10n.chatPhotoUnsupported(l10n.chatChooseFile)
-          : l10n.chatCameraUnavailable;
-      _showNotice(text, isError: true);
+      final text = switch (e.code) {
+        'photo_unsupported' => l10n.chatPhotoUnsupported(l10n.chatChooseFile),
+        // Android's camera permission, refused once or for good
+        'camera_denied' => l10n.chatCameraOff,
+        _ => l10n.chatCameraUnavailable,
+      };
+      _showNotice(text, isError: true, cameraOff: e.code == 'camera_denied');
     }
   }
 
@@ -374,6 +382,9 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
               child: _InlineBanner(
                 text: _bannerNotice ?? thread.actionError!,
                 isError: _bannerNotice != null ? _bannerIsError : true,
+                onOpenSettings: _bannerNotice != null && _bannerCameraOff
+                    ? () => unawaited(ref.read(permissionsProvider.notifier).openAppSettings())
+                    : null,
                 onDismiss: () {
                   setState(() => _bannerNotice = null);
                   ref.read(chatThreadProvider(widget.conversationId).notifier).clearActionError();
@@ -733,11 +744,14 @@ class _StatusActionBanner extends StatelessWidget {
 }
 
 class _InlineBanner extends StatelessWidget {
-  const _InlineBanner({required this.text, required this.isError, required this.onDismiss});
+  const _InlineBanner({required this.text, required this.isError, required this.onDismiss, this.onOpenSettings});
 
   final String text;
   final bool isError;
   final VoidCallback onDismiss;
+
+  /// The phone's settings, for a permission that is off
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -752,6 +766,13 @@ class _InlineBanner extends StatelessWidget {
             Expanded(
               child: Text(text, style: NeoText.body.copyWith(color: isError ? c.red : c.ink)),
             ),
+            if (onOpenSettings != null)
+              NeoButton(
+                key: const ValueKey('chat-camera-settings'),
+                label: context.l10n.settingsOpenPhoneSettings,
+                kind: NeoButtonKind.text,
+                onPressed: onOpenSettings,
+              ),
             NeoIconButton(icon: NeoIcons.close, label: context.l10n.close, onPressed: onDismiss),
           ],
         ),

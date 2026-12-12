@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:call_engine/call_engine.dart';
 import 'package:flutter/services.dart';
 
+import 'phone_country.dart';
+
 /// Platform helpers for emergency dialer handoff, country code and device name.
 abstract interface class PhoneDialer {
   /// Opens the phone's own dialer with [number] pre-filled.
   Future<bool> openDialer(String number);
 
-  /// Two-letter ISO 3166-1 country code from SIM, mobile network or locale,
-  /// or null when unknown.
+  /// Two-letter ISO 3166-1 code of the country the phone is in now
+  /// ([phoneCountry]: mobile network, SIM, time zone, region), or null when
+  /// unknown. Read anew for each emergency check: the time zone changes when
+  /// the person lands.
   Future<String?> countryIso();
 
   /// Readable phone model name (for example "Pixel 8" or "iPhone") sent as
@@ -38,11 +42,15 @@ class PlatformPhoneDialer implements PhoneDialer {
   }
 
   @override
-  Future<String?> countryIso() async {
+  Future<String?> countryIso() async => phoneCountry(
+    telephony: await _read('telephonyCountry'),
+    timeZone: await _read('timeZone'),
+    region: await _read('region'),
+  );
+
+  Future<String?> _read(String method) async {
     try {
-      final iso = await _channel.invokeMethod<String>('countryIso');
-      final trimmed = iso?.trim().toUpperCase();
-      return (trimmed != null && trimmed.length == 2) ? trimmed : null;
+      return await _channel.invokeMethod<String>(method);
     } on MissingPluginException {
       return null;
     } on PlatformException {

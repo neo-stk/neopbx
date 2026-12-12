@@ -106,6 +106,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (channels != null && channels.deviceContacts.handlePermissionsResult(requestCode, permissions, grantResults)) {
             return
         }
+        if (channels != null && channels.chatPlatform.handlePermissionsResult(requestCode, grantResults)) {
+            return
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         channels?.permissions?.handleRequestResult(requestCode, grantResults)
     }

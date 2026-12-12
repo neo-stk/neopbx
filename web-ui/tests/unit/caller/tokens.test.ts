@@ -61,14 +61,23 @@ function contrast(a: string, b: string): number {
 }
 
 describe('the caller tokens', () => {
-	const light = block(`:root${SCOPE} {`);
+	// The colours, and the type, sizes and motion the console's shared parts take too
+	const light = new Map([...block(`:root${SCOPE} {`), ...block(`:root${SCOPE},\n.np-shared {`)]);
 	const darkMedia = block('@media (prefers-color-scheme: dark)');
 	const darkSet = block(`:root[data-theme='dark']${SCOPE}`);
 
 	test('every block applies only while the caller is in the document, so the console keeps its own tokens (#832)', () => {
 		const rootRules = [...css.matchAll(/^\s*(:root[^{]*)\{/gm)].map((m) => m[1]!.trim());
 		expect(rootRules.length).toBeGreaterThanOrEqual(4);
-		for (const rule of rootRules) expect(rule.endsWith(SCOPE), rule).toBe(true);
+		// Beside the caller, a block may name .np-shared: an element of a console page with shared parts
+		for (const rule of rootRules) {
+			const [root, ...rest] = rule.split(/,\s*\n\s*/).map((x) => x.trim());
+			expect(root!.endsWith(SCOPE), rule).toBe(true);
+			expect(
+				rest.every((x) => x === '.np-shared'),
+				rule
+			).toBe(true);
+		}
 	});
 
 	test('ink 3 reads at AA on the background and the fill, light and dark (#832)', () => {

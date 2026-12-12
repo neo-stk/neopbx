@@ -229,6 +229,27 @@ func TestMobilePushThroughConsoleRelayAndProviders(t *testing.T) {
 			requests := apple.Requests()
 			return len(requests) >= 6 && strings.Contains(string(requests[5].Body), "push_voicemail")
 		})
+		// A fax wakes like a voicemail: an alert without the sender, and a
+		// pending item of kind fax the app reads the fax from.
+		benID, err := strconv.ParseInt(ben, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mobile.Fax([]int64{benID}, 77, time.Now())
+		waitMobile(t, "fax alert to its reader", func() bool {
+			requests := apple.Requests()
+			return len(requests) >= 7 && strings.Contains(string(requests[6].Body), "push_fax")
+		})
+		faxItems := device.do("GET", "/api/me/devices/"+android+"/push/pending", nil).want(t, 200, "fax pending").items()
+		var faxPending bool
+		for _, it := range faxItems {
+			m := it.(map[string]any)
+			faxPending = faxPending || (m["kind"] == "fax" && m["item_id"] == "77")
+		}
+		if !faxPending {
+			t.Fatalf("no pending fax item: %v", faxItems)
+		}
+		mobile.Fax(nil, 78, time.Now())
 		phone.do("POST", "/api/auth/logout", nil).want(t, 200, "sign out")
 		device.do("GET", path, nil).want(t, 401, "device authority ended with sign-in")
 	})

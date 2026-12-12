@@ -8,39 +8,18 @@ import 'package:neopbx/features/calls/emergency_numbers.dart';
 /// strings are emergency calls.
 const _plansDir = '../../neopbx-server/numbering/countries';
 
-/// Every form of an emergency number the server takes for one (Go
-/// `numbering.Plan.EmergencyForms`), built from a plan the same way.
-Map<String, String> _serverForms(Map<String, Object?> plan) {
-  final cc = plan['country_code']! as String;
-  final intl = plan['international_prefix']! as String;
-  final nat = plan['national_prefix']! as String;
-  final emergency = plan['emergency']! as Map<String, Object?>;
-  final numbers = (emergency['numbers']! as List).cast<String>();
-  final dialled = ((emergency['dialled_prefixes'] as List?) ?? const []).cast<String>();
-  final anonymous = ((plan['anonymous_prefixes'] as List?) ?? const []).cast<String>();
-  final base = <String, String>{};
-  for (final n in numbers) {
-    base['+$n'] = n;
-    base['$intl$n'] = n;
-    for (final f in [n, if (nat.isNotEmpty) '$nat$n']) {
-      base['+$cc$f'] = n;
-      for (final g in [f, '$intl$cc$f']) {
-        base[g] = n;
-        for (final pre in dialled) {
-          base['$pre$g'] = n;
-        }
-      }
-    }
-  }
-  for (final n in numbers) {
-    base[n] = n;
-  }
-  final out = Map.of(base);
-  for (final pre in ['#31#', '*31#', ...anonymous]) {
-    base.forEach((f, n) => out.putIfAbsent('$pre$f', () => n));
-  }
-  return out;
-}
+/// Every form in which the server takes an emergency number of each
+/// country, mapped to the number it sends, as the server's own code writes
+/// them (numbering/testdata/emergency_forms.json, which
+/// TestEmergencyFormsFileIsCurrent keeps current, #1361).
+final Map<String, Map<String, String>> _formsByCountry = {
+  for (final MapEntry(:key, :value) in (jsonDecode(
+    File('../../neopbx-server/numbering/testdata/emergency_forms.json').readAsStringSync(),
+  ) as Map<String, Object?>).entries)
+    key: (value! as Map<String, Object?>).cast<String, String>(),
+};
+
+Map<String, String> _serverForms(Map<String, Object?> plan) => _formsByCountry[plan['country']]!;
 
 void main() {
   final plans = {

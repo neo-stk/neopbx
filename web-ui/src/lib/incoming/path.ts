@@ -184,7 +184,7 @@ export function editHref(kind: string, id: string): string | null {
 		case 'voicemail':
 			return '/admin/incoming-calls/voicemail';
 		case 'fax':
-			return '/admin/incoming-calls/fax';
+			return '/supervisor/calls/faxes?tab=boxes';
 		case 'extension':
 			return `/admin/people/extensions/${e}`;
 	}

@@ -102,7 +102,13 @@ Asterisk's security event framework reports failed authentication. ARI carries n
 `security`, and `res_security_log` writes the same events to the `security` log channel. NeoPBX
 reads them from AMI: the configuration writer turns the manager on, on the address of Asterisk's
 HTTP server (127.0.0.1 by default), port `NEOPBX_ASTERISK_AMI_PORT` (5038; 0 turns it off), with one
-user `neopbx-security` that may read the security class and send no command (`write = none`). Its
+user `neopbx-security` that may read the security class and send the actions of the call class
+(`write = call`). The server needs that class for res_fax's `FAXSessions` and `FAXSession`, the only
+place a running fax's page is known ([fax.md](fax.md#what-asterisk-reports-while-a-fax-runs)).
+Asterisk lets a user run an action when it holds any one of the action's classes, so with `call`
+the user may also hang up, redirect and set or read variables of channels (Hangup, Redirect,
+Setvar, Getvar); Originate, Command, CoreShowChannels and every other class stay refused (measured
+against Asterisk 24). The ARI user, on the same address, can do all of that already. Its
 password is derived from the ARI password, so the server keeps no second file. `asterisk/ami`
 logs in with `Events: security`, sends a Ping every 30 seconds and connects again with a growing
 pause. No log file is parsed. A simulated Asterisk (`NEOPBX_ASTERISK_SIMULATED`) has no manager

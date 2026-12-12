@@ -9,6 +9,7 @@ import '../design/design.dart';
 import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
 import '../features/desktop/phone_link_sheet.dart';
+import '../features/desktop/policy.dart';
 import '../features/desktop/strip/strip_state.dart';
 import '../features/settings/app_lock_gate.dart';
 import '../features/settings/settings_providers.dart';
@@ -54,6 +55,11 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
       case SignInReturnLink(:final uri):
         ref.read(desktopBrowserSignInProvider).complete(uri);
       case final PhoneLink link:
+        // Phone links off (the person's choice or the administrator's): a
+        // link the system still hands over is not taken.
+        // The policy file first: the settings may not have it yet.
+        final fixedLinks = (await ref.read(desktopPolicyProvider.future)).openPhoneLinks;
+        if (!(fixedLinks ?? (await ref.read(desktopSettingsProvider.future)).openPhoneLinks)) return;
         // The phone systems load first, so a link that started the app
         // finds the one that is signed in.
         await ref.read(phoneSystemsProvider.future);

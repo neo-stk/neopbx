@@ -24,12 +24,12 @@ void main() {
       print('event: $e');
     });
     final port = 20000 + Random().nextInt(20000);
-    core.start(SipEngineConfig(listen: '127.0.0.1:$port', loopback: true, verifyServer: false));
-    core.audioProcessing(echoCancel: false, noiseSuppress: false);
+    await core.start(SipEngineConfig(listen: '127.0.0.1:$port', loopback: true, verifyServer: false));
+    await core.audioProcessing(echoCancel: false, noiseSuppress: false);
     // ignore: avoid_print
     print(
-      'engine: ${core.version}; inputs: ${core.audioDevices(SipAudioRole.input)}; '
-      'outputs: ${core.audioDevices(SipAudioRole.output)}',
+      'engine: ${core.version}; inputs: ${await core.audioDevices(SipAudioRole.input)}; '
+      'outputs: ${await core.audioDevices(SipAudioRole.output)}',
     );
 
     Future<SipEvent> waitFor(int from, bool Function(SipEvent) match, String what) async {
@@ -57,7 +57,7 @@ void main() {
     Future<void> bothHear() async {
       var last = '';
       for (var i = 0; i < 100; i++) {
-        last = core.testHears();
+        last = await core.testHears();
         final r = jsonDecode(last) as Map<String, Object?>;
         if (hearsOnly(r, 'a', toneB) && hearsOnly(r, 'b', toneA)) return;
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
@@ -66,7 +66,7 @@ void main() {
     }
 
     for (final (id, hz) in [('a', toneA), ('b', toneB)]) {
-      core.addAccount(
+      await core.addAccount(
         id,
         SipAccountConfig(
           aor: 'sip:$id@127.0.0.1',
@@ -80,17 +80,17 @@ void main() {
     }
 
     var m = seen.length;
-    final call = core.dial('a', 'sip:b@127.0.0.1:$port');
+    final call = await core.dial('a', 'sip:b@127.0.0.1:$port');
     final incoming = await waitFor(m, (e) => e.type == SipEventType.callIncoming && e.account == 'b', 'incoming');
-    core.answer(incoming.call);
+    await core.answer(incoming.call);
     await waitFor(m, (e) => e.type == SipEventType.callEstablished && e.account == 'a', 'a talks');
     await bothHear();
-    final info = core.callInfo(call);
+    final info = await core.callInfo(call);
     expect(info.codec, 'opus');
     expect(info.secure, isTrue);
 
     m = seen.length;
-    core.hold(call);
+    await core.hold(call);
     await waitFor(m, (e) => e.type == SipEventType.callHeldRemote && e.account == 'b', 'held');
     await waitFor(
       m,
@@ -98,18 +98,18 @@ void main() {
       'answer',
     );
     m = seen.length;
-    core.hold(call, on: false);
+    await core.hold(call, on: false);
     await waitFor(m, (e) => e.type == SipEventType.callResumedRemote && e.account == 'b', 'resumed');
     await bothHear();
 
     m = seen.length;
-    core.dtmf(call, '7');
+    await core.dtmf(call, '7');
     await waitFor(m, (e) => e.type == SipEventType.callDtmf && e.key == '7', 'key 7');
 
     m = seen.length;
-    core.hangup(call);
+    await core.hangup(call);
     await waitFor(m, (e) => e.type == SipEventType.callClosed && e.account == 'b', 'closed');
-    core.stop();
+    await core.stop();
     await sub.cancel();
   }, timeout: const Timeout(Duration(minutes: 3)));
 }

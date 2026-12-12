@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
@@ -37,13 +38,15 @@ func newSecurity(ctx context.Context, cfg *config.Config, db *store.DB, bus *eve
 
 // securityPart adds the address list and the manager interface to
 // Asterisk's configuration and starts the job that reads Asterisk's
-// security events, with NEOPBX_ASTERISK_AMI_PORT not 0.
-func securityPart(cfg *config.Config, sec *security.Service, ariPassword string, registry *jobs.Registry) security.Part {
+// security events, with NEOPBX_ASTERISK_AMI_PORT not 0. The same
+// connection reads how far a running fax got (docs/fax.md); the second
+// result is nil without the manager interface.
+func securityPart(cfg *config.Config, sec *security.Service, ariPassword string, registry *jobs.Registry) (security.Part, engine.FaxSessionReader) {
 	part := security.Part{S: sec, AMIPort: cfg.AsteriskAMIPort, AMISecret: security.AMISecretFrom(ariPassword)}
 	// A simulated Asterisk (NEOPBX_ASTERISK_SIMULATED) has no manager
 	// interface to report attacks; the ACL is still written.
 	if cfg.AsteriskAMIPort == 0 || sec == nil || cfg.AsteriskSimulated {
-		return part
+		return part, nil
 	}
 	client := ami.New(ami.Config{
 		Addr:     net.JoinHostPort(cfg.ARIHost, strconv.Itoa(cfg.AsteriskAMIPort)),
@@ -62,5 +65,29 @@ func securityPart(cfg *config.Config, sec *security.Service, ariPassword string,
 				AccountID: e["AccountID"], RemoteAddress: e["RemoteAddress"]})
 		})
 	})
-	return part
+	return part, amiFaxSessions{s: &ami.FaxSessions{C: client}}
+}
+
+// amiFaxSessions reads a running fax's state through AMI.
+type amiFaxSessions struct{ s *ami.FaxSessions }
+
+// FaxRunning tells whether Asterisk runs a fax on the file.
+func (a amiFaxSessions) FaxRunning(ctx context.Context, file string) (bool, error) {
+	return a.s.Running(ctx, file)
+}
+
+// ForgetFaxSession drops the session number kept for a channel whose fax
+// ended.
+func (a amiFaxSessions) ForgetFaxSession(channel string) { a.s.Forget(channel) }
+
+func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.FaxSessionState, error) {
+	st, err := a.s.Session(ctx, channel)
+	if err != nil {
+		return engine.FaxSessionState{}, err
+	}
+	done := st.PagesSent
+	if st.Operation == "receive" {
+		done = st.PagesRecv
+	}
+	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated}, nil
 }

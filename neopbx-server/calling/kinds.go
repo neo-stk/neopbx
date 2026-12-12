@@ -18,12 +18,12 @@ func init() {
 	// whether or not the package is linked in.
 	RegisterDestinationColumns(DestinationColumns{Table: "ring_groups",
 		KindColumn: "no_answer_destination_kind", IDColumn: "no_answer_destination_id", OnRelease: ReleaseClear,
-		Department: "department_id"})
+		Department: "department_id", Owner: "ring_group"})
 	// A route point whose fallback goes ends the calls nobody routed
 	// (package routepoints).
 	RegisterDestinationColumns(DestinationColumns{Table: "route_points",
 		KindColumn: "fallback_destination_kind", IDColumn: "fallback_destination_id", OnRelease: ReleaseClear,
-		Department: "department_id"})
+		Department: "department_id", Owner: "route_point"})
 	// A live chat widget whose chat or call destination goes shows its
 	// offline form and offers no call (package widget).
 	for _, c := range []string{"destination", "call_destination"} {
@@ -51,7 +51,16 @@ var numberNames = struct {
 func RegisterNumberNames(kind, table string) {
 	numberNames.Lock()
 	defer numberNames.Unlock()
-	numberNames.tables[kind] = table
+	numberNames.tables[kind] = `(SELECT x.name FROM ` + table + ` x WHERE x.id = n.owner_id)`
+}
+
+// RegisterNumberNameSQL names what owns a number of kind with a
+// subquery of its own, for a kind whose name is not one column: it reads
+// the owner's id from n.owner_id. A package calls it from init.
+func RegisterNumberNameSQL(kind, subquery string) {
+	numberNames.Lock()
+	defer numberNames.Unlock()
+	numberNames.tables[kind] = subquery
 }
 
 // numberNameSQL is the expression ListNumbers and Lookup use for the name
@@ -69,7 +78,7 @@ func numberNameSQL() string {
 	slices.Sort(kinds)
 	expr := `CASE`
 	for _, k := range kinds {
-		expr += ` WHEN n.kind = '` + k + `' THEN (SELECT x.name FROM ` + numberNames.tables[k] + ` x WHERE x.id = n.owner_id)`
+		expr += ` WHEN n.kind = '` + k + `' THEN ` + numberNames.tables[k]
 	}
 	return `COALESCE(` + expr + ` ELSE e.name END, '')`
 }

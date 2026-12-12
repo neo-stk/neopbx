@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	clickGate,
 	deviceNameHint,
 	readCallAction,
 	readDial,
@@ -176,5 +177,41 @@ describe('the device name hint', () => {
 		expect(deviceNameHint('a<b>"c";d e')).toBe('abcde');
 		expect(deviceNameHint('x'.repeat(60))).toHaveLength(40);
 		expect(deviceNameHint('')).toBe('');
+	});
+});
+
+describe('the click a printout call needs (#1550)', () => {
+	function page() {
+		const listeners: { type: string; fn: (e: { isTrusted: boolean }) => void; capture: boolean }[] = [];
+		const state = { active: false };
+		const clicked = clickGate(
+			{ addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }) },
+			() => state.active
+		);
+		const click = (isTrusted: boolean) => {
+			state.active ||= isTrusted;
+			for (const l of listeners) if (l.type === 'click') l.fn({ isTrusted });
+		};
+		return { clicked, click, state, listeners };
+	}
+
+	it('one click of the person allows one call, however often a script asks within it', () => {
+		const p = page();
+		expect(p.listeners).toEqual([expect.objectContaining({ type: 'click', capture: true })]);
+		expect(p.clicked()).toBe(false);
+		p.click(true);
+		expect([p.clicked(), p.clicked(), p.clicked()]).toEqual([true, false, false]);
+		p.click(true);
+		expect(p.clicked()).toBe(true);
+	});
+
+	it("a script's click counts for nothing, and a click whose activation ran out neither", () => {
+		const p = page();
+		p.state.active = true;
+		p.click(false);
+		expect(p.clicked()).toBe(false);
+		p.click(true);
+		p.state.active = false;
+		expect(p.clicked()).toBe(false);
 	});
 });

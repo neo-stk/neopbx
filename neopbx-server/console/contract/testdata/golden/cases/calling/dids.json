@@ -134,6 +134,10 @@
         "created_at": "<time>",
         "department_id": "{ext200}",
         "destination": null,
+        "fax_detection": {
+         "box_id": "{ext200}",
+         "box_name": "Office fax"
+        },
         "holiday_destination": null,
         "id": "{did}",
         "name": "",

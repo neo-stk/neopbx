@@ -59,6 +59,9 @@
 	import Toolbar from '#lib/ui/Toolbar.svelte';
 	import type { Column } from '#lib/ui/table.ts';
 	import CallSheet from './CallSheet.svelte';
+	import { allBoxes } from '#lib/api/fax.ts';
+	import { FAX_CALL_KEY, faxCallBox, isFaxCall } from '#lib/fax/calls.ts';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let { area, entry }: { area?: string; entry?: string } = $props();
 
@@ -155,6 +158,18 @@
 	});
 	const names = $derived(namesFrom(filters));
 
+	// The names of the fax boxes in reach, for fax calls; read once a fax call shows
+	let faxBoxNames = $state.raw(new Map<string, string>());
+	let faxBoxesAsked = false;
+	$effect(() => {
+		if (faxBoxesAsked || !rows.some((c) => isFaxCall(c))) return;
+		faxBoxesAsked = true;
+		allBoxes().then(
+			(boxes) => (faxBoxNames = new Map(boxes.map((b) => [b.id, b.name]))),
+			() => {}
+		);
+	});
+
 	const filtered = $derived(isFiltered(view));
 
 	/* ── Filter choices ── */
@@ -238,12 +253,19 @@
 		>{/if}{/snippet}
 {#snippet fromCell(c: Call)}{@render side(c.from_name, c.from_number)}{/snippet}
 {#snippet toCell(c: Call)}{@render side(c.to_name, c.to_number)}{/snippet}
-{#snippet directionCell(c: Call)}{word(DIRECTION_KEY, c.direction, t)}{/snippet}
+{#snippet directionCell(c: Call)}{#if isFaxCall(c)}<span class="fax-kind"
+			><Icon name="fax" />{t(FAX_CALL_KEY.fax)}</span
+		><span class="cell-sub">{faxCallBox(c.direction, faxBoxNames.get(c.fax_box_id ?? '') ?? '', t)}</span
+		>{:else}{word(DIRECTION_KEY, c.direction, t)}{/if}{/snippet}
 {#snippet talkCell(c: Call)}{#if c.talk_ms > 0}<bdi>{formatDuration(seconds(c.talk_ms))}</bdi>{:else}<Empty
 		/>{/if}{/snippet}
 {#snippet outcomeCell(c: Call)}<Status
 		tone={outcomeTone(c.outcome)}
-		label={outcomeKey(c.outcome) ? t(outcomeKey(c.outcome)) : c.outcome}
+		label={c.missed_as_fax
+			? t(FAX_CALL_KEY.missed)
+			: outcomeKey(c.outcome)
+				? t(outcomeKey(c.outcome))
+				: c.outcome}
 	/>{/snippet}
 {#snippet trunkCell(c: Call)}{#if c.trunk_id}{names.trunk(c.trunk_id) || c.trunk_id}{:else}<Empty
 		/>{/if}{/snippet}
@@ -398,5 +420,13 @@
 	.call-table :global(td.col-nowrap),
 	.call-table :global(th.col-nowrap) {
 		white-space: nowrap;
+	}
+	.fax-kind {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.fax-kind :global(.material-icons) {
+		font-size: 18px;
 	}
 </style>

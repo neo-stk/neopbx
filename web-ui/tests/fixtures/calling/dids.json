@@ -17,7 +17,8 @@
 				"break_destination": null,
 				"holiday_destination": null,
 				"created_at": "2026-12-05T18:02:44.679Z",
-				"updated_at": "2026-12-05T18:02:44.704Z"
+				"updated_at": "2026-12-05T18:02:44.704Z",
+				"fax_detection": null
 			},
 			{
 				"id": "3",
@@ -34,7 +35,8 @@
 				"break_destination": null,
 				"holiday_destination": null,
 				"created_at": "2026-12-05T18:02:44.680Z",
-				"updated_at": "2026-12-05T18:02:44.706Z"
+				"updated_at": "2026-12-05T18:02:44.706Z",
+				"fax_detection": null
 			},
 			{
 				"id": "5",
@@ -51,7 +53,8 @@
 				"break_destination": null,
 				"holiday_destination": null,
 				"created_at": "2026-12-05T18:02:44.682Z",
-				"updated_at": "2026-12-05T18:02:44.707Z"
+				"updated_at": "2026-12-05T18:02:44.707Z",
+				"fax_detection": null
 			}
 		],
 		"total": 20,

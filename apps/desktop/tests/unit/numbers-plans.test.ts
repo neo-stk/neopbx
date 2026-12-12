@@ -25,23 +25,17 @@ const plans: Plan[] = fs
 	.filter((f) => f.endsWith('.json'))
 	.map((f) => JSON.parse(fs.readFileSync(path.join(plansDir, f), 'utf8')) as Plan);
 
-/** Every form of an emergency number the server takes for one (Go numbering.Plan.EmergencyForms), built the same way. */
+/**
+ * Every form in which the server takes an emergency number of a country, as
+ * the server's own code writes them (numbering/testdata/emergency_forms.json,
+ * which TestEmergencyFormsFileIsCurrent keeps current, #1361).
+ */
+const formsByCountry = JSON.parse(
+	fs.readFileSync(path.resolve(plansDir, '../testdata/emergency_forms.json'), 'utf8')
+) as Record<string, Record<string, string>>;
+
 function serverForms(p: Plan): Set<string> {
-	const base = new Set<string>();
-	for (const n of p.emergency.numbers) {
-		base.add(`+${n}`).add(`${p.international_prefix}${n}`);
-		for (const f of [n, ...(p.national_prefix ? [`${p.national_prefix}${n}`] : [])]) {
-			base.add(`+${p.country_code}${f}`);
-			for (const g of [f, `${p.international_prefix}${p.country_code}${f}`]) {
-				base.add(g);
-				for (const pre of p.emergency.dialled_prefixes ?? []) base.add(`${pre}${g}`);
-			}
-		}
-	}
-	const out = new Set(base);
-	for (const pre of ['#31#', '*31#', ...(p.anonymous_prefixes ?? [])])
-		for (const f of base) out.add(`${pre}${f}`);
-	return out;
+	return new Set(Object.keys(formsByCountry[p.country]!));
 }
 
 describe('cleanNumber and the number plans (#1325)', () => {

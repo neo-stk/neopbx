@@ -461,6 +461,7 @@ class _FakeRecentServer {
     'anonymous': false,
     'emergency': false,
     'help_line': helpLine,
+    'missed_as_fax': false,
     'started_at': '2026-12-07T09:15:00Z',
     'answered_at': answeredAt,
     'ended_at': '2026-12-07T09:17:10Z',

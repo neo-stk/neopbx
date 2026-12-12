@@ -27,9 +27,9 @@ func init() {
 		rows: func(q *query) ([]Row, int, error) {
 			rows, err := q.readRows(`SELECT c.trunk_id AS trunk_id, COALESCE(MAX(t.name), '') AS trunk,
 				` + q.count("c.direction = 'inbound'") + ` AS inbound,
-				` + q.count("c.direction = 'inbound' AND "+condAnswered) + ` AS inbound_answered,
+				` + q.count("c.direction = 'inbound' AND "+lineAnswered) + ` AS inbound_answered,
 				` + q.count("c.direction = 'outbound'") + ` AS outbound,
-				` + q.count("c.direction = 'outbound' AND "+condAnswered) + ` AS outbound_answered,
+				` + q.count("c.direction = 'outbound' AND "+lineAnswered) + ` AS outbound_answered,
 				` + q.count("c.direction = 'emergency'") + ` AS emergency,
 				` + q.count("1=1") + ` AS calls, ` + q.sum("c.talk_ms") + ` AS talk_ms, ` + q.sum(billedMinutes) + ` AS billed_minutes
 				FROM calls c LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
@@ -67,8 +67,8 @@ func init() {
 		},
 		rows: func(q *query) ([]Row, int, error) {
 			rows, err := q.readRows(`SELECT COALESCE(MAX(o.name), '') AS rule, COALESCE(MAX(t.name), '') AS trunk,
-				` + q.count("1=1") + ` AS calls, ` + q.count(condAnswered) + ` AS answered,
-				` + q.count(condMissed+" OR "+condAbandoned) + ` AS unanswered, ` + q.count(condFailed) + ` AS failed,
+				` + q.count("1=1") + ` AS calls, ` + q.count(lineAnswered) + ` AS answered,
+				` + q.count(lineUnanswered) + ` AS unanswered, ` + q.count(lineFailed) + ` AS failed,
 				` + q.sum("c.talk_ms") + ` AS talk_ms, ` + q.sum(billedMinutes) + ` AS billed_minutes
 				FROM calls c LEFT JOIN outbound_rules o ON ` + q.text("o.id") + ` = c.outbound_rule_id
 				LEFT JOIN trunks t ON ` + q.text("t.id") + ` = c.trunk_id
@@ -100,7 +100,7 @@ func init() {
 				groupBy = ", " + group
 			}
 			rows, err := q.readRows(`SELECT SUBSTR(c.to_number, 1, 10) AS prefix, c.direction AS direction, ` + group + ` AS grp,
-				` + q.count("1=1") + ` AS calls, ` + q.count(condAnswered) + ` AS answered, ` + q.sum("c.talk_ms") + ` AS talk_ms,
+				` + q.count("1=1") + ` AS calls, ` + q.count(lineAnswered) + ` AS answered, ` + q.sum("c.talk_ms") + ` AS talk_ms,
 				` + q.sum(billedMinutes) + ` AS billed_minutes FROM calls c ` + join + `
 				WHERE ` + q.callWhere("") + ` AND c.direction IN ('outbound', 'emergency')
 				GROUP BY SUBSTR(c.to_number, 1, 10), c.direction` + groupBy)

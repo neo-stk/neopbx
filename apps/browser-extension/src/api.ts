@@ -60,7 +60,7 @@ async function request(
 	server: string,
 	method: string,
 	path: string,
-	opts: { bearer?: string; body?: unknown } = {}
+	opts: { bearer?: string; body?: unknown; signal?: AbortSignal } = {}
 ): Promise<unknown> {
 	const headers: Record<string, string> = { Accept: 'application/json' };
 	if (opts.bearer) headers.Authorization = `Bearer ${opts.bearer}`;
@@ -73,7 +73,8 @@ async function request(
 			body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
 			credentials: 'omit',
 			cache: 'no-store',
-			redirect: 'error'
+			redirect: 'error',
+			signal: opts.signal
 		});
 	} catch {
 		throw new ApiError('', 0, UNREACHABLE);
@@ -190,8 +191,18 @@ export async function recentCalls(f: Fetch, server: string, token: string, limit
 }
 
 /** The server's emergency numbers and the forms it takes them in (#1258). */
-export async function emergencyNumbers(f: Fetch, server: string, token: string): Promise<EmergencyList> {
-	const d = parseEmergencyList(await request(f, server, 'GET', '/api/emergency/numbers', { bearer: token }));
+export async function emergencyNumbers(
+	f: Fetch,
+	server: string,
+	token: string,
+	timeoutMs = 8_000
+): Promise<EmergencyList> {
+	const d = parseEmergencyList(
+		await request(f, server, 'GET', '/api/emergency/numbers', {
+			bearer: token,
+			signal: AbortSignal.timeout(timeoutMs)
+		})
+	);
 	if (!d) throw new ApiError('', 200, NOT_NEOPBX);
 	return d;
 }

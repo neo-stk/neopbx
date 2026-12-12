@@ -205,6 +205,16 @@ abstract interface class SipUserAgent {
   /// Forces an immediate socket reconnect (for example after a network switch).
   void reconnectNow();
 
+  /// Leaves a WebSocket handshake that is still open after a short wait and
+  /// opens a new socket; a handshake that opens in time is kept. Does nothing
+  /// while no handshake is in flight (#1294).
+  void reconnectIfStuck();
+
+  /// Asks the registrar again over the open socket and reports whether it
+  /// answered within [timeout]. Without an answer the socket is taken for
+  /// dead and a new one opens (#1296).
+  Future<bool> checkAlive(Duration timeout);
+
   /// Places a new outgoing call with [localSdpOffer].
   ///
   /// When [onCreated] is provided, it runs synchronously after the session

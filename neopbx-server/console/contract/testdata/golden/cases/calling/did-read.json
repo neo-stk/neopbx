@@ -131,6 +131,10 @@
        "id": "{ext}",
        "kind": "extension"
       },
+      "fax_detection": {
+       "box_id": "{ext200}",
+       "box_name": "Office fax"
+      },
       "holiday_destination": null,
       "id": "{did}",
       "name": "",

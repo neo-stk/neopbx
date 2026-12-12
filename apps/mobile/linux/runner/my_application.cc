@@ -4,6 +4,7 @@
 
 #include <cstring>
 
+#include "desktop_shortcuts.h"
 #include "desktop_window.h"
 #include "flutter/generated_plugin_registrant.h"
 
@@ -21,6 +22,8 @@ struct _MyApplication {
   GPtrArray* start_links;
   gboolean hidden;
   gboolean dart_listens;
+  // --server=https://... : the phone system to set up on the first start.
+  gchar* server;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -65,6 +68,7 @@ static void links_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     g_autoptr(FlValue) map = fl_value_new_map();
     fl_value_set_string_take(map, "links", links_value(self->start_links));
     fl_value_set_string_take(map, "hidden", fl_value_new_bool(self->hidden));
+    if (self->server != nullptr) fl_value_set_string_take(map, "server", fl_value_new_string(self->server));
     g_ptr_array_set_size(self->start_links, 0);
     self->dart_listens = TRUE;
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(map));
@@ -126,6 +130,7 @@ static void my_application_activate(GApplication* application) {
                                             links_method_cb, self, nullptr);
   desktop_window_register(
       window, fl_engine_get_binary_messenger(fl_view_get_engine(view)));
+  desktop_shortcuts_register(fl_engine_get_binary_messenger(fl_view_get_engine(view)));
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -142,6 +147,10 @@ static int my_application_command_line(GApplication* application,
     self->dart_entrypoint_arguments = g_strdupv(args);
     for (char** a = args; a != nullptr && *a != nullptr; a++) {
       if (g_strcmp0(*a, "--hidden") == 0) self->hidden = TRUE;
+      if (g_str_has_prefix(*a, "--server=")) {
+        g_free(self->server);
+        self->server = g_strdup(*a + strlen("--server="));
+      }
     }
     deliver(self, args);
     g_application_activate(application);
@@ -170,6 +179,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->links_channel);
   g_clear_pointer(&self->start_links, g_ptr_array_unref);
+  g_clear_pointer(&self->server, g_free);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

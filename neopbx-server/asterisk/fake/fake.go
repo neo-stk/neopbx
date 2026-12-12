@@ -48,6 +48,7 @@ const EventBuffer = 4096
 type Fake struct {
 	mu        sync.Mutex
 	clock     clock.Clock
+	faxScript *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
 	events    chan asterisk.Event
 	connected bool
 
@@ -171,6 +172,7 @@ type channel struct {
 	spy       asterisk.Direction
 	whisper   asterisk.Direction
 	dialplan  asterisk.DialplanTarget
+	fax       *faxPlay // the fax the channel plays (FaxScript), nil for none
 	destroyed bool
 	// subs counts the application's subscriptions to the channel: one
 	// while it is in the application, one more for channels made through
@@ -539,6 +541,7 @@ func (f *Fake) hangupLocked(c *channel, cause asterisk.Cause, soft bool) {
 		reqCause = 32
 	}
 	f.emitLocked(asterisk.ChannelHangupRequest{At: f.at(), Channel: c.Channel, Cause: reqCause, Soft: soft})
+	f.faxHangupLocked(c)
 	c.destroyed = true
 	for _, t := range c.timers {
 		t.Stop()

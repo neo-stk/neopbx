@@ -124,6 +124,7 @@
     "json": {
      "data": {
       "allowed_networks": [],
+      "auth_time_claim": "unknown",
       "authorization_url": "",
       "auto_provision": false,
       "claim_email": "email",
@@ -144,6 +145,7 @@
       "id": "{provider}",
       "issuer_url": "https://login.example.com",
       "jwks_url": "",
+      "kind": "",
       "link_by_email": false,
       "linked_accounts": 0,
       "name": "Contract Login",

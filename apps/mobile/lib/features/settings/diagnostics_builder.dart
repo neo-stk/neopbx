@@ -19,6 +19,7 @@ String buildRedactedDiagnostics({
   required AppLockSettings appLockSettings,
   required PermissionsSnapshot? permissions,
   List<String> recentEvents = const [],
+  List<String> desktop = const [],
 }) {
   final sensitive = <String>[
     for (final s in systems.systems) ...[
@@ -69,6 +70,13 @@ String buildRedactedDiagnostics({
       'notifications=${permissions?.notifications.name ?? 'unknown'}',
     )
     ..writeln('App lock: enabled=${appLockSettings.enabled}, timeout_seconds=${appLockSettings.timeoutSeconds}');
+
+  if (desktop.isNotEmpty) {
+    buf.writeln('Desktop:');
+    for (final line in desktop) {
+      buf.writeln('  - ${redactDiagnosticsText(line, sensitiveValues: sensitive)}');
+    }
+  }
 
   if (recentEvents.isNotEmpty) {
     buf.writeln('Events:');

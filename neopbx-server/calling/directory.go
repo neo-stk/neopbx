@@ -515,6 +515,11 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			InboundSource: profile.InboundSource, InboundHeader: profile.InboundHeader,
 			HidesCallerID: !at.CarriesCallerID(),
 		}
+		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
+			if u != "" && !slices.Contains(et.AccountUsers, u) {
+				et.AccountUsers = append(et.AccountUsers, u)
+			}
+		}
 		if et.CallLimit == 0 {
 			et.CallLimit = profile.CallLimit
 		}

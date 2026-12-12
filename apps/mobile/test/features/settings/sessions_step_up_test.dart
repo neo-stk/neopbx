@@ -4,6 +4,7 @@ import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' show AppSession;
 import 'package:neopbx/features/settings/account_security_repository.dart';
 import 'package:neopbx/features/sign_in/app_step_up.dart';
+import 'package:neopbx/features/sign_in/provider_step_up.dart';
 
 import '../../support/harness.dart';
 
@@ -36,14 +37,26 @@ class _StepUpServer extends FakeAccountSecurityRepository {
 }
 
 class _FakeStepUp implements AppStepUp {
-  _FakeStepUp(this.server, {this.code = false});
+  _FakeStepUp(this.server, {this.code = false, this.provider = '', this.providerResults = const []});
 
   final _StepUpServer server;
   final bool code;
+  final String provider;
+
+  /// What each confirmation at the provider ends with, in turn.
+  final List<ProviderStepUpResult> providerResults;
+  int providerRuns = 0;
   final List<(String, String)> passwords = [];
 
   @override
-  Future<AppStepUpNeeds> needs() async => AppStepUpNeeds(password: true, code: code);
+  Future<AppStepUpNeeds> needs() async => AppStepUpNeeds(password: provider.isEmpty, code: code, provider: provider);
+
+  @override
+  Future<ProviderStepUpResult> withProvider() async {
+    final result = providerResults[providerRuns++];
+    if (result.outcome == ProviderStepUpOutcome.confirmed) server.steppedUp = true;
+    return result;
+  }
 
   @override
   Future<void> withPassword(String password, String code) async {
@@ -166,6 +179,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(stepUp.passwords, [('right', '123456')]);
     expect(server.signOutEverywhereCount, 1);
+  });
+
+  testWidgets('a single sign-on account confirms at its provider; a refusal says why and Try again goes again', (
+    tester,
+  ) async {
+    final server = _StepUpServer(initial: _snapshot());
+    final stepUp = _FakeStepUp(
+      server,
+      provider: 'Fernhill Login',
+      providerResults: const [
+        ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.notSignedInAgain),
+        ProviderStepUpResult(ProviderStepUpOutcome.cancelled),
+        ProviderStepUpResult(ProviderStepUpOutcome.confirmed),
+      ],
+    );
+    await pumpApp(tester, accountSecurityRepository: server, overrides: [appStepUpProvider.overrideWithValue(stepUp)]);
+    await _openSessions(tester);
+
+    await _confirmEnd(tester, const ValueKey('end-browser-session-sess-desktop'));
+    expect(
+      find.text(
+        'Confirm at Fernhill Login that it is you. It opens in your browser, and you come back to the app afterwards.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('step-up-password')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('step-up-provider')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Fernhill Login did not ask you to sign in again, so it could not confirm it is you. '
+        'Sign out at Fernhill Login, sign in there again and try once more.',
+      ),
+      findsOneWidget,
+    );
+    expect(server.endedSessionIds, isEmpty);
+
+    // Closing the browser is no failure: the sheet stays, without a problem
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('did not ask you'), findsNothing);
+    expect(find.text('Confirm it is you'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('step-up-provider')));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm it is you'), findsNothing);
+    expect(stepUp.providerRuns, 3);
+    expect(server.endedSessionIds, ['sess-desktop']);
   });
 
   testWidgets('ending this phone needs no step-up', (tester) async {

@@ -294,7 +294,7 @@ func (c *checker) configs() {
 				if c.toSelf(x.Destination) {
 					c.add(SeverityWarning, FindSelfTransfer, "destination", nil)
 				} else if c.comesBack(x.Destination) {
-					c.add(SeverityWarning, FindFlowRound, "destination", map[string]string{"flow": x.Destination.ID})
+					c.add(SeverityWarning, FindFlowRound, "destination", nil)
 				}
 			case "number":
 				if c.required("number", x.Number) {

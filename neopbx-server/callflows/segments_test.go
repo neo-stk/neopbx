@@ -3,6 +3,7 @@ package callflows
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -160,25 +161,52 @@ func TestACallsStepsInAllItsFlowsHaveABudget(t *testing.T) {
 	h.clean()
 }
 
-// The check warns at a transfer or a fallback into a flow whose published
-// version sends the call back, also round a ring (#1057).
-func TestTheCheckWarnsAboutFlowsThatSendTheCallBack(t *testing.T) {
-	to := func(id string) *calling.Destination { return &calling.Destination{Kind: Kind, ID: id} }
-	d := newFlow().node("start", TypeStart, StartConfig{}).
-		node("on", TypeTransfer, TransferConfig{Target: "destination", Destination: to("2")}).edge("start", "next", "on").Document
-	ring := map[string][]string{"2": {"3"}, "3": {"4"}, "4": {"1"}}
+// sendsTo answers SendsTo from a map of "kind:id" to the destinations
+// that destination sends calls on to.
+func sendsTo(m map[string][]string) func(calling.Destination) []calling.Destination {
+	return func(d calling.Destination) []calling.Destination {
+		var out []calling.Destination
+		for _, x := range m[d.Kind+":"+d.ID] {
+			kind, id, _ := strings.Cut(x, ":")
+			out = append(out, calling.Destination{Kind: kind, ID: id})
+		}
+		return out
+	}
+}
+
+// The check warns at a transfer or a fallback into a destination whose
+// way on sends the call back: other flows' published versions, also
+// round a ring (#1057), and the destinations of ring groups, queues and
+// menus (#1267).
+func TestTheCheckWarnsAboutDestinationsThatSendTheCallBack(t *testing.T) {
+	transfer := func(d *calling.Destination) Document {
+		return newFlow().node("start", TypeStart, StartConfig{}).
+			node("on", TypeTransfer, TransferConfig{Target: "destination", Destination: d}).edge("start", "next", "on").Document
+	}
+	flow := func(id string) *calling.Destination { return &calling.Destination{Kind: Kind, ID: id} }
+	group := &calling.Destination{Kind: "ring_group", ID: "5"}
 	for _, tc := range []struct {
 		name  string
+		to    *calling.Destination
 		sends map[string][]string
 		want  bool
 	}{
-		{"a pair", map[string][]string{"2": {"1"}}, true},
-		{"a ring of four", ring, true},
-		{"a chain that ends", map[string][]string{"2": {"3"}}, false},
-		{"a ring without this flow", map[string][]string{"2": {"3"}, "3": {"2"}}, false},
+		{"a pair", flow("2"), map[string][]string{"call_flow:2": {"call_flow:1"}}, true},
+		{"a ring of four", flow("2"), map[string][]string{"call_flow:2": {"call_flow:3"}, "call_flow:3": {"call_flow:4"},
+			"call_flow:4": {"call_flow:1"}}, true},
+		{"a chain that ends", flow("2"), map[string][]string{"call_flow:2": {"call_flow:3"}}, false},
+		{"a ring without this flow", flow("2"), map[string][]string{"call_flow:2": {"call_flow:3"}, "call_flow:3": {"call_flow:2"}}, false},
+		{"a ring group that sends the call back when nobody answers", group, map[string][]string{"ring_group:5": {"call_flow:1"}}, true},
+		{"a ring group that sends it on to voicemail", group, map[string][]string{"ring_group:5": {"voicemail:3"}}, false},
+		{"a ring group, a queue's overflow and a menu's key", group, map[string][]string{"ring_group:5": {"queue:7"},
+			"queue:7": {"extension:9", "ivr_menu:2"}, "ivr_menu:2": {"extension:9", "call_flow:1"}}, true},
+		{"a flow that sends the call to a ring group that sends it back", flow("2"),
+			map[string][]string{"call_flow:2": {"ring_group:5"}, "ring_group:5": {"call_flow:1"}}, true},
+		{"a ring of ring groups without this flow", group, map[string][]string{"ring_group:5": {"ring_group:6"},
+			"ring_group:6": {"ring_group:5"}}, false},
+		{"the same id of another kind", group, map[string][]string{"ring_group:5": {"ring_group:1"}}, false},
 	} {
-		env := Env{Self: "1", SendsTo: func(id string) []string { return tc.sends[id] }}
-		_, fs := Check(d, env)
+		_, fs := Check(transfer(tc.to), Env{Self: "1", SendsTo: sendsTo(tc.sends)})
 		got := len(fs) == 1 && fs[0].Code == FindFlowRound && fs[0].NodeID == "on" && fs[0].Severity == SeverityWarning
 		if got != tc.want || (!tc.want && len(fs) != 0) {
 			t.Errorf("%s: findings %s", tc.name, show(fs))
@@ -186,12 +214,14 @@ func TestTheCheckWarnsAboutFlowsThatSendTheCallBack(t *testing.T) {
 	}
 	// The fallback too
 	fb := newFlow().node("start", TypeStart, StartConfig{}).node("bye", TypeDisconnect, bye()).edge("start", "next", "bye").Document
-	fb.Fallback = to("2")
-	_, fs := Check(fb, Env{Self: "1", SendsTo: func(id string) []string { return map[string][]string{"2": {"1"}}[id] }})
+	fb.Fallback = group
+	_, fs := Check(fb, Env{Self: "1", SendsTo: sendsTo(map[string][]string{"ring_group:5": {"call_flow:1"}})})
 	if len(fs) != 1 || fs[0].Code != FindFlowRound || fs[0].Field != "fallback" {
 		t.Errorf("fallback: findings %s", show(fs))
 	}
-	if got := FlowTargets(d); !slices.Equal(got, []string{"2"}) {
+	d := transfer(group)
+	d.Fallback = flow("2")
+	if got := Targets(d); !slices.Equal(got, []calling.Destination{*flow("2"), *group}) {
 		t.Errorf("targets %v", got)
 	}
 }

@@ -86,9 +86,8 @@ const LAYERS: Record<string, Layer> = {
 		page: '/admin/incoming-calls/voicemail',
 		open: button('Add shared mailbox')
 	},
-	'Fax numbers: add a box': { page: '/admin/incoming-calls/fax', open: button('Add a box') },
-	'Fax numbers: fax detection': { page: '/admin/incoming-calls/fax', open: button('Add a number or line') },
-	'Fax numbers: send a fax': { page: '/admin/incoming-calls/fax', open: button('Send a fax') },
+	'Fax boxes: add a box': { page: '/supervisor/calls/faxes?tab=boxes', open: button('Add a box') },
+	'Faxes: send a fax': { page: '/supervisor/calls/faxes', open: button('Send a fax') },
 	'Lines: add a provider': { page: '/admin/lines', open: button('Add provider') },
 	'Outgoing rules: add an outbound rule': {
 		page: '/admin/lines/outgoing-rules',

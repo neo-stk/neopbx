@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
@@ -309,6 +310,17 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	now := h.now().UTC()
 	ph.CreatedAt, ph.UpdatedAt = now, now
+	// The new phone's window is open from the start: its login counts
+	// like a window opened later (decision P98)
+	lines := 0
+	if in.NewDevice != nil || ph.DeviceID != "" {
+		lines = 1
+		if !h.logins.Logins(w, r, siplogins.PhoneWindow, lines) {
+			h.audit(r, "phone.secrets_refused", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "what": string(siplogins.PhoneWindow),
+				"lines": lines, "per_hour": siplogins.LoginsPerHour})
+			return
+		}
+	}
 	h.svc.OpenWindow(set, &ph)
 	var newDevice int64
 	if in.NewDevice != nil {
@@ -336,7 +348,11 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	if newDevice != 0 && h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}
-	h.audit(r, "phone.created", created, map[string]any{"mac": prov.FormatMAC(created.MAC), "model": created.Model, "device_id": created.DeviceID})
+	if lines > 0 {
+		h.logins.Added(r, created.DeviceID)
+	}
+	h.audit(r, "phone.created", created, map[string]any{"mac": prov.FormatMAC(created.MAC), "model": created.Model, "device_id": created.DeviceID,
+		"lines": lines})
 	kit.Created(w, r, h.viewOf(created))
 }
 
@@ -350,8 +366,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Another device puts its SIP password into the phone's files (#579)
-	if in.DeviceID != nil && *in.DeviceID != "" && *in.DeviceID != ph.DeviceID && !h.steppedUp(w, r) {
-		return
+	added := ""
+	if in.DeviceID != nil && *in.DeviceID != "" && *in.DeviceID != ph.DeviceID {
+		if !h.steppedUp(w, r) || !h.countLine(w, r, ph) {
+			return
+		}
+		added = *in.DeviceID
 	}
 	before := ph
 	if !h.apply(w, r, in, &ph) {
@@ -382,6 +402,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		routeutil.Internal(w, r, "phone", err)
 		return
+	}
+	if added != "" {
+		h.logins.Added(r, added)
 	}
 	h.audit(r, "phone.updated", updated, map[string]any{"mac": prov.FormatMAC(updated.MAC), "model": updated.Model,
 		"device_id": updated.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID})
@@ -599,13 +622,17 @@ func (h *handlers) provisioning(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneURL)
+	if !ok {
+		return
+	}
 	v, ok := h.provisioningOf(w, r, ph)
 	if !ok {
 		return
 	}
 	// The phone's URL and admin password; SIP passwords are asked for one
 	// at a time and audited there (decision P91)
-	h.audit(r, "phone.secrets_viewed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC)})
+	h.audit(r, "phone.secrets_viewed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "lines": lines})
 	kit.OK(w, r, v)
 }
 
@@ -624,12 +651,16 @@ func (h *handlers) qr(w http.ResponseWriter, r *http.Request) {
 		engineError(w, r, "phone url", err)
 		return
 	}
+	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneURL)
+	if !ok {
+		return
+	}
 	svg, err := QRCode(url)
 	if err != nil {
 		routeutil.Internal(w, r, "qr", err)
 		return
 	}
-	h.audit(r, "phone.secrets_viewed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "as": "qr"})
+	h.audit(r, "phone.secrets_viewed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "as": "qr", "lines": lines})
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Length", strconv.Itoa(len(svg)))
@@ -662,11 +693,21 @@ func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 		engineError(w, r, "rotate", err)
 		return
 	}
+	// The old URL stops working whatever the limit says: a URL that leaked
+	// must be closed at once. The new one is answered within the limit
+	h.audit(r, "phone.url_rotated", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC)})
+	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneURL)
+	if !ok {
+		h.syncRedirect(r, before, ph)
+		return
+	}
 	v, ok := h.provisioningOf(w, r, ph)
 	if !ok {
 		return
 	}
-	h.audit(r, "phone.url_rotated", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC)})
+	if lines > 0 {
+		h.audit(r, "phone.secrets_viewed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "as": "rotation", "lines": lines})
+	}
 	// The rotation stands even when the redirect service is down: a URL
 	// that leaked must stop working now
 	v.RedirectError = h.syncRedirect(r, before, ph)
@@ -683,13 +724,17 @@ func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "provisioning settings", err)
 		return
 	}
+	lines, ok := h.countLogins(w, r, ph, siplogins.PhoneWindow)
+	if !ok {
+		return
+	}
 	h.svc.OpenWindow(set, &ph)
 	ph.UpdatedAt = h.now().UTC()
 	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
 		engineError(w, r, "window", err)
 		return
 	}
-	h.audit(r, "phone.window_opened", ph, map[string]any{"until": ph.WindowUntil.UTC().Format(time.RFC3339)})
+	h.audit(r, "phone.window_opened", ph, map[string]any{"until": ph.WindowUntil.UTC().Format(time.RFC3339), "lines": lines})
 	kit.OK(w, r, h.viewOf(ph))
 }
 
@@ -763,6 +808,9 @@ func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ph.Redirect = service
+	if _, ok := h.countLogins(w, r, ph, siplogins.PhoneWindow); !ok {
+		return
+	}
 	h.svc.OpenWindow(set, &ph)
 	ph.UpdatedAt = h.now().UTC()
 	if err := h.svc.Store.UpdatePhone(ctx, ph); err != nil {
@@ -808,11 +856,15 @@ type fetchView struct {
 	Reason       string     `json:"reason"`
 	Secure       bool       `json:"secure"`
 	Certificate  string     `json:"certificate"`
+	// IdentityChanged marks a fetch whose identification differs from the
+	// phone's last one (decision P98)
+	IdentityChanged bool `json:"identity_changed"`
 }
 
 func fetchViewOf(f prov.Fetch) fetchView {
 	v := fetchView{ID: f.ID, At: httpx.TimeOf(f.At), Address: f.Address, UserAgent: f.UserAgent,
-		File: f.File, Status: f.Status, Result: f.Result, Reason: f.Reason, Secure: f.Secure, Certificate: f.Certificate}
+		File: f.File, Status: f.Status, Result: f.Result, Reason: f.Reason, Secure: f.Secure, Certificate: f.Certificate,
+		IdentityChanged: f.IdentityChanged}
 	if f.MAC != "" {
 		v.MAC = prov.FormatMAC(f.MAC)
 	}
@@ -961,4 +1013,35 @@ func (h *handlers) dropDevice(r *http.Request, x calling.Extension, id int64) {
 // device's endpoint, dev-<id> (decision P8).
 func lineDevice(l prov.Line) string {
 	return strings.TrimPrefix(l.User, "dev-")
+}
+
+// countLine counts one login a change puts into the phone's file: a
+// handset on a base, another device on the phone. The caller notes the
+// device with logins.Added once the change stands. Past the limit it
+// answers 429, writes the refusal to the audit log and returns false.
+func (h *handlers) countLine(w http.ResponseWriter, r *http.Request, ph prov.Phone) bool {
+	if !h.logins.Logins(w, r, siplogins.PhoneLine, 1) {
+		h.audit(r, "phone.secrets_refused", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "what": string(siplogins.PhoneLine),
+			"lines": 1, "per_hour": siplogins.LoginsPerHour})
+		return false
+	}
+	return true
+}
+
+// countLogins counts the SIP logins of the phone's file for the account
+// that acts, once per device the file can hold, when the request hands out
+// a way to the file: its URL, its QR code or its window (decision P98).
+// The devices are the phone's own and its handsets', also one that is
+// switched off or that the file leaves out for now, since the file writes
+// it as soon as that changes. lines is how many it counted, 0 for a phone
+// whose devices the account got this hour or that has none. Past the limit
+// it answers 429, writes the refusal to the audit log and returns false.
+func (h *handlers) countLogins(w http.ResponseWriter, r *http.Request, ph prov.Phone, a siplogins.Action) (int, bool) {
+	devices := ph.Devices()
+	ok, counted := h.logins.Phone(w, r, a, devices)
+	if !ok {
+		h.audit(r, "phone.secrets_refused", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "what": string(a), "lines": len(devices),
+			"per_hour": siplogins.LoginsPerHour})
+	}
+	return counted, ok
 }

@@ -2,13 +2,14 @@
 /// small C interface (native/include/sipcore.h), built and bundled by this
 /// package's build hook.
 ///
-/// One engine runs per process. Its methods run on the engine's own thread
-/// and return when they are done there, in a few milliseconds; what happens
-/// later comes as [SipEvent]s on [SipCore.events], in order.
+/// One engine runs per process. Its methods run on the engine's own thread,
+/// called from a helper isolate, and complete when they are done there; what
+/// happens later comes as [SipEvent]s on [SipCore.events], in order.
 library;
 
 import 'dart:async';
 import 'dart:ffi';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
@@ -57,8 +58,8 @@ class SipEngineConfig {
 
   final String? userAgent;
 
-  /// A PEM file of the authorities to trust. Null trusts none yet, so a TLS
-  /// account cannot register until the system's store is loaded (#1353).
+  /// A PEM file of the authorities to trust in place of the system's. Null
+  /// trusts the system's.
   final String? caFile;
   final bool verifyServer;
 
@@ -245,175 +246,165 @@ class SipAudioDevice {
 }
 
 /// The engine of this process.
+///
+/// Every call that waits for the engine's thread runs on a helper isolate,
+/// one after the other in the order they were made, so a stuck engine never
+/// freezes the isolate that called (the UI's). Events come to the isolate
+/// that started or took over the engine, through a native port: when that
+/// isolate ends (a hot restart, a background isolate that is done), the
+/// engine runs on and the next [start] takes it over.
 class SipCore {
   SipCore._();
 
   static final SipCore instance = SipCore._();
 
   final _events = StreamController<SipEvent>.broadcast();
-  NativeCallable<Void Function(Int32)>? _notify;
+  ReceivePort? _port;
   bool _running = false;
+  Future<void>? _starting;
+  Future<void> _last = Future<void>.value();
 
   /// Every event of the engine, in order.
   Stream<SipEvent> get events => _events.stream;
 
+  /// Whether this isolate has started or taken over the engine.
   bool get running => _running;
 
   /// The versions: `sipcore 0.2.0 baresip 4.14.0 libre 4.14.0`.
   String get version => b.sipcoreVersion().toDartString();
 
-  void start([SipEngineConfig config = const SipEngineConfig()]) {
-    if (_running) return;
-    _withArena((arena) {
-      final c = arena<b.SipcoreConfig>();
-      c.ref
-        ..userAgent = _str(arena, config.userAgent)
-        ..caFile = _str(arena, config.caFile)
-        ..verifyServer = config.verifyServer ? 1 : 0
-        ..listen = _str(arena, config.listen)
-        ..loopback = config.loopback ? 1 : 0
-        ..extra = _str(arena, config.extra);
-      _check('start', b.sipcoreStart(c));
-    });
+  /// Starts the engine, or takes over the one another isolate of this
+  /// process started (its accounts and calls go on; [config] is not applied
+  /// then). Starts made while one is under way wait for it.
+  Future<void> start([SipEngineConfig config = const SipEngineConfig()]) {
+    if (_running) return Future<void>.value();
+    return _starting ??= _start0(config).whenComplete(() => _starting = null);
+  }
+
+  Future<void> _start0(SipEngineConfig config) async {
+    _listen();
+    if (b.sipcoreRunning() == 0) {
+      try {
+        await _off(() => _start(config));
+      } on SipCoreException {
+        _unlisten();
+        rethrow;
+      }
+    }
     _running = true;
-    final notify = NativeCallable<Void Function(Int32)>.listener(_onNotify);
-    _notify = notify;
-    b.sipcoreSetNotify(notify.nativeFunction);
     _drain();
   }
 
   /// Hangs up, unregisters and ends the engine thread.
-  void stop() {
+  Future<void> stop() async {
     if (!_running) return;
-    b.sipcoreStop();
+    await _off(b.sipcoreStop);
     _running = false;
-    b.sipcoreSetNotify(nullptr);
     _drain();
-    _notify?.close();
-    _notify = null;
+    _unlisten();
   }
 
-  void addAccount(String id, SipAccountConfig a) => _withArena((arena) {
-    final s = arena<b.SipcoreAccount>();
-    s.ref
-      ..aor = _str(arena, a.aor)
-      ..displayName = _str(arena, a.displayName)
-      ..authUser = _str(arena, a.authUser)
-      ..password = _str(arena, a.password)
-      ..outbound = _str(arena, a.outbound)
-      ..transport = a.transport.index
-      ..mediaEncryption = a.mediaEncryption.index
-      ..mediaNat = a.mediaNat.index
-      ..stunServer = _str(arena, a.stunServer)
-      ..stunUser = _str(arena, a.stunUser)
-      ..stunPassword = _str(arena, a.stunPassword)
-      ..codecs = _str(arena, a.codecs)
-      ..registerSeconds = a.registerSeconds
-      ..messageWaiting = a.messageWaiting ? 1 : 0
-      ..keepalive = a.keepalive ? 1 : 0
-      ..audioSource = _str(arena, a.audioSource)
-      ..audioPlayer = _str(arena, a.audioPlayer);
-    _check('add account', b.sipcoreAccountAdd(_str(arena, id), s));
-  });
+  Future<void> addAccount(String id, SipAccountConfig a) => _off(() => _addAccount(id, a));
 
-  void removeAccount(String id) =>
-      _withArena((arena) => _check('remove account', b.sipcoreAccountRemove(_str(arena, id))));
+  Future<void> removeAccount(String id) => _off(() => _withId('remove account', id, b.sipcoreAccountRemove));
 
-  void register(String id, {bool on = true}) =>
-      _withArena((arena) => _check('register', b.sipcoreAccountRegister(_str(arena, id), on ? 1 : 0)));
+  Future<void> register(String id, {bool on = true}) =>
+      _off(() => _withArena((arena) => _check('register', b.sipcoreAccountRegister(_str(arena, id), on ? 1 : 0))));
 
   /// Places a call; returns its handle.
-  String dial(String account, String uri) => _withArena((arena) {
-    final out = arena<Uint8>(b.handleSize).cast<Utf8>();
-    _check('dial', b.sipcoreCallDial(_str(arena, account), _str(arena, uri), out, b.handleSize));
-    return out.toDartString();
-  });
+  Future<String> dial(String account, String uri) => _off(() => _dial(account, uri));
 
-  void answer(String call) => _call('answer', call, b.sipcoreCallAnswer);
+  Future<void> answer(String call) => _off(() => _withId('answer', call, b.sipcoreCallAnswer));
 
   /// status 0 ends the call; 486 busy and 603 decline refuse a ringing one.
-  void hangup(String call, {int status = 0}) =>
-      _withArena((arena) => _check('hangup', b.sipcoreCallHangup(_str(arena, call), status)));
+  Future<void> hangup(String call, {int status = 0}) =>
+      _off(() => _withArena((arena) => _check('hangup', b.sipcoreCallHangup(_str(arena, call), status))));
 
-  void hold(String call, {bool on = true}) =>
-      _withArena((arena) => _check('hold', b.sipcoreCallHold(_str(arena, call), on ? 1 : 0)));
+  Future<void> hold(String call, {bool on = true}) =>
+      _off(() => _withArena((arena) => _check('hold', b.sipcoreCallHold(_str(arena, call), on ? 1 : 0))));
 
-  void mute(String call, {bool on = true}) =>
-      _withArena((arena) => _check('mute', b.sipcoreCallMute(_str(arena, call), on ? 1 : 0)));
+  Future<void> mute(String call, {bool on = true}) =>
+      _off(() => _withArena((arena) => _check('mute', b.sipcoreCallMute(_str(arena, call), on ? 1 : 0))));
 
   /// RFC 4733 keys, each held 100 ms; [SipEventType.dtmfSent] when done.
-  void dtmf(String call, String keys) =>
-      _withArena((arena) => _check('dtmf', b.sipcoreCallDtmf(_str(arena, call), _str(arena, keys))));
+  Future<void> dtmf(String call, String keys) =>
+      _off(() => _withArena((arena) => _check('dtmf', b.sipcoreCallDtmf(_str(arena, call), _str(arena, keys)))));
 
-  void transfer(String call, String uri) =>
-      _withArena((arena) => _check('transfer', b.sipcoreCallTransfer(_str(arena, call), _str(arena, uri))));
+  Future<void> transfer(String call, String uri) =>
+      _off(() => _withArena((arena) => _check('transfer', b.sipcoreCallTransfer(_str(arena, call), _str(arena, uri)))));
 
   /// REFER with Replaces: call's far side takes consult's place.
-  void attendedTransfer(String call, String consult) => _withArena(
-    (arena) => _check('attended transfer', b.sipcoreCallAttended(_str(arena, call), _str(arena, consult))),
+  Future<void> attendedTransfer(String call, String consult) => _off(
+    () => _withArena(
+      (arena) => _check('attended transfer', b.sipcoreCallAttended(_str(arena, call), _str(arena, consult))),
+    ),
   );
 
   /// Every call in one local mix, or back to one call each.
-  void conference({bool on = true}) => _check('conference', b.sipcoreConference(on ? 1 : 0));
+  Future<void> conference({bool on = true}) => _off(() => _check('conference', b.sipcoreConference(on ? 1 : 0)));
 
-  SipCallInfo callInfo(String call) => _withArena((arena) {
-    final out = arena<b.SipcoreCallInfo>();
-    _check('call info', b.sipcoreCallInfoGet(_str(arena, call), out));
-    return _info(out.ref);
-  });
+  Future<SipCallInfo> callInfo(String call) => _off(() => _callInfo(call));
 
-  List<SipCallInfo> calls() => _withArena((arena) {
-    const max = 32;
-    final out = arena<b.SipcoreCallInfo>(max);
-    final n = b.sipcoreCalls(out, max);
-    if (n < 0) throw SipCoreException('calls', -n);
-    return [for (var i = 0; i < n && i < max; i++) _info(out[i])];
-  });
+  Future<List<SipCallInfo>> calls() => _off(_calls);
 
   /// Busy lamp of uri: [SipEventType.dialog] events with dialog-info.
-  void subscribeDialog(String account, String uri) =>
-      _withArena((arena) => _check('subscribe', b.sipcoreSubscribeDialog(_str(arena, account), _str(arena, uri))));
+  Future<void> subscribeDialog(String account, String uri) => _off(
+    () => _withArena((arena) => _check('subscribe', b.sipcoreSubscribeDialog(_str(arena, account), _str(arena, uri)))),
+  );
 
-  void unsubscribeDialog(String account, String uri) =>
-      _withArena((arena) => _check('unsubscribe', b.sipcoreUnsubscribeDialog(_str(arena, account), _str(arena, uri))));
+  Future<void> unsubscribeDialog(String account, String uri) => _off(
+    () => _withArena(
+      (arena) => _check('unsubscribe', b.sipcoreUnsubscribeDialog(_str(arena, account), _str(arena, uri))),
+    ),
+  );
 
   /// The drivers compiled in and the devices they list.
-  List<SipAudioDevice> audioDevices(SipAudioRole role) => _withArena((arena) {
-    const max = 64;
-    final out = arena<b.SipcoreAudioDevice>(max);
-    final n = b.sipcoreAudioDevices(role.index, out, max);
-    if (n < 0) throw SipCoreException('audio devices', -n);
-    return [
-      for (var i = 0; i < n && i < max; i++)
-        SipAudioDevice(b.cString(out[i].driver, 32), b.cString(out[i].name, 192), isDefault: out[i].isDefault != 0),
-    ];
-  });
+  Future<List<SipAudioDevice>> audioDevices(SipAudioRole role) => _off(() => _audioDevices(role));
 
   /// For new calls and the running ones.
-  void selectAudio(SipAudioRole role, String driver, [String device = '']) => _withArena(
-    (arena) => _check('select audio', b.sipcoreAudioSelect(role.index, _str(arena, driver), _str(arena, device))),
+  Future<void> selectAudio(SipAudioRole role, String driver, [String device = '']) => _off(
+    () => _withArena(
+      (arena) => _check('select audio', b.sipcoreAudioSelect(role.index, _str(arena, driver), _str(arena, device))),
+    ),
   );
 
   /// Echo cancellation and noise suppression on the desktops' drivers.
-  void audioProcessing({required bool echoCancel, required bool noiseSuppress}) =>
-      _check('audio processing', b.sipcoreAudioProcessing(echoCancel ? 1 : 0, noiseSuppress ? 1 : 0));
+  Future<void> audioProcessing({required bool echoCancel, required bool noiseSuppress}) =>
+      _off(() => _check('audio processing', b.sipcoreAudioProcessing(echoCancel ? 1 : 0, noiseSuppress ? 1 : 0)));
 
   /// For tests: the tone of the test audio driver, its measurements as
-  /// JSON, a throwaway TLS certificate, the SIP trace on standard error.
-  void testTone(int hz) => _check('tone', b.sipcoreTestTone(hz));
+  /// JSON, a throwaway TLS certificate, the SIP trace on standard error, a
+  /// stuck engine thread for [ms].
+  Future<void> testTone(int hz) => _off(() => _check('tone', b.sipcoreTestTone(hz)));
 
-  String testHears() => _withArena((arena) {
-    const size = 65536;
-    final out = arena<Uint8>(size).cast<Utf8>();
-    _check('hears', b.sipcoreTestHears(out, size));
-    return out.toDartString();
-  });
+  Future<String> testHears() => _off(_hears);
 
-  void testSelfSigned() => _check('self-signed certificate', b.sipcoreTestSelfsigned());
+  Future<void> testSelfSigned() => _off(() => _check('self-signed certificate', b.sipcoreTestSelfsigned()));
 
-  void testTrace({bool on = true}) => _check('trace', b.sipcoreTestTrace(on ? 1 : 0));
+  Future<void> testTrace({bool on = true}) => _off(() => _check('trace', b.sipcoreTestTrace(on ? 1 : 0)));
 
-  void _onNotify(int pending) => _drain();
+  Future<void> testStall(int ms) => _off(() => _check('stall', b.sipcoreTestStall(ms)));
+
+  /// Runs [fn] on a helper isolate after every call made before it.
+  Future<T> _off<T>(T Function() fn) {
+    final result = _last.then((_) => Isolate.run(fn, debugName: 'sip_core'));
+    _last = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  void _listen() {
+    if (_port != null) return;
+    _check('Dart API', b.sipcoreDartInit(NativeApi.initializeApiDLData));
+    final port = ReceivePort('sip_core events')..listen((_) => _drain());
+    _port = port;
+    b.sipcoreSetNotifyPort(port.sendPort.nativePort);
+  }
+
+  void _unlisten() {
+    b.sipcoreSetNotifyPort(0);
+    _port?.close();
+    _port = null;
+  }
 
   void _drain() {
     final e = calloc<b.SipcoreEvent>();
@@ -439,10 +430,86 @@ class SipCore {
       calloc.free(e);
     }
   }
-
-  void _call(String op, String call, int Function(Pointer<Utf8>) fn) =>
-      _withArena((arena) => _check(op, fn(_str(arena, call))));
 }
+
+// What the helper isolates run: plain functions, so the closures sent to
+// them carry only their arguments.
+
+void _start(SipEngineConfig config) => _withArena((arena) {
+  final c = arena<b.SipcoreConfig>();
+  c.ref
+    ..userAgent = _str(arena, config.userAgent)
+    ..caFile = _str(arena, config.caFile)
+    ..verifyServer = config.verifyServer ? 1 : 0
+    ..listen = _str(arena, config.listen)
+    ..loopback = config.loopback ? 1 : 0
+    ..extra = _str(arena, config.extra);
+  _check('start', b.sipcoreStart(c));
+});
+
+void _addAccount(String id, SipAccountConfig a) => _withArena((arena) {
+  final s = arena<b.SipcoreAccount>();
+  s.ref
+    ..aor = _str(arena, a.aor)
+    ..displayName = _str(arena, a.displayName)
+    ..authUser = _str(arena, a.authUser)
+    ..password = _str(arena, a.password)
+    ..outbound = _str(arena, a.outbound)
+    ..transport = a.transport.index
+    ..mediaEncryption = a.mediaEncryption.index
+    ..mediaNat = a.mediaNat.index
+    ..stunServer = _str(arena, a.stunServer)
+    ..stunUser = _str(arena, a.stunUser)
+    ..stunPassword = _str(arena, a.stunPassword)
+    ..codecs = _str(arena, a.codecs)
+    ..registerSeconds = a.registerSeconds
+    ..messageWaiting = a.messageWaiting ? 1 : 0
+    ..keepalive = a.keepalive ? 1 : 0
+    ..audioSource = _str(arena, a.audioSource)
+    ..audioPlayer = _str(arena, a.audioPlayer);
+  _check('add account', b.sipcoreAccountAdd(_str(arena, id), s));
+});
+
+String _dial(String account, String uri) => _withArena((arena) {
+  final out = arena<Uint8>(b.handleSize).cast<Utf8>();
+  _check('dial', b.sipcoreCallDial(_str(arena, account), _str(arena, uri), out, b.handleSize));
+  return out.toDartString();
+});
+
+SipCallInfo _callInfo(String call) => _withArena((arena) {
+  final out = arena<b.SipcoreCallInfo>();
+  _check('call info', b.sipcoreCallInfoGet(_str(arena, call), out));
+  return _info(out.ref);
+});
+
+List<SipCallInfo> _calls() => _withArena((arena) {
+  const max = 32;
+  final out = arena<b.SipcoreCallInfo>(max);
+  final n = b.sipcoreCalls(out, max);
+  if (n < 0) throw SipCoreException('calls', -n);
+  return [for (var i = 0; i < n && i < max; i++) _info(out[i])];
+});
+
+List<SipAudioDevice> _audioDevices(SipAudioRole role) => _withArena((arena) {
+  const max = 64;
+  final out = arena<b.SipcoreAudioDevice>(max);
+  final n = b.sipcoreAudioDevices(role.index, out, max);
+  if (n < 0) throw SipCoreException('audio devices', -n);
+  return [
+    for (var i = 0; i < n && i < max; i++)
+      SipAudioDevice(b.cString(out[i].driver, 32), b.cString(out[i].name, 192), isDefault: out[i].isDefault != 0),
+  ];
+});
+
+String _hears() => _withArena((arena) {
+  const size = 65536;
+  final out = arena<Uint8>(size).cast<Utf8>();
+  _check('hears', b.sipcoreTestHears(out, size));
+  return out.toDartString();
+});
+
+void _withId(String op, String id, int Function(Pointer<Utf8>) fn) =>
+    _withArena((arena) => _check(op, fn(_str(arena, id))));
 
 SipCallInfo _info(b.SipcoreCallInfo c) => SipCallInfo(
   call: b.cString(c.call, b.handleSize),

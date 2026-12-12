@@ -92,6 +92,14 @@ void main() {
     expect(audio.playingTestTone, isFalse);
   });
 
+  testWidgets('on a computer the first run has no step for calls while the app is closed (#1194)', (tester) async {
+    final container = await pumpApp(tester, systems: const [], size: const Size(416, 900));
+    await container.read(phoneSystemsProvider.notifier).addAppSession(fernhill(), testAppSession());
+    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3'), findsOneWidget, reason: 'microphone, notifications, audio: no push on a computer');
+    expect(find.text('Step 1 of 4'), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.windows}));
+
   testWidgets('person can skip first run and return to it from Settings', (tester) async {
     await pumpApp(tester, systems: [fernhill(), _kanzlei], extraPrefs: {'first_run_pending': 'true'});
     expect(find.byType(FirstRunScreen), findsOneWidget);

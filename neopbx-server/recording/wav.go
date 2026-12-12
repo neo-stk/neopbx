@@ -127,8 +127,9 @@ type track struct {
 // track shifted by its offset so the tracks line up in time, and returns
 // the duration. The tracks must have the same rate. Tracks with the same
 // Channel share a channel; where two of them overlap the later one is
-// heard. One track is copied as it is.
-func mergeTracks(out io.Writer, tracks []track) (durationMS int64, channels int, err error) {
+// heard. One track is copied as it is. limitMS > 0 ends the file at that
+// length.
+func mergeTracks(out io.Writer, tracks []track, limitMS int64) (durationMS int64, channels int, err error) {
 	if len(tracks) == 0 {
 		return 0, 0, errors.New("recording: no tracks")
 	}
@@ -174,6 +175,9 @@ func mergeTracks(out io.Writer, tracks []track) (durationMS int64, channels int,
 		if n := srcs[i].lead + srcs[i].samples; n > total {
 			total = n
 		}
+	}
+	if limit := limitMS * int64(rate) / 1000; limitMS > 0 && total > limit {
+		total = limit
 	}
 	idx := make([]int, len(tracks))
 	seen := map[int]int{}

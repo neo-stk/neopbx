@@ -14,6 +14,9 @@
  *   app -> page   onSystemsChange(fn)     updated list and active system
  *   app -> page   onStatusChange(fn)      user picked a new status from the tray menu
  *   app -> page   onSystemEvent(fn)       suspend, resume, lock, unlock, network, dnd
+ *   app -> page   onFaxPrintouts(fn)      a printout to open in the fax sender, and how many wait
+ *   page -> app   takeFaxPrintout()       the next waiting printout, for the same fax
+ *   page -> app   faxPrintoutDone(ids, r) the sender sent them or was closed
  */
 
 import { isPicturePath } from './pictures.ts';
@@ -41,8 +44,75 @@ export const CHANNEL = {
 	screenPick: 'neopbx:screen-pick',
 	offlineInfo: 'neopbx:offline-info',
 	offlineRetry: 'neopbx:offline-retry',
-	offlineSettings: 'neopbx:offline-settings'
+	offlineSettings: 'neopbx:offline-settings',
+	faxPrintout: 'neopbx:fax-printout',
+	faxPrintoutListen: 'neopbx:fax-printout-listen',
+	faxPrintoutTake: 'neopbx:fax-printout-take',
+	faxPrintoutDone: 'neopbx:fax-printout-done',
+	faxPrintoutUnlisten: 'neopbx:fax-printout-unlisten',
+	faxPrintoutDiscard: 'neopbx:fax-printout-discard'
 } as const;
+
+/** A printout for the web caller's fax sender (fax/fax-handoff.ts) */
+export interface FaxPrintout {
+	id: string;
+	name: string;
+	pages: number;
+	/** The pages as the receiver gets them: one TIFF of fax pages (image/tiff) */
+	file: Uint8Array;
+}
+
+/** A printout to open now, and the ones that wait (how many, since when) */
+export interface FaxPrintoutsEvent {
+	open: FaxPrintout | null;
+	waiting: number;
+	/** RFC 3339, '' for none */
+	since: string;
+}
+
+/**
+ * Taking or discarding waiting printouts needs a click of the person, and
+ * one click allows one call (#1550). The page's transient user activation
+ * lasts seconds, so a script on the page could spend one click on every
+ * waiting printout; this counts the clicks themselves. The preload runs
+ * before the page's scripts, so its listener on the window comes first and
+ * a page cannot stop it; a click a script makes is not trusted. A button
+ * pressed with Enter or Space fires a trusted click too.
+ */
+export function clickGate(
+	win: { addEventListener(type: 'click', fn: (e: { isTrusted: boolean }) => void, capture: boolean): void },
+	active: () => boolean
+): () => boolean {
+	let unused = false;
+	win.addEventListener('click', (e) => (unused ||= e.isTrusted), true);
+	return () => {
+		if (!unused || !active()) return false;
+		unused = false;
+		return true;
+	};
+}
+
+/** A printout from the main process, checked before the page sees it */
+export function readFaxPrintout(v: unknown): FaxPrintout | null {
+	if (!v || typeof v !== 'object') return null;
+	const o = v as Record<string, unknown>;
+	if (typeof o.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id)) return null;
+	if (typeof o.name !== 'string' || o.name.length > 200) return null;
+	if (!Number.isInteger(o.pages) || (o.pages as number) < 1 || (o.pages as number) > 1000) return null;
+	if (!(o.file instanceof Uint8Array) || o.file.length === 0 || o.file.length > 200 * 1024 * 1024) return null;
+	return { id: o.id, name: o.name, pages: o.pages as number, file: o.file };
+}
+
+/** The printouts' news from the main process, checked */
+export function readFaxPrintoutsEvent(v: unknown): FaxPrintoutsEvent | null {
+	if (!v || typeof v !== 'object') return null;
+	const o = v as Record<string, unknown>;
+	const open = o.open === null ? null : readFaxPrintout(o.open);
+	if (o.open !== null && !open) return null;
+	if (!Number.isInteger(o.waiting) || (o.waiting as number) < 0 || (o.waiting as number) > 1000) return null;
+	if (typeof o.since !== 'string' || (o.since !== '' && Number.isNaN(Date.parse(o.since)))) return null;
+	return { open, waiting: o.waiting as number, since: o.since };
+}
 
 export const USER_STATUSES = ['available', 'away', 'dnd', 'custom_1', 'custom_2'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];

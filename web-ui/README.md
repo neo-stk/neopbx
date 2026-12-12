@@ -93,9 +93,14 @@ own here.
   pull request there with its tests and screenshots. Then a pull request here moves the submodule
   (Dependabot opens one each day the kit moved). A change to a file under `web-ui/kit` in this
   repository is a change to the submodule's commit, nothing else.
-- To try a kit branch in the console before it is merged:
-  `git -C web-ui/kit fetch origin my-branch && git -C web-ui/kit checkout FETCH_HEAD`, run the
-  console, and `git submodule update web-ui/kit` puts it back.
+- Vite, vitest and svelte-kit sync use the kit at the commit this checkout pins. A kit that a
+  `git pull` left behind is moved there; a kit with commits past the pin or with changes stops them
+  with what to run. A folder without git (a source archive, a Docker build) is built with the kit it
+  holds.
+- To try a kit branch in the console before it is merged, check it out in `web-ui/kit` and stage
+  the pin, or the build stops: `git -C web-ui/kit fetch origin my-branch`,
+  `git -C web-ui/kit checkout FETCH_HEAD`, `git add web-ui/kit`, then run the console.
+  `git restore --staged web-ui/kit && git submodule update web-ui/kit` puts it back.
 - The kit knows no product. NeoPBX hands it its data in `src/lib/kit-host.ts` (one `setupKit` call
   from the root layout) and in the props of the kit's `Frame` in `src/lib/shell/Shell.svelte`.
 - The kit's strings are in NeoPBX's language files like any other; `kit/src/lib/kit/strings.json`

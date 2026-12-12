@@ -36,7 +36,7 @@ type dialHarness struct {
 	ids   int
 }
 
-func newDialHarness(t *testing.T) *dialHarness {
+func newDialHarness(t *testing.T, opts ...func(*engine.Config, *engine.Routing)) *dialHarness {
 	t.Helper()
 	w := newWorld(t)
 	h := &dialHarness{world: w, t: t}
@@ -59,10 +59,14 @@ func newDialHarness(t *testing.T) *dialHarness {
 	d := &DialIn{Service: w.svc, Speaker: ivr.ToneSpeaker{Dir: "/t", Tones: dialTones}, DigitTimeout: 3 * time.Second, InputTimeout: 8 * time.Second}
 	dests := engine.NewDestinations(30 * time.Second)
 	dests.Register(Kind, d)
-	h.eng, err = engine.New(engine.Config{Asterisk: h.ast, Directory: dir, Journal: engine.NewMemoryJournal(), Clock: h.clk,
+	cfg := engine.Config{Asterisk: h.ast, Directory: dir, Journal: engine.NewMemoryJournal(), Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,
 		Logger: slog.New(slog.NewTextHandler(logWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
-		NewID:  func() string { h.ids++; return fmt.Sprintf("c%d", h.ids) }})
+		NewID:  func() string { h.ids++; return fmt.Sprintf("c%d", h.ids) }}
+	for _, o := range opts {
+		o(&cfg, routing)
+	}
+	h.eng, err = engine.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,6 +199,37 @@ func TestAWrongPasscodeThreeTimesEndsTheCall(t *testing.T) {
 	}
 	if !h.played(PromptWrongCode) {
 		t.Error("no notice of the wrong passcode")
+	}
+}
+
+// A dial-in number that listens for fax machines (every new number does,
+// decision P104): the goodbye says why the call ends, and the caller hears
+// no "nobody is available" after it.
+func TestTheGoodbyeOfAListeningDialInNumberIsTheLastThingTheCallerHears(t *testing.T) {
+	h := newDialHarness(t, func(c *engine.Config, r *engine.Routing) {
+		c.Announcements = engine.AnnouncementsFunc(func(c *engine.Call, prompt string) []string { return []string{"sound:" + prompt} })
+		did := r.DIDs["+493023125100"]
+		did.FaxDetect = engine.Ref{Kind: engine.DestinationFax, ID: "box"}
+		r.DIDs["+493023125100"] = did
+	})
+	anna := h.person("anna", h.dept, "user")
+	m := h.instant(anna, Input{Passcode: str("4711")})
+	h.call()
+	h.trunk.SendDTMF(m.Number + "#")
+	h.until("the passcode prompt", func() bool { return h.played(PromptPasscode) })
+	for i := 0; i < 3; i++ {
+		h.trunk.SendDTMF("1234#")
+		h.settle()
+	}
+	h.until("the goodbye", func() bool { return h.played(PromptGoodbye) })
+	h.advance(10 * time.Second)
+	if h.trunk.Calls() != 0 {
+		t.Fatal("the call did not end after the goodbye")
+	}
+	for _, a := range h.ast.Actions() {
+		if strings.Contains(a, "sound:"+engine.PromptTryLater) || strings.Contains(a, "tone:congestion") {
+			t.Fatalf("the caller heard more after the goodbye: %v", h.ast.Actions())
+		}
 	}
 }
 

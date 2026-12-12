@@ -53,7 +53,7 @@ func TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt(t *testing.T) {
 		}
 
 		// One limit across departments, the session and a token: 10 reveals
-		// in Sales, 10 new passwords in Support, 9 reveals by a token
+		// in Sales, 10 new passwords in Support, 7 reveals by a token
 		reveal := func(c *client, dev string) answer {
 			return c.do("POST", "/api/devices/"+dev+"/password/reveal", nil)
 		}
@@ -68,7 +68,10 @@ func TestASIPPasswordLeavesOnlyWhenAPersonAsksForIt(t *testing.T) {
 			want(t, 201, "token").data()["token"].(string)
 		script := s.client("192.0.2.70")
 		script.bearer = tok
-		for i := 0; i < callingroutes.RevealsPerHour-20; i++ {
+		// Making the base, its handset and the desk phone put three logins
+		// into files with open windows: counted too (decision P98); the
+		// URLs above showed nothing new
+		for i := 0; i < callingroutes.RevealsPerHour-23; i++ {
 			reveal(script, baseDev).want(t, 200, "a reveal by the token")
 		}
 		if a := reveal(script, baseDev); a.status != 429 || a.code() != "password_reveal_limited" || strings.Contains(string(a.raw), "sip_password") {

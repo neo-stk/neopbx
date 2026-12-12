@@ -6,6 +6,9 @@
   number's page, where the path is changed in place. Search, the
   department filter and the page are in the address (?q=&department=&page=).
   Add number (number.edit) opens the sheet for one number or a range.
+  A number that takes faxes too has the fax mark; its row's menu turns
+  that on or off at once (PUT/DELETE /api/fax/detection/{did}, the server
+  picks the box).
 
   The page loads its list once and then follows the live events that change
   a path: a person's devices going on- or offline, a status, a line's state.
@@ -17,6 +20,7 @@
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
+	import { removeDetection, setDetection } from '#lib/api/fax.ts';
 	import { listIncomingPaths, type IncomingPath } from '#lib/api/incoming.ts';
 	import { listTrunks, type Trunk } from '#lib/api/trunks.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
@@ -33,12 +37,15 @@
 	import Button from '#lib/ui/Button.svelte';
 	import CountLine from '#lib/ui/CountLine.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import ReadOnlyHint from '#lib/ui/ReadOnlyHint.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Toolbar from '#lib/ui/Toolbar.svelte';
+	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import DIDSheet from './DIDSheet.svelte';
 
@@ -149,6 +156,22 @@
 	const filtered = $derived(!!(view.q || view.trunk || view.department));
 	let adding = $state(false);
 
+	async function setFax(p: IncomingPath, on: boolean) {
+		const number = formatPhone(p.number);
+		try {
+			if (on) {
+				const d = await setDetection(p.did_id);
+				toast.success(t('fax.switch_on_done', { number, box: d.box_name }));
+			} else {
+				await removeDetection(p.did_id);
+				toast.success(t('fax.switch_off_done', { number }));
+			}
+			void load();
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('fax.action_failed'));
+		}
+	}
+
 	function open(p: IncomingPath) {
 		return link(`/admin/incoming-calls/numbers/${encodeURIComponent(p.did_id)}`);
 	}
@@ -235,15 +258,34 @@
 				{/if}
 				<ul class="number-list" aria-label={t('incoming.paths_title')}>
 					{#each rows as p (p.did_id)}
-						<li>
+						<li class={['number-item', canEdit && 'has-menu']}>
 							<a class="number-row" href={open(p)}>
 								<span class="number-id">
-									<span class="number-digits">{formatPhone(p.number)}</span>
+									<span class="number-digits"
+										>{formatPhone(p.number)}{#if p.fax_detect}<span
+												class="fax-mark"
+												title={t('fax.mark_takes_faxes')}
+												><Icon name="fax" /><span class="sr-only">{t('fax.mark_takes_faxes')}</span></span
+											>{/if}</span
+									>
 									{#if p.name}<span class="number-label">{p.name}</span>{/if}
 								</span>
 								<PathLine path={p} />
 								<span class="row-chev" aria-hidden="true"><Icon name="chevron_right" /></span>
 							</a>
+							{#if canEdit}
+								<span class="row-menu">
+									<MenuButton kebab label={t('numbers.actions_for', { number: formatPhone(p.number) })}>
+										<MenuItem
+											class="act-fax"
+											type="checkbox"
+											checked={p.fax_detect}
+											hint={t('fax.switch_at_once')}
+											onselect={() => void setFax(p, !p.fax_detect)}>{t('fax.switch_label')}</MenuItem
+										>
+									</MenuButton>
+								</span>
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -287,19 +329,40 @@
 		list-style: none;
 		border-top: 1px solid var(--np-line);
 	}
+	.number-item {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
+		border-bottom: 1px solid var(--np-line);
+		transition: background-color var(--np-motion-fill);
+	}
+	.number-item.has-menu {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.number-item:hover {
+		background: var(--np-hover);
+	}
+	.row-menu {
+		display: inline-flex;
+		padding: 10px 6px 0 0;
+	}
 	.number-row {
 		display: grid;
 		grid-template-columns: 224px minmax(0, 1fr) 24px;
 		align-items: start;
 		gap: 20px;
 		padding: 18px 10px;
-		border-bottom: 1px solid var(--np-line);
 		color: inherit;
 		text-decoration: none;
-		transition: background-color var(--np-motion-fill);
 	}
-	.number-row:hover {
-		background: var(--np-hover);
+	.fax-mark {
+		display: inline-flex;
+		margin-inline-start: 6px;
+		color: var(--np-ink-2);
+		vertical-align: -3px;
+	}
+	.fax-mark :global(.material-icons) {
+		font-size: 16px;
 	}
 	.number-row:focus-visible {
 		outline: 2px solid var(--np-focus);
@@ -328,6 +391,9 @@
 			grid-template-columns: minmax(0, 1fr) 20px;
 			gap: 8px 12px;
 			padding: 14px 4px;
+		}
+		.row-menu {
+			padding-top: 6px;
 		}
 		.number-row :global(.path-tracks) {
 			grid-column: 1 / -1;

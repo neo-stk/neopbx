@@ -81,11 +81,11 @@ class TelecomCallAudioService implements CallAudioService {
   @override
   Future<void> playRingTone(RingToneChoice tone) async {
     if (_disposed) return;
-    await _tonePlayer.playRingtone(tone, loop: false);
+    await _tonePlayer.playRingtonePreview(tone);
   }
 
   @override
-  Future<void> stopRingTone() => _tonePlayer.stopRingtone();
+  Future<void> stopRingTone() => _tonePlayer.stopRingtonePreview();
 
   @override
   Future<void> playTestTone() async {
@@ -155,7 +155,8 @@ class TelecomCallAudioService implements CallAudioService {
     unawaited(_stopMicStream());
     unawaited(_levelController?.close());
     _levelController = null;
-    unawaited(_tonePlayer.stopRingtone());
+    // Only what Settings played: a call's ringing is the call's.
+    unawaited(_tonePlayer.stopRingtonePreview());
     unawaited(_tonePlayer.stopTestTone());
   }
 }

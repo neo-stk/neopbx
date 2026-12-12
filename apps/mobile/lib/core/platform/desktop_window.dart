@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import '../logging/app_log.dart';
 
 /// How a system lets the desktop app sit at a screen edge.
 enum DockMode {
@@ -124,16 +128,55 @@ abstract interface class DesktopWindow {
   Future<Rect?> frame();
 
   Future<void> setFrame(Rect frame);
+
+  /// Brings the window up and gives it the keyboard (from the tray or the
+  /// shortcut).
+  Future<void> show();
+
+  /// Hides the window; the tray brings it back.
+  Future<void> hide();
+
+  /// While on, closing the window hides it: the tray is there to bring it
+  /// back and to quit.
+  Future<void> setCloseToTray(bool on);
+
+  /// Ends the app, giving back the screen edge first.
+  Future<void> quit();
+
+  /// The person closed the window while [setCloseToTray] is on: the app
+  /// decides whether it keeps running in the tray or quits.
+  Stream<void> get closeRequests;
+
+  /// The small incoming-call window over other programs: [width] by
+  /// [height] at the screen's lower corner on the strip's side, on top,
+  /// without taking the keyboard from the program in front.
+  Future<void> popup({required int width, required int height});
+
+  /// Whether the window is on the screen (not hidden in the tray).
+  Future<bool> visible();
 }
 
 /// [DesktopWindow] over `org.neopbx.app/desktop_window`, in the runners
 /// (`windows/runner/desktop_window.cpp`, `linux/runner/desktop_window.cc`,
 /// `macos/Runner/AppDelegate.swift`).
 class PlatformDesktopWindow implements DesktopWindow {
-  const PlatformDesktopWindow([MethodChannel? channel]) : _channel = channel ?? defaultChannel;
+  PlatformDesktopWindow([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+    _channel.setMethodCallHandler((call) async {
+      // Answered at once: the runner hides the window itself only when
+      // nobody answers.
+      if (call.method == 'onClose') _closes.add(null);
+      // A close without the tray quits: what the log still holds goes to its
+      // file first (the runner closes after the answer, or after 1.5 s).
+      if (call.method == 'beforeQuit') await appLog?.close();
+    });
+  }
 
   static const defaultChannel = MethodChannel('org.neopbx.app/desktop_window');
   final MethodChannel _channel;
+  final _closes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get closeRequests => _closes.stream;
 
   @override
   Future<DockCapabilities> capabilities() async {
@@ -161,11 +204,41 @@ class PlatformDesktopWindow implements DesktopWindow {
   }
 
   @override
-  Future<void> undock() async {
+  Future<void> undock() => _call('undock');
+
+  @override
+  Future<void> show() => _call('show');
+
+  @override
+  Future<void> hide() => _call('hide');
+
+  @override
+  Future<void> setCloseToTray(bool on) => _call('closeToTray', on);
+
+  @override
+  Future<void> quit() async {
+    // What the log still holds goes to its file first, briefly.
+    await appLog?.close();
+    await _call('quit');
+  }
+
+  @override
+  Future<void> popup({required int width, required int height}) => _call('popup', {'width': width, 'height': height});
+
+  @override
+  Future<bool> visible() async {
     try {
-      await _channel.invokeMethod<void>('undock');
+      return await _channel.invokeMethod<bool>('visible') ?? true;
     } on MissingPluginException {
-      // As above.
+      return true;
+    }
+  }
+
+  Future<void> _call(String method, [Object? args]) async {
+    try {
+      await _channel.invokeMethod<void>(method, args);
+    } on MissingPluginException {
+      // A host without the runner's channel: the window stays as it is.
     }
   }
 
@@ -228,6 +301,13 @@ class FixedDesktopWindow implements DesktopWindow {
 
   final DockCapabilities caps;
   final List<ScreenInfo> screenList;
+  final _closes = StreamController<void>.broadcast();
+
+  /// The person clicks the window's close button.
+  void close() => _closes.add(null);
+
+  @override
+  Stream<void> get closeRequests => _closes.stream;
   final docks = <({DockEdge edge, int width, int reserve, bool focus})>[];
   int undocks = 0;
 
@@ -260,4 +340,39 @@ class FixedDesktopWindow implements DesktopWindow {
 
   @override
   Future<void> undock() async => undocks++;
+
+  /// What happened to the window, in order: show, hide, quit.
+  final events = <String>[];
+  bool closeToTray = false;
+
+  @override
+  Future<void> show() async {
+    shown = true;
+    events.add('show');
+  }
+
+  @override
+  Future<void> hide() async {
+    shown = false;
+    events.add('hide');
+  }
+
+  @override
+  Future<void> setCloseToTray(bool on) async => closeToTray = on;
+
+  @override
+  Future<void> quit() async => events.add('quit');
+
+  /// Whether the window is on the screen: hide takes it off, show and
+  /// popup put it on.
+  bool shown = true;
+
+  @override
+  Future<void> popup({required int width, required int height}) async {
+    shown = true;
+    events.add('popup ${width}x$height');
+  }
+
+  @override
+  Future<bool> visible() async => shown;
 }

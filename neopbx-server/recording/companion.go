@@ -609,6 +609,11 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		}
 		e.Tracks = append(e.Tracks, trackInfo{Name: t.name, OffsetMS: t.started.Sub(first).Milliseconds(), Channel: channel})
 	}
+	if result == ResultFax && !first.IsZero() {
+		// Nothing of the fax goes into the file, also when Asterisk
+		// stops the tracks late (a slow or lost stop command).
+		e.LimitMS = (now.Sub(first) + faxCutSlack).Milliseconds()
+	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
@@ -650,8 +655,26 @@ func (r *recorder) End(c *engine.Call) {
 	if r.pending != nil {
 		r.pending = nil
 	}
+	if c.FaxCall() {
+		// The call became a fax (decision P106): the recording stops now,
+		// before the engine hands the call to the fax helper, and what was
+		// recorded before is kept like any recording of the rule. Nothing
+		// of the fax is in it.
+		r.endSpan(c, ResultFax)
+		return
+	}
 	r.endSpan(c, "call_ended")
 }
+
+// ResultFax ends the span of a call that became a fax: it stops at that
+// moment and is kept, with its file and, when the rule asks for one, its
+// transcript.
+const ResultFax = "fax"
+
+// faxCutSlack is how much the file of a span that ended with ResultFax may
+// run past the moment it stopped: Asterisk's and the server's clocks may
+// differ that much, and the end of the conversation stays whole.
+const faxCutSlack = time.Second
 
 // State is what the API says about a call's recording.
 type State struct {

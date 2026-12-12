@@ -93,7 +93,7 @@ func (h *handlers) listDIDsTo(w http.ResponseWriter, r *http.Request, dest calli
 		routeutil.Internal(w, r, "list", err)
 		return
 	}
-	kit.OK(w, r, page(items, total, limit, offset))
+	h.answerDIDs(w, r, items, total, limit, offset)
 }
 
 // bulkVerdict is what a bulk request would do with one item.

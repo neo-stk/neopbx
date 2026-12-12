@@ -166,7 +166,9 @@ func syncConfig(ctx context.Context, dir string, ast *sandbox.Asterisk) error {
 	return ast.Put(ctx, sandbox.Upload{Dir: sandbox.ConfigDir, Files: files})
 }
 
-func startRealnetServer(t *testing.T, password string) *realnetServer {
+// startRealnetServer starts the server against the simulated provider;
+// change, when given, alters the provider.
+func startRealnetServer(t *testing.T, password string, change ...func(*carriersim.ProviderTrunk)) *realnetServer {
 	t.Helper()
 	ctx := context.Background()
 	s := &realnetServer{t: t, db: storetest.SQLite(t), log: &lockedBuffer{}}
@@ -182,11 +184,15 @@ func startRealnetServer(t *testing.T, password string) *realnetServer {
 	if s.calls, err = calling.New(s.db, secret); err != nil {
 		t.Fatal(err)
 	}
+	provider := &carriersim.ProviderTrunk{
+		User: realnetLogin, Password: password, Numbers: []string{realnetMain, realnetOther},
+		CallerIDHeader: "pai", CallerIDFormat: "national", CalledHeader: "P-Called-Party-ID",
+	}
+	for _, fn := range change {
+		fn(provider)
+	}
 	s.pbx = calls.Start(t, calls.Setup{
-		Carrier: &carriersim.Options{Provider: &carriersim.ProviderTrunk{
-			User: realnetLogin, Password: password, Numbers: []string{realnetMain, realnetOther},
-			CallerIDHeader: "pai", CallerIDFormat: "national", CalledHeader: "P-Called-Party-ID",
-		}},
+		Carrier:      &carriersim.Options{Provider: provider},
 		NoEngine:     true,
 		RingTimeout:  45 * time.Second,
 		PhoneTimeout: 60 * time.Second,
@@ -575,5 +581,62 @@ func TestRealnetSetupProbeAndSmokeAgainstTheSimulator(t *testing.T) {
 		if strings.Contains(string(result), leak) {
 			t.Errorf("the result file holds %q:\n%s", leak, result)
 		}
+	}
+}
+
+// TestRealnetProbeStepsPastPlacesWithoutTheNumber (#1345): a provider that
+// calls with digits of its own (an account number) in the request, and so
+// in To, and the number only in P-Called-Party-ID. The default place reads
+// those digits, which are no number of the trunk, and To holds the same:
+// the probe must step past both and keep the header.
+func TestRealnetProbeStepsPastPlacesWithoutTheNumber(t *testing.T) {
+	t.Parallel()
+	password := "test-only-trunk-" + fmt.Sprint(time.Now().UnixNano())
+	s := startRealnetServer(t, password, func(p *carriersim.ProviderTrunk) { p.RequestUser = "4711" })
+	sim := s.pbx.Carrier
+	ctx := context.Background()
+
+	settings, _ := json.Marshal(map[string]any{
+		"mode": "register", "host": sim.ProviderDomain(), "outbound_proxy": sim.IP(), "outbound_proxy_port": 5060,
+		"username": realnetLogin, "auth_username": realnetLogin, "from_domain": sim.ProviderDomain(),
+		"caller_id_mode": "pai", "number_format": "national",
+	})
+	args := []string{"trunks", "create", "--name", "Plusnet digits", "--template", "generic", "--transport", "udp",
+		"--numbers", realnetMain + "," + realnetOther, "--main-number", realnetMain,
+		"--settings-stdin", "--password-stdin", "--value", "id"}
+	code, out, errOut := s.cli(string(settings)+"\n"+password+"\n", args...)
+	if code != 0 {
+		t.Fatalf("trunks create: %d %s %s", code, out, errOut)
+	}
+	trunkID := strings.TrimSpace(out)
+	reg, cancelReg := context.WithTimeout(ctx, 90*time.Second)
+	defer cancelReg()
+	if err := sim.WaitRegistered(reg, realnetLogin+"@"+sim.ProviderDomain()); err != nil {
+		t.Fatalf("the trunk did not register through the proxy: %v", err)
+	}
+
+	loaded, err := realnet.LoadSettings(s.settings(t.TempDir(), trunkID, 10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := realnet.Run(ctx, realnet.Options{Settings: loaded, Wait: 60 * time.Second, Probe: true, Apply: true})
+	checkOutcome(t, res, realnet.Passed)
+	want := realnet.FoundSettings{CallerIDMode: "pai", NumberFormat: "national", InboundSource: "header", InboundHeader: "P-Called-Party-ID", Applied: true}
+	if res.Found == nil || *res.Found != want {
+		t.Fatalf("found %+v:\n%s", res.Found, res.Summary())
+	}
+	// The places before the header were tried and carried no number of
+	// the trunk.
+	tried := map[string]bool{}
+	for _, a := range res.Attempts {
+		if a.InboundSource != "header" {
+			if a.NumberArrived {
+				t.Errorf("the number arrived at %s: %+v", a.InboundSource, a)
+			}
+			tried[a.InboundSource] = true
+		}
+	}
+	if !tried["request_uri"] || !tried["to"] {
+		t.Errorf("the probe did not step through the places before the header:\n%s", res.Summary())
 	}
 }

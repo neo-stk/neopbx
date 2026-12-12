@@ -40,7 +40,7 @@ func init() {
 	}, Departments: calling.DepartmentsIn("queues")})
 	for _, c := range []string{"timeout", "full", "no_agents"} {
 		calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "queues", KindColumn: c + "_kind", IDColumn: c + "_id",
-			OnRelease: calling.ReleaseClear, Department: "department_id"})
+			OnRelease: calling.ReleaseClear, Department: "department_id", Owner: queues.Kind})
 	}
 	// The number space names a queue's number by the queue.
 	calling.RegisterNumberNames(queues.Kind, "queues")

@@ -467,6 +467,12 @@ describe('incoming calls and the mini window', () => {
 		expect(on.answer).toHaveBeenCalledOnce();
 		await rerender({ call: { ...base, held: true, heldSeconds: 42 }, ringing: null, parkedName: '', on });
 		expect(screen.getByText('On hold 00:42')).toBeVisible();
+		// A fax call keeps Hang up only
+		const fax = { direction: 'in' as const, box: 'Personal', page: 2, pages: 0 };
+		await rerender({ call: { ...base, fax }, ringing: null, parkedName: '', on });
+		expect(screen.queryByRole('button', { name: 'Mute' })).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Hold' })).toBeNull();
+		expect(screen.getByRole('button', { name: 'Hang up' })).toBeVisible();
 	});
 });
 
@@ -649,6 +655,7 @@ describe('team favourites and recent call details (#739)', () => {
 				anonymous: false,
 				emergency: false,
 				help_line: false,
+				missed_as_fax: false,
 				started_at: '2026-12-07T09:42:00.000Z',
 				answered_at: '2026-12-07T09:42:03.000Z',
 				ended_at: '2026-12-07T09:45:00.000Z',
@@ -679,6 +686,7 @@ describe('team favourites and recent call details (#739)', () => {
 				anonymous: false,
 				emergency: false,
 				help_line: false,
+				missed_as_fax: false,
 				started_at: '2026-12-07T09:18:00.000Z',
 				answered_at: '2026-12-07T09:18:02.000Z',
 				ended_at: '2026-12-07T09:20:00.000Z',

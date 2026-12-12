@@ -15,15 +15,14 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/siplogins"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 )
@@ -34,8 +33,9 @@ type handlers struct {
 	s *calling.Store
 	// tests lets one connection test of a line run at a time.
 	tests lines.TestGate
-	// reveals limits Show password per account (#1152)
-	reveals *limits.Limiter
+	// logins counts the SIP logins and devices an account gets (#1152,
+	// P91, P98)
+	logins *siplogins.Limits
 }
 
 // Register adds the group's routes.
@@ -43,7 +43,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	if d.Calling == nil {
 		return
 	}
-	h := &handlers{d: d, a: a, s: d.Calling, reveals: revealLimiter()}
+	h := &handlers{d: d, a: a, s: d.Calling, logins: siplogins.For(d)}
 	h.registerExtensions()
 	h.registerTrunks()
 	h.registerRules()
@@ -156,32 +156,6 @@ func off(w http.ResponseWriter, r *http.Request) {
 
 func idText(id int64) string { return strconv.FormatInt(id, 10) }
 
-// RevealsPerHour is how many SIP passwords one account may get in an
-// hour: Show password (POST /api/devices/{id}/password/reveal) and New
-// password (POST /api/devices/{id}/password) count together, through a
-// session, an API token or "sign in as", against the account that acts
-// (decision P91). Enough to set up a room of phones by hand, few enough
-// that a leaked API token cannot read or take over every SIP identity of
-// its departments at once (#1152, #1315).
-const RevealsPerHour = 30
-
-// revealLimiter counts the SIP passwords an account gets. The key is the
-// account that acts: during "sign in as" the admin behind it, not the
-// account being viewed. A request without an account counts against its
-// address.
-func revealLimiter() *limits.Limiter {
-	return limits.New(limits.Config{Name: "password_reveal", WindowMs: time.Hour.Milliseconds(), Max: RevealsPerHour,
-		KeyKind: "person",
-		Key: func(r *http.Request) string {
-			if p := authn.From(r); p != nil {
-				if p.Impersonator != nil {
-					return idText(p.Impersonator.ID)
-				}
-				return idText(p.Account.ID)
-			}
-			return limits.AddressKey(kit.ClientIP(r))
-		},
-		MessageFor: func(r *http.Request) any {
-			return map[string]any{"success": false, "error": kit.T(r, "api_errors.password_reveal_limited", nil), "code": "password_reveal_limited"}
-		}})
-}
+// RevealsPerHour is how many SIP passwords one account gets an hour
+// (package siplogins).
+const RevealsPerHour = siplogins.LoginsPerHour

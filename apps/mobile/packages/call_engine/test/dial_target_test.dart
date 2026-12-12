@@ -8,39 +8,20 @@ import 'package:flutter_test/flutter_test.dart';
 /// strings are emergency calls.
 const _plansDir = '../../../../neopbx-server/numbering/countries';
 
-/// Every form of an emergency number the server takes for one (Go
-/// `numbering.Plan.EmergencyForms`), built from a plan the same way.
-Set<String> _serverForms(Map<String, Object?> plan) {
-  final cc = plan['country_code']! as String;
-  final intl = plan['international_prefix']! as String;
-  final nat = plan['national_prefix']! as String;
-  final emergency = plan['emergency']! as Map<String, Object?>;
-  final numbers = (emergency['numbers']! as List).cast<String>();
-  final dialled = ((emergency['dialled_prefixes'] as List?) ?? const [])
-      .cast<String>();
-  final anonymous = ((plan['anonymous_prefixes'] as List?) ?? const [])
-      .cast<String>();
-  final base = <String>{};
-  for (final n in numbers) {
-    base
-      ..add('+$n')
-      ..add('$intl$n');
-    for (final f in [n, if (nat.isNotEmpty) '$nat$n']) {
-      base.add('+$cc$f');
-      for (final g in [f, '$intl$cc$f']) {
-        base.add(g);
-        for (final pre in dialled) {
-          base.add('$pre$g');
-        }
-      }
-    }
-  }
-  return {
-    ...base,
-    for (final pre in ['#31#', '*31#', ...anonymous])
-      for (final f in base) '$pre$f',
-  };
-}
+/// Every form in which the server takes an emergency number of each
+/// country, mapped to the number it sends, as the server's own code writes
+/// them (numbering/testdata/emergency_forms.json, which
+/// TestEmergencyFormsFileIsCurrent keeps current, #1361).
+final Map<String, Object?> _formsByCountry =
+    jsonDecode(
+          File(
+            '../../../../neopbx-server/numbering/testdata/emergency_forms.json',
+          ).readAsStringSync(),
+        )
+        as Map<String, Object?>;
+
+Set<String> _serverForms(Map<String, Object?> plan) =>
+    (_formsByCountry[plan['country']]! as Map<String, Object?>).keys.toSet();
 
 void main() {
   final plans = [

@@ -51,8 +51,8 @@ elseif(WIN32)
 		strmiids dbghelp bcrypt ksuser avrt)
 endif()
 
-add_library(sipcore SHARED src/sipcore.c src/testaudio.c src/speexaec.c)
-target_include_directories(sipcore PRIVATE include ${CMAKE_INSTALL_PREFIX}/include ${BARESIP_INCLUDE}
+add_library(sipcore SHARED src/sipcore.c src/testaudio.c src/speexaec.c src/trust.c)
+target_include_directories(sipcore PRIVATE include third_party/dart ${CMAKE_INSTALL_PREFIX}/include ${BARESIP_INCLUDE}
 	${RE_INCLUDE} ${RE_INCLUDE}/../rem)
 target_compile_definitions(sipcore PRIVATE ${defs} SIPCORE_BUILD)
 target_link_libraries(sipcore PRIVATE ${libs})
@@ -88,9 +88,3 @@ target_link_libraries(sipcore-patches-test PRIVATE ${libs})
 install(TARGETS sipcore sipcore-cli sipcore-patches-test
 	RUNTIME DESTINATION bin LIBRARY DESTINATION bin ARCHIVE DESTINATION lib)
 install(FILES include/sipcore.h DESTINATION include)
-if(WIN32)
-	# The OpenSSL DLLs sipcore.dll was linked against, next to it.
-	get_filename_component(ssl_dir "${OPENSSL_INCLUDE_DIR}/../bin" ABSOLUTE)
-	file(GLOB ssl_dlls "${ssl_dir}/libssl-3*.dll" "${ssl_dir}/libcrypto-3*.dll")
-	install(FILES ${ssl_dlls} DESTINATION bin)
-endif()

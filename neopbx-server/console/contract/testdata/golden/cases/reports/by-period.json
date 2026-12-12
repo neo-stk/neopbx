@@ -165,6 +165,11 @@
         "type": "count"
        },
        {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
         "key": "answered_percent",
         "label": "Answered %",
         "type": "percent"
@@ -207,6 +212,7 @@
        "calls": 35,
        "emergency": 0,
        "failed": 0,
+       "faxes": 0,
        "inbound": 6,
        "internal": 29,
        "missed": 12,
@@ -308,6 +314,11 @@
         "type": "count"
        },
        {
+        "key": "faxes",
+        "label": "Faxes",
+        "type": "count"
+       },
+       {
         "key": "answered_percent",
         "label": "Answered %",
         "type": "percent"
@@ -350,6 +361,7 @@
        "calls": 157,
        "emergency": 0,
        "failed": 5,
+       "faxes": 0,
        "inbound": 87,
        "internal": 45,
        "missed": 45,

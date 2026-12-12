@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,14 +45,18 @@ func (c *client) sendFax(fields map[string]string, file []byte) answer {
 		_, _ = fw.Write(file)
 	}
 	_ = mw.Close()
-	tok := c.token()
 	r := httptest.NewRequest("POST", "/api/faxes", &body)
 	r.RemoteAddr = c.ip + ":40000"
 	r.Header.Set("Content-Type", mw.FormDataContentType())
-	for _, ck := range c.cookies {
-		r.AddCookie(ck)
+	if c.bearer != "" {
+		r.Header.Set("Authorization", "Bearer "+c.bearer)
+	} else {
+		tok := c.token()
+		for _, ck := range c.cookies {
+			r.AddCookie(ck)
+		}
+		r.Header.Set("X-CSRF-Token", tok)
 	}
-	r.Header.Set("X-CSRF-Token", tok)
 	rec := httptest.NewRecorder()
 	c.s.srv.ServeHTTP(rec, r)
 	res := rec.Result()
@@ -76,7 +81,9 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		owner.stepUp(ownerPassword)
 		main := defaultDepartment(t, owner)
 		sales := s.department(owner, "Sales")
-		ben := s.addUser(owner, "ben", main, "user")
+		owner.do("POST", "/api/roles", map[string]any{"key": "scripting_user", "name": "Scripting user", "base_role": "user",
+			"permissions": []string{"token.create"}}).want(t, 201, "a user who makes API tokens")
+		ben := s.addUser(owner, "ben", main, "scripting_user")
 		s.addUser(owner, "tina", sales, "user")
 		benExt := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "ben's extension").data()["id"].(string)
 
@@ -93,7 +100,7 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 
 		b := s.login("ben", "ben-password", "192.0.2.181")
 		tina := s.login("tina", "tina-password", "192.0.2.182")
-		if got := namesOf(b.do("GET", "/api/fax/boxes", nil).want(t, 200, "ben's boxes").items()); got != "Ben's fax" {
+		if got := namesOf(b.do("GET", "/api/fax/boxes", nil).want(t, 200, "ben's boxes").items()); got != "Head office, Ben's fax" {
 			t.Errorf("ben sees %q", got)
 		}
 		if got := namesOf(tina.do("GET", "/api/fax/boxes", nil).want(t, 200, "tina's boxes").items()); got != "Sales fax" {
@@ -118,7 +125,7 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		if a := b.sendFax(map[string]string{"box_id": own["id"].(string), "number": "03023125950"}, []byte("just text")); a.status != 415 || a.code() != "fax_upload_unsupported" {
 			t.Errorf("a text file: %d %s", a.status, a.raw)
 		}
-		if a := b.sendFax(map[string]string{"box_id": own["id"].(string), "number": "112"}, faxPNG()); a.status != 422 || a.code() != "fax_recipient_invalid" {
+		if a := b.sendFax(map[string]string{"box_id": own["id"].(string), "number": "112"}, faxPNG()); a.status != 422 || a.code() != "fax_recipient_emergency" {
 			t.Errorf("a fax to 112: %d %s", a.status, a.raw)
 		}
 		// To the internal number of a box of the server it arrives at once.
@@ -144,6 +151,20 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		if a := b.do("GET", "/api/faxes/"+in["id"].(string), nil); a.status != 404 {
 			t.Errorf("ben reads a fax of the sales box: %d", a.status)
 		}
+		// A fax received whose first page has not begun is nobody's yet.
+		inID, _ := strconv.ParseInt(in["id"].(string), 10, 64)
+		if _, err := db.Exec(t.Context(), `UPDATE faxes SET status = 'connecting' WHERE id = ?`, inID); err != nil {
+			t.Fatal(err)
+		}
+		if a := tina.do("GET", "/api/faxes/"+in["id"].(string), nil); a.status != 404 {
+			t.Errorf("tina reads a fax before its first page: %d", a.status)
+		}
+		if items := tina.do("GET", "/api/faxes?direction=in", nil).want(t, 200, "tina's inbox").items(); len(items) != 0 {
+			t.Errorf("tina's inbox lists a fax before its first page: %v", items)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE faxes SET status = 'received' WHERE id = ?`, inID); err != nil {
+			t.Fatal(err)
+		}
 
 		// Cancel, retry, delete.
 		qid := queued["id"].(string)
@@ -155,6 +176,43 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 		}
 		if got := b.do("POST", "/api/faxes/"+qid+"/retry", nil).want(t, 200, "retry").data(); got["status"] != "queued" {
 			t.Errorf("retried fax %v", got)
+		}
+		// A token of ben's without fax.send neither stops nor resends the fax waiting in his box (#1216)
+		script := s.client("192.0.2.183")
+		script.bearer = b.do("POST", "/api/tokens", map[string]any{"name": "tokens only", "permissions": []string{"token.create"}}).
+			want(t, 201, "a token without fax.send").data()["token"].(string)
+		for _, c := range []struct {
+			name, method, path string
+			body               any
+		}{
+			{"cancel", "POST", "/api/faxes/" + qid + "/cancel", nil},
+			{"retry", "POST", "/api/faxes/" + qid + "/retry", nil},
+			{"delete", "DELETE", "/api/faxes/" + qid, nil},
+			{"bulk delete", "POST", "/api/faxes/delete", map[string]any{"ids": []string{qid}}},
+		} {
+			if a := script.do(c.method, c.path, c.body); a.status != 403 {
+				t.Errorf("a token without fax.send may %s the queued fax: %d %s", c.name, a.status, a.raw)
+			}
+		}
+		// Deleting a fax whose call runs hangs the call up, so it needs the
+		// same as cancelling (Asterisk is off: the row alone says sending).
+		qn, _ := strconv.ParseInt(qid, 10, 64)
+		if _, err := db.Exec(t.Context(), `UPDATE faxes SET status = 'sending' WHERE id = ?`, qn); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			name, method, path string
+			body               any
+		}{
+			{"delete", "DELETE", "/api/faxes/" + qid, nil},
+			{"bulk delete", "POST", "/api/faxes/delete", map[string]any{"ids": []string{qid}}},
+		} {
+			if a := script.do(c.method, c.path, c.body); a.status != 403 {
+				t.Errorf("a token without fax.send may %s the fax being sent: %d %s", c.name, a.status, a.raw)
+			}
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE faxes SET status = 'queued' WHERE id = ?`, qn); err != nil {
+			t.Fatal(err)
 		}
 		if a := tina.do("POST", "/api/faxes/delete", map[string]any{"ids": []string{qid}}); a.status != 404 {
 			t.Errorf("tina deletes ben's fax: %d", a.status)
@@ -227,7 +285,7 @@ func TestFaxBoxesOnesMaySendFrom(t *testing.T) {
 		// A team's box in the main department, for the role that may send but not look
 		owner.do("POST", "/api/fax/boxes", map[string]any{"name": "Board", "kind": "shared", "department_id": main}).want(t, 201, "board box")
 		owner.do("POST", "/api/roles", map[string]any{"key": "fax_reader", "name": "Fax reader", "base_role": "receptionist",
-			"permissions": []string{"fax.view"}}).want(t, 201, "a role that sees faxes but sends none")
+			"permissions": []string{"fax.view", "token.create"}}).want(t, 201, "a role that sees faxes but sends none")
 		owner.do("POST", "/api/roles", map[string]any{"key": "fax_sender", "name": "Fax sender", "base_role": "receptionist",
 			"permissions": []string{"fax.send"}}).want(t, 201, "a role that sends faxes but sees none")
 		s.addUser(owner, "vera", sales, "fax_reader")
@@ -243,12 +301,13 @@ func TestFaxBoxesOnesMaySendFrom(t *testing.T) {
 			name       string
 			all, sends string
 		}{
-			{b, "ben, who reads his own box and his department's", "Ben's fax, Office fax", "Ben's fax, Office fax"},
-			{vera, "vera, who sees the sales faxes and sends only from the box she reads", "Invoices, Sales fax", "Sales fax"},
-			{lea, "lea, who may send from every sales box", "Invoices, Sales fax", "Invoices, Sales fax"},
+			{b, "ben, who reads his own box and his department's", "Head office, Office fax, Ben's fax", "Head office, Office fax, Ben's fax"},
+			{vera, "vera, who sees the sales faxes and sends only from the box she reads", "Sales fax, Invoices", "Sales fax"},
+			{lea, "lea, who may send from every sales box", "Sales fax, Invoices", "Sales fax, Invoices"},
 			// The send route takes no box sam cannot see, so the list names none either
-			{sam, "sam, who may send but sees only his department's box", "Office fax", "Office fax"},
-			{owner, "the owner, everywhere", "Ben's fax, Board, Invoices, Office fax, Sales fax", "Ben's fax, Board, Invoices, Office fax, Sales fax"},
+			{sam, "sam, who may send but sees only his department's boxes", "Head office, Office fax", "Head office, Office fax"},
+			// The owner manages every box with fax.edit, and sends from nobody's own box but their own (P107)
+			{owner, "the owner, everywhere", "Head office, Office fax, Sales fax, Board, Invoices, Ben's fax", "Head office, Office fax, Sales fax, Board, Invoices"},
 		} {
 			if got := namesOf(c.who.do("GET", "/api/fax/boxes", nil).want(t, 200, c.name).items()); got != c.all {
 				t.Errorf("%s sees %q, want %q", c.name, got, c.all)
@@ -259,6 +318,30 @@ func TestFaxBoxesOnesMaySendFrom(t *testing.T) {
 		}
 		if a := b.do("GET", "/api/fax/boxes?sendable=yes", nil); a.status != 400 || a.code() != "filter_invalid" {
 			t.Errorf("sendable=yes: %d %s", a.status, a.raw)
+		}
+		// A token sends from the boxes its account reads only when it holds fax.send (#1216): vera reads the
+		// sales box through her department, and a token she made to read faxes sends from none
+		salesBox := ""
+		for _, it := range vera.do("GET", "/api/fax/boxes?sendable=true", nil).want(t, 200, "vera's boxes").items() {
+			salesBox = it.(map[string]any)["id"].(string)
+		}
+		for _, c := range []struct {
+			name  string
+			token map[string]any
+			sends string
+		}{
+			{"a token for reading faxes", map[string]any{"name": "reader", "permissions": []string{"fax.view"}}, ""},
+			{"a token that is vera", map[string]any{"name": "vera", "full": true}, "Sales fax"},
+		} {
+			script := s.client("192.0.2.195")
+			script.bearer = vera.do("POST", "/api/tokens", c.token).want(t, 201, c.name).data()["token"].(string)
+			if got := namesOf(script.do("GET", "/api/fax/boxes?sendable=true", nil).want(t, 200, c.name).items()); got != c.sends {
+				t.Errorf("%s may send from %q, want %q", c.name, got, c.sends)
+			}
+			a := script.sendFax(map[string]string{"box_id": salesBox, "number": "03023125950"}, faxPNG())
+			if refused := a.status == 403; refused != (c.sends == "") {
+				t.Errorf("%s sending: %d %s", c.name, a.status, a.raw)
+			}
 		}
 	})
 }

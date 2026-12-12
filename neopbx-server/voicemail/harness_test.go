@@ -157,6 +157,13 @@ type extension struct {
 // applies their rules, as in the server.
 func newHarness(t *testing.T, fwd ...*forwarding.MemorySource) *harness {
 	t.Helper()
+	return newHarnessWith(t, nil, fwd...)
+}
+
+// newHarnessWith is newHarness with a change of the engine's
+// configuration, such as routing for calls from a line.
+func newHarnessWith(t *testing.T, change func(*engine.Config), fwd ...*forwarding.MemorySource) *harness {
+	t.Helper()
 	h := &harness{t: t, ctx: context.Background(), clk: clock.NewManual(start), db: storetest.Migrated(t),
 		rec: &recordings{Length: 5 * time.Second, lengths: map[string]time.Duration{}}, lamps: &lamps{}, media: t.TempDir()}
 	h.ast = fake.New(h.clk, fake.Options{MediaLength: time.Second})
@@ -182,7 +189,7 @@ func newHarness(t *testing.T, fwd ...*forwarding.MemorySource) *harness {
 	svc.Register(dests)
 	codes := engine.NewDialCodes(engine.StaticDialCodes{{Code: "*97", Feature: FeatureMenu}, {Code: "*4", Feature: FeatureLeave}})
 	svc.RegisterDialCodes(codes)
-	eng, err := engine.New(engine.Config{
+	cfg := engine.Config{
 		Asterisk: h.ast, Directory: svc.Directory(numbersDirectory{h.dir, h.db}), Journal: h.journal, Clock: h.clk, Destinations: dests, Next: svc.Next, DialCodes: codes,
 		Logger:      slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		RingTimeout: 20 * time.Second,
@@ -190,7 +197,11 @@ func newHarness(t *testing.T, fwd ...*forwarding.MemorySource) *harness {
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)
 		},
-	})
+	}
+	if change != nil {
+		change(&cfg)
+	}
+	eng, err := engine.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

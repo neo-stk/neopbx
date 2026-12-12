@@ -220,3 +220,58 @@ func ReadPGM(data []byte, maxSide int) (*Gray, error) {
 	}
 	return &Gray{Width: w, Height: h, Pix: pix}, nil
 }
+
+// RasterizePage draws one page (1 is the first) of a PDF width pixels
+// wide, in gray, through the same limited child process as Rasterize. It
+// reads the page count and that page's size first, so a PDF with fewer
+// pages fails with ErrTooLarge, a page larger than maxInches on a side too,
+// and one that does not read with ErrCorrupt.
+func (p Poppler) RasterizePage(ctx context.Context, pdf []byte, page, width int, maxInches float64) (*Gray, error) {
+	if !p.Available() {
+		return nil, ErrNoRasterizer
+	}
+	if page < 1 || width < 1 {
+		return nil, tooLarge("page %d at %d pixels", page, width)
+	}
+	dir, err := os.MkdirTemp(p.TempDir, "neopbx-fax-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.WriteFile(filepath.Join(dir, "in.pdf"), pdf, 0o600); err != nil {
+		return nil, err
+	}
+	out, err := p.run(ctx, dir, "pdfinfo", "in.pdf")
+	if err != nil {
+		return nil, err
+	}
+	m := pagesLine.FindSubmatch(out)
+	if m == nil {
+		return nil, fmt.Errorf("%w: pdfinfo names no page count", ErrCorrupt)
+	}
+	if pages, _ := strconv.Atoi(string(m[1])); page > pages {
+		return nil, tooLarge("page %d of %d", page, pages)
+	}
+	n := strconv.Itoa(page)
+	if out, err = p.run(ctx, dir, "pdfinfo", "-f", n, "-l", n, "in.pdf"); err != nil {
+		return nil, err
+	}
+	sizes := sizeLine.FindAllSubmatch(out, -1)
+	if len(sizes) != 1 {
+		return nil, fmt.Errorf("%w: pdfinfo names no size for page %d", ErrCorrupt, page)
+	}
+	w, _ := strconv.ParseFloat(string(sizes[0][1]), 64)
+	h, _ := strconv.ParseFloat(string(sizes[0][2]), 64)
+	if w <= 0 || h <= 0 || w/72 > maxInches || h/72 > maxInches {
+		return nil, tooLarge("page %d is %.0f by %.0f points", page, w, h)
+	}
+	if _, err := p.run(ctx, dir, "pdftoppm", "-gray", "-scale-to-x", strconv.Itoa(width), "-scale-to-y", "-1",
+		"-f", n, "-l", n, "-singlefile", "in.pdf", "page"); err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "page.pgm"))
+	if err != nil {
+		return nil, fmt.Errorf("%w: pdftoppm wrote no page: %v", ErrCorrupt, err)
+	}
+	return ReadPGM(data, int(float64(width)*maxInches)+1)
+}
