@@ -353,18 +353,29 @@ class SessionsAndDevicesController extends AsyncNotifier<SessionsAndDevicesSnaps
 
   /// Ends one app session. Returns true when it ended this phone's own session
   /// and signed this phone system out locally.
+  ///
+  /// Bound to the phone system active when it starts: when the person
+  /// switches systems while the server answers, the sign-out still goes to
+  /// that one, and the list here is left to the newly active system.
   Future<bool> endAppSession(String sessionId) async {
     final before = state.value;
     final isCurrent = before?.currentAppSessionId == sessionId;
+    final system = ref.read(activeSystemProvider);
+    final systemId = system?.id;
+    final keyId = system == null
+        ? ''
+        : ref.read(phoneSystemsRepositoryProvider).boundKeyId(system) ?? system.installKeyId;
     await ref.read(accountSecurityRepositoryProvider).endAppSession(sessionId);
     if (isCurrent) {
-      final activeId = ref.read(activeSystemProvider)?.id;
-      if (activeId != null) {
-        await ref.read(phoneSystemsProvider.notifier).markSignedOut(activeId);
+      if (systemId != null) {
+        await ref
+            .read(phoneSystemsProvider.notifier)
+            .markSignedOut(systemId, session: (sessionId: sessionId, keyId: keyId));
       }
-      state = const AsyncData(SessionsAndDevicesSnapshot(sessions: [], devices: []));
+      if (_stillFor(systemId)) state = const AsyncData(SessionsAndDevicesSnapshot(sessions: [], devices: []));
       return true;
     }
+    if (!_stillFor(systemId)) return false;
     final current = state.value;
     if (current != null) {
       state = AsyncData(
@@ -382,7 +393,9 @@ class SessionsAndDevicesController extends AsyncNotifier<SessionsAndDevicesSnaps
   }
 
   Future<void> endSession(String sessionId) async {
+    final systemId = ref.read(activeSystemProvider)?.id;
     await ref.read(accountSecurityRepositoryProvider).endSession(sessionId);
+    if (!_stillFor(systemId)) return;
     final current = state.value;
     if (current != null) {
       state = AsyncData(
@@ -399,13 +412,28 @@ class SessionsAndDevicesController extends AsyncNotifier<SessionsAndDevicesSnaps
   }
 
   Future<void> signOutEverywhere() async {
-    await ref.read(accountSecurityRepositoryProvider).signOutEverywhere();
-    final activeId = ref.read(activeSystemProvider)?.id;
-    if (activeId != null) {
-      await ref.read(phoneSystemsProvider.notifier).markSignedOut(activeId);
+    final system = ref.read(activeSystemProvider);
+    final repo = ref.read(phoneSystemsRepositoryProvider);
+    String? sessionId;
+    if (system != null) {
+      try {
+        sessionId = await repo.sessionIdOf(system);
+      } on Object {
+        sessionId = null;
+      }
     }
-    state = const AsyncData(SessionsAndDevicesSnapshot(sessions: [], devices: []));
+    final keyId = system == null ? '' : repo.boundKeyId(system) ?? system.installKeyId;
+    await ref.read(accountSecurityRepositoryProvider).signOutEverywhere();
+    if (system != null) {
+      await ref
+          .read(phoneSystemsProvider.notifier)
+          .markSignedOut(system.id, session: (sessionId: sessionId ?? '', keyId: keyId));
+    }
+    if (_stillFor(system?.id)) state = const AsyncData(SessionsAndDevicesSnapshot(sessions: [], devices: []));
   }
+
+  /// Whether this list still belongs to the phone system [systemId].
+  bool _stillFor(String? systemId) => ref.mounted && ref.read(activeSystemProvider)?.id == systemId;
 }
 
 final serverVersionsProvider = FutureProvider<Map<String, String>>((ref) async {

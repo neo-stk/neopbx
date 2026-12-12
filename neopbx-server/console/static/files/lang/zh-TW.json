@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "這會將這支手機從這個電話系統登出。你可以稍後重新登入。",
       "sessions_this_phone": "此手機",
       "sign_in_again": "重新登入",
+      "sign_out_not_deleted": "已登出。暫時無法從此裝置刪除已儲存的登入資訊。NeoPBX 會再試一次。",
       "sign_out_phone": "從此手機登出",
       "sign_out_phone_confirm": "在重新登入之前，此手機將不再接收來自 {name} 的來電。",
       "smart_paste": "智慧貼上",

@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sessioner og enheder",
   "settingsSessionsThisPhone": "Denne telefon",
   "settingsSignInAgain": "Log ind igen",
+  "settingsSignOutNotDeleted": "Logget ud. Det gemte login kunne endnu ikke slettes fra denne enhed. NeoPBX prøver igen.",
   "settingsSignOutPhone": "Log ud på denne telefon",
   "settingsSignOutPhoneConfirm": "Du modtager ikke flere opkald fra {name} på denne telefon, før du logger ind igen.",
   "settingsSmartPaste": "Smart indsætning",

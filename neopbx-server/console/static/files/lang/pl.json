@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "To wyloguje ten telefon z tej centrali. Później możesz zalogować się ponownie.",
       "sessions_this_phone": "Ten telefon",
       "sign_in_again": "Zaloguj się ponownie",
+      "sign_out_not_deleted": "Wylogowano. Zapisanego logowania nie udało się jeszcze usunąć z tego urządzenia. NeoPBX spróbuje ponownie.",
       "sign_out_phone": "Wyloguj z tego telefonu",
       "sign_out_phone_confirm": "Nie będziesz odbierać połączeń z {name} na tym telefonie do ponownego zalogowania.",
       "smart_paste": "Inteligentne wklejanie",

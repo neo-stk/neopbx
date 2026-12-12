@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "This signs this phone out of this phone system. You can sign in again later.",
       "sessions_this_phone": "This phone",
       "sign_in_again": "Sign in again",
+      "sign_out_not_deleted": "Signed out. The saved sign-in could not be deleted from this device yet. NeoPBX tries again.",
       "sign_out_phone": "Sign out of this phone",
       "sign_out_phone_confirm": "You will stop getting calls from {name} on this phone until you sign in again.",
       "smart_paste": "Smart paste",

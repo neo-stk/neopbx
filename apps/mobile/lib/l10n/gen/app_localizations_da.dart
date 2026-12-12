@@ -3258,6 +3258,10 @@ class AppLocalizationsDa extends AppLocalizations {
   String get settingsSignInAgain => 'Log ind igen';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Logget ud. Det gemte login kunne endnu ikke slettes fra denne enhed. NeoPBX prøver igen.';
+
+  @override
   String get settingsSignOutPhone => 'Log ud på denne telefon';
 
   @override

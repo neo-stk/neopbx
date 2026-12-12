@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Dieses Telefon wird von dieser Telefonanlage abgemeldet. Du kannst dich später wieder anmelden.",
       "sessions_this_phone": "Dieses Telefon",
       "sign_in_again": "Erneut anmelden",
+      "sign_out_not_deleted": "Abgemeldet. Die gespeicherte Anmeldung ließ sich auf diesem Gerät noch nicht löschen. NeoPBX versucht es erneut.",
       "sign_out_phone": "Auf diesem Telefon abmelden",
       "sign_out_phone_confirm": "Du erhältst auf diesem Telefon keine Anrufe von {name} mehr, bis du dich wieder anmeldest.",
       "smart_paste": "Intelligentes Einfügen",

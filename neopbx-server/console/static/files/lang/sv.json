@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Detta loggar ut den här telefonen från det här telefonsystemet. Du kan logga in igen senare.",
       "sessions_this_phone": "Den här telefonen",
       "sign_in_again": "Logga in igen",
+      "sign_out_not_deleted": "Utloggad. Den sparade inloggningen kunde ännu inte tas bort från den här enheten. NeoPBX försöker igen.",
       "sign_out_phone": "Logga ut från den här telefonen",
       "sign_out_phone_confirm": "Du får inga fler samtal från {name} på den här telefonen förrän du loggar in igen.",
       "smart_paste": "Smart inklistring",

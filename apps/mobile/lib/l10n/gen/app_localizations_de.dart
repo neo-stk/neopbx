@@ -3278,6 +3278,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsSignInAgain => 'Erneut anmelden';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Abgemeldet. Die gespeicherte Anmeldung ließ sich auf diesem Gerät noch nicht löschen. NeoPBX versucht es erneut.';
+
+  @override
   String get settingsSignOutPhone => 'Auf diesem Telefon abmelden';
 
   @override

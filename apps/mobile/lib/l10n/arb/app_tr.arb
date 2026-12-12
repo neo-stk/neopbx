@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Oturumlar ve cihazlar",
   "settingsSessionsThisPhone": "Bu telefon",
   "settingsSignInAgain": "Yeniden oturum aç",
+  "settingsSignOutNotDeleted": "Oturum kapatıldı. Kayıtlı oturum açma bilgisi bu cihazdan henüz silinemedi. NeoPBX yeniden deneyecek.",
   "settingsSignOutPhone": "Bu telefondan çıkış yap",
   "settingsSignOutPhoneConfirm": "Tekrar giriş yapana kadar bu telefonda {name} üzerinden arama almayacaksın.",
   "settingsSmartPaste": "Akıllı yapıştırma",

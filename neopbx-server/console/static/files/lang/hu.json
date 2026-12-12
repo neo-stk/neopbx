@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Ez kijelentkezteti ezt a telefont ebből a telefonrendszerből. Később újra bejelentkezhetsz.",
       "sessions_this_phone": "Ez a telefon",
       "sign_in_again": "Bejelentkezés újra",
+      "sign_out_not_deleted": "Kijelentkezve. A mentett bejelentkezést még nem sikerült törölni erről az eszközről. A NeoPBX újra megpróbálja.",
       "sign_out_phone": "Kijelentkezés ezen a telefonon",
       "sign_out_phone_confirm": "Amíg újra be nem jelentkezel, nem kapsz hívásokat innen: {name}.",
       "smart_paste": "Intelligens beillesztés",

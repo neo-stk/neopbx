@@ -3267,6 +3267,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get settingsSignInAgain => 'Zaloguj się ponownie';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Wylogowano. Zapisanego logowania nie udało się jeszcze usunąć z tego urządzenia. NeoPBX spróbuje ponownie.';
+
+  @override
   String get settingsSignOutPhone => 'Wyloguj z tego telefonu';
 
   @override

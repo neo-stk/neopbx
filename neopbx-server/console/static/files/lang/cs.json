@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Tím se tenhle telefon odhlásí od téhle ústředny. Později se můžeš přihlásit znovu.",
       "sessions_this_phone": "Tento telefon",
       "sign_in_again": "Znovu se přihlásit",
+      "sign_out_not_deleted": "Odhlášeno. Uložené přihlášení se z tohoto zařízení zatím nepodařilo smazat. NeoPBX to zkusí znovu.",
       "sign_out_phone": "Odhlásit se v tomto telefonu",
       "sign_out_phone_confirm": "Na tomto telefonu nebudete dostávat hovory z {name}, dokud se znovu nepřihlásíte.",
       "smart_paste": "Chytré vkládání",

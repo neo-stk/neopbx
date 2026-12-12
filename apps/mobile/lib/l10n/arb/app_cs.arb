@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Relace a zařízení",
   "settingsSessionsThisPhone": "Tento telefon",
   "settingsSignInAgain": "Znovu se přihlásit",
+  "settingsSignOutNotDeleted": "Odhlášeno. Uložené přihlášení se z tohoto zařízení zatím nepodařilo smazat. NeoPBX to zkusí znovu.",
   "settingsSignOutPhone": "Odhlásit se v tomto telefonu",
   "settingsSignOutPhoneConfirm": "Na tomto telefonu nebudete dostávat hovory z {name}, dokud se znovu nepřihlásíte.",
   "settingsSmartPaste": "Chytré vkládání",

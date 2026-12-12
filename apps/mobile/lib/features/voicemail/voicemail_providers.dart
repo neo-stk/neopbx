@@ -61,7 +61,15 @@ final voicemailRepositoryProvider = Provider<VoicemailRepository>((ref) {
   if (connection == null) return FakeVoicemailRepository.empty();
   final repo = ServerVoicemailRepository(
     connection,
-    onSignedOut: () => unawaited(ref.read(phoneSystemsProvider.notifier).markSignedOut(activeId)),
+    // Only this connection's session: a newer sign-in to the system stays.
+    onSignedOut: () => unawaited(
+      ref
+          .read(phoneSystemsProvider.notifier)
+          .markSignedOut(
+            activeId,
+            session: connection.appSessionId == null ? null : (sessionId: connection.appSessionId!, keyId: ''),
+          ),
+    ),
   );
   ref.onDispose(() => unawaited(repo.dispose()));
   return repo;

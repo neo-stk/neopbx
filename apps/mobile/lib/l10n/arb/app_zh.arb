@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "会话和设备",
   "settingsSessionsThisPhone": "此手机",
   "settingsSignInAgain": "重新登录",
+  "settingsSignOutNotDeleted": "已退出登录。暂时无法从此设备删除已保存的登录信息。NeoPBX 会再次尝试。",
   "settingsSignOutPhone": "从此手机退出登录",
   "settingsSignOutPhoneConfirm": "在重新登录之前，此手机将不再接收来自 {name} 的来电。",
   "settingsSmartPaste": "智能粘贴",

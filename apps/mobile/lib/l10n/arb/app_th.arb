@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "เซสชันและอุปกรณ์",
   "settingsSessionsThisPhone": "โทรศัพท์เครื่องนี้",
   "settingsSignInAgain": "เข้าสู่ระบบอีกครั้ง",
+  "settingsSignOutNotDeleted": "ออกจากระบบแล้ว ยังลบข้อมูลการลงชื่อเข้าใช้ที่บันทึกไว้ออกจากอุปกรณ์นี้ไม่ได้ NeoPBX จะลองอีกครั้ง",
   "settingsSignOutPhone": "ออกจากระบบบนโทรศัพท์เครื่องนี้",
   "settingsSignOutPhoneConfirm": "คุณจะไม่ได้รับสายจาก {name} บนโทรศัพท์เครื่องนี้จนกว่าจะลงชื่อเข้าใช้อีกครั้ง",
   "settingsSmartPaste": "วางอัจฉริยะ",

@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "セッションと端末",
   "settingsSessionsThisPhone": "この端末",
   "settingsSignInAgain": "もう一度サインイン",
+  "settingsSignOutNotDeleted": "サインアウトしました。保存されたサインイン情報をこのデバイスからまだ削除できていません。NeoPBX が再試行します。",
   "settingsSignOutPhone": "この端末からサインアウト",
   "settingsSignOutPhoneConfirm": "再度サインインするまで、この端末で {name} からの着信を受けられなくなります。",
   "settingsSmartPaste": "スマート貼り付け",

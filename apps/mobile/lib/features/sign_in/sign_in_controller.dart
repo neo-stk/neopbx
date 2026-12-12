@@ -310,8 +310,13 @@ class SignInFlow extends Notifier<SignInState> {
   ServerConnection? _setupConnection;
   AppSessionCredentials? _setupSession;
 
+  /// Read once: the key of a sign-in the person left is deleted after this
+  /// flow is gone, when it can no longer read providers.
+  late InstallKeyStore _keys;
+
   @override
   SignInState build() {
+    _keys = ref.read(installKeyStoreProvider);
     ref.onDispose(_disposeResources);
     return const SignInState();
   }
@@ -349,7 +354,7 @@ class SignInFlow extends Notifier<SignInState> {
 
   Future<void> _deleteKeyBestEffort(String keyId) async {
     try {
-      await ref.read(installKeyStoreProvider).deleteKey(keyId);
+      await _keys.deleteKey(keyId);
     } on Object {
       // Best-effort cleanup when platform bindings are unavailable.
     }
@@ -512,15 +517,20 @@ class SignInFlow extends Notifier<SignInState> {
   /// Lazily generates this sign-in's hardware P-256 install key on first use
   /// and binds it to the active [PublicAppApiCaller].
   Future<(String keyId, AppInstall install)> _ensureSigningReady(ServerConnection connection) async {
-    final keyStore = ref.read(installKeyStoreProvider);
+    final keyStore = _keys;
     var keyId = _pendingKeyId;
     var install = _pendingInstall;
     if (keyId == null || install == null) {
-      keyId = _newKeyId();
+      keyId = _pendingKeyId ??= _newKeyId();
       await keyStore.ensureKey(keyId);
+      if (!ref.mounted) {
+        // The person left while the key was made: leaving deleted it
+        // maybe before it existed, so it goes again now.
+        await _deleteKeyBestEffort(keyId);
+        throw StateError('sign-in left');
+      }
       final rawName = await keyStore.installName();
       install = AppInstall(name: sanitizeInstallName(rawName), kind: installKind);
-      _pendingKeyId = keyId;
       _pendingInstall = install;
     }
     final caller = connection.caller;
@@ -1215,25 +1225,37 @@ class SignInFlow extends Notifier<SignInState> {
       temp.close();
     }
 
-    await ref
-        .read(phoneSystemsProvider.notifier)
-        .addAppSession(
-          PhoneSystem(
-            id: id,
-            address: address,
-            name: name,
-            version: version,
-            username: user,
-            displayName: displayName,
-            extension: extension,
-            signedIn: true,
-            installKeyId: keyId,
-          ),
-          current,
-        );
-    // The key now belongs to the stored phone system; do not delete on dispose.
+    // The key goes to the phone systems before the store is written: leaving
+    // this flow while the keyring holds the write deletes nothing the phone
+    // systems then commit. A write that fails hands it back.
+    final pendingInstall = _pendingInstall;
     _pendingKeyId = null;
     _pendingInstall = null;
+    final systems = ref.read(phoneSystemsProvider.notifier);
+    try {
+      await systems.addAppSession(
+        PhoneSystem(
+          id: id,
+          address: address,
+          name: name,
+          version: version,
+          username: user,
+          displayName: displayName,
+          extension: extension,
+          signedIn: true,
+          installKeyId: keyId,
+        ),
+        current,
+      );
+    } on Object {
+      if (ref.mounted) {
+        _pendingKeyId = keyId;
+        _pendingInstall = pendingInstall;
+      } else {
+        await _deleteKeyBestEffort(keyId);
+      }
+      rethrow;
+    }
     _challenge = '';
     _closeConnection();
     if (!ref.mounted) return;

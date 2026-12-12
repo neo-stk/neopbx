@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sessies en apparaten",
   "settingsSessionsThisPhone": "Deze telefoon",
   "settingsSignInAgain": "Opnieuw aanmelden",
+  "settingsSignOutNotDeleted": "Afgemeld. De opgeslagen aanmelding kon nog niet van dit apparaat worden verwijderd. NeoPBX probeert het opnieuw.",
   "settingsSignOutPhone": "Uitloggen op deze telefoon",
   "settingsSignOutPhoneConfirm": "Je ontvangt geen oproepen meer van {name} op deze telefoon totdat je weer inlogt.",
   "settingsSmartPaste": "Slim plakken",

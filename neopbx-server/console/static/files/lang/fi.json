@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Tämä kirjaa tämän puhelimen ulos tästä puhelinjärjestelmästä. Voit kirjautua myöhemmin uudelleen.",
       "sessions_this_phone": "Tämä puhelin",
       "sign_in_again": "Kirjaudu uudelleen",
+      "sign_out_not_deleted": "Kirjauduttu ulos. Tallennettua kirjautumista ei vielä voitu poistaa tältä laitteelta. NeoPBX yrittää uudelleen.",
       "sign_out_phone": "Kirjaudu ulos tästä puhelimesta",
       "sign_out_phone_confirm": "Et saa enää puheluita järjestelmästä {name} tähän puhelimeen ennen kuin kirjaudut uudelleen sisään.",
       "smart_paste": "Älykäs liittäminen",

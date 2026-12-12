@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sesiuni și dispozitive",
   "settingsSessionsThisPhone": "Acest telefon",
   "settingsSignInAgain": "Conectează-te din nou",
+  "settingsSignOutNotDeleted": "Deconectat. Autentificarea salvată nu a putut fi ștearsă încă de pe acest dispozitiv. NeoPBX încearcă din nou.",
   "settingsSignOutPhone": "Deconectează-te de pe acest telefon",
   "settingsSignOutPhoneConfirm": "Nu vei mai primi apeluri de la {name} pe acest telefon până nu te conectezi din nou.",
   "settingsSmartPaste": "Lipire inteligentă",

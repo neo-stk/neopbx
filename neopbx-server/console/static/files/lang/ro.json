@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Aceasta deconectează acest telefon de la această centrală. Te poți conecta din nou mai târziu.",
       "sessions_this_phone": "Acest telefon",
       "sign_in_again": "Conectează-te din nou",
+      "sign_out_not_deleted": "Deconectat. Autentificarea salvată nu a putut fi ștearsă încă de pe acest dispozitiv. NeoPBX încearcă din nou.",
       "sign_out_phone": "Deconectează-te de pe acest telefon",
       "sign_out_phone_confirm": "Nu vei mai primi apeluri de la {name} pe acest telefon până nu te conectezi din nou.",
       "smart_paste": "Lipire inteligentă",

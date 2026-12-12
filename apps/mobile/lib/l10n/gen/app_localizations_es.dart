@@ -3272,6 +3272,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsSignInAgain => 'Volver a iniciar sesión';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Sesión cerrada. Aún no se pudo borrar el inicio de sesión guardado de este dispositivo. NeoPBX lo volverá a intentar.';
+
+  @override
   String get settingsSignOutPhone => 'Cerrar sesión en este teléfono';
 
   @override

@@ -32,6 +32,7 @@ import 'package:neopbx/features/settings/call_audio_service.dart';
 import 'package:neopbx/features/settings/settings_providers.dart';
 import 'package:telecom/telecom.dart' as tc;
 
+import '../../support/harness.dart';
 import '../../support/memory_install_key.dart';
 
 // ---------------------------------------------------------------------------
@@ -1026,7 +1027,7 @@ void main() {
         wakeRegistrationTimeout: const Duration(seconds: 2),
         idleUnregisterAfter: const Duration(milliseconds: 40),
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
-        onSignedOut: (sysId) async => signedOutSystems.add(sysId),
+        onSignedOut: (sysId, _) async => signedOutSystems.add(sysId),
         onVibrate: () async => vibrateCount++,
         engineBuilder: (systemId, config) => ce.CallEngine(
           ce.CallEngineConfig(
@@ -3779,7 +3780,7 @@ void main() {
         connectivity: const ce.StaticConnectivityMonitor(),
         tonePlayer: tones,
         tickInterval: const Duration(hours: 1),
-        onSignedOut: (id) async => signedOutSystems.add(id),
+        onSignedOut: (id, _) async => signedOutSystems.add(id),
         engineBuilder: (_, config) => ce.CallEngine(
           ce.CallEngineConfig(
             socketBase: config.socketBase,
@@ -3847,6 +3848,102 @@ void main() {
       expect(signedOutSystems, isEmpty);
     });
 
+    test('a session ended that the call service reports for an older sign-in leaves the newer one signed in', () async {
+      final server = _RealDpopSipServer();
+      await server.start();
+      addTearDown(server.close);
+      final sys = PhoneSystem(
+        id: 'fernhill',
+        address: server.address,
+        name: 'Fernhill IT',
+        username: 'e2e_owner',
+        extension: '200',
+        signedIn: true,
+        installKeyId: 'key-fernhill',
+      );
+      final (prefs, secrets) = storesWith([sys]);
+      await secrets.write(
+        sys.sessionKey,
+        AppSessionCredentials(
+          sessionId: 'sess-app-1',
+          keyId: 'key-fernhill',
+          accessToken: server.currentAccessToken,
+          refreshToken: server.currentRefreshToken,
+          accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+          refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
+        ).encode(),
+      );
+      final keys = MemoryInstallKeyStore();
+      await keys.ensureKey('key-fernhill');
+      await keys.ensureKey('key-new');
+      final telecom = tc.FakeTelecom();
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appConfigProvider.overrideWithValue(const AppConfig(allowPlainHttp: true)),
+          preferencesProvider.overrideWithValue(prefs),
+          secretStoreProvider.overrideWithValue(secrets),
+          installKeyStoreProvider.overrideWithValue(keys),
+          sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+          connectionFactoryProvider.overrideWithValue(HttpConnectionFactory(client: HttpClient.new)),
+          telecomProvider.overrideWithValue(telecom),
+          appPermissionsProvider.overrideWithValue(FakeAppPermissions()),
+          phoneDialerProvider.overrideWithValue(FakePhoneDialer(countryIsoValue: 'DE')),
+          connectivityMonitorProvider.overrideWithValue(const ce.StaticConnectivityMonitor()),
+          callTonePlayerProvider.overrideWithValue(FakeCallTonePlayer()),
+          callAudioServiceProvider.overrideWithValue(FakeCallAudioService()),
+          callEngineBuilderProvider.overrideWithValue(
+            (_, config) => ce.CallEngine(
+              ce.CallEngineConfig(
+                socketBase: config.socketBase,
+                credentialProvider: config.credentialProvider,
+                iceServerProvider: config.iceServerProvider,
+                connectivityMonitor: config.connectivityMonitor,
+                audioRouteController: config.audioRouteController,
+                noiseSuppressionController: config.noiseSuppressionController,
+                mergeDelegate: config.mergeDelegate,
+                mediaEngine: _FakeMediaEngine(),
+                userAgentFactory: _FakeSipUa.new,
+                clock: config.clock,
+                statisticsInterval: const Duration(hours: 1),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await telecom.dispose();
+      });
+      await container.read(phoneSystemsProvider.future);
+      final service = container.read(mobileCallServiceProvider);
+      await server.waitUntil(() => service.registrationStateOf('fernhill') == ce.RegistrationState.registered);
+
+      // The person signs in again; the call service then reports the old
+      // session ended (its connection's register refused).
+      await container
+          .read(phoneSystemsProvider.notifier)
+          .addAppSession(
+            sys,
+            AppSessionCredentials(
+              sessionId: 'sess-app-new',
+              keyId: 'key-new',
+              accessToken: server.currentAccessToken,
+              refreshToken: server.currentRefreshToken,
+              accessExpiresAt: DateTime.now().toUtc().add(const Duration(minutes: 10)),
+              refreshExpiresAt: DateTime.now().toUtc().add(const Duration(days: 90)),
+            ),
+          );
+      await service.onSignedOut!('fernhill', 'sess-app-1');
+      final now = container.read(phoneSystemsProvider).value!.byId('fernhill')!;
+      expect(now.signedIn, isTrue, reason: 'the newer sign-in stays');
+      expect(now.installKeyId, 'key-new');
+
+      // Its own session reported ended signs it out.
+      await service.onSignedOut!('fernhill', 'sess-app-new');
+      expect(container.read(phoneSystemsProvider).value!.byId('fernhill')!.signedIn, isFalse);
+    });
+
     test('4401 on /ws/sip keeps install key and tokens on 403 address_not_allowed, recovers on resume, and signs out on 401 token_invalid', () async {
       final server = _RealDpopSipServer();
       await server.start();
@@ -3890,7 +3987,7 @@ void main() {
         connectivity: const ce.StaticConnectivityMonitor(),
         tonePlayer: tones,
         tickInterval: const Duration(hours: 1),
-        onSignedOut: (id) async => signedOutSystems.add(id),
+        onSignedOut: (id, _) async => signedOutSystems.add(id),
         engineBuilder: (_, config) => ce.CallEngine(
           ce.CallEngineConfig(
             socketBase: config.socketBase,

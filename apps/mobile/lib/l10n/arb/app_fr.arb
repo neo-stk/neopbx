@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sessions et appareils",
   "settingsSessionsThisPhone": "Ce téléphone",
   "settingsSignInAgain": "Se reconnecter",
+  "settingsSignOutNotDeleted": "Déconnecté. La connexion enregistrée n'a pas encore pu être supprimée de cet appareil. NeoPBX va réessayer.",
   "settingsSignOutPhone": "Se déconnecter de ce téléphone",
   "settingsSignOutPhoneConfirm": "Vous ne recevrez plus d’appels de {name} sur ce téléphone tant que vous ne vous reconnectez pas.",
   "settingsSmartPaste": "Collage intelligent",

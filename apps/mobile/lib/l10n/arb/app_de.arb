@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sitzungen und Geräte",
   "settingsSessionsThisPhone": "Dieses Telefon",
   "settingsSignInAgain": "Erneut anmelden",
+  "settingsSignOutNotDeleted": "Abgemeldet. Die gespeicherte Anmeldung ließ sich auf diesem Gerät noch nicht löschen. NeoPBX versucht es erneut.",
   "settingsSignOutPhone": "Auf diesem Telefon abmelden",
   "settingsSignOutPhoneConfirm": "Du erhältst auf diesem Telefon keine Anrufe von {name} mehr, bis du dich wieder anmeldest.",
   "settingsSmartPaste": "Intelligentes Einfügen",

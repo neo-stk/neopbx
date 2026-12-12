@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "이 휴대폰이 이 전화 시스템에서 로그아웃됩니다. 나중에 다시 로그인할 수 있습니다.",
       "sessions_this_phone": "이 휴대폰",
       "sign_in_again": "다시 로그인",
+      "sign_out_not_deleted": "로그아웃했습니다. 저장된 로그인 정보를 아직 이 기기에서 삭제하지 못했습니다. NeoPBX가 다시 시도합니다.",
       "sign_out_phone": "이 기기에서 로그아웃",
       "sign_out_phone_confirm": "다시 로그인할 때까지 이 휴대폰에서 {name}의 전화를 받을 수 없습니다.",
       "smart_paste": "스마트 붙여넣기",

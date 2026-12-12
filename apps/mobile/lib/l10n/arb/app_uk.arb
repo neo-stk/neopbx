@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Сеанси та пристрої",
   "settingsSessionsThisPhone": "Цей телефон",
   "settingsSignInAgain": "Увійти знову",
+  "settingsSignOutNotDeleted": "Ви вийшли. Збережений вхід поки не вдалося видалити з цього пристрою. NeoPBX спробує ще раз.",
   "settingsSignOutPhone": "Вийти на цьому телефоні",
   "settingsSignOutPhoneConfirm": "Ти більше не отримуватимеш дзвінки з {name} на цьому телефоні, доки не увійдеш знову.",
   "settingsSmartPaste": "Розумне вставлення",

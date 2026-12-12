@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "Sessões e dispositivos",
   "settingsSessionsThisPhone": "Este telefone",
   "settingsSignInAgain": "Iniciar sessão de novo",
+  "settingsSignOutNotDeleted": "Sessão terminada. Ainda não foi possível apagar o início de sessão guardado deste dispositivo. O NeoPBX vai tentar novamente.",
   "settingsSignOutPhone": "Terminar sessão neste telefone",
   "settingsSignOutPhoneConfirm": "Deixas de receber chamadas de {name} neste telefone até iniciares sessão novamente.",
   "settingsSmartPaste": "Colagem inteligente",

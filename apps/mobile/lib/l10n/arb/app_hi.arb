@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "सत्र और उपकरण",
   "settingsSessionsThisPhone": "यह फ़ोन",
   "settingsSignInAgain": "फिर से साइन इन करें",
+  "settingsSignOutNotDeleted": "साइन आउट हो गया। सहेजा गया साइन-इन अभी इस डिवाइस से हटाया नहीं जा सका। NeoPBX फिर से कोशिश करेगा।",
   "settingsSignOutPhone": "इस फ़ोन से साइन आउट करें",
   "settingsSignOutPhoneConfirm": "जब तक आप फिर से साइन इन नहीं करते, इस फ़ोन पर {name} से कॉल नहीं आएँगी।",
   "settingsSmartPaste": "स्मार्ट पेस्ट",

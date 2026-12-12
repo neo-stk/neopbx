@@ -326,7 +326,7 @@ void main() {
     final conn = server.connection(liveBackoff: (_) => const Duration(milliseconds: 20));
     addTearDown(conn.close);
     var signedOutCalls = 0;
-    final repo = ServerStatusRepository(getConnection: () async => conn, onSignedOut: () => signedOutCalls++);
+    final repo = ServerStatusRepository(getConnection: () async => conn, onSignedOut: (_) => signedOutCalls++);
     addTearDown(repo.dispose);
 
     await repo.load();

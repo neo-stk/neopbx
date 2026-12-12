@@ -228,7 +228,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   final Future<void> Function()? onOpenMicrophoneSettings;
 
   /// Invoked if SIP credentials or `/ws/sip` report the session ended.
-  final Future<void> Function(String systemId)? onSignedOut;
+  /// The session of a phone system ended: its id and the session the
+  /// slot's connection was signed in with, so a newer sign-in stays.
+  final Future<void> Function(String systemId, String? sessionId)? onSignedOut;
 
   /// Optional UI hook showing a one-sentence reason before requesting a system
   /// permission. Returns true to continue with the OS request.
@@ -1558,7 +1560,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       } else {
         _emitRegistrationError(state.error);
         if (state.error == ce.CallEngineErrorCode.signedOut) {
-          unawaited(onSignedOut?.call(slot.system.id));
+          unawaited(onSignedOut?.call(slot.system.id, slot.connection.appSessionId));
         }
       }
     }
@@ -1600,7 +1602,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       unawaited(slot.engine.stop());
     }
     _emitRegistrationError(ce.CallEngineErrorCode.signedOut);
-    await onSignedOut?.call(slot.system.id);
+    await onSignedOut?.call(slot.system.id, slot.connection.appSessionId);
   }
 
   void _processCallSnapshot(_SystemSlot slot, ce.CallSnapshot snap) {

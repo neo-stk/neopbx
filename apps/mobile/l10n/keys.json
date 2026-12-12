@@ -978,6 +978,7 @@
   "settingsSessionsAndDevices": "mobile.settings.sessions_and_devices",
   "settingsSessionsThisPhone": "mobile.settings.sessions_this_phone",
   "settingsSignInAgain": "mobile.settings.sign_in_again",
+  "settingsSignOutNotDeleted": "mobile.settings.sign_out_not_deleted",
   "settingsSignOutPhone": "mobile.settings.sign_out_phone",
   "settingsSignOutPhoneConfirm": "mobile.settings.sign_out_phone_confirm",
   "settingsSmartPaste": "mobile.settings.smart_paste",

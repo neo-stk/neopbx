@@ -6532,6 +6532,7 @@
       "sessions_end_this_phone": "Ini akan mengeluarkan ponsel ini dari sistem telepon ini. Anda dapat masuk lagi nanti.",
       "sessions_this_phone": "Ponsel ini",
       "sign_in_again": "Masuk lagi",
+      "sign_out_not_deleted": "Sudah keluar. Info masuk yang tersimpan belum bisa dihapus dari perangkat ini. NeoPBX akan mencoba lagi.",
       "sign_out_phone": "Keluar dari ponsel ini",
       "sign_out_phone_confirm": "Anda tidak akan menerima panggilan dari {name} di ponsel ini hingga masuk kembali.",
       "smart_paste": "Tempel cerdas",

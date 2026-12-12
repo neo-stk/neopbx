@@ -3261,6 +3261,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsSignInAgain => 'Yeniden oturum aç';
 
   @override
+  String get settingsSignOutNotDeleted =>
+      'Oturum kapatıldı. Kayıtlı oturum açma bilgisi bu cihazdan henüz silinemedi. NeoPBX yeniden deneyecek.';
+
+  @override
   String get settingsSignOutPhone => 'Bu telefondan çıkış yap';
 
   @override

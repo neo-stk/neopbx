@@ -979,6 +979,7 @@
   "settingsSessionsAndDevices": "세션 및 기기",
   "settingsSessionsThisPhone": "이 휴대폰",
   "settingsSignInAgain": "다시 로그인",
+  "settingsSignOutNotDeleted": "로그아웃했습니다. 저장된 로그인 정보를 아직 이 기기에서 삭제하지 못했습니다. NeoPBX가 다시 시도합니다.",
   "settingsSignOutPhone": "이 기기에서 로그아웃",
   "settingsSignOutPhoneConfirm": "다시 로그인할 때까지 이 휴대폰에서 {name}의 전화를 받을 수 없습니다.",
   "settingsSmartPaste": "스마트 붙여넣기",
