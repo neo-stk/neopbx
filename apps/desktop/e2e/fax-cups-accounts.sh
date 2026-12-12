@@ -2,7 +2,7 @@
 # Two standard accounts get their fax queues from the admin step in a real
 # cupsd (#1218, docs/desktop-fax.md): neither may change, redirect, remove,
 # print into or read the other's queue, and neither is a CUPS administrator
-# afterwards (one was put into lpadmin, as an earlier version did).
+# afterwards.
 #
 #   fax-cups-accounts.sh <the printer program>     (as an administrator with sudo)
 set -euo pipefail
@@ -16,7 +16,6 @@ declare -A sec q
 for u in faxa faxb; do
 	id "$u" >/dev/null 2>&1 || sudo useradd -m "$u"
 done
-sudo usermod -aG lpadmin faxa
 for u in faxa faxb; do
 	dir=/home/$u/.config/NeoPBX/fax-printer
 	sec[$u]=$(secret)
@@ -31,11 +30,11 @@ for u in faxa faxb; do
 	done
 	# The admin prompt: pkexec names the account at the prompt
 	out=$(printf '%s\n' "${sec[$u]}" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir")
+	if id -nG "$u" | grep -qw lpadmin; then fail "$u became a CUPS administrator"; fi
 	q[$u]=$(sed -n 's/.*"queue":"\([^"]*\)".*/\1/p' <<<"$out")
 	[ -n "${q[$u]}" ] || fail "no queue for $u: $out"
 	echo "$u has ${q[$u]}"
 done
-if id -nG faxa | grep -qw lpadmin; then fail "faxa is still a CUPS administrator"; fi
 echo x >/tmp/neopbx-fax-accounts.txt
 chmod 644 /tmp/neopbx-fax-accounts.txt
 for u in faxa faxb; do
@@ -63,7 +62,11 @@ sudo env PKEXEC_UID="$(id -u faxb)" "$prog" cups-setup remove
 if lpstat -v "${q[faxb]}" >/dev/null 2>&1; then fail "faxb's queue is still there"; fi
 lpstat -v "${q[faxa]}" >/dev/null 2>&1 || fail "faxa's queue went with faxb's"
 sudo cancel -a "${q[faxa]}" || true
+sudo usermod -aG lpadmin faxa
+printf '%s\n' "${sec[faxa]}" | sudo env PKEXEC_UID="$(id -u faxa)" "$prog" cups-setup add --dir /home/faxa/.config/NeoPBX/fax-printer
+id -nG faxa | grep -qw lpadmin || fail "setup removed faxa's existing CUPS rights"
 sudo env PKEXEC_UID="$(id -u faxa)" "$prog" cups-setup remove
+id -nG faxa | grep -qw lpadmin || fail "removal took away faxa's existing CUPS rights"
 sudo pkill -u faxa -f "$prog" || true
 sudo pkill -u faxb -f "$prog" || true
 echo "two standard accounts: passed"
