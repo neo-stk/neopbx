@@ -16842,7 +16842,7 @@
         "operationId": "deletePhone",
         "tags": ["phones"],
         "summary": "Remove a desk phone",
-        "description": "Its URL stops working at once, and its own device and every handset's device get new SIP passwords, since the phone still holds the old ones. A phone on a redirect service is taken off it first; when the service cannot be told, the delete is refused with redirect_failed unless keep_redirect is true.",
+        "description": "Its URL stops working at once. The deletion and the new SIP passwords for its device and all handsets are saved together. A concurrent change returns 412 `changed_meanwhile`. A phone on a redirect service is taken off it first; when the service cannot be told, the delete is refused with redirect_failed unless keep_redirect is true.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16884,6 +16884,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" },
           "502": { "$ref": "#/components/responses/Error" }
         }

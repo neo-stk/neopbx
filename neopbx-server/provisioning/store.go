@@ -450,13 +450,21 @@ func (s *MemoryStore) UpdatePhone(_ context.Context, p Phone) error {
 	return nil
 }
 
-func (s *MemoryStore) DeletePhone(_ context.Context, id string) error {
+func (s *MemoryStore) DeletePhone(ctx context.Context, id string) error {
+	return s.DeletePhoneVersion(ctx, Phone{ID: id})
+}
+
+func (s *MemoryStore) DeletePhoneVersion(_ context.Context, phone Phone) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.phones[id]; !ok {
+	current, ok := s.phones[phone.ID]
+	if !ok {
 		return ErrNotFound
 	}
-	delete(s.phones, id)
+	if !phone.Version.IsZero() && !current.UpdatedAt.Equal(phone.Version) {
+		return ErrPhoneChanged
+	}
+	delete(s.phones, phone.ID)
 	return nil
 }
 

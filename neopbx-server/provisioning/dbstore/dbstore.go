@@ -393,13 +393,21 @@ func (s *Store) CreatePhone(ctx context.Context, p prov.Phone) (prov.Phone, erro
 // admin changes and leaves the last fetch alone, which only
 // RecordPhoneFetch writes.
 func (s *Store) UpdatePhone(ctx context.Context, p prov.Phone) error {
+	return s.ChangePhone(ctx, p, false, nil)
+}
+
+func (s *Store) ChangePhone(ctx context.Context, p prov.Phone, remove bool, finish func(*store.Tx) error) error {
 	id, ok := parseID(p.ID)
 	if !ok {
 		return prov.ErrNotFound
 	}
-	v, err := s.valuesOf(p)
-	if err != nil {
-		return err
+	var v values
+	if !remove {
+		var err error
+		v, err = s.valuesOf(p)
+		if err != nil {
+			return err
+		}
 	}
 	return s.db.InTx(ctx, func(tx *store.Tx) error {
 		// FOR UPDATE holds the row on PostgreSQL until the write, so two
@@ -414,6 +422,12 @@ func (s *Store) UpdatePhone(ctx context.Context, p prov.Phone) error {
 		}
 		if !p.Version.IsZero() && !current.Time.Equal(p.Version) {
 			return prov.ErrPhoneChanged
+		}
+		if remove {
+			if _, err := tx.Exec(ctx, `DELETE FROM phones WHERE id = ?`, id); err != nil || finish == nil {
+				return err
+			}
+			return finish(tx)
 		}
 		if !p.UpdatedAt.Truncate(time.Millisecond).After(current.Time) {
 			// Every write moves updated_at, so a copy read before it is
@@ -432,25 +446,17 @@ func (s *Store) UpdatePhone(ctx context.Context, p prov.Phone) error {
 		if err != nil {
 			return err
 		}
-		return writeHandsets(ctx, tx, id, v)
+		if err := writeHandsets(ctx, tx, id, v); err != nil || finish == nil {
+			return err
+		}
+		return finish(tx)
 	})
 }
 
 // DeletePhone implements provisioning.Store. The fetch log keeps the
 // phone's lines without the phone.
 func (s *Store) DeletePhone(ctx context.Context, id string) error {
-	n, ok := parseID(id)
-	if !ok {
-		return prov.ErrNotFound
-	}
-	res, err := s.db.Exec(ctx, `DELETE FROM phones WHERE id = ?`, n)
-	if err != nil {
-		return err
-	}
-	if c, _ := res.RowsAffected(); c == 0 {
-		return prov.ErrNotFound
-	}
-	return nil
+	return s.ChangePhone(ctx, prov.Phone{ID: id}, true, nil)
 }
 
 // maxKnownAddresses is how many addresses a phone keeps.

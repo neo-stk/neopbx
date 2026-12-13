@@ -781,6 +781,12 @@ The audit entry for a handset removed by an extension move says whether
 the server sent the base a request to fetch its file. Only a later fetch confirms the base asked
 for it.
 
+The assignment, the new passwords and the pending login changes for all devices the phone releases
+are saved together.
+If one password or its audit entry cannot be saved, the phone keeps its assignments and all
+passwords stay unchanged. Deleting a phone also checks its version before writing. If a handset
+changed during the request, reload the phone and check its assignments before trying again.
+
 `PUT` takes an existing device (`device_id`) or makes a new desk phone device on an extension
 (`new_device`), like `POST /api/phones`; a refused handset takes the new device with it. `DELETE`
 takes a handset off its extension. The audit log has `phone.handset_set` and

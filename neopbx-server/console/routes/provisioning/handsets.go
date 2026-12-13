@@ -1,6 +1,7 @@
 package provisioning
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -150,7 +151,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 	ph.UpdatedAt = h.now().UTC()
 	err = h.svc.CheckPhone(ph)
 	if err == nil {
-		err = h.svc.Store.UpdatePhone(r.Context(), ph)
+		err = h.changeAssignment(r, before, &ph, newDevice != 0)
 	}
 	if err != nil {
 		// The device was made for this handset only (#469)
@@ -159,10 +160,6 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		}
 		engineError(w, r, "set handset", err)
 		return
-	}
-	ended := replaced != "" && replaced != *in.DeviceID && h.endHandsetLogin(r, ph, slot, replaced)
-	if (newDevice != 0 || ended) && h.d.Calling != nil {
-		h.d.Calling.Changed()
 	}
 	updated, err := h.svc.Store.Phone(r.Context(), ph.ID)
 	if err != nil {
@@ -203,46 +200,97 @@ func (h *handlers) tellBase(r *http.Request, ph prov.Phone) (prov.Phone, *string
 	return ph, nil
 }
 
-// endHandsetLogin gives the device that left a handset a new SIP
-// password (#1120); endLogin says why.
-func (h *handlers) endHandsetLogin(r *http.Request, ph prov.Phone, slot int, deviceID string) bool {
-	return h.endLogin(r, ph, deviceID, "handset_left", map[string]any{"slot": slot})
+type assignmentStore interface {
+	ChangePhone(context.Context, prov.Phone, bool, func(*store.Tx) error) error
 }
 
-// endLogin gives a device that left a phone or a handset a new SIP
-// password. The phone still holds the old one until it fetches its file
-// again, and a phone that never does (switched off, unreachable, deleted,
-// or kept on purpose) must not go on registering or calling with it
-// (#1120, #1246). It says whether the password changed; a device that is
-// gone needs none.
-func (h *handlers) endLogin(r *http.Request, ph prov.Phone, deviceID, reason string, details map[string]any) bool {
-	id, err := strconv.ParseInt(deviceID, 10, 64)
-	if err != nil || h.d.Calling == nil {
-		return false
+type releasedLogin struct {
+	deviceID string
+	slot     int
+	reason   string
+}
+
+func releasedLogins(before prov.Phone, after *prov.Phone) []releasedLogin {
+	kept := make(map[string]bool)
+	if after != nil {
+		kept[after.DeviceID] = true
+		for _, handset := range after.Handsets {
+			kept[handset.DeviceID] = true
+		}
 	}
+	var released []releasedLogin
+	if before.DeviceID != "" && !kept[before.DeviceID] {
+		released = append(released, releasedLogin{deviceID: before.DeviceID, reason: "phone_device_changed"})
+	}
+	for _, handset := range before.Handsets {
+		if !kept[handset.DeviceID] {
+			released = append(released, releasedLogin{deviceID: handset.DeviceID, slot: handset.Slot, reason: "handset_left"})
+		}
+	}
+	if after == nil {
+		for index := range released {
+			released[index].reason = "phone_deleted"
+		}
+	}
+	return released
+}
+
+func (h *handlers) retireLogin(r *http.Request, tx *store.Tx, phoneID string, login releasedLogin) error {
 	ctx := r.Context()
-	dept := ph.DepartmentID
-	if dev, err := h.svc.Store.Device(ctx, deviceID); err == nil {
-		dept = dev.DepartmentID
+	id, err := strconv.ParseInt(login.deviceID, 10, 64)
+	if err != nil || h.d.Calling == nil {
+		return errors.New("cannot change the device password")
 	}
-	d := map[string]any{"reason": reason, "phone_id": ph.ID}
-	for k, v := range details {
-		d[k] = v
-	}
-	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if _, err := h.d.Calling.RegeneratePassword(ctx, tx, id); err != nil {
-			return err
+	if _, err := h.d.Calling.RegeneratePassword(ctx, tx, id); err != nil {
+		if errors.Is(err, calling.ErrDeviceNotFound) {
+			return nil
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "device.password_regenerated", TargetType: "device",
-			TargetID: deviceID, DepartmentID: dept, Details: d})
-	})
+		return errors.New("device password change failed")
+	}
+	device, err := calling.GetDevice(ctx, tx, id)
 	if err != nil {
-		if !errors.Is(err, calling.ErrDeviceNotFound) {
-			logging.Logf("provisioning", "ERROR: device %s, phone %s: password_change_failed", deviceID, ph.ID)
-		}
-		return false
+		return errors.New("device department not confirmed")
 	}
-	return true
+	details := map[string]any{"reason": login.reason, "phone_id": phoneID}
+	if login.slot != 0 {
+		details["slot"] = login.slot
+	}
+	return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "device.password_regenerated", TargetType: "device",
+		TargetID: login.deviceID, DepartmentID: device.DepartmentID, Details: details})
+}
+
+func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *prov.Phone, newDevice bool) error {
+	ctx := r.Context()
+	phones, ok := h.svc.Store.(assignmentStore)
+	if !ok {
+		memory, ok := h.svc.Store.(interface {
+			DeletePhoneVersion(context.Context, prov.Phone) error
+		})
+		if !ok {
+			return errors.New("phone store cannot change assignments")
+		}
+		if after == nil {
+			return memory.DeletePhoneVersion(ctx, before)
+		}
+		return h.svc.Store.UpdatePhone(ctx, *after)
+	}
+	write := before
+	if after != nil {
+		write = *after
+	}
+	released := releasedLogins(before, after)
+	err := phones.ChangePhone(ctx, write, after == nil, func(tx *store.Tx) error {
+		for _, login := range released {
+			if err := h.retireLogin(r, tx, before.ID, login); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err == nil && (newDevice || len(released) > 0) {
+		h.d.Calling.Changed()
+	}
+	return err
 }
 
 func resyncResult(code *string) string {
@@ -289,6 +337,7 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	before := ph
 	removed := ""
 	ph.Handsets = slices.DeleteFunc(slices.Clone(ph.Handsets), func(x prov.Handset) bool {
 		if x.Slot == slot {
@@ -302,12 +351,9 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ph.UpdatedAt = h.now().UTC()
-	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
+	if err := h.changeAssignment(r, before, &ph, false); err != nil {
 		engineError(w, r, "remove handset", err)
 		return
-	}
-	if h.endHandsetLogin(r, ph, slot, removed) && h.d.Calling != nil {
-		h.d.Calling.Changed()
 	}
 	updated, err := h.svc.Store.Phone(r.Context(), ph.ID)
 	if err != nil {
