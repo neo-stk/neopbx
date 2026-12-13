@@ -133,7 +133,7 @@ export class PrintoutHandoff {
 			if (this.backlog && this.backlog.count > 0) {
 				if (this.backlog.since) this.queuedAt.set(printout.id, this.backlog.since);
 				this.backlog.count--;
-			} else fresh.push(printout);
+			} else if (!printout.offer_only) fresh.push(printout);
 		}
 		return fresh;
 	}

@@ -269,19 +269,21 @@ export class FaxService {
 			return;
 		}
 		const was = this.link.running;
+		this.resuming = !was || this.status.state !== 'ready';
 		if (!(await this.link.start())) {
 			this.status = { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
 		this.outChecked = false;
-		this.resuming = was && this.status.state === 'kept';
-		if (!was) this.handoff.programStarted(this.link.waiting);
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
 		if (st.secret_changed) this.keepSecret(st);
-		if (this.resuming) this.handoff.programStarted(st.waiting);
-		if (!was || this.resuming) this.offerWaiting(was ? st.waiting : this.link.waiting);
-		this.resuming = false;
-		if (this.printoutsChanged) {
+		if (this.resuming && st.state === 'ready') {
+			const waiting = st.waiting ?? (!was && this.link.waiting?.count ? this.link.waiting : null);
+			this.handoff.programStarted(waiting);
+			this.offerWaiting(waiting);
+			this.resuming = false;
+		}
+		if (!this.resuming && this.printoutsChanged) {
 			this.printoutsChanged = false;
 			this.onEvent({ type: 'printouts' });
 		}

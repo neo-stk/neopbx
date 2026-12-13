@@ -77,6 +77,59 @@ it('offers a late delivery alongside the page held across sign-out', async () =>
 	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 2, since });
 });
 
+it.each(['stuck', 'stuck with page', 'unknown hello', 'kept then no-spooler', 'empty hello'])('uses the successful activation count after %s', async (transition) => {
+	vi.useFakeTimers();
+	const { state, pages, service, apply, deps } = fixture();
+	const held = transition === 'stuck with page' || transition === 'kept then no-spooler';
+	if (held) {
+		pages.push(page('held'));
+		await service.handoff.changed(pages);
+	}
+	await service.handoff.listen('office');
+	if (transition.startsWith('stuck')) {
+		apply.mockResolvedValueOnce({ state: 'stuck' });
+		await service.refresh();
+		expect(service.printerStatus().state).toBe('stuck');
+	} else if (transition === 'kept then no-spooler') {
+		await service.refresh();
+		state.signedIn = true;
+		apply.mockResolvedValueOnce({ state: 'no-spooler' });
+		await service.refresh();
+		expect(service.printerStatus().state).toBe('no-spooler');
+	} else if (transition === 'empty hello') {
+		vi.spyOn(PrinterLink.prototype, 'waiting', 'get').mockReturnValue({ count: 0 });
+	}
+	state.signedIn = true;
+	const since = '2026-12-10T09:00:00Z';
+	apply.mockResolvedValueOnce({ state: 'ready', waiting: { count: 1, since } });
+	await service.refresh();
+	vi.advanceTimersByTime(46_000);
+	pages.push(page('late'));
+	await service.handoff.changed(pages);
+	expect(deps.bringUp).not.toHaveBeenCalled();
+	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: held ? 2 : 1, since });
+	pages.push(page('new'));
+	await service.handoff.changed(pages);
+	expect(deps.bringUp).toHaveBeenCalledExactlyOnceWith('office');
+});
+
+it('buffers an event during the first enable until the waiting count is installed', async () => {
+	const { state, pages, service, apply, deps } = fixture();
+	state.signedIn = true;
+	await service.handoff.listen('office');
+	vi.spyOn(PrinterLink.prototype, 'waiting', 'get').mockReturnValue({ count: 0 });
+	const since = '2026-12-10T09:00:00Z';
+	apply.mockImplementationOnce(async () => {
+		pages.push(page('late'));
+		service['onEvent']({ type: 'printouts' });
+		await Promise.resolve();
+		return { state: 'ready', waiting: { count: 1, since } };
+	});
+	await service.refresh();
+	expect(deps.bringUp).not.toHaveBeenCalled();
+	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 1, since });
+});
+
 it('saves a replacement once, ignores unchanged replies and deletes only on confirmed removal', async () => {
 	const { state, service, apply, deps } = fixture();
 	state.signedIn = true;

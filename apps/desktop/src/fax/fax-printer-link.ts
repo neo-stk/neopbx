@@ -31,6 +31,7 @@ export interface PrintoutView {
 	pages: number;
 	bytes: number;
 	received_at: string;
+	offer_only?: boolean;
 }
 
 export interface PrinterEvent {

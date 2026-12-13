@@ -63,6 +63,19 @@ function setup(active = 'sys-a') {
 }
 
 describe("a printout for the web caller's fax sender", () => {
+	it('offers a delayed printout even when another delivery consumed the count', async () => {
+		const fixture = setup();
+		fixture.h.programStarted({ count: 1, since: '2026-12-14T08:15:00Z' });
+		await fixture.h.listen('sys-a');
+		await fixture.print(printout('overtook'));
+		fixture.clock.now += BACKLOG_MS + 1_000;
+		const delayed = { ...printout('delayed'), offer_only: true };
+		await fixture.print(delayed);
+		expect(fixture.opened()).toEqual([]);
+		await fixture.print(printout('new'));
+		expect(fixture.opened()).toEqual(['new']);
+	});
+
 	it('offers known waiting jobs even after a slow retry, then opens a new printout', async () => {
 		const fixture = setup();
 		const since = '2026-12-14T08:15:00Z';

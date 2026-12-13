@@ -47,9 +47,19 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 The first line and printer replies include `waiting` when the program knows the CUPS queue's
 contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
 unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
-When `want: true` resumes a `kept` queue, the reply counts the jobs **before** the program accepts
-printouts again. Offer that many deliveries, even if they arrive late, in addition to pages the
-program already holds. A phone system going offline does not undo `kept`.
+On startup and after a pause (`kept`, `stuck` or failed set-up), the program answers printer
+queries but accepts no CUPS jobs until it has checked the queue and counted the waiting jobs.
+If a delivery interrupts the count, the program counts once more before accepting jobs.
+If that count is interrupted too, the reply omits `waiting`.
+Buffer printout events until `want: true` returns `ready`, including across retries. Use that
+reply's `waiting` rather than adding it to the hello count. Offer the counted deliveries even
+when they arrive late, in addition to pages the program already holds. A phone system going
+offline does not undo `kept`.
+
+Always offer a printout with `offer_only: true` in `GET /app/printouts`, even after the count
+is used up. CUPS can deliver a new job ahead of a waiting one. Until the original job IDs and
+creation times disappear from the queue, the program marks deliveries as offers. It does the
+same when it cannot tell which jobs were waiting. A failed count is not an empty queue.
 
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
@@ -135,9 +145,9 @@ printouts waiting since 08:15", and the Fax tab offers them with **Open**. Print
 closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
 queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
 (#1081). The print system hands those printouts over only once the printer program runs again, so
-the app offers the number of jobs CUPS reported, however long delivery takes. Only when the count
-is unknown does the app treat printouts in the first 45 seconds after startup and in the 20 seconds
-after each of them as waiting ones.
+the app offers the number of jobs CUPS reported, however long delivery takes, and any delivery
+the program marks as uncertain. Without a count or a marker, the Electron app treats printouts
+in the first 45 seconds after startup and in the 20 seconds after each of them as waiting ones.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
