@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 // Dir is the folder of the recordings in the media folder.
@@ -71,13 +72,18 @@ func SaveTranscript(ctx context.Context, q store.Querier, id, state, text string
 func Transcript(ctx context.Context, q store.Querier, id string, key *Key) (string, bool, error) {
 	var text string
 	var encrypted int
-	if err := q.QueryRow(ctx, `SELECT transcript, encrypted FROM recordings WHERE id = ?`, id).Scan(&text, &encrypted); err != nil {
+	var progress storage.Progress
+	if err := q.QueryRow(ctx, `SELECT transcript, encrypted, COALESCE((SELECT value FROM server_config WHERE key = ?), '')
+		FROM recordings WHERE id = ?`, storage.ProgressKey, id).Scan(&text, &encrypted, &progress); err != nil {
 		return "", false, err
 	}
 	if encrypted == 0 {
 		return text, false, nil
 	}
-	plain, err := key.OpenSpeech(id, "transcript", text)
+	if key == nil {
+		return "", true, ErrDecrypt
+	}
+	plain, err := key.ReadSpeech(progress, id, "transcript", text)
 	return plain, true, err
 }
 

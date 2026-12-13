@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 func init() { scryptWorkFactor = 10 }
@@ -247,6 +248,56 @@ func TestARestoreBringsBackTheDatabaseKeysAndFiles(t *testing.T) {
 			t.Errorf("the last result is %+v", a)
 		}
 	})
+}
+
+func TestBackupProtectsExistingRecordingSpeechBeforeCopying(t *testing.T) {
+	for _, kind := range []string{KindManual, KindScheduled, KindSafety} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := t.Context()
+			in := newInstall(t, "sqlite")
+			const now = "2026-12-05T08:00:00.000Z"
+			if _, err := in.env.Store.Exec(ctx, `INSERT INTO recordings
+				(id, call_id, reason, started_at, created_at, state, encrypted, transcript)
+				VALUES ('legacy', 'call', 'rule', ?, ?, 'ready', 1, 'invoice requested')`, now, now); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := in.env.Store.Exec(ctx, `INSERT INTO speech_results
+				(recording_id, segments, summary, created_at, updated_at)
+				VALUES ('legacy', '[{"text":"invoice"}]', 'send invoice', ?, ?)`, now, now); err != nil {
+				t.Fatal(err)
+			}
+			in.close()
+			in.open()
+			info, err := Create(ctx, in.env, CreateOptions{Kind: kind})
+			if err != nil {
+				t.Fatal(err)
+			}
+			staged, err := Stage(ctx, in.env, info.Path, StageOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			db, err := store.Open(ctx, in.cfg().Database, filepath.Join(staged.Dir, sqliteFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			var text, segments, summary string
+			if err := db.QueryRow(ctx, `SELECT r.transcript, s.segments, s.summary FROM recordings r
+				JOIN speech_results s ON s.recording_id = r.id WHERE r.id = 'legacy'`).Scan(&text, &segments, &summary); err != nil {
+				t.Fatal(err)
+			}
+			key, err := storage.NewSpeechKey(installSecret(in.env))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for field, value := range map[string]string{"transcript": text, "segments": segments, "summary": summary} {
+				plain, err := key.OpenSpeech("legacy", field, value)
+				if err != nil || !strings.Contains(plain, "invoice") || strings.Contains(value, "invoice") {
+					t.Errorf("%s is missing, unreadable or plain in the staged database: %v", field, err)
+				}
+			}
+		})
+	}
 }
 
 func TestABackupWithoutPassphraseHoldsNoKeys(t *testing.T) {

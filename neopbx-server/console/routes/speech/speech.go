@@ -489,7 +489,7 @@ func (h *handlers) recording(w http.ResponseWriter, r *http.Request) (recording.
 func (h *handlers) answer(w http.ResponseWriter, r *http.Request, source, id string, dept int64, audit bool, status int) {
 	res, err := h.svc.Result(r.Context(), source, id)
 	if err != nil {
-		routeutil.Internal(w, r, "read transcript", err)
+		failRequest(w, r, err)
 		return
 	}
 	// Reading a transcript is listening to the call: it is written down
@@ -524,6 +524,8 @@ func (h *handlers) recordingResult(w http.ResponseWriter, r *http.Request) {
 // failRequest answers a refused request for a transcript or summary.
 func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, recording.ErrDecrypt):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_unreadable", "recording_unreadable")
 	case errors.Is(err, transcripts.ErrNotReady):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_engine_not_ready", "speech_engine_not_ready")
 	case errors.Is(err, transcripts.ErrQueueFull):

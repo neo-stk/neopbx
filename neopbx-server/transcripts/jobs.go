@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -430,38 +431,52 @@ func (s *Service) Speak(ctx context.Context, text, language string) ([]byte, err
 // Result reads what the engines made of a message or a recording. The
 // caller checks that the person may see it.
 func (s *Service) Result(ctx context.Context, source, id string) (Result, error) {
+	var result Result
+	err := s.o.Store.InSnapshot(ctx, func(tx *store.Tx) error {
+		var err error
+		result, err = s.result(ctx, tx, source, id)
+		return err
+	})
+	return result, err
+}
+
+func (s *Service) result(ctx context.Context, db store.Querier, source, id string) (Result, error) {
 	out := Result{Source: source, SourceID: id, Speakers: []Speaker{}}
-	r, err := readRow(ctx, s.o.Store, source, id)
+	r, err := readRow(ctx, db, source, id)
 	if err != nil {
 		return out, err
 	}
 	switch source {
 	case SourceVoicemail:
 		n, _ := strconv.ParseInt(id, 10, 64)
-		m, err := voicemail.GetMessage(ctx, s.o.Store, n)
+		m, err := voicemail.GetMessage(ctx, db, n)
 		if err != nil {
 			return out, err
 		}
-		b, err := voicemail.GetBox(ctx, s.o.Store, m.BoxID)
+		b, err := voicemail.GetBox(ctx, db, m.BoxID)
 		if err != nil {
 			return out, err
 		}
 		out.Text, out.TranscriptState = m.Transcript, m.TranscriptStatus
 		out.DepartmentID = strconv.FormatInt(b.DepartmentID, 10)
 	case SourceRecording:
-		row, err := recording.Get(ctx, s.o.Store, id)
+		row, err := recording.Get(ctx, db, id)
 		if err != nil {
 			return out, err
 		}
-		text, encrypted, err := recording.Transcript(ctx, s.o.Store, id, s.recordingKey)
+		text, encrypted, err := recording.Transcript(ctx, db, id, s.recordingKey)
 		if err != nil {
 			return out, err
 		}
 		if encrypted {
-			if r.segments, err = s.recordingKey.OpenSpeech(id, "segments", r.segments); err != nil {
+			progress, err := storage.ReadProgress(ctx, db)
+			if err != nil {
 				return out, err
 			}
-			if r.summary, err = s.recordingKey.OpenSpeech(id, "summary", r.summary); err != nil {
+			if r.segments, err = s.recordingKey.ReadSpeech(progress, id, "segments", r.segments); err != nil {
+				return out, err
+			}
+			if r.summary, err = s.recordingKey.ReadSpeech(progress, id, "summary", r.summary); err != nil {
 				return out, err
 			}
 		}

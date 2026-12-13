@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
+	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 )
 
 // The routes of the speech features, through the whole pipeline.
@@ -238,6 +240,92 @@ func TestTranscriptsFollowTheRightsOfTheirRecording(t *testing.T) {
 	})
 }
 
+func TestHealthBeforeProtectingTenThousandTranscripts(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := t.Context()
+		const now = "2026-12-05T08:00:00.000Z"
+		if _, err := db.Exec(ctx, `WITH RECURSIVE seq(num) AS (SELECT 1 UNION ALL SELECT num + 1 FROM seq WHERE num < 10000)
+			INSERT INTO recordings (id, call_id, reason, started_at, created_at, state, encrypted, transcript, transcript_state)
+			SELECT 'legacy-' || CAST(num AS TEXT), 'call', 'rule', ?, ?, 'ready', 1, 'invoice', 'done' FROM seq`, now, now); err != nil {
+			t.Fatal(err)
+		}
+		stopHook := db.SetQueryHook(func(_ context.Context, query string) {
+			if strings.Contains(query, "UPDATE recordings SET transcript =") {
+				t.Fatal("converted a transcript before answering health")
+			}
+		})
+		start := time.Now()
+		srv := newServer(t, db, nil)
+		srv.client("192.0.2.31").do("GET", "/api/health", nil).want(t, 200, "health")
+		stopHook()
+		if elapsed := time.Since(start); elapsed > 5*time.Second {
+			t.Fatalf("health took %s", elapsed)
+		} else {
+			t.Logf("health answered after %s", elapsed)
+		}
+		svc := srv.srv.deps.Speech
+		var writes atomic.Int32
+		first, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		stopHook = db.SetQueryHook(func(_ context.Context, query string) {
+			if strings.Contains(query, "UPDATE recordings SET transcript =") && writes.Add(1) == 501 {
+				cancel()
+			}
+		})
+		svc.Run(first)
+		stopHook()
+		remaining := func() int {
+			t.Helper()
+			var count int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM recordings WHERE transcript = 'invoice'`).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			return count
+		}
+		if left := remaining(); left == 0 || left == 10000 {
+			t.Fatalf("after stopping the worker, %d plain rows remain", left)
+		}
+		cursor, ok, err := db.GetConfig(ctx, "recording.speech.v1")
+		if err != nil || !ok || cursor == "" || cursor == "done" {
+			t.Fatalf("no intermediate checkpoint after interruption: %q, %v", cursor, err)
+		}
+		for _, id := range []string{"legacy-1", "legacy-9999"} {
+			result, err := svc.Result(ctx, transcripts.SourceRecording, id)
+			if err != nil || result.Text != "invoice" {
+				t.Fatalf("read %s: %q, %v", id, result.Text, err)
+			}
+		}
+		hits, total, err := svc.Search(ctx, transcripts.Scope{RecordingCond: "1=1"}, transcripts.SearchQuery{Text: "invoice", Limit: 1})
+		if err != nil || total != 10000 || len(hits) != 1 {
+			t.Fatalf("search during conversion: %d hits, total %d, %v", len(hits), total, err)
+		}
+		restart, stop := context.WithTimeout(ctx, 2*time.Minute)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			svc.Run(restart)
+		}()
+		defer func() { stop(); <-done }()
+		for {
+			value, _, err := db.GetConfig(ctx, "recording.speech.v1")
+			if err != nil || restart.Err() != nil {
+				t.Fatalf("conversion after restart: %v, %v", err, restart.Err())
+			}
+			if value == "done" {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if left := remaining(); left != 0 {
+			t.Fatalf("%d rows still plain", left)
+		}
+		_, total, err = svc.Search(ctx, transcripts.Scope{RecordingCond: "1=1"}, transcripts.SearchQuery{Text: "invoice", Limit: 1})
+		if err != nil || total != 10000 {
+			t.Fatalf("%d readable after restart, %v", total, err)
+		}
+	})
+}
+
 func TestEncryptedTranscriptSearchFollowsTheRecording(t *testing.T) {
 	for name, multi := range map[string]bool{"departments": false, "companies": true} {
 		t.Run(name, func(t *testing.T) {
@@ -279,6 +367,29 @@ func TestEncryptedTranscriptSearchFollowsTheRecording(t *testing.T) {
 				}
 				check(srv.login("mia", "mia-password", "192.0.2.31"), first, second, "Sales invoice")
 				check(srv.login("uma", "uma-password", "192.0.2.32"), second, first, "Main invoice")
+				if err := db.SetConfig(t.Context(), "recording.speech.v1", "done"); err != nil {
+					t.Fatal(err)
+				}
+				mia := srv.login("mia", "mia-password", "192.0.2.33")
+				for _, field := range []string{"segments", "summary", "transcript"} {
+					if _, err := db.Exec(t.Context(), `DELETE FROM speech_results WHERE recording_id = ?`, first); err != nil {
+						t.Fatal(err)
+					}
+					query := `UPDATE recordings SET transcript = 'damaged' WHERE id = ?`
+					if field != "transcript" {
+						query = `INSERT INTO speech_results (recording_id, ` + field + `, created_at, updated_at) VALUES (?, 'damaged', '2026-12-05T08:00:00.000Z', '2026-12-05T08:00:00.000Z')`
+					}
+					if _, err := db.Exec(t.Context(), query, first); err != nil {
+						t.Fatal(err)
+					}
+					answer := mia.do("GET", "/api/speech/recordings/"+first, nil)
+					if answer.status != 409 || answer.code() != "recording_unreadable" {
+						t.Errorf("damaged %s: %d %s", field, answer.status, answer.code())
+					}
+					if hits := mia.do("GET", "/api/speech/search?q=invoice", nil).want(t, 200, "search").items(); len(hits) != 0 {
+						t.Errorf("damaged %s still appears in search", field)
+					}
+				}
 			})
 		})
 	}

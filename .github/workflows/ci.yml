@@ -546,6 +546,7 @@ jobs:
           set -o pipefail
           if [ "$PART" = store ]; then
             go test -race -count=1 -timeout 20m -v -run '^TestSMS' ./chat
+            go test -race -count=1 -timeout 20m -v -run '^Test(EncryptedRecordingProtectsSpeech|ExistingEncryptedRecordingsKeepTheirSpeech|LegacyTranscriptBeginningWithTheMarker|ConversionRereadsChangedSpeech|SearchKeepsCountAndHitsInOneSnapshot|SearchOpensOnlyVisibleRecordingSpeech)$' ./transcripts
             pkgs="./console/store/... ./console/housekeeping/... ./backup/... ."
             run=.
           else

@@ -156,9 +156,6 @@ func New(o Options) (*Service, error) {
 		return nil, err
 	}
 	s.settings.Store(&set)
-	if err := s.protectExistingSpeech(context.Background()); err != nil {
-		return nil, err
-	}
 	if o.Voicemail != nil {
 		o.Voicemail.SetTranscriber(voicemailSeam{s})
 	}
@@ -351,6 +348,20 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	wg.Go(func() {
+		for {
+			err := s.recordingKey.ProtectExisting(ctx, s.o.Store)
+			if err == nil || ctx.Err() != nil {
+				return
+			}
+			s.log.Warn("could not protect existing recording transcripts; retrying in a minute", "err", err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Minute):
+			}
+		}
+	})
 	for {
 		for {
 			j := s.next()
