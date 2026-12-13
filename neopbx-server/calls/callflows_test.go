@@ -534,6 +534,7 @@ func TestCallFlowRecordsTheCallByTheCallersAnswer(t *testing.T) {
 		want   int
 	}{
 		{"yes without a rule", "yes", nil, 1},
+		{"yes with protected never", "yes", []recording.RuleRow{{Name: "Bob", AppliesTo: recording.AppliesExtension, TargetID: "2", Mode: recording.ModeNever, Protect: true}}, 0},
 		{"no under an always rule", "no", []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -592,7 +593,7 @@ func TestCallFlowRecordsTheCallByTheCallersAnswer(t *testing.T) {
 			rows, _, err := recording.List(context.Background(), svc.db, recording.Filter{Scope: "1=1", CallID: "c1", Limit: 10})
 			must(t, err)
 			if len(rows) != 0 {
-				t.Errorf("recorded although the caller said no: %+v", rows)
+				t.Errorf("expected no recording, got %d", len(rows))
 			}
 		})
 	}

@@ -120,7 +120,8 @@ start again, and on-demand recording answers `call_is_fax`
 - A call flow can ask the caller first (`record_call`, [call-flows.md](call-flows.md)): "no" records
   nothing on the call whatever the rules say, also on demand, and the no goes with the caller into
   the call an attended transfer joins them to; "yes" records it once someone answers, with the reason
-  `call_flow` and the announcement the rules ask for.
+  `call_flow` and the announcement the rules ask for. A caller's yes cannot override a protected
+  extension, including one set to `never`. Protection is checked again when the parties change.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.

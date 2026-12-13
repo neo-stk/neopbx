@@ -49,6 +49,12 @@ func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.Ru
 	t.Helper()
 	ctx := context.Background()
 	db := storetest.Migrated(t)
+	now := store.TimeValue(time.Now())
+	for _, ext := range exts {
+		_, err := db.Exec(ctx, `INSERT INTO extensions (id, number, department_id, name, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)`,
+			ext.ID, ext.Number, ext.Name, now, now)
+		must(t, err)
+	}
 	set := recording.DefaultSettings()
 	set.MinFreeBytes = 0
 	if settings != nil {

@@ -243,10 +243,11 @@ func (h *harness) flowAnswer(answer string, after engine.Ref) {
 }
 
 func TestFlowConsentRespectsProtectedParties(t *testing.T) {
-	for _, protected := range []string{"2", "3"} {
-		t.Run(protected, func(t *testing.T) {
+	for _, test := range []struct{ protected, mode string }{{"2", ModeOnDemand}, {"3", ModeOnDemand}, {"2", ModeNever}, {"3", ModeNever}} {
+		protected := test.protected
+		t.Run(test.mode+"/"+protected, func(t *testing.T) {
 			h := newHarness(t, []Rule{{ID: "1", Enabled: true, AppliesTo: AppliesExtension, TargetID: protected,
-				Direction: DirectionAll, Mode: ModeOnDemand, Protect: true}})
+				Direction: DirectionAll, Mode: test.mode, Protect: true}})
 			caller := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
 			agent := h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
 			next := h.phone(h.ext("3", "203", "10"), "c1", fake.Behaviour{AnswerAfter: time.Second})
