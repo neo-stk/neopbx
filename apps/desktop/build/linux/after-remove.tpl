@@ -38,9 +38,12 @@ case "$1" in
       done
     fi
     # The fax printer at each account's sign-in goes too (P94), and the copies running now end
-    for f in /home/*/.config/autostart/org.neopbx.fax-printer.desktop /root/.config/autostart/org.neopbx.fax-printer.desktop; do
-      [ -f "$f" ] && rm -f "$f"
+    getent passwd | while IFS=: read -r account _ uid _ _ home _; do
+      [ "$uid" != 0 ] && [ -n "$home" ] || continue
+      entry="$home/.config/autostart/org.neopbx.fax-printer.desktop"
+      [ -f "$entry" ] || continue
+      runuser -u "$account" -- rm -f -- "$entry"
     done
-    pkill -f '/opt/${sanitizedProductName}/resources/fax-printer/neopbx-fax-printer run --background' || true
+    pkill -f '^/opt/${sanitizedProductName}/resources/fax-printer/neopbx-fax-printer run --background( |$)' || true
     ;;
 esac

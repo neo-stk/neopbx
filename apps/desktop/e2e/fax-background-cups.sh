@@ -23,7 +23,7 @@ check_elevated() {
 check_elevated run --background
 check_elevated background on
 u=faxbg
-id "$u" >/dev/null 2>&1 || sudo useradd -m "$u"
+id "$u" >/dev/null 2>&1 || sudo useradd -m -d /srv/faxbg "$u"
 home=$(getent passwd "$u" | cut -d: -f6)
 dir=$home/.config/NeoPBX/fax-printer
 as() { sudo -u "$u" env PATH="$home/bin:$PATH" "$@" </dev/null; }
