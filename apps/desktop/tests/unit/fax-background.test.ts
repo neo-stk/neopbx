@@ -48,6 +48,31 @@ function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
 }
 
 describe('the printer at sign-in', () => {
+	it('resumes foreground printing if the pause answer was lost during a switch', async () => {
+		const app = service(true);
+		vi.spyOn(PrinterLink.prototype, 'running', 'get').mockReturnValue(true);
+		vi.spyOn(PrinterLink.prototype, 'printouts').mockResolvedValue([]);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		const quit = vi.spyOn(PrinterLink.prototype, 'quit').mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ pending: 0, listed: 0 });
+		const stop = vi.spyOn(PrinterLink.prototype, 'stopAndWait').mockResolvedValue();
+		await app.settingsChanged();
+		expect(quit.mock.calls).toEqual([['pause'], ['resume']]);
+		expect(stop).not.toHaveBeenCalled();
+	});
+
+	it('keeps the foreground program if a print came in while enabling background printing', async () => {
+		const app = service(true);
+		vi.spyOn(PrinterLink.prototype, 'running', 'get').mockReturnValue(true);
+		vi.spyOn(PrinterLink.prototype, 'printouts').mockResolvedValue([]);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		const quit = vi.spyOn(PrinterLink.prototype, 'quit').mockResolvedValue({ pending: 1, listed: 0 });
+		const stop = vi.spyOn(PrinterLink.prototype, 'stopAndWait').mockResolvedValue();
+		expect(await app.settingsChanged()).toMatchObject({ state: 'ready', background: false });
+		expect(quit.mock.calls).toEqual([['pause'], ['resume']]);
+		expect(stop).not.toHaveBeenCalled();
+		expect(ran).toHaveLength(0);
+	});
+
 	it('reports a failed background start even when the foreground printer works', async () => {
 		const app = service(true);
 		vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(false);
