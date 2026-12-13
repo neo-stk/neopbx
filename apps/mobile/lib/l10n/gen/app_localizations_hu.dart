@@ -1590,6 +1590,21 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'Oldalak hozzáadása';
+
+  @override
+  String get desktopFaxPopupAnother => 'Újabb nyomtatás érkezett';
+
+  @override
+  String get desktopFaxPopupCancelled => 'A nyomtatás megszakadt.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Oldalak betöltése';
+
+  @override
+  String get desktopFaxPopupMore => 'További lehetőségek';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 nyomat vár';
 
   @override

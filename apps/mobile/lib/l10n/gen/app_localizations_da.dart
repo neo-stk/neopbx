@@ -1585,6 +1585,21 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'Tilføj sider';
+
+  @override
+  String get desktopFaxPopupAnother => 'Der kom en ny udskrift';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Udskrivningen blev annulleret.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Henter sider';
+
+  @override
+  String get desktopFaxPopupMore => 'Flere muligheder';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 udskrift venter';
 
   @override

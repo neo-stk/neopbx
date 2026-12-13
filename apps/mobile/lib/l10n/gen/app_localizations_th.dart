@@ -1580,6 +1580,21 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'เพิ่มหน้า';
+
+  @override
+  String get desktopFaxPopupAnother => 'มีงานพิมพ์เข้ามาอีกงาน';
+
+  @override
+  String get desktopFaxPopupCancelled => 'ยกเลิกการพิมพ์แล้ว';
+
+  @override
+  String get desktopFaxPopupGetting => 'กำลังโหลดหน้า';
+
+  @override
+  String get desktopFaxPopupMore => 'ตัวเลือกเพิ่มเติม';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => 'งานพิมพ์ 1 รายการรออยู่';
 
   @override

@@ -18,7 +18,7 @@ class PrintoutQueue {
     final first = waiting.firstOrNull;
     final earlier = _since;
     if (first == null) return outstanding > 0 ? earlier : null;
-    final received = first.received;
+    final received = first.queued ?? first.received;
     if (earlier != null &&
         (_oldest == null || _oldest == first.id) &&
         (received == null || earlier.isBefore(received))) {
@@ -49,11 +49,10 @@ class PrintoutQueue {
     for (final item in items) {
       if (known.contains(item.id)) continue;
       final pending = _outstanding;
-      if (pending == null) continue;
-      if (pending > 0) {
+      if (pending != null && pending > 0 && item.offerOnly != false) {
         _oldest ??= item.id;
         _outstanding = pending - 1;
-      } else if (canOpen && !item.offerOnly) {
+      } else if (canOpen && (item.offerOnly == false || (item.offerOnly == null && pending == 0))) {
         final received = item.received;
         if (received == null || (activeSince != null && received.isBefore(activeSince))) continue;
         _fresh.add(item.id);
@@ -62,9 +61,13 @@ class PrintoutQueue {
     _items = items;
   }
 
-  Printout? take({required bool asked}) {
+  Printout? take({required bool asked, String? reserved}) {
     if (_held != null) return null;
-    final item = asked ? first : _items.where((item) => _fresh.contains(item.id)).firstOrNull;
+    final item = reserved != null
+        ? _items.where((item) => item.id == reserved).firstOrNull
+        : asked
+        ? first
+        : _items.where((item) => _fresh.contains(item.id)).firstOrNull;
     if (item == null) return null;
     _fresh.remove(item.id);
     _held = item.id;

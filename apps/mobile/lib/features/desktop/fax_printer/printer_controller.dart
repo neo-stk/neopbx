@@ -16,6 +16,7 @@ import '../../settings/app_lock_guard.dart';
 import '../desktop_providers.dart';
 import '../policy.dart';
 import '../strip/strip_state.dart';
+import 'fax_popup_session.dart';
 import 'printer_link.dart';
 import 'printout_queue.dart';
 
@@ -83,19 +84,16 @@ final startPrinterProvider = Provider<StartPrinter>((ref) {
 
 enum PrintoutAction { sent, closed, detached, dismissedAfterSend }
 
-typedef OpenPrintout = void Function(
-  String account,
-  String id,
-  FaxDocument document,
-  void Function(PrintoutAction) done,
-);
+typedef OpenPrintout = void Function(String account, String id, FaxDraft draft, void Function(PrintoutAction) done);
 
 final openPrintoutProvider = Provider<OpenPrintout>(
-  (ref) => (account, id, document, done) {
+  (ref) => (account, id, draft, done) {
     unawaited(ref.read(desktopWindowProvider).show());
     openFaxSenderWithDocuments(
       ref.read,
-      [document],
+      draft.documents,
+      recipient: FaxContact(draft.recipientName, draft.number),
+      boxId: draft.boxId,
       onDone: (sent) => done(sent ? PrintoutAction.sent : PrintoutAction.closed),
       onDetached: (sent) => done(sent ? PrintoutAction.dismissedAfterSend : PrintoutAction.detached),
       printoutId: id,
@@ -157,6 +155,12 @@ final faxPrinterProvider = NotifierProvider<FaxPrinterController, PrinterView>(F
 
 class FaxPrinterController extends Notifier<PrinterView> {
   PrinterLink? _link;
+  FaxPopupSession? _popup;
+  Map<String, PrinterJob>? _jobs;
+  final _offerOnly = <String>{};
+  bool _boundaryNeeded = false;
+  int _boundaryDelay = 1;
+  Printout? get heldPrintout => _queue.current;
   StreamSubscription<PrinterEvent>? _events;
   PrintoutQueue _queue = PrintoutQueue();
   final _owners = <String, Object>{};
@@ -185,6 +189,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final timer = Timer.periodic(const Duration(minutes: 10), (_) => refresh());
     ref.onDispose(() {
       _disposed = true;
+      _popup?.close(action: null);
       timer.cancel();
       _retry?.cancel();
       _resumeRetry?.cancel();
@@ -195,6 +200,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _generation++;
       if (next.isReloading || (!next.isLoading && _access.active != next.value?.active)) {
         _activeSince = DateTime.now();
+        if (_jobs case final jobs?) {
+          _offerOnly.addAll(jobs.keys);
+          _boundaryNeeded = true;
+        }
+        _popup?.close();
         _queue.pause();
       }
       if (next.isLoading) return;
@@ -275,6 +285,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   void _publish() {
     if (_disposed) return;
+    final popup = _popup;
+    if (popup != null && popup.attached && popup.id != _queue.held) popup.close();
+    _popup?.another(_queue.next != null);
     state = PrinterView(
       status: _resumeRetry == null ? _status : const PrinterStatus('failed'),
       waiting: _queue.waiting,
@@ -284,7 +297,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       bufferedCount: _buffered?.count,
       unlisted: _confirmedRevision != _listRevision,
       canJoin: _queue.next != null,
-      canOpen: _access.active != null,
+      canOpen: _access.active != null && _popup == null,
       busy: _busy,
       notice: _notice,
     );
@@ -292,6 +305,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   void dismiss() {
     _notice = null;
+    _publish();
+  }
+
+  void popupFailed() {
+    _notice = (reason: 'failed', max: null);
     _publish();
   }
 
@@ -334,6 +352,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
     }
     final link = _link!;
     if (access != _access) return;
+    if (access.active != null && _boundaryNeeded) {
+      await _markEarlierJobs(link);
+      if (access != _access || _boundaryNeeded) return;
+    }
     final before = _status.state;
     if (before == 'kept' && want) _queue.expectWaiting(null);
     _status = await link.apply(
@@ -387,6 +409,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (_link != link) return;
     _resumeRetry?.cancel();
     _resumeRetry = null;
+    _popup?.close();
+    _jobs = null;
+    _boundaryNeeded = false;
+    _offerOnly.clear();
     _link = null;
     _removed = false;
     _confirmedRevision = _listRevision;
@@ -406,11 +432,80 @@ class FaxPrinterController extends Notifier<PrinterView> {
   bool _fresh(_Arrival arrival) =>
       !_activating && arrival.account != null && arrival == _arrival && _status.state == 'ready';
 
+  Future<void> _markEarlierJobs(PrinterLink link) async {
+    final arrival = _arrival;
+    try {
+      final jobs = await link.jobs();
+      _offerOnly.addAll(jobs.map((job) => job.id));
+      if (_arrival == arrival) _boundaryNeeded = false;
+      _boundaryDelay = 1;
+      _retry?.cancel();
+    } on Object {
+      if (!_disposed && _arrival == arrival) {
+        _retry?.cancel();
+        _retry = Timer(Duration(seconds: _boundaryDelay), refresh);
+        if (_boundaryDelay < 32) _boundaryDelay *= 2;
+      }
+      rethrow;
+    }
+  }
+
+  void _reconcile(PrinterLink link, PrinterEvent event, _Arrival arrival, List<PrinterJob> jobs) {
+    final previous = _jobs;
+    final current = _jobs = {for (final job in jobs) job.id: job};
+    if (previous != null) _offerOnly.removeAll(previous.keys.where((id) => !current.containsKey(id)));
+    final popup = _popup;
+    if (popup != null && !popup.refused && !current.containsKey(popup.id)) {
+      if (event.type == 'refused' && event.id == popup.id) {
+        popup.refuse(event.reason, event.max);
+      } else {
+        popup.close();
+        _notice = (reason: 'cancelled', max: null);
+      }
+    }
+    if (event.replay || _boundaryNeeded || !_fresh(arrival)) {
+      _offerOnly.addAll(current.keys);
+      return;
+    }
+    for (final job in jobs) {
+      final old = previous?[job.id];
+      if (job.state != 'pending' || (old != null && old.state != 'receiving')) continue;
+      if (job.offerOnly != false || _offerOnly.contains(job.id)) continue;
+      if (_popup != null || _queue.held != null || !ref.read(canPresentPrintoutProvider)()) continue;
+      _announce(link, arrival.account!, job.id);
+    }
+  }
+
+  FaxPopupSession _announce(PrinterLink link, String account, String id) {
+    final popup = FaxPopupSession(ref, this, link, account, id, () {
+      _popup = null;
+      if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
+    });
+    _popup = popup;
+    popup.open();
+    return popup;
+  }
+
   Future<void> _event(PrinterLink link, PrinterEvent event, _Arrival arrival) async {
     if (_link != link) return;
+    if (event.jobs case final jobs?) {
+      final previous = _jobs;
+      _reconcile(link, event, arrival, jobs);
+      if (event.type == 'printouts' &&
+          !event.replay &&
+          !_recoverList &&
+          !jobs.any((job) => job.state == 'listed') &&
+          previous?.values.any((job) => job.state == 'listed') != true) {
+        _confirmedRevision = _listRevision;
+        return;
+      }
+    }
     switch (event.type) {
       case 'refused':
-        _notice = (reason: event.reason ?? 'unreadable', max: event.max);
+        if (event.id == null || event.id != _popup?.id) {
+          _notice = (reason: event.reason ?? 'unreadable', max: event.max);
+        }
+        if (event.jobs != null) await _deliver(link, arrival);
       case 'disconnected':
         _disconnected = true;
         _recoverList = true;
@@ -432,7 +527,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final revision = _listRevision;
     final List<Printout> items;
     try {
-      items = await link.printouts();
+      final listed = await link.printouts();
+      final jobs = _jobs;
+      items = arrival != null && jobs != null
+          ? listed.where((item) => jobs[item.id]?.state == 'listed').toList()
+          : listed;
     } on Object {
       _recoverList = true;
       rethrow;
@@ -451,7 +550,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final fresh = !_recoverList && arrival != null && _fresh(arrival);
     _queue.update(
       items,
-      canOpen: fresh && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
+      canOpen:
+          fresh && _jobs == null && _popup == null && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
       activeSince: _activeSince,
     );
     _recoverList = _disconnected;
@@ -503,24 +603,23 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final account = arrival.account;
     final link = _link;
     if (account == null || link == null || !ref.read(canPresentPrintoutProvider)()) return;
-    final item = _queue.take(asked: asked);
+    final pending = _popup;
+    if (pending != null && (pending.attached || pending.refused || _jobs?[pending.id]?.state != 'listed')) return;
+    final item = _queue.take(asked: asked, reserved: pending?.id);
     if (item == null) return;
-    final owner = _owners[item.id] = Object();
-    try {
-      final bytes = await link.pages(item.id);
-      if (arrival != _arrival || _queue.held != item.id || !ref.read(canPresentPrintoutProvider)()) {
-        _queue.leave();
-        return;
-      }
-      final document = FaxDocument(name: item.name, bytes: bytes, mediaType: 'image/tiff');
-      ref.read(openPrintoutProvider)(account, item.id, document, (action) {
-        final finished = _arrival;
-        unawaited(_run(() => _finish(link, item.id, owner, finished, action)));
-      });
-    } on Object {
+    if (pending != null && item.offerOnly == true) {
       _queue.leave();
-      rethrow;
+      pending.close();
+      return;
     }
+    _queue.pause();
+    final owner = _owners[item.id] = Object();
+    final popup = pending ?? _announce(link, account, item.id);
+    popup.attach(item, (action) {
+      if (_disposed) return;
+      final finished = _arrival;
+      unawaited(_run(() => _finish(link, item.id, owner, finished, action)));
+    });
   }
 
   Future<FaxDocument?> join(String id, int maxPages) async {
@@ -530,7 +629,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       final next = _queue.next;
       if (account == null || _queue.held != id || next == null) return;
       if (_queue.current!.pages + next.pages > maxPages) {
-        _notice = (reason: 'too_many_pages', max: maxPages);
+        if (_popup == null) _notice = (reason: 'too_many_pages', max: maxPages);
         return;
       }
       _busy = true;

@@ -1,7 +1,10 @@
 #include "desktop_window.h"
 
 #include "../../native/close_flow.h"
+#include "win32_window.h"
 
+#include <flutter/dart_project.h>
+#include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
 #include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
@@ -9,6 +12,7 @@
 #include <shellapi.h>
 #include <shobjidl.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <variant>
@@ -248,6 +252,59 @@ int IntArg(const EncodableMap* args, const char* name, int fallback) {
   return fallback;
 }
 
+class FaxWindow : public Win32Window {
+ public:
+  bool Open(int width, int height) {
+    if (!Create(L"NeoPBX Fax", Point(0, 0), Size(width, height))) return false;
+    HWND window = GetHandle();
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    GetMonitorInfo(MonitorFromWindow(g_state.window, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    RECT work = monitor.rcWork;
+    RECT frame = {0, 0, Scale(width), Scale(height)};
+    AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, GetDpiForWindow(g_state.window));
+    const LONG frame_width = (std::min)(frame.right - frame.left, work.right - work.left);
+    const LONG frame_height = (std::min)(frame.bottom - frame.top, work.bottom - work.top);
+    SetWindowPos(window, HWND_TOPMOST, (work.left + work.right - frame_width) / 2,
+                 (work.top + work.bottom - frame_height) / 2, frame_width, frame_height, 0);
+    const RECT area = GetClientArea();
+    flutter::DartProject project(L"data");
+    controller_ = std::make_unique<flutter::FlutterViewController>(area.right, area.bottom, project);
+    if (!controller_->engine() || !controller_->view()) return false;
+    SetChildContent(controller_->view()->GetNativeWindow());
+    controller_->engine()->SetNextFrameCallback([this]() {
+      ShowWindow(GetHandle(), SW_SHOW);
+      SetForegroundWindow(GetHandle());
+      SetFocus(controller_->view()->GetNativeWindow());
+    });
+    controller_->ForceRedraw();
+    return true;
+  }
+
+ protected:
+  LRESULT MessageHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam) noexcept override {
+    if (message == WM_CLOSE) {
+      g_channel->InvokeMethod("onFaxClose", nullptr);
+      return 0;
+    }
+    if (message == WM_GETMINMAXINFO) {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      limits->ptMinTrackSize = {Scale(320), Scale(440)};
+      return 0;
+    }
+    if (controller_) {
+      auto handled = controller_->HandleTopLevelWindowProc(window, message, wparam, lparam);
+      if (handled) return *handled;
+    }
+    return Win32Window::MessageHandler(window, message, wparam, lparam);
+  }
+
+ private:
+  std::unique_ptr<flutter::FlutterViewController> controller_;
+};
+
+std::unique_ptr<FaxWindow> fax_window;
+
 }  // namespace
 
 void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND window) {
@@ -294,6 +351,17 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       }));
     } else if (method == "undock") {
       Undock();
+      result->Success();
+    } else if (method == "faxPopup") {
+      fax_window = std::make_unique<FaxWindow>();
+      if (!fax_window->Open(IntArg(args, "width", 392), IntArg(args, "height", 720))) {
+        fax_window.reset();
+        result->Error("fax_window", "Could not open the fax window");
+        return;
+      }
+      result->Success();
+    } else if (method == "closeFaxPopup") {
+      fax_window.reset();
       result->Success();
     } else if (method == "popup") {
       const auto* width = Arg(args, "width");

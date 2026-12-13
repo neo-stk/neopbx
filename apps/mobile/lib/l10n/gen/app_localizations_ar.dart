@@ -1582,6 +1582,21 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'إضافة صفحات';
+
+  @override
+  String get desktopFaxPopupAnother => 'وصلت مطبوعة أخرى';
+
+  @override
+  String get desktopFaxPopupCancelled => 'أُلغيت الطباعة.';
+
+  @override
+  String get desktopFaxPopupGetting => 'جارٍ جلب الصفحات';
+
+  @override
+  String get desktopFaxPopupMore => 'خيارات إضافية';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => 'مطبوعة واحدة تنتظر';
 
   @override

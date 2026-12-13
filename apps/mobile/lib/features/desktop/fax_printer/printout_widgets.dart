@@ -50,6 +50,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
       'too_many_pages' => l10n.faxRefuseTooManyPages('${notice?.max ?? 200}'),
       'full' => l10n.desktopFaxRefusedFull,
       'unreadable' => l10n.desktopFaxUnreadable,
+      'cancelled' => l10n.desktopFaxPopupCancelled,
       'needs-admin' => l10n.desktopFaxStateNeedsAdmin,
       'no-spooler' => l10n.desktopFaxStateNoSpooler,
       'stuck' => l10n.desktopFaxStateStuck(next.status.name ?? 'NeoPBX Fax'),
@@ -60,7 +61,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     if (notice != null) ref.read(faxPrinterProvider.notifier).dismiss();
     final strip = ref.read(stripProvider);
     if (!strip.expanded && ref.read(stripDockedProvider)) ref.read(stripProvider.notifier).dial();
-    unawaited(ref.read(desktopWindowProvider).show());
+    if (notice != null || previous?.held == null) unawaited(ref.read(desktopWindowProvider).show());
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(words),

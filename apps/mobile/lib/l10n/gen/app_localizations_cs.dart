@@ -1584,6 +1584,21 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'Přidat stránky';
+
+  @override
+  String get desktopFaxPopupAnother => 'Přišel další výtisk';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Tisk byl zrušen.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Načítání stránek';
+
+  @override
+  String get desktopFaxPopupMore => 'Další možnosti';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 výtisk čeká';
 
   @override

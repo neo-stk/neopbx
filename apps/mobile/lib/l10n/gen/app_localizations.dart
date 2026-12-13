@@ -2941,6 +2941,36 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_popup_add
+  ///
+  /// In en, this message translates to:
+  /// **'Add pages'**
+  String get desktopFaxPopupAdd;
+
+  /// Product key mobile.desktop.fax_popup_another
+  ///
+  /// In en, this message translates to:
+  /// **'Another printout arrived'**
+  String get desktopFaxPopupAnother;
+
+  /// Product key mobile.desktop.fax_popup_cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'The print was cancelled.'**
+  String get desktopFaxPopupCancelled;
+
+  /// Product key mobile.desktop.fax_popup_getting
+  ///
+  /// In en, this message translates to:
+  /// **'Getting pages'**
+  String get desktopFaxPopupGetting;
+
+  /// Product key mobile.desktop.fax_popup_more
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get desktopFaxPopupMore;
+
   /// Product key mobile.desktop.fax_printouts_waiting_one
   ///
   /// In en, this message translates to:

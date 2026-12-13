@@ -1575,6 +1575,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => '添加页面';
+
+  @override
+  String get desktopFaxPopupAnother => '又收到了一份打印件';
+
+  @override
+  String get desktopFaxPopupCancelled => '打印已取消。';
+
+  @override
+  String get desktopFaxPopupGetting => '正在获取页面';
+
+  @override
+  String get desktopFaxPopupMore => '更多选项';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 份打印件等待中';
 
   @override
@@ -5835,6 +5850,21 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String desktopEnrolReplaceNote(String account) {
     return '此電腦已在此電話系統上登入 $account。繼續將取代該登入。';
   }
+
+  @override
+  String get desktopFaxPopupAdd => '新增頁面';
+
+  @override
+  String get desktopFaxPopupAnother => '又收到了一份列印文件';
+
+  @override
+  String get desktopFaxPopupCancelled => '已取消列印。';
+
+  @override
+  String get desktopFaxPopupGetting => '正在取得頁面';
+
+  @override
+  String get desktopFaxPopupMore => '更多選項';
 
   @override
   String get desktopFaxPrintoutsWaitingOne => '1 份列印文件等待中';

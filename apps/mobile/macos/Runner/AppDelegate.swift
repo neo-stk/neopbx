@@ -354,7 +354,7 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
 /// the strip at a screen edge as a borderless window over others on every
 /// Space. macOS keeps no screen edge free for an app, so other windows can
 /// go under it; the settings say so.
-final class DesktopWindowPlugin: NSObject, FlutterPlugin {
+final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
   static weak var window: NSWindow?
   /// The tray is there: closing the window asks the app (onClose).
   static var closeToTray = false
@@ -385,6 +385,29 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   }
 
   private var right = true
+  private var faxWindow: NSWindow?
+
+  private func faxPopup(width: CGFloat, height: CGFloat) {
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.title = "NeoPBX Fax"
+    window.contentViewController = FlutterViewController()
+    window.contentMinSize = NSSize(width: 320, height: 440)
+    window.setContentSize(NSSize(width: width, height: height))
+    window.level = .floating
+    window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+    window.delegate = self
+    window.center()
+    faxWindow = window
+    NSApp.activate(ignoringOtherApps: true)
+    window.makeKeyAndOrderFront(nil)
+  }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    Self.windowChannel?.invokeMethod("onFaxClose", arguments: nil)
+    return false
+  }
 
   /// The small incoming-call window at the lower corner on the strip's side,
   /// over other programs, without taking the keyboard.
@@ -486,6 +509,15 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
       func v(_ k: String) -> CGFloat { CGFloat((args[k] as? NSNumber)?.doubleValue ?? 0) }
       let l = v("left"), t = v("top"), r = v("right"), b = v("bottom")
       w.setFrame(NSRect(x: l, y: Self.top - b, width: r - l, height: b - t), display: true)
+      result(nil)
+    case "faxPopup":
+      let args = call.arguments as? [String: Any] ?? [:]
+      faxPopup(width: CGFloat((args["width"] as? NSNumber)?.doubleValue ?? 392),
+               height: CGFloat((args["height"] as? NSNumber)?.doubleValue ?? 720))
+      result(nil)
+    case "closeFaxPopup":
+      faxWindow?.close()
+      faxWindow = nil
       result(nil)
     case "popup":
       let args = call.arguments as? [String: Any] ?? [:]

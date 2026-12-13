@@ -1575,6 +1575,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'ページを追加';
+
+  @override
+  String get desktopFaxPopupAnother => '別の印刷データが届きました';
+
+  @override
+  String get desktopFaxPopupCancelled => '印刷がキャンセルされました。';
+
+  @override
+  String get desktopFaxPopupGetting => 'ページを取得中';
+
+  @override
+  String get desktopFaxPopupMore => 'その他のオプション';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '印刷物 1 件が待機中';
 
   @override

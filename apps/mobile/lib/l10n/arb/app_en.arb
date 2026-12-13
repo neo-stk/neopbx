@@ -2323,6 +2323,26 @@
       }
     }
   },
+  "desktopFaxPopupAdd": "Add pages",
+  "@desktopFaxPopupAdd": {
+    "description": "Product key mobile.desktop.fax_popup_add"
+  },
+  "desktopFaxPopupAnother": "Another printout arrived",
+  "@desktopFaxPopupAnother": {
+    "description": "Product key mobile.desktop.fax_popup_another"
+  },
+  "desktopFaxPopupCancelled": "The print was cancelled.",
+  "@desktopFaxPopupCancelled": {
+    "description": "Product key mobile.desktop.fax_popup_cancelled"
+  },
+  "desktopFaxPopupGetting": "Getting pages",
+  "@desktopFaxPopupGetting": {
+    "description": "Product key mobile.desktop.fax_popup_getting"
+  },
+  "desktopFaxPopupMore": "More options",
+  "@desktopFaxPopupMore": {
+    "description": "Product key mobile.desktop.fax_popup_more"
+  },
   "desktopFaxPrintoutsWaitingOne": "1 printout waiting",
   "@desktopFaxPrintoutsWaitingOne": {
     "description": "Product key mobile.desktop.fax_printouts_waiting_one"

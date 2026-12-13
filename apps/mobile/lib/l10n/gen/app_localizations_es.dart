@@ -1590,6 +1590,21 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'Añadir páginas';
+
+  @override
+  String get desktopFaxPopupAnother => 'Ha llegado otra impresión';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Se canceló la impresión.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Cargando páginas';
+
+  @override
+  String get desktopFaxPopupMore => 'Más opciones';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 impresión en espera';
 
   @override

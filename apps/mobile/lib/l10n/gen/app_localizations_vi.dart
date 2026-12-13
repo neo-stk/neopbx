@@ -1584,6 +1584,21 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'Thêm trang';
+
+  @override
+  String get desktopFaxPopupAnother => 'Đã nhận thêm một bản in';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Đã hủy in.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Đang tải trang';
+
+  @override
+  String get desktopFaxPopupMore => 'Tùy chọn khác';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 bản in đang chờ';
 
   @override

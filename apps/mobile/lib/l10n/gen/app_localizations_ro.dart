@@ -1589,6 +1589,21 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPopupAdd => 'Adaugă pagini';
+
+  @override
+  String get desktopFaxPopupAnother => 'A sosit un alt document tipărit';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Imprimarea a fost anulată.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Se încarcă paginile';
+
+  @override
+  String get desktopFaxPopupMore => 'Mai multe opțiuni';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 imprimare așteaptă';
 
   @override
