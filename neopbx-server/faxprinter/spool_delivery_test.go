@@ -4,9 +4,48 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 )
+
+func TestWindowsStreamIdentifiesTheJobBeforeRenderAndAtRefusal(t *testing.T) {
+	server, jobs := startServer(t, 10<<20)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	queue := &fakeSpooler{file: file, content: map[uint32]string{}, submitted: map[uint32]time.Time{}}
+	now := time.Now().UTC()
+	control := &Control{Manage: true, Setup: &fakeSetup{in: true}, clock: func() time.Time { return now }}
+	resume := make(chan struct{})
+	release := sync.OnceFunc(func() { close(resume) })
+	spool := &Spool{Queue: queue, Jobs: jobs, Dir: filepath.Join(dir, "taken"), File: file, Tick: time.Millisecond,
+		Render: func(string, string) ([]string, error) { <-resume; return nil, ErrSpoolTooManyPages }}
+	control.AttachSpool(spool)
+	if waiting := control.Apply(true, false).Waiting; waiting == nil || waiting.Count != 0 {
+		t.Fatalf("empty activation: %+v", waiting)
+	}
+	jobs.pause(false, false)
+	queue.jobs = []uint32{23}
+	queue.content[23], queue.submitted[23] = "pdf", now.Add(time.Second)
+	now = now.Add(2 * time.Second)
+	read, closeStream := openJobStream(t, server)
+	defer closeStream()
+	read()
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { release(); close(stop); <-stopped }()
+	accepted := read()
+	if len(accepted.Jobs) != 1 || accepted.Jobs[0].State != "pending" || accepted.Jobs[0].Offer == nil || *accepted.Jobs[0].Offer || accepted.Jobs[0].Queued == "" || accepted.Jobs[0].ID == "" {
+		t.Fatalf("fresh job before rendering: %+v", accepted)
+	}
+	if listed, pending := jobs.snapshot(); len(listed) != 0 || pending != 1 {
+		t.Fatalf("%d listed, %d pending", len(listed), pending)
+	}
+	release()
+	if event := read(); event.Type != "refused" || event.ID != accepted.Jobs[0].ID || event.Reason != "too_many_pages" || len(event.Jobs) != 0 {
+		t.Fatalf("wrong refusal: %+v", event)
+	}
+}
 
 func TestWindowsWaitingCountsAllJobsAndTheExistingFile(t *testing.T) {
 	jobs := NewJobs()

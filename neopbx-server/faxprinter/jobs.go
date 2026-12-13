@@ -31,7 +31,10 @@ const MaxWaitingPages = 1000
 // Event is what the app hears: the printouts changed, a printout was
 // refused, or the printer's state changed.
 type Event struct {
-	Type string `json:"type"`
+	Type   string    `json:"type"`
+	ID     string    `json:"id,omitempty"`
+	Replay bool      `json:"replay,omitempty"`
+	Jobs   []jobView `json:"jobs"`
 	// For "refused": why (unreadable, too_many_pages, full) and the document's name
 	Reason string `json:"reason,omitempty"`
 	Name   string `json:"name,omitempty"`
@@ -45,9 +48,8 @@ type Jobs struct {
 	list      []*Printout
 	subs      map[chan Event]bool
 	converts  chan Document
-	pending   int
+	pending   []*admission
 	paused    bool
-	pausedAt  time.Time
 	holdOnEOF bool
 	quitting  bool
 	discard   bool
@@ -109,8 +111,11 @@ func newJobs(convert func(Document) (*Printout, error)) *Jobs {
 }
 
 type admission struct {
+	id       string
 	received time.Time
 	queued   bool
+	delivery *Delivery
+	offer    bool
 }
 
 func (j *Jobs) begin() *admission {
@@ -119,14 +124,25 @@ func (j *Jobs) begin() *admission {
 	if j.paused || j.quitting || j.eof {
 		return nil
 	}
-	j.pending++
-	return &admission{received: time.Now()}
+	work := &admission{id: newID(), received: time.Now()}
+	j.pending = append(j.pending, work)
+	return work
+}
+
+func (j *Jobs) accept(work *admission, delivery *Delivery) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	work.queued = true
+	work.delivery = delivery
+	j.publish(Event{Type: "printouts"}, true)
 }
 
 func (j *Jobs) pause(paused, explicit bool) {
 	j.mu.Lock()
-	if paused && !j.paused {
-		j.pausedAt = time.Now()
+	if paused {
+		for _, work := range j.pending {
+			work.offer = true
+		}
 	}
 	if explicit {
 		for index, printout := range j.list {
@@ -135,18 +151,25 @@ func (j *Jobs) pause(paused, explicit bool) {
 	}
 	j.holdOnEOF = paused && (explicit || j.holdOnEOF)
 	j.paused = paused
+	if paused && (len(j.pending) > 0 || explicit && len(j.list) > 0) {
+		j.publish(Event{Type: "printouts"}, true)
+	}
 	j.mu.Unlock()
 }
 
 func (printout *Printout) asOffer() *Printout {
 	copy := *printout
+	copy.Delivery = printout.Delivery.asOffer()
+	return &copy
+}
+
+func (original *Delivery) asOffer() *Delivery {
 	delivery := Delivery{}
-	if printout.Delivery != nil {
-		delivery = *printout.Delivery
+	if original != nil {
+		delivery = *original
 	}
 	delivery.OfferOnly = true
-	copy.Delivery = &delivery
-	return &copy
+	return &delivery
 }
 
 func (j *Jobs) accepting() bool {
@@ -158,7 +181,7 @@ func (j *Jobs) accepting() bool {
 func (j *Jobs) snapshot() ([]*Printout, int) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return slices.Clone(j.list), j.pending
+	return slices.Clone(j.list), len(j.pending)
 }
 
 func (j *Jobs) quit(action string) (listed, pending int, ok bool) {
@@ -181,7 +204,7 @@ func (j *Jobs) quit(action string) (listed, pending int, ok bool) {
 	default:
 		return 0, 0, false
 	}
-	return len(j.list), j.pending, true
+	return len(j.list), len(j.pending), true
 }
 
 func (j *Jobs) WaitForDecision() {
@@ -189,7 +212,7 @@ func (j *Jobs) WaitForDecision() {
 	defer done()
 	j.mu.Lock()
 	j.eof = true
-	for (j.holdOnEOF || j.quitting) && !j.discard && (j.pending != 0 || len(j.list) != 0) {
+	for (j.holdOnEOF || j.quitting) && !j.discard && (len(j.pending) != 0 || len(j.list) != 0) {
 		j.mu.Unlock()
 		<-events
 		j.mu.Lock()
@@ -205,35 +228,31 @@ func (j *Jobs) Add(d Document) {
 			return
 		}
 	}
-	d.work.queued = true
+	j.accept(d.work, d.Delivery)
 	select {
 	case j.converts <- d:
 	default:
-		j.finish(nil)
-		j.emit(Event{Type: "refused", Reason: "full", Name: d.Name})
+		j.finish(d.work, nil, "full", d.Name)
 	}
 }
 
 func (j *Jobs) convertLoop(convert func(Document) (*Printout, error)) {
 	for d := range j.converts {
 		p, err := convert(d)
-		j.finish(p)
+		var reason string
 		switch {
 		case errors.Is(err, ErrTooManyPages):
-			j.emit(Event{Type: "refused", Reason: "too_many_pages", Name: d.Name, Max: MaxPages})
+			reason = "too_many_pages"
 		case err != nil:
-			j.emit(Event{Type: "refused", Reason: "unreadable", Name: d.Name})
+			reason = "unreadable"
 		}
+		j.finish(d.work, p, reason, d.Name)
 	}
 }
 
 // Convert turns a document into a printout of fax pages and previews.
 func Convert(d Document) (*Printout, error) {
-	received := time.Now()
-	if d.work != nil {
-		received = d.work.received
-	}
-	printout, err := printoutOf(d.Name, received, func(each func(GrayPage) error) error {
+	printout, err := printoutOf(d.Name, d.work, func(each func(GrayPage) error) error {
 		_, err := ReadDocument(d.Format, d.Data, MaxPages, each)
 		return err
 	})
@@ -244,8 +263,11 @@ func Convert(d Document) (*Printout, error) {
 }
 
 // printoutOf makes a printout of the pages a reader hands on.
-func printoutOf(name string, received time.Time, read func(each func(GrayPage) error) error) (*Printout, error) {
-	p := &Printout{ID: newID(), Name: name, Received: received}
+func printoutOf(name string, work *admission, read func(each func(GrayPage) error) error) (*Printout, error) {
+	if work == nil {
+		work = &admission{id: newID(), received: time.Now()}
+	}
+	p := &Printout{ID: work.id, Name: name, Received: work.received}
 	err := read(func(g GrayPage) error {
 		if len(p.Pages) >= MaxPages {
 			return ErrTooManyPages
@@ -263,20 +285,32 @@ func printoutOf(name string, received time.Time, read func(each func(GrayPage) e
 	return p, nil
 }
 
-func (j *Jobs) finish(p *Printout) {
+func (j *Jobs) finish(work *admission, p *Printout, reason, name string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.pending--
+	index := slices.Index(j.pending, work)
+	j.pending = slices.Delete(j.pending, index, index+1)
 	if p == nil {
-		if j.paused || j.quitting || j.eof {
-			j.notify(Event{Type: "printouts"})
+		if reason != "" {
+			event := Event{Type: "refused", ID: work.id, Reason: reason, Name: name}
+			if reason == "too_many_pages" {
+				event.Max = MaxPages
+			}
+			j.notify(event)
+		} else {
+			j.publish(Event{Type: "printouts"}, !j.paused && !j.quitting && !j.eof)
 		}
 		return
 	}
-	if !p.Received.After(j.pausedAt) {
-		p = p.asOffer()
-	}
+	p.Delivery = work.marker()
 	j.putLocked(p)
+}
+
+func (work *admission) marker() *Delivery {
+	if work.offer {
+		return work.delivery.asOffer()
+	}
+	return work.delivery
 }
 
 func (j *Jobs) putLocked(p *Printout) {
@@ -285,7 +319,7 @@ func (j *Jobs) putLocked(p *Printout) {
 		n += len(q.Pages)
 	}
 	if n > MaxWaitingPages {
-		j.notify(Event{Type: "refused", Reason: "full", Name: p.Name})
+		j.notify(Event{Type: "refused", ID: p.ID, Reason: "full", Name: p.Name})
 		return
 	}
 	j.list = append(j.list, p)
@@ -343,8 +377,11 @@ func (j *Jobs) JoinNext(id string, maxPages int) error {
 		j.mu.Unlock()
 		return ErrJoinTooLarge
 	}
-	joined := &Printout{ID: cur.ID, Name: cur.Name, Received: cur.Received,
+	joined := &Printout{ID: cur.ID, Name: cur.Name, Received: cur.Received, Delivery: cur.Delivery,
 		Pages: append(slices.Clone(cur.Pages), next.Pages...)}
+	if next.Delivery != nil && next.Delivery.OfferOnly {
+		joined.Delivery = joined.Delivery.asOffer()
+	}
 	tif, err := document.WriteTIFF(joined.Pages)
 	if err != nil {
 		j.mu.Unlock()
@@ -363,11 +400,20 @@ func (p *Printout) TIFF() []byte { return p.tiff }
 
 // Subscribe returns a channel of events and its end.
 func (j *Jobs) Subscribe() (chan Event, func()) {
+	_, events, stop := j.subscribe(false)
+	return events, stop
+}
+
+func (j *Jobs) subscribe(stream bool) (Event, chan Event, func()) {
 	ch := make(chan Event, 32)
+	var initial Event
 	j.mu.Lock()
-	j.subs[ch] = true
+	j.subs[ch] = stream
+	if stream {
+		initial = Event{Type: "printouts", Replay: true, Jobs: j.viewsLocked()}
+	}
 	j.mu.Unlock()
-	return ch, func() {
+	return initial, ch, func() {
 		j.mu.Lock()
 		delete(j.subs, ch)
 		j.mu.Unlock()
@@ -381,10 +427,27 @@ func (j *Jobs) emit(e Event) {
 }
 
 func (j *Jobs) notify(e Event) {
-	for ch := range j.subs {
+	j.publish(e, false)
+}
+
+func (j *Jobs) publish(event Event, streamOnly bool) {
+	for ch, stream := range j.subs {
+		if !stream && streamOnly {
+			continue
+		}
+		if stream && event.Jobs == nil {
+			event.Jobs = j.viewsLocked()
+		}
 		select {
-		case ch <- e:
+		case ch <- event:
 		default:
+			if stream {
+				select {
+				case <-ch:
+				default:
+				}
+				ch <- event
+			}
 		}
 	}
 }

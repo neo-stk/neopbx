@@ -159,14 +159,13 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	defer os.RemoveAll(s.Dir)
 	// One printout is drawn at a time, in the order they were printed
 	type acceptedPDF struct {
-		file     string
-		received time.Time
-		delivery *Delivery
+		file string
+		work *admission
 	}
 	taken := make(chan acceptedPDF, 64)
 	go func() {
 		for pdf := range taken {
-			s.take(pdf.file, pdf.received, pdf.delivery)
+			s.take(pdf.file, pdf.work)
 		}
 	}()
 	defer close(taken)
@@ -216,11 +215,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				continue
 			}
 			if err := os.Rename(s.File, to); err != nil {
-				s.Jobs.finish(nil)
+				s.Jobs.finish(work, nil, "", "")
 				continue
 			}
+			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			select {
-			case taken <- acceptedPDF{to, work.received, s.control.spoolDelivery(released, submitted)}:
+			case taken <- acceptedPDF{to, work}:
 			case <-stop:
 				return
 			}
@@ -303,9 +303,10 @@ func (s *Spool) log(format string, a ...any) {
 	}
 }
 
-func (s *Spool) take(pdf string, received time.Time, delivery *Delivery) {
+func (s *Spool) take(pdf string, work *admission) {
 	var result *Printout
-	defer func() { s.Jobs.finish(result) }()
+	reason := "unreadable"
+	defer func() { s.Jobs.finish(work, result, reason, "") }()
 	defer os.Remove(pdf)
 	out := strings.TrimSuffix(pdf, ".pdf")
 	if err := os.MkdirAll(out, 0o700); err != nil {
@@ -315,15 +316,14 @@ func (s *Spool) take(pdf string, received time.Time, delivery *Delivery) {
 	defer os.RemoveAll(out)
 	files, err := s.Render(pdf, out)
 	if errors.Is(err, ErrSpoolTooManyPages) {
-		s.Jobs.emit(Event{Type: "refused", Reason: "too_many_pages", Max: MaxPages})
+		reason = "too_many_pages"
 		return
 	}
 	if err != nil || len(files) == 0 {
 		s.log("spool: the PDF was not drawn: %v", err)
-		s.Jobs.emit(Event{Type: "refused", Reason: "unreadable"})
 		return
 	}
-	p, err := printoutOf("", received, func(each func(GrayPage) error) error {
+	p, err := printoutOf("", work, func(each func(GrayPage) error) error {
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -341,13 +341,11 @@ func (s *Spool) take(pdf string, received time.Time, delivery *Delivery) {
 	})
 	if err != nil {
 		s.log("spool: %v", err)
-		s.Jobs.emit(Event{Type: "refused", Reason: "unreadable"})
 		return
 	}
 	// The files go before the app hears of the printout
 	_ = os.RemoveAll(out)
 	_ = os.Remove(pdf)
-	p.Delivery = delivery
 	result = p
 }
 
