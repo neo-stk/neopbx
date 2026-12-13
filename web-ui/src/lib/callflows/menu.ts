@@ -13,7 +13,7 @@ import { connect } from './model.ts';
 export const MENU_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '*', '#'] as const;
 
 /** Prompts of the catalogue that say what one key does; their placeholder is the key */
-export const OPTION_PROMPT = /^ivr\.option_/;
+export const OPTION_PROMPT = /^(?:ivr\.option_|recording\.ask_key$)/;
 
 type Item = Record<string, unknown>;
 

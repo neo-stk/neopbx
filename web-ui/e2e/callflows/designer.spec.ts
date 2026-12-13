@@ -563,11 +563,12 @@ test.describe('call flows as the owner', () => {
 		await expect(page.getByRole('heading', { level: 1, name: 'E2E consent' })).toBeVisible();
 		// Only the key 1 records (P100)
 		await expect(step(page, 'If they press 1')).toBeVisible();
-		await expect(step(page, 'Record nothing on this call')).toBeVisible();
+		await expect(step(page, 'Do not record the conversation')).toBeVisible();
 		await expect(step(page, 'Record the call once someone answers')).toBeVisible();
-		await step(page, 'Record nothing on this call').click();
+		await step(page, 'Do not record the conversation').click();
+		await expect(page.getByText('Voice messages and speech input are recorded separately.')).toBeVisible();
 		await page.getByRole('combobox', { name: 'Recording' }).selectOption('yes');
-		await expect(step(page, 'Record nothing on this call')).toHaveCount(0);
+		await expect(step(page, 'Do not record the conversation')).toHaveCount(0);
 		await more(page, 'Delete call flow…');
 		await confirm(page, 'Delete E2E consent?', 'Delete');
 	});

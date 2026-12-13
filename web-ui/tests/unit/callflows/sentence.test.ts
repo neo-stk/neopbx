@@ -102,7 +102,7 @@ describe('sentence', () => {
 		expect(sentence(node('record_call', { record: 'yes' }), names, t)).toBe(
 			'Record the call once someone answers'
 		);
-		expect(sentence(node('record_call', { record: 'no' }), names, t)).toBe('Record nothing on this call');
+		expect(sentence(node('record_call', { record: 'no' }), names, t)).toBe('Do not record the conversation');
 	});
 
 	test('the message steps say what goes where', () => {

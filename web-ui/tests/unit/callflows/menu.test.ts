@@ -41,6 +41,13 @@ const menu = (d: FlowDocument): FlowNode => d.nodes.find((n) => n.id === 'menu')
 const sales = { prompt: 'ivr.option_sales', vars: { key: "'1'" } };
 
 describe('menu options', () => {
+	test('the consent question says the key that leads to agreement', () => {
+		const original = doc([{ prompt: 'recording.ask_key', vars: { key: "'1'" } }], ['1']);
+		const changed = setOptionKey(original, menu(original), '1', '2');
+		expect(menu(changed).config.prompts).toEqual([{ prompt: 'recording.ask_key', vars: { key: "'2'" } }]);
+		expect(changed.edges).toContainEqual({ from: 'menu', port: '2', to: 'sales' });
+	});
+
 	test('each key says its own prompt, and the greeting is the rest', () => {
 		const d = doc([welcome, sales, closing], ['1', '2']);
 		expect(menuOptions(menu(d))).toEqual([

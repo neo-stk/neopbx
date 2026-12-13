@@ -360,6 +360,7 @@ const (
 	// valueLimitFallback says the call took a fallback at the visit limit.
 	valueLimitFallback = "callflow.limit_fallback"
 	valueFlowTime      = "callflow.time"
+	valueConsent       = "callflow.consent"
 )
 
 // valueResume keeps where a flow goes on after the call it put through

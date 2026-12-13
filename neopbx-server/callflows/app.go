@@ -64,6 +64,8 @@ type app struct {
 	recording string
 	digits    string
 	typeahead string
+	question  bool
+	yesKey    string
 	noInput   int
 	invalid   int
 	next      func(c *engine.Call)
@@ -459,9 +461,11 @@ func (a *app) goTo(c *engine.Call, id string) {
 	case *QueueStatusConfig:
 		a.queueStatus(c, cfg)
 	case *RecordCallConfig:
-		// The recording part reads it once the call is answered
-		c.SetValue(engine.ValueRecording, cfg.Record)
-		a.leave(c, "next", cfg.Record)
+		if cfg.Record == "no" || c.StringValue(engine.ValueRecording) != "no" || c.StringValue(valueConsent) == "yes" {
+			c.SetValue(engine.ValueRecording, cfg.Record)
+		}
+		c.SetValue(valueConsent, nil)
+		a.leave(c, "next", c.StringValue(engine.ValueRecording))
 	case *SetLanguageConfig:
 		// The call speaks this language from here: this flow's prompts, and
 		// the menus and queues it goes on to.
@@ -491,6 +495,16 @@ func (a *app) goTo(c *engine.Call, id string) {
 func (a *app) leave(c *engine.Call, port, detail string) {
 	if a.gone(c) || a.st == stDone {
 		return
+	}
+	if a.question {
+		switch port {
+		case "timeout":
+			a.consent(c, "no_answer")
+		case a.yesKey:
+			a.consent(c, "yes")
+		default:
+			a.consent(c, "no")
+		}
 	}
 	a.trace(c, "port", port, detail)
 	next, ok := a.node.Next[port]
@@ -546,6 +560,10 @@ func (a *app) items(c *engine.Call, list []Item) ([]SayItem, error) {
 func (a *app) say(c *engine.Call, list []Item, st state, then func(c *engine.Call)) {
 	items, err := a.items(c, list)
 	if err != nil {
+		if a.question {
+			a.questionFailed(c)
+			return
+		}
 		a.fail(c, err)
 		return
 	}
@@ -563,6 +581,10 @@ func (a *app) say(c *engine.Call, list []Item, st state, then func(c *engine.Cal
 }
 
 func (a *app) playItems(c *engine.Call, items []SayItem, st state, then func(c *engine.Call)) {
+	failed := then
+	if a.question {
+		failed = a.questionFailed
+	}
 	var keep []SayItem
 	for _, it := range items {
 		if it.Prompt != "" || it.Media != "" {
@@ -570,21 +592,38 @@ func (a *app) playItems(c *engine.Call, items []SayItem, st state, then func(c *
 		}
 	}
 	if len(keep) == 0 || a.r.Speaker == nil {
-		then(c)
+		failed(c)
 		return
 	}
-	media, err := a.r.Speaker.Media(a.languages, keep, c.Now())
+	var media []string
+	var err error
+	if a.question {
+		for _, item := range keep {
+			part, resolveErr := a.r.Speaker.Media(a.languages, []SayItem{item}, c.Now())
+			if item.Prompt == "recording.ask_key" {
+				key := item.Values["key"].Text()
+				if resolveErr != nil || len(part) == 0 || a.yesKey != "" || !slices.Contains(a.node.Config.(*MenuConfig).Options, key) {
+					a.questionFailed(c)
+					return
+				}
+				a.yesKey = key
+			}
+			media = append(media, part...)
+		}
+	} else {
+		media, err = a.r.Speaker.Media(a.languages, keep, c.Now())
+	}
 	if err != nil || len(media) == 0 {
 		if err != nil {
 			c.Logger().Warn("the flow's prompts do not resolve", "flow", a.ref.ID, "err", err)
 		}
-		then(c)
+		failed(c)
 		return
 	}
 	id, err := c.Play(c.Caller(), media...)
 	if err != nil {
 		c.Logger().Warn("the flow's prompts did not play", "flow", a.ref.ID, "err", err)
-		then(c)
+		failed(c)
 		return
 	}
 	a.playback, a.st, a.next = id, st, then
@@ -625,10 +664,29 @@ func (a *app) synthesize(c *engine.Call, items []SayItem, st state, then func(c 
 	})
 }
 
+func (a *app) consent(c *engine.Call, outcome string) {
+	now := c.Now()
+	c.AppendSegment(engine.Segment{Kind: "call_flow_consent", Target: a.ref, Result: outcome, StartedAt: now, EndedAt: now})
+	if outcome != "asked" {
+		a.question = false
+		c.SetValue(valueConsent, outcome)
+	}
+}
+
+func (a *app) questionFailed(c *engine.Call) {
+	a.consent(c, "failed")
+	a.leave(c, "timeout", "")
+}
+
 // prompt plays the prompts of a menu, input, record or speech input; a key
 // stops them (except for record and speech input), then the component
 // waits.
 func (a *app) prompt(c *engine.Call, list []Item) {
+	if _, menu := a.node.Config.(*MenuConfig); menu && slices.ContainsFunc(list, func(item Item) bool { return item.Prompt == "recording.ask_key" }) {
+		a.question, a.yesKey, a.typeahead = true, "", ""
+		c.SetValue(valueConsent, nil)
+		c.SetValue(engine.ValueRecording, "no")
+	}
 	if a.typeahead != "" {
 		if _, ok := a.node.Config.(*MenuConfig); ok {
 			k := a.typeahead
@@ -740,6 +798,14 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 		a.playback = ""
 		a.waited()
+		if a.question && a.st == stPrompting {
+			if ev.Playback.State != asterisk.PlaybackDone {
+				a.next = nil
+				a.questionFailed(c)
+				return
+			}
+			a.consent(c, "asked")
+		}
 		if next := a.next; next != nil {
 			a.next = nil
 			next(c)
@@ -774,6 +840,9 @@ func (a *app) dtmf(c *engine.Call, digit string) {
 			a.leave(c, "next", "key "+digit)
 		}
 	case stPrompting:
+		if a.question {
+			return
+		}
 		switch a.node.Config.(type) {
 		case *MenuConfig, *InputConfig:
 			a.stopPlayback(c)
@@ -810,6 +879,9 @@ func (a *app) key(c *engine.Call, k string) {
 		if a.invalid >= intOr(cfg.MaxInvalid, 3) {
 			a.leave(c, "invalid", "key "+k)
 			return
+		}
+		if a.question {
+			a.consent(c, "no")
 		}
 		a.notice(c, "general.invalid_choice", func(c *engine.Call) { a.prompt(c, cfg.Prompts) })
 	case *InputConfig:
@@ -913,6 +985,9 @@ func (a *app) Timer(c *engine.Call, name string) {
 				a.leave(c, "timeout", "")
 				return
 			}
+			if a.question {
+				a.consent(c, "no_answer")
+			}
 			a.prompt(c, cfg.Prompts)
 		case *InputConfig:
 			a.inputTimeout(c, cfg)
@@ -957,6 +1032,9 @@ func (a *app) stopRecording(c *engine.Call, keep bool) (string, time.Duration) {
 }
 
 func (a *app) Leave(c *engine.Call) {
+	if a.question {
+		a.consent(c, "no_answer")
+	}
 	if a.p != nil {
 		a.budget.used += c.Now().Sub(a.entered)
 		c.SetValue(valueFlowTime, a.budget)

@@ -249,6 +249,36 @@ describe('call presentation helpers', () => {
 });
 
 describe('buildCallPath', () => {
+	test('shows the question and the decision independently of step names', () => {
+		const call = sampleCall({
+			segments: ['asked', 'yes', 'no', 'no_answer', 'failed'].map((result) => ({
+				kind: 'call_flow_consent',
+				extension_id: '',
+				device_id: '',
+				trunk_id: '',
+				target_kind: 'call_flow',
+				target_id: '4',
+				started_at: '2026-12-07T11:14:02.000Z',
+				ended_at: '2026-12-07T11:14:02.000Z',
+				duration_ms: 0,
+				result,
+				detail: '',
+				recording_id: ''
+			}))
+		});
+		expect(
+			buildCallPath(call, NAMES, (key) => key)
+				.filter((step) => step.title === 'supervisor.path_flow_consent')
+				.map((step) => step.detail)
+		).toEqual([
+			'supervisor.path_flow_consent_asked',
+			'recordings.yes',
+			'recordings.no',
+			'callflows.test_no_answer',
+			'supervisor.path_flow_consent_failed'
+		]);
+	});
+
 	test('explains why chat refused a flow text', () => {
 		const call = sampleCall({
 			segments: [

@@ -86,6 +86,7 @@ type span struct {
 
 // pendingStart waits for an announcement before a span starts.
 type pendingStart struct {
+	parties   string
 	reason    string
 	by        string
 	account   int64
@@ -168,13 +169,24 @@ func (r *recorder) facts(c *engine.Call) Facts {
 
 func (r *recorder) Changed(c *engine.Call) {
 	r.decision = Decide(r.svc.rules(), r.facts(c))
+	if r.pending != nil && r.pending.parties != partyKey(c) {
+		playback := r.pending.playback
+		r.pending = nil
+		_ = c.StopPlaybackFor(playback)
+		r.autoTried, r.flowTried = false, false
+	}
+	if len(c.Parties()) < 2 {
+		r.endSpan(c, "parties_changed")
+		r.autoTried, r.flowTried, r.announced = false, false, false
+		return
+	}
 	if r.span != nil {
 		key := partyKey(c)
-		if key == r.span.key {
+		if key == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
 			return
 		}
 		r.endSpan(c, "parties_changed")
-		if len(c.Parties()) < 2 || refused(c) {
+		if refused(c) {
 			return
 		}
 		// The new parties are recorded only when the rules still ask for it
@@ -190,8 +202,9 @@ func (r *recorder) Changed(c *engine.Call) {
 			if r.decision.Rule != nil {
 				ruleID = r.decision.Rule.ID
 			}
-		case reason == ReasonFlow:
-			// The caller agreed to this call being recorded
+		case reason == ReasonFlow && !r.decision.MayStart(""):
+			r.flowTried = false
+			return
 		case !r.decision.MayStart(by):
 			return
 		}
@@ -207,7 +220,7 @@ func (r *recorder) Changed(c *engine.Call) {
 		return
 	}
 	if c.StringValue(engine.ValueRecording) == "yes" {
-		if !r.flowTried {
+		if !r.flowTried && r.decision.MayStart("") {
 			r.flowTried = true
 			if !r.svc.MayRecord() {
 				r.svc.storageFullHit()
@@ -261,7 +274,7 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		c.AddSpan(engine.Segment{Kind: "recording", Result: "notice_failed", EndedAt: c.Now()})
 		return
 	}
-	r.pending = &pendingStart{reason: reason, by: by, account: account, playback: id}
+	r.pending = &pendingStart{reason: reason, by: by, account: account, playback: id, parties: partyKey(c)}
 	if key == "recording.notice_key" {
 		r.pending.objection = r.decision.ObjectionKey
 	}
@@ -371,7 +384,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if r.pending != nil && e.Playback.ID == r.pending.playback {
 			p := r.pending
 			r.pending = nil
-			if r.objected {
+			if r.objected || p.parties != partyKey(c) || (p.reason == ReasonFlow && !r.decision.MayStart("")) {
 				return
 			}
 			r.announced = r.announced || p.reason == ReasonRule || r.decision.Announcement != AnnounceNone

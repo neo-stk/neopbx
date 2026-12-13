@@ -109,7 +109,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `make_call` | phone system | `next` | Rings an extension and calls a number from it, now or after the caller hung up |
 | `tag_call` | phone system | `next` | Tags the call with a word or a few (1 to 40 characters), kept in the journal as a segment of kind `tag` with the tag as its detail; the call log filters by it (`GET /api/calls?tag=`, whole tag, without case) and its search finds it. A tag is kept once per call |
 | `show_caller_as` | phone system | `next` | Sets the caller's name the phones show from here, a template such as `VIP {{caller.name}}`: in the record, on the live call, on the phones of the call and on those it rings later. Whitespace folds to one space and other control characters are dropped, at most 80 characters. A lookup provider's name that arrives afterwards does not replace it |
-| `record_call` | phone system | `next` | Says what the caller agreed to about recording (`engine.ValueRecording`): `yes` records the call once someone answers, reason `call_flow`; `no` records nothing on it, whatever the recording rules say. A yes is for the call: a later conversation, after the way after the call, is recorded too. The check warns (`record_without_yes`) at a `yes` reached when the caller says nothing or presses a wrong key, since silence then counts as agreement |
+| `record_call` | phone system | `next` | `yes` records each answered conversation separately, subject to the parties' recording protections. Recording stops before a survey. `no` overrides automatic recording and stays in force across flows until the caller agrees to a new question. Leaving a message (`record`) and speaking to a `speech_input` step make separate recordings. The check warns (`record_without_yes`) when a path from silence or a wrong key leads to a recording step |
 | `queue_status` | phone system | `available`, `busy`, `nobody`, `error` | Goes on by a queue's agents: one free, all logged-in ones busy, or nobody logged in; keeps the callers waiting and the longest wait in seconds. A queue out of the flow's reach (another company's in multi-company mode) takes `error` without being read, also on a draft called from one's own phone |
 | `extension_status` | phone system | `next` | Keeps what an extension is doing in a variable |
 
@@ -336,8 +336,10 @@ The command line has the same as `neopbx call-flows` ([neopbx call-flows](https:
 ## Ready-made flows
 
 `closed_hours` (the office hours, then the team or a message by mail), `menu` (1 for sales, 2 for
-support), `recording_consent` (callers are asked to press 1 if they agree to the call being
-recorded; only then is it, and silence, another key, a hang-up or an error record nothing),
+support), `recording_consent` (press 1 after the question to agree to recording the conversation;
+an early key, silence, another key, a hang-up or a failed question never grants consent).
+The call record shows when the question finished playing and the answer, or why there was none.
+Changing the key also changes the spoken question. Other templates include
 `survey_after_call` (the call goes to the team; when the other side hangs up first, the
 caller rates the call with a key, which goes into the log; it speaks by text to speech), `queue_callback` (press 1 for a callback after the call, or wait in the queue),
 `customer_lookup` (callers the phonebook knows go to their contact, the rest to the front desk),

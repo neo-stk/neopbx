@@ -609,18 +609,24 @@ func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
 	d := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
 		Nodes: []callflows.Node{
 			{ID: "start", Type: callflows.TypeStart, Config: cfg(callflows.StartConfig{})},
+			{ID: "ask", Type: callflows.TypeMenu, Config: cfg(callflows.MenuConfig{
+				Prompts: []callflows.Item{{Prompt: "recording.ask_key", Vars: map[string]string{"key": "'1'"}}},
+				Options: []string{"1"}, TimeoutSeconds: 8, MaxInvalid: 1})},
+			{ID: "declined", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{})},
 			{ID: "answer", Type: callflows.TypeRecordCall, Config: cfg(callflows.RecordCallConfig{Record: "yes"})},
 			{ID: "bob", Type: callflows.TypeTransfer, Config: cfg(callflows.TransferConfig{Target: "destination", Destination: toBob})},
 			{ID: "hold", Type: callflows.TypePlay, Config: cfg(callflows.PlayConfig{Prompts: []callflows.Item{{Prompt: "ivr.welcome"}}})},
 			{ID: "again", Type: callflows.TypeTransfer, Config: cfg(callflows.TransferConfig{Target: "destination", Destination: toBob})},
 		},
-		Edges: []callflows.Edge{{From: "start", Port: "next", To: "answer"}, {From: "answer", Port: "next", To: "bob"},
+		Edges: []callflows.Edge{{From: "start", Port: "next", To: "ask"}, {From: "ask", Port: "1", To: "answer"},
+			{From: "ask", Port: "timeout", To: "declined"}, {From: "ask", Port: "invalid", To: "declined"},
+			{From: "answer", Port: "next", To: "bob"},
 			{From: "bob", Port: "after_call", To: "hold"}, {From: "hold", Port: "next", To: "again"}}}
 	prog, fs := callflows.Check(d, callflows.Env{})
 	if callflows.HasErrors(fs) {
 		t.Fatalf("the flow has problems: %+v", fs)
 	}
-	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone}}
+	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone, "recording.ask_key": flowMenuTone}}
 	rt := &callflows.Runtime{Speaker: speaker, Flows: flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1,
 		PublishedVersion: 1}, Program: prog}}}
 	pbx, svc := recordingPBXWith(t, []calls.Extension{
@@ -644,6 +650,9 @@ func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
 	ctx := pbx.Context()
 	out, err := pbx.Phone("a1").Dial(ctx, "700")
 	must(t, err)
+	must(t, out.Hears(ctx, flowMenuTone))
+	time.Sleep(2200 * time.Millisecond)
+	must(t, out.SendDTMF(ctx, "1"))
 	in, err := pbx.Phone("b1").WaitCall(ctx)
 	must(t, err)
 	must(t, in.Answer(ctx))
@@ -656,8 +665,21 @@ func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
 	must(t, again.Answer(ctx))
 	talk(t, pbx, out, again, pbx.Phone("a1").Tone(), pbx.Phone("b1").Tone(), 3*time.Second)
 	must(t, out.Hangup(ctx))
-	_, err = pbx.WaitEnded(ctx, "c1")
+	journal, err := pbx.WaitEnded(ctx, "c1")
 	must(t, err)
+	var answers []string
+	var recordings []engine.Segment
+	for _, segment := range journal.Segments {
+		switch segment.Kind {
+		case "call_flow_consent":
+			answers = append(answers, segment.Result)
+		case "recording":
+			recordings = append(recordings, segment)
+		}
+	}
+	if strings.Join(answers, ",") != "asked,yes" || len(recordings) != 2 || recordings[1].StartedAt.Sub(recordings[0].EndedAt) < 1900*time.Millisecond {
+		t.Errorf("consent %v, recordings around the two-second prompt: %+v", answers, recordings)
+	}
 	deadline := time.Now().Add(60 * time.Second)
 	for {
 		rows, _, err := recording.List(context.Background(), svc.db, recording.Filter{Scope: "1=1", CallID: "c1", Limit: 10})

@@ -230,6 +230,89 @@ func TestStorageFullSkipsTheRecordingAndNotTheCall(t *testing.T) {
 	h.assertClean()
 }
 
+func (h *harness) flowAnswer(answer string, after engine.Ref) {
+	h.t.Helper()
+	h.settle()
+	if err := h.eng.WithCall(h.t.Context(), "c1", func(call *engine.Call) error {
+		call.SetValue(engine.ValueRecording, answer)
+		call.SetValue(engine.ValueAfterCall, after)
+		return nil
+	}); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestFlowConsentRespectsProtectedParties(t *testing.T) {
+	for _, protected := range []string{"2", "3"} {
+		t.Run(protected, func(t *testing.T) {
+			h := newHarness(t, []Rule{{ID: "1", Enabled: true, AppliesTo: AppliesExtension, TargetID: protected,
+				Direction: DirectionAll, Mode: ModeOnDemand, Protect: true}})
+			caller := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+			agent := h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+			next := h.phone(h.ext("3", "203", "10"), "c1", fake.Behaviour{AnswerAfter: time.Second})
+			caller.Dial("202")
+			h.flowAnswer("yes", engine.Ref{})
+			h.advance(5 * time.Second)
+			if !caller.TalksTo(agent) || h.ast.Did("record") != (protected != "2") {
+				t.Fatal("the first recording ignored protection")
+			}
+			if !agent.Transfer("203") {
+				t.Fatal("no transfer")
+			}
+			h.advance(5 * time.Second)
+			if !caller.TalksTo(next) || h.ast.Count("record npr-") != 2 {
+				t.Error("only the unprotected conversation should have been recorded")
+			}
+			caller.HangUp()
+			h.advance(40 * time.Second)
+			h.assertClean()
+		})
+	}
+}
+
+type survey struct{ engine.Talk }
+
+func (*survey) Name() string            { return "survey" }
+func (*survey) Enter(call *engine.Call) { _, _ = call.Play(call.Caller(), "sound:survey") }
+
+func TestNoRecordingOrHoldDuringSurvey(t *testing.T) {
+	for _, answer := range []string{"", "yes", "no"} {
+		t.Run("answer="+answer, func(t *testing.T) {
+			h := newEngineHarness(t, []Rule{serverRule(ModeAlways)}, func(cfg *engine.Config) {
+				cfg.Destinations = engine.NewDestinations(cfg.RingTimeout)
+				cfg.Destinations.Register("survey", engine.ResolverFunc(func(*engine.Call, engine.Ref) (engine.Application, error) {
+					return &survey{}, nil
+				}))
+			})
+			caller := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+			agent := h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+			caller.Dial("202")
+			h.flowAnswer(answer, engine.Ref{Kind: "survey", ID: "1"})
+			h.advance(5 * time.Second)
+			if err := h.eng.Hold(t.Context(), "c1", "2"); err != nil {
+				t.Fatal(err)
+			}
+			left := h.clk.Now()
+			agent.HangUp()
+			h.advance(5 * time.Second)
+			if !h.ast.Did("play ") || caller.Hears() == "moh" {
+				t.Errorf("survey: caller hears %q", caller.Hears())
+			}
+			caller.HangUp()
+			h.advance(40 * time.Second)
+			spans := h.segments("c1", "recording")
+			if answer == "no" {
+				if len(spans) != 0 {
+					t.Error("recorded despite refusal")
+				}
+			} else if len(spans) != 1 || !spans[0].EndedAt.Equal(left) {
+				t.Errorf("recording should stop at %v: %+v", left, spans)
+			}
+			h.assertClean()
+		})
+	}
+}
+
 func TestProtectedExtensionIsNotRecordedByOthers(t *testing.T) {
 	rules := []Rule{
 		serverRule(ModeAlways),

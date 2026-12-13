@@ -327,6 +327,14 @@ const HOURS_RESULT_KEY: Readonly<Record<string, string>> = {
 	holiday: 'officehours.state_holiday'
 };
 
+const CONSENT_KEY: Readonly<Record<string, string>> = {
+	asked: 'supervisor.path_flow_consent_asked',
+	yes: 'recordings.yes',
+	no: 'recordings.no',
+	no_answer: 'callflows.test_no_answer',
+	failed: 'supervisor.path_flow_consent_failed'
+};
+
 const FLOW_MESSAGE_KEY: Readonly<Record<string, string>> = {
 	sms: 'supervisor.path_flow_message_sms',
 	mail: 'supervisor.path_flow_message_mail',
@@ -496,6 +504,14 @@ export function buildCallPath(
 				steps.push({ at: s.started_at, title: rgLabel, detail, kind: 'step' });
 				break;
 			}
+			case 'call_flow_consent':
+				steps.push({
+					at: s.started_at,
+					title: t('supervisor.path_flow_consent'),
+					detail: t(CONSENT_KEY[s.result] ?? 'supervisor.path_flow_consent_failed'),
+					kind: 'step'
+				});
+				break;
 			case 'call_flow_draft':
 				// The call tried a flow's draft from one's own phone
 				steps.push({

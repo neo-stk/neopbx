@@ -30,6 +30,7 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		}
 		c.closeSegment("left")
 		c.openTalk()
+		c.partiesChanged()
 		c.publish(LiveCallChanged)
 		return
 	}
@@ -39,6 +40,9 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		if ref, ok := c.Value(ValueAfterCall).(Ref); ok && !ref.IsZero() {
 			c.SetValue(ValueAfterCall, nil)
 			c.closeSegment("left")
+			c.stopBridgeMOH()
+			c.holder = nil
+			c.notifyCompanions()
 			c.publish(LiveCallChanged)
 			c.sendTo(ref)
 			return

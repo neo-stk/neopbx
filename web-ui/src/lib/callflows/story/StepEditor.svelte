@@ -185,6 +185,7 @@
 
 <div class="step-editor">
 	{#if smsReason}<p>{smsReason}</p>{/if}
+	{#if node.type === 'record_call'}<p>{t('callflows.type_about.record_call')}</p>{/if}
 	{#each needed as field (field.name)}{@render fieldOf(field)}{/each}
 	{#if isMenu}
 		<MenuOptions {editor} {node} {promptOptions} {targets} {readonly} {onsend} />
