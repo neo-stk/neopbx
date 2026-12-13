@@ -83,7 +83,7 @@ func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]H
 		args = append(args, like, like)
 	}
 	if sq.Source == "" || sq.Source == SourceVoicemail {
-		vis := `((b.extension_id IS NOT NULL OR b.kind = 'shared') AND (` + orNone(sc.VoicemailCond) + `))`
+		vis := `((b.extension_id IS NOT NULL OR b.account_id IS NOT NULL OR b.kind = 'shared') AND (` + orNone(sc.VoicemailCond) + `))`
 		a := append([]any{}, sc.VoicemailArgs...)
 		if sc.OwnAccount != 0 {
 			vis += ` OR b.account_id = ?`

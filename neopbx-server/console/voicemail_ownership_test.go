@@ -1,6 +1,7 @@
 package console
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -61,6 +62,11 @@ func TestPersonalVoicemailFollowsTheAccount(t *testing.T) {
 				if got := mine(ben); got["id"] != box || got["extension_id"] != nil || got["total_messages"] != float64(1) {
 					t.Fatalf("previous owner's box: %v", got)
 				}
+				target := mine(kim)["id"].(string)
+				targets := ben.do("GET", "/api/voicemail/forward-targets", nil).want(t, 200, "forward targets").items()
+				if len(targets) != 1 || targets[0].(map[string]any)["id"] != target {
+					t.Errorf("detached owner's targets: %v", targets)
+				}
 				ben.do("GET", "/api/voicemail/boxes/"+box+"/messages", nil).want(t, 200, "messages without an extension")
 				ben.do("GET", "/api/voicemail/messages/"+message+"/audio", nil).want(t, 200, "audio without an extension")
 				for person, want := range map[*client]int{ben: 1, kim: 0, ada: 0} {
@@ -69,6 +75,14 @@ func TestPersonalVoicemailFollowsTheAccount(t *testing.T) {
 						t.Fatalf("transcript search returned %d hits, want %d", len(hits), want)
 					}
 				}
+				srv.addUser(owner, "salesadmin", sales, "manager")
+				srv.addUser(owner, "supportadmin", support, "manager")
+				salesAdmin := srv.login("salesadmin", "salesadmin-password", "192.0.2.184")
+				supportAdmin := srv.login("supportadmin", "supportadmin-password", "192.0.2.185")
+				checkDetachedVoicemail(t, supportAdmin, box, message, target, false)
+				checkDetachedVoicemail(t, salesAdmin, box, message, target, true)
+				message = leaveMessage(t, srv, box, "+493023125019")
+				ben.do("POST", "/api/voicemail/messages/"+message+"/forward", map[string]any{"box_id": target}).want(t, 201, "owner forwards")
 				newExt := addExtension("202", sales, benID)
 				if got := mine(ben); got["id"] != box || got["extension_id"] != newExt || got["total_messages"] != float64(1) {
 					t.Fatalf("box on another extension: %v", got)
@@ -76,4 +90,40 @@ func TestPersonalVoicemailFollowsTheAccount(t *testing.T) {
 			})
 		})
 	}
+}
+
+func checkDetachedVoicemail(t *testing.T, admin *client, box, message, target string, allowed bool) {
+	t.Helper()
+	found := false
+	for _, item := range admin.do("GET", "/api/voicemail/boxes", nil).want(t, 200, "admin boxes").items() {
+		found = found || item.(map[string]any)["id"] == box
+	}
+	if found != allowed {
+		t.Errorf("box listed: %v, want %v", found, allowed)
+	}
+	status, created, matches := 404, 404, 0
+	if allowed {
+		status, created, matches = 200, 201, 1
+	}
+	if got := admin.do("GET", "/api/speech/search?q=invoice&source=voicemail", nil).want(t, 200, "search").items(); len(got) != matches {
+		t.Errorf("transcript search returned %d hits, want %d", len(got), matches)
+	}
+	path := "/api/voicemail/messages/" + message
+	admin.do("GET", "/api/voicemail/boxes/"+box+"/messages", nil).want(t, status, "admin lists messages")
+	transcript := admin.do("GET", "/api/speech/voicemail/"+message, nil).want(t, status, "admin transcript")
+	if allowed && transcript.data()["text"] != "Sales invoice" {
+		t.Fatal("wrong transcript")
+	}
+	full := admin.do("GET", path+"/audio", nil)
+	if full.status != status || allowed && !bytes.Equal(full.raw, voicemailTone(3)) {
+		t.Fatalf("download: %d, want %d", full.status, status)
+	}
+	admin.headers["Range"] = "bytes=100-199"
+	part := admin.do("GET", path+"/audio", nil)
+	delete(admin.headers, "Range")
+	if allowed && (part.status != 206 || !bytes.Equal(part.raw, full.raw[100:200])) || !allowed && part.status != 404 {
+		t.Fatalf("playback: %d, allowed %v", part.status, allowed)
+	}
+	admin.do("POST", path+"/forward", map[string]any{"box_id": target}).want(t, created, "admin forwards")
+	admin.do("DELETE", path, nil).want(t, status, "admin deletes")
 }

@@ -222,7 +222,7 @@ type BoxFilter struct {
 // ListBoxes lists the boxes in scope, by number.
 func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFilter, limit, offset int) ([]Box, int, error) {
 	scoped, args := scope.SQL("b.department_id")
-	cond := "(b.extension_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
+	cond := "(b.extension_id IS NOT NULL OR b.account_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
 	if f.AccountID != 0 {
 		cond = scoped + ` AND (b.account_id = ? OR (b.kind = 'shared' AND EXISTS (SELECT 1 FROM voicemail_box_members x
 			JOIN extensions member ON member.id = x.extension_id WHERE x.box_id = b.id AND member.account_id = ?)))`

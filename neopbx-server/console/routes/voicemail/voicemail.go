@@ -173,7 +173,7 @@ func (h *handlers) reach(r *http.Request, b vm.Box) (int, bool) {
 	if b.AccountID != 0 && b.AccountID == ownAccount(r) {
 		return reachOwn, edit
 	}
-	if b.Kind == vm.BoxExtension && b.ExtensionID == nil {
+	if b.Kind == vm.BoxExtension && b.ExtensionID == nil && b.AccountID == 0 {
 		return reachNone, false
 	}
 	if edit {
@@ -299,8 +299,15 @@ func (h *handlers) forwardTargets(w http.ResponseWriter, r *http.Request) {
 	viewScope := g.Scope(PermView)
 	editScope := g.Scope(PermEdit)
 	if ext == 0 && viewScope.None() && editScope.None() {
-		kit.OK(w, r, kit.Page[vm.ForwardTarget]{Items: []vm.ForwardTarget{}, Limit: limit, Offset: offset})
-		return
+		var personal bool
+		if err := h.d.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM voicemail_boxes WHERE account_id = ?)`, ownAccount(r)).Scan(&personal); err != nil {
+			routeutil.Internal(w, r, "read personal box", err)
+			return
+		}
+		if !personal {
+			kit.OK(w, r, kit.Page[vm.ForwardTarget]{Items: []vm.ForwardTarget{}, Limit: limit, Offset: offset})
+			return
+		}
 	}
 	if err := h.s.Refresh(ctx); err != nil {
 		routeutil.Internal(w, r, "read the boxes", err)
