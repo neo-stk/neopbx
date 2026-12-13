@@ -246,12 +246,18 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		return out, err
 	}
 	gone := 0
-	for i, a := range list {
-		if _, ok := goneState(answers[i].State); ok && a.active {
+	for index, account := range list {
+		if !account.active {
+			continue
+		}
+		state := answers[index].State
+		if state == ldap.EntryUnclear || state == ldap.EntryUnchecked {
+			out.Unchecked++
+		} else if _, ok := goneState(state); ok {
 			gone++
 		}
 	}
-	out.Held = tooMany(gone, out.Accounts, set.HoldBackPercent)
+	out.Held = tooMany(gone, out.Accounts-out.Unchecked, set.HoldBackPercent)
 	actor := auditlog.Actor{Via: auditlog.ViaSystem}
 	if out.Moved, err = followAll(ctx, db, list, answers, actor, now); err != nil {
 		return out, err
@@ -263,9 +269,6 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		switch ans.State {
 		case ldap.EntryUnclear, ldap.EntryUnchecked:
 			unchecked = append(unchecked, a.id)
-			if a.active {
-				out.Unchecked++
-			}
 			continue
 		}
 		checked = append(checked, a.id)
@@ -394,8 +397,7 @@ func follow(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAns
 	var done bool
 	err := func() error {
 		if newID {
-			if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ? AND directory_entry_id = ?`,
-				ans.ID, a.id, a.entryID); err != nil {
+			if err := learnEntryID(ctx, tx, a.id, a.entryID, ans.ID); err != nil {
 				return err
 			}
 		}

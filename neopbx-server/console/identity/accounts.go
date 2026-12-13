@@ -462,10 +462,8 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 	if err != nil {
 		return authn.Account{}, out, err
 	}
-	if p.EntryID != "" {
-		if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ?`, p.EntryID, id); err != nil {
-			return authn.Account{}, out, err
-		}
+	if err := learnEntryID(ctx, tx, id, "", p.EntryID); err != nil {
+		return authn.Account{}, out, err
 	}
 	if p.Source == authn.SourceOIDC {
 		if err := SignedInAtProvider(ctx, tx, id, now); err != nil {
@@ -508,12 +506,11 @@ func SignedInAtProvider(ctx context.Context, q store.Querier, id int64, now time
 // which the audit log says (account.directory_entry_moved). The DN itself
 // is written by Account.
 func heardOf(ctx context.Context, tx *store.Tx, a authn.Account, p Person, actor auditlog.Actor, now time.Time) error {
-	id := a.DirectoryEntryID
-	if p.EntryID != "" {
-		id = p.EntryID
+	if err := learnEntryID(ctx, tx, a.ID, a.DirectoryEntryID, p.EntryID); err != nil {
+		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ?, directory_gone_since = NULL, directory_unchecked_since = NULL,
-		directory_unchecked_late = 0 WHERE id = ?`, id, a.ID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_gone_since = NULL, directory_unchecked_since = NULL,
+		directory_unchecked_late = 0 WHERE id = ?`, a.ID); err != nil {
 		return err
 	}
 	if ldap.SameDN(a.ExternalID, p.ExternalID) {

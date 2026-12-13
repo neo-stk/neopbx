@@ -68,6 +68,8 @@ change it in their own entry. As a guard against one they can change, an id foun
 counts as the account's entry only when the entry's name attribute still gives the account's name.
 Otherwise a sign-in goes on as without the id (by DN, then by name), and the job treats the answer
 as unclear and changes nothing. An entry renamed and moved at once is then not found by its id.
+If the directory gives two people the same id, the account that already has it keeps it. The
+other person can still sign in at their own DN, but the account does not take the shared id.
 
 Another entry that the user filter finds for a name and whose name attribute gives the same account
 name never signs into the account: the sign-in is refused with `account_signs_in_otherwise` and the
@@ -153,7 +155,8 @@ also without the password:
   directory password.
 - When the directory says of too many entries at once that they are gone (all of two or more, or
   at least three and **Hold back from (%)** of them, `hold_back_percent`, 50 by default), the job
-  takes that for a fault of the directory or its settings and disables nobody. The Admin home
+  takes that for a fault of the directory or its settings and disables nobody. Only clear answers
+  for active accounts count towards that share. The Admin home
   shows **The directory check held back** to those who see the sign-in settings, and the event log
   says `accounts.directory_check_held` once. With ids this is a second net; without them it is the
   only one against a renamed OU, so set it lower than the share of people in your largest OU.

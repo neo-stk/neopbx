@@ -63,6 +63,48 @@ type Rebound struct {
 	Ended lifecycle.Ended
 }
 
+func lockEntryID(ctx context.Context, tx *store.Tx, entryID string) error {
+	if tx.Dialect() != store.Postgres || entryID == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext(?))`, entryID)
+	return err
+}
+
+func learnEntryID(ctx context.Context, tx *store.Tx, accountID int64, previous, entryID string) error {
+	if entryID == "" || entryID == previous {
+		return nil
+	}
+	if err := lockEntryID(ctx, tx, entryID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ? AND directory_entry_id = ?
+		AND NOT EXISTS (SELECT 1 FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id = ? AND id <> ?)`,
+		entryID, accountID, previous, entryID, accountID)
+	return err
+}
+
+func checkEntryAvailable(ctx context.Context, tx *store.Tx, accountID int64, dn, entryID string) error {
+	if err := lockEntryID(ctx, tx, entryID); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT username, external_id, directory_entry_id FROM accounts WHERE identity_source = 'ldap' AND id <> ?`, accountID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var other, otherDN, otherID string
+		if err := rows.Scan(&other, &otherDN, &otherID); err != nil {
+			return err
+		}
+		if ldap.SameDN(otherDN, dn) || entryID != "" && otherID == entryID {
+			return &EntryRefusal{Err: ErrEntryTaken, Name: other}
+		}
+	}
+	return rows.Err()
+}
+
 // BindEntry gives a directory account an entry: dn when it is set, else
 // the one entry the directory has for the account's name. The entry must
 // be one the directory's user filter finds and that signs in under the
@@ -133,35 +175,18 @@ func BindEntry(ctx context.Context, db *store.DB, sealer *auth.Sealer, username,
 		entryID = id
 	}
 	out.New = dn
-	// The same entry: the same DN, and no other id in it
-	if ldap.SameDN(dn, a.ExternalID) && (!ldap.SameKindOfID(entryID, a.DirectoryEntryID) || entryID == a.DirectoryEntryID) {
-		out.Unchanged = true
-		if entryID != "" && entryID != a.DirectoryEntryID {
-			_, err := db.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ?`, entryID, a.ID)
-			return out, err
-		}
-		return out, nil
-	}
-	rows, err := db.Query(ctx, `SELECT username, external_id, directory_entry_id FROM accounts WHERE identity_source = 'ldap' AND id <> ?`, a.ID)
-	if err != nil {
-		return out, err
-	}
-	for rows.Next() {
-		var other, otherDN, otherID string
-		if err := rows.Scan(&other, &otherDN, &otherID); err != nil {
-			rows.Close()
-			return out, err
-		}
-		if ldap.SameDN(otherDN, dn) || entryID != "" && otherID == entryID {
-			rows.Close()
-			return out, &EntryRefusal{Err: ErrEntryTaken, Name: other}
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
 	err = db.InTx(ctx, func(tx *store.Tx) error {
+		if err := checkEntryAvailable(ctx, tx, a.ID, dn, entryID); err != nil {
+			return err
+		}
+		if ldap.SameDN(dn, a.ExternalID) && (!ldap.SameKindOfID(entryID, a.DirectoryEntryID) || entryID == a.DirectoryEntryID) {
+			out.Unchanged = true
+			if entryID != "" && entryID != a.DirectoryEntryID {
+				_, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ?`, entryID, a.ID)
+				return err
+			}
+			return nil
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET external_id = ?, directory_entry_id = ?, directory_gone_since = NULL,
 			directory_unchecked_since = NULL, directory_unchecked_late = 0, updated_at = ? WHERE id = ?`,
 			dn, entryID, store.TimeValue(now), a.ID); err != nil {
