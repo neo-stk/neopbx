@@ -350,6 +350,11 @@ void main() {
       repo.allowed = allowed;
       container.read(faxPrinterProvider.notifier).refresh();
       await _settle(tester);
+      final view = container.read(faxPrinterProvider);
+      expect(view.canOpen, allowed);
+      expect(view.held, 'invoice');
+      expect(view.waiting, isEmpty);
+      expect(find.text('invoice.tif'), findsOneWidget);
     }
     await tester.pump(const Duration(seconds: 6));
     await _settle(tester);
