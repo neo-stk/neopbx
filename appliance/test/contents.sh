@@ -34,13 +34,13 @@ t = json.load(sys.stdin)["partitiontable"]
 p = max(t["partitions"], key=lambda p: p["size"])
 print(p["start"], t.get("sectorsize", 512))')
 fs="$work/disk.raw?offset=$((start * sectorsize))"
-debugfs -R "stats" "$fs" 2>/dev/null | grep -q 'Filesystem magic number:  0xEF53' ||
+debugfs -R "stats" "$fs" 2>/dev/null | grep 'Filesystem magic number:  0xEF53' >/dev/null ||
 	{ echo "contents.sh: no ext4 file system at sector $start of $image" >&2; exit 1; }
 
 # dbg CMD: one debugfs command against the image, quiet
 dbg() { debugfs -R "$1" "$fs" 2>/dev/null; }
 # exists PATH
-exists() { dbg "stat $1" | grep -q '^Inode:'; }
+exists() { dbg "stat $1" | grep '^Inode:' >/dev/null; }
 # size PATH
 size() { dbg "stat $1" | sed -n 's/.*Size: \([0-9]*\).*/\1/p' | head -n 1; }
 # files DIR: the regular files and links under DIR, one path a line
@@ -67,7 +67,7 @@ for p in /var/lib/dbus/machine-id /var/lib/systemd/random-seed /var/lib/systemd/
 	/etc/neopbx/setup-code /root/.bash_history /root/.ssh /etc/cloud /var/lib/cloud \
 	/etc/sudoers.d/90-cloud-init-users /var/lib/neopbx-appliance/setup-done; do
 	# /var/lib/dbus/machine-id may stay as the link to /etc/machine-id
-	if [ "$p" = /var/lib/dbus/machine-id ] && dbg "stat $p" | grep -q 'Type: symlink'; then
+	if [ "$p" = /var/lib/dbus/machine-id ] && dbg "stat $p" | grep 'Type: symlink' >/dev/null; then
 		continue
 	fi
 	if exists "$p"; then fail "$p is in the image"; else pass "no $p"; fi
@@ -88,7 +88,7 @@ journal=$(files /var/log/journal)
 if [ -z "$journal" ]; then pass "no journal files"; else fail "journal files: $(tr '\n' ' ' <<<"$journal")"; fi
 logs=""
 while read -r f; do
-	dbg "stat $f" | grep -q 'Type: regular' || continue
+	dbg "stat $f" | grep 'Type: regular' >/dev/null || continue
 	[ "$(size "$f")" = 0 ] || logs+="$f "
 done < <(files /var/log | grep -v '^/var/log/journal/')
 if [ -z "$logs" ]; then pass "every log file is empty"; else fail "log files with content: $logs"; fi
@@ -103,7 +103,7 @@ esac
 users=$(awk -F: '$1 != "root" && $2 ~ /^\$/ {print $1}' "$work/shadow")
 if [ -z "$users" ]; then pass "no account has a password"; else fail "accounts with a password: $users"; fi
 
-if dbg "stat /etc/systemd/system/ssh.socket" | grep -q 'Fast link dest: "/dev/null"'; then
+if dbg "stat /etc/systemd/system/ssh.socket" | grep 'Fast link dest: "/dev/null"' >/dev/null; then
 	pass "ssh.socket is masked"
 else
 	fail "ssh.socket is not masked"

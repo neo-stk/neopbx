@@ -32,7 +32,7 @@ echo "$PRETTY_NAME, kernel $(uname -r)"
 # its mode here
 rootfs=$payload/appliance/rootfs
 work=$(mktemp -d /var/tmp/neopbx-provision.XXXXXX)
-cp -r "$payload/install" "$payload/dist" "$payload/appliance" "$work/"
+cp -R "$payload/install" "$payload/dist" "$payload/appliance" "$work/"
 
 step "Packages"
 # cloud-init may still hold the package lock for a moment
