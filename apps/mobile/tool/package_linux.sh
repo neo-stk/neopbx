@@ -77,6 +77,23 @@ StartupWMClass=org.neopbx.app
 EOF
 }
 
+after_remove() {
+  cat <<'EOF'
+case "$1" in
+  remove | 0) ;;
+  *) exit 0 ;;
+esac
+if command -v lpstat >/dev/null 2>&1 && command -v lpadmin >/dev/null 2>&1; then
+  LC_ALL=C lpstat -v 2>/dev/null |
+    sed -nE 's|^device for (NeoPBX_Fax(_[A-Za-z0-9_]+)?): ipp://127\.0\.0\.1:[0-9]+/ipp/print$|\1|p' |
+    while read -r queue; do
+      lpadmin -x "$queue" || echo "Could not remove $queue. Remove it in Printers." >&2
+  done
+fi
+exit 0
+EOF
+}
+
 make_deb() {
   local root="$work/deb"
   tree "$root" deb
@@ -97,6 +114,8 @@ Homepage: https://neopbx.org
 Description: $summary
  Calls, chat, voicemail and fax of a NeoPBX phone system.
 EOF
+  { echo '#!/bin/sh'; after_remove; } >"$root/DEBIAN/postrm"
+  chmod 755 "$root/DEBIAN/postrm"
   dpkg-deb --root-owner-group --build "$root" "$out/$name-$version-linux-$deb_arch.deb" >/dev/null
 }
 
@@ -119,6 +138,8 @@ Calls, chat, voicemail and fax of a NeoPBX phone system.
 %install
 mkdir -p %{buildroot}
 cp -a $root/. %{buildroot}/
+%postun
+$(after_remove)
 %files
 /opt/neopbx
 /usr/bin/neopbx

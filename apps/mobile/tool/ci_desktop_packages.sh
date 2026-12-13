@@ -136,6 +136,16 @@ windows() {
   # PowerShell for what Git Bash can't ask Windows.
   ask_windows() { powershell -NoProfile -NonInteractive -Command "$1"; }
 
+  local printer_data="$APPDATA\\NeoPBX\\fax-printer"
+  add_printer() {
+    "$1/neopbx-fax-printer.exe" add --dir "$printer_data" >/dev/null || fail 'could not add the fax printer'
+    ask_windows "if (-not (Get-Printer -Name 'NeoPBX Fax' -ErrorAction SilentlyContinue)) { exit 1 }" || fail 'no fax printer after setup'
+  }
+  printer_removed() {
+    ask_windows "if (Get-Printer -Name 'NeoPBX Fax' -ErrorAction SilentlyContinue) { exit 1 }" || fail "$1 left the fax printer"
+    [ ! -f "$(cygpath -u "$printer_data")/state.json" ] || fail "$1 left the printer state"
+  }
+
   # The installer for one person, silently.
   local dir="$local_app_data/Programs/NeoPBX"
   MSYS_NO_PATHCONV=1 "$exe" /S
@@ -144,9 +154,11 @@ windows() {
   [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
   reg query "$uninstall_key" //v DisplayVersion | grep -q "$version" || fail "Apps & features does not list $version"
   start "$dir/neopbx.exe" installer
+  add_printer "$dir"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
   [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"
+  printer_removed installer
   if reg query "$uninstall_key" >/dev/null 2>&1; then fail "Apps & features still lists NeoPBX"; fi
   echo "installer: installed, started and removed"
 
@@ -163,9 +175,11 @@ windows() {
   args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
   [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
   start "$program_files/neopbx.exe" MSI
+  add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
   [ ! -e "$program_files" ] || fail "$program_files is still there after uninstalling the MSI"
+  printer_removed MSI
   echo "MSI: installed with a preset server, started and removed"
 }
 
