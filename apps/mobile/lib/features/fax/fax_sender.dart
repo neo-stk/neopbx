@@ -143,10 +143,12 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     _to.dispose();
     _note.dispose();
     _drafts.remove(this);
-    if (_sent || _closed || _seed?.printoutId == null) {
-      _seed?.onDone?.call(_sent);
-    } else {
-      _seed?.onDetached?.call();
+    if (!_sent) {
+      if (_closed || _seed?.printoutId == null) {
+        _seed?.onDone?.call(false);
+      } else {
+        _seed?.onDetached?.call();
+      }
     }
     super.dispose();
   }
@@ -339,10 +341,9 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     try {
       final fax = await repo.send(draft);
       _sent = true;
-      if (!mounted) {
-        _seed?.onDone?.call(true);
-        return;
-      }
+      _drafts.remove(this);
+      _seed?.onDone?.call(true);
+      if (!mounted) return;
       ref.read(faxControllerProvider.notifier).put(fax);
       ref.read(faxSendingProvider.notifier).follow(fax);
       if (context.canPop()) {
