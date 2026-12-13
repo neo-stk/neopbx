@@ -78,9 +78,20 @@ type Limits struct {
 }
 
 type bucket struct {
-	start  time.Time
-	n      int
-	warned bool
+	start   time.Time
+	n       int
+	warned  bool
+	created map[string]bool
+}
+
+func (window *bucket) includes(device string, now time.Time) bool {
+	return window != nil && now.Before(window.start.Add(Window)) && window.created[device]
+}
+
+func (l *Limits) Created(r *http.Request, device string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.devices[Actor(r)].includes(device, l.now())
 }
 
 // New returns empty limits.
@@ -175,6 +186,9 @@ func (l *Limits) Phone(w http.ResponseWriter, r *http.Request, a Action, devices
 	key := Actor(r)
 	var fresh []string
 	for _, d := range devices {
+		if l.devices[key].includes(d, now) {
+			continue
+		}
 		if until, ok := l.seen[key+"|"+d]; (!ok || !now.Before(until)) && !slices.Contains(fresh, d) {
 			fresh = append(fresh, d)
 		}
@@ -198,19 +212,26 @@ func (l *Limits) Phone(w http.ResponseWriter, r *http.Request, a Action, devices
 	return true, len(fresh)
 }
 
-// Device counts one new device for the account that acts. Past the limit
-// it answers 429 and returns false.
-func (l *Limits) Device(w http.ResponseWriter, r *http.Request) bool {
+func (l *Limits) Device(w http.ResponseWriter, r *http.Request) (record func(string), ok bool) {
 	l.mu.Lock()
 	now := l.now()
 	l.prune(now)
 	key := Actor(r)
 	ok, wait, warn := take(l.devices, key, 1, DevicesPerHour, now)
+	window := l.devices[key]
 	l.mu.Unlock()
 	if !ok {
 		refuse(w, r, AddDevice, CodeDevices, DevicesPerHour, 1, wait, warn, key)
+		return nil, false
 	}
-	return ok
+	return func(device string) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if window.created == nil {
+			window.created = make(map[string]bool)
+		}
+		window.created[device] = true
+	}, true
 }
 
 // messageKeys are the sentences of the refusals, each saying what the

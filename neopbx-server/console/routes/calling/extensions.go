@@ -430,7 +430,8 @@ func (h *handlers) createDevice(w http.ResponseWriter, r *http.Request) {
 	}
 	// A new device answers a working login: counted with its own limit
 	// (decision P98)
-	if !h.logins.Device(w, r) {
+	recordDevice, ok := h.logins.Device(w, r)
+	if !ok {
 		if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 			return audit(r, tx, auditlog.Entry{Action: "device.add_refused", TargetType: "extension", TargetID: idText(x.ID),
 				DepartmentID: x.DepartmentID, Details: map[string]any{"per_hour": siplogins.DevicesPerHour}})
@@ -462,6 +463,7 @@ func (h *handlers) createDevice(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
+	recordDevice(idText(id))
 	kit.Created(w, r, h.secret(r, created, password))
 }
 

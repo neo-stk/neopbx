@@ -313,7 +313,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	// The new phone's window is open from the start: its login counts
 	// like a window opened later (decision P98)
 	lines := 0
-	if in.NewDevice != nil || ph.DeviceID != "" {
+	if in.NewDevice != nil || (ph.DeviceID != "" && !h.logins.Created(r, ph.DeviceID)) {
 		lines = 1
 		if !h.logins.Logins(w, r, siplogins.PhoneWindow, lines) {
 			h.audit(r, "phone.secrets_refused", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "what": string(siplogins.PhoneWindow),

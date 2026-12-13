@@ -965,8 +965,16 @@ Adding a device, `POST /api/devices`, answers a new working login once. It has i
 an hour per account (`siplogins.DevicesPerHour`, 429 `device_add_limited`, audit entry
 `device.add_refused`): a new device carries no one else's login, so the limit is set for rolling out
 a floor of phones in one go, and a token that leaks still makes at most 100 new identities an hour.
-Adding a person with a desk phone and making a phone with a new device answer no password, and
-there is no bulk import that does.
+
+For a rollout, create each device with `POST /api/devices`, then pass its `device_id` to
+`POST /api/phones`. The same account can set up as many as 100 phones in that hour. The
+initial window, URL, QR code and later windows do not count that device again until the hour ends.
+The hour starts when the account adds its first device, not when it adds each phone. A session and
+the account's API tokens share both limits. Other accounts still count each line, and a base with a
+mix of new and existing devices counts the existing ones as usual.
+
+**Show password** and **New password** still count toward the 30 logins per hour. Adding a line or
+creating a phone with `new_device` also counts toward 30: neither uses `POST /api/devices`.
 
 A phone's own fetch of its file is no such login and is not counted. Counts live in the server's
 memory and start again with a restart.

@@ -25,9 +25,6 @@ type world struct {
 func newWorld(t *testing.T, db *store.DB) *world {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	w := &world{t: t, db: db, ctx: ctx}
 	var err error
 	if w.d1, err = DefaultDepartment(ctx, db); err != nil {
@@ -80,7 +77,7 @@ func (w *world) grants(id int64) *Grants {
 func (w *world) tx(fn func(tx *store.Tx) error) error { return w.db.InTx(w.ctx, fn) }
 
 func TestScopesFollowMemberships(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		owner := w.grants(w.account("olivia", auth.RoleOwner, nil))
 		admin := w.grants(w.account("sam", auth.RoleSystemAdmin, nil))
@@ -137,7 +134,7 @@ func TestScopesFollowMemberships(t *testing.T) {
 }
 
 func TestASystemPermissionInADepartmentRowCountsForNothing(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		id := w.account("mia", "", map[int64]string{w.d1: auth.RoleManager})
 		if _, err := db.Exec(w.ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES ('manager', 'server.config', 1)`); err != nil {
@@ -154,7 +151,7 @@ func TestASystemPermissionInADepartmentRowCountsForNothing(t *testing.T) {
 }
 
 func TestOverridesStayUnderTheCeiling(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		user := w.account("ulf", "", map[int64]string{w.d1: auth.RoleUser})
 		mgr := w.account("mia", "", map[int64]string{w.d1: auth.RoleManager})
@@ -188,7 +185,7 @@ func TestOverridesStayUnderTheCeiling(t *testing.T) {
 }
 
 func TestCustomRoles(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		err := w.tx(func(tx *store.Tx) error {
 			return CreateCustomRole(w.ctx, tx, "night_desk", "Night desk", "", auth.RoleReceptionist, []string{"call.view", "call.control"})
@@ -226,7 +223,7 @@ func TestCustomRoles(t *testing.T) {
 }
 
 func TestWhoMayManageWhom(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		owner := w.grants(w.account("olivia", auth.RoleOwner, nil))
 		owner2 := w.grants(w.account("otto", auth.RoleOwner, nil))
@@ -273,7 +270,7 @@ func TestWhoMayManageWhom(t *testing.T) {
 }
 
 func TestPanelAccessLowersNeverRaises(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		mgr := w.account("mia", "", map[int64]string{w.d1: auth.RoleManager})
 		user := w.account("ulf", "", map[int64]string{w.d1: auth.RoleUser})
@@ -312,7 +309,7 @@ func TestPanelAccessLowersNeverRaises(t *testing.T) {
 }
 
 func TestTokenLimitsAndDisabledAccounts(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		id := w.account("mia", "", map[int64]string{w.d1: auth.RoleManager})
 		g := w.grants(id)
@@ -333,7 +330,7 @@ func TestTokenLimitsAndDisabledAccounts(t *testing.T) {
 }
 
 func TestDirectoryAndMultiCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		if _, err := db.Exec(w.ctx, `UPDATE departments SET published = 1 WHERE id = ?`, w.d3); err != nil {
 			t.Fatal(err)
@@ -391,7 +388,7 @@ func TestDirectoryAndMultiCompany(t *testing.T) {
 }
 
 func TestDepartmentRules(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		if err := w.tx(func(tx *store.Tx) error { _, err := CreateDepartment(w.ctx, tx, Department{Name: "sales"}); return err }); !errors.Is(err, ErrDepartmentNameTaken) {
 			t.Errorf("same name in other case: %v", err)
@@ -410,7 +407,7 @@ func TestDepartmentRules(t *testing.T) {
 }
 
 func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		t1 := func(k string) string { return k }
 		areaIDs := func(g *Grants) []string {
@@ -571,7 +568,7 @@ func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
 }
 
 func TestNavRoleAndPanelSectionParity(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		t1 := func(k string) string { return k }
 
