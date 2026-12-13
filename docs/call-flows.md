@@ -386,7 +386,8 @@ lead to the same step head one branch together.
   the map mark the path.
 - Call my phone with the draft (in More) rings one's own phone; answering runs the saved draft.
 - Calls, above the story of a published flow, shows how many real calls of the last 7 or 30 days
-  came through each step and way.
+  came through each step and way. Trying a draft from your phone does not count, even in a
+  published flow the draft calls.
 - Import takes a file exported from any server into the draft; export saves the canonical document.
 
 ## Tests
@@ -415,7 +416,7 @@ lead to the same step head one branch together.
 ## Not built yet
 
 - A local text-to-speech engine: text items need the online service (#603).
-- Parallel branches (#543), and queue status and agent login components (#544).
+- Parallel branches (#543) and steps to log agents in or out of a queue (#544).
 - Mail attachments, such as a recording sent with the `email` component (#545).
 - Recordings through the recording part, with its retention and encryption (#546).
 - Power and predictive dialers (#547), call processing scripts per trunk or extension, route

@@ -46,6 +46,8 @@ func TestFiguresCountEachCallOncePerStepAndWay(t *testing.T) {
 		call("c6", time.Hour, seg("4", long[:1000], "left"))
 		draft := engine.Segment{Kind: SegmentDraft, Target: engine.Ref{Kind: Kind, ID: "4"}}
 		call("c7", time.Hour, draft, seg("4", "start,menu,draftonly", "transfer"))
+		draft.Target.ID = "5"
+		call("c8", time.Hour, draft, seg("5", "start,subflow", "transfer"), seg("4", "start,fromdraft", "disconnect"))
 		if err := j.Flush(ctx); err != nil {
 			t.Fatal(err)
 		}

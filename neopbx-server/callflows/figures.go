@@ -45,11 +45,11 @@ func CountFigures(ctx context.Context, q store.Querier, flowID int64, days int, 
 	since := now.Add(-time.Duration(days) * 24 * time.Hour)
 	// A call that tried the draft from one's own phone is no real call
 	id := strconv.FormatInt(flowID, 10)
-	rows, err := q.Query(ctx, `SELECT call_id, result, detail FROM call_segments
+	rows, err := q.Query(ctx, `SELECT call_id, result, detail FROM call_segments AS segment
 		WHERE target_kind = ? AND target_id = ? AND kind = ? AND started_at >= ?
-		AND call_id NOT IN (SELECT call_id FROM call_segments WHERE target_kind = ? AND target_id = ? AND kind = ?)
+		AND NOT EXISTS (SELECT 1 FROM call_segments AS draft WHERE draft.call_id = segment.call_id AND draft.kind = ?)
 		ORDER BY call_id, position`,
-		Kind, id, SegmentCallFlow, store.TimeValue(since), Kind, id, SegmentDraft)
+		Kind, id, SegmentCallFlow, store.TimeValue(since), SegmentDraft)
 	if err != nil {
 		return out, err
 	}
