@@ -133,7 +133,6 @@
 				{:else}
 					<MessagesPanel
 						{box}
-						{boxes}
 						{canDelete}
 						open={wantedMessage}
 						onopened={() => show({ message: null })}

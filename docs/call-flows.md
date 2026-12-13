@@ -30,7 +30,7 @@ what `callflows.Schemas` generates.
 | `nodes` | Up to 300, each with `id`, `type`, `label`, `x`, `y` and `config` |
 | `edges` | `from`, `port` and `to`; one edge per port |
 | `limits` | `steps`, `seconds`, `requests`, `mails`, `calls` per call; 0 takes the default |
-| `fallback` | Where a call goes when the flow fails or reaches a limit; null says the service is not available and hangs up |
+| `fallback` | Where a call goes on failure or a limit that allows a fallback; null says the service is not available and hangs up |
 
 `ParseDocument` refuses unknown members, documents over 512 KiB and anything that is not format
 version 1. `Document.JSON` writes the canonical form: lists are never null and configs carry every
@@ -56,6 +56,20 @@ fallback that sends the call into the flow itself (`transfer_to_itself`), or to 
 whose way on can send the call back (`transfer_round`): another flow's published version, a ring
 group's no-answer destination, a queue's overflow, a voice menu's keys and office hours, a route
 point's fallback, a voicemail box's operator, an extension's forwarding, and so on from there.
+
+Each flow has its own `max_seconds` limit. The total time a call can spend in flows is the
+longest of those limits. Time outside flows, such as waiting in a queue or talking to a person,
+does not count. For example, after 60 seconds in a flow and two minutes in a queue, a fallback
+flow with a 90-second limit has 30 seconds left. When either time limit is reached, even in
+the first flow or on entry, the caller hears that the service is not available and the call
+ends. A key, playback or step timeout at that instant cannot send the call on. The flow
+does not use its fallback.
+
+If time runs out while the caller is leaving a message, recording stops before the
+announcement. The same rules apply as when the caller hangs up: the flow checks the
+recording, deletes silence and handles a spoken message through the steps that need no
+caller. That work can finish after the deadline, even after the call ends. It cannot
+transfer the call, place another call or play another prompt.
 
 ## Components
 
@@ -182,8 +196,8 @@ loads the published version through a cache that a publish clears, and enters th
   ([calling.md](calling.md)) for every kind of destination (#584): what they reach must lie in the
   call's department and in the flow's, also for a call without a department. Anything else is an
   error, which takes the fallback.
-- An error or a limit sends the call to the fallback, or says the service is not available and
-  hangs up.
+- An error or a limit that allows a fallback sends the call there. Without a fallback the
+  caller hears that the service is not available and the call ends.
 - The call's journal gets a segment `call_flow` with the flow as target, the result (`transfer`,
   `disconnect`, `error`, `limit`, `loop_limit`, `not_published`, `left`) and the path of node ids as
   detail ([calling.md](calling.md)).

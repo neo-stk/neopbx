@@ -49,6 +49,7 @@ type DestinationKind struct {
 	// without it. DepartmentsIn makes one for a table with the columns id
 	// and department_id.
 	Departments func(ctx context.Context, q store.Querier) (map[int64]int64, error)
+	Retarget    func(ctx context.Context, tx *store.Tx, from, to Destination) error
 }
 
 // DepartmentsIn is a DestinationKind.Departments for a table with the
@@ -363,6 +364,24 @@ type Released struct {
 	Cleared int `json:"cleared"`
 	// Deleted is the number of rows removed with their reference.
 	Deleted int `json:"deleted"`
+}
+
+func RetargetDestination(ctx context.Context, tx *store.Tx, from, to Destination) error {
+	for _, pair := range RegisteredDestinationColumns() {
+		query := fmt.Sprintf(`UPDATE %s SET %s = ?, %s = ? WHERE %s = ? AND %s = ?`,
+			pair.Table, pair.KindColumn, pair.IDColumn, pair.KindColumn, pair.IDColumn)
+		if _, err := tx.Exec(ctx, query, to.Kind, to.ID, from.Kind, from.ID); err != nil {
+			return fmt.Errorf("retarget references in %s: %w", pair.Table, err)
+		}
+	}
+	for _, kind := range RegisteredDestinationKinds() {
+		if kind.Retarget != nil {
+			if err := kind.Retarget(ctx, tx, from, to); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ReleaseDestination lets go of every reference to a destination that is

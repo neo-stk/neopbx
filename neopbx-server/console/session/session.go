@@ -217,18 +217,20 @@ func (s *Store) read(ctx context.Context, token string, p Policy) (Session, Stat
 	if err != nil {
 		return Session{}, None, fmt.Errorf("read a session: %w", err)
 	}
-	now := s.now()
-	state := Active
+	return sess, sess.State(s.now(), p), nil
+}
+
+func (sess Session) State(now time.Time, p Policy) State {
 	switch {
 	case !sess.ExpiresAt.IsZero() && !now.Before(sess.ExpiresAt):
-		state = Expired
+		return Expired
 	case p.MaxAge > 0 && !sess.Remember && now.Sub(sess.CreatedAt) >= p.MaxAge:
 		// The policy was shortened after the session began
-		state = Expired
+		return Expired
 	case p.Idle > 0 && !sess.Remember && now.Sub(sess.LastSeenAt) >= p.Idle:
-		state = Idle
+		return Idle
 	}
-	return sess, state, nil
+	return Active
 }
 
 // touchEvery is how often activity is written: more often changes

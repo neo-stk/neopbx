@@ -352,6 +352,8 @@
     "chat_self": "这是你自己。",
     "chat_settings_invalid": "某项值超出了有效范围。",
     "chat_show_invalid": "筛选条件必须为 team、external、waiting、mine 或 closed。",
+    "chat_sms_call_instead": "你无法向此号码发送短信。请改拨紧急电话。",
+    "chat_sms_not_allowed": "你无法向此号码发送短信。",
     "chat_sms_number_not_found": "找不到该短信号码。",
     "chat_sms_number_taken": "该号码已开启短信接收。",
     "chat_sms_settings_invalid": "提供商或密钥无效。",

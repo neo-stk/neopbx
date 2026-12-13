@@ -29,7 +29,10 @@ func init() {
 				return 0, calling.ErrDestinationInvalid
 			}
 			return m.DepartmentID, err
-		}, Departments: calling.DepartmentsIn("ivr_menus")})
+		}, Departments: calling.DepartmentsIn("ivr_menus"), Retarget: func(ctx context.Context, tx *store.Tx, from, to calling.Destination) error {
+			_, err := changeOptions(ctx, tx, from, &to)
+			return err
+		}})
 	for _, c := range []string{"timeout", "invalid", "closed", "break", "holiday"} {
 		calling.RegisterDestinationColumns(calling.DestinationColumns{Table: "ivr_menus", KindColumn: c + "_kind",
 			IDColumn: c + "_id", OnRelease: calling.ReleaseClear, Department: "department_id", Owner: Kind})
@@ -56,6 +59,10 @@ func init() {
 // releaseOptions takes the keys that send calls to a destination that is
 // being deleted out of every menu.
 func releaseOptions(ctx context.Context, tx *store.Tx, d calling.Destination) (calling.Released, error) {
+	return changeOptions(ctx, tx, d, nil)
+}
+
+func changeOptions(ctx context.Context, tx *store.Tx, d calling.Destination, replacement *calling.Destination) (calling.Released, error) {
 	var out calling.Released
 	all, _, err := List(ctx, tx, access.Scope{All: true}, 1000000, 0)
 	if err != nil {
@@ -63,14 +70,19 @@ func releaseOptions(ctx context.Context, tx *store.Tx, d calling.Destination) (c
 	}
 	for _, m := range all {
 		kept := m.Options[:0:0]
+		changed := false
 		for _, o := range m.Options {
 			if o.Destination != nil && *o.Destination == d {
-				out.Cleared++
-				continue
+				changed = true
+				if replacement == nil {
+					out.Cleared++
+					continue
+				}
+				o.Destination = replacement
 			}
 			kept = append(kept, o)
 		}
-		if len(kept) == len(m.Options) {
+		if !changed {
 			continue
 		}
 		if _, err := tx.Exec(ctx, `UPDATE ivr_menus SET options = ? WHERE id = ?`, jsonText(kept), m.ID); err != nil {

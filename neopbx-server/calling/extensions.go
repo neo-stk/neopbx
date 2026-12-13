@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -200,6 +201,14 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	return id, nil
 }
 
+type ExtensionReassignment func(context.Context, *store.Tx, Extension, time.Time) error
+
+var extensionReassignments []ExtensionReassignment
+
+func RegisterExtensionReassignment(fn ExtensionReassignment) {
+	extensionReassignments = append(extensionReassignments, fn)
+}
+
 // UpdateExtension saves an extension and moves its number with it. When
 // the linked account changes or is cleared, calling devices bound to the
 // previous account's app sessions are detached and removed. A move to
@@ -232,7 +241,8 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		}
 		ended = append(ended, id)
 	}
-	if prevAccount != nil && (x.AccountID == nil || *x.AccountID != *prevAccount) {
+	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
+	if prevAccount != nil && reassigned {
 		if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE extension_id = ? AND app_session_id IS NOT NULL`, x.ID); err != nil {
 			return MoveEffect{}, err
 		}
@@ -243,6 +253,13 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		x.OutboundCalls, x.RingSeconds, store.TimeValue(s.now()), x.ID)
 	if err != nil {
 		return MoveEffect{}, err
+	}
+	if reassigned {
+		for _, reassign := range extensionReassignments {
+			if err := reassign(ctx, tx, x, s.now()); err != nil {
+				return MoveEffect{}, err
+			}
+		}
 	}
 	return MoveEffect{Devices: ended, Phones: moved.Phones}, s.directoryWritten(ctx, tx)
 }

@@ -143,7 +143,7 @@ func TestVoicemailEventsReachOnlyAuthorizedAccounts(t *testing.T) {
 		live.PublishVoicemail(bus, live.TypeVoicemailMessageUpdated, live.Voicemail{
 			BoxID: "4", DepartmentID: "7", MessageID: "19",
 			NewMessages: 1, TotalMessages: 3, Heard: &heard, TranscriptStatus: "done",
-		}, []string{"11", "12"})
+		}, []string{"11", "12"}, 0)
 	})
 	if len(msgs) != 1 || msgs[0].Type != live.TypeVoicemailMessageUpdated {
 		t.Fatalf("voicemail published %+v", msgs)

@@ -352,6 +352,8 @@
     "chat_self": "Bu sensin.",
     "chat_settings_invalid": "Bir değer geçerli aralığın dışında.",
     "chat_show_invalid": "Görünüm team, external, waiting, mine veya closed olabilir.",
+    "chat_sms_call_instead": "Bu numaraya SMS gönderemezsiniz. Bunun yerine acil durum numarasını arayın.",
+    "chat_sms_not_allowed": "Bu numaraya SMS gönderemezsiniz.",
     "chat_sms_number_not_found": "Böyle bir SMS numarası yok.",
     "chat_sms_number_taken": "Bu numara zaten SMS alıyor.",
     "chat_sms_settings_invalid": "Sağlayıcı veya anahtar geçersiz.",

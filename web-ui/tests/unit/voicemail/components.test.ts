@@ -68,7 +68,7 @@ describe('MessagesPanel', () => {
 			'DELETE /api/voicemail/messages/1': () => json({ success: true })
 		});
 		render(DialogHost);
-		render(MessagesPanel, { box: ownerBox, boxes: [ownerBox], canDelete: true });
+		render(MessagesPanel, { box: ownerBox, canDelete: true });
 		expect(await screen.findByText('Lena Brandt')).toBeInTheDocument();
 		expect(within(screen.getByRole('table')).getAllByText(vm.state_new).length).toBe(2);
 		expect(within(screen.getByRole('table')).getAllByText(vm.state_heard).length).toBe(2);
@@ -83,7 +83,7 @@ describe('MessagesPanel', () => {
 
 	test('a person who only listens gets no delete', async () => {
 		server({ 'GET /api/voicemail/boxes/1/messages': () => json(messages) });
-		render(MessagesPanel, { box: ownerBox, boxes: [ownerBox], canDelete: false });
+		render(MessagesPanel, { box: ownerBox, canDelete: false });
 		await fireEvent.click(
 			await screen.findByRole('button', { name: 'Actions for the message from Lena Brandt' })
 		);
@@ -93,7 +93,7 @@ describe('MessagesPanel', () => {
 
 	test('a failed list says so with Try again', async () => {
 		server({ 'GET /api/voicemail/boxes/1/messages': () => json({ success: false, error: 'down' }, 500) });
-		render(MessagesPanel, { box: ownerBox, boxes: [ownerBox], canDelete: true });
+		render(MessagesPanel, { box: ownerBox, canDelete: true });
 		expect(await screen.findByText(vm.list_failed)).toBeInTheDocument();
 	});
 });
@@ -128,8 +128,58 @@ describe('MessageSheet', () => {
 });
 
 describe('ForwardDialog', () => {
+	const detached = { ...userBoxes[0]!, extension_id: null, number: '', name: '' };
+	const kim = { id: '12', kind: 'extension', number: '201', name: 'Kim' };
+	const page = (items: unknown[]) =>
+		json({ success: true, data: { items, total: items.length, limit: 500, offset: 0 } });
+
+	test('a detached owner can choose a recipient outside their own boxes', async () => {
+		const calls = server({
+			'GET /api/voicemail/forward-targets': () => page([kim]),
+			'POST /api/voicemail/messages/1/forward': () =>
+				json({ success: true, data: messages.data.items[0] }, 201)
+		});
+		render(ForwardDialog, {
+			message: messages.data.items[0] as never,
+			box: detached,
+			onclose: vi.fn(),
+			onforwarded: vi.fn()
+		});
+		expect(await screen.findByRole('option', { name: '201 Kim' })).toHaveValue(kim.id);
+		const url = new URL(String(vi.mocked(fetch).mock.calls[0]![0]), 'http://localhost');
+		expect(url.searchParams.get('source_box_id')).toBe(detached.id);
+		await fireEvent.change(screen.getByRole('combobox'), { target: { value: kim.id } });
+		await fireEvent.click(screen.getByRole('button', { name: vm.forward }));
+		expect(calls.at(-1)).toEqual({
+			method: 'POST',
+			path: '/api/voicemail/messages/1/forward',
+			body: { box_id: kim.id }
+		});
+	});
+
+	test('an administrator never gets a detached box as a destination', async () => {
+		session.isOwner = true;
+		const calls = server({
+			'GET /api/voicemail/boxes': () => page([detached, { ...ownerBox, ...kim }]),
+			'GET /api/voicemail/forward-targets': () => page([kim])
+		});
+		render(ForwardDialog, {
+			message: messages.data.items[0] as never,
+			box: ownerBox,
+			onclose: vi.fn(),
+			onforwarded: vi.fn()
+		});
+		await screen.findByRole('option', { name: '201 Kim' });
+		expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+			vm.forward_pick,
+			'201 Kim'
+		]);
+		expect(calls.map((call) => call.path)).toEqual(['/api/voicemail/forward-targets']);
+	});
+
 	test('offers the other boxes and sends a copy to the one chosen', async () => {
 		const calls = server({
+			'GET /api/voicemail/forward-targets': () => page(userBoxes),
 			'POST /api/voicemail/messages/1/forward': () =>
 				json({ success: true, data: messages.data.items[0] }, 201)
 		});
@@ -137,11 +187,12 @@ describe('ForwardDialog', () => {
 		render(ForwardDialog, {
 			message: messages.data.items[0] as never,
 			box: userBoxes[0]!,
-			boxes: userBoxes,
 			onclose: () => {},
 			onforwarded
 		});
 		const select = await screen.findByRole('combobox', { name: new RegExp(vm.forward_to) });
+		await screen.findByRole('option', { name: '690 Support mailbox' });
+		expect(screen.queryByRole('option', { name: '301 Ben Schulz' })).toBeNull();
 		await fireEvent.change(select, { target: { value: '10' } });
 		await fireEvent.click(screen.getByRole('button', { name: vm.forward }));
 		await waitFor(() => expect(onforwarded).toHaveBeenCalled());
@@ -153,11 +204,10 @@ describe('ForwardDialog', () => {
 	});
 
 	test('without a choice nothing is sent', async () => {
-		const calls = server({});
+		const calls = server({ 'GET /api/voicemail/forward-targets': () => page([]) });
 		render(ForwardDialog, {
 			message: messages.data.items[0] as never,
 			box: userBoxes[0]!,
-			boxes: userBoxes,
 			onclose: () => {},
 			onforwarded: () => {}
 		});

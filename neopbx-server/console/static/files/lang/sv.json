@@ -352,6 +352,8 @@
     "chat_self": "Det är du själv.",
     "chat_settings_invalid": "Ett värde ligger utanför giltigt intervall.",
     "chat_show_invalid": "Visning är team, external, waiting, mine eller closed.",
+    "chat_sms_call_instead": "Du kan inte skicka sms till det här numret. Ring larmnumret i stället.",
+    "chat_sms_not_allowed": "Du kan inte skicka sms till det här numret.",
     "chat_sms_number_not_found": "Det SMS-numret finns inte.",
     "chat_sms_number_taken": "Det här numret tar redan emot SMS.",
     "chat_sms_settings_invalid": "Leverantören eller en nyckel är ogiltig.",

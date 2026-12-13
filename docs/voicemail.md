@@ -18,8 +18,13 @@ The code:
 ## Boxes
 
 - Every extension has a box (`kind` `extension`). The server makes it the first time it needs it:
-  at its start, after a change of extensions, and when someone opens their voicemail. A deleted
-  extension leaves its box behind, and the hourly housekeeping removes it with its files.
+  at its start, after a change of extensions, and when someone opens their voicemail. A personal
+  box belongs to the account. Its owner can still open it without an extension and takes it to
+  their next extension. Direct numbers and menu options for the extension's voicemail follow
+  the extension, even while nobody has it. Deleting the account removes the box and records
+  its ID and the number of messages removed in the audit log. On upgrade, existing boxes go to
+  the accounts linked to their extensions at that time. A box without an account stays with
+  its extension until it is assigned or deleted, then housekeeping removes that box and its files.
 - A shared box (`kind` `shared`) has a number of its own in the number space and a name, for a
   group or a department. Its members are extensions: they listen to it in the console and in the
   menu, and their phones' message lamps count its messages.
@@ -154,12 +159,15 @@ a new connection to Asterisk.
 | `attach` | the recording attached (a link instead when it is larger than the setting) |
 | `attach_delete` | the recording attached; the message is not kept |
 
-A mail goes to the box's mail address, else to the extension's account, else (a shared box) to the
+A mail goes to the box's mail address, else to the box's account, else (a shared box) to the
 accounts of its members, in each recipient's language (`server.mail.voicemail.*` in all 26
 languages), through the mail queue in the transaction that stores the message. The mail package
 carries attachments (`mail.Attachment`), sealed with the body while they wait. The quota warning
 (`server.mail.voicemail_quota.*`) goes to the owners and system admins once when voicemail crosses
 the warning share of the quota, and again only after it fell below.
+
+People without an extension can still see new messages in the console, forward them and get
+mail notices. Phone notifications need an eligible device linked to an extension.
 
 ## Settings, retention and quota
 
@@ -170,8 +178,9 @@ token does not), saved as JSON under `voicemail.settings`:
 `retention_days` (0 keeps), `quota_bytes` (0 is no limit), `warn_percent` (80), `callback` (off),
 `callback_outside` (off),
 `attach_max_bytes` (10 MiB), `default_delivery` (notify). The job "voicemail housekeeping" runs
-every hour: it deletes messages past the retention with their files, removes the boxes of deleted
-extensions, removes files no row names (older than an hour) and sends the quota warning.
+every hour: it deletes messages past the retention with their files, removes abandoned boxes
+with neither an extension nor an account, removes unreferenced files older than an hour and
+sends the quota warning.
 
 The backup registry holds `voicemail` (the folder `voicemail/` of the media folder) as an optional
 group; the rows are in the database.
@@ -189,7 +198,8 @@ in the message's sheet.
 | Route | Who |
 |---|---|
 | `GET /api/voicemail/my-boxes` | any signed-in account: its own box and the shared boxes its extension is a member of |
-| `GET /api/voicemail/forward-targets` | any signed-in account with voicemail access (an extension, or `voicemail.view`/`voicemail.edit`): enabled mailboxes (`id`, `number`, `name`, `kind`) in its visible directory (own departments, `presence.view`, `voicemail.view`/`voicemail.edit`, and published departments outside multi-company mode) plus its own mailbox and, outside multi-company mode, the specific shared mailboxes its extension is a member of; accounts without voicemail access receive an empty list |
+| `GET /api/voicemail/forward-targets` | any signed-in account with voicemail access (a personal mailbox, an extension, or `voicemail.view`/`voicemail.edit`): enabled mailboxes (`id`, `number`, `name`, `kind`) in its visible directory (own departments, `presence.view`, `voicemail.view`/`voicemail.edit`, and published departments outside multi-company mode) plus its own mailbox and, outside multi-company mode, the specific shared mailboxes its extension is a member of; accounts without voicemail access receive an empty list |
+| `GET /api/voicemail/forward-targets?source_box_id={id}` | the console sends the source mailbox to exclude it and, in multi-company mode, limit the choices to its company even for a system administrator. A missing mailbox or one the caller cannot listen to returns 404 |
 | `GET /api/voicemail/boxes`, `POST` | voicemail.view (list), voicemail.edit (a shared box) |
 | `GET`, `PATCH /api/voicemail/boxes/{id}`, `PUT .../pin`, `POST .../unlock` | the owner; members read; voicemail.view reads, voicemail.edit changes; name, number, operator, size and members need voicemail.edit |
 | `DELETE /api/voicemail/boxes/{id}` | voicemail.edit, shared boxes only |

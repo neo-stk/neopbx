@@ -352,6 +352,8 @@
     "chat_self": "Dat ben je zelf.",
     "chat_settings_invalid": "Een waarde valt buiten het toegestane bereik.",
     "chat_show_invalid": "Weergave is team, external, waiting, mine of closed.",
+    "chat_sms_call_instead": "Je kunt geen sms naar dit nummer sturen. Bel in plaats daarvan het alarmnummer.",
+    "chat_sms_not_allowed": "Je kunt geen sms naar dit nummer sturen.",
     "chat_sms_number_not_found": "Dit sms-nummer bestaat niet.",
     "chat_sms_number_taken": "Dit nummer ontvangt al sms.",
     "chat_sms_settings_invalid": "De provider of een sleutel is ongeldig.",

@@ -201,6 +201,19 @@ test.describe('As a user', () => {
 		await expectNoAxeViolations(page);
 	});
 
+	test('Ben forwards a message to Mira outside his personal mailbox list', async ({ page }) => {
+		const listed = nextRequest(page, 'GET', /^\/api\/voicemail\/boxes\/\d+\/messages$/);
+		await open(page, '/phone/voicemail/manage', 'Voicemail settings');
+		const source = new URL((await listed).url()).pathname.split('/').at(-2);
+		const targets = nextRequest(page, 'GET', /^\/api\/voicemail\/forward-targets$/);
+		await rowMenu(page, 'Actions for the message from Ines Kowalski', 'Forward…');
+		const picker = dialog(page, 'Forward the message');
+		await picker.getByRole('combobox', { name: /To the mailbox/ }).selectOption({ label: '300 Mira Novak' });
+		expect(new URL((await targets).url()).searchParams.get('source_box_id')).toBe(source);
+		await picker.getByRole('button', { name: 'Forward' }).click();
+		await expectToast(page, 'A copy went to 300 Mira Novak.');
+	});
+
 	test('Ben forwards calls nobody answers to the shared mailbox, and back', async ({ page }) => {
 		await open(page, '/phone/status', 'Status and forwarding');
 		const rules = page.locator('.forwarding-form');
