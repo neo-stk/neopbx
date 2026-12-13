@@ -31,6 +31,11 @@ import (
 // registers it today, the native app later.
 const wakeURL = "neopbx-fax://printouts"
 
+func refuseElevatedStart() int {
+	fmt.Fprintln(os.Stderr, "start the background printer without administrator rights")
+	return 4
+}
+
 type agentInfo struct {
 	PID     int    `json:"pid"`
 	Port    int    `json:"port"`
@@ -263,6 +268,9 @@ func backgroundCmd(args []string) int {
 	}
 	var extra []string
 	if args[0] == "on" {
+		if !canStartAgent() {
+			return refuseElevatedStart()
+		}
 		if *seed {
 			secret := readSecretLine(bufio.NewReader(os.Stdin))
 			if runtime.GOOS != "windows" && secret != "" {

@@ -61,6 +61,9 @@ look for `agent.json` (`port`, `token`, `pid`, `version`). If no program answers
 first line. This sets up sign-in, starts the program now and returns. Read `agent.json` again.
 Keep its token private. The program itself starts with `run --background` and reads the queue
 value from the account's key store, not from a pipe.
+Both `background on` and `run --background` exit with code 4 when run as root or with an
+elevated Windows token. Use the foreground printer in that case. Restart NeoPBX without
+administrator rights to take printouts while the app is closed.
 
 Offer any pages already in `GET /app/printouts` separately from jobs still in the spooler.
 Send `POST /app/printer` to enable the queue before following `GET /app/events`. An open event

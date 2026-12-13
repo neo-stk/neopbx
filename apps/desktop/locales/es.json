@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Impresora de fax",
 	"desktop.fax_settings_switch": "Enviar faxes desde cualquier programa con la impresora NeoPBX Fax",
 	"desktop.fax_setup": "Configurar la impresora",
+	"desktop.fax_state_background_elevated": "Para imprimir en segundo plano, reinicia NeoPBX sin permisos de administrador.",
 	"desktop.fax_state_background_ready": "{name} está lista.",
 	"desktop.fax_state_ready": "{name} está lista. Las impresiones esperan en la cola de impresión mientras NeoPBX está cerrado.",
 	"desktop.fax_state_missing": "La impresora aún no está configurada.",

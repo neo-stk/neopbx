@@ -54,7 +54,7 @@ type Server struct {
 	// Wake opens the app through its registered link, at most once in WakeEvery (0: a minute).
 	Wake      func()
 	WakeEvery time.Duration
-	// Quit ends the program at sign-in (POST /app/quit); nil where the app's end ends it.
+	// Quit ends the program at sign-in (POST /app/agent/quit); nil where the app's end ends it.
 	Quit func()
 
 	port          int

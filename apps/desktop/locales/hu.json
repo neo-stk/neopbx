@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Faxnyomtató",
 	"desktop.fax_settings_switch": "Faxküldés bármely programból a NeoPBX Fax nyomtatóval",
 	"desktop.fax_setup": "Nyomtató beállítása",
+	"desktop.fax_state_background_elevated": "A háttérben történő nyomtatáshoz indítsd újra a NeoPBX-et rendszergazdai jogosultság nélkül.",
 	"desktop.fax_state_background_ready": "{name} kész.",
 	"desktop.fax_state_ready": "{name} kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.",
 	"desktop.fax_state_missing": "A nyomtató még nincs beállítva.",

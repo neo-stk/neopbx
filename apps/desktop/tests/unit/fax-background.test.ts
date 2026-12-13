@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ Notification: { isSupported: () => false } }));
 const ran: string[][] = [];
+let elevated = false;
 vi.mock('../../src/fax/fax-printer-link.ts', async (original) => ({
 	...(await original<typeof import('../../src/fax/fax-printer-link.ts')>()),
 	runProgram: async (_program: string, args: string[]) => {
 		ran.push(args);
+		if (elevated && args[1] === 'on') return 'elevated';
 		return true;
 	}
 }));
@@ -18,6 +20,7 @@ const { PrinterLink } = await import('../../src/fax/fax-printer-link.ts');
 afterEach(() => {
 	vi.restoreAllMocks();
 	ran.length = 0;
+	elevated = false;
 });
 
 function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
@@ -48,6 +51,18 @@ function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
 }
 
 describe('the printer at sign-in', () => {
+	it('keeps foreground printing and explains why an elevated app cannot start background printing', async () => {
+		elevated = true;
+		const app = service(true);
+		vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(false);
+		const start = vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		await app.refresh();
+		expect(start).toHaveBeenCalledOnce();
+		expect(app.printerStatus().state).toBe('background-elevated');
+		expect(ran.map((args) => args[1])).toEqual(['on']);
+	});
+
 	it('resumes foreground printing if the pause answer was lost during a switch', async () => {
 		const app = service(true);
 		vi.spyOn(PrinterLink.prototype, 'running', 'get').mockReturnValue(true);

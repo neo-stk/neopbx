@@ -251,6 +251,9 @@ func runCmd(args []string) int {
 	if *dir == "" {
 		usage()
 	}
+	if *background && !canStartAgent() {
+		return refuseElevatedStart()
+	}
 	// One printer program a folder: the app attaches to the one that runs
 	if *background && liveAgent(*dir) != nil {
 		return 0

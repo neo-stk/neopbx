@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Faksskriver",
 	"desktop.fax_settings_switch": "Send fakser fra alle programmer med skriveren NeoPBX Fax",
 	"desktop.fax_setup": "Sett opp skriveren",
+	"desktop.fax_state_background_elevated": "Start NeoPBX på nytt uten administratorrettigheter for å skrive ut i bakgrunnen.",
 	"desktop.fax_state_background_ready": "{name} er klar.",
 	"desktop.fax_state_ready": "{name} er klar. Utskrifter venter i utskriftskøen mens NeoPBX er lukket.",
 	"desktop.fax_state_missing": "Skriveren er ikke satt opp ennå.",

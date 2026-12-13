@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "传真打印机",
 	"desktop.fax_settings_switch": "通过打印机 NeoPBX Fax 从任何程序发送传真",
 	"desktop.fax_setup": "设置打印机",
+	"desktop.fax_state_background_elevated": "如需在后台打印，请以非管理员身份重新启动 NeoPBX。",
 	"desktop.fax_state_background_ready": "{name} 已就绪。",
 	"desktop.fax_state_ready": "{name} 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。",
 	"desktop.fax_state_missing": "打印机尚未设置。",

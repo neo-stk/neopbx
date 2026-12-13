@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Faksitulostin",
 	"desktop.fax_settings_switch": "Lähetä fakseja mistä tahansa ohjelmasta tulostimella NeoPBX Fax",
 	"desktop.fax_setup": "Ota tulostin käyttöön",
+	"desktop.fax_state_background_elevated": "Jos haluat tulostaa taustalla, käynnistä NeoPBX uudelleen ilman järjestelmänvalvojan oikeuksia.",
 	"desktop.fax_state_background_ready": "{name} on valmis.",
 	"desktop.fax_state_ready": "{name} on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.",
 	"desktop.fax_state_missing": "Tulostinta ei ole vielä otettu käyttöön.",

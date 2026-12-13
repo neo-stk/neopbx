@@ -5,8 +5,10 @@ package main
 import (
 	"os/exec"
 	"syscall"
+	"unsafe"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -25,3 +27,10 @@ func hideWindow(cmd *exec.Cmd) {
 }
 
 func runKey() faxprinter.RunKey { return faxprinter.AccountRunKey{} }
+
+func canStartAgent() bool {
+	var elevated, length uint32
+	size := uint32(unsafe.Sizeof(elevated))
+	err := windows.GetTokenInformation(windows.GetCurrentProcessToken(), windows.TokenElevation, (*byte)(unsafe.Pointer(&elevated)), size, &length)
+	return err == nil && length == size && elevated == 0
+}

@@ -106,7 +106,7 @@ export class FaxService {
 	/** Whether this run already looked for a printer left in the system from before */
 	private outChecked = false;
 	private pendingSecret: string | undefined;
-	private backgroundFailed = false;
+	private backgroundFailure: 'background-elevated' | 'storage-error' | null = null;
 	private resuming = false;
 	private printoutsChanged = false;
 	private readingPrintouts = false;
@@ -205,7 +205,7 @@ export class FaxService {
 
 	printerStatus(): FaxPrinterStatus {
 		if (this.resumeRetry && this.status.state === 'ready') return { state: 'busy' };
-		if (this.status.state === 'ready' && this.backgroundFailed && this.d.background?.()) return { state: 'storage-error' };
+		if (this.status.state === 'ready' && this.backgroundFailure && this.d.background?.() && this.pendingSecret === undefined) return { state: this.backgroundFailure };
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
@@ -269,7 +269,7 @@ export class FaxService {
 	 */
 	private async connect(atSignIn = true): Promise<boolean> {
 		if (this.link.running) return true;
-		this.backgroundFailed = false;
+		this.backgroundFailure = null;
 		if (this.d.background?.() && atSignIn) {
 			if (await this.link.attach()) {
 				const mine = programVersion(this.d.program);
@@ -277,11 +277,15 @@ export class FaxService {
 				// Another build, holding nothing: this app's own takes over
 				if (!(await this.link.quitAgent())) return true;
 			}
-			if (await runProgram(this.d.program, ['background', 'on', '--from-stdin', '--dir', this.printerDir, ...this.d.programArgs], this.pendingSecret ?? this.d.secret.load())) {
-				if (await this.link.attach()) return true;
+			const started = await runProgram(this.d.program, ['background', 'on', '--from-stdin', '--dir', this.printerDir, ...this.d.programArgs], this.pendingSecret ?? this.d.secret.load());
+			if (started === 'elevated') {
+				this.d.warn('fax.background_elevated');
+				this.backgroundFailure = 'background-elevated';
+				return this.link.start();
 			}
+			if (started && await this.link.attach()) return true;
 			this.d.warn('fax.background_failed');
-			this.backgroundFailed = true;
+			this.backgroundFailure = 'storage-error';
 			await this.backgroundOff();
 		}
 		if (this.d.background && (await this.link.attach())) {
@@ -294,7 +298,7 @@ export class FaxService {
 	/** The printer program at sign-in goes with the printer, and when the setting is off. */
 	private async backgroundOff(): Promise<void> {
 		if (this.link.running) await this.link.stopAndWait();
-		if (this.d.background && !(await runProgram(this.d.program, ['background', 'off', '--dir', this.printerDir]))) {
+		if (this.d.background && (await runProgram(this.d.program, ['background', 'off', '--dir', this.printerDir])) !== true) {
 			this.d.warn('fax.background_stop_failed');
 			this.status = { state: 'storage-error' };
 			throw new Error('fax.background_stop_failed');
@@ -401,7 +405,7 @@ export class FaxService {
 			if (this.status.state === 'off') this.status = { state: 'signed-out' };
 			return;
 		}
-		if (this.d.background && this.link.running && this.link.background !== this.d.background() && !this.handoff.total) {
+		if (this.d.background && this.link.running && this.link.background !== this.d.background() && this.backgroundFailure !== 'background-elevated' && !this.handoff.total) {
 			await this.switchWhenIdle();
 			if (this.quitting) return;
 		}

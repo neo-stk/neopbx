@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PrinterLink, type PrinterEvent } from '../../src/fax/fax-printer-link.ts';
+import { PrinterLink, runProgram, type PrinterEvent } from '../../src/fax/fax-printer-link.ts';
 
 // A stand-in for neopbx-fax-printer: prints its first line, serves the
 // app's channel with one event, and ends when its input closes
@@ -63,6 +63,11 @@ let link: PrinterLink | null = null;
 afterEach(() => link?.stop());
 
 describe('the link to the printer program', () => {
+	it('distinguishes an elevated background start from a storage failure', async () => {
+		expect(await runProgram(process.execPath, ['-e', 'process.exit(4)'])).toBe('elevated');
+		expect(await runProgram(process.execPath, ['-e', 'process.exit(1)'])).toBe(false);
+	});
+
 	it('starts the program, follows its events, and starts again after a stop', async () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-link-'));
 		const script = path.join(dir, 'fake.cjs');
