@@ -365,6 +365,8 @@ func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
 			server, _ := startServer(t, 10<<20)
 			registered := true
 			cups := adminsOf(queues, "")
+			cups.Dir = t.TempDir()
+			t.Setenv("CUPS_SERVER", filepath.Join(cups.Dir, "missing.sock"))
 			server.Control.Setup = cups
 			server.Control.Manage = true
 			server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
@@ -377,13 +379,17 @@ func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
 				var reply struct {
 					State         string
 					SecretChanged bool `json:"secret_changed"`
+					Waiting       *Waiting
 				}
-				if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != want || reply.SecretChanged != changed || registered == changed || (server.secret() == testSecret) == changed {
+				if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != want || reply.SecretChanged != changed || registered != !changed || (server.secret() == testSecret) != !changed {
 					t.Fatalf("removal: %+v, registered=%t, want %s, changed=%t", reply, registered, want, changed)
+				}
+				if !changed && reply.Waiting != nil {
+					t.Fatal("an unavailable queue reported a known count")
 				}
 			}
 			remove(StateStuck, false)
-			cups.Socket = socket
+			t.Setenv("CUPS_SERVER", socket)
 			remove(StateOff, true)
 		})
 	}
@@ -408,11 +414,11 @@ func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 		var reply struct {
 			State   string
 			Waiting *struct {
-				Count int
+				Count *int
 				Since string
 			}
 		}
-		if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count != count {
+		if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count == nil || *reply.Waiting.Count != count {
 			t.Fatalf("missing queue count %d on resume: %+v", count, reply)
 		}
 		if count > 0 && reply.Waiting.Since != time.Unix(1796800000, 0).UTC().Format(time.RFC3339) {

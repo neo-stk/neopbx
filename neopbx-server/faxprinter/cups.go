@@ -390,7 +390,10 @@ func (c *CUPS) Actual(Registration) string { return c.added }
 
 // RemoveAsAdmin takes the account's queue out through the system's admin prompt.
 func (c *CUPS) RemoveAsAdmin(r Registration) error {
-	if c.Socket == "" || r.Queue == "" && c.own(r.User) == "" {
+	if c.Socket == "" {
+		return ErrNoSpooler
+	}
+	if r.Queue == "" && c.own(r.User) == "" {
 		return nil
 	}
 	_, err := c.rootStep("remove", "")
