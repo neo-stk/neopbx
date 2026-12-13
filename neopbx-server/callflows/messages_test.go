@@ -6,6 +6,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 )
 
 // fakeMessages keeps what a flow sends; fail makes texts and posts fail.
@@ -21,7 +23,7 @@ func (m *fakeMessages) Text(_ context.Context, t Text) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.fail {
-		return errors.New("contact opted out")
+		return chat.ErrOptedOut
 	}
 	m.texts = append(m.texts, t)
 	return nil
@@ -115,6 +117,16 @@ func TestATextThatCannotGoOutTakesFailed(t *testing.T) {
 			}
 			h.trunk.HangUp()
 			h.settle()
+			want := map[string]string{"refused": "sms:chat_contact_opted_out", "no chat": "sms:no_chat"}[name]
+			var details []string
+			for _, segment := range h.record("c1").Segments {
+				if segment.Kind == SegmentMessage && segment.Result == "refused" {
+					details = append(details, segment.Detail)
+				}
+			}
+			if !slices.Equal(details, []string{want}) {
+				t.Errorf("recorded failures %q, want %s", details, want)
+			}
 			h.clean()
 		})
 	}

@@ -115,7 +115,7 @@ func contactFor(ctx context.Context, tx *store.Tx, dept int64, channelName, addr
 }
 
 // checkOutbound refuses a message that cannot go out to the contact.
-func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversationRow, account int64) error {
+func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversationRow, sender smsSender) error {
 	ch, ok := s.o.Channels.Get(c.Channel)
 	if !ok || !ch.Ready(ctx) {
 		return ErrChannelOff
@@ -143,12 +143,20 @@ func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversa
 		if err != nil {
 			return err
 		}
-		return checkTextNumber(ctx, q, account, c.DepartmentID.Int64, smsRecipient(ct.Address))
+		department := c.DepartmentID.Int64
+		if sender.flowDepartment != 0 {
+			department = handlingDepartment(ctx, q, n)
+		}
+		return checkTextNumber(ctx, q, sender, department, smsRecipient(ct.Address))
 	}
 	return nil
 }
 
-func checkTextNumber(ctx context.Context, q store.Querier, account, department int64, to string) error {
+type smsSender struct {
+	account, flowDepartment int64
+}
+
+func checkTextNumber(ctx context.Context, q store.Querier, sender smsSender, department int64, to string) error {
 	plan, err := calling.Plan(ctx, q)
 	if err != nil {
 		return err
@@ -159,16 +167,26 @@ func checkTextNumber(ctx context.Context, q store.Querier, account, department i
 	if !numbering.ValidE164(to) {
 		return ErrNotReachable
 	}
-	if account == 0 || department == 0 {
+	if (sender.account == 0) == (sender.flowDepartment == 0) || department == 0 {
 		return ErrSMSNotAllowed
 	}
-	ext, found, err := calling.ExtensionOfAccount(ctx, q, account)
-	if err != nil {
-		return err
+	if sender.account != 0 {
+		ext, found, err := calling.ExtensionOfAccount(ctx, q, sender.account)
+		if err != nil {
+			return err
+		}
+		if found && (ext.OutboundCalls == calling.OutboundInternal || ext.OutboundCalls == calling.OutboundNational && !plan.Domestic(to)) {
+			return ErrSMSNotAllowed
+		}
+	} else if sender.flowDepartment != department {
+		if err := checkTextDepartment(ctx, q, sender.flowDepartment, to, plan); err != nil {
+			return err
+		}
 	}
-	if found && (ext.OutboundCalls == calling.OutboundInternal || ext.OutboundCalls == calling.OutboundNational && !plan.Domestic(to)) {
-		return ErrSMSNotAllowed
-	}
+	return checkTextDepartment(ctx, q, department, to, plan)
+}
+
+func checkTextDepartment(ctx context.Context, q store.Querier, department int64, to string, plan *numbering.Plan) error {
 	if !plan.Domestic(to) {
 		limits, err := security.ServerLimits(ctx, q)
 		if err != nil {
@@ -497,6 +515,26 @@ type smsNumber struct {
 	Enabled         bool
 }
 
+func smsDestination(ctx context.Context, query store.Querier, raw string) (string, error) {
+	plan, err := calling.Plan(ctx, query)
+	if err != nil {
+		return "", err
+	}
+	recipient := smsRecipient(raw)
+	if _, emergency := plan.Emergency(recipient); emergency {
+		return "", ErrSMSCallInstead
+	}
+	settings, err := calling.GetEmergency(ctx, query)
+	if err != nil {
+		return "", err
+	}
+	to, err := plan.Dialled(recipient, settings.AreaCode)
+	if err != nil {
+		return "", ErrNumberInvalid
+	}
+	return to, nil
+}
+
 func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Actor, in CreateInput) (Conversation, error) {
 	if in.Channel != "" && in.Channel != ChannelSMS {
 		return Conversation{}, ErrKindInvalid
@@ -505,21 +543,9 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 	if !ok {
 		return Conversation{}, ErrSMSNumberNotFound
 	}
-	plan, err := calling.Plan(ctx, s.o.DB)
+	to, err := smsDestination(ctx, s.o.DB, in.To)
 	if err != nil {
 		return Conversation{}, err
-	}
-	recipient := smsRecipient(in.To)
-	if _, emergency := plan.Emergency(recipient); emergency {
-		return Conversation{}, ErrSMSCallInstead
-	}
-	e, err := calling.GetEmergency(ctx, s.o.DB)
-	if err != nil {
-		return Conversation{}, err
-	}
-	to, err := plan.Dialled(recipient, e.AreaCode)
-	if err != nil {
-		return Conversation{}, ErrNumberInvalid
 	}
 	var id int64
 	var evs []event
@@ -538,7 +564,7 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 		if !v.Grants.HasIn(PermAgent, dept) {
 			dept = n.DepartmentID
 		}
-		if err := checkTextNumber(ctx, tx, v.AccountID, dept, to); err != nil {
+		if err := checkTextNumber(ctx, tx, smsSender{account: v.AccountID}, dept, to); err != nil {
 			return err
 		}
 		now := s.now()
@@ -819,7 +845,8 @@ func (s *Service) RunOutbox(ctx context.Context, interval time.Duration) {
 // SendQueued hands every queued message to its channel once and answers
 // how many went out.
 func (s *Service) SendQueued(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, ''), COALESCE(m.author_id, 0), COALESCE(c.department_id, 0)
+	rows, err := s.o.DB.Query(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, ''),
+		COALESCE(m.author_id, 0), COALESCE(c.department_id, 0), COALESCE(m.flow_department_id, 0)
 		FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id LEFT JOIN chat_contacts ct ON ct.id = c.contact_id
 		WHERE m.delivery = 'queued' AND m.direction = 'out' AND m.deleted_at IS NULL ORDER BY m.id LIMIT 50`)
 	if err != nil {
@@ -827,13 +854,14 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 	}
 	type job struct {
 		id, conv, account, department    int64
+		flowDepartment                   int64
 		body, author, ch, from, to, name string
 		attempts                         int
 	}
 	var jobs []job
 	for rows.Next() {
 		var j job
-		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department); err != nil {
+		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department, &j.flowDepartment); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -852,7 +880,19 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 			serr = channel.Permanent(errors.New("channel_off"))
 		} else if j.ch == ChannelSMS {
 			j.to = smsRecipient(j.to)
-			serr = checkTextNumber(ctx, s.o.DB, j.account, j.department, j.to)
+			if j.flowDepartment != 0 {
+				number, err := smsNumberOf(ctx, s.o.DB, j.from)
+				if err != nil {
+					serr = err
+				} else if !number.Enabled {
+					serr = ErrChannelOff
+				} else {
+					j.department = handlingDepartment(ctx, s.o.DB, number)
+				}
+			}
+			if serr == nil {
+				serr = checkTextNumber(ctx, s.o.DB, smsSender{account: j.account, flowDepartment: j.flowDepartment}, j.department, j.to)
+			}
 			if problem, refused := AsProblem(serr); refused {
 				serr = channel.Permanent(errors.New(problem.Code))
 			} else if serr != nil {

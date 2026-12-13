@@ -847,11 +847,27 @@ func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 		Edges: []callflows.Edge{{From: "start", Port: "next", To: "sms"}, {From: "sms", Port: "sent", To: "post"},
 			{From: "sms", Port: "failed", To: "bye"}, {From: "post", Port: "sent", To: "hook"}, {From: "post", Port: "failed", To: "bye"},
 			{From: "hook", Port: "next", To: "bob"}}}
-	prog, fs := callflows.Check(d, callflows.Env{})
-	if callflows.HasErrors(fs) {
-		t.Fatalf("the flow has problems: %+v", fs)
-	}
-	flows := flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1, Name: "Orders", PublishedVersion: 1}, Program: prog}}
+	flows, err := callflows.New(db, strings.Repeat("s", 64))
+	must(t, err)
+	var publisher int64
+	must(t, db.InTx(ctx, func(tx *store.Tx) error {
+		publisher, err = tx.Insert(ctx, `INSERT INTO accounts (username, first_name, last_name, email, created_at, updated_at)
+			VALUES ('orders', 'Order', 'Manager', 'orders@fernhill.example', ?, ?)`, now, now)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO memberships (account_id, department_id, role, created_at) VALUES (?, 1, 'group_admin', ?)`, publisher, now); err != nil {
+			return err
+		}
+		id, err := flows.Create(ctx, tx, callflows.Flow{Number: "700", DepartmentID: 1, Name: "Orders"}, d, "Order Manager")
+		if err != nil {
+			return err
+		}
+		_, err = flows.Publish(ctx, tx, id, d, "", "Order Manager")
+		return err
+	}))
+	_, err = db.Exec(ctx, `DELETE FROM accounts WHERE id = ?`, publisher)
+	must(t, err)
 	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"general.goodbye": flowByeTone}}
 	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Messages: callflows.Messages{Chat: chatSvc, Webhooks: hooks}, Outbox: testFlowOutbox{}}
 	pbx := startFlowRuntime(t, rt, speaker)

@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -61,9 +62,20 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 				}
 				refused(flo.do("POST", "/api/call-flows", map[string]any{"number": "310", "name": "Texts", "department_id": sales,
 					"document": smsDoc("We call you back")}), "a new flow with an SMS step")
+				document := smsDoc("We call you back")
+				document["nodes"].([]any)[1].(map[string]any)["label"] = "Callback notice"
 				id := tex.do("POST", "/api/call-flows", map[string]any{"number": "310", "name": "Texts", "department_id": sales,
-					"document": smsDoc("We call you back")}).want(t, 201, "tex makes it").data()["id"].(string)
-				refused(flo.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}), "publishing it")
+					"document": document}).want(t, 201, "tex makes it").data()["id"].(string)
+				refusedPublish := func(path, step string) {
+					t.Helper()
+					response := flo.do("POST", "/api/call-flows/"+id+path, map[string]any{})
+					refused(response, path)
+					message, _ := response.body["error"].(string)
+					if !strings.HasPrefix(message, step+": ") || !strings.Contains(message, "permission to send texts") {
+						t.Errorf("%s: expected step %q and missing permission, got %q", path, step, message)
+					}
+				}
+				refusedPublish("/publish", "Callback notice")
 				tex.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}).want(t, 200, "tex publishes it")
 				refused(flo.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": smsDoc("Send us 50 euros")}),
 					"changing the text")
@@ -71,8 +83,8 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 				same := smsDoc("We call you back")
 				same["nodes"].([]any)[0].(map[string]any)["label"] = "Calls in"
 				flo.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": same}).want(t, 200, "a change elsewhere")
-				refused(flo.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}), "publishing the change")
-				refused(flo.do("POST", "/api/call-flows/"+id+"/versions/1/publish", map[string]any{}), "putting version 1 back live")
+				refusedPublish("/publish", "sms")
+				refusedPublish("/versions/1/publish", "Callback notice")
 				// Removing the step
 				none := smsDoc("")
 				none["nodes"] = none["nodes"].([]any)[:1]

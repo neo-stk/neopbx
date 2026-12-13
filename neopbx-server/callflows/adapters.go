@@ -126,6 +126,16 @@ type Messages struct {
 // ErrNoChat says the server has no chat part, so texts and posts cannot go out.
 var ErrNoChat = errors.New("the server has no chat")
 
+func textFailureReason(err error) string {
+	if problem, ok := chat.AsProblem(err); ok {
+		return problem.Code
+	}
+	if errors.Is(err, ErrNoChat) {
+		return "no_chat"
+	}
+	return "error"
+}
+
 // Text queues a text.
 func (m Messages) Text(ctx context.Context, t Text) error {
 	if m.Chat == nil {

@@ -110,6 +110,25 @@ func mayText(r *http.Request, departmentID int64) bool {
 	return authn.Grants(r).HasIn(chat.PermAgent, departmentID)
 }
 
+func mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
+	if mayText(r, departmentID) {
+		return true
+	}
+	for _, node := range doc.Nodes {
+		if node.Type != callflows.TypeSendSMS {
+			continue
+		}
+		name := strings.TrimSpace(node.Label)
+		if name == "" {
+			name = node.ID
+		}
+		problem := callflows.ErrTextNotAllowed
+		kit.FailCode(w, r, problem.Status, name+": "+kit.T(r, "api_errors."+problem.Code, nil), problem.Code)
+		return false
+	}
+	return true
+}
+
 // hasTexts reports whether a flow's draft or published version has an
 // SMS step.
 func (h *handlers) hasTexts(ctx context.Context, f callflows.Flow) (bool, error) {
@@ -640,8 +659,7 @@ func (h *handlers) publish(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "draft", err)
 		return
 	}
-	if callflows.HasTexts(draft) && !mayText(r, f.DepartmentID) {
-		fail(w, r, "", callflows.ErrTextNotAllowed)
+	if !mayPublishTexts(w, r, f.DepartmentID, draft) {
 		return
 	}
 	if _, ok := h.publishable(w, r, f, draft); !ok {
@@ -687,8 +705,7 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read", err)
 		return
 	}
-	if callflows.HasTexts(doc) && !mayText(r, f.DepartmentID) {
-		fail(w, r, "", callflows.ErrTextNotAllowed)
+	if !mayPublishTexts(w, r, f.DepartmentID, doc) {
 		return
 	}
 	// The old version must still fit today's store: a destination it

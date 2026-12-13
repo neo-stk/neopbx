@@ -15,3 +15,5 @@ CREATE TABLE call_flow_messages (
 CREATE INDEX call_flow_messages_flow ON call_flow_messages (flow_id, kind, created_at);
 CREATE INDEX call_flow_messages_recipient ON call_flow_messages (department_id, kind, recipient, created_at);
 CREATE INDEX call_flow_messages_created ON call_flow_messages (created_at);
+
+ALTER TABLE chat_messages ADD COLUMN flow_department_id BIGINT;

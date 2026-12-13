@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -24,6 +23,14 @@ type FlowText struct {
 	// To is the number as the flow has it: E.164 or as a person dials it.
 	To   string
 	Body string
+}
+
+func FlowSMSRecipient(ctx context.Context, query store.Querier, department int64, raw string) (string, error) {
+	to, err := smsDestination(ctx, query, raw)
+	if err != nil {
+		return raw, err
+	}
+	return to, checkTextNumber(ctx, query, smsSender{flowDepartment: department}, department, to)
 }
 
 // TextFromFlow queues a call flow's text: from the number the call came
@@ -44,20 +51,9 @@ func (s *Service) TextFromFlow(ctx context.Context, t FlowText) error {
 	if ch, ok := s.o.Channels.Get(ChannelSMS); !ok || !ch.Ready(ctx) {
 		return ErrChannelOff
 	}
-	plan, err := calling.Plan(ctx, s.o.DB)
+	to, err := smsDestination(ctx, s.o.DB, t.To)
 	if err != nil {
 		return err
-	}
-	if _, ok := plan.Emergency(t.To); ok {
-		return ErrNumberInvalid
-	}
-	e, err := calling.GetEmergency(ctx, s.o.DB)
-	if err != nil {
-		return err
-	}
-	to, err := plan.Dialled(t.To, e.AreaCode)
-	if err != nil {
-		return ErrNumberInvalid
 	}
 	n, err := s.flowNumber(ctx, t.DepartmentID, NormalizeAddress(t.DID))
 	if err != nil {
@@ -86,11 +82,11 @@ func (s *Service) TextFromFlow(ctx context.Context, t FlowText) error {
 		if err != nil {
 			return err
 		}
-		if err := s.checkOutbound(ctx, tx, c); err != nil {
+		if err := s.checkOutbound(ctx, tx, c, smsSender{flowDepartment: t.DepartmentID}); err != nil {
 			return err
 		}
-		mid, err := tx.Insert(ctx, `INSERT INTO chat_messages (conversation_id, author_kind, author_name, body, direction, delivery, created_at)
-			VALUES (?, 'system', ?, ?, 'out', 'queued', ?)`, c.ID, cut(t.Flow, 120), body, store.TimeValue(now))
+		mid, err := tx.Insert(ctx, `INSERT INTO chat_messages (conversation_id, author_kind, author_name, body, direction, delivery, created_at, flow_department_id)
+			VALUES (?, 'system', ?, ?, 'out', 'queued', ?, ?)`, c.ID, cut(t.Flow, 120), body, store.TimeValue(now), t.DepartmentID)
 		if err != nil {
 			return err
 		}

@@ -5,8 +5,10 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat/chattest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
 // flowConversations lists a number's conversations with their state and
@@ -85,11 +87,12 @@ func TestACallFlowsTextIsRefusedWhereAPersonsWouldBe(t *testing.T) {
 		other := ok
 		other.DepartmentID = w.support
 		wantErr(t, "a department without an SMS number", w.s.TextFromFlow(w.ctx, other), ErrSMSNumberNotFound)
-		for _, n := range []string{"112", "0112", "110"} {
+		for _, n := range chattest.EmergencyRecipients {
 			e := ok
 			e.To = n
-			wantErr(t, "the emergency number "+n, w.s.TextFromFlow(w.ctx, e), ErrNumberInvalid)
+			wantErr(t, "the emergency number "+n, w.s.TextFromFlow(w.ctx, e), ErrSMSCallInstead)
 		}
+		chattest.CheckRows(t, db, 1, 1, 1)
 		empty := ok
 		empty.Body = "  "
 		wantErr(t, "an empty text", w.s.TextFromFlow(w.ctx, empty), ErrBodyEmpty)
@@ -99,6 +102,70 @@ func TestACallFlowsTextIsRefusedWhereAPersonsWouldBe(t *testing.T) {
 		fresh := ok
 		fresh.To = "+493023125842"
 		wantErr(t, "the channel off", w.s.TextFromFlow(w.ctx, fresh), ErrChannelOff)
+	})
+}
+
+func TestFlowSMSChecksBothDepartmentsAgainOnDelivery(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		world := newSMSWorld(t, db)
+		ctx, now := world.ctx, store.TimeValue(world.clock.now())
+		if _, err := db.Exec(ctx, `UPDATE ring_groups SET department_id = ? WHERE id = ?`, world.support, world.ringGroup); err != nil {
+			t.Fatal(err)
+		}
+		text := func(to string) error {
+			return world.s.TextFromFlow(ctx, FlowText{DepartmentID: world.main, Flow: "Orders", DID: ourNumber, To: to, Body: "Hello"})
+		}
+		for _, to := range []string{"+493023125861", "+493023125862", "+493023125863", "+493023125864", "+493023125865"} {
+			if err := text(to); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO blocked_numbers (department_id, pattern, direction, created_at) VALUES
+			(?, '*861', 'outbound', ?), (?, '*862', 'both', ?), (NULL, '*863', 'outbound', ?)`, world.main, now, world.support, now, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `INSERT INTO refused_ranges (prefix, created_at) VALUES ('+493023125864', ?)`, now); err != nil {
+			t.Fatal(err)
+		}
+		wantErr(t, "flow department", text("030 23125 861"), ErrSMSNotAllowed)
+		wantErr(t, "handling department", text("+493023125862"), ErrSMSNotAllowed)
+		wantErr(t, "server", text("+493023125863"), ErrSMSNotAllowed)
+		wantErr(t, "refused range", text("+493023125864"), ErrSMSNotAllowed)
+		chattest.CheckRows(t, db, 5, 5, 5)
+		if sent := must(world.s.SendQueued(ctx)); sent != 1 || len(world.ch.sent) != 1 || world.ch.sent[0].To.Address != "+493023125865" {
+			t.Fatalf("sent %d: %+v", sent, world.ch.sent)
+		}
+		var failed int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM chat_messages WHERE delivery = 'failed' AND delivery_error = 'chat_sms_not_allowed'`).Scan(&failed); err != nil || failed != 4 {
+			t.Fatalf("failed %d, want four with a reason: %v", failed, err)
+		}
+	})
+}
+
+func TestFlowSMSChecksCountryLimitsWithoutAnExtension(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		world := newSMSWorld(t, db)
+		ctx := world.ctx
+		if err := db.SetConfig(ctx, calling.KeyCountry, "AT"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(ctx, `UPDATE extensions SET outbound_calls = ?`, calling.OutboundInternal); err != nil {
+			t.Fatal(err)
+		}
+		world.tx(func(tx *store.Tx) error {
+			return security.SaveServerLimits(ctx, tx, world.clock.now(), security.Limits{AllowedCountries: []string{"43"}})
+		})
+		text := FlowText{DepartmentID: world.main, Flow: "Orders", To: "+493023125866", Body: "Hello"}
+		wantErr(t, "country", world.s.TextFromFlow(ctx, text), ErrSMSNotAllowed)
+		world.tx(func(tx *store.Tx) error {
+			return security.SaveDepartmentLimits(ctx, tx, world.clock.now(), world.main, security.DepartmentLimits{AllowedCountries: &[]string{"49"}})
+		})
+		if err := world.s.TextFromFlow(ctx, text); err != nil {
+			t.Fatal(err)
+		}
+		if sent := must(world.s.SendQueued(ctx)); sent != 1 {
+			t.Fatalf("sent %d, want one", sent)
+		}
 	})
 }
 

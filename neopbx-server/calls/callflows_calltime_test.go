@@ -62,7 +62,7 @@ func checkFlowMessageOnAsterisk(t *testing.T, hangUp bool) {
 	mails := &mailBox{}
 	recording := make(chan struct{}, 1)
 	runtime := &callflows.Runtime{Flows: flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1, PublishedVersion: 1}, Program: program}},
-		Mailer: mails, Waiting: func(_, _, _ string) { recording <- struct{}{} },
+		Mailer: mails, Outbox: testFlowOutbox{}, Waiting: func(_, _, _ string) { recording <- struct{}{} },
 		Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone,
 			"general.goodbye": flowByeTone, "flow.not_available": flowInputTone}}}
 	setup := internalFlowSetup()

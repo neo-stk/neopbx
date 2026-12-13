@@ -96,7 +96,9 @@ answers them), or to the number's department without one.
 
 Call flows send SMS and team chat posts too ([call-flows.md](call-flows.md)). A flow's SMS goes
 out from the number called when it takes SMS, else from the first SMS number of the flow's
-department, with the flow's name as its author. It goes into the open conversation with the
+department, with the flow's name as its author. Both the flow's department and the SMS number's
+handling department must allow the recipient, when the flow queues the text and again when chat
+sends it. No person's extension or account stands in for the flow. It goes into the open conversation with the
 number, or into a closed one, so it waits in nobody's list; an answer opens a conversation as any
 other. STOP, a number turned off and emergency numbers refuse it as they refuse a person's. A
 flow's team chat post goes into the conversation of its department and counts as unread like a

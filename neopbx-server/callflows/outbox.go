@@ -9,9 +9,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 )
 
@@ -154,20 +153,16 @@ func (l *MessageLimits) Admit(ctx context.Context, m OutMessage) (string, error)
 // (outbound) and emergency numbers are barred. It answers the number in
 // E.164, or what was written when it is no number.
 func (l *MessageLimits) screenText(ctx context.Context, departmentID int64, to string) (string, string, error) {
+	e164, err := chat.FlowSMSRecipient(ctx, l.DB, departmentID, to)
+	if _, refused := chat.AsProblem(err); refused {
+		return e164, RefusedBarred, nil
+	}
+	if err != nil {
+		return to, "", err
+	}
 	plan, err := calling.Plan(ctx, l.DB)
 	if err != nil {
 		return to, "", err
-	}
-	if _, ok := plan.Emergency(to); ok {
-		return to, RefusedBarred, nil
-	}
-	e, err := calling.GetEmergency(ctx, l.DB)
-	if err != nil {
-		return to, "", err
-	}
-	e164, err := plan.Dialled(to, e.AreaCode)
-	if err != nil || !numbering.ValidE164(e164) {
-		return to, RefusedBarred, nil
 	}
 	if plan.Domestic(e164) {
 		if !plan.Mobile(e164) {
@@ -179,27 +174,6 @@ func (l *MessageLimits) screenText(ctx context.Context, departmentID int64, to s
 			allowed = l.Countries(departmentID)
 		}
 		if !slices.Contains(allowed, security.CountryCodeOf(e164)) {
-			return e164, RefusedBarred, nil
-		}
-	}
-	ranges, _, err := calling.ListRefusedRanges(ctx, l.DB, 100000, 0)
-	if err != nil {
-		return e164, "", err
-	}
-	for _, r := range ranges {
-		if strings.HasPrefix(e164, r.Prefix) {
-			return e164, RefusedBarred, nil
-		}
-	}
-	blocked, _, err := calling.ListBlockedNumbers(ctx, l.DB, access.Scope{All: true}, 100000, 0)
-	if err != nil {
-		return e164, "", err
-	}
-	for _, b := range blocked {
-		if b.Direction == calling.BlockInbound || (b.DepartmentID != nil && *b.DepartmentID != departmentID) {
-			continue
-		}
-		if numbering.Match(b.Pattern, e164) {
 			return e164, RefusedBarred, nil
 		}
 	}

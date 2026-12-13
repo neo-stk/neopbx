@@ -244,17 +244,26 @@ webhook events of flows have caps of their own, in the same settings:
 Each is 1 to 10000. A message over a cap is not sent: the step takes `failed` (a webhook event
 goes on at `next`), the call's record gets a segment of kind `call_flow_message` with the result
 `refused` and the kind and reason as its detail (`sms:flow_hour`), and the home page lists the flow
-under Needs attention for a day. A text also passes the department's barring first, as a call of
-the department would and stricter: it goes to a mobile number of the server's country, or abroad
-only to a country the department's call limits name ([security.md](security.md)); refused ranges,
-outbound blocked numbers and emergency numbers never get one (`sms:barred`). That holds for a
-number the caller typed or said too. A call that tries a draft from one's own phone sends no text
-(`sms:draft`).
+under Needs attention for a day.
+
+A flow texts as itself. It has no extension and keeps sending if the person who published it
+leaves. The flow's department and the department handling the SMS number must both allow the
+recipient. Chat checks their outbound blocks, the server's blocks and refused ranges, and the
+country limits when it queues the text and again before delivery. It checks for emergency
+numbers before adding the local area code. These checks also apply to numbers a caller typed or
+said. A flow can text only mobile numbers at home and only explicitly allowed countries abroad
+([security.md](security.md)). A draft tried from one's own phone sends no text (`sms:draft`).
+
+If the text cannot be queued, the step takes `failed` and the call record gives the reason,
+for example `sms:barred` or `sms:chat_contact_opted_out`. `sent` means chat queued the text.
+The caller does not wait for the provider. A later delivery failure and its reason stay on the
+chat message.
 
 Adding or changing an SMS step, publishing a flow that has one, putting a version with one back
 and moving such a flow to another department need the permission to send texts there
 (`chat.view` in the flow's department) besides `callflow.edit`; otherwise the request answers 403
-`call_flow_sms_not_allowed`. Removing an SMS step and changing the rest of the flow need only
+`call_flow_sms_not_allowed`. On publish, the error names the first SMS step by its label or ID.
+Removing an SMS step and changing the rest of the flow need only
 `callflow.edit`.
 
 ## Test runs

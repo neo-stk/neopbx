@@ -1250,7 +1250,9 @@ func (a *app) asyncFailed(c *engine.Call, why string) {
 		a.leave(c, "error", why)
 	case *LookupConfig:
 		a.leave(c, "not_found", why)
-	case *EmailConfig, *SendSMSConfig, *ChatPostConfig:
+	case *SendSMSConfig:
+		a.textFailed(c, why)
+	case *EmailConfig, *ChatPostConfig:
 		a.leave(c, "failed", why)
 	case *SpeechInputConfig:
 		a.leave(c, "error", why)
@@ -1572,6 +1574,11 @@ func (a *app) message(c *engine.Call) bool {
 	return true
 }
 
+func (a *app) textFailed(c *engine.Call, why string) {
+	a.refused(c, MessageSMS, why)
+	a.leave(c, "failed", "refused: "+why)
+}
+
 // text queues a text through the chat part's SMS outbox.
 func (a *app) text(c *engine.Call, cfg *SendSMSConfig) {
 	if !a.message(c) {
@@ -1579,19 +1586,19 @@ func (a *app) text(c *engine.Call, cfg *SendSMSConfig) {
 	}
 	to, err := a.render(c, cfg.To)
 	if err != nil {
-		a.fail(c, err)
+		a.textFailed(c, "invalid_recipient")
 		return
 	}
 	body, err := a.render(c, cfg.Text)
 	if err != nil {
-		a.fail(c, err)
+		a.textFailed(c, "invalid_text")
 		return
 	}
 	to = strings.TrimSpace(to)
 	a.trace(c, "request", "", "text to "+clip(to))
 	m := a.r.messages()
 	if m == nil {
-		a.leave(c, "failed", "no messages")
+		a.textFailed(c, "no_chat")
 		return
 	}
 	if d, _ := c.Value(valueDraft).(string); d != "" {
@@ -1610,12 +1617,11 @@ func (a *app) text(c *engine.Call, cfg *SendSMSConfig) {
 		return m.Text(ctx, t)
 	}, func(c *engine.Call, res any) {
 		if why, ok := res.(refusal); ok {
-			a.refused(c, MessageSMS, string(why))
-			a.leave(c, "failed", "refused: "+string(why))
+			a.textFailed(c, string(why))
 			return
 		}
 		if err, _ := res.(error); err != nil {
-			a.leave(c, "failed", clip(err.Error()))
+			a.textFailed(c, textFailureReason(err))
 			return
 		}
 		a.leave(c, "sent", to)
