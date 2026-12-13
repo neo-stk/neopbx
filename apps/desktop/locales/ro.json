@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Imprimantă de fax",
 	"desktop.fax_settings_switch": "Trimite faxuri din orice program cu imprimanta NeoPBX Fax",
 	"desktop.fax_setup": "Configurează imprimanta",
+	"desktop.fax_state_background_ready": "{name} este gata.",
 	"desktop.fax_state_ready": "{name} este gata. Imprimările așteaptă în coada de imprimare cât timp NeoPBX este închis.",
 	"desktop.fax_state_missing": "Imprimanta nu este configurată încă.",
 	"desktop.fax_state_kept": "{name} rămâne printre imprimantele acestui computer cât timp ești deconectat. Ce tipărești așteaptă până te conectezi din nou.",

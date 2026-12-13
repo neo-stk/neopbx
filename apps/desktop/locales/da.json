@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Faxprinter",
 	"desktop.fax_settings_switch": "Send faxer fra ethvert program med printeren NeoPBX Fax",
 	"desktop.fax_setup": "Opsæt printeren",
+	"desktop.fax_state_background_ready": "{name} er klar.",
 	"desktop.fax_state_ready": "{name} er klar. Udskrifter venter i udskriftskøen, mens NeoPBX er lukket.",
 	"desktop.fax_state_missing": "Printeren er ikke sat op endnu.",
 	"desktop.fax_state_kept": "{name} bliver blandt computerens printere, mens du er logget ud. Det, du udskriver, venter, til du logger ind igen.",

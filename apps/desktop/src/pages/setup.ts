@@ -213,7 +213,7 @@ async function main(): Promise<void> {
 		if (st.state === 'policy-off') box.checked = false;
 		const text =
 			st.state === 'ready'
-				? tr('desktop.fax_state_ready', { name: st.name })
+				? tr(st.background ? 'desktop.fax_state_background_ready' : 'desktop.fax_state_ready', { name: st.name })
 				: st.state === 'stuck'
 					? tr('desktop.fax_state_stuck', { name: st.name })
 					: st.state === 'kept'
@@ -249,7 +249,8 @@ async function main(): Promise<void> {
 		$<HTMLInputElement>('call-page').value = s.callPage;
 		$<HTMLSelectElement>('call-page-trigger').value = s.callPageTrigger;
 		$<HTMLInputElement>('fax-printer').checked = s.faxPrinter;
-		$<HTMLInputElement>('fax-background').checked = s.faxBackground;
+		$('fax-background-row').hidden = s.faxBackground === undefined;
+		$<HTMLInputElement>('fax-background').checked = !!s.faxBackground;
 		$<HTMLInputElement>('fax-background').disabled = !s.faxPrinter;
 		renderFax(s.faxPrinterStatus);
 	};

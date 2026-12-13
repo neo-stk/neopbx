@@ -406,7 +406,7 @@ export class FaxService {
 		if (this.printoutsChanged) void this.readPrintouts();
 		this.status =
 			st.state === 'ready'
-				? { state: 'ready', name: st.name ?? PRINTER_NAME }
+				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
 					: st.state === 'needs-admin' || st.state === 'no-spooler'

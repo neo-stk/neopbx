@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Máy in fax",
 	"desktop.fax_settings_switch": "Gửi fax từ mọi chương trình bằng máy in NeoPBX Fax",
 	"desktop.fax_setup": "Thiết lập máy in",
+	"desktop.fax_state_background_ready": "{name} đã sẵn sàng.",
 	"desktop.fax_state_ready": "{name} đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.",
 	"desktop.fax_state_missing": "Máy in chưa được thiết lập.",
 	"desktop.fax_state_kept": "{name} vẫn nằm trong các máy in của máy tính này khi bạn đã đăng xuất. Những gì bạn in sẽ chờ đến khi bạn đăng nhập lại.",

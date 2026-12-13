@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "傳真印表機",
 	"desktop.fax_settings_switch": "透過印表機 NeoPBX Fax 從任何程式傳送傳真",
 	"desktop.fax_setup": "設定印表機",
+	"desktop.fax_state_background_ready": "{name} 已就緒。",
 	"desktop.fax_state_ready": "{name} 已就緒。NeoPBX 關閉時，列印件會在列印佇列中等待。",
 	"desktop.fax_state_missing": "印表機尚未設定。",
 	"desktop.fax_state_kept": "在你登出期間，{name} 仍保留在這台電腦的印表機中。你列印的內容會等到你再次登入。",

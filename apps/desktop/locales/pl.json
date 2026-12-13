@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Drukarka faksu",
 	"desktop.fax_settings_switch": "Wysyłaj faksy z dowolnego programu drukarką NeoPBX Fax",
 	"desktop.fax_setup": "Skonfiguruj drukarkę",
+	"desktop.fax_state_background_ready": "{name} jest gotowa.",
 	"desktop.fax_state_ready": "{name} jest gotowa. Wydruki czekają w kolejce drukowania, gdy NeoPBX jest zamknięty.",
 	"desktop.fax_state_missing": "Drukarka nie jest jeszcze skonfigurowana.",
 	"desktop.fax_state_kept": "{name} pozostaje wśród drukarek tego komputera, gdy jesteś wylogowany. To, co drukujesz, czeka, aż zalogujesz się ponownie.",

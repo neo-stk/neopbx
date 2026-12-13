@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Imprimante fax",
 	"desktop.fax_settings_switch": "Envoyer des fax depuis n'importe quel programme avec l'imprimante NeoPBX Fax",
 	"desktop.fax_setup": "Installer l'imprimante",
+	"desktop.fax_state_background_ready": "{name} est prête.",
 	"desktop.fax_state_ready": "{name} est prête. Les impressions attendent dans la file d'impression tant que NeoPBX est fermé.",
 	"desktop.fax_state_missing": "L'imprimante n'est pas encore installée.",
 	"desktop.fax_state_kept": "{name} reste parmi les imprimantes de cet ordinateur pendant que tu es déconnecté. Ce que tu imprimes attend que tu te reconnectes.",

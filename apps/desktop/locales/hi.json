@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "फ़ैक्स प्रिंटर",
 	"desktop.fax_settings_switch": "NeoPBX Fax प्रिंटर से किसी भी प्रोग्राम से फ़ैक्स भेजें",
 	"desktop.fax_setup": "प्रिंटर सेट अप करें",
+	"desktop.fax_state_background_ready": "{name} तैयार है।",
 	"desktop.fax_state_ready": "{name} तैयार है। NeoPBX बंद होने पर प्रिंट, प्रिंट कतार में इंतज़ार करते हैं।",
 	"desktop.fax_state_missing": "प्रिंटर अभी सेट अप नहीं हुआ है।",
 	"desktop.fax_state_kept": "जब तक तुम साइन आउट हो, {name} इस कंप्यूटर के प्रिंटरों में रहता है। तुम जो प्रिंट करते हो, वह दोबारा साइन इन करने तक रुका रहता है।",
