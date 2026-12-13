@@ -97,9 +97,13 @@ class LinuxHeadsetButtons implements HeadsetButtons {
   Future<void> _set(bool active) async {
     if (active == (_client != null)) return;
     if (!active) {
-      final client = _client;
+      final client = _client!;
       _client = null;
-      await client?.close();
+      try {
+        await client.releaseName(_mprisName);
+      } finally {
+        await client.close();
+      }
       return;
     }
     final client = _newClient();
