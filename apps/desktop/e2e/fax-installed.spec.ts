@@ -420,14 +420,24 @@ test('a second, standard account gets its own printer from an administrator, pri
 				return String((e as { stdout?: string }).stdout ?? e);
 			}
 		})();
-		console.log(led);
+		console.log('Windows setup with a junction (expected refusal):', led);
 		expect(led).toContain('not a plain folder');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
 		expect(fs.existsSync(elsewhere)).toBe(false);
-		console.log(await asAccount('faxstd', pw, `cmd /c rmdir "${spoolDir}"; New-Item -ItemType Directory -Force '${spoolDir}' | Out-Null; 'back'`));
+		const restored = await asAccount('faxstd', pw, [
+			"$ErrorActionPreference = 'Stop'",
+			`cmd /c rmdir "${spoolDir}"`,
+			"if ($LASTEXITCODE -ne 0) { throw 'could not remove the junction' }",
+			`New-Item -ItemType Directory -Path '${spoolDir}' | Out-Null`,
+			`$folder = Get-Item -LiteralPath '${spoolDir}' -Force`,
+			"if (-not $folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'spool folder not restored' }",
+			"'plain directory restored'"
+		].join('\n'));
+		expect(restored).toBe('plain directory restored');
+		expect(fs.lstatSync(spoolDir).isDirectory()).toBe(true);
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
-		console.log(admin);
+		console.log('Windows setup after restoring the plain folder:', admin);
 		expect(admin).toContain('"state":"ready"');
 		// The first account's printer has the plain name: the administrator's step names this one after the account
 		expect(admin).toContain('"name":"NeoPBX Fax (faxstd)"');
