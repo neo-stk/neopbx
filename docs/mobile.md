@@ -511,6 +511,13 @@ action and setting is left out.
   refusal before anything is dialled, in words that say what to do. An emergency number is refused
   in the app and never handed to the phone's dialer. A person who may send from no box (no
   extension) is told so once. A printout (`faxSenderSeedProvider`) opens the sender with its pages.
+- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. The native sender opens
+  with the printed TIFF; enter a number and send as usual. Another printout waits, with **Add its
+  pages to this fax**. Sending or closing releases that printout. Printouts from while the app was
+  closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
+  **Settings → Fax → Fax printer** shows the state and, on Windows, **Set up the printer** when
+  Windows needs an administrator. On Linux and macOS the app never changes CUPS group membership.
+  See [Print to fax](desktop-fax.md) for the channel and what stays on the computer.
 - **The scan** (`fax_scan.dart`, `fax_image.dart`): behind `FaxScanner`. On iOS VisionKit's
   document camera (`org.neopbx.app/fax_scanner` in `AppDelegate.swift`) takes several pages and
   straightens them; elsewhere, and where VisionKit is not supported (the simulator), the phone's
@@ -1210,6 +1217,7 @@ Who else can use the install key and the session on the same computer:
     "server": "https://pbx.example.com",
     "start_at_sign_in": true,
     "open_phone_links": true,
+    "fax_printer": true,
     "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" },
     "call_page": { "url": "https://crm.example.com/search?number={number}", "when": "ringing" }
   }
@@ -1220,7 +1228,8 @@ Who else can use the install key and the session on the same computer:
   screen says "Your administrator set this server" with the host, while it checks the server and
   beside the password and the second factor, and Settings says it too (a server from the command
   line is not said to be the administrator's). The other keys are fixed: Settings shows them disabled, says the
-  administrator set them, and start at sign-in follows the file at every start. An empty shortcut
+  administrator set them, and start at sign-in follows the file at every start. `fax_printer`
+  fixes the switch on or off; on still requires a signed-in system with a box to send from. An empty shortcut
   means none; keys the file gives one action leave the person's other action, and keys it gives
   two actions go to neither (both have none while the file holds). With the file gone, the person's own choices come back: start at
   sign-in as it was before the file (kept in `desktop.autostart_before_policy` until the system
@@ -1356,6 +1365,9 @@ flutter run -d linux --dart-define=NEOPBX_ALLOW_HTTP=true    # or -d windows, -d
 
 The CI job `desktop app` proves it on each system:
 
+- **Every system**: `integration_test/desktop_fax_printer_test.dart` prints with `lp` or Windows
+  `Out-Printer`, checks the TIFF in the sender and closes it without sending. The computer's print
+  system and the printer program are real; the signed-in phone system is a test fixture.
 - **Linux**: `integration_test/desktop_calling_test.dart` (`tool/ci_desktop_calling.sh`) signs in
   to a seeded server with Asterisk and the phone farm, registers, calls phone B (the harness hears
   the app's ring-back while B rings) and takes a call
@@ -1379,7 +1391,11 @@ The CI job `desktop app` proves it on each system:
 
 The desktop app's packages are built in CI, unsigned, with the release's version
 (`VERSION`), which the build carries as `--dart-define=NEOPBX_VERSION` and `--build-name` and
-shows in Settings and the log's start line.
+shows in Settings and the log's start line. `tool/fax_printer.sh` builds `neopbx-fax-printer`
+from the same revision with Go. The package checks start it next to the app and check its icons.
+Both Windows uninstallers run its `remove` command for this account, not on upgrade. On Linux
+removing the deb or rpm removes the fax queues. Before deleting the AppImage or the macOS app,
+turn the printer off in Settings.
 
 - Linux (`tool/package_linux.sh`): a deb and an rpm named `neopbx-desktop`, which install the
   release build in `/opt/neopbx` with `/usr/bin/neopbx`, the menu entry `neopbx.desktop` and the

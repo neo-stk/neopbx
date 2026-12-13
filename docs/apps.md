@@ -17,7 +17,9 @@ from anywhere at run time.
 
 The native desktop app is being built in `apps/mobile` with Flutter (docs/mobile.md, "The
 desktop app"). This Electron app stays the shipped desktop app until the native one does
-everything it does.
+everything it does. Both ship **NeoPBX Fax**. In the native app use **Settings → Fax → Fax printer**;
+printing opens the native fax sender, not the web caller. Closing it releases the current printout.
+The Electron bridge described here is not part of the native app. See [Print to fax](desktop-fax.md).
 
 Electron 45, because WebRTC must behave the same on every system. The app hosts one or more
 NeoPBX servers' web callers (`/phone`, [web-caller.md](web-caller.md)) in coordinated desktop
@@ -76,7 +78,7 @@ only administrators may change:
 
 | Member | Effect |
 |---|---|
-| `fax_printer` | `false` turns the fax printer off and takes it out of the system; the setting shows as set by the administrator. `true` or missing leaves the choice to the person. |
+| `fax_printer` | `false` fixes the printer off. `true` fixes it on in the native app; in Electron it leaves the choice to the person. An absent key leaves the choice to the person in both. The native app uses `/etc/neopbx/policy.json` on Linux; the Windows and macOS paths are the same. |
 
 Unknown members are ignored, so a newer file works with an older app. More settings follow with
 the MSI (#529).

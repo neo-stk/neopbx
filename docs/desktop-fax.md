@@ -1,7 +1,8 @@
 # Print to fax from the desktop
 
-The desktop app ([apps.md](apps.md)) brings a printer named **NeoPBX Fax**. A person prints from any
-program to it; the web caller's fax sender of the phone system on screen opens with the pages, and
+The [native desktop app](mobile.md#the-desktop-app) and the [Electron app](apps.md) both bring a
+printer named **NeoPBX Fax**. A person prints from any program to it; the fax sender of the
+phone system on screen opens with the pages, and
 they go out as a fax through the phone system they are signed in to, over the send route of
 [fax.md](fax.md). No driver is
 installed: on Linux and macOS the printer is an IPP Everywhere printer on the loopback address
@@ -9,8 +10,8 @@ that the system's own driverless printing drives; on Windows it is Windows' own 
 PDF driver writing into the account's folder, and Windows' own PDF renderer draws the pages.
 
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
-package `neopbx-server/faxprinter`), written in Go without Electron or Node, so a native desktop
-app can keep the printer and hand its printouts to a fax sender of its own. The app ships it next to itself and starts it;
+package `neopbx-server/faxprinter`), written in Go without Electron or Node. Flutter hands its
+printouts directly to its own sender; only Electron needs a bridge to the web caller. Each app ships the program next to itself and starts it;
 the program ends when the app goes.
 
 | Part | What it is |
@@ -19,6 +20,7 @@ the program ends when the app goes.
 | `faxprinter/raster.go`, `jobs.go` | Printed pages to fax pages: PWG raster, Apple raster (URF) and JPEG read and placed on the fax page with the server's own page code (`fax/document`), the printouts in memory with their limits |
 | `faxprinter/setup.go`, `cups.go`, `windows.go`, `state.go` | The printer put into the system and taken out (CUPS on Linux and macOS, Microsoft Print To PDF on Windows), the account's secret and port |
 | `faxprinter/spool.go` | Windows: the printouts taken from the account's spool file and drawn with `Windows.Data.Pdf` |
+| `apps/mobile/lib/features/desktop/fax_printer/` | The native app's channel, printer setting, eligibility, waiting printouts and handover to `features/fax/fax_sender.dart` |
 | `apps/desktop/src/fax/fax-printer-link.ts` | The app's side of the channel: starts the program, follows its events |
 | `apps/desktop/src/fax/fax-service.ts`, `fax-client.ts` | Whether the printer should be there, following a sent fax, the notifications |
 | `apps/desktop/src/fax/fax-handoff.ts`, `fax-bridge.ts`, `../preload.ts` | Printouts handed to the web caller's sender over the app's bridge: which page gets one, which ones wait, and the main process's check of every call |
@@ -26,8 +28,10 @@ the program ends when the app goes.
 
 ### The channel between the program and the app
 
-The app starts `neopbx-fax-printer run --dir <the app's data>/fax-printer` and reads its first line
-of output: `{"port": <port>, "token": <token>}`. The token is new on every start and goes only
+The app starts `neopbx-fax-printer run --dir <the app's data>/fax-printer`. The native app writes
+one line of JSON to standard input, `{"secret":""}` or the computer account's saved printer secret,
+also on Windows, and flushes it without closing the pipe. Older programs ignore this line. The first
+line of output includes `port`, `token` and `registered`. The token is new on every start and goes only
 through that pipe. The program ends when its standard input closes. The channel is HTTP on the same
 loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 
@@ -39,9 +43,9 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `GET /app/printouts/{id}/fax.tif` | The pages as the TIFF `POST /api/faxes` takes |
 | `POST /app/printouts/{id}/join?max_pages=N` | Adds the next printout's pages to this one (409 `too_many_pages` past N) |
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
-| `GET /app/printer`, `POST /app/printer {"want", "admin"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt |
+| `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. The native app requests `keep` only for sign-out, not when turned off. |
 
-What a native app has to provide to take this over:
+What the native app does:
 
 - start the program with `run --dir`, `--media=letter` where people print on Letter and `--icons`,
   read its first line, and close its standard input to stop it;
@@ -52,15 +56,26 @@ What a native app has to provide to take this over:
 - decide whether the printer should be there (the setting, the administrator's policy file, a phone
   system with the person signed in and a box to send from) and say so with `POST /app/printer`;
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
-  (`POST /app/printer` with `admin`) where the account needs an administrator once;
+  (`POST /app/printer` with `admin`) on Windows where the account needs an administrator once;
 - delete the printout once its sender sent it or was closed (`DELETE /app/printouts/{id}`);
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
-- run `neopbx-fax-printer remove` when it is uninstalled (not on an update).
+- run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
+  deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
 
 Everything else stays in the program.
 
-`run --debug` writes every request the printer gets into the app's log, without the secret; the
-app passes it when it runs with `NEOPBX_FAX_PRINTER_DEBUG=1`.
+The native app keeps the channel token in memory only, never follows redirects and uses no proxy.
+Only `secret_changed: true` on a printer POST changes the separate printer secret in the computer
+account's protected store. With that flag an empty or missing `secret` means delete it. A failed
+write is reported and retried before another operation. The older program ignores `keep` and
+manages its own printer secret. A program that replies `kept` could not remove the queue at
+sign-out: new jobs wait in the print system until the app asks for the printer again. An offline
+check does not reverse sign-out. The app keeps the process alive while it holds pages.
+
+The data folder is `%APPDATA%\NeoPBX\fax-printer` on Windows (Roaming, also for both uninstallers),
+`~/Library/Application Support/org.neopbx.app/fax-printer` on macOS and
+`$XDG_STATE_HOME/neopbx/fax-printer` on Linux (`~/.local/state` by default).
+Only Electron passes `run --debug` when it runs with `NEOPBX_FAX_PRINTER_DEBUG=1`.
 
 `neopbx-fax-printer add --dir <folder>` puts the account's printer into the system and
 `neopbx-fax-printer remove --dir <folder>` takes it out and deletes its secret and spool (the
@@ -88,12 +103,14 @@ system's admin prompt. On Windows an administrator can set the printer up for an
 
 A second printout while the sender is open waits: two printouts are usually two faxes. The sender
 says "1 more printout waiting" and offers **Add its pages to this fax** for a document printed in
-parts. Closing the sender, also by a click beside it, loses nothing: its printouts wait again and
-the Fax tab offers them with **Open** and **Discard** (asked first). Only Send or Discard lets a
-printout go.
+parts. In the native app **Send** or closing the sender releases the current printout, including
+any joined pages. The next fresh printout opens. In Electron, closing the web caller's sender
+puts its printouts back among the waiting ones. Both offer older printouts in Fax with **Open**
+and **Discard** (asked first).
 
-A printout that is not opened is never silent. When printouts start to wait (none waited before),
-the app shows a notification, such as "2 printouts waiting", with the reason where it knows it
+A printout that is not opened is never silent. The native app offers waiting printouts with their
+count and the time of the oldest once the active phone system can send. When printouts start to
+wait (none waited before), Electron shows a notification with the reason where it knows it
 ("Sign in to Fernhill IT to send this fax." or "Fernhill IT cannot be reached right now."); a click
 shows that system's Fax tab. The tray's menu names waiting printouts under its status line. A
 printout whose pages cannot be read is reported ("The printout could not be read. Print it again.")
@@ -111,9 +128,11 @@ signed in) and ones printed while NeoPBX was closed. When the page starts listen
 printouts waiting since 08:15", and the Fax tab offers them with **Open**. Printing while NeoPBX is
 closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
 queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
-(#1081). The print system hands those printouts over only once the printer program runs again, so
-the app counts printouts that come in the first 45 seconds after the program started, and in the
-20 seconds after each of them, as waiting ones too.
+(#1081). The native app takes `waiting.count` and `waiting.since` from the program at startup
+and on return from `kept`. It offers those jobs however late they arrive. If the program cannot
+say how many jobs were in an existing queue, the native app offers deliveries from that queue
+instead of opening them. A count of zero means the next printout is new. No timer turns a waiting
+printout into a new one.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
@@ -123,6 +142,10 @@ it crashed, cannot be written: the spooler keeps it with an error until the prog
 restarts it.
 
 ## What each system needs
+
+The native app sets up a CUPS queue only if the account can already do so. Otherwise Settings
+says an administrator is needed. It does not offer the older Electron administrator step described
+below on Linux or macOS: that step grants control over all printers on the computer.
 
 | System | How the printer gets there | Rights | What the installers do |
 |---|---|---|---|
@@ -136,7 +159,10 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 
 ## Only this person's printouts
 
-- The pages reach a page only through the app's own bridge (`window.neopbxDesktop`), which the
+- In Flutter the printout goes as TIFF bytes to the active system's sender, never through a web
+  page. A different system cannot take over an open printout. A printout that waited belongs to
+  the computer account: the next person signed in to NeoPBX there may choose to open it.
+- In Electron the pages reach a page only through the app's own bridge (`window.neopbxDesktop`), which the
   app's preload makes only in the top frame of a configured phone system's own origin; the main
   process answers only that frame (`validatedBridgeHost`, at every call) and hands a printout only
   to the page of the system on screen that listens; a system in the background cannot take one.
@@ -200,8 +226,8 @@ All of this is NeoPBX's own code under AGPL-3.0; no tool of the computer is call
 
 ## Settings and policy
 
-Settings, **Fax printer**: one switch, "Send faxes from any program with the printer NeoPBX Fax",
-on by default. Under it one sentence says how the printer is (ready, not set up, needs an
+In the native app, **Settings → Fax → Fax printer** is on by default. Under the switch one
+sentence says how the printer is (ready, not set up, needs an
 administrator once, no print system, waits for a sign-in, turned off by the administrator) and,
 where it helps, the one action **Set up the printer**.
 
@@ -217,20 +243,25 @@ An administrator turns the printer off for everyone with the policy file of [app
 ```
 
 The switch then shows as off and cannot be turned on, with the sentence "Your administrator turned
-the fax printer off.", and the app takes the printer out.
+the fax printer off.", and the app takes the printer out. In the native app `true` fixes the
+switch on, still subject to sign-in and a sendable box. Leave the key out to restore the person's
+choice. The native app's Linux file is `/etc/neopbx/policy.json`, not Electron's `desktop-policy.json`.
 
 ## The server's side
 
 The app asks the phone system through the person's own session whether the printer should be
 there: `GET /api/auth/state`, `GET /api/fax/boxes?sendable=true` (the boxes one may send from: the
 ones one reads and those where `fax.send` reaches together with `fax.view` or `fax.edit`) and
-`GET /api/fax/limits`, and follows a sent fax with `GET /api/faxes/{id}`. The sender is the web
-caller's, with its own routes ([web-caller.md](web-caller.md)).
+`GET /api/fax/limits`, and follows a sent fax with `GET /api/faxes/{id}`. Flutter uses its own
+signed-in sessions, previews and delivery tracking just as for files picked in its sender.
+Electron uses the [web caller's sender](web-caller.md).
 
 ## Tests
 
 | Where | What |
 |---|---|
+| `apps/mobile/test/features/desktop/fax_printer_test.dart` | Printer setting, policy, account, refusal notices, waiting, joining and closing the native sender |
+| `apps/mobile/integration_test/desktop_fax_printer_test.dart` | Real system print with `lp` or `Out-Printer` through the packaged program's channel to the native sender; a sample account and test fax repository, no outbound fax |
 | `neopbx-server/faxprinter` | IPP's encoding with hostile messages; the printer's operations and refusals (no secret, too large, a gzip bomb, another format, bad requests); the loopback server with the secret in the path and as the password, the Host check; the app's channel (its token, pages, TIFF, join, delete); PWG raster in three colour kinds and Apple raster read back pixel for pixel, hostile raster; A4 and Letter on the fax line with the frame at the margins intact, landscape turned upright, the TIFF read by the server's own reader, golden pages (`testdata/golden-pages.json`); CUPS against a fake cupsd on a Unix socket (PeerCred, the queue's address, its account, a second account); the Windows security descriptor and scripts; the state file and its rights; the limits of waiting pages |
 | `apps/desktop/tests/unit/fax-parts.test.ts` | The policy, finding the program, the client of the server's routes |
 | `apps/desktop/tests/unit/fax-handoff.test.ts`, `fax-bridge.test.ts` | Which page gets a printout: one made now opens the sender and brings the window up; ones that waited, also those the print system hands over right after the program started, are only offered; a second one joins when asked; sent or closed lets them go and the next comes; a page that loaded again gets the first one back and the rest wait again; another system, also one in the background, gets nothing; a frame, another origin or another window gets no answer from the main process; the bridge's values checked both ways; a printout not opened said outside the page once per burst; closing the sender keeps its printouts waiting, Discard lets only the waiting ones go; an unreadable printout reported and let go so the next one opens; one navigation listener per window, the page's own unlisten, take and discard only while the window is on screen |
