@@ -124,6 +124,10 @@ test.beforeAll(async () => {
 			windowBounds: {}
 		})
 	);
+	await launch();
+});
+
+async function launch(): Promise<void> {
 	const env: Record<string, string> = {};
 	for (const [k, v] of Object.entries(process.env)) if (v !== undefined && k !== 'ELECTRON_RUN_AS_NODE') env[k] = v;
 	env.LANG = 'en_US.UTF-8';
@@ -143,8 +147,12 @@ test.beforeAll(async () => {
 	const origin = new URL(server).origin;
 	await expect.poll(() => app.windows().some((w) => w.url().startsWith(origin)), { timeout: 60_000 }).toBe(true);
 	phone = app.windows().find((w) => w.url().startsWith(origin))!;
-	await signIn();
-});
+	const username = phone.getByLabel('Username');
+	const fax = phone.getByRole('link', { name: 'Fax', exact: true }).first();
+	await expect(username.or(fax)).toBeVisible({ timeout: 30_000 });
+	if (await username.isVisible()) await signIn();
+	await expect(fax).toBeVisible({ timeout: 30_000 });
+}
 
 async function signIn(): Promise<void> {
 	await phone.waitForURL(/\/login/);
@@ -159,6 +167,9 @@ async function signIn(): Promise<void> {
 }
 
 test.afterAll(async () => {
+	await app?.evaluate(({ dialog }) => {
+		dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
+	}).catch(() => undefined);
 	await app?.close();
 	fake?.server.close();
 	if (profile) fs.rmSync(profile, { recursive: true, force: true });
@@ -170,17 +181,6 @@ const notes = () => app.evaluate(() => (globalThis as unknown as { notes: { titl
 const sheet = () => phone.getByRole('dialog', { name: 'New fax' });
 const documents = () => sheet().getByRole('list', { name: 'Documents' }).getByRole('listitem');
 const previewPages = () => sheet().getByRole('img', { name: /^Page \d+ of \d+$/ });
-
-/**
- * Printouts that come right after the printer program started are ones the
- * print system kept while it was away (fax-handoff.ts): they are offered,
- * not opened. A test of a printout made now starts after that.
- */
-let quietAt = 0;
-async function afterBacklog(): Promise<void> {
-	const wait = quietAt - Date.now();
-	if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-}
 
 /** The newest fax Ben sent, with its document as the server keeps it */
 async function lastSent(): Promise<{ id: string; pages: number; remote_number: string; cover: boolean; pdf: string }> {
@@ -198,8 +198,6 @@ async function lastSent(): Promise<{ id: string; pages: number; remote_number: s
 
 test('the printer goes into CUPS once Ben is signed in, its secret hidden', async () => {
 	await expect.poll(ourLine, { timeout: 60_000 }).not.toBe('');
-	// The printer program runs from here on
-	quietAt = Date.now() + 47_000;
 	const line = ourLine();
 	expect(line).toMatch(/^device for NeoPBX_Fax[A-Za-z0-9_]*: ipp:\/\/127\.0\.0\.1:\d+\/ipp\/print$/);
 	expect(line).not.toContain('fax:');
@@ -207,12 +205,23 @@ test('the printer goes into CUPS once Ben is signed in, its secret hidden', asyn
 
 test('a printout the print system kept until the printer program ran is offered with how many and since when, never opened by itself', async () => {
 	fake.state.signedIn = true;
-	const said = phone.getByText(/^1 printout waiting since \d/).first().waitFor({ timeout: 60_000 });
-	lp(path.join(docs, 'letter-2.pdf'));
-	await said;
+	await app.close();
+	const [bin, ...pre] = cmd('FAX_E2E_LP', 'lp');
+	const { queue } = ours();
+	execFileSync(bin!, [...pre, '-d', queue, '-H', 'hold', '-o', 'media=A4', path.join(docs, 'letter-2.pdf')]);
+	const job = jobs().split(/\s+/)[0]!;
+	expect(job).toMatch(new RegExp(`^${queue}-\\d+$`));
+	const log = path.join(profile, 'logs', 'desktop.log');
+	const before = fs.statSync(log).size;
+	await launch();
+	await expect.poll(() => fs.readFileSync(log).subarray(before).includes('fax.printer state=ready'), { timeout: 30_000 }).toBe(true);
+	expect(jobs()).toContain(job);
+	execFileSync(bin!, [...pre, '-i', job, '-H', 'resume']);
+	const offer = phone.getByText(/^1 printout waiting since \d/).first();
+	await expect(offer.or(sheet()).first()).toBeVisible({ timeout: 60_000 });
+	await expect(offer).toBeVisible();
 	// Not opened, so said outside the page too: the window may be in the tray
 	await expect.poll(notes).toContainEqual({ title: '1 printout waiting', body: 'Open the Fax tab to send or discard them.' });
-	quietAt = Math.max(quietAt, Date.now() + 22_000);
 	await phone.waitForTimeout(2000);
 	await expect(sheet()).toBeHidden();
 	await phone.getByRole('link', { name: 'Fax', exact: true }).first().click();
@@ -277,7 +286,6 @@ test('a page of the printout opens large enough to read, page by page, and going
 });
 
 test('a second printout waits behind the first and joins it when asked', async () => {
-	await afterBacklog();
 	lp(path.join(docs, 'note-1.pdf'));
 	await expect(sheet().getByText('1 more printout waiting')).toBeVisible({ timeout: 60_000 });
 	await sheet().getByRole('button', { name: 'Add its pages to this fax' }).click();
@@ -315,7 +323,6 @@ test('a printout opens the sender with its pages while the web caller shows anot
 	await phone.waitForURL(/\/phone\/team$/);
 	// To the tray: the window is hidden, as when its close button was clicked
 	await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.hide()));
-	await afterBacklog();
 	lp(path.join(docs, 'landscape-1.pdf'));
 	await expect(sheet()).toBeVisible({ timeout: 60_000 });
 	expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible()))).toBe(true);
