@@ -170,7 +170,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	}
 	contents[ContentDatabase] = true
 	if schema != "" {
-		// The dump names its schema; the restore needs it to rename it.
+		// The restore matches tables and sequences in the dump by schema.
 		if err := pw.addBytes("database/schema", []byte(schema), 0o600); err != nil {
 			return nil, err
 		}

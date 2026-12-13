@@ -225,6 +225,7 @@
     "backup_not_found": "Tätä varmuuskopiota ei ole.",
     "backup_passphrase_short": "Tunnuslauseessa on oltava vähintään 12 merkkiä.",
     "backup_passphrase_wrong": "Tunnuslause ei avaa tätä varmuuskopiota.",
+    "backup_postgres_extension": "PostgreSQL-laajennus {extension} käyttää tätä skeemaa. Siirrä laajennus ja sen objektit toiseen skeemaan tai anna NeoPBX:lle oma skeema ennen palautusta.",
     "backup_postgres_tools": "pg_dump tai psql puuttuu tai on vanhempi kuin tietokantapalvelin. Asenna PostgreSQL-asiakastyökalut.",
     "backup_schedule_invalid": "Ajastus ei kelpaa. Tarkista aika ja säilytettävien varmuuskopioiden määrä.",
     "backup_secret_env": "NEOPBX_SECRET on asetettu eri salaisuudelle kuin varmuuskopiossa. Muuta tai poista se ja palauta uudelleen.",

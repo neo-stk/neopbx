@@ -225,6 +225,7 @@
     "backup_not_found": "找不到该备份。",
     "backup_passphrase_short": "口令至少需要 12 个字符。",
     "backup_passphrase_wrong": "此口令无法打开该备份。",
+    "backup_postgres_extension": "PostgreSQL 扩展 {extension} 正在使用此模式。恢复前，请将扩展及其对象移至其他模式，或为 NeoPBX 分配单独的模式。",
     "backup_postgres_tools": "缺少 pg_dump 或 psql，或其版本低于数据库服务器。请安装 PostgreSQL 客户端工具。",
     "backup_schedule_invalid": "计划无效，请检查时间和保留的备份数量。",
     "backup_secret_env": "NEOPBX_SECRET 的值与备份中的密钥不同。请更改或移除该环境变量后再恢复。",

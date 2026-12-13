@@ -225,6 +225,7 @@
     "backup_not_found": "そのバックアップは見つかりません。",
     "backup_passphrase_short": "パスフレーズは 12 文字以上にしてください。",
     "backup_passphrase_wrong": "このパスフレーズではバックアップを開けません。",
+    "backup_postgres_extension": "PostgreSQL の拡張機能 {extension} がこのスキーマを使用しています。復元する前に、拡張機能とそのオブジェクトを別のスキーマに移すか、NeoPBX 専用のスキーマを用意してください。",
     "backup_postgres_tools": "pg_dump または psql が見つからないか、データベースサーバーより古いバージョンです。PostgreSQL クライアントツールをインストールしてください。",
     "backup_schedule_invalid": "スケジュールが正しくありません。時刻と保持するバックアップ数を確認してください。",
     "backup_secret_env": "NEOPBX_SECRET にバックアップとは異なるシークレットが設定されています。変更または削除してから再度復元してください。",

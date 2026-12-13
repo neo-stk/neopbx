@@ -225,6 +225,7 @@
     "backup_not_found": "找不到該備份。",
     "backup_passphrase_short": "通關密語至少需要 12 個字元。",
     "backup_passphrase_wrong": "此通關密語無法開啟該備份。",
+    "backup_postgres_extension": "PostgreSQL 擴充套件 {extension} 正在使用此結構描述。還原前，請將擴充套件及其物件移至其他結構描述，或為 NeoPBX 指定專用的結構描述。",
     "backup_postgres_tools": "缺少 pg_dump 或 psql，或其版本舊於資料庫伺服器。請安裝 PostgreSQL 用戶端工具。",
     "backup_schedule_invalid": "排程無效，請檢查時間與保留的備份數量。",
     "backup_secret_env": "NEOPBX_SECRET 設定的值與備份中的密鑰不同。請修改或移除該環境變數後再重新還原。",

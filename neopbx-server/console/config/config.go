@@ -124,7 +124,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_PUBLIC_URL", About: "The console's address as people reach it (https://pbx.example.com), for links in mails and passkeys behind a proxy.", Saved: "server.public_url"},
 	{Env: "NEOPBX_MAIL_SINK_DIR", About: "For tests: mails are written as files into this folder instead of going to the mail server."},
 	{Env: "NEOPBX_BACKUP_DIR", About: "Folder of the server's backups (default DATA_DIR/backups)."},
-	{Env: "NEOPBX_POSTGRES_BIN_DIR", About: "Folder with pg_dump and psql for backups of a PostgreSQL database (default: PATH)."},
+	{Env: "NEOPBX_POSTGRES_BIN_DIR", About: "Folder with pg_dump for backups of a PostgreSQL database (default: PATH)."},
 	{Env: "NEOPBX_BACKUP_UPLOAD_MAX_BYTES", Default: "21474836480", About: "Largest backup file the console takes as an upload."},
 	{Env: "NEOPBX_UPDATE_SOURCE", Default: "https://api.github.com/repos/neodeskapp/neopbx", About: "GitHub API address of the repository releases come from."},
 	{Env: "NEOPBX_UPDATE_CHANNEL", Default: "stable", About: "Releases to offer: stable, or prerelease for release candidates too.", Saved: "updates.channel"},
@@ -303,8 +303,7 @@ type Config struct {
 	// EnvFile is NEOPBX_ENV_FILE, "" for none. A backup with a passphrase
 	// holds it.
 	EnvFile string
-	// BackupDir holds the server's backups; PostgresBinDir has pg_dump
-	// and psql, "" to find them on PATH.
+	// BackupDir holds the server's backups; PostgresBinDir has pg_dump, "" to find it on PATH.
 	BackupDir            string
 	PostgresBinDir       string
 	BackupUploadMaxBytes int64

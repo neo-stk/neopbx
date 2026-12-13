@@ -397,6 +397,9 @@ func (s *Service) StartRestore(ctx context.Context, req RestoreRequest, actor au
 	if err != nil {
 		return nil, err
 	}
+	if err := CheckRestoreTarget(ctx, s.env); err != nil {
+		return nil, err
+	}
 	op, err := s.begin("restore", "manual", actor)
 	if err != nil {
 		return nil, err

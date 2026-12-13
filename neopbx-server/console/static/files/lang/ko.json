@@ -225,6 +225,7 @@
     "backup_not_found": "해당 백업이 없습니다.",
     "backup_passphrase_short": "암호 문구는 최소 12자 이상이어야 합니다.",
     "backup_passphrase_wrong": "이 암호 문구로는 백업을 열 수 없습니다.",
+    "backup_postgres_extension": "PostgreSQL 확장 프로그램 {extension}에서 이 스키마를 사용합니다. 복원하기 전에 확장 프로그램과 해당 객체를 다른 스키마로 옮기거나 NeoPBX에 전용 스키마를 할당하세요.",
     "backup_postgres_tools": "pg_dump 또는 psql이 없거나 데이터베이스 서버보다 오래되었습니다. PostgreSQL 클라이언트 도구를 설치하세요.",
     "backup_schedule_invalid": "일정이 올바르지 않습니다. 시각과 보관할 백업 수를 확인하세요.",
     "backup_secret_env": "NEOPBX_SECRET이 백업과 다른 비밀 값으로 설정되어 있습니다. 변경하거나 제거한 뒤 다시 복원하세요.",

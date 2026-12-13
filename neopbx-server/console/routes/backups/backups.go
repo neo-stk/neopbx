@@ -113,6 +113,11 @@ func (h *handlers) audit(r *http.Request, action, targetType, targetID string, d
 
 // fail answers a backup error with its code and sentence.
 func fail(w http.ResponseWriter, r *http.Request, err error) {
+	var extension *backup.ExtensionError
+	if errors.As(err, &extension) {
+		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.backup_postgres_extension", kit.Vars{"extension": extension.Extension}), "backup_postgres_extension")
+		return
+	}
 	var se *target.SettingsError
 	if errors.As(err, &se) {
 		kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.backup_target_invalid", kit.Vars{"field": se.Field}), "backup_target_invalid")
