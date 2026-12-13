@@ -98,7 +98,7 @@ class Printout {
       id,
       '${name.isEmpty ? 'NeoPBX Fax' : name}.tif',
       value['pages'] as int,
-      DateTime.parse(value['received_at'] as String).toLocal(),
+      DateTime.tryParse(value['received_at'] as String? ?? '')?.toLocal(),
       offerOnly: value['offer_only'] == true,
     );
   }
@@ -106,7 +106,7 @@ class Printout {
   final String id;
   final String name;
   final int pages;
-  final DateTime received;
+  final DateTime? received;
   final bool offerOnly;
 }
 

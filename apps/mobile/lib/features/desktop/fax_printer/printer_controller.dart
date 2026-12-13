@@ -123,6 +123,7 @@ class PrinterView {
     this.outstanding = 0,
     this.since,
     this.held,
+    this.unlisted = false,
     this.canJoin = false,
     this.canOpen = false,
     this.busy = false,
@@ -135,11 +136,12 @@ class PrinterView {
   final DateTime? since;
   int get waitingCount => waiting.length + outstanding;
   final String? held;
+  final bool unlisted;
   final bool canJoin;
   final bool canOpen;
   final bool busy;
   final PrinterNotice? notice;
-  int get count => waiting.length + (held == null ? 0 : 1);
+  int get count => unlisted && waiting.isEmpty && held == null ? 1 : waiting.length + (held == null ? 0 : 1);
 }
 
 final faxPrinterProvider = NotifierProvider<FaxPrinterController, PrinterView>(FaxPrinterController.new);
@@ -157,6 +159,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
   bool _removed = false;
   Timer? _retry;
   int _generation = 0;
+  DateTime? _activeSince;
+  int _listRevision = 0;
+  int _confirmedRevision = 0;
   bool _activating = true;
   _Arrival? _buffered;
 
@@ -172,9 +177,12 @@ class FaxPrinterController extends Notifier<PrinterView> {
     });
     ref.listen(printerAccessProvider, (_, next) {
       _generation++;
+      if (next.isReloading || (!next.isLoading && _access.active != next.value?.active)) {
+        _activeSince = DateTime.now();
+        _queue.pause();
+      }
       if (next.isLoading) return;
       final value = next.value ?? _unknown;
-      if (_access.active != value.active) _queue.pause();
       if (value.keep && !_access.keep) _link?.cancelPending();
       _access = value;
       unawaited(_run(() => _apply(admin: false)));
@@ -210,6 +218,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       outstanding: _queue.outstanding,
       since: _queue.since,
       held: _queue.held,
+      unlisted: _confirmedRevision != _listRevision,
       canJoin: _queue.next != null,
       canOpen: _access.active != null,
       busy: _busy,
@@ -254,6 +263,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _queue = PrintoutQueue(registered: started.registered, waiting: started.waiting);
       _events = started.events.listen((event) {
         final arrival = _arrival;
+        if (event.type == 'printouts') _markUnlisted();
         unawaited(_run(() => _event(started, event, arrival)));
       }, onDone: () => unawaited(_run(() => _lost(started))));
     }
@@ -282,7 +292,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     }
     if (!want && (_status.state == 'off' || _status.state == 'kept')) {
       _removed = _status.state == 'off';
-      _queue.update(await link.printouts(), canOpen: false);
+      await _readList(link);
       _buffered = null;
     }
   }
@@ -306,6 +316,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (_link != link) return;
     _link = null;
     _removed = false;
+    _confirmedRevision = _listRevision;
     _queue = PrintoutQueue();
     _status = const PrinterStatus('failed');
     _notice = (reason: 'failed', max: null);
@@ -335,10 +346,28 @@ class FaxPrinterController extends Notifier<PrinterView> {
     }
   }
 
-  Future<void> _deliver(PrinterLink link, _Arrival arrival) async {
+  void _markUnlisted() {
+    _listRevision++;
+    _publish();
+  }
+
+  Future<List<Printout>> _readList(PrinterLink link, {_Arrival? arrival}) async {
+    _markUnlisted();
+    final revision = _listRevision;
     final items = await link.printouts();
-    if (_disposed) return;
-    _queue.update(items, canOpen: _fresh(arrival) && (_queue.held != null || ref.read(canPresentPrintoutProvider)()));
+    if (_disposed) return items;
+    final fresh = arrival != null && _fresh(arrival);
+    _queue.update(
+      items,
+      canOpen: fresh && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
+      activeSince: _activeSince,
+    );
+    _confirmedRevision = revision;
+    return items;
+  }
+
+  Future<void> _deliver(PrinterLink link, _Arrival arrival) async {
+    await _readList(link, arrival: arrival);
     if (_fresh(arrival)) await _open(asked: false);
   }
 
@@ -362,7 +391,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (link != _link || (!sent && _queue.held != id)) return;
     try {
       await link.delete(id);
-      _queue.update(await link.printouts(), canOpen: _fresh(arrival));
+      await _readList(link, arrival: arrival);
     } on Object {
       _queue.leave();
       rethrow;
@@ -409,8 +438,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       final link = _link!;
       try {
         await link.join(id, maxPages);
-        final items = await link.printouts();
-        _queue.update(items, canOpen: false);
+        final items = await _readList(link);
         final joined = items.firstWhere((item) => item.id == id);
         final bytes = await link.pages(id);
         if (account == _active && _queue.held == id) {
@@ -431,6 +459,6 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (account != _active) return;
       if (_queue.waiting.any((waiting) => waiting.id == item.id)) await link.delete(item.id);
     }
-    _queue.update(await link.printouts(), canOpen: false);
+    await _readList(link);
   });
 }

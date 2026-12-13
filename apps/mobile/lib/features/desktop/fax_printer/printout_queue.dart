@@ -18,10 +18,13 @@ class PrintoutQueue {
     final first = waiting.firstOrNull;
     final earlier = _since;
     if (first == null) return outstanding > 0 ? earlier : null;
-    if (earlier != null && (_oldest == null || _oldest == first.id) && earlier.isBefore(first.received)) {
+    final received = first.received;
+    if (earlier != null &&
+        (_oldest == null || _oldest == first.id) &&
+        (received == null || earlier.isBefore(received))) {
       return earlier;
     }
-    return first.received;
+    return received;
   }
 
   void expectWaiting(PrinterWaiting? jobs) {
@@ -38,7 +41,7 @@ class PrintoutQueue {
   Printout? get current => _items.where((item) => item.id == _held).firstOrNull;
   Printout? get next => _held == null ? null : _items.skipWhile((item) => item.id != _held).skip(1).firstOrNull;
 
-  void update(List<Printout> items, {required bool canOpen}) {
+  void update(List<Printout> items, {required bool canOpen, DateTime? activeSince}) {
     final known = {for (final item in _items) item.id};
     final present = {for (final item in items) item.id};
     _fresh.retainAll(present);
@@ -51,6 +54,8 @@ class PrintoutQueue {
         _oldest ??= item.id;
         _outstanding = pending - 1;
       } else if (canOpen && !item.offerOnly) {
+        final received = item.received;
+        if (received == null || (activeSince != null && received.isBefore(activeSince))) continue;
         _fresh.add(item.id);
       }
     }
