@@ -301,8 +301,8 @@ func runCmd(args []string) int {
 		stopSpool = func() { close(stop); <-done }
 	}
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting()))
-	// Gone with the app: its end of standard input closes
 	_, _ = io.Copy(io.Discard, stdin)
+	jobs.WaitForDecision()
 	stopSpool()
 	s.Close()
 	return 0

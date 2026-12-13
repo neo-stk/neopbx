@@ -80,6 +80,7 @@ var (
 // Status is the printer's state for the app: one of the states, its name
 // when it is there, the reason when it failed.
 type Status struct {
+	Pending int      `json:"pending"`
 	State   string   `json:"state"`
 	Name    string   `json:"name,omitempty"`
 	Message string   `json:"message,omitempty"`

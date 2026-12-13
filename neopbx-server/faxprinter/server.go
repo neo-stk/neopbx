@@ -268,7 +268,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	operation := binary.BigEndian.Uint16(head[2:])
-	if (operation == opPrintJob || operation == opCreateJob || operation == opSendDocument) && !s.Control.accepting() {
+	delivery := operation == opPrintJob || operation == opCreateJob || operation == opSendDocument
+	if delivery && !s.Control.accepting() {
 		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
 		return
 	}
@@ -278,6 +279,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Connection", "close")
 		plain(w, 401, "This printer needs its password.")
 		return
+	}
+	var work *admission
+	if delivery {
+		work = s.Jobs.begin()
+		if work == nil {
+			plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
+			return
+		}
+		defer func() {
+			if !work.queued {
+				s.Jobs.finish(nil)
+			}
+		}()
 	}
 	rest, err := io.ReadAll(body)
 	if err != nil {
@@ -293,7 +307,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
 	}
-	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized}
+	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized, work: work}
 	if operation == opPrintJob || operation == opSendDocument {
 		ctx.Delivery = s.Control.delivery()
 	}
@@ -354,15 +368,32 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	case path == "/events" && r.Method == http.MethodGet:
 		s.events(w, r)
 	case path == "/printouts" && r.Method == http.MethodGet:
+		list, pending := s.Jobs.snapshot()
+		w.Header().Set("X-NeoPBX-Pending", strconv.Itoa(pending))
 		out := []printoutView{}
-		for _, p := range s.Jobs.List() {
+		for _, p := range list {
 			out = append(out, viewOf(p))
 		}
 		writeJSON(w, 200, out)
 	case path == "/printer" && r.Method == http.MethodGet:
 		status := s.Control.Status()
 		status.Waiting = s.Control.Waiting()
+		_, status.Pending = s.Jobs.snapshot()
 		writeJSON(w, 200, status)
+	case path == "/quit" && r.Method == http.MethodPost:
+		var in struct {
+			Action string `json:"action"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
+			plain(w, 400, "Bad request.")
+			return
+		}
+		listed, pending, ok := s.Jobs.quit(in.Action)
+		if !ok {
+			plain(w, 409, "Pause before discarding printouts.")
+			return
+		}
+		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
 	case path == "/printer" && r.Method == http.MethodPost:
 		var in struct {
 			Want  bool `json:"want"`
@@ -376,6 +407,9 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 		s.printerMu.Lock()
 		defer s.printerMu.Unlock()
+		if !in.Want {
+			s.Jobs.pause(true)
+		}
 		var st Status
 		switch {
 		case in.Want:
@@ -388,6 +422,8 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		if st.State != StateReady && st.State != StateOff {
 			st.Waiting = s.Control.Waiting()
 		}
+		s.Jobs.pause(st.State != StateReady)
+		_, st.Pending = s.Jobs.snapshot()
 		// A new secret (or none) goes to the app, which keeps it in the system's key store
 		answer := struct {
 			Status

@@ -357,6 +357,68 @@ func TestPowerShellGetsItsScriptAsUTF16Base64(t *testing.T) {
 	}
 }
 
+func TestSpooledPrintoutKeepsAcceptanceTimeBeforeRendering(t *testing.T) {
+	dir := t.TempDir()
+	jobs := NewJobs()
+	events, done := jobs.Subscribe()
+	defer done()
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	started := make(chan struct{})
+	resume := make(chan struct{})
+	first := true
+	spool := &Spool{File: filepath.Join(dir, "printout.pdf"), Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond,
+		Render: func(pdf, out string) ([]string, error) {
+			if first {
+				first = false
+				close(started)
+				<-resume
+			}
+			file := filepath.Join(out, "page-0000.png")
+			return []string{file}, os.WriteFile(file, page, 0o600)
+		}}
+	stop := make(chan struct{})
+	defer close(stop)
+	release := sync.OnceFunc(func() { close(resume) })
+	defer release()
+	go spool.Run(stop)
+	write := func() {
+		t.Helper()
+		if err := os.WriteFile(spool.File, []byte("%PDF"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first document not taken")
+	}
+	before := time.Now()
+	write()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(spool.File); os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("second document not taken")
+		}
+	}
+	time.Sleep(10 * time.Millisecond)
+	signedIn := time.Now()
+	release()
+	for range 2 {
+		select {
+		case <-events:
+		case <-time.After(10 * time.Second):
+			t.Fatal("missing printout")
+		}
+	}
+	list := jobs.List()
+	if len(list) != 2 || list[1].Received.Before(before) || !list[1].Received.Before(signedIn) {
+		t.Fatalf("expected two printouts accepted before sign-in, got %+v", list)
+	}
+}
+
 func TestASpooledPDFBecomesAPrintoutAndLeavesNothingBehind(t *testing.T) {
 	dir := t.TempDir()
 	jobs := NewJobs()
