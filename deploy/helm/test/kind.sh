@@ -53,7 +53,7 @@ helm_values=(
     --set-string "asteriskImage.repository=${asterisk%:*},asteriskImage.tag=${asterisk##*:},asteriskImage.pullPolicy=Never"
 )
 helm install "$release" "$chart" -n "$namespace" "${helm_values[@]}" --wait --timeout 6m
-k wait --for=condition=Ready "pod/$pod" --timeout=120s
+k wait --for=create --for=condition=Ready "pod/$pod" --timeout=120s
 
 wait_for_connection() {
     local deadline=$((SECONDS + 120))
