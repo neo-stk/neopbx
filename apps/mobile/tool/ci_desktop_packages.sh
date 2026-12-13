@@ -59,11 +59,41 @@ started() {
   echo "$label: started as $version"
 }
 
+check_queue_removal() (
+  local fixture script="$1" action
+  fixture="$(mktemp -d)"
+  trap 'rm -rf "$fixture"' EXIT
+  export PATH="$fixture:$PATH" removed="$fixture/removed"
+  cat >"$fixture/lpstat" <<'EOF'
+#!/bin/sh
+case "$*" in
+  -v) echo 'device for NeoPBX_Fax: ipp://127.0.0.1:25123/ipp/print'
+      echo 'device for NeoPBX_Fax_archive: ipp://127.0.0.1:40777/ipp/print'
+      echo 'device for NeoPBX_Fax_other: ipp://127.0.0.1:25124/ipp/print' ;;
+  '-l -p NeoPBX_Fax') printf '\tDescription: NeoPBX Fax\n\tUsers allowed:\n\t\tclara\n\tForms allowed:\n' ;;
+  *) printf '\tDescription: Archive\n\tUsers allowed:\n\t\tother\n' ;;
+esac
+EOF
+  printf '%s\n' '#!/bin/sh' 'echo "$*" >>"$removed"' >"$fixture/lpadmin"
+  chmod +x "$fixture/lpstat" "$fixture/lpadmin"
+  for action in upgrade 1 remove 0; do
+    : >"$removed"
+    sh "$script" "$action" 2>"$fixture/notice"
+    case "$action" in
+      upgrade | 1) [ ! -s "$removed" ] || fail 'upgrade removed a printer' ;;
+      *) [ "$(cat "$removed")" = '-x NeoPBX_Fax' ] || fail 'removal did not select just the NeoPBX printer'
+         grep -q NeoPBX_Fax_archive "$fixture/notice" || fail 'no notice for the ambiguous queue' ;;
+    esac
+  done
+)
+
 linux() {
   local deb rpm appimage
   deb="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.deb)"
   rpm="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.rpm)"
   appimage="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.AppImage)"
+  dpkg-deb --control "$deb" "$packages/deb-control"
+  check_queue_removal "$packages/deb-control/postrm"
 
   # Starts $1 as a new person on an X server of its own.
   start() {
