@@ -44,6 +44,8 @@ class _FullAppServer {
   bool sawDpopOnWs = false;
   bool sawOriginOnWs = false;
 
+  bool get disconnected => activeSockets.isEmpty && _server.connectionsInfo().total == 0;
+
   Future<void> start() async {
     _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     address = ServerAddress.parse('http://127.0.0.1:${_server.port}', allowPlainHttp: true).$1!;
@@ -483,12 +485,11 @@ void main() {
 
     await _waitFor(
       tester,
-      () =>
-          serverA.activeSockets.length == 1 &&
-          serverA.statusReloads > 0 &&
-          serverA.chatReloads > 0 &&
-          connected(systemA),
+      () => serverA.activeSockets.length == 1 && serverA.statusReloads > 0 && connected(systemA),
+      describe: () =>
+          'active=${serverA.activeSockets.length} status=${serverA.statusReloads} open=${connected(systemA)}',
     );
+    await _waitFor(tester, () => serverA.chatReloads > 0, describe: () => 'requests=${serverA.requests}');
     expect(serverB.activeSockets, isEmpty);
 
     // Switch active system to Oakridge: Fernhill's live socket closes and Oakridge opens one.
@@ -530,7 +531,7 @@ void main() {
     );
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+    await _waitFor(tester, () => serverA.disconnected && serverB.disconnected);
     await tester.pump(const Duration(seconds: 6));
   });
 }
