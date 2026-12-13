@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Je beheerder heeft de faxprinter uitgeschakeld.",
       "fax_state_ready": "{name} is klaar. Afdrukken wachten in de afdrukwachtrij zolang NeoPBX gesloten is.",
       "fax_state_signed_out": "De printer verschijnt zodra je bent aangemeld bij een telefoonsysteem waarvan je faxen mag versturen.",
-      "fax_state_stuck": "{name} staat nog bij de printers van deze computer: je account mag hem niet verwijderen.",
+      "fax_state_stuck": "Je account mag {name} niet verwijderen. Vraag een beheerder om de printer te verwijderen in de printerinstellingen van deze computer.",
       "fax_storage": "De faxprinter kan de sleutelbos niet openen. Ontgrendel deze en probeer het opnieuw.",
       "fax_unavailable": "De faxprinter is niet beschikbaar. Controleer de printers van deze computer en probeer het opnieuw.",
       "fax_unreadable": "De afdruk kon niet worden gelezen. Druk hem opnieuw af.",

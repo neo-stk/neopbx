@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "A rendszergazda kikapcsolta a faxnyomtatót.",
       "fax_state_ready": "{name} kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.",
       "fax_state_signed_out": "A nyomtató akkor jelenik meg, ha bejelentkeztél egy telefonrendszerbe, ahonnan küldhetsz faxot.",
-      "fax_state_stuck": "{name} még mindig a számítógép nyomtatói között van: a fiókod nem távolíthatja el.",
+      "fax_state_stuck": "A fiókoddal nem távolítható el a(z) {name} nyomtató. Kérd meg a rendszergazdát, hogy távolítsa el a számítógép nyomtatóbeállításaiban.",
       "fax_storage": "A faxnyomtató nem fér hozzá a kulcstartóhoz. Oldja fel, és próbálja újra.",
       "fax_unavailable": "A faxnyomtató nem érhető el. Ellenőrizze a számítógép nyomtatóit, majd próbálja újra.",
       "fax_unreadable": "A nyomatot nem sikerült beolvasni. Nyomtasd ki újra.",

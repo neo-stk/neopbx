@@ -513,7 +513,8 @@ action and setting is left out.
   extension) is told so once. A printout (`faxSenderSeedProvider`) opens the sender with its pages.
 - **Print to fax on a computer**: choose **NeoPBX Fax** in any program. The native sender opens
   with the printed TIFF; enter a number and send as usual. Another printout waits, with **Add its
-  pages to this fax**. Sending or closing releases that printout. Printouts from while the app was
+  pages to this fax**. Only sending or deliberately closing releases that printout. Calls, Settings
+  and switching tabs leave the draft in place. Printouts from while the app was
   closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
   **Settings → Fax → Fax printer** shows the state and, on Windows, **Set up the printer** when
   Windows needs an administrator. On Linux and macOS the app never changes CUPS group membership.
@@ -1394,7 +1395,8 @@ The desktop app's packages are built in CI, unsigned, with the release's version
 shows in Settings and the log's start line. `tool/fax_printer.sh` builds `neopbx-fax-printer`
 from the same revision with Go. The package checks start it next to the app and check its icons.
 Both Windows uninstallers run its `remove` command for this account, not on upgrade. On Linux
-removing the deb or rpm removes the fax queues. Before deleting the AppImage or the macOS app,
+removing the deb or rpm checks each local fax queue's name, address, description and permitted
+account. It leaves ambiguous queues in place and reports them. Before deleting the AppImage or the macOS app,
 turn the printer off in Settings.
 
 - Linux (`tool/package_linux.sh`): a deb and an rpm named `neopbx-desktop`, which install the

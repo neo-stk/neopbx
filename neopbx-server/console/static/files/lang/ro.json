@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Administratorul a dezactivat imprimanta de fax.",
       "fax_state_ready": "{name} este gata. Imprimările așteaptă în coada de imprimare cât timp NeoPBX este închis.",
       "fax_state_signed_out": "Imprimanta apare de îndată ce te conectezi la un sistem telefonic din care poți trimite faxuri.",
-      "fax_state_stuck": "{name} este încă printre imprimantele acestui computer: contul tău nu o poate elimina.",
+      "fax_state_stuck": "Contul tău nu poate elimina imprimanta {name}. Roagă un administrator să o elimine din setările imprimantelor de pe acest computer.",
       "fax_storage": "Imprimanta de fax nu poate accesa portcheiul. Deblochează-l și încearcă din nou.",
       "fax_unavailable": "Imprimanta de fax nu este disponibilă. Verifică imprimantele acestui calculator și încearcă din nou.",
       "fax_unreadable": "Imprimarea nu a putut fi citită. Imprim-o din nou.",

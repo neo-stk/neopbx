@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Your administrator turned the fax printer off.",
       "fax_state_ready": "{name} is ready. Printouts wait in the print queue while NeoPBX is closed.",
       "fax_state_signed_out": "The printer appears once you are signed in to a phone system where you may send faxes.",
-      "fax_state_stuck": "{name} is still in this computer's printers: your account may not remove it.",
+      "fax_state_stuck": "Your account cannot remove {name}. Ask an administrator to remove it in this computer’s printer settings.",
       "fax_storage": "The fax printer cannot access the keyring. Unlock it and try again.",
       "fax_unavailable": "The fax printer is unavailable. Check this computer’s printers and try again.",
       "fax_unreadable": "The printout could not be read. Print it again.",

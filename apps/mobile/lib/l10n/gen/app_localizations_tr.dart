@@ -1642,7 +1642,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name hâlâ bu bilgisayarın yazıcıları arasında: hesabın onu kaldıramaz.';
+    return 'Hesabınız $name yazıcısını kaldıramaz. Bir yöneticiden bu bilgisayarın yazıcı ayarlarından kaldırmasını isteyin.';
   }
 
   @override

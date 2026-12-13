@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Din administratör har stängt av faxskrivaren.",
   "desktopFaxStateReady": "{name} är klar. Utskrifter väntar i utskriftskön medan NeoPBX är stängt.",
   "desktopFaxStateSignedOut": "Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.",
-  "desktopFaxStateStuck": "{name} finns kvar bland datorns skrivare: ditt konto får inte ta bort den.",
+  "desktopFaxStateStuck": "Ditt konto får inte ta bort {name}. Be en administratör att ta bort den i datorns skrivarinställningar.",
   "desktopFaxStorage": "Faxskrivaren kommer inte åt nyckelringen. Lås upp den och försök igen.",
   "desktopFaxUnavailable": "Faxskrivaren är inte tillgänglig. Kontrollera datorns skrivare och försök igen.",
   "desktopFaxUnreadable": "Utskriften gick inte att läsa. Skriv ut den igen.",

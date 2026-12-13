@@ -3040,7 +3040,7 @@ abstract class AppLocalizations {
   /// Product key mobile.desktop.fax_state_stuck
   ///
   /// In en, this message translates to:
-  /// **'{name} is still in this computer\'s printers: your account may not remove it.'**
+  /// **'Your account cannot remove {name}. Ask an administrator to remove it in this computer’s printer settings.'**
   String desktopFaxStateStuck(String name);
 
   /// Product key mobile.desktop.fax_storage

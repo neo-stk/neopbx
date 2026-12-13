@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Administrator Anda mematikan printer faks.",
   "desktopFaxStateReady": "{name} siap. Cetakan menunggu di antrean cetak selama NeoPBX ditutup.",
   "desktopFaxStateSignedOut": "Printer muncul setelah Anda masuk ke sistem telepon tempat Anda boleh mengirim faks.",
-  "desktopFaxStateStuck": "{name} masih ada di printer komputer ini: akunmu tidak boleh menghapusnya.",
+  "desktopFaxStateStuck": "Akunmu tidak dapat menghapus {name}. Minta administrator menghapusnya di pengaturan printer komputer ini.",
   "desktopFaxStorage": "Printer faks tidak dapat mengakses penyimpanan kunci. Buka kuncinya dan coba lagi.",
   "desktopFaxUnavailable": "Printer faks tidak tersedia. Periksa printer komputer ini dan coba lagi.",
   "desktopFaxUnreadable": "Cetakan tidak dapat dibaca. Cetak lagi.",

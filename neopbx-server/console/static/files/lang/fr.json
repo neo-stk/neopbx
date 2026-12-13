@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
       "fax_state_ready": "{name} est prête. Les impressions attendent dans la file d'impression tant que NeoPBX est fermé.",
       "fax_state_signed_out": "L'imprimante apparaît dès que vous êtes connecté à un système téléphonique où vous pouvez envoyer des fax.",
-      "fax_state_stuck": "{name} figure toujours parmi les imprimantes de cet ordinateur : ton compte ne peut pas la supprimer.",
+      "fax_state_stuck": "Ton compte ne peut pas supprimer {name}. Demande à un administrateur de la supprimer dans les réglages des imprimantes de cet ordinateur.",
       "fax_storage": "L’imprimante fax ne peut pas accéder au trousseau. Déverrouillez-le et réessayez.",
       "fax_unavailable": "L’imprimante fax est indisponible. Vérifiez les imprimantes de cet ordinateur et réessayez.",
       "fax_unreadable": "L'impression n'a pas pu être lue. Imprimez-la à nouveau.",

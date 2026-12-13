@@ -38,7 +38,7 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | Route | What it does |
 |---|---|
 | `GET /app/events` | Server-sent events: `printouts` (the list changed) and `refused` with `reason` `unreadable`, `too_many_pages` or `full` |
-| `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF) |
+| `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF). The native app treats `offer_only: true` as waiting even after the initial count has been reached. |
 | `GET /app/printouts/{id}/pages/{n}.png` | A page as the receiver gets it (1728 pixels wide, the fax's own resolution), drawn when asked for |
 | `GET /app/printouts/{id}/fax.tif` | The pages as the TIFF `POST /api/faxes` takes |
 | `POST /app/printouts/{id}/join?max_pages=N` | Adds the next printout's pages to this one (409 `too_many_pages` past N) |
@@ -118,9 +118,10 @@ and let go, so the ones after it are not stuck behind it.
 
 Printouts live in the printer program's memory. Quitting NeoPBX while some wait asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
-the last phone system takes the printer out of the system but keeps the program and its printouts
-until they are sent or discarded: they are offered again at the next sign-in. This is the same on
-Windows, where the program takes a printout from the spool file as soon as it comes.
+the last phone system tells the program to stop accepting new printouts. The native app keeps the
+program running even if the list is empty, so pages still being converted are offered at the next
+sign-in too. It does not ask or discard at sign-out. A call, Settings or a change of tab leaves a
+draft in place. Only sending, deliberately closing or discarding releases the printout.
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you
@@ -129,7 +130,9 @@ printouts waiting since 08:15", and the Fax tab offers them with **Open**. Print
 closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
 queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
 (#1081). The native app takes `waiting.count` and `waiting.since` from the program at startup
-and on return from `kept`. It offers those jobs however late they arrive. If the program cannot
+and on return from `kept`. It waits for `ready` before handing over pages. An activation count
+replaces the startup count rather than adding to it. It offers waiting jobs however late they arrive.
+If the program cannot
 say how many jobs were in an existing queue, the native app offers deliveries from that queue
 instead of opening them. A count of zero means the next printout is new. No timer turns a waiting
 printout into a new one.

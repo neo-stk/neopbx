@@ -1648,7 +1648,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name este încă printre imprimantele acestui computer: contul tău nu o poate elimina.';
+    return 'Contul tău nu poate elimina imprimanta $name. Roagă un administrator să o elimine din setările imprimantelor de pe acest computer.';
   }
 
   @override

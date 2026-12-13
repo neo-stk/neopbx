@@ -1642,7 +1642,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name vẫn còn trong các máy in của máy tính này: tài khoản của bạn không được gỡ nó.';
+    return 'Tài khoản của bạn không thể xóa $name. Hãy nhờ quản trị viên xóa máy in này trong phần cài đặt máy in của máy tính.';
   }
 
   @override

@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Votre administrateur a désactivé l'imprimante fax.",
   "desktopFaxStateReady": "{name} est prête. Les impressions attendent dans la file d'impression tant que NeoPBX est fermé.",
   "desktopFaxStateSignedOut": "L'imprimante apparaît dès que vous êtes connecté à un système téléphonique où vous pouvez envoyer des fax.",
-  "desktopFaxStateStuck": "{name} figure toujours parmi les imprimantes de cet ordinateur : ton compte ne peut pas la supprimer.",
+  "desktopFaxStateStuck": "Ton compte ne peut pas supprimer {name}. Demande à un administrateur de la supprimer dans les réglages des imprimantes de cet ordinateur.",
   "desktopFaxStorage": "L’imprimante fax ne peut pas accéder au trousseau. Déverrouillez-le et réessayez.",
   "desktopFaxUnavailable": "L’imprimante fax est indisponible. Vérifiez les imprimantes de cet ordinateur et réessayez.",
   "desktopFaxUnreadable": "L'impression n'a pas pu être lue. Imprimez-la à nouveau.",

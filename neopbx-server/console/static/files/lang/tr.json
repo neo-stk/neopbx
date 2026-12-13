@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Yöneticin faks yazıcısını kapattı.",
       "fax_state_ready": "{name} hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.",
       "fax_state_signed_out": "Faks gönderebileceğin bir telefon sisteminde oturum açtığında yazıcı görünür.",
-      "fax_state_stuck": "{name} hâlâ bu bilgisayarın yazıcıları arasında: hesabın onu kaldıramaz.",
+      "fax_state_stuck": "Hesabınız {name} yazıcısını kaldıramaz. Bir yöneticiden bu bilgisayarın yazıcı ayarlarından kaldırmasını isteyin.",
       "fax_storage": "Faks yazıcısı anahtarlığa erişemiyor. Kilidini açıp tekrar deneyin.",
       "fax_unavailable": "Faks yazıcısı kullanılamıyor. Bu bilgisayarın yazıcılarını kontrol edip tekrar deneyin.",
       "fax_unreadable": "Çıktı okunamadı. Yeniden yazdır.",

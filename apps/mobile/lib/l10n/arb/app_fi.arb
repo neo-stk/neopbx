@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",
   "desktopFaxStateReady": "{name} on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.",
   "desktopFaxStateSignedOut": "Tulostin tulee näkyviin, kun olet kirjautunut puhelinjärjestelmään, josta saat lähettää fakseja.",
-  "desktopFaxStateStuck": "{name} on yhä tämän tietokoneen tulostimissa: tilisi ei saa poistaa sitä.",
+  "desktopFaxStateStuck": "Tilisi ei voi poistaa tulostinta {name}. Pyydä ylläpitäjää poistamaan se tämän tietokoneen tulostinasetuksista.",
   "desktopFaxStorage": "Faksitulostin ei voi käyttää avainnippua. Avaa sen lukitus ja yritä uudelleen.",
   "desktopFaxUnavailable": "Faksitulostin ei ole käytettävissä. Tarkista tietokoneen tulostimet ja yritä uudelleen.",
   "desktopFaxUnreadable": "Tulostetta ei voitu lukea. Tulosta se uudelleen.",

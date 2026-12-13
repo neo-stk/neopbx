@@ -1637,7 +1637,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return 'لا يزال $name ضمن طابعات هذا الكمبيوتر: لا يمكن لحسابك إزالته.';
+    return 'لا يمكن لحسابك إزالة $name. اطلب من المسؤول إزالتها من إعدادات الطابعات على هذا الكمبيوتر.';
   }
 
   @override

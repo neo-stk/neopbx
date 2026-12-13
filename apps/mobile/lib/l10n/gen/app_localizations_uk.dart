@@ -1644,7 +1644,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name досі серед принтерів цього комп\'ютера: твій обліковий запис не може його видалити.';
+    return 'Твій обліковий запис не має права видаляти принтер $name. Попроси адміністратора видалити його в налаштуваннях принтерів цього комп’ютера.';
   }
 
   @override

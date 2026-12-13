@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",
       "fax_state_ready": "{name} on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.",
       "fax_state_signed_out": "Tulostin tulee näkyviin, kun olet kirjautunut puhelinjärjestelmään, josta saat lähettää fakseja.",
-      "fax_state_stuck": "{name} on yhä tämän tietokoneen tulostimissa: tilisi ei saa poistaa sitä.",
+      "fax_state_stuck": "Tilisi ei voi poistaa tulostinta {name}. Pyydä ylläpitäjää poistamaan se tämän tietokoneen tulostinasetuksista.",
       "fax_storage": "Faksitulostin ei voi käyttää avainnippua. Avaa sen lukitus ja yritä uudelleen.",
       "fax_unavailable": "Faksitulostin ei ole käytettävissä. Tarkista tietokoneen tulostimet ja yritä uudelleen.",
       "fax_unreadable": "Tulostetta ei voitu lukea. Tulosta se uudelleen.",

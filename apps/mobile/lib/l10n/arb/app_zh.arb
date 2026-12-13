@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "管理员已关闭传真打印机。",
   "desktopFaxStateReady": "{name} 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。",
   "desktopFaxStateSignedOut": "登录到可以发送传真的电话系统后，打印机就会出现。",
-  "desktopFaxStateStuck": "{name} 仍在这台电脑的打印机中：你的账户无权移除它。",
+  "desktopFaxStateStuck": "你的账户无法移除 {name}。请管理员在此电脑的打印机设置中移除它。",
   "desktopFaxStorage": "传真打印机无法访问密钥环。请解锁后重试。",
   "desktopFaxUnavailable": "传真打印机不可用。请检查此计算机上的打印机，然后重试。",
   "desktopFaxUnreadable": "无法读取打印件。请重新打印。",

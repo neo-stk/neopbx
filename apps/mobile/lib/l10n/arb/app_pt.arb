@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "O seu administrador desativou a impressora de fax.",
   "desktopFaxStateReady": "{name} está pronta. As impressões esperam na fila de impressão enquanto o NeoPBX está fechado.",
   "desktopFaxStateSignedOut": "A impressora aparece assim que iniciar sessão num sistema telefónico onde pode enviar faxes.",
-  "desktopFaxStateStuck": "{name} continua nas impressoras deste computador: a tua conta não a pode remover.",
+  "desktopFaxStateStuck": "A tua conta não pode remover {name}. Pede a um administrador que a remova nas definições de impressoras deste computador.",
   "desktopFaxStorage": "A impressora de fax não consegue aceder ao porta-chaves. Desbloqueie-o e tente novamente.",
   "desktopFaxUnavailable": "A impressora de fax não está disponível. Verifique as impressoras deste computador e tente novamente.",
   "desktopFaxUnreadable": "Não foi possível ler a impressão. Imprima-a de novo.",

@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Tu administrador ha desactivado la impresora de fax.",
   "desktopFaxStateReady": "{name} está lista. Las impresiones esperan en la cola de impresión mientras NeoPBX está cerrado.",
   "desktopFaxStateSignedOut": "La impresora aparece en cuanto inicias sesión en una centralita desde la que puedes enviar faxes.",
-  "desktopFaxStateStuck": "{name} sigue entre las impresoras de este ordenador: tu cuenta no puede quitarla.",
+  "desktopFaxStateStuck": "Tu cuenta no puede eliminar {name}. Pide a un administrador que la elimine en la configuración de impresoras del equipo.",
   "desktopFaxStorage": "La impresora de fax no puede acceder al llavero. Desbloquéalo e inténtalo de nuevo.",
   "desktopFaxUnavailable": "La impresora de fax no está disponible. Comprueba las impresoras del equipo e inténtalo de nuevo.",
   "desktopFaxUnreadable": "No se ha podido leer la impresión. Vuelve a imprimirla.",

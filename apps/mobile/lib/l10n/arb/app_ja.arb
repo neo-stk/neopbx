@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "管理者がファクスプリンターをオフにしました。",
   "desktopFaxStateReady": "{name} の準備ができました。NeoPBX を閉じている間、印刷は印刷キューで待ちます。",
   "desktopFaxStateSignedOut": "ファクスを送れる電話システムにサインインすると、プリンターが表示されます。",
-  "desktopFaxStateStuck": "{name} はまだこのコンピューターのプリンターにあります。あなたのアカウントでは削除できません。",
+  "desktopFaxStateStuck": "このアカウントでは {name} を削除できません。このコンピューターのプリンター設定から削除するよう管理者に依頼してください。",
   "desktopFaxStorage": "FAX プリンターがキーリングにアクセスできません。ロックを解除してもう一度お試しください。",
   "desktopFaxUnavailable": "FAX プリンターが使用できません。このコンピューターのプリンターを確認して、もう一度お試しください。",
   "desktopFaxUnreadable": "印刷を読み取れませんでした。もう一度印刷してください。",

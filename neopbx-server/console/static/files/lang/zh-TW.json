@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "管理員已關閉傳真印表機。",
       "fax_state_ready": "{name} 已就緒。NeoPBX 關閉時，列印件會在列印佇列中等待。",
       "fax_state_signed_out": "登入可傳送傳真的電話系統後，印表機就會出現。",
-      "fax_state_stuck": "{name} 仍在這台電腦的印表機中：你的帳號無權移除它。",
+      "fax_state_stuck": "你的帳號無法移除 {name}。請管理員在此電腦的印表機設定中移除它。",
       "fax_storage": "傳真印表機無法存取鑰匙圈。請解鎖後再試一次。",
       "fax_unavailable": "傳真印表機無法使用。請檢查這部電腦的印表機，然後再試一次。",
       "fax_unreadable": "無法讀取列印件。請重新列印。",

@@ -1644,7 +1644,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name on yhä tämän tietokoneen tulostimissa: tilisi ei saa poistaa sitä.';
+    return 'Tilisi ei voi poistaa tulostinta $name. Pyydä ylläpitäjää poistamaan se tämän tietokoneen tulostinasetuksista.';
   }
 
   @override

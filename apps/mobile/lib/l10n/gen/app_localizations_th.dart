@@ -1635,7 +1635,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name ยังอยู่ในเครื่องพิมพ์ของคอมพิวเตอร์นี้ บัญชีของคุณลบออกไม่ได้';
+    return 'บัญชีของคุณไม่สามารถลบ $name ได้ ขอให้ผู้ดูแลระบบลบเครื่องพิมพ์นี้ในการตั้งค่าเครื่องพิมพ์ของคอมพิวเตอร์เครื่องนี้';
   }
 
   @override

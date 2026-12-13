@@ -1650,7 +1650,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name staat nog bij de printers van deze computer: je account mag hem niet verwijderen.';
+    return 'Je account mag $name niet verwijderen. Vraag een beheerder om de printer te verwijderen in de printerinstellingen van deze computer.';
   }
 
   @override

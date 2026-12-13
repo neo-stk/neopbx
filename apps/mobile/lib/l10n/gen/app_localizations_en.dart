@@ -1641,7 +1641,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name is still in this computer\'s printers: your account may not remove it.';
+    return 'Your account cannot remove $name. Ask an administrator to remove it in this computer’s printer settings.';
   }
 
   @override

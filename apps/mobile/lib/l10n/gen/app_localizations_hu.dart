@@ -1648,7 +1648,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name még mindig a számítógép nyomtatói között van: a fiókod nem távolíthatja el.';
+    return 'A fiókoddal nem távolítható el a(z) $name nyomtató. Kérd meg a rendszergazdát, hogy távolítsa el a számítógép nyomtatóbeállításaiban.';
   }
 
   @override

@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Din administrator har slået faxprinteren fra.",
       "fax_state_ready": "{name} er klar. Udskrifter venter i udskriftskøen, mens NeoPBX er lukket.",
       "fax_state_signed_out": "Printeren vises, så snart du er logget ind på et telefonsystem, hvor du må sende faxer.",
-      "fax_state_stuck": "{name} er stadig blandt computerens printere: din konto må ikke fjerne den.",
+      "fax_state_stuck": "Din konto kan ikke fjerne {name}. Bed en administrator om at fjerne den i computerens printerindstillinger.",
       "fax_storage": "Faxprinteren har ikke adgang til nøgleringen. Lås den op, og prøv igen.",
       "fax_unavailable": "Faxprinteren er ikke tilgængelig. Kontrollér computerens printere, og prøv igen.",
       "fax_unreadable": "Udskriften kunne ikke læses. Udskriv den igen.",

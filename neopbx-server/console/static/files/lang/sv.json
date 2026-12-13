@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Din administratör har stängt av faxskrivaren.",
       "fax_state_ready": "{name} är klar. Utskrifter väntar i utskriftskön medan NeoPBX är stängt.",
       "fax_state_signed_out": "Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.",
-      "fax_state_stuck": "{name} finns kvar bland datorns skrivare: ditt konto får inte ta bort den.",
+      "fax_state_stuck": "Ditt konto får inte ta bort {name}. Be en administratör att ta bort den i datorns skrivarinställningar.",
       "fax_storage": "Faxskrivaren kommer inte åt nyckelringen. Lås upp den och försök igen.",
       "fax_unavailable": "Faxskrivaren är inte tillgänglig. Kontrollera datorns skrivare och försök igen.",
       "fax_unreadable": "Utskriften gick inte att läsa. Skriv ut den igen.",

@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Yöneticin faks yazıcısını kapattı.",
   "desktopFaxStateReady": "{name} hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.",
   "desktopFaxStateSignedOut": "Faks gönderebileceğin bir telefon sisteminde oturum açtığında yazıcı görünür.",
-  "desktopFaxStateStuck": "{name} hâlâ bu bilgisayarın yazıcıları arasında: hesabın onu kaldıramaz.",
+  "desktopFaxStateStuck": "Hesabınız {name} yazıcısını kaldıramaz. Bir yöneticiden bu bilgisayarın yazıcı ayarlarından kaldırmasını isteyin.",
   "desktopFaxStorage": "Faks yazıcısı anahtarlığa erişemiyor. Kilidini açıp tekrar deneyin.",
   "desktopFaxUnavailable": "Faks yazıcısı kullanılamıyor. Bu bilgisayarın yazıcılarını kontrol edip tekrar deneyin.",
   "desktopFaxUnreadable": "Çıktı okunamadı. Yeniden yazdır.",

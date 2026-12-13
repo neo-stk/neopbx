@@ -1643,7 +1643,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name er fortsatt blant datamaskinens skrivere: kontoen din kan ikke fjerne den.';
+    return 'Kontoen din kan ikke fjerne $name. Be en administrator fjerne den i skriverinnstillingene på denne datamaskinen.';
   }
 
   @override

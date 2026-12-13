@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Administrator wyłączył drukarkę faksu.",
       "fax_state_ready": "{name} jest gotowa. Wydruki czekają w kolejce drukowania, gdy NeoPBX jest zamknięty.",
       "fax_state_signed_out": "Drukarka pojawi się, gdy zalogujesz się w systemie telefonicznym, z którego możesz wysyłać faksy.",
-      "fax_state_stuck": "{name} nadal jest wśród drukarek tego komputera: twoje konto nie może jej usunąć.",
+      "fax_state_stuck": "Twoje konto nie ma uprawnień do usunięcia drukarki {name}. Poproś administratora o usunięcie jej w ustawieniach drukarek tego komputera.",
       "fax_storage": "Drukarka faksowa nie ma dostępu do pęku kluczy. Odblokuj go i spróbuj ponownie.",
       "fax_unavailable": "Drukarka faksowa jest niedostępna. Sprawdź drukarki na tym komputerze i spróbuj ponownie.",
       "fax_unreadable": "Nie udało się odczytać wydruku. Wydrukuj go ponownie.",

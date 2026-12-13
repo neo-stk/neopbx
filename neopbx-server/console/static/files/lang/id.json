@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Administrator Anda mematikan printer faks.",
       "fax_state_ready": "{name} siap. Cetakan menunggu di antrean cetak selama NeoPBX ditutup.",
       "fax_state_signed_out": "Printer muncul setelah Anda masuk ke sistem telepon tempat Anda boleh mengirim faks.",
-      "fax_state_stuck": "{name} masih ada di printer komputer ini: akunmu tidak boleh menghapusnya.",
+      "fax_state_stuck": "Akunmu tidak dapat menghapus {name}. Minta administrator menghapusnya di pengaturan printer komputer ini.",
       "fax_storage": "Printer faks tidak dapat mengakses penyimpanan kunci. Buka kuncinya dan coba lagi.",
       "fax_unavailable": "Printer faks tidak tersedia. Periksa printer komputer ini dan coba lagi.",
       "fax_unreadable": "Cetakan tidak dapat dibaca. Cetak lagi.",

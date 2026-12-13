@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Administrator wyłączył drukarkę faksu.",
   "desktopFaxStateReady": "{name} jest gotowa. Wydruki czekają w kolejce drukowania, gdy NeoPBX jest zamknięty.",
   "desktopFaxStateSignedOut": "Drukarka pojawi się, gdy zalogujesz się w systemie telefonicznym, z którego możesz wysyłać faksy.",
-  "desktopFaxStateStuck": "{name} nadal jest wśród drukarek tego komputera: twoje konto nie może jej usunąć.",
+  "desktopFaxStateStuck": "Twoje konto nie ma uprawnień do usunięcia drukarki {name}. Poproś administratora o usunięcie jej w ustawieniach drukarek tego komputera.",
   "desktopFaxStorage": "Drukarka faksowa nie ma dostępu do pęku kluczy. Odblokuj go i spróbuj ponownie.",
   "desktopFaxUnavailable": "Drukarka faksowa jest niedostępna. Sprawdź drukarki na tym komputerze i spróbuj ponownie.",
   "desktopFaxUnreadable": "Nie udało się odczytać wydruku. Wydrukuj go ponownie.",

@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",
       "fax_state_ready": "{name} đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.",
       "fax_state_signed_out": "Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.",
-      "fax_state_stuck": "{name} vẫn còn trong các máy in của máy tính này: tài khoản của bạn không được gỡ nó.",
+      "fax_state_stuck": "Tài khoản của bạn không thể xóa {name}. Hãy nhờ quản trị viên xóa máy in này trong phần cài đặt máy in của máy tính.",
       "fax_storage": "Máy in fax không thể truy cập chuỗi khóa. Hãy mở khóa rồi thử lại.",
       "fax_unavailable": "Máy in fax không khả dụng. Hãy kiểm tra các máy in trên máy tính này và thử lại.",
       "fax_unreadable": "Không đọc được bản in. Hãy in lại.",

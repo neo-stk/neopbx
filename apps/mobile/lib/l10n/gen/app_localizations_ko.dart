@@ -1630,7 +1630,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name이(가) 아직 이 컴퓨터의 프린터에 있습니다. 계정에 제거 권한이 없습니다.';
+    return '이 계정으로는 $name 프린터를 제거할 수 없습니다. 관리자에게 이 컴퓨터의 프린터 설정에서 제거해 달라고 요청하세요.';
   }
 
   @override

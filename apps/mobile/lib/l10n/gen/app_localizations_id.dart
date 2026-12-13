@@ -1646,7 +1646,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name masih ada di printer komputer ini: akunmu tidak boleh menghapusnya.';
+    return 'Akunmu tidak dapat menghapus $name. Minta administrator menghapusnya di pengaturan printer komputer ini.';
   }
 
   @override

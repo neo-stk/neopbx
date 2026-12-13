@@ -1652,7 +1652,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name figure toujours parmi les imprimantes de cet ordinateur : ton compte ne peut pas la supprimer.';
+    return 'Ton compte ne peut pas supprimer $name. Demande à un administrateur de la supprimer dans les réglages des imprimantes de cet ordinateur.';
   }
 
   @override

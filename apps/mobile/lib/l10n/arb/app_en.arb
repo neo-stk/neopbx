@@ -2402,7 +2402,7 @@
   "@desktopFaxStateSignedOut": {
     "description": "Product key mobile.desktop.fax_state_signed_out"
   },
-  "desktopFaxStateStuck": "{name} is still in this computer's printers: your account may not remove it.",
+  "desktopFaxStateStuck": "Your account cannot remove {name}. Ask an administrator to remove it in this computer’s printer settings.",
   "@desktopFaxStateStuck": {
     "description": "Product key mobile.desktop.fax_state_stuck",
     "placeholders": {

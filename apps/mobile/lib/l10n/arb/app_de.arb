@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Deine Administration hat den Faxdrucker ausgeschaltet.",
   "desktopFaxStateReady": "{name} ist bereit. Ausdrucke warten in der Druckwarteschlange, solange NeoPBX geschlossen ist.",
   "desktopFaxStateSignedOut": "Der Drucker erscheint, sobald du bei einer Telefonanlage angemeldet bist, über die du Faxe senden darfst.",
-  "desktopFaxStateStuck": "{name} ist noch unter den Druckern dieses Computers: Dein Konto darf ihn nicht entfernen.",
+  "desktopFaxStateStuck": "Du darfst {name} nicht entfernen. Bitte einen Administrator, den Drucker in den Druckereinstellungen dieses Computers zu entfernen.",
   "desktopFaxStorage": "Der Faxdrucker kann nicht auf den Schlüsselbund zugreifen. Entsperre ihn und versuche es erneut.",
   "desktopFaxUnavailable": "Der Faxdrucker ist nicht verfügbar. Prüfe die Drucker deines Computers und versuche es erneut.",
   "desktopFaxUnreadable": "Der Ausdruck ließ sich nicht lesen. Drucke ihn noch einmal.",

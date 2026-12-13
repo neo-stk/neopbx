@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Quản trị viên đã tắt máy in fax.",
   "desktopFaxStateReady": "{name} đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.",
   "desktopFaxStateSignedOut": "Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.",
-  "desktopFaxStateStuck": "{name} vẫn còn trong các máy in của máy tính này: tài khoản của bạn không được gỡ nó.",
+  "desktopFaxStateStuck": "Tài khoản của bạn không thể xóa {name}. Hãy nhờ quản trị viên xóa máy in này trong phần cài đặt máy in của máy tính.",
   "desktopFaxStorage": "Máy in fax không thể truy cập chuỗi khóa. Hãy mở khóa rồi thử lại.",
   "desktopFaxUnavailable": "Máy in fax không khả dụng. Hãy kiểm tra các máy in trên máy tính này và thử lại.",
   "desktopFaxUnreadable": "Không đọc được bản in. Hãy in lại.",

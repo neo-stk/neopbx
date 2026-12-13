@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Administratorul a dezactivat imprimanta de fax.",
   "desktopFaxStateReady": "{name} este gata. Imprimările așteaptă în coada de imprimare cât timp NeoPBX este închis.",
   "desktopFaxStateSignedOut": "Imprimanta apare de îndată ce te conectezi la un sistem telefonic din care poți trimite faxuri.",
-  "desktopFaxStateStuck": "{name} este încă printre imprimantele acestui computer: contul tău nu o poate elimina.",
+  "desktopFaxStateStuck": "Contul tău nu poate elimina imprimanta {name}. Roagă un administrator să o elimine din setările imprimantelor de pe acest computer.",
   "desktopFaxStorage": "Imprimanta de fax nu poate accesa portcheiul. Deblochează-l și încearcă din nou.",
   "desktopFaxUnavailable": "Imprimanta de fax nu este disponibilă. Verifică imprimantele acestui calculator și încearcă din nou.",
   "desktopFaxUnreadable": "Imprimarea nu a putut fi citită. Imprim-o din nou.",

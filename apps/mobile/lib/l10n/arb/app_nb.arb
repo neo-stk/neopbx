@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Administratoren har slått av faksskriveren.",
   "desktopFaxStateReady": "{name} er klar. Utskrifter venter i utskriftskøen mens NeoPBX er lukket.",
   "desktopFaxStateSignedOut": "Skriveren dukker opp så snart du er logget inn på et telefonsystem der du kan sende fakser.",
-  "desktopFaxStateStuck": "{name} er fortsatt blant datamaskinens skrivere: kontoen din kan ikke fjerne den.",
+  "desktopFaxStateStuck": "Kontoen din kan ikke fjerne {name}. Be en administrator fjerne den i skriverinnstillingene på denne datamaskinen.",
   "desktopFaxStorage": "Faksskriveren får ikke tilgang til nøkkelringen. Lås den opp og prøv igjen.",
   "desktopFaxUnavailable": "Faksskriveren er ikke tilgjengelig. Sjekk skriverne på datamaskinen og prøv igjen.",
   "desktopFaxUnreadable": "Utskriften kunne ikke leses. Skriv den ut igjen.",

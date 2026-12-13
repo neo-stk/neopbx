@@ -1641,7 +1641,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name je stále mezi tiskárnami tohoto počítače: tvůj účet ji nesmí odebrat.';
+    return 'Tvůj účet nemůže odebrat tiskárnu $name. Požádej správce, aby ji odebral v nastavení tiskáren tohoto počítače.';
   }
 
   @override

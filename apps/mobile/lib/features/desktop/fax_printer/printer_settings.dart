@@ -46,7 +46,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
-      'offline' => l10n.desktopOfflineTitle,
+      'offline' => l10n.errorNetwork,
       'off' || 'kept' => l10n.desktopFaxStateSignedOut,
       _ => l10n.desktopFaxUnavailable,
     };

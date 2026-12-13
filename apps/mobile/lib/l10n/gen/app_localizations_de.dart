@@ -1652,7 +1652,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name ist noch unter den Druckern dieses Computers: Dein Konto darf ihn nicht entfernen.';
+    return 'Du darfst $name nicht entfernen. Bitte einen Administrator, den Drucker in den Druckereinstellungen dieses Computers zu entfernen.';
   }
 
   @override

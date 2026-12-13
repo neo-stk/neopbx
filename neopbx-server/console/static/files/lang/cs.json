@@ -6339,7 +6339,7 @@
       "fax_state_policy_off": "Správce faxovou tiskárnu vypnul.",
       "fax_state_ready": "{name} je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.",
       "fax_state_signed_out": "Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.",
-      "fax_state_stuck": "{name} je stále mezi tiskárnami tohoto počítače: tvůj účet ji nesmí odebrat.",
+      "fax_state_stuck": "Tvůj účet nemůže odebrat tiskárnu {name}. Požádej správce, aby ji odebral v nastavení tiskáren tohoto počítače.",
       "fax_storage": "Faxová tiskárna nemá přístup ke klíčence. Odemkněte ji a zkuste to znovu.",
       "fax_unavailable": "Faxová tiskárna není dostupná. Zkontrolujte tiskárny počítače a zkuste to znovu.",
       "fax_unreadable": "Výtisk se nepodařilo přečíst. Vytiskněte ho znovu.",

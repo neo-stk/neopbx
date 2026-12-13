@@ -1630,7 +1630,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name はまだこのコンピューターのプリンターにあります。あなたのアカウントでは削除できません。';
+    return 'このアカウントでは $name を削除できません。このコンピューターのプリンター設定から削除するよう管理者に依頼してください。';
   }
 
   @override

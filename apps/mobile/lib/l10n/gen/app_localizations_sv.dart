@@ -1647,7 +1647,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name finns kvar bland datorns skrivare: ditt konto får inte ta bort den.';
+    return 'Ditt konto får inte ta bort $name. Be en administratör att ta bort den i datorns skrivarinställningar.';
   }
 
   @override

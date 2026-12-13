@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Správce faxovou tiskárnu vypnul.",
   "desktopFaxStateReady": "{name} je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.",
   "desktopFaxStateSignedOut": "Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.",
-  "desktopFaxStateStuck": "{name} je stále mezi tiskárnami tohoto počítače: tvůj účet ji nesmí odebrat.",
+  "desktopFaxStateStuck": "Tvůj účet nemůže odebrat tiskárnu {name}. Požádej správce, aby ji odebral v nastavení tiskáren tohoto počítače.",
   "desktopFaxStorage": "Faxová tiskárna nemá přístup ke klíčence. Odemkněte ji a zkuste to znovu.",
   "desktopFaxUnavailable": "Faxová tiskárna není dostupná. Zkontrolujte tiskárny počítače a zkuste to znovu.",
   "desktopFaxUnreadable": "Výtisk se nepodařilo přečíst. Vytiskněte ho znovu.",

@@ -1630,7 +1630,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name 仍在这台电脑的打印机中：你的账户无权移除它。';
+    return '你的账户无法移除 $name。请管理员在此电脑的打印机设置中移除它。';
   }
 
   @override
@@ -5889,7 +5889,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String desktopFaxStateStuck(String name) {
-    return '$name 仍在這台電腦的印表機中：你的帳號無權移除它。';
+    return '你的帳號無法移除 $name。請管理員在此電腦的印表機設定中移除它。';
   }
 
   @override

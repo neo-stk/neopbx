@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "Il tuo amministratore ha disattivato la stampante fax.",
   "desktopFaxStateReady": "{name} è pronta. Le stampe attendono nella coda di stampa mentre NeoPBX è chiuso.",
   "desktopFaxStateSignedOut": "La stampante compare quando hai effettuato l'accesso a un centralino da cui puoi inviare fax.",
-  "desktopFaxStateStuck": "{name} è ancora tra le stampanti di questo computer: il tuo account non può rimuoverla.",
+  "desktopFaxStateStuck": "Il tuo account non può rimuovere {name}. Chiedi a un amministratore di rimuoverla nelle impostazioni delle stampanti del computer.",
   "desktopFaxStorage": "La stampante fax non può accedere al portachiavi. Sbloccalo e riprova.",
   "desktopFaxUnavailable": "La stampante fax non è disponibile. Controlla le stampanti del computer e riprova.",
   "desktopFaxUnreadable": "Non è stato possibile leggere la stampa. Stampala di nuovo.",

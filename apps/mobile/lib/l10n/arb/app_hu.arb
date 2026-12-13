@@ -483,7 +483,7 @@
   "desktopFaxStatePolicyOff": "A rendszergazda kikapcsolta a faxnyomtatót.",
   "desktopFaxStateReady": "{name} kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.",
   "desktopFaxStateSignedOut": "A nyomtató akkor jelenik meg, ha bejelentkeztél egy telefonrendszerbe, ahonnan küldhetsz faxot.",
-  "desktopFaxStateStuck": "{name} még mindig a számítógép nyomtatói között van: a fiókod nem távolíthatja el.",
+  "desktopFaxStateStuck": "A fiókoddal nem távolítható el a(z) {name} nyomtató. Kérd meg a rendszergazdát, hogy távolítsa el a számítógép nyomtatóbeállításaiban.",
   "desktopFaxStorage": "A faxnyomtató nem fér hozzá a kulcstartóhoz. Oldja fel, és próbálja újra.",
   "desktopFaxUnavailable": "A faxnyomtató nem érhető el. Ellenőrizze a számítógép nyomtatóit, majd próbálja újra.",
   "desktopFaxUnreadable": "A nyomatot nem sikerült beolvasni. Nyomtasd ki újra.",
