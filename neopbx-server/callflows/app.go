@@ -1715,6 +1715,9 @@ func (a *app) subFlow(c *engine.Call, cfg *SubFlowConfig) {
 		return
 	}
 	run, err := a.r.Flows.Running(context.Background(), id)
+	if a.expire(c) {
+		return
+	}
 	if err != nil || run == nil || run.Program == nil || run.Program.Start == "" {
 		a.leave(c, "error", "not published")
 		return
@@ -1990,7 +1993,7 @@ func (a *app) heardIn(ctx context.Context, c *engine.Call, name string, d time.D
 func needsCaller(n *CompiledNode) bool {
 	switch n.Config.(type) {
 	case *PlayConfig, *MenuConfig, *InputConfig, *RecordConfig, *SpeechInputConfig, *DisconnectConfig, *TransferConfig,
-		*MakeCallConfig:
+		*MakeCallConfig, *SubFlowConfig, *GoBackConfig, *RecordCallConfig:
 		return true
 	}
 	return false

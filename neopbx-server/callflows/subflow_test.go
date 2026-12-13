@@ -34,6 +34,55 @@ func customerCheck() Document {
 		edge("start", "next", "look").edge("look", "next", "say").edge("say", "next", "back").Document
 }
 
+type slowSubFlow struct {
+	Flows
+	advance func(time.Duration)
+}
+
+func (slow slowSubFlow) Running(ctx context.Context, id int64) (*Running, error) {
+	if id == 2 {
+		slow.advance(5 * time.Second)
+	}
+	return slow.Flows.Running(ctx, id)
+}
+
+func TestTheFlowLimitWinsWhileFindingASubFlow(t *testing.T) {
+	outer := orderLineWithCheck("2")
+	outer.Limits.MaxSeconds = 5
+	harness := newHarness(t, outer, customerCheck())
+	harness.rt.Flows = slowSubFlow{harness.flows, harness.clk.Advance}
+	harness.callIn()
+	harness.advance(10 * time.Second)
+	checkEndedAtFlowLimit(t, harness, 1, 0)
+}
+
+func TestAnExpiredRecordingCannotEnterOrReturnFromASubFlow(t *testing.T) {
+	for _, direction := range []string{"enter", "return"} {
+		t.Run(direction, func(t *testing.T) {
+			message := newFlow().variable("message", "string", "").node("start", TypeStart, StartConfig{}).
+				node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Variable: "message", MaxSeconds: 30}).
+				node("bye", TypeDisconnect, bye()).edge("start", "next", "rec").edge("rec", "empty", "bye").edge("rec", "recorded", "handoff")
+			message.Limits.MaxSeconds = 5
+			var harness *harness
+			wantFlows := 1
+			if direction == "enter" {
+				message.node("handoff", TypeSubFlow, SubFlowConfig{FlowID: "2"}).edge("handoff", "done", "bye").edge("handoff", "error", "bye")
+				harness = newHarness(t, message.Document, customerCheck())
+			} else {
+				message.node("handoff", TypeGoBack, GoBackConfig{})
+				harness = newHarness(t, orderLineWithCheck("2"), message.Document)
+				wantFlows = 2
+			}
+			harness.callIn()
+			harness.advance(10 * time.Second)
+			checkEndedAtFlowLimit(t, harness, wantFlows, 0)
+			if _, last := flowSegments(harness); last.Detail != "start,rec" {
+				t.Errorf("path after expiry: %s", last.Detail)
+			}
+		})
+	}
+}
+
 func segments(rec engine.CallRecord) []string {
 	var out []string
 	for _, s := range rec.Segments {

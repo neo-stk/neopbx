@@ -74,7 +74,7 @@ If time runs out while the caller is leaving a message, recording stops before t
 announcement. The same rules apply as when the caller hangs up: the flow checks the
 recording, deletes silence and handles a spoken message through the steps that need no
 caller. That work can finish after the deadline, even after the call ends. It cannot
-transfer the call, place another call or play another prompt.
+transfer the call, enter or return from a sub-flow, place another call or play another prompt.
 
 ## Components
 
