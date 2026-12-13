@@ -59,6 +59,8 @@ suites send everything from one address. The account lockout keeps its default (
 
 Each stack serves an empty release list on 127.0.0.1. Checking for updates finds no newer
 release without contacting GitHub. Stopping the stack also stops the release server.
+The Go test servers also default to an empty local release list. Tests for a particular
+release set `NEOPBX_UPDATE_SOURCE` to their own test server.
 
 ## The seed
 
