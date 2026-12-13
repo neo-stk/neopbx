@@ -683,7 +683,7 @@ func (p *Phone) WaitCall(ctx context.Context) (*Call, error) {
 		select {
 		case <-ch:
 		case <-ctx.Done():
-			return nil, fmt.Errorf("phonefarm: got no call: %w", ctx.Err())
+			return nil, fmt.Errorf("phonefarm: phone on local port %d got no call: %w", p.port, ctx.Err())
 		}
 	}
 }
