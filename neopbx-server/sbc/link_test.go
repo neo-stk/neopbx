@@ -1,6 +1,8 @@
 package sbc
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -8,6 +10,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"io"
 	"math/big"
 	"net/http"
@@ -104,6 +107,32 @@ wait:
 	}
 }
 
+func TestQUICLimitsTheGatewayHello(t *testing.T) {
+	for _, size := range []int{4096, 4097} {
+		var wire bytes.Buffer
+		if err := WriteFrame(&wire, Frame{Type: FrameHello, Body: make([]byte, size)}); err != nil {
+			t.Fatal(err)
+		}
+		link := &quicLink{reader: bufio.NewReader(&wire)}
+		frame, err := link.ReadHello()
+		if size == 4097 {
+			if !errors.Is(err, ErrFrameTooLarge) || link.reader.Buffered()+wire.Len() != size {
+				t.Errorf("oversized hello: error %v, unread bytes %d", err, link.reader.Buffered()+wire.Len())
+			}
+			continue
+		}
+		if err != nil || len(frame.Body) != size {
+			t.Fatalf("hello at the limit: %d bytes, %v", len(frame.Body), err)
+		}
+		if err := WriteFrame(&wire, Frame{Type: FrameStats, Body: make([]byte, 4097)}); err != nil {
+			t.Fatal(err)
+		}
+		if frame, err := link.Activate().ReadFrame(); err != nil || len(frame.Body) != 4097 {
+			t.Errorf("normal frame: %d bytes, %v", len(frame.Body), err)
+		}
+	}
+}
+
 func TestLinkOverQUICWithAPinnedCertificate(t *testing.T) {
 	cert, leaf := selfSigned(t)
 	ln, err := quic.ListenAddr("127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{ALPN}}, QUICConfig())
@@ -119,7 +148,7 @@ func TestLinkOverQUICWithAPinnedCertificate(t *testing.T) {
 		}
 		l, err := AcceptQUIC(context.Background(), conn)
 		if err == nil {
-			accepted <- l
+			accepted <- l.Activate()
 		}
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
