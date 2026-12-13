@@ -1575,6 +1575,74 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '인쇄물 1개 대기 중';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '인쇄물 $count개 대기 중';
+  }
+
+  @override
+  String get desktopFaxQuitBack => '돌아가기';
+
+  @override
+  String get desktopFaxQuitDiscard => '종료 후 삭제';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '인쇄물 1개가 대기 중이며 삭제됩니다.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '인쇄물 $count개가 대기 중이며 삭제됩니다.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => '인쇄물을 받지 않았습니다. 기다리는 페이지가 너무 많습니다. 먼저 보내거나 취소하세요.';
+
+  @override
+  String get desktopFaxRemove => '프린터 제거';
+
+  @override
+  String get desktopFaxSettingsTitle => '팩스 프린터';
+
+  @override
+  String get desktopFaxSetup => '프린터 설정';
+
+  @override
+  String get desktopFaxStateBusy => '프린터를 설정하는 중';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => '이 계정은 프린터를 추가할 수 없습니다. 관리자가 한 번 허용할 수 있습니다.';
+
+  @override
+  String get desktopFaxStateNoSpooler => '이 컴퓨터에는 인쇄 시스템이 없습니다. 팩스 프린터를 쓰려면 CUPS를 설치하세요.';
+
+  @override
+  String get desktopFaxStatePolicyOff => '관리자가 팩스 프린터를 껐습니다.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name이 준비되었습니다. NeoPBX가 닫혀 있는 동안 인쇄물은 인쇄 대기열에서 기다립니다.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut => '팩스를 보낼 수 있는 전화 시스템에 로그인하면 프린터가 나타납니다.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name이(가) 아직 이 컴퓨터의 프린터에 있습니다. 계정에 제거 권한이 없습니다.';
+  }
+
+  @override
+  String get desktopFaxStorage => '팩스 프린터가 키 모음에 접근할 수 없습니다. 잠금을 해제하고 다시 시도하세요.';
+
+  @override
+  String get desktopFaxUnavailable => '팩스 프린터를 사용할 수 없습니다. 이 컴퓨터의 프린터를 확인한 후 다시 시도하세요.';
+
+  @override
+  String get desktopFaxUnreadable => '인쇄물을 읽을 수 없습니다. 다시 인쇄하세요.';
+
+  @override
   String get desktopIncomingTitle => '수신 전화';
 
   @override
@@ -1608,6 +1676,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => '컴퓨터 설정에서 알림이 꺼져 있습니다.';
+
+  @override
+  String get desktopOfflineTitle => '서버에 연결할 수 없습니다';
 
   @override
   String get desktopOpenLinks => 'NeoPBX로 전화 링크(tel:, callto:, sip:) 열기';
@@ -2154,6 +2225,46 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get faxPreviewTo => '팩스 번호나 이름을 입력해 시작하세요.';
+
+  @override
+  String get faxPrintoutsDiscard => '삭제';
+
+  @override
+  String get faxPrintoutsDiscardMessage => '이 컴퓨터에서 삭제됩니다. 보내려면 다시 인쇄하세요.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => '대기 중인 인쇄물을 삭제할까요?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return '대기 중인 인쇄물 $count개를 삭제할까요?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => '이 팩스에 페이지 추가';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '인쇄물 $count개가 더 대기 중입니다';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '인쇄물 $count개가 더 대기 중입니다';
+  }
+
+  @override
+  String get faxPrintoutsOpen => '열기';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$time부터 인쇄물 $count개가 대기 중입니다';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$time부터 인쇄물 $count개가 대기 중입니다';
+  }
 
   @override
   String get faxProgressConnected => '연결됨';

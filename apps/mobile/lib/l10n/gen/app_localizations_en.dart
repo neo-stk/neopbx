@@ -1584,6 +1584,76 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 printout waiting';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count printouts waiting';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Go back';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Quit and discard';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 printout is waiting and will be discarded.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count printouts are waiting and will be discarded.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'The printout was not taken: too many pages are waiting. Send or cancel them first.';
+
+  @override
+  String get desktopFaxRemove => 'Remove the printer';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Fax printer';
+
+  @override
+  String get desktopFaxSetup => 'Set up the printer';
+
+  @override
+  String get desktopFaxStateBusy => 'Setting up the printer';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => 'Your account may not add printers. An administrator can allow it once.';
+
+  @override
+  String get desktopFaxStateNoSpooler => 'This computer has no print system. Install CUPS to use the fax printer.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Your administrator turned the fax printer off.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name is ready. Printouts wait in the print queue while NeoPBX is closed.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'The printer appears once you are signed in to a phone system where you may send faxes.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name is still in this computer\'s printers: your account may not remove it.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'The fax printer cannot access the keyring. Unlock it and try again.';
+
+  @override
+  String get desktopFaxUnavailable => 'The fax printer is unavailable. Check this computer’s printers and try again.';
+
+  @override
+  String get desktopFaxUnreadable => 'The printout could not be read. Print it again.';
+
+  @override
   String get desktopIncomingTitle => 'Incoming call';
 
   @override
@@ -1618,6 +1688,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Notifications are off in the computer\'s settings.';
+
+  @override
+  String get desktopOfflineTitle => 'The server cannot be reached';
 
   @override
   String get desktopOpenLinks => 'Open phone links (tel:, callto: and sip:) with NeoPBX';
@@ -2170,6 +2243,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Type a fax number or a name to start.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Discard';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'They are deleted from this computer. Print them again to send them.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Discard the waiting printout?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Discard $count waiting printouts?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Add its pages to this fax';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count more printout waiting';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count more printouts waiting';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Open';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count printout waiting since $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count printouts waiting since $time';
+  }
 
   @override
   String get faxProgressConnected => 'Connected';

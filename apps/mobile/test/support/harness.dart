@@ -33,6 +33,7 @@ import 'package:neopbx/features/chat/chat_providers.dart';
 import 'package:neopbx/features/chat/chat_repository.dart';
 import 'package:neopbx/features/contacts/contacts_providers.dart';
 import 'package:neopbx/features/contacts/contacts_repository.dart';
+import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/dialpad/dial_contacts.dart';
 import 'package:neopbx/features/dialpad/dial_controller.dart';
@@ -219,6 +220,7 @@ Future<ProviderContainer> pumpApp(
     // No fax unless a test gives the account a fax server: what a plain SIP
     // account shows (P81).
     faxRepositoryProvider.overrideWithValue(faxRepository),
+    startPrinterProvider.overrideWithValue(({required wanted}) async => null),
     faxFilePlatformProvider.overrideWithValue(faxFiles ?? FakeFaxFiles()),
     faxScannerProvider.overrideWithValue(faxScanner ?? FakeFaxScanner()),
     teamRepositoryProvider.overrideWithValue(FakeTeamRepository.empty()),

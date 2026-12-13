@@ -1585,6 +1585,77 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 çıktı bekliyor';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count çıktı bekliyor';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Geri dön';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Çık ve at';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 çıktı bekliyor ve atılacak.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count çıktı bekliyor ve atılacak.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => 'Çıktı alınmadı: çok fazla sayfa bekliyor. Önce onları gönder veya iptal et.';
+
+  @override
+  String get desktopFaxRemove => 'Yazıcıyı kaldır';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faks yazıcısı';
+
+  @override
+  String get desktopFaxSetup => 'Yazıcıyı kur';
+
+  @override
+  String get desktopFaxStateBusy => 'Yazıcı kuruluyor';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => 'Hesabın yazıcı ekleyemez. Bir yönetici buna bir kez izin verebilir.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Bu bilgisayarda yazdırma sistemi yok. Faks yazıcısını kullanmak için CUPS kur.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Yöneticin faks yazıcısını kapattı.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Faks gönderebileceğin bir telefon sisteminde oturum açtığında yazıcı görünür.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name hâlâ bu bilgisayarın yazıcıları arasında: hesabın onu kaldıramaz.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Faks yazıcısı anahtarlığa erişemiyor. Kilidini açıp tekrar deneyin.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Faks yazıcısı kullanılamıyor. Bu bilgisayarın yazıcılarını kontrol edip tekrar deneyin.';
+
+  @override
+  String get desktopFaxUnreadable => 'Çıktı okunamadı. Yeniden yazdır.';
+
+  @override
   String get desktopIncomingTitle => 'Gelen arama';
 
   @override
@@ -1619,6 +1690,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Bildirimler bilgisayarın ayarlarında kapalı.';
+
+  @override
+  String get desktopOfflineTitle => 'Sunucuya ulaşılamıyor';
 
   @override
   String get desktopOpenLinks => 'Telefon bağlantılarını (tel:, callto: ve sip:) NeoPBX ile aç';
@@ -2173,6 +2247,46 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Başlamak için bir faks numarası ya da ad yaz.';
+
+  @override
+  String get faxPrintoutsDiscard => 'At';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Bu bilgisayardan silinirler. Göndermek için yeniden yazdırın.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Bekleyen çıktı atılsın mı?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Bekleyen $count çıktı atılsın mı?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Sayfalarını bu fakse ekle';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count çıktı daha bekliyor';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count çıktı daha bekliyor';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Aç';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count çıktı $time saatinden beri bekliyor';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count çıktı $time saatinden beri bekliyor';
+  }
 
   @override
   String get faxProgressConnected => 'Bağlandı';

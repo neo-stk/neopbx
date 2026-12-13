@@ -2323,6 +2323,106 @@
       }
     }
   },
+  "desktopFaxPrintoutsWaitingOne": "1 printout waiting",
+  "@desktopFaxPrintoutsWaitingOne": {
+    "description": "Product key mobile.desktop.fax_printouts_waiting_one"
+  },
+  "desktopFaxPrintoutsWaitingOther": "{count} printouts waiting",
+  "@desktopFaxPrintoutsWaitingOther": {
+    "description": "Product key mobile.desktop.fax_printouts_waiting_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopFaxQuitBack": "Go back",
+  "@desktopFaxQuitBack": {
+    "description": "Product key mobile.desktop.fax_quit_back"
+  },
+  "desktopFaxQuitDiscard": "Quit and discard",
+  "@desktopFaxQuitDiscard": {
+    "description": "Product key mobile.desktop.fax_quit_discard"
+  },
+  "desktopFaxQuitWaitingOne": "1 printout is waiting and will be discarded.",
+  "@desktopFaxQuitWaitingOne": {
+    "description": "Product key mobile.desktop.fax_quit_waiting_one"
+  },
+  "desktopFaxQuitWaitingOther": "{count} printouts are waiting and will be discarded.",
+  "@desktopFaxQuitWaitingOther": {
+    "description": "Product key mobile.desktop.fax_quit_waiting_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopFaxRefusedFull": "The printout was not taken: too many pages are waiting. Send or cancel them first.",
+  "@desktopFaxRefusedFull": {
+    "description": "Product key mobile.desktop.fax_refused_full"
+  },
+  "desktopFaxRemove": "Remove the printer",
+  "@desktopFaxRemove": {
+    "description": "Product key mobile.desktop.fax_remove"
+  },
+  "desktopFaxSettingsTitle": "Fax printer",
+  "@desktopFaxSettingsTitle": {
+    "description": "Product key mobile.desktop.fax_settings_title"
+  },
+  "desktopFaxSetup": "Set up the printer",
+  "@desktopFaxSetup": {
+    "description": "Product key mobile.desktop.fax_setup"
+  },
+  "desktopFaxStateBusy": "Setting up the printer",
+  "@desktopFaxStateBusy": {
+    "description": "Product key mobile.desktop.fax_state_busy"
+  },
+  "desktopFaxStateNeedsAdmin": "Your account may not add printers. An administrator can allow it once.",
+  "@desktopFaxStateNeedsAdmin": {
+    "description": "Product key mobile.desktop.fax_state_needs_admin"
+  },
+  "desktopFaxStateNoSpooler": "This computer has no print system. Install CUPS to use the fax printer.",
+  "@desktopFaxStateNoSpooler": {
+    "description": "Product key mobile.desktop.fax_state_no_spooler"
+  },
+  "desktopFaxStatePolicyOff": "Your administrator turned the fax printer off.",
+  "@desktopFaxStatePolicyOff": {
+    "description": "Product key mobile.desktop.fax_state_policy_off"
+  },
+  "desktopFaxStateReady": "{name} is ready. Printouts wait in the print queue while NeoPBX is closed.",
+  "@desktopFaxStateReady": {
+    "description": "Product key mobile.desktop.fax_state_ready",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopFaxStateSignedOut": "The printer appears once you are signed in to a phone system where you may send faxes.",
+  "@desktopFaxStateSignedOut": {
+    "description": "Product key mobile.desktop.fax_state_signed_out"
+  },
+  "desktopFaxStateStuck": "{name} is still in this computer's printers: your account may not remove it.",
+  "@desktopFaxStateStuck": {
+    "description": "Product key mobile.desktop.fax_state_stuck",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopFaxStorage": "The fax printer cannot access the keyring. Unlock it and try again.",
+  "@desktopFaxStorage": {
+    "description": "Product key mobile.desktop.fax_storage"
+  },
+  "desktopFaxUnavailable": "The fax printer is unavailable. Check this computer’s printers and try again.",
+  "@desktopFaxUnavailable": {
+    "description": "Product key mobile.desktop.fax_unavailable"
+  },
+  "desktopFaxUnreadable": "The printout could not be read. Print it again.",
+  "@desktopFaxUnreadable": {
+    "description": "Product key mobile.desktop.fax_unreadable"
+  },
   "desktopIncomingTitle": "Incoming call",
   "@desktopIncomingTitle": {
     "description": "Product key desktop.incoming_title"
@@ -2371,6 +2471,10 @@
   "desktopNotifyPermissionOff": "Notifications are off in the computer's settings.",
   "@desktopNotifyPermissionOff": {
     "description": "Product key mobile.desktop.notify_permission_off"
+  },
+  "desktopOfflineTitle": "The server cannot be reached",
+  "@desktopOfflineTitle": {
+    "description": "Product key desktop.offline_title"
   },
   "desktopOpenLinks": "Open phone links (tel:, callto: and sip:) with NeoPBX",
   "@desktopOpenLinks": {
@@ -3164,6 +3268,77 @@
   "faxPreviewTo": "Type a fax number or a name to start.",
   "@faxPreviewTo": {
     "description": "Product key caller.fax.preview_to"
+  },
+  "faxPrintoutsDiscard": "Discard",
+  "@faxPrintoutsDiscard": {
+    "description": "Product key caller.fax.printouts_discard"
+  },
+  "faxPrintoutsDiscardMessage": "They are deleted from this computer. Print them again to send them.",
+  "@faxPrintoutsDiscardMessage": {
+    "description": "Product key caller.fax.printouts_discard_message"
+  },
+  "faxPrintoutsDiscardTitleOne": "Discard the waiting printout?",
+  "@faxPrintoutsDiscardTitleOne": {
+    "description": "Product key caller.fax.printouts_discard_title_one"
+  },
+  "faxPrintoutsDiscardTitleOther": "Discard {count} waiting printouts?",
+  "@faxPrintoutsDiscardTitleOther": {
+    "description": "Product key caller.fax.printouts_discard_title_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintoutsJoin": "Add its pages to this fax",
+  "@faxPrintoutsJoin": {
+    "description": "Product key caller.fax.printouts_join"
+  },
+  "faxPrintoutsMoreOne": "{count} more printout waiting",
+  "@faxPrintoutsMoreOne": {
+    "description": "Product key caller.fax.printouts_more_one",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintoutsMoreOther": "{count} more printouts waiting",
+  "@faxPrintoutsMoreOther": {
+    "description": "Product key caller.fax.printouts_more_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintoutsOpen": "Open",
+  "@faxPrintoutsOpen": {
+    "description": "Product key caller.fax.printouts_open"
+  },
+  "faxPrintoutsWaitingOne": "{count} printout waiting since {time}",
+  "@faxPrintoutsWaitingOne": {
+    "description": "Product key caller.fax.printouts_waiting_one",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "faxPrintoutsWaitingOther": "{count} printouts waiting since {time}",
+  "@faxPrintoutsWaitingOther": {
+    "description": "Product key caller.fax.printouts_waiting_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "faxProgressConnected": "Connected",
   "@faxProgressConnected": {

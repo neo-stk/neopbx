@@ -1586,6 +1586,78 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 tuloste odottaa';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count tulostetta odottaa';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Takaisin';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Lopeta ja hylkää';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 tuloste odottaa ja hylätään.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count tulostetta odottaa ja hylätään.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.';
+
+  @override
+  String get desktopFaxRemove => 'Poista tulostin';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faksitulostin';
+
+  @override
+  String get desktopFaxSetup => 'Ota tulostin käyttöön';
+
+  @override
+  String get desktopFaxStateBusy => 'Tulostinta otetaan käyttöön';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => 'Tilisi ei saa lisätä tulostimia. Ylläpitäjä voi sallia sen kerran.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Tässä tietokoneessa ei ole tulostusjärjestelmää. Asenna CUPS käyttääksesi faksitulostinta.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Ylläpitäjä on poistanut faksitulostimen käytöstä.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Tulostin tulee näkyviin, kun olet kirjautunut puhelinjärjestelmään, josta saat lähettää fakseja.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name on yhä tämän tietokoneen tulostimissa: tilisi ei saa poistaa sitä.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Faksitulostin ei voi käyttää avainnippua. Avaa sen lukitus ja yritä uudelleen.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Faksitulostin ei ole käytettävissä. Tarkista tietokoneen tulostimet ja yritä uudelleen.';
+
+  @override
+  String get desktopFaxUnreadable => 'Tulostetta ei voitu lukea. Tulosta se uudelleen.';
+
+  @override
   String get desktopIncomingTitle => 'Saapuva puhelu';
 
   @override
@@ -1620,6 +1692,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Ilmoitukset ovat pois päältä tietokoneen asetuksissa.';
+
+  @override
+  String get desktopOfflineTitle => 'Palvelimeen ei saada yhteyttä';
 
   @override
   String get desktopOpenLinks => 'Avaa puhelinlinkit (tel:, callto: ja sip:) NeoPBX:llä';
@@ -2175,6 +2250,46 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Aloita kirjoittamalla faksinumero tai nimi.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Hylkää';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Ne poistetaan tältä tietokoneelta. Tulosta ne uudelleen lähettääksesi ne.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Hylätäänkö odottava tuloste?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Hylätäänkö $count odottavaa tulostetta?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Lisää sen sivut tähän faksiin';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count tuloste lisää odottaa';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count tulostetta lisää odottaa';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Avaa';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count tuloste odottaa klo $time alkaen';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count tulostetta odottaa klo $time alkaen';
+  }
 
   @override
   String get faxProgressConnected => 'Yhdistetty';

@@ -1591,6 +1591,79 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 wydruk czeka';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return 'Czekające wydruki: $count';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Wróć';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Zakończ i odrzuć';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 wydruk czeka i zostanie odrzucony.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return 'Czekające wydruki ($count) zostaną odrzucone.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Wydruk nie został przyjęty: czeka zbyt wiele stron. Najpierw je wyślij lub anuluj.';
+
+  @override
+  String get desktopFaxRemove => 'Usuń drukarkę';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Drukarka faksu';
+
+  @override
+  String get desktopFaxSetup => 'Skonfiguruj drukarkę';
+
+  @override
+  String get desktopFaxStateBusy => 'Konfigurowanie drukarki';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Twoje konto nie może dodawać drukarek. Administrator może raz na to zezwolić.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Ten komputer nie ma systemu drukowania. Zainstaluj CUPS, aby używać drukarki faksu.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Administrator wyłączył drukarkę faksu.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name jest gotowa. Wydruki czekają w kolejce drukowania, gdy NeoPBX jest zamknięty.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Drukarka pojawi się, gdy zalogujesz się w systemie telefonicznym, z którego możesz wysyłać faksy.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name nadal jest wśród drukarek tego komputera: twoje konto nie może jej usunąć.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Drukarka faksowa nie ma dostępu do pęku kluczy. Odblokuj go i spróbuj ponownie.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Drukarka faksowa jest niedostępna. Sprawdź drukarki na tym komputerze i spróbuj ponownie.';
+
+  @override
+  String get desktopFaxUnreadable => 'Nie udało się odczytać wydruku. Wydrukuj go ponownie.';
+
+  @override
   String get desktopIncomingTitle => 'Połączenie przychodzące';
 
   @override
@@ -1625,6 +1698,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Powiadomienia są wyłączone w ustawieniach komputera.';
+
+  @override
+  String get desktopOfflineTitle => 'Serwer jest nieosiągalny';
 
   @override
   String get desktopOpenLinks => 'Otwieraj linki telefoniczne (tel:, callto: i sip:) w NeoPBX';
@@ -2178,6 +2254,46 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Wpisz numer faksu lub nazwę, aby zacząć.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Odrzuć';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Zostaną usunięte z tego komputera. Aby je wysłać, wydrukuj je ponownie.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Odrzucić czekający wydruk?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Odrzucić czekające wydruki ($count)?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Dodaj jego strony do tego faksu';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Czeka jeszcze wydruków: $count';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Czeka jeszcze wydruków: $count';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Otwórz';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count wydruk czeka od $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return 'Wydruki czekające od $time: $count';
+  }
 
   @override
   String get faxProgressConnected => 'Połączono';

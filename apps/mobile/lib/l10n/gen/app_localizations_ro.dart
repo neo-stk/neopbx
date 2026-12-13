@@ -1589,6 +1589,79 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 imprimare așteaptă';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return 'Imprimări în așteptare: $count';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Înapoi';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Închide și aruncă';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 imprimare așteaptă și va fi aruncată.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return 'Imprimările în așteptare ($count) vor fi aruncate.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Imprimarea nu a fost preluată: așteaptă prea multe pagini. Trimite-le sau anulează-le mai întâi.';
+
+  @override
+  String get desktopFaxRemove => 'Elimină imprimanta';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Imprimantă de fax';
+
+  @override
+  String get desktopFaxSetup => 'Configurează imprimanta';
+
+  @override
+  String get desktopFaxStateBusy => 'Se configurează imprimanta';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Contul tău nu are voie să adauge imprimante. Un administrator poate permite asta o dată.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Acest computer nu are un sistem de imprimare. Instalează CUPS ca să folosești imprimanta de fax.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Administratorul a dezactivat imprimanta de fax.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name este gata. Imprimările așteaptă în coada de imprimare cât timp NeoPBX este închis.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Imprimanta apare de îndată ce te conectezi la un sistem telefonic din care poți trimite faxuri.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name este încă printre imprimantele acestui computer: contul tău nu o poate elimina.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Imprimanta de fax nu poate accesa portcheiul. Deblochează-l și încearcă din nou.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Imprimanta de fax nu este disponibilă. Verifică imprimantele acestui calculator și încearcă din nou.';
+
+  @override
+  String get desktopFaxUnreadable => 'Imprimarea nu a putut fi citită. Imprim-o din nou.';
+
+  @override
   String get desktopIncomingTitle => 'Apel primit';
 
   @override
@@ -1623,6 +1696,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Notificările sunt oprite în setările computerului.';
+
+  @override
+  String get desktopOfflineTitle => 'Serverul nu poate fi accesat';
 
   @override
   String get desktopOpenLinks => 'Deschide linkurile de telefon (tel:, callto: și sip:) cu NeoPBX';
@@ -2179,6 +2255,46 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Scrie un număr de fax sau un nume ca să începi.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Aruncă';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Sunt șterse de pe acest computer. Imprimă-le din nou pentru a le trimite.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Arunci imprimarea în așteptare?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Arunci imprimările în așteptare ($count)?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Adaugă paginile la acest fax';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Încă $count imprimare așteaptă';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Încă $count imprimări așteaptă';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Deschide';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count imprimare așteaptă de la $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return 'Imprimări care așteaptă de la $time: $count';
+  }
 
   @override
   String get faxProgressConnected => 'Conectat';

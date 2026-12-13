@@ -1586,6 +1586,78 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 роздруківка чекає';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return 'Роздруківок чекає: $count';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Повернутися';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Вийти й відкинути';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 роздруківка чекає і буде відкинута.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return 'Роздруківки, що чекають ($count), буде відкинуто.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => 'Друк не прийнято: чекає забагато сторінок. Спершу надішліть або скасуйте їх.';
+
+  @override
+  String get desktopFaxRemove => 'Видалити принтер';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Факсовий принтер';
+
+  @override
+  String get desktopFaxSetup => 'Налаштувати принтер';
+
+  @override
+  String get desktopFaxStateBusy => 'Налаштування принтера';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Ваш обліковий запис не може додавати принтери. Адміністратор може дозволити це один раз.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'На цьому комп\'ютері немає системи друку. Установіть CUPS, щоб користуватися факсовим принтером.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Адміністратор вимкнув факсовий принтер.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name готовий. Друк чекає в черзі друку, поки NeoPBX закрито.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Принтер з\'явиться, щойно ви ввійдете в телефонну систему, з якої можете надсилати факси.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name досі серед принтерів цього комп\'ютера: твій обліковий запис не може його видалити.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Факс-принтер не має доступу до в’язки ключів. Розблокуйте її та спробуйте ще раз.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Факс-принтер недоступний. Перевірте принтери цього комп’ютера й повторіть спробу.';
+
+  @override
+  String get desktopFaxUnreadable => 'Не вдалося прочитати друк. Надрукуйте його ще раз.';
+
+  @override
   String get desktopIncomingTitle => 'Вхідний дзвінок';
 
   @override
@@ -1620,6 +1692,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Сповіщення вимкнено в налаштуваннях комп\'ютера.';
+
+  @override
+  String get desktopOfflineTitle => 'Сервер недоступний';
 
   @override
   String get desktopOpenLinks => 'Відкривати телефонні посилання (tel:, callto: та sip:) у NeoPBX';
@@ -2175,6 +2250,46 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Почни з номера факсу або імені.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Відкинути';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Їх буде видалено з цього комп’ютера. Щоб надіслати, надрукуйте їх знову.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Відкинути роздруківку, що чекає?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Відкинути роздруківки, що чекають ($count)?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Додати сторінки до цього факсу';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Ще роздруківок чекає: $count';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Ще роздруківок чекає: $count';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Відкрити';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count роздруківка чекає з $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return 'Роздруківок чекає з $time: $count';
+  }
 
   @override
   String get faxProgressConnected => 'З\'єднано';

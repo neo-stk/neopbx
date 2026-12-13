@@ -1589,6 +1589,80 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 impressão aguardando';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count impressões aguardando';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Voltar';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Sair e descartar';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 impressão está aguardando e será descartada.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count impressões estão aguardando e serão descartadas.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'A impressão não foi aceite: há demasiadas páginas à espera. Envie-as ou cancele-as primeiro.';
+
+  @override
+  String get desktopFaxRemove => 'Remover a impressora';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Impressora de fax';
+
+  @override
+  String get desktopFaxSetup => 'Configurar a impressora';
+
+  @override
+  String get desktopFaxStateBusy => 'A configurar a impressora';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'A sua conta não pode adicionar impressoras. Um administrador pode permiti-lo uma vez.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Este computador não tem sistema de impressão. Instale o CUPS para usar a impressora de fax.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'O seu administrador desativou a impressora de fax.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name está pronta. As impressões esperam na fila de impressão enquanto o NeoPBX está fechado.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'A impressora aparece assim que iniciar sessão num sistema telefónico onde pode enviar faxes.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name continua nas impressoras deste computador: a tua conta não a pode remover.';
+  }
+
+  @override
+  String get desktopFaxStorage =>
+      'A impressora de fax não consegue aceder ao porta-chaves. Desbloqueie-o e tente novamente.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'A impressora de fax não está disponível. Verifique as impressoras deste computador e tente novamente.';
+
+  @override
+  String get desktopFaxUnreadable => 'Não foi possível ler a impressão. Imprima-a de novo.';
+
+  @override
   String get desktopIncomingTitle => 'Chamada recebida';
 
   @override
@@ -1623,6 +1697,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'As notificações estão desativadas nas definições do computador.';
+
+  @override
+  String get desktopOfflineTitle => 'Não é possível contactar o servidor';
 
   @override
   String get desktopOpenLinks => 'Abrir links de telefone (tel:, callto: e sip:) com o NeoPBX';
@@ -2180,6 +2257,46 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Digite um número de fax ou um nome para começar.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Descartar';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Elas são excluídas deste computador. Imprima-as de novo para enviá-las.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Descartar a impressão em espera?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Descartar $count impressões em espera?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Adicionar as páginas a este fax';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Mais $count impressão aguardando';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Mais $count impressões aguardando';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Abrir';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count impressão aguardando desde $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count impressões aguardando desde $time';
+  }
 
   @override
   String get faxProgressConnected => 'Conectado';

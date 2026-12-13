@@ -1580,6 +1580,75 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => 'งานพิมพ์ 1 รายการรออยู่';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return 'งานพิมพ์ $count รายการรออยู่';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'ย้อนกลับ';
+
+  @override
+  String get desktopFaxQuitDiscard => 'ออกและทิ้ง';
+
+  @override
+  String get desktopFaxQuitWaitingOne => 'งานพิมพ์ 1 รายการรออยู่และจะถูกทิ้ง';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return 'งานพิมพ์ $count รายการรออยู่และจะถูกทิ้ง';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => 'ไม่ได้รับงานพิมพ์: มีหน้ารออยู่มากเกินไป ส่งหรือยกเลิกก่อน';
+
+  @override
+  String get desktopFaxRemove => 'ลบเครื่องพิมพ์';
+
+  @override
+  String get desktopFaxSettingsTitle => 'เครื่องพิมพ์แฟกซ์';
+
+  @override
+  String get desktopFaxSetup => 'ตั้งค่าเครื่องพิมพ์';
+
+  @override
+  String get desktopFaxStateBusy => 'กำลังตั้งค่าเครื่องพิมพ์';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => 'บัญชีของคุณเพิ่มเครื่องพิมพ์ไม่ได้ ผู้ดูแลระบบอนุญาตได้หนึ่งครั้ง';
+
+  @override
+  String get desktopFaxStateNoSpooler => 'คอมพิวเตอร์นี้ไม่มีระบบการพิมพ์ ติดตั้ง CUPS เพื่อใช้เครื่องพิมพ์แฟกซ์';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'ผู้ดูแลระบบปิดเครื่องพิมพ์แฟกซ์แล้ว';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name พร้อมแล้ว งานพิมพ์จะรอในคิวพิมพ์ระหว่างที่ NeoPBX ปิดอยู่';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut => 'เครื่องพิมพ์จะปรากฏเมื่อคุณลงชื่อเข้าใช้ระบบโทรศัพท์ที่คุณส่งแฟกซ์ได้';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name ยังอยู่ในเครื่องพิมพ์ของคอมพิวเตอร์นี้ บัญชีของคุณลบออกไม่ได้';
+  }
+
+  @override
+  String get desktopFaxStorage => 'เครื่องพิมพ์แฟกซ์เข้าถึงพวงกุญแจไม่ได้ ปลดล็อกแล้วลองอีกครั้ง';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'เครื่องพิมพ์แฟกซ์ไม่พร้อมใช้งาน ตรวจสอบเครื่องพิมพ์ของคอมพิวเตอร์นี้แล้วลองอีกครั้ง';
+
+  @override
+  String get desktopFaxUnreadable => 'อ่านงานพิมพ์ไม่ได้ พิมพ์อีกครั้ง';
+
+  @override
   String get desktopIncomingTitle => 'สายเรียกเข้า';
 
   @override
@@ -1614,6 +1683,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'การแจ้งเตือนปิดอยู่ในการตั้งค่าของคอมพิวเตอร์';
+
+  @override
+  String get desktopOfflineTitle => 'ติดต่อเซิร์ฟเวอร์ไม่ได้';
 
   @override
   String get desktopOpenLinks => 'เปิดลิงก์โทรศัพท์ (tel:, callto: และ sip:) ด้วย NeoPBX';
@@ -2165,6 +2237,46 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'พิมพ์หมายเลขแฟกซ์หรือชื่อเพื่อเริ่ม';
+
+  @override
+  String get faxPrintoutsDiscard => 'ทิ้ง';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'งานพิมพ์จะถูกลบออกจากคอมพิวเตอร์นี้ พิมพ์อีกครั้งเพื่อส่ง';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'ทิ้งงานพิมพ์ที่รออยู่หรือไม่';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'ทิ้งงานพิมพ์ที่รออยู่ $count รายการหรือไม่';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'เพิ่มหน้าลงในแฟกซ์นี้';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'งานพิมพ์อีก $count รายการรออยู่';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'งานพิมพ์อีก $count รายการรออยู่';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'เปิด';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return 'งานพิมพ์ $count รายการรออยู่ตั้งแต่ $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return 'งานพิมพ์ $count รายการรออยู่ตั้งแต่ $time';
+  }
 
   @override
   String get faxProgressConnected => 'เชื่อมต่อแล้ว';

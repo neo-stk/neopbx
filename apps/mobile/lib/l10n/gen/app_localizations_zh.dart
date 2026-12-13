@@ -1575,6 +1575,74 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 份打印件等待中';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count 份打印件等待中';
+  }
+
+  @override
+  String get desktopFaxQuitBack => '返回';
+
+  @override
+  String get desktopFaxQuitDiscard => '退出并丢弃';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 份打印件正在等待，将被丢弃。';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count 份打印件正在等待，将被丢弃。';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => '未接收打印件：等待的页面太多。请先发送或取消它们。';
+
+  @override
+  String get desktopFaxRemove => '移除打印机';
+
+  @override
+  String get desktopFaxSettingsTitle => '传真打印机';
+
+  @override
+  String get desktopFaxSetup => '设置打印机';
+
+  @override
+  String get desktopFaxStateBusy => '正在设置打印机';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => '你的账户不能添加打印机。管理员可以允许一次。';
+
+  @override
+  String get desktopFaxStateNoSpooler => '这台电脑没有打印系统。请安装 CUPS 以使用传真打印机。';
+
+  @override
+  String get desktopFaxStatePolicyOff => '管理员已关闭传真打印机。';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut => '登录到可以发送传真的电话系统后，打印机就会出现。';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name 仍在这台电脑的打印机中：你的账户无权移除它。';
+  }
+
+  @override
+  String get desktopFaxStorage => '传真打印机无法访问密钥环。请解锁后重试。';
+
+  @override
+  String get desktopFaxUnavailable => '传真打印机不可用。请检查此计算机上的打印机，然后重试。';
+
+  @override
+  String get desktopFaxUnreadable => '无法读取打印件。请重新打印。';
+
+  @override
   String get desktopIncomingTitle => '来电';
 
   @override
@@ -1608,6 +1676,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => '电脑设置中的通知已关闭。';
+
+  @override
+  String get desktopOfflineTitle => '无法连接服务器';
 
   @override
   String get desktopOpenLinks => '使用 NeoPBX 打开电话链接（tel:、callto: 和 sip:）';
@@ -2154,6 +2225,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get faxPreviewTo => '输入传真号码或姓名开始。';
+
+  @override
+  String get faxPrintoutsDiscard => '丢弃';
+
+  @override
+  String get faxPrintoutsDiscardMessage => '它们将从这台电脑中删除。要发送，请重新打印。';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => '丢弃等待中的打印件？';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return '丢弃 $count 份等待中的打印件？';
+  }
+
+  @override
+  String get faxPrintoutsJoin => '将页面加入此传真';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '还有 $count 份打印件等待中';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '还有 $count 份打印件等待中';
+  }
+
+  @override
+  String get faxPrintoutsOpen => '打开';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count 份打印件自 $time 起等待中';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count 份打印件自 $time 起等待中';
+  }
 
   @override
   String get faxProgressConnected => '已连接';
@@ -5723,6 +5834,74 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 份列印文件等待中';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count 份列印文件等待中';
+  }
+
+  @override
+  String get desktopFaxQuitBack => '返回';
+
+  @override
+  String get desktopFaxQuitDiscard => '結束並捨棄';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 份列印文件正在等待，將會捨棄。';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count 份列印文件正在等待，將會捨棄。';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => '未接收列印件：等待的頁面太多。請先傳送或取消它們。';
+
+  @override
+  String get desktopFaxRemove => '移除印表機';
+
+  @override
+  String get desktopFaxSettingsTitle => '傳真印表機';
+
+  @override
+  String get desktopFaxSetup => '設定印表機';
+
+  @override
+  String get desktopFaxStateBusy => '正在設定印表機';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => '你的帳戶不能新增印表機。管理員可以允許一次。';
+
+  @override
+  String get desktopFaxStateNoSpooler => '這台電腦沒有列印系統。請安裝 CUPS 以使用傳真印表機。';
+
+  @override
+  String get desktopFaxStatePolicyOff => '管理員已關閉傳真印表機。';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name 已就緒。NeoPBX 關閉時，列印件會在列印佇列中等待。';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut => '登入可傳送傳真的電話系統後，印表機就會出現。';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name 仍在這台電腦的印表機中：你的帳號無權移除它。';
+  }
+
+  @override
+  String get desktopFaxStorage => '傳真印表機無法存取鑰匙圈。請解鎖後再試一次。';
+
+  @override
+  String get desktopFaxUnavailable => '傳真印表機無法使用。請檢查這部電腦的印表機，然後再試一次。';
+
+  @override
+  String get desktopFaxUnreadable => '無法讀取列印件。請重新列印。';
+
+  @override
   String get desktopIncomingTitle => '來電';
 
   @override
@@ -5756,6 +5935,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopNotifyPermissionOff => '電腦設定中的通知已關閉。';
+
+  @override
+  String get desktopOfflineTitle => '無法連線到伺服器';
 
   @override
   String get desktopOpenLinks => '使用 NeoPBX 開啟電話連結（tel:、callto: 和 sip:）';
@@ -6302,6 +6484,46 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get faxPreviewTo => '輸入傳真號碼或姓名開始。';
+
+  @override
+  String get faxPrintoutsDiscard => '捨棄';
+
+  @override
+  String get faxPrintoutsDiscardMessage => '將從此電腦刪除。若要傳送，請重新列印。';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => '要捨棄等待中的列印文件嗎？';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return '要捨棄 $count 份等待中的列印文件嗎？';
+  }
+
+  @override
+  String get faxPrintoutsJoin => '將頁面加入此傳真';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '還有 $count 份列印文件等待中';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '還有 $count 份列印文件等待中';
+  }
+
+  @override
+  String get faxPrintoutsOpen => '開啟';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count 份列印文件自 $time 起等待中';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count 份列印文件自 $time 起等待中';
+  }
 
   @override
   String get faxProgressConnected => '已連線';

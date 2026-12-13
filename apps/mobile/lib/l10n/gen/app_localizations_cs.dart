@@ -1584,6 +1584,77 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 výtisk čeká';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return 'Čekající výtisky: $count';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Zpět';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Ukončit a zahodit';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 výtisk čeká a bude zahozen.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return 'Čekající výtisky ($count) budou zahozeny.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => 'Výtisk nebyl přijat: čeká příliš mnoho stran. Nejdřív je odešlete nebo zrušte.';
+
+  @override
+  String get desktopFaxRemove => 'Odebrat tiskárnu';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faxová tiskárna';
+
+  @override
+  String get desktopFaxSetup => 'Nastavit tiskárnu';
+
+  @override
+  String get desktopFaxStateBusy => 'Nastavuje se tiskárna';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => 'Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Tento počítač nemá tiskový systém. Nainstalujte CUPS, abyste mohli používat faxovou tiskárnu.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Správce faxovou tiskárnu vypnul.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name je stále mezi tiskárnami tohoto počítače: tvůj účet ji nesmí odebrat.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Faxová tiskárna nemá přístup ke klíčence. Odemkněte ji a zkuste to znovu.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Faxová tiskárna není dostupná. Zkontrolujte tiskárny počítače a zkuste to znovu.';
+
+  @override
+  String get desktopFaxUnreadable => 'Výtisk se nepodařilo přečíst. Vytiskněte ho znovu.';
+
+  @override
   String get desktopIncomingTitle => 'Příchozí hovor';
 
   @override
@@ -1618,6 +1689,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Oznámení jsou v nastavení počítače vypnutá.';
+
+  @override
+  String get desktopOfflineTitle => 'Server není dostupný';
 
   @override
   String get desktopOpenLinks => 'Otevírat telefonní odkazy (tel:, callto: a sip:) v NeoPBX';
@@ -2172,6 +2246,47 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Začni zadáním faxového čísla nebo jména.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Zahodit';
+
+  @override
+  String get faxPrintoutsDiscardMessage =>
+      'Budou z tohoto počítače smazány. Chcete-li je odeslat, vytiskněte je znovu.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Zahodit čekající výtisk?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Zahodit čekající výtisky ($count)?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Přidat jeho stránky k tomuto faxu';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Čeká další výtisk: $count';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Čeká dalších výtisků: $count';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Otevřít';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count výtisk čeká od $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return 'Výtisků čeká od $time: $count';
+  }
 
   @override
   String get faxProgressConnected => 'Spojeno';

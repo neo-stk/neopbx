@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../core/api/api_caller.dart';
+import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
 import '../contacts/contacts_providers.dart';
+import '../desktop/fax_printer/printer_controller.dart';
 import '../desktop/strip/strip_state.dart';
 import '../dialpad/number_format.dart';
 import '../settings/settings_providers.dart';
@@ -27,9 +30,11 @@ import 'fax_widgets.dart';
 final faxSenderSeedProvider = NotifierProvider<FaxSenderSeed, FaxSenderSeedValue?>(FaxSenderSeed.new);
 
 class FaxSenderSeedValue {
-  const FaxSenderSeedValue({required this.documents, this.onDone});
+  const FaxSenderSeedValue({required this.documents, this.onDone, this.printoutId, this.systemId});
 
   final List<FaxDocument> documents;
+  final String? printoutId;
+  final String? systemId;
 
   /// Called once the sender sent them (true) or was closed (false), so the
   /// printer can let the printout go.
@@ -110,6 +115,8 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   int _scans = 0;
   FaxSenderSeedValue? _seed;
   bool _sent = false;
+  FaxDocument? _printed;
+  bool _joining = false;
 
   @override
   void initState() {
@@ -117,9 +124,10 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     if (widget.name.isNotEmpty && widget.number.isNotEmpty) _contact = FaxContact(widget.name, widget.number);
     _seed = ref.read(faxSenderSeedProvider);
     if (_seed != null) _docs.addAll(_seed!.documents);
+    if (_seed?.printoutId != null) _printed = _docs.first;
     // Taken once, after the first frame (no provider changes while building).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_seed != null) ref.read(faxSenderSeedProvider.notifier).take();
+      if (mounted && _seed != null) ref.read(faxSenderSeedProvider.notifier).take();
     });
     _schedule(Duration.zero);
   }
@@ -134,6 +142,9 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   }
 
   String get _number => _contact?.number ?? _to.text.trim();
+
+  bool _canUseSeed(PhoneSystem? system) =>
+      _seed?.systemId == null || (system?.signedIn == true && system?.id == _seed?.systemId);
 
   FaxDraft get _draft => FaxDraft(
     number: _number,
@@ -161,6 +172,7 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   }
 
   Future<void> _runPreview() async {
+    if (!_canUseSeed(ref.read(activeSystemProvider))) return;
     final gen = ++_gen;
     final repo = ref.read(faxRepositoryProvider);
     final draft = _draft;
@@ -271,13 +283,37 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   }
 
   void _remove(int i) {
+    if (_joining && _docs[i] == _printed) return;
     setState(() => _docs.removeAt(i));
     _schedule(Duration.zero);
   }
 
+  Future<void> _join(String id) async {
+    if (_joining || _sending) return;
+    setState(() => _joining = true);
+    final limits = ref.read(faxLimitsProvider).value;
+    final joined = await ref.read(faxPrinterProvider.notifier).join(id, limits?.maxPages ?? 200);
+    if (!mounted) return;
+    if (joined == null && ref.read(faxPrinterProvider).held != id) {
+      _close();
+      return;
+    }
+    setState(() {
+      _joining = false;
+      if (joined != null) {
+        final index = _docs.indexOf(_printed!);
+        if (index >= 0) _docs[index] = joined;
+        _printed = joined;
+        _preview = null;
+        _schedule(Duration.zero);
+      }
+    });
+  }
+
   Future<void> _send() async {
+    if (!_canUseSeed(ref.read(activeSystemProvider))) return;
     final repo = ref.read(faxRepositoryProvider);
-    if (repo == null || _sending) return;
+    if (repo == null || _sending || _joining) return;
     // Taken before the first wait, so a second tap starts no second upload.
     setState(() => _sending = true);
     final draft = _draft;
@@ -329,13 +365,21 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = context.neo;
+    final printoutId = _seed?.printoutId;
+    final printer = printoutId == null ? null : ref.watch(faxPrinterProvider);
+    if (printoutId != null && !_canUseSeed(ref.watch(activeSystemProvider))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop();
+      });
+      return const SizedBox.shrink();
+    }
     final boxesAsync = ref.watch(faxSendableBoxesProvider);
     final boxes = boxesAsync.value ?? const <FaxBoxInfo>[];
     ref.watch(faxLimitsProvider);
     final scanner = ref.watch(faxScannerProvider);
     final files = ref.watch(faxFilePlatformProvider);
     final pages = _preview?.pages ?? 0;
-    final ready = _number.isNotEmpty && _preview != null && _problem.isEmpty && !_previewing && !_sending;
+    final ready = _number.isNotEmpty && _preview != null && _problem.isEmpty && !_previewing && !_sending && !_joining;
     final cannotSend = boxesAsync.hasValue && boxes.isEmpty;
 
     final head = Padding(
@@ -346,7 +390,7 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
             key: const ValueKey('fax-sender-close'),
             icon: NeoIcons.close,
             label: l10n.cancel,
-            onPressed: _close,
+            onPressed: _joining || _sending ? null : _close,
           ),
           const SizedBox(width: NeoSpace.s2),
           Expanded(child: PageTitle(l10n.faxNew)),
@@ -440,6 +484,23 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
           onDown: () => _move(i, 1),
           onRemove: () => _remove(i),
         ),
+      if (printer != null && printer.held == printoutId && printer.waitingCount > 0) ...[
+        Text(
+          printer.waitingCount == 1
+              ? l10n.faxPrintoutsMoreOne('1')
+              : l10n.faxPrintoutsMoreOther('${printer.waitingCount}'),
+          style: NeoText.body.copyWith(color: c.ink2),
+        ),
+        if (printer.canJoin && _printed != null && _docs.contains(_printed))
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: NeoButton(
+              key: const ValueKey('fax-printout-join'),
+              label: l10n.faxPrintoutsJoin,
+              onPressed: _joining || _sending ? null : () => unawaited(_join(printoutId!)),
+            ),
+          ),
+      ],
       Wrap(
         spacing: NeoSpace.s2,
         children: [
@@ -733,9 +794,17 @@ void openFaxSenderWithDocuments(
   T Function<T>(ProviderListenable<T> provider) read,
   List<FaxDocument> documents, {
   void Function(bool sent)? onDone,
+  String? printoutId,
+  String? systemId,
 }) {
-  read(faxSenderSeedProvider.notifier).set(FaxSenderSeedValue(documents: documents, onDone: onDone));
-  if (isDesktopPlatform) read(stripProvider.notifier).show(StripSection.fax);
+  read(faxSenderSeedProvider.notifier)
+      .set(FaxSenderSeedValue(documents: documents, onDone: onDone, printoutId: printoutId, systemId: systemId));
+  if (isDesktopPlatform) {
+    final strip = read(stripProvider);
+    if (!strip.expanded || strip.section != StripSection.fax) read(stripProvider.notifier).show(StripSection.fax);
+    read(routerProvider).go('/fax/new');
+    return;
+  }
   unawaited(read(routerProvider).push('/fax/new'));
 }
 

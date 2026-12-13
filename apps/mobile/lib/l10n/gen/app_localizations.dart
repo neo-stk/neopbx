@@ -2941,6 +2941,126 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_printouts_waiting_one
+  ///
+  /// In en, this message translates to:
+  /// **'1 printout waiting'**
+  String get desktopFaxPrintoutsWaitingOne;
+
+  /// Product key mobile.desktop.fax_printouts_waiting_other
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printouts waiting'**
+  String desktopFaxPrintoutsWaitingOther(String count);
+
+  /// Product key mobile.desktop.fax_quit_back
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get desktopFaxQuitBack;
+
+  /// Product key mobile.desktop.fax_quit_discard
+  ///
+  /// In en, this message translates to:
+  /// **'Quit and discard'**
+  String get desktopFaxQuitDiscard;
+
+  /// Product key mobile.desktop.fax_quit_waiting_one
+  ///
+  /// In en, this message translates to:
+  /// **'1 printout is waiting and will be discarded.'**
+  String get desktopFaxQuitWaitingOne;
+
+  /// Product key mobile.desktop.fax_quit_waiting_other
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printouts are waiting and will be discarded.'**
+  String desktopFaxQuitWaitingOther(String count);
+
+  /// Product key mobile.desktop.fax_refused_full
+  ///
+  /// In en, this message translates to:
+  /// **'The printout was not taken: too many pages are waiting. Send or cancel them first.'**
+  String get desktopFaxRefusedFull;
+
+  /// Product key mobile.desktop.fax_remove
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the printer'**
+  String get desktopFaxRemove;
+
+  /// Product key mobile.desktop.fax_settings_title
+  ///
+  /// In en, this message translates to:
+  /// **'Fax printer'**
+  String get desktopFaxSettingsTitle;
+
+  /// Product key mobile.desktop.fax_setup
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the printer'**
+  String get desktopFaxSetup;
+
+  /// Product key mobile.desktop.fax_state_busy
+  ///
+  /// In en, this message translates to:
+  /// **'Setting up the printer'**
+  String get desktopFaxStateBusy;
+
+  /// Product key mobile.desktop.fax_state_needs_admin
+  ///
+  /// In en, this message translates to:
+  /// **'Your account may not add printers. An administrator can allow it once.'**
+  String get desktopFaxStateNeedsAdmin;
+
+  /// Product key mobile.desktop.fax_state_no_spooler
+  ///
+  /// In en, this message translates to:
+  /// **'This computer has no print system. Install CUPS to use the fax printer.'**
+  String get desktopFaxStateNoSpooler;
+
+  /// Product key mobile.desktop.fax_state_policy_off
+  ///
+  /// In en, this message translates to:
+  /// **'Your administrator turned the fax printer off.'**
+  String get desktopFaxStatePolicyOff;
+
+  /// Product key mobile.desktop.fax_state_ready
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is ready. Printouts wait in the print queue while NeoPBX is closed.'**
+  String desktopFaxStateReady(String name);
+
+  /// Product key mobile.desktop.fax_state_signed_out
+  ///
+  /// In en, this message translates to:
+  /// **'The printer appears once you are signed in to a phone system where you may send faxes.'**
+  String get desktopFaxStateSignedOut;
+
+  /// Product key mobile.desktop.fax_state_stuck
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is still in this computer\'s printers: your account may not remove it.'**
+  String desktopFaxStateStuck(String name);
+
+  /// Product key mobile.desktop.fax_storage
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer cannot access the keyring. Unlock it and try again.'**
+  String get desktopFaxStorage;
+
+  /// Product key mobile.desktop.fax_unavailable
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer is unavailable. Check this computer’s printers and try again.'**
+  String get desktopFaxUnavailable;
+
+  /// Product key mobile.desktop.fax_unreadable
+  ///
+  /// In en, this message translates to:
+  /// **'The printout could not be read. Print it again.'**
+  String get desktopFaxUnreadable;
+
   /// Product key desktop.incoming_title
   ///
   /// In en, this message translates to:
@@ -3006,6 +3126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notifications are off in the computer\'s settings.'**
   String get desktopNotifyPermissionOff;
+
+  /// Product key desktop.offline_title
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot be reached'**
+  String get desktopOfflineTitle;
 
   /// Product key mobile.desktop.open_links
   ///
@@ -4002,6 +4128,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type a fax number or a name to start.'**
   String get faxPreviewTo;
+
+  /// Product key caller.fax.printouts_discard
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get faxPrintoutsDiscard;
+
+  /// Product key caller.fax.printouts_discard_message
+  ///
+  /// In en, this message translates to:
+  /// **'They are deleted from this computer. Print them again to send them.'**
+  String get faxPrintoutsDiscardMessage;
+
+  /// Product key caller.fax.printouts_discard_title_one
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the waiting printout?'**
+  String get faxPrintoutsDiscardTitleOne;
+
+  /// Product key caller.fax.printouts_discard_title_other
+  ///
+  /// In en, this message translates to:
+  /// **'Discard {count} waiting printouts?'**
+  String faxPrintoutsDiscardTitleOther(String count);
+
+  /// Product key caller.fax.printouts_join
+  ///
+  /// In en, this message translates to:
+  /// **'Add its pages to this fax'**
+  String get faxPrintoutsJoin;
+
+  /// Product key caller.fax.printouts_more_one
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more printout waiting'**
+  String faxPrintoutsMoreOne(String count);
+
+  /// Product key caller.fax.printouts_more_other
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more printouts waiting'**
+  String faxPrintoutsMoreOther(String count);
+
+  /// Product key caller.fax.printouts_open
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get faxPrintoutsOpen;
+
+  /// Product key caller.fax.printouts_waiting_one
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printout waiting since {time}'**
+  String faxPrintoutsWaitingOne(String count, String time);
+
+  /// Product key caller.fax.printouts_waiting_other
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printouts waiting since {time}'**
+  String faxPrintoutsWaitingOther(String count, String time);
 
   /// Product key caller.fax.progress.connected
   ///

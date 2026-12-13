@@ -1585,6 +1585,79 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 udskrift venter';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count udskrifter venter';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Tilbage';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Afslut og kassér';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 udskrift venter og bliver kasseret.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count udskrifter venter og bliver kasseret.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Udskriften blev ikke taget imod: For mange sider venter. Send eller annuller dem først.';
+
+  @override
+  String get desktopFaxRemove => 'Fjern printeren';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faxprinter';
+
+  @override
+  String get desktopFaxSetup => 'Opsæt printeren';
+
+  @override
+  String get desktopFaxStateBusy => 'Printeren sættes op';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Din konto må ikke tilføje printere. En administrator kan tillade det én gang.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Denne computer har intet udskriftssystem. Installer CUPS for at bruge faxprinteren.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Din administrator har slået faxprinteren fra.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name er klar. Udskrifter venter i udskriftskøen, mens NeoPBX er lukket.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Printeren vises, så snart du er logget ind på et telefonsystem, hvor du må sende faxer.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name er stadig blandt computerens printere: din konto må ikke fjerne den.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Faxprinteren har ikke adgang til nøgleringen. Lås den op, og prøv igen.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Faxprinteren er ikke tilgængelig. Kontrollér computerens printere, og prøv igen.';
+
+  @override
+  String get desktopFaxUnreadable => 'Udskriften kunne ikke læses. Udskriv den igen.';
+
+  @override
   String get desktopIncomingTitle => 'Indgående opkald';
 
   @override
@@ -1619,6 +1692,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Notifikationer er slået fra i computerens indstillinger.';
+
+  @override
+  String get desktopOfflineTitle => 'Serveren kan ikke nås';
 
   @override
   String get desktopOpenLinks => 'Åbn telefonlinks (tel:, callto: og sip:) med NeoPBX';
@@ -2172,6 +2248,46 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Skriv et faxnummer eller et navn for at begynde.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Kassér';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'De slettes fra denne computer. Udskriv dem igen for at sende dem.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Kassér den ventende udskrift?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Kassér $count ventende udskrifter?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Føj dens sider til denne fax';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count udskrift mere venter';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count udskrifter mere venter';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Åbn';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count udskrift venter siden $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count udskrifter venter siden $time';
+  }
 
   @override
   String get faxProgressConnected => 'Forbundet';

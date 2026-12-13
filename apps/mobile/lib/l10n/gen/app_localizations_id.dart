@@ -1587,6 +1587,78 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 cetakan menunggu';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count cetakan menunggu';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Kembali';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Keluar dan buang';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 cetakan menunggu dan akan dibuang.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count cetakan menunggu dan akan dibuang.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.';
+
+  @override
+  String get desktopFaxRemove => 'Hapus printer';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Printer faks';
+
+  @override
+  String get desktopFaxSetup => 'Siapkan printer';
+
+  @override
+  String get desktopFaxStateBusy => 'Menyiapkan printer';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Akun Anda tidak boleh menambahkan printer. Administrator dapat mengizinkannya sekali.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Komputer ini tidak punya sistem cetak. Pasang CUPS untuk memakai printer faks.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Administrator Anda mematikan printer faks.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name siap. Cetakan menunggu di antrean cetak selama NeoPBX ditutup.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Printer muncul setelah Anda masuk ke sistem telepon tempat Anda boleh mengirim faks.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name masih ada di printer komputer ini: akunmu tidak boleh menghapusnya.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Printer faks tidak dapat mengakses penyimpanan kunci. Buka kuncinya dan coba lagi.';
+
+  @override
+  String get desktopFaxUnavailable => 'Printer faks tidak tersedia. Periksa printer komputer ini dan coba lagi.';
+
+  @override
+  String get desktopFaxUnreadable => 'Cetakan tidak dapat dibaca. Cetak lagi.';
+
+  @override
   String get desktopIncomingTitle => 'Panggilan masuk';
 
   @override
@@ -1621,6 +1693,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Notifikasi dimatikan di pengaturan komputer.';
+
+  @override
+  String get desktopOfflineTitle => 'Server tidak dapat dijangkau';
 
   @override
   String get desktopOpenLinks => 'Buka tautan telepon (tel:, callto:, dan sip:) dengan NeoPBX';
@@ -2175,6 +2250,46 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Ketik nomor faks atau nama untuk mulai.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Buang';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Cetakan dihapus dari komputer ini. Cetak lagi untuk mengirimnya.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Buang cetakan yang menunggu?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Buang $count cetakan yang menunggu?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Tambahkan halamannya ke faks ini';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count cetakan lagi menunggu';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count cetakan lagi menunggu';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Buka';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count cetakan menunggu sejak $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count cetakan menunggu sejak $time';
+  }
 
   @override
   String get faxProgressConnected => 'Terhubung';

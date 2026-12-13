@@ -8,6 +8,7 @@ import '../core/platform/desktop_platform.dart';
 import '../design/design.dart';
 import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
+import '../features/desktop/fax_printer/printer_controller.dart';
 import '../features/desktop/phone_link_sheet.dart';
 import '../features/desktop/policy.dart';
 import '../features/desktop/strip/strip_state.dart';
@@ -112,6 +113,7 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktopPlatform) ref.watch(faxPrinterProvider.notifier);
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final locale = ref.watch(localeProvider).value;
     return MaterialApp.router(

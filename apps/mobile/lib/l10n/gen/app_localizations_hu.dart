@@ -1590,6 +1590,78 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 nyomat vár';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count nyomat vár';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Vissza';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Kilépés és elvetés';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 nyomat vár, és el lesz vetve.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count nyomat vár, és el lesz vetve.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => 'A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.';
+
+  @override
+  String get desktopFaxRemove => 'Nyomtató eltávolítása';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faxnyomtató';
+
+  @override
+  String get desktopFaxSetup => 'Nyomtató beállítása';
+
+  @override
+  String get desktopFaxStateBusy => 'A nyomtató beállítása folyamatban';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Ezen a számítógépen nincs nyomtatási rendszer. A faxnyomtatóhoz telepítsd a CUPS-ot.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'A rendszergazda kikapcsolta a faxnyomtatót.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'A nyomtató akkor jelenik meg, ha bejelentkeztél egy telefonrendszerbe, ahonnan küldhetsz faxot.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name még mindig a számítógép nyomtatói között van: a fiókod nem távolíthatja el.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'A faxnyomtató nem fér hozzá a kulcstartóhoz. Oldja fel, és próbálja újra.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'A faxnyomtató nem érhető el. Ellenőrizze a számítógép nyomtatóit, majd próbálja újra.';
+
+  @override
+  String get desktopFaxUnreadable => 'A nyomatot nem sikerült beolvasni. Nyomtasd ki újra.';
+
+  @override
   String get desktopIncomingTitle => 'Bejövő hívás';
 
   @override
@@ -1624,6 +1696,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Az értesítések ki vannak kapcsolva a számítógép beállításaiban.';
+
+  @override
+  String get desktopOfflineTitle => 'A szerver nem érhető el';
 
   @override
   String get desktopOpenLinks => 'Telefonhivatkozások (tel:, callto: és sip:) megnyitása a NeoPBX-szel';
@@ -2181,6 +2256,46 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Kezdésként írj be egy faxszámot vagy nevet.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Elvetés';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Törlődnek erről a számítógépről. A küldéshez nyomtassa ki őket újra.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Elveti a várakozó nyomatot?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Elvet $count várakozó nyomatot?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Oldalainak hozzáadása ehhez a faxhoz';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Még $count nyomat vár';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Még $count nyomat vár';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Megnyitás';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count nyomat vár $time óta';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count nyomat vár $time óta';
+  }
 
   @override
   String get faxProgressConnected => 'Kapcsolódva';

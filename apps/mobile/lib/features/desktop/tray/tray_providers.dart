@@ -23,6 +23,7 @@ import '../../status/status_repository.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
 import '../desktop_settings_section.dart';
+import '../fax_printer/printer_controller.dart';
 import '../shortcuts/global_shortcuts.dart';
 import '../strip/strip_state.dart';
 import '../system_do_not_disturb.dart';
@@ -158,6 +159,7 @@ final trayViewProvider = Provider<TrayView>((ref) {
     status: signedIn ? ref.watch(myStatusProvider).value : null,
     recent: signedIn ? ref.watch(recentListProvider).value?.items ?? const [] : const [],
     count: signedIn ? _unread(ref) : 0,
+    printouts: ref.watch(faxPrinterProvider.select((view) => view.waitingCount)),
     showKeys: ref.watch(showShortcutLabelProvider),
     docked: (ref.watch(dockCapabilitiesProvider).value?.docks ?? false)
         ? ref.watch(desktopSettingsProvider).value?.dockToEdge ?? false
@@ -204,11 +206,44 @@ Future<TrayCloseChoice?> showTrayCloseSheet(BuildContext context) {
   );
 }
 
+Future<void> _quit(Ref ref, DesktopWindow window) async {
+  final count = ref.read(faxPrinterProvider).count;
+  if (count > 0) {
+    await window.show();
+    if (ref.read(stripDockedProvider) && !ref.read(stripProvider).expanded) {
+      ref.read(stripProvider.notifier).dial();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    final context = ref.read(trayDialogContextProvider)();
+    if (context == null || !context.mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final discard = await showNeoSheet<bool>(
+      context: context,
+      builder: (context, bottom) => NeoSheet(
+        title: l10n.desktopTrayQuit,
+        bottom: bottom,
+        body: Text(count == 1 ? l10n.desktopFaxQuitWaitingOne : l10n.desktopFaxQuitWaitingOther('$count')),
+        actions: [
+          NeoButton(
+            label: l10n.desktopFaxQuitBack,
+            kind: NeoButtonKind.primary,
+            onPressed: () => Navigator.pop(context, false),
+          ),
+          NeoButton(label: l10n.desktopFaxQuitDiscard, onPressed: () => Navigator.pop(context, true)),
+        ],
+      ),
+    );
+    if (discard != true) return;
+  }
+  await window.quit();
+}
+
 /// The window was closed while the tray is there. The first time the app
 /// says in one sentence that it keeps running so calls still ring, and the
 /// person's answer becomes the setting; after that the setting decides
 /// (P87: keep running, on by default).
 Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
+  if (!ref.read(trayShownProvider) && ref.read(faxPrinterProvider).count > 0) return _quit(ref, window);
   final prefs = ref.read(preferencesProvider);
   final controller = ref.read(desktopSettingsProvider.notifier);
   if (await prefs.getString(trayCloseToldKey) != 'true') {
@@ -229,7 +264,7 @@ Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
     await controller.setKeepInTray(choice == TrayCloseChoice.keepRunning);
   }
   final keep = (await ref.read(desktopSettingsProvider.future)).keepInTray;
-  await (keep ? window.hide() : window.quit());
+  await (keep ? window.hide() : _quit(ref, window));
 }
 
 int _unread(Ref ref) {
@@ -271,7 +306,7 @@ final trayProvider = Provider<void>((ref) {
     if (ok == shown) return;
     shown = ok;
     ref.read(trayShownProvider.notifier).set(ok);
-    await window.setCloseToTray(ok);
+    await window.setCloseToTray(ok || ref.read(faxPrinterProvider).count > 0);
     if (ok && !startChecked) {
       startChecked = true;
       if (await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
@@ -301,6 +336,10 @@ final trayProvider = Provider<void>((ref) {
     schedule();
   }, fireImmediately: true);
 
+  ref.listen(faxPrinterProvider.select((view) => view.count > 0), (_, pending) {
+    if (!shown) unawaited(window.setCloseToTray(pending));
+  });
+
   final clicks = tray.clicks.listen((id) {
     final strip = ref.read(stripProvider.notifier);
     if (id == SystemTray.activate || id == TrayAction.show) {
@@ -310,7 +349,7 @@ final trayProvider = Provider<void>((ref) {
       unawaited(window.show());
       strip.show(StripSection.settings);
     } else if (id == TrayAction.quit) {
-      unawaited(window.quit());
+      unawaited(_quit(ref, window));
     } else if (id == TrayAction.dock) {
       unawaited(() async {
         final settings = ref.read(desktopSettingsProvider.notifier);

@@ -1584,6 +1584,79 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 utskrift venter';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count utskrifter venter';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Gå tilbake';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Avslutt og forkast';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 utskrift venter og blir forkastet.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count utskrifter venter og blir forkastet.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Utskriften ble ikke tatt imot: For mange sider venter. Send eller avbryt dem først.';
+
+  @override
+  String get desktopFaxRemove => 'Fjern skriveren';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faksskriver';
+
+  @override
+  String get desktopFaxSetup => 'Sett opp skriveren';
+
+  @override
+  String get desktopFaxStateBusy => 'Setter opp skriveren';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Kontoen din har ikke lov til å legge til skrivere. En administrator kan tillate det én gang.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Denne datamaskinen har ikke noe utskriftssystem. Installer CUPS for å bruke faksskriveren.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Administratoren har slått av faksskriveren.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name er klar. Utskrifter venter i utskriftskøen mens NeoPBX er lukket.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Skriveren dukker opp så snart du er logget inn på et telefonsystem der du kan sende fakser.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name er fortsatt blant datamaskinens skrivere: kontoen din kan ikke fjerne den.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Faksskriveren får ikke tilgang til nøkkelringen. Lås den opp og prøv igjen.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Faksskriveren er ikke tilgjengelig. Sjekk skriverne på datamaskinen og prøv igjen.';
+
+  @override
+  String get desktopFaxUnreadable => 'Utskriften kunne ikke leses. Skriv den ut igjen.';
+
+  @override
   String get desktopIncomingTitle => 'Innkommende anrop';
 
   @override
@@ -1618,6 +1691,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Varsler er slått av i datamaskinens innstillinger.';
+
+  @override
+  String get desktopOfflineTitle => 'Serveren kan ikke nås';
 
   @override
   String get desktopOpenLinks => 'Åpne telefonlenker (tel:, callto: og sip:) med NeoPBX';
@@ -2171,6 +2247,46 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Skriv et faksnummer eller et navn for å begynne.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Forkast';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'De slettes fra denne datamaskinen. Skriv dem ut på nytt for å sende dem.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Forkaste utskriften som venter?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Forkaste $count utskrifter som venter?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Legg sidene til denne faksen';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count utskrift til venter';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count utskrifter til venter';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Åpne';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count utskrift venter siden $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count utskrifter venter siden $time';
+  }
 
   @override
   String get faxProgressConnected => 'Tilkoblet';

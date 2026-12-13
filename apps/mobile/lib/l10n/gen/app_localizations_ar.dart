@@ -1582,6 +1582,74 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => 'مطبوعة واحدة تنتظر';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count مطبوعات تنتظر';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'رجوع';
+
+  @override
+  String get desktopFaxQuitDiscard => 'إنهاء وتجاهل';
+
+  @override
+  String get desktopFaxQuitWaitingOne => 'مطبوعة واحدة تنتظر وسيتم تجاهلها.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count مطبوعات تنتظر وسيتم تجاهلها.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull => 'لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.';
+
+  @override
+  String get desktopFaxRemove => 'إزالة الطابعة';
+
+  @override
+  String get desktopFaxSettingsTitle => 'طابعة الفاكس';
+
+  @override
+  String get desktopFaxSetup => 'إعداد الطابعة';
+
+  @override
+  String get desktopFaxStateBusy => 'جارٍ إعداد الطابعة';
+
+  @override
+  String get desktopFaxStateNeedsAdmin => 'لا يحق لحسابك إضافة طابعات. يمكن للمسؤول السماح بذلك مرة واحدة.';
+
+  @override
+  String get desktopFaxStateNoSpooler => 'لا يوجد نظام طباعة على هذا الحاسوب. ثبّت CUPS لاستخدام طابعة الفاكس.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'أوقف المسؤول طابعة الفاكس.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name جاهزة. تنتظر المطبوعات في قائمة انتظار الطباعة ما دام NeoPBX مغلقًا.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut => 'تظهر الطابعة بمجرد تسجيل دخولك إلى نظام هاتف يحق لك إرسال الفاكسات منه.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return 'لا يزال $name ضمن طابعات هذا الكمبيوتر: لا يمكن لحسابك إزالته.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'لا يمكن الوصول إلى مخزن مفاتيح طابعة الفاكس. افتح قفل المخزن وحاول مرة أخرى.';
+
+  @override
+  String get desktopFaxUnavailable => 'طابعة الفاكس غير متاحة. تحقق من طابعات الكمبيوتر وحاول مرة أخرى.';
+
+  @override
+  String get desktopFaxUnreadable => 'تعذرت قراءة المطبوعة. اطبعها مرة أخرى.';
+
+  @override
   String get desktopIncomingTitle => 'مكالمة واردة';
 
   @override
@@ -1616,6 +1684,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'الإشعارات متوقفة في إعدادات الكمبيوتر.';
+
+  @override
+  String get desktopOfflineTitle => 'لا يمكن الوصول إلى الخادم';
 
   @override
   String get desktopOpenLinks => 'افتح روابط الهاتف (tel: و callto: و sip:) باستخدام NeoPBX';
@@ -2168,6 +2239,46 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'اكتب رقم فاكس أو اسمًا للبدء.';
+
+  @override
+  String get faxPrintoutsDiscard => 'تجاهل';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'سيتم حذفها من هذا الكمبيوتر. اطبعها مرة أخرى لإرسالها.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'تجاهل المطبوعة المنتظرة؟';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'تجاهل $count مطبوعات منتظرة؟';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'أضف صفحاتها إلى هذا الفاكس';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'مطبوعة أخرى ($count) تنتظر';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count مطبوعات أخرى تنتظر';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'فتح';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return 'مطبوعة واحدة ($count) تنتظر منذ $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count مطبوعات تنتظر منذ $time';
+  }
 
   @override
   String get faxProgressConnected => 'متصل';

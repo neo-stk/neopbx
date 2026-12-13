@@ -1586,6 +1586,78 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 प्रिंटआउट इंतज़ार में';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count प्रिंटआउट इंतज़ार में';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'वापस जाएं';
+
+  @override
+  String get desktopFaxQuitDiscard => 'बंद करें और हटाएं';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 प्रिंटआउट इंतज़ार में है और हटा दिया जाएगा।';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count प्रिंटआउट इंतज़ार में हैं और हटा दिए जाएंगे।';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'प्रिंट नहीं लिया गया: बहुत सारे पेज इंतज़ार कर रहे हैं। पहले उन्हें भेजें या रद्द करें।';
+
+  @override
+  String get desktopFaxRemove => 'प्रिंटर हटाओ';
+
+  @override
+  String get desktopFaxSettingsTitle => 'फ़ैक्स प्रिंटर';
+
+  @override
+  String get desktopFaxSetup => 'प्रिंटर सेट अप करें';
+
+  @override
+  String get desktopFaxStateBusy => 'प्रिंटर सेट अप हो रहा है';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'आपका खाता प्रिंटर नहीं जोड़ सकता। कोई व्यवस्थापक एक बार इसकी अनुमति दे सकता है।';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'इस कंप्यूटर में कोई प्रिंट सिस्टम नहीं है। फ़ैक्स प्रिंटर इस्तेमाल करने के लिए CUPS इंस्टॉल करें।';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'आपके व्यवस्थापक ने फ़ैक्स प्रिंटर बंद कर दिया है।';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name तैयार है। NeoPBX बंद होने पर प्रिंट, प्रिंट कतार में इंतज़ार करते हैं।';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'प्रिंटर तब दिखता है जब आप ऐसे फ़ोन सिस्टम में साइन इन होते हैं जहाँ से आप फ़ैक्स भेज सकते हैं।';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name अभी भी इस कंप्यूटर के प्रिंटरों में है: तुम्हारा खाता इसे हटा नहीं सकता।';
+  }
+
+  @override
+  String get desktopFaxStorage => 'फ़ैक्स प्रिंटर कीरिंग तक नहीं पहुँच सकता। इसे अनलॉक करके फिर कोशिश करें।';
+
+  @override
+  String get desktopFaxUnavailable => 'फ़ैक्स प्रिंटर उपलब्ध नहीं है। इस कंप्यूटर के प्रिंटर जाँचें और फिर कोशिश करें।';
+
+  @override
+  String get desktopFaxUnreadable => 'प्रिंट पढ़ा नहीं जा सका। इसे फिर से प्रिंट करें।';
+
+  @override
   String get desktopIncomingTitle => 'आने वाली कॉल';
 
   @override
@@ -1620,6 +1692,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'कंप्यूटर की सेटिंग में सूचनाएँ बंद हैं।';
+
+  @override
+  String get desktopOfflineTitle => 'सर्वर तक पहुँचा नहीं जा सकता';
 
   @override
   String get desktopOpenLinks => 'फ़ोन लिंक (tel:, callto: और sip:) को NeoPBX से खोलें';
@@ -2173,6 +2248,46 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'शुरू करने के लिए फ़ैक्स नंबर या नाम लिखें।';
+
+  @override
+  String get faxPrintoutsDiscard => 'हटाएं';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'वे इस कंप्यूटर से हटा दिए जाएंगे। भेजने के लिए उन्हें फिर से प्रिंट करें।';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'इंतज़ार कर रहा प्रिंटआउट हटाएं?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return '$count इंतज़ार कर रहे प्रिंटआउट हटाएं?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'इसके पेज इस फ़ैक्स में जोड़ें';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count और प्रिंटआउट इंतज़ार में है';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count और प्रिंटआउट इंतज़ार में हैं';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'खोलें';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count प्रिंटआउट $time से इंतज़ार में है';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count प्रिंटआउट $time से इंतज़ार में हैं';
+  }
 
   @override
   String get faxProgressConnected => 'जुड़ गया';

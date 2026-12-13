@@ -1,0 +1,393 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/providers.dart';
+import '../../../app/router.dart';
+import '../../../core/api/api_caller.dart';
+import '../../fax/fax_models.dart';
+import '../../fax/fax_providers.dart';
+import '../../fax/fax_repository.dart';
+import '../../fax/fax_sender.dart';
+import '../../settings/app_lock_guard.dart';
+import '../desktop_providers.dart';
+import '../policy.dart';
+import '../strip/strip_state.dart';
+import 'printer_link.dart';
+import 'printout_queue.dart';
+
+typedef PrinterAccess = ({bool? want, bool keep, String? active});
+
+const _unknown = (want: null, keep: false, active: null);
+
+final printerAccessProvider = FutureProvider<PrinterAccess>((ref) async {
+  final policy = await ref.watch(desktopPolicyProvider.future);
+  if (!ref.mounted) return _unknown;
+  final enabled =
+      policy.faxPrinter ??
+      await ref.watch(desktopSettingsProvider.selectAsync<bool>((settings) => settings.faxPrinter));
+  if (enabled != true || !ref.mounted) return (want: false, keep: false, active: null);
+  final systems = await ref.watch(phoneSystemsProvider.future);
+  if (!ref.mounted) return _unknown;
+  final signedIn = systems.systems.where((system) => system.signedIn);
+  final answers = await Future.wait(
+    signedIn.map((system) async {
+      try {
+        FaxRepository? repository = system.id == systems.activeId ? ref.watch(faxRepositoryProvider) : null;
+        if (repository == null) {
+          final connection = await ref.watch(connectionProvider(system.id).future);
+          if (connection == null) return (id: system.id, allowed: false);
+          repository = ServerFaxRepository(connection);
+        }
+        final boxes = await repository.sendableBoxes();
+        return (id: system.id, allowed: boxes.isNotEmpty);
+      } on ApiException catch (error) {
+        return (id: system.id, allowed: error.status == 401 || error.status == 403 ? false : null);
+      } on Object {
+        return (id: system.id, allowed: null);
+      }
+    }),
+  );
+  final allowed = answers.where((answer) => answer.allowed == true);
+  final unknown = answers.any((answer) => answer.allowed == null);
+  return (
+    keep: signedIn.isEmpty,
+    want: allowed.isNotEmpty
+        ? true
+        : unknown
+        ? null
+        : false,
+    active: allowed.any((answer) => answer.id == systems.activeId) ? systems.activeId : null,
+  );
+});
+
+typedef StartPrinter = Future<PrinterLink?> Function({required bool wanted});
+
+final startPrinterProvider = Provider<StartPrinter>((ref) {
+  final handshake = PrinterHandshake(ref.watch(secretStoreProvider));
+  return ({required wanted}) async {
+    final directory = printerDirectory();
+    if (directory == null) throw const PrinterFailure();
+    if (!wanted && !File('$directory${Platform.pathSeparator}state.json').existsSync()) return null;
+    return LocalPrinter.start(
+      folder: File(Platform.resolvedExecutable).parent.path,
+      directory: directory,
+      country: WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+      handshake: handshake,
+    );
+  };
+});
+
+typedef OpenPrintout = void Function(String account, String id, FaxDocument document, void Function(bool) done);
+
+final openPrintoutProvider = Provider<OpenPrintout>(
+  (ref) => (account, id, document, done) {
+    unawaited(ref.read(desktopWindowProvider).show());
+    openFaxSenderWithDocuments(ref.read, [document], onDone: done, printoutId: id, systemId: account);
+  },
+);
+
+final canPresentPrintoutProvider = Provider<bool Function()>(
+  (ref) => () {
+    final lock = ref.read(appLockGuardProvider);
+    final path = ref.read(routerProvider).routerDelegate.currentConfiguration.lastOrNull?.matchedLocation;
+    return !lock.isLocked &&
+        !lock.isCovered &&
+        path != null &&
+        path != '/fax/new' &&
+        path != '/add' &&
+        path != '/setup' &&
+        ref.read(faxAvailableProvider);
+  },
+);
+
+typedef PrinterNotice = ({String reason, int? max});
+
+class PrinterView {
+  const PrinterView({
+    this.status = const PrinterStatus('off'),
+    this.waiting = const [],
+    this.outstanding = 0,
+    this.since,
+    this.held,
+    this.canJoin = false,
+    this.canOpen = false,
+    this.busy = false,
+    this.notice,
+  });
+
+  final PrinterStatus status;
+  final List<Printout> waiting;
+  final int outstanding;
+  final DateTime? since;
+  int get waitingCount => waiting.length + outstanding;
+  final String? held;
+  final bool canJoin;
+  final bool canOpen;
+  final bool busy;
+  final PrinterNotice? notice;
+  int get count => waiting.length + (held == null ? 0 : 1);
+}
+
+final faxPrinterProvider = NotifierProvider<FaxPrinterController, PrinterView>(FaxPrinterController.new);
+
+class FaxPrinterController extends Notifier<PrinterView> {
+  PrinterLink? _link;
+  StreamSubscription<PrinterEvent>? _events;
+  PrintoutQueue _queue = PrintoutQueue();
+  PrinterAccess _access = _unknown;
+  PrinterStatus _status = const PrinterStatus('off');
+  PrinterNotice? _notice;
+  Future<void> _tail = Future.value();
+  bool _busy = false;
+  bool _disposed = false;
+  bool _removed = false;
+  Timer? _retry;
+
+  @override
+  PrinterView build() {
+    final timer = Timer.periodic(const Duration(minutes: 10), (_) => refresh());
+    ref.onDispose(() {
+      _disposed = true;
+      timer.cancel();
+      _retry?.cancel();
+      unawaited(_events?.cancel());
+      unawaited(_link?.stop());
+    });
+    ref.listen(printerAccessProvider, (_, next) {
+      if (next.isLoading) return;
+      final value = next.value ?? _unknown;
+      if (_access.active != value.active) _queue.leave();
+      _access = value;
+      unawaited(_run(() => _apply(admin: false)));
+    }, fireImmediately: true);
+    return const PrinterView();
+  }
+
+  void refresh() => ref.invalidate(printerAccessProvider);
+
+  Future<void> _run(Future<void> Function() action) {
+    return _tail = _tail.then((_) async {
+      if (_disposed) return;
+      try {
+        await action();
+      } on Object catch (error) {
+        final reason = error is PrinterStoreFailure ? 'storage' : 'failed';
+        _status = PrinterStatus(reason);
+        _notice = (reason: reason, max: null);
+      } finally {
+        _busy = false;
+        _publish();
+      }
+    });
+  }
+
+  void _publish() {
+    if (_disposed) return;
+    state = PrinterView(
+      status: _status,
+      waiting: _queue.waiting,
+      outstanding: _queue.outstanding,
+      since: _queue.since,
+      held: _queue.held,
+      canJoin: _queue.next != null,
+      canOpen: _access.active != null,
+      busy: _busy,
+      notice: _notice,
+    );
+  }
+
+  void dismiss() {
+    _notice = null;
+    _publish();
+  }
+
+  Future<void> _apply({required bool admin}) async {
+    final access = _access;
+    final want = access.want;
+    if (want == null) {
+      if (_status.state != 'kept') _status = const PrinterStatus('offline');
+      return;
+    }
+    if (!want && _link == null && _removed) {
+      _status = const PrinterStatus('off');
+      return;
+    }
+    if (!want && access.keep && _status.state == 'kept') return;
+    _busy = true;
+    _publish();
+    if (_link == null) {
+      final started = await ref.read(startPrinterProvider)(wanted: want);
+      if (_disposed) {
+        await started?.stop();
+        return;
+      }
+      if (started == null) {
+        _removed = true;
+        _status = const PrinterStatus('off');
+        return;
+      }
+      _link = started;
+      _removed = false;
+      _queue = PrintoutQueue(registered: started.registered, waiting: started.waiting);
+      _events = started.events.listen(
+        (event) => unawaited(_run(() => _event(started, event))),
+        onDone: () => unawaited(_run(() => _lost(started))),
+      );
+    }
+    final link = _link!;
+    if (access != _access) return;
+    final before = _status.state;
+    final resuming = before == 'kept' && want && _queue.total > 0;
+    if (resuming) _queue.expectWaiting(null);
+    _status = await link.apply(
+      want: want,
+      admin: admin && defaultTargetPlatform == TargetPlatform.windows,
+      keep: !want && access.keep && !admin,
+    );
+    if (resuming) _queue.expectWaiting(_status.waiting);
+    if (before != _status.state && const {'stuck', 'needs-admin', 'no-spooler', 'failed'}.contains(_status.state)) {
+      _notice = (reason: _status.state, max: null);
+    }
+    if (!want && (_status.state == 'off' || _status.state == 'kept')) {
+      _removed = _status.state == 'off';
+      _queue.update(await link.printouts(), canOpen: false);
+      if (_queue.total == 0) {
+        _link = null;
+        _queue = PrintoutQueue();
+        await link.stop();
+        await _events?.cancel();
+      }
+    }
+  }
+
+  Future<void> setup() {
+    final requested = _access;
+    final state = _status.state;
+    return _run(() async {
+      if (requested == _access && state == _status.state) await _apply(admin: true);
+    });
+  }
+
+  Future<void> checkStatus() => _run(() async {
+    if (_link != null && _access.want != null) _status = await _link!.status();
+  });
+
+  Future<void> _lost(PrinterLink link) async {
+    if (_link != link) return;
+    _link = null;
+    _removed = false;
+    _queue = PrintoutQueue();
+    _status = const PrinterStatus('failed');
+    _notice = (reason: 'failed', max: null);
+    _retry?.cancel();
+    _retry = Timer(const Duration(seconds: 5), refresh);
+  }
+
+  Future<void> _event(PrinterLink link, PrinterEvent event) async {
+    if (_link != link) return;
+    switch (event.type) {
+      case 'refused':
+        _notice = (reason: event.reason ?? 'unreadable', max: event.max);
+      case 'disconnected':
+        _notice = (reason: 'failed', max: null);
+      case 'printouts':
+        final items = await link.printouts();
+        if (_disposed) return;
+        _queue.update(
+          items,
+          canOpen: _active != null && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
+        );
+        await _open(asked: false);
+    }
+  }
+
+  String? get _active {
+    if (_disposed) return null;
+    final current = ref.read(printerAccessProvider);
+    return current.isLoading ? null : current.value?.active;
+  }
+
+  Future<void> take() => _run(() => _open(asked: true));
+
+  Future<void> _release(PrinterLink link, String id, String account, bool sent) async {
+    if (link != _link || _queue.held != id) return;
+    if (!sent && _active != account) {
+      _queue.leave();
+      return;
+    }
+    try {
+      await link.delete(id);
+      _queue.update(await link.printouts(), canOpen: _active != null);
+    } on Object {
+      _queue.leave();
+      rethrow;
+    }
+    await _open(asked: false);
+  }
+
+  Future<void> _open({required bool asked}) async {
+    final account = _active;
+    final link = _link;
+    if (account == null || link == null || !ref.read(canPresentPrintoutProvider)()) return;
+    final item = _queue.take(asked: asked);
+    if (item == null) return;
+    try {
+      final bytes = await link.pages(item.id);
+      if (account != _active || _queue.held != item.id || !ref.read(canPresentPrintoutProvider)()) {
+        _queue.leave();
+        return;
+      }
+      final document = FaxDocument(name: item.name, bytes: bytes, mediaType: 'image/tiff');
+      ref.read(openPrintoutProvider)(account, item.id, document, (sent) {
+        unawaited(_run(() => _release(link, item.id, account, sent)));
+      });
+    } on Object {
+      _queue.leave();
+      rethrow;
+    }
+  }
+
+  Future<FaxDocument?> join(String id, int maxPages) async {
+    FaxDocument? document;
+    await _run(() async {
+      final account = _active;
+      final next = _queue.next;
+      if (account == null || _queue.held != id || next == null) return;
+      if (_queue.current!.pages + next.pages > maxPages) {
+        _notice = (reason: 'too_many_pages', max: maxPages);
+        return;
+      }
+      _busy = true;
+      _publish();
+      final link = _link!;
+      try {
+        await link.join(id, maxPages);
+        final items = await link.printouts();
+        _queue.update(items, canOpen: false);
+        final joined = items.firstWhere((item) => item.id == id);
+        final bytes = await link.pages(id);
+        if (account == _active && _queue.held == id) {
+          document = FaxDocument(name: joined.name, bytes: bytes, mediaType: 'image/tiff');
+        }
+      } finally {
+        if (document == null) _queue.leave();
+      }
+    });
+    return document;
+  }
+
+  Future<void> discard(List<Printout> items) => _run(() async {
+    final link = _link;
+    final account = _active;
+    if (link == null || account == null) return;
+    for (final item in items) {
+      if (account != _active) return;
+      if (_queue.waiting.any((waiting) => waiting.id == item.id)) await link.delete(item.id);
+    }
+    _queue.update(await link.printouts(), canOpen: false);
+  });
+}

@@ -1584,6 +1584,78 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 bản in đang chờ';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count bản in đang chờ';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Quay lại';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Thoát và bỏ';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 bản in đang chờ và sẽ bị bỏ.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count bản in đang chờ và sẽ bị bỏ.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Bản in không được nhận: có quá nhiều trang đang chờ. Hãy gửi hoặc hủy chúng trước.';
+
+  @override
+  String get desktopFaxRemove => 'Gỡ máy in';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Máy in fax';
+
+  @override
+  String get desktopFaxSetup => 'Thiết lập máy in';
+
+  @override
+  String get desktopFaxStateBusy => 'Đang thiết lập máy in';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.';
+
+  @override
+  String get desktopFaxStateNoSpooler => 'Máy tính này không có hệ thống in. Hãy cài CUPS để dùng máy in fax.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Quản trị viên đã tắt máy in fax.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name vẫn còn trong các máy in của máy tính này: tài khoản của bạn không được gỡ nó.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Máy in fax không thể truy cập chuỗi khóa. Hãy mở khóa rồi thử lại.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'Máy in fax không khả dụng. Hãy kiểm tra các máy in trên máy tính này và thử lại.';
+
+  @override
+  String get desktopFaxUnreadable => 'Không đọc được bản in. Hãy in lại.';
+
+  @override
   String get desktopIncomingTitle => 'Cuộc gọi đến';
 
   @override
@@ -1618,6 +1690,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Thông báo đang tắt trong cài đặt của máy tính.';
+
+  @override
+  String get desktopOfflineTitle => 'Không thể kết nối máy chủ';
 
   @override
   String get desktopOpenLinks => 'Mở liên kết điện thoại (tel:, callto: và sip:) bằng NeoPBX';
@@ -2172,6 +2247,46 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Nhập số fax hoặc tên để bắt đầu.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Bỏ';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Chúng sẽ bị xóa khỏi máy tính này. In lại để gửi.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Bỏ bản in đang chờ?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Bỏ $count bản in đang chờ?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Thêm các trang vào fax này';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Còn $count bản in đang chờ';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Còn $count bản in đang chờ';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Mở';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count bản in đang chờ từ $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count bản in đang chờ từ $time';
+  }
 
   @override
   String get faxProgressConnected => 'Đã kết nối';

@@ -1591,6 +1591,80 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 afdruk wacht';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count afdrukken wachten';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Terug';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Afsluiten en verwijderen';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 afdruk wacht en wordt verwijderd.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count afdrukken wachten en worden verwijderd.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'De afdruk is niet aangenomen: er wachten te veel pagina\'s. Verstuur of annuleer ze eerst.';
+
+  @override
+  String get desktopFaxRemove => 'Printer verwijderen';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faxprinter';
+
+  @override
+  String get desktopFaxSetup => 'Printer instellen';
+
+  @override
+  String get desktopFaxStateBusy => 'Printer wordt ingesteld';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Je account mag geen printers toevoegen. Een beheerder kan het één keer toestaan.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Deze computer heeft geen afdruksysteem. Installeer CUPS om de faxprinter te gebruiken.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Je beheerder heeft de faxprinter uitgeschakeld.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name is klaar. Afdrukken wachten in de afdrukwachtrij zolang NeoPBX gesloten is.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'De printer verschijnt zodra je bent aangemeld bij een telefoonsysteem waarvan je faxen mag versturen.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name staat nog bij de printers van deze computer: je account mag hem niet verwijderen.';
+  }
+
+  @override
+  String get desktopFaxStorage =>
+      'De faxprinter kan de sleutelbos niet openen. Ontgrendel deze en probeer het opnieuw.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'De faxprinter is niet beschikbaar. Controleer de printers van deze computer en probeer het opnieuw.';
+
+  @override
+  String get desktopFaxUnreadable => 'De afdruk kon niet worden gelezen. Druk hem opnieuw af.';
+
+  @override
   String get desktopIncomingTitle => 'Inkomend gesprek';
 
   @override
@@ -1625,6 +1699,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Meldingen staan uit in de instellingen van de computer.';
+
+  @override
+  String get desktopOfflineTitle => 'De server is niet bereikbaar';
 
   @override
   String get desktopOpenLinks => 'Open telefoonlinks (tel:, callto: en sip:) met NeoPBX';
@@ -2180,6 +2257,47 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Typ een faxnummer of een naam om te beginnen.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Verwijderen';
+
+  @override
+  String get faxPrintoutsDiscardMessage =>
+      'Ze worden van deze computer verwijderd. Druk ze opnieuw af om ze te verzenden.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Wachtende afdruk verwijderen?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return '$count wachtende afdrukken verwijderen?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Pagina’s aan deze fax toevoegen';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Nog $count afdruk wacht';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Nog $count afdrukken wachten';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Openen';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count afdruk wacht sinds $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count afdrukken wachten sinds $time';
+  }
 
   @override
   String get faxProgressConnected => 'Verbonden';

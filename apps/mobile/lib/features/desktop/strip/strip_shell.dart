@@ -33,6 +33,7 @@ import '../../team/team_models.dart';
 import '../../team/team_providers.dart';
 import '../../voicemail/voicemail_providers.dart';
 import '../desktop_providers.dart';
+import '../fax_printer/printout_widgets.dart';
 import '../window/window_place.dart';
 import 'strip_state.dart';
 
@@ -112,7 +113,7 @@ class _StripShellState extends ConsumerState<StripShell> {
     final tab = _sectionTabs[s.section];
     if (tab != null && widget.shell.currentIndex != tab.index) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.shell.goBranch(tab.index);
+        if (mounted && widget.shell.currentIndex != tab.index) widget.shell.goBranch(tab.index);
       });
     }
   }
@@ -214,10 +215,12 @@ class _StripShellState extends ConsumerState<StripShell> {
               // keyboard (the call screen).
               child: Focus(
                 autofocus: true,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisAlignment: left ? MainAxisAlignment.start : MainAxisAlignment.end,
-                  children: left ? children.reversed.toList() : children,
+                child: PrinterHost(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: left ? MainAxisAlignment.start : MainAxisAlignment.end,
+                    children: left ? children.reversed.toList() : children,
+                  ),
                 ),
               ),
             ),

@@ -1590,6 +1590,79 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 stampa in attesa';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count stampe in attesa';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Torna indietro';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Esci e scarta';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 stampa è in attesa e verrà scartata.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count stampe sono in attesa e verranno scartate.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'La stampa non è stata accettata: ci sono troppe pagine in attesa. Inviale o annullale prima.';
+
+  @override
+  String get desktopFaxRemove => 'Rimuovi la stampante';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Stampante fax';
+
+  @override
+  String get desktopFaxSetup => 'Configura la stampante';
+
+  @override
+  String get desktopFaxStateBusy => 'Configurazione della stampante';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Il tuo account non può aggiungere stampanti. Un amministratore può consentirlo una volta.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Questo computer non ha un sistema di stampa. Installa CUPS per usare la stampante fax.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Il tuo amministratore ha disattivato la stampante fax.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name è pronta. Le stampe attendono nella coda di stampa mentre NeoPBX è chiuso.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'La stampante compare quando hai effettuato l\'accesso a un centralino da cui puoi inviare fax.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return '$name è ancora tra le stampanti di questo computer: il tuo account non può rimuoverla.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'La stampante fax non può accedere al portachiavi. Sbloccalo e riprova.';
+
+  @override
+  String get desktopFaxUnavailable =>
+      'La stampante fax non è disponibile. Controlla le stampanti del computer e riprova.';
+
+  @override
+  String get desktopFaxUnreadable => 'Non è stato possibile leggere la stampa. Stampala di nuovo.';
+
+  @override
   String get desktopIncomingTitle => 'Chiamata in arrivo';
 
   @override
@@ -1624,6 +1697,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Le notifiche sono disattivate nelle impostazioni del computer.';
+
+  @override
+  String get desktopOfflineTitle => 'Il server non è raggiungibile';
 
   @override
   String get desktopOpenLinks => 'Apri i link telefonici (tel:, callto: e sip:) con NeoPBX';
@@ -2179,6 +2255,46 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Scrivi un numero di fax o un nome per iniziare.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Scarta';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'Vengono eliminate da questo computer. Stampale di nuovo per inviarle.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Scartare la stampa in attesa?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Scartare $count stampe in attesa?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Aggiungi le sue pagine a questo fax';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return 'Altra stampa in attesa: $count';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return 'Altre stampe in attesa: $count';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Apri';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count stampa in attesa dalle $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count stampe in attesa dalle $time';
+  }
 
   @override
   String get faxProgressConnected => 'Connesso';
