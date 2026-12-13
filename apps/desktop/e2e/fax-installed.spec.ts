@@ -492,6 +492,9 @@ test('an administrator with a filtered token removes the printer without a promp
 	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
 	const dir = path.join(userData(), 'fax-printer');
 	const out = path.join('C:\\Users\\Public', 'neopbx-filtered.txt');
+	const registration = path.join(dir, 'state.json');
+	const original = JSON.parse(fs.readFileSync(registration, 'utf8'));
+	expect(original.registered).toBe(true);
 	const cmd = path.join('C:\\Users\\Public', 'neopbx-filtered.cmd');
 	fs.rmSync(out, { force: true });
 	fs.writeFileSync(cmd, `@"${program}" remove --dir "${dir}" > "${out}" 2>&1\r\n`);
@@ -501,8 +504,11 @@ test('an administrator with a filtered token removes the printer without a promp
 	console.log(fs.readFileSync(out, 'utf8'));
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	// The app puts it back while the person is signed in
+	await expect.poll(() => fs.existsSync(registration)).toBe(false);
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+	await expect.poll(() => fs.existsSync(registration), { timeout: 30_000 }).toBe(true);
+	expect(JSON.parse(fs.readFileSync(registration, 'utf8'))).toEqual(original);
 });
 
 test('signing out of the phone system takes the printer away, signing in brings it back', async () => {
