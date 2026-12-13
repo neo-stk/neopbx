@@ -17109,6 +17109,43 @@
         }
       }
     },
+    "/api/phones/{id}/provisioning/reset-certificate": {
+      "post": {
+        "operationId": "resetPhoneCertificate",
+        "tags": ["phones"],
+        "summary": "Reset one phone's certificate requirement",
+        "description": "Requires server.config and device.edit for this phone. A browser session needs a step-up. Clears the requirement learned from a verified fetch and records the change in the audit log. Leaves the server's certificate policy, the URL and the window alone. The next verified fetch restores the requirement.",
+        "x-permission": "server.config",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The phone's id." },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the phone that the admin confirmed. A stale copy gets 412 changed_meanwhile." }
+        ],
+        "responses": {
+          "200": {
+            "description": "The phone after the reset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Phone" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/phones/{id}/provisioning/window": {
       "post": {
         "operationId": "openPhoneWindow",
@@ -69577,6 +69614,10 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Until then the phone gets its files from any address, or from window_address only when that is set."
+          },
+          "certificate_bound": {
+            "type": "boolean",
+            "description": "Present and true when this phone must send its factory certificate because it fetched with one before. The server may separately require certificates."
           },
           "window_address": {
             "type": ["string", "null"],

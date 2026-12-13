@@ -90,6 +90,7 @@ export const Phone = v.object({
 	redirect: v.string(),
 	window_until: v.nullable(v.string()),
 	window_address: v.nullable(v.string()),
+	certificate_bound: v.optional(v.boolean()),
 	last_fetch: v.nullable(
 		v.object({ at: v.string(), address: v.string(), user_agent: v.string(), firmware: v.string() })
 	),
@@ -364,6 +365,13 @@ export function getProvisioning(id: string): Promise<PhoneProvisioning> {
 
 export function rotateURL(id: string): Promise<PhoneProvisioning> {
 	return api(wrapped(PhoneProvisioning), `/api/phones/${enc(id)}/provisioning/rotate`, { method: 'POST' });
+}
+
+export function resetPhoneCertificate(phone: Phone): Promise<Phone> {
+	return api(wrapped(Phone), `/api/phones/${enc(phone.id)}/provisioning/reset-certificate`, {
+		method: 'POST',
+		headers: { 'If-Match': `"${phone.updated_at}"` }
+	});
 }
 
 export function openWindow(id: string): Promise<Phone> {

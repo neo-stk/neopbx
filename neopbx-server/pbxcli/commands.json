@@ -4466,6 +4466,20 @@
       "destructive": true
     },
     {
+      "name": "phones reset-certificate",
+      "summary": "Reset one phone's certificate requirement.",
+      "description": "Also needs device.edit for the phone. The server's certificate policy and the phone's window stay as they are.",
+      "route": "POST /api/phones/{id}/provisioning/reset-certificate",
+      "permission": "server.config",
+      "args": [
+        {
+          "name": "id",
+          "help": "the phone's id, from neopbx phones list"
+        }
+      ],
+      "destructive": true
+    },
+    {
       "name": "phones open-window",
       "summary": "Open the phone's provisioning window, so it gets its files from a new address.",
       "description": "Counts against the account's hourly SIP login limit like neopbx phones provisioning.",

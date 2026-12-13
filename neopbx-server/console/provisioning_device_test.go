@@ -1,11 +1,77 @@
 package console
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
+
+func TestOnlyAnAdminCanResetOnePhonesCertificate(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		server := newServerWith(t, db, nil, nil)
+		owner := server.setup()
+		sales := server.department(owner, "Sales")
+		server.addUser(owner, "mia", sales, "manager")
+		owner.stepUp(ownerPassword)
+		makePhone := func(mac, number string) string {
+			device, _ := storeDevice(t, owner, sales, number)
+			created := owner.do("POST", "/api/phones", map[string]any{"mac": mac, "model": "snom-d385", "device_id": device})
+			return created.want(t, 201, "phone").data()["id"].(string)
+		}
+		first := makePhone("000413aabb01", "201")
+		second := makePhone("000413aabb02", "202")
+		if _, err := db.Exec(ctx, `UPDATE phones SET certified_mac = mac, window_until = NULL`); err != nil {
+			t.Fatal(err)
+		}
+		path := "/api/phones/" + first + "/provisioning/reset-certificate"
+		manager := server.login("mia", "mia-password", "192.0.2.61")
+		manager.stepUp("mia-password")
+		manager.do("POST", path, nil).want(t, 403, "a device editor without server settings")
+		fresh := server.login("olivia", ownerPassword, "192.0.2.62")
+		if result := fresh.do("POST", path, nil); result.status != 403 || result.code() != "step_up_required" {
+			t.Fatalf("before step-up: %d %s", result.status, result.code())
+		}
+		bound := func(id string) bool {
+			return owner.do("GET", "/api/phones/"+id, nil).want(t, 200, "phone").data()["certificate_bound"] == true
+		}
+		if !bound(first) {
+			t.Fatal("phone lost its certificate requirement before approval")
+		}
+		fresh.stepUp(ownerPassword)
+		fresh.headers = map[string]string{"If-Match": `"2000-01-01T00:00:00.000Z"`}
+		if stale := fresh.do("POST", path, nil); stale.status != 412 || stale.code() != "changed_meanwhile" || !bound(first) {
+			t.Fatal("the reset must refuse a stale phone without clearing the binding")
+		}
+		version := fresh.do("GET", "/api/phones/"+first, nil).want(t, 200, "current phone").data()["updated_at"].(string)
+		fresh.headers = map[string]string{"If-Match": `"` + version + `"`}
+		if db.Dialect() == store.SQLite {
+			if _, err := db.Exec(ctx, `CREATE TRIGGER refuse_reset_audit BEFORE INSERT ON audit_log
+				WHEN NEW.action = 'phone.certificate_reset' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`); err != nil {
+				t.Fatal(err)
+			}
+			if fresh.do("POST", path, nil).status != 500 || !bound(first) {
+				t.Fatal("an unaudited reset went through")
+			}
+			if _, err := db.Exec(ctx, `DROP TRIGGER refuse_reset_audit`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		result := fresh.do("POST", path, nil).want(t, 200, "reset").data()
+		if result["certificate_bound"] == true || result["window_until"] != nil || bound(first) || !bound(second) {
+			t.Fatal("the reset must clear only the selected binding and leave the window closed")
+		}
+		if result["updated_at"] == version || fresh.do("POST", path, nil).status != 412 {
+			t.Fatal("an earlier confirmation can be reused after a reset")
+		}
+		var count int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.certificate_reset' AND target_type = 'phone' AND target_id = ? AND department_id = ?`, first, sales).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("phone certificate resets in the audit log: %d, %v", count, err)
+		}
+	})
+}
 
 // A phone never uses a web caller or app device (#468).
 func TestAPhoneRefusesAWebOrAppDevice(t *testing.T) {

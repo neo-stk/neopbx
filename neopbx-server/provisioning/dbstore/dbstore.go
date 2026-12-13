@@ -500,6 +500,30 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 	})
 }
 
+func ResetCertificate(ctx context.Context, tx *store.Tx, phone *prov.Phone, now time.Time) error {
+	id, ok := parseID(phone.ID)
+	if !ok {
+		return prov.ErrNotFound
+	}
+	updated := now.UTC().Truncate(time.Millisecond)
+	if !updated.After(phone.Version) {
+		updated = phone.Version.Add(time.Millisecond)
+	}
+	result, err := tx.Exec(ctx, `UPDATE phones SET certified_mac = '', updated_at = ?
+		WHERE id = ? AND mac = ? AND certified_mac = mac AND updated_at = ?`, store.TimeValue(updated), id, phone.MAC, store.TimeValue(phone.Version))
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil {
+		return err
+	} else if count == 0 {
+		return prov.ErrPhoneChanged
+	}
+	phone.CertifiedMAC = ""
+	phone.UpdatedAt, phone.Version = updated, updated
+	return nil
+}
+
 // SetWindow implements provisioning.Store.
 func (s *Store) SetWindow(ctx context.Context, id string, until time.Time, address string) error {
 	n, ok := parseID(id)

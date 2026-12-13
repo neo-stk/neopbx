@@ -128,6 +128,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *prov.Service) {
 	d.Router.Get("/api/phones/{id}/provisioning", h.provisioning, edit, a.StepUpForSessions)
 	d.Router.Get("/api/phones/{id}/provisioning/qr", h.qr, edit, a.StepUpForSessions)
 	d.Router.Post("/api/phones/{id}/provisioning/rotate", h.rotate, edit, a.StepUpForSessions)
+	d.Router.Post("/api/phones/{id}/provisioning/reset-certificate", h.resetCertificate, d.RequirePermission("server.config"), edit, a.StepUpForSessions)
 	// An open window lets the MAC path hand out the URL (#579)
 	d.Router.Post("/api/phones/{id}/provisioning/window", h.window, edit, a.StepUpForSessions)
 	d.Router.Get("/api/phones/{id}/config", h.config, edit)

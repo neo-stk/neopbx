@@ -123,6 +123,10 @@ type Phone struct {
 	Version time.Time
 }
 
+func (phone Phone) CertificateBound() bool {
+	return phone.CertifiedMAC != "" && phone.CertifiedMAC == phone.MAC
+}
+
 // Handset is a DECT handset of a base and the device whose SIP identity
 // it uses.
 type Handset struct {

@@ -23,6 +23,7 @@
 		listModels,
 		listVendors,
 		openWindow,
+		resetPhoneCertificate,
 		resyncPhone,
 		rotateURL,
 		setRedirect,
@@ -77,7 +78,7 @@
 	let busy = $state('');
 	let line = $state<{ message: string; tone: 'ok' | 'error' | 'neutral' }>({ message: '', tone: 'neutral' });
 	/** The actions under the facts say how they went there, the page head's at the head */
-	const FACT_ACTIONS = ['reboot', 'window', 'rotate', 'redirect'];
+	const FACT_ACTIONS = ['reboot', 'window', 'rotate', 'redirect', 'certificate'];
 	let lineAt = $state<'head' | 'facts'>('head');
 	let logKey = $state(0);
 	/** The phone's model when it is a DECT base, whose handsets the page lists */
@@ -184,6 +185,22 @@
 			phone = await withStepUp(() => openWindow(id));
 			return t('phones.window_done');
 		});
+
+	async function resetCertificate(current: Phone) {
+		const label = t('phones.reset_certificate');
+		const ok = await confirm({
+			title: label,
+			message: t('phones.reset_certificate_confirm', { mac: current.mac }),
+			confirmLabel: label,
+			danger: true
+		});
+		if (!ok || id !== current.id) return;
+		await act('certificate', async () => {
+			const updated = await withStepUp(() => resetPhoneCertificate(current));
+			if (id === updated.id) phone = updated;
+			return t('phones.reset_certificate_done');
+		});
+	}
 
 	async function rotate() {
 		const ok = await confirm({
@@ -337,6 +354,11 @@
 					<Button class="rotate" size="sm" busy={busy === 'rotate'} onclick={() => void rotate()}
 						>{t('phones.rotate_menu')}</Button
 					>
+					{#if phone.certificate_bound && canWrite('server.config')}
+						<Button size="sm" busy={busy === 'certificate'} onclick={() => phone && void resetCertificate(phone)}
+							>{t('phones.reset_certificate')}</Button
+						>
+					{/if}
 					{#if vendor?.redirect && !phone.redirect}
 						<Button
 							class="redirect-set"

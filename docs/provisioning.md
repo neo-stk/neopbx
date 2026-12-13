@@ -918,10 +918,18 @@ authority. When a phone sends it in the TLS handshake, NeoPBX checks that it cha
 in `vendors/snom/ca/` and names the phone's MAC address; a certificate that does not is refused.
 With `client_certificates = require`, a phone of a vendor with a known authority must send one. A
 phone that once fetched with a valid certificate needs it from then on, in its window too, whatever
-the setting says: a phone does not lose its certificate. The server keeps the MAC address it was
+the setting says. The server keeps the MAC address it was
 proven for (`certified_mac`), so another phone on the same entry starts without the rule. A
 certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
 signatures, and counts as no certificate rather than a forged one.
+
+If a proxy now ends TLS before the request reaches NeoPBX, check the phone and its network first.
+On that phone's page choose **Reset certificate requirement** and confirm your identity. This
+clears only the rule learned for this MAC address (`certificate_bound`). It does not open a window,
+change the URL or override `client_certificates = require`. The next verified fetch restores the
+rule. The same action is `neopbx phones reset-certificate <id>` or
+`POST /api/phones/{id}/provisioning/reset-certificate`. It needs `server.config` and `device.edit`
+for the phone. The audit log records `phone.certificate_reset`.
 
 The other makers in the catalogue publish no authority for their phones' certificates (the
 vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way.
