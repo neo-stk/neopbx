@@ -447,9 +447,13 @@ func TestActivationCountsAfterQueueChecksAndBeforeDelivery(t *testing.T) {
 			counting := make(chan struct{})
 			resume := make(chan struct{})
 			var once sync.Once
+			lookups := 0
 			queues.before = func(operation uint16) int {
 				if operation == cupsGetPrinters {
-					queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
+					lookups++
+					if lookups == 3 {
+						queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
+					}
 				}
 				if operation == opGetJobs {
 					once.Do(func() { close(counting); <-resume })
@@ -544,6 +548,52 @@ func TestFailedActivationCountStaysUnknown(t *testing.T) {
 	}
 }
 
+func TestJobQueuedAcrossActivationWithoutDeliveryAttempt(t *testing.T) {
+	for _, initial := range []int32{jobPending, 4} {
+		t.Run(map[int32]string{jobPending: "ordinary", 4: "held"}[initial], func(t *testing.T) {
+			queues, socket := startCUPSD(t)
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			server, jobs := startServer(t, 10<<20)
+			server.Control.Setup = adminsOf(queues, socket)
+			server.Control.Manage = true
+			server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+			server.Control.set(Status{State: StateKept})
+			var created int32
+			queues.afterCount = func() {
+				queues.afterCount = nil
+				created = int32(time.Now().Unix())
+				queues.jobs = map[string][]int32{"NeoPBX_Fax": {created}}
+				queues.states = []int32{initial}
+			}
+			reply := server.Control.Apply(true, false)
+			if reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count != 0 || server.Control.Waiting().Count != 1 {
+				t.Fatal("expected the job to arrive after the empty snapshot")
+			}
+			queues.mu.Lock()
+			queues.states[0] = jobProcessing
+			queues.mu.Unlock()
+			changes, done := jobs.Subscribe()
+			defer done()
+			document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+			if response := post(t, server, "/ipp/print/"+testSecret, document, nil); response.StatusCode != http.StatusOK {
+				t.Fatal(response.StatusCode)
+			}
+			select {
+			case <-changes:
+			case <-time.After(5 * time.Second):
+				t.Fatal("no printout")
+			}
+			var list []struct {
+				OfferOnly bool   `json:"offer_only"`
+				QueuedAt  string `json:"queued_at"`
+			}
+			if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != 1 || !list[0].OfferOnly || list[0].QueuedAt != time.Unix(int64(created), 0).UTC().Format(time.RFC3339) {
+				t.Errorf("job missed by the count: %+v, %v", list, err)
+			}
+		})
+	}
+}
+
 func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
@@ -557,9 +607,22 @@ func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	}
 	changes, done := jobs.Subscribe()
 	defer done()
-	for index, times := range [][]int32{{1796800000, 1796900000}, {1796800000}, {1797000000}} {
+	fresh := int32(time.Now().Unix() + 1)
+	for index, delivery := range []struct {
+		times, states []int32
+		offer         bool
+	}{
+		{[]int32{1796800000, fresh}, []int32{4, jobProcessing}, false},
+		{[]int32{1796800000}, []int32{jobProcessing}, true},
+		{[]int32{fresh}, []int32{jobProcessing}, false},
+		{[]int32{0}, []int32{jobProcessing}, true},
+		{[]int32{fresh}, []int32{jobPending}, true},
+		{[]int32{fresh, fresh}, []int32{jobProcessing, jobProcessing}, true},
+		{nil, nil, true},
+	} {
 		queues.mu.Lock()
-		queues.jobs["NeoPBX_Fax"] = times
+		queues.jobs["NeoPBX_Fax"] = delivery.times
+		queues.states = delivery.states
 		queues.mu.Unlock()
 		document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
 		if response := post(t, server, "/ipp/print/"+testSecret, document, nil); response.StatusCode != http.StatusOK {
@@ -571,9 +634,9 @@ func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 			t.Fatal("no printout")
 		}
 		var list []struct {
-			OfferOnly bool `json:"offer_only"`
+			OfferOnly *bool `json:"offer_only"`
 		}
-		if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != index+1 || list[index].OfferOnly != (index < 2) {
+		if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != index+1 || list[index].OfferOnly == nil || *list[index].OfferOnly != delivery.offer {
 			t.Errorf("delivery %d: %+v, %v", index, list, err)
 		}
 	}

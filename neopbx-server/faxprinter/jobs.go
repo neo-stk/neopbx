@@ -15,11 +15,11 @@ import (
 // it arrives until the app sends or cancels it. Nothing of it is written
 // to disk.
 type Printout struct {
-	ID        string
-	Name      string
-	Pages     []*document.Page
-	Received  time.Time
-	OfferOnly bool
+	ID       string
+	Name     string
+	Pages    []*document.Page
+	Received time.Time
+	Delivery *Delivery
 	// tiff is the pages as the send route takes them, written once
 	tiff []byte
 }
@@ -127,7 +127,7 @@ func Convert(d Document) (*Printout, error) {
 		return err
 	})
 	if printout != nil {
-		printout.OfferOnly = d.OfferOnly
+		printout.Delivery = d.Delivery
 	}
 	return printout, err
 }

@@ -295,7 +295,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized}
 	if operation == opPrintJob || operation == opSendDocument {
-		ctx.OfferOnly = s.Control.offerOnly()
+		ctx.Delivery = s.Control.delivery()
 	}
 	answer := s.Printer.Handle(append(head, rest...), ctx)
 	if s.Debug && s.Log != nil {
@@ -324,16 +324,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // ---- the app's channel
 
 type printoutView struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Pages     int    `json:"pages"`
-	Bytes     int    `json:"bytes"`
-	Received  string `json:"received_at"`
-	OfferOnly bool   `json:"offer_only,omitempty"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Pages    int    `json:"pages"`
+	Bytes    int    `json:"bytes"`
+	Received string `json:"received_at"`
+	*Delivery
 }
 
 func viewOf(p *Printout) printoutView {
-	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z"), OfferOnly: p.OfferOnly}
+	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z"), Delivery: p.Delivery}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

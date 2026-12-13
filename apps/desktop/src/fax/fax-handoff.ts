@@ -104,8 +104,6 @@ export class PrintoutHandoff {
 	private readonly next: string[] = [];
 	/** Until then a printout that comes is one that waited while the program was away */
 	private backlogUntil = 0;
-	private backlog: Waiting | null = null;
-	private readonly queuedAt = new Map<string, string>();
 	/** Printouts that wait unopened, as last told: a rise from none is said outside the page */
 	private waitingNow = 0;
 	/** Every printout the printer holds, as last seen */
@@ -121,7 +119,6 @@ export class PrintoutHandoff {
 
 	/** The printer program started: what the print system kept for it comes now, and waits to be offered */
 	programStarted(waiting: Waiting | null = null): void {
-		this.backlog = waiting ? { ...waiting } : null;
 		this.backlogUntil = waiting ? 0 : this.now() + BACKLOG_MS;
 	}
 
@@ -130,10 +127,7 @@ export class PrintoutHandoff {
 		for (const printout of list) {
 			if (this.known.has(printout.id)) continue;
 			this.known.add(printout.id);
-			if (this.backlog && this.backlog.count > 0) {
-				if (this.backlog.since) this.queuedAt.set(printout.id, this.backlog.since);
-				this.backlog.count--;
-			} else if (!printout.offer_only) fresh.push(printout);
+			if (!printout.offer_only) fresh.push(printout);
 		}
 		return fresh;
 	}
@@ -184,13 +178,12 @@ export class PrintoutHandoff {
 	 */
 	async changed(list: PrintoutView[], tell = true): Promise<void> {
 		let fresh = this.remember(list);
-		if (fresh.length && this.now() < this.backlogUntil) {
+		if (fresh.some((item) => item.offer_only === undefined) && this.now() < this.backlogUntil) {
 			// Printed while the program was away: offered, not opened
 			this.backlogUntil = Math.max(this.backlogUntil, this.now() + BACKLOG_NEXT_MS);
-			fresh = [];
+			fresh = fresh.filter((item) => item.offer_only === false);
 		}
 		const present = new Set(list.map((p) => p.id));
-		for (const id of this.queuedAt.keys()) if (!present.has(id)) this.queuedAt.delete(id);
 		for (let i = this.next.length - 1; i >= 0; i--) if (!present.has(this.next[i]!)) this.next.splice(i, 1);
 		if (this.handed) {
 			const held = this.handed;
@@ -311,7 +304,7 @@ export class PrintoutHandoff {
 	private counts(list: PrintoutView[]): { waiting: number; since: string } {
 		const held = this.handed?.ids ?? [];
 		const rest = list.filter((p) => !held.includes(p.id));
-		const since = rest.map((p) => this.queuedAt.get(p.id) ?? p.received_at).sort()[0] ?? '';
+		const since = rest.map((p) => p.queued_at ?? p.received_at).sort((left, right) => Date.parse(left) - Date.parse(right))[0] ?? '';
 		return { waiting: rest.length, since };
 	}
 

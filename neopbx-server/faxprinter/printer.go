@@ -89,7 +89,7 @@ var formats = []string{"application/octet-stream", "image/jpeg", "image/pwg-rast
 // Document is a finished print job's document.
 type Document struct {
 	Name, User string
-	OfferOnly  bool
+	Delivery   *Delivery
 	// Format is what the data is: image/pwg-raster, image/urf or image/jpeg
 	Format      string
 	Data        []byte
@@ -138,7 +138,7 @@ type Printer struct {
 
 // RequestContext is what a request came in on.
 type RequestContext struct {
-	OfferOnly bool
+	Delivery *Delivery
 	// PrinterURI is the address the answers name.
 	PrinterURI string
 	// User is the account the printer is for.
@@ -657,7 +657,7 @@ func (p *Printer) createOrValidate(m *Message, ctx RequestContext, mode string) 
 	p.jobs = append(p.jobs, j)
 	p.trim()
 	if mode == "print" {
-		if st, msg := p.receive(j, m.Data, format, compression, ctx.OfferOnly); st != statusOK {
+		if st, msg := p.receive(j, m.Data, format, compression, ctx.Delivery); st != statusOK {
 			return p.answer(m, st, msg, []Group{{Tag: tagJob, Attrs: p.jobAttrs(j, ctx, nil)}}, nil)
 		}
 	}
@@ -696,7 +696,7 @@ func inflate(raw []byte, compression string, limit int64) ([]byte, error) {
 	return out, nil
 }
 
-func (p *Printer) receive(j *job, raw []byte, format, compression string, offerOnly bool) (uint16, string) {
+func (p *Printer) receive(j *job, raw []byte, format, compression string, delivery *Delivery) (uint16, string) {
 	j.state = jobProcessing
 	j.processing = p.o.Now()
 	p.changed = j.processing
@@ -722,7 +722,7 @@ func (p *Printer) receive(j *job, raw []byte, format, compression string, offerO
 	}
 	p.finish(j, jobCompleted, "job-completed-successfully")
 	if p.o.OnDocument != nil {
-		p.o.OnDocument(Document{Name: j.name, User: j.user, Format: kind, Data: data, Media: j.media, Orientation: int(j.orientation), OfferOnly: offerOnly})
+		p.o.OnDocument(Document{Name: j.name, User: j.user, Format: kind, Data: data, Media: j.media, Orientation: int(j.orientation), Delivery: delivery})
 	}
 	return statusOK, ""
 }
@@ -822,7 +822,7 @@ func (p *Printer) sendDocument(m *Message, ctx RequestContext) []byte {
 		}
 		return reply()
 	}
-	if st, msg := p.receive(j, m.Data, format, compression, ctx.OfferOnly); st != statusOK {
+	if st, msg := p.receive(j, m.Data, format, compression, ctx.Delivery); st != statusOK {
 		return p.answer(m, st, msg, []Group{{Tag: tagJob, Attrs: p.jobAttrs(j, ctx, nil)}}, nil)
 	}
 	return reply()

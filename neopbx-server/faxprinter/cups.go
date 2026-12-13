@@ -467,46 +467,77 @@ var systemAdminGroups = []string{"sudo", "wheel", "admin"}
 // the app was closed, which the app offers at the next start and never
 // sends by itself.
 func (c *CUPS) Waiting(r Registration) (int, time.Time, error) {
-	jobs, oldest, err := c.waitingJobs(r)
-	return len(jobs), oldest, err
-}
-
-type queuedJob struct {
-	id, created int32
-}
-
-func (c *CUPS) waitingJobs(r Registration) (map[queuedJob]bool, time.Time, error) {
-	if c.Socket == "" || r.Queue == "" {
-		return nil, time.Time{}, ErrNoSpooler
-	}
-	a, err := c.request("/", opGetJobs, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
-		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "time-at-creation")}, nil)
+	jobs, err := c.waitingJobs(r)
 	if err != nil {
-		return nil, time.Time{}, err
+		return 0, time.Time{}, err
 	}
-	if err := c.refusal(a); err != nil {
-		return nil, time.Time{}, err
-	}
-	jobs := make(map[queuedJob]bool, len(a.groups))
 	var oldest time.Time
-	for _, g := range a.groups {
-		var job queuedJob
-		for _, at := range g {
-			switch at.Name {
-			case "job-id":
-				job.id, _ = at.first().(int32)
-			case "time-at-creation":
-				job.created, _ = at.first().(int32)
-			}
+	for _, job := range jobs {
+		if job.created <= 0 {
+			return 0, time.Time{}, errors.New("faxprinter: CUPS did not report a job's creation time")
 		}
-		if job.id <= 0 || job.created <= 0 || jobs[job] {
-			return nil, time.Time{}, errors.New("faxprinter: CUPS did not identify each waiting job and its creation time")
-		}
-		jobs[job] = true
 		created := time.Unix(int64(job.created), 0)
 		if oldest.IsZero() || created.Before(oldest) {
 			oldest = created
 		}
 	}
-	return jobs, oldest, nil
+	return len(jobs), oldest, nil
+}
+
+type queuedJob struct {
+	state, created int32
+}
+
+func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
+	if c.Socket == "" || r.Queue == "" {
+		return nil, ErrNoSpooler
+	}
+	a, err := c.request("/", opGetJobs, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
+		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "job-state", "time-at-creation")}, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.refusal(a); err != nil {
+		return nil, err
+	}
+	jobs := make(map[int32]queuedJob, len(a.groups))
+	for _, g := range a.groups {
+		var job queuedJob
+		var id int32
+		for _, at := range g {
+			switch at.Name {
+			case "job-id":
+				id, _ = at.first().(int32)
+			case "job-state":
+				job.state, _ = at.first().(int32)
+			case "time-at-creation":
+				job.created, _ = at.first().(int32)
+			}
+		}
+		if _, duplicate := jobs[id]; id <= 0 || duplicate {
+			return nil, errors.New("faxprinter: CUPS did not identify each waiting job")
+		}
+		jobs[id] = job
+	}
+	return jobs, nil
+}
+
+func (c *CUPS) processingTime(reg Registration) time.Time {
+	jobs, err := c.waitingJobs(reg)
+	if err != nil {
+		return time.Time{}
+	}
+	var created time.Time
+	for _, job := range jobs {
+		if job.state == 0 {
+			return time.Time{}
+		}
+		if job.state == jobProcessing {
+			if !created.IsZero() || job.created <= 0 {
+				return time.Time{}
+			}
+			created = time.Unix(int64(job.created), 0)
+		}
+	}
+	return created
 }

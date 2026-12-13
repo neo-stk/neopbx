@@ -63,11 +63,26 @@ function setup(active = 'sys-a') {
 }
 
 describe("a printout for the web caller's fax sender", () => {
-	it('offers a delayed printout even when another delivery consumed the count', async () => {
+	it('uses each CUPS marker despite a stale count and preserves the delayed job time', async () => {
+		const fixture = setup();
+		const since = '2026-12-14T08:15:00Z';
+		fixture.h.programStarted({ count: 1, since });
+		await fixture.h.listen('sys-a');
+		await fixture.print({ ...printout('overtook'), offer_only: false });
+		expect(fixture.opened()).toEqual(['overtook']);
+		fixture.clock.now += BACKLOG_MS + 1_000;
+		const delayed = { ...printout('delayed'), offer_only: true, queued_at: since };
+		await fixture.print(delayed);
+		expect(fixture.events.at(-1)?.e).toEqual({ open: null, waiting: 1, since });
+		await fixture.h.done('sys-a', ['overtook'], true, '42');
+		expect(fixture.opened()).toEqual(['overtook']);
+	});
+
+	it('offers a delayed printout even when another waiting job arrived first', async () => {
 		const fixture = setup();
 		fixture.h.programStarted({ count: 1, since: '2026-12-14T08:15:00Z' });
 		await fixture.h.listen('sys-a');
-		await fixture.print(printout('overtook'));
+		await fixture.print({ ...printout('overtook'), offer_only: true });
 		fixture.clock.now += BACKLOG_MS + 1_000;
 		const delayed = { ...printout('delayed'), offer_only: true };
 		await fixture.print(delayed);
@@ -82,9 +97,9 @@ describe("a printout for the web caller's fax sender", () => {
 		fixture.h.programStarted({ count: 2, since });
 		await fixture.h.listen('sys-a');
 		fixture.clock.now += BACKLOG_MS + 1_000;
-		await fixture.print(printout('first'));
+		await fixture.print({ ...printout('first'), offer_only: true, queued_at: since });
 		fixture.clock.now += BACKLOG_MS + 1_000;
-		await fixture.print(printout('second'));
+		await fixture.print({ ...printout('second'), offer_only: true });
 		expect(fixture.opened()).toEqual([]);
 		expect(fixture.events.at(-1)?.e).toEqual({ open: null, waiting: 2, since });
 		await fixture.print(printout('new'));

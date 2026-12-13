@@ -89,7 +89,11 @@ type Status struct {
 type Waiting struct {
 	Count int    `json:"count"`
 	Since string `json:"since,omitempty"`
-	jobs  map[queuedJob]bool
+}
+
+type Delivery struct {
+	OfferOnly bool   `json:"offer_only"`
+	QueuedAt  string `json:"queued_at,omitempty"`
 }
 
 // Control keeps the printer in the system as the app asks: in while the
@@ -105,11 +109,11 @@ type Control struct {
 	Fresh        func() string
 	SetSecret    func(string)
 
-	mu        sync.Mutex
-	status    Status
-	attempted bool
-	apply     sync.Mutex
-	backlog   *Waiting
+	mu          sync.Mutex
+	status      Status
+	attempted   bool
+	apply       sync.Mutex
+	activatedAt time.Time
 }
 
 // Status is the last known state.
@@ -139,11 +143,11 @@ func (c *Control) waiting() *Waiting {
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil
 	}
-	jobs, since, err := cups.waitingJobs(c.Reg)
+	count, since, err := cups.Waiting(c.Reg)
 	if err != nil {
 		return nil
 	}
-	waiting := &Waiting{Count: len(jobs), jobs: jobs}
+	waiting := &Waiting{Count: count}
 	if waiting.Count > 0 {
 		waiting.Since = since.UTC().Format(time.RFC3339)
 	}
@@ -177,36 +181,28 @@ func (c *Control) activate(name string) Status {
 		}
 		waiting = nil
 	}
-	if c.status.State != StateReady || c.backlog == nil && waiting != nil && waiting.Count == 0 {
-		c.backlog = waiting
+	if c.status.State != StateReady {
+		c.activatedAt = time.Now()
 	}
 	c.status = Status{State: StateReady, Name: name, Waiting: waiting}
 	return c.status
 }
 
-func (c *Control) offerOnly() bool {
+func (c *Control) delivery() *Delivery {
 	if c == nil || !c.Manage {
-		return false
+		return nil
 	}
 	c.apply.Lock()
 	defer c.apply.Unlock()
-	if _, ok := c.Setup.(*CUPS); !ok || c.backlog != nil && c.backlog.Count == 0 {
-		return false
+	cups, ok := c.Setup.(*CUPS)
+	if !ok {
+		return nil
 	}
-	if c.backlog == nil {
-		return true
+	created := cups.processingTime(c.Reg)
+	if created.IsZero() || c.activatedAt.IsZero() {
+		return &Delivery{OfferOnly: true}
 	}
-	current := c.waiting()
-	if current == nil {
-		return true
-	}
-	for job := range current.jobs {
-		if c.backlog.jobs[job] {
-			return true
-		}
-	}
-	c.backlog = &Waiting{}
-	return false
+	return &Delivery{OfferOnly: !created.After(c.activatedAt), QueuedAt: created.UTC().Format(time.RFC3339)}
 }
 
 func (c *Control) set(s Status) Status {

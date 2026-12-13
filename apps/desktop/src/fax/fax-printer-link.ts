@@ -32,6 +32,7 @@ export interface PrintoutView {
 	bytes: number;
 	received_at: string;
 	offer_only?: boolean;
+	queued_at?: string;
 }
 
 export interface PrinterEvent {
