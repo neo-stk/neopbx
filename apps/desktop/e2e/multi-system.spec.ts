@@ -506,6 +506,24 @@ test('confirms tel:, sip: and emergency links arriving at a running instance', a
 		.toEqual([{ number: '202', call: false }]);
 });
 
+async function clickAndWaitForPickerClose(picker: Page, name: string) {
+	await Promise.all([
+		picker.waitForEvent('close'),
+		picker
+			.getByRole('button', { name })
+			.click()
+			.catch((error: unknown) => {
+				if (
+					!picker.isClosed() ||
+					!(error instanceof Error) ||
+					!error.message.includes('Target page, context or browser has been closed')
+				) {
+					throw error;
+				}
+			})
+	]);
+}
+
 test('allows microphone and camera for system origins and blocks navigation to app pages', async () => {
 	const perms = await pageA.evaluate(async () => {
 		const a = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -601,7 +619,7 @@ test('allows microphone and camera for system origins and blocks navigation to a
 			})
 		)
 		.toBe(64);
-	await screenWin.getByRole('button', { name: 'Cancel' }).click();
+	await clickAndWaitForPickerClose(screenWin, 'Cancel');
 	expect(
 		await pageB.evaluate(() => (window as unknown as { __displayResult: Promise<string> }).__displayResult)
 	).toBe('cancelled');
@@ -639,7 +657,7 @@ test('allows microphone and camera for system origins and blocks navigation to a
 	const hidWin = await hidOpened;
 	await expect(hidWin.getByRole('heading', { level: 1, name: 'Choose a headset' })).toBeVisible();
 	await expect(hidWin.getByText('Office Headset')).toBeVisible();
-	await hidWin.getByRole('button', { name: 'Allow' }).click();
+	await clickAndWaitForPickerClose(hidWin, 'Allow');
 	await expect
 		.poll(() => app.evaluate(() => (globalThis as unknown as { __hidPicked: string | null }).__hidPicked))
 		.toBe('hid-headset-1');
