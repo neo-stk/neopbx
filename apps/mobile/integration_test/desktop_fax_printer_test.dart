@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/fax_printer/fax_popup.dart';
@@ -75,6 +76,7 @@ void main() {
       size: const Size(540, 800),
       faxRepository: repo,
       overrides: [
+        connectionProvider('fernhill').overrideWith((ref) async => null),
         faxPopupFactoryProvider.overrideWith((ref) {
           final window = ref.watch(desktopWindowProvider);
           return () {
