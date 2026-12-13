@@ -296,6 +296,8 @@ type scriptMessages struct {
 	sent []RunMessage
 }
 
+func (*scriptMessages) Admit(context.Context, OutMessage) (string, error) { return "", nil }
+
 func (m *scriptMessages) add(r RunMessage) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -412,6 +414,7 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 		Lookups:  map[string]LookupProvider{"phonebook": scripted, ProvidersName: scripted},
 		Mailer:   mailer,
 		Messages: messages,
+		Outbox:   messages,
 		ExtensionState: func(x string) string {
 			if st, ok := s.ExtensionStates[x]; ok {
 				return st

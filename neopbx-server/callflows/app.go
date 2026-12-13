@@ -1483,7 +1483,7 @@ type refusal string
 func (a *app) admit(ctx context.Context, kind, to, callID string) string {
 	box := a.r.outbox()
 	if box == nil {
-		return ""
+		return "error"
 	}
 	why, err := box.Admit(ctx, OutMessage{FlowID: a.run.Flow.ID, DepartmentID: a.run.Flow.DepartmentID, Kind: kind, To: to, CallID: callID})
 	if err != nil {

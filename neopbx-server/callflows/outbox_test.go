@@ -14,6 +14,25 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
+func TestAFlowCannotTextBeforeItsLimitsAreReady(t *testing.T) {
+	harness := newHarness(t, messagesFlow().Document)
+	messages := &fakeMessages{}
+	harness.rt.SetOutbox(nil)
+	harness.rt.SetMessages(messages)
+	harness.callIn()
+	harness.advance(5 * time.Second)
+	if harness.ports() != "start.next sms.failed" || len(messages.texts) != 0 {
+		t.Fatalf("ports %s, sent %d texts without limits", harness.ports(), len(messages.texts))
+	}
+	for _, segment := range harness.record("c1").Segments {
+		if segment.Kind == SegmentMessage && segment.Result == "refused" && segment.Detail == "sms:error" {
+			harness.clean()
+			return
+		}
+	}
+	t.Fatal("the call record does not show the refused text")
+}
+
 // outboxFixture is a store with three flows: two in the first
 // department, one in a second, and the outbox over it on a clock the test
 // moves.

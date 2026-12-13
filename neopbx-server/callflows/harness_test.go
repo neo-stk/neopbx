@@ -228,6 +228,7 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 	h.rt = &Runtime{Flows: h.flows, Speaker: ToneSpeaker{Dir: "/t", Tones: tones}, Requests: h.requests,
 		Lookups: map[string]LookupProvider{"phonebook": phonebook{"+493023125017": {Name: "Ben Schulz", Company: "Fernhill IT"}}},
 		Mailer:  h.mailer,
+		Outbox:  &scriptMessages{},
 		ExtensionState: func(id string) string {
 			if s, ok := h.states[id]; ok {
 				return s

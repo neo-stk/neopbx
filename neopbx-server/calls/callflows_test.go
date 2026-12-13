@@ -750,6 +750,10 @@ func TestCallFlowLooksTheCallerUpWithTheLookupProviders(t *testing.T) {
 	}
 }
 
+type testFlowOutbox struct{}
+
+func (testFlowOutbox) Admit(context.Context, callflows.OutMessage) (string, error) { return "", nil }
+
 // smsBox is the SMS channel of the messages test: it keeps what it sends.
 type smsBox struct {
 	mu   sync.Mutex
@@ -837,7 +841,7 @@ func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 	}
 	flows := flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1, Name: "Orders", PublishedVersion: 1}, Program: prog}}
 	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"general.goodbye": flowByeTone}}
-	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Messages: callflows.Messages{Chat: chatSvc, Webhooks: hooks}}
+	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Messages: callflows.Messages{Chat: chatSvc, Webhooks: hooks}, Outbox: testFlowOutbox{}}
 	pbx := startFlowRuntime(t, rt, speaker)
 	pctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(pctx, pbx.Farm, "outside")

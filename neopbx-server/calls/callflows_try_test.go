@@ -259,7 +259,7 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 			var realPath []string
 			realResult := ""
 			rt := &callflows.Runtime{Flows: flowStore{1: {Flow: flow, Program: prog}},
-				Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: tryTones}, Mailer: mailer,
+				Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: tryTones}, Mailer: mailer, Outbox: testFlowOutbox{},
 				Trace: func(_ string, ev callflows.TraceEvent) {
 					tmu.Lock()
 					defer tmu.Unlock()

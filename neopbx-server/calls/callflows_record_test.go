@@ -73,7 +73,7 @@ func TestACallFlowKeepsAMessageTheCallerEndsByHangingUp(t *testing.T) {
 	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone, "tone.beep": flowBeepTone,
 		"general.goodbye": flowByeTone}}
 	mails := &mailBox{}
-	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Mailer: mails}
+	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Mailer: mails, Outbox: testFlowOutbox{}}
 	s := outsideSetup(func(r *engine.Routing) {
 		x := r.DIDs[carriersim.RegistrationDID(1)]
 		x.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}

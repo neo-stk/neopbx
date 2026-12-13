@@ -145,7 +145,7 @@ type Runtime struct {
 	// after the engine started (SetMessages).
 	Messages Messenger
 	// Outbox admits each text, mail, team chat post and webhook event
-	// across calls (P99); nil admits every one. It can be set after the
+	// across calls (P99); nil refuses every one. It can be set after the
 	// engine started (SetOutbox).
 	Outbox Outbox
 	// Speech is the speech engine; nil for none.

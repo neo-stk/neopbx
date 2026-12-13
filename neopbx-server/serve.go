@@ -489,15 +489,11 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
 	siteSrv.setHandler(certManager, srv, srv.Phones())
-	flowRuntime.SetMailer(callflows.MailQueue{Service: srv.Deps().Mail, DB: db})
-	// Texts, team chat posts and webhook events of flows go through their
-	// parts' queues.
-	flowRuntime.SetMessages(callflows.Messages{Chat: srv.Chat(), Webhooks: webhookService})
-	// Each of them passes the department's barring and the caps across
-	// calls first (P99).
 	flowRuntime.SetOutbox(&callflows.MessageLimits{DB: db, Countries: func(departmentID int64) []string {
 		return callLimits.AllowedCountries(strconv.FormatInt(departmentID, 10))
 	}})
+	flowRuntime.SetMailer(callflows.MailQueue{Service: srv.Deps().Mail, DB: db})
+	flowRuntime.SetMessages(callflows.Messages{Chat: srv.Chat(), Webhooks: webhookService})
 	if sp := srv.Deps().Speech; sp != nil {
 		flowRuntime.SetSpeech(&transcripts.FlowSpeech{Service: sp, MediaDir: cfg.MediaDir, SpoolDir: cfg.AsteriskSpoolDir})
 	}
