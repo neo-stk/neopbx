@@ -181,12 +181,31 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	if err := in.apply(&d); err != nil {
-		departmentError(w, r, err)
-		return
-	}
 	ctx := r.Context()
+	missing := errors.New("department no longer exists")
+	forbidden := errors.New("company settings require server-wide department edit")
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		current, found, err := access.GetDepartmentForUpdate(ctx, tx, d.ID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return missing
+		}
+		d = current
+		if err := in.apply(&d); err != nil {
+			return err
+		}
+		changed := d.Published != current.Published || d.NumberRangeStart != current.NumberRangeStart || d.NumberRangeEnd != current.NumberRangeEnd
+		if changed && !authn.Grants(r).HasSystem("department.edit") {
+			multi, err := access.MultiCompany(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if multi {
+				return forbidden
+			}
+		}
 		if err := access.UpdateDepartment(ctx, tx, d); err != nil {
 			return err
 		}
@@ -194,6 +213,14 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			TargetID: routeutil.IDText(d.ID), DepartmentID: d.ID})
 	})
 	if err != nil {
+		if errors.Is(err, missing) {
+			notFound(w, r)
+			return
+		}
+		if errors.Is(err, forbidden) {
+			routeutil.Forbidden(w, r)
+			return
+		}
 		if departmentError(w, r, err) {
 			return
 		}

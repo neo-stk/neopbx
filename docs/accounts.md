@@ -67,6 +67,7 @@ Decision P14: a server is one company by default. Switching multi-company mode o
 
 - an account belongs to at most one department; the switch is refused while one belongs to more;
 - the number ranges of departments may not overlap;
+- only a system role with `department.edit` can change a company's number range or published flag;
 - a published department stays visible inside its own company only (`Grants.Directory`).
 
 The rest of the mode (number ranges enforced on extensions, trunk limits per company, prompt sets,
