@@ -370,6 +370,7 @@
     "clock_invalid": "Jam berformat 12 jam, 24 jam, atau otomatis.",
     "code_invalid": "Kode salah atau sudah dipakai.",
     "color_invalid": "Tulis warna sebagai #rrggbb, misalnya #1b62cf.",
+    "company_settings_admin_only": "Hanya administrator server yang dapat mengubah rentang nomor perusahaan dan menentukan apakah perusahaan ditampilkan di direktori.",
     "conference_announce_invalid": "Pilih nada, nama, atau tanpa pengumuman.",
     "conference_empty": "Tidak ada siapa pun di ruang konferensi ini.",
     "conference_full": "Ruang konferensi ini penuh.",

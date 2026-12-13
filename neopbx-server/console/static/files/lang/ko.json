@@ -370,6 +370,7 @@
     "clock_invalid": "시계는 12시간, 24시간 또는 자동입니다.",
     "code_invalid": "코드가 틀렸거나 이미 사용되었습니다.",
     "color_invalid": "색은 #1b62cf처럼 #rrggbb 형식으로 쓰세요.",
+    "company_settings_admin_only": "서버 관리자만 회사의 번호 범위와 디렉터리 공개 여부를 변경할 수 있습니다.",
     "conference_announce_invalid": "신호음, 이름, 안내 없음 중에서 고르세요.",
     "conference_empty": "이 회의실에 아무도 없습니다.",
     "conference_full": "이 회의실이 가득 찼습니다.",

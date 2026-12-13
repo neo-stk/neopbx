@@ -370,6 +370,7 @@
     "clock_invalid": "時計は 12 時間制、24 時間制、自動のいずれかです。",
     "code_invalid": "コードが違うか、すでに使用されています。",
     "color_invalid": "色は #1b62cf のように #rrggbb の形で書いてください。",
+    "company_settings_admin_only": "会社の番号範囲とディレクトリへの掲載設定を変更できるのはサーバー管理者だけです。",
     "conference_announce_invalid": "トーン、名前、アナウンスなしのいずれかを選んでください。",
     "conference_empty": "この会議室には誰もいません。",
     "conference_full": "この会議室は満員です。",

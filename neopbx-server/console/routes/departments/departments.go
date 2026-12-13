@@ -166,9 +166,31 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	kit.Created(w, r, d)
 }
 
+type departmentDetail struct {
+	access.Department
+	CanEditCompanySettings bool `json:"can_edit_company_settings"`
+}
+
+func canEditCompanySettings(r *http.Request, query store.Querier, id int64) (bool, error) {
+	grants := authn.Grants(r)
+	if grants.HasSystem("department.edit") {
+		return true, nil
+	}
+	if !grants.HasIn("department.edit", id) {
+		return false, nil
+	}
+	multi, err := access.MultiCompany(r.Context(), query)
+	return !multi, err
+}
+
 func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	if d, ok := h.department(w, r, "department.view"); ok {
-		kit.OK(w, r, d)
+		allowed, err := canEditCompanySettings(r, h.d.Store, d.ID)
+		if err != nil {
+			routeutil.Internal(w, r, "read", err)
+			return
+		}
+		kit.OK(w, r, departmentDetail{d, allowed})
 	}
 }
 
@@ -184,6 +206,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	missing := errors.New("department no longer exists")
 	forbidden := errors.New("company settings require server-wide department edit")
+	var allowed bool
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		current, found, err := access.GetDepartmentForUpdate(ctx, tx, d.ID)
 		if err != nil {
@@ -196,15 +219,13 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if err := in.apply(&d); err != nil {
 			return err
 		}
+		allowed, err = canEditCompanySettings(r, tx, d.ID)
+		if err != nil {
+			return err
+		}
 		changed := d.Published != current.Published || d.NumberRangeStart != current.NumberRangeStart || d.NumberRangeEnd != current.NumberRangeEnd
-		if changed && !authn.Grants(r).HasSystem("department.edit") {
-			multi, err := access.MultiCompany(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if multi {
-				return forbidden
-			}
+		if changed && !allowed {
+			return forbidden
 		}
 		if err := access.UpdateDepartment(ctx, tx, d); err != nil {
 			return err
@@ -218,7 +239,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if errors.Is(err, forbidden) {
-			routeutil.Forbidden(w, r)
+			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.company_settings_admin_only", "company_settings_admin_only")
 			return
 		}
 		if departmentError(w, r, err) {
@@ -237,7 +258,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	kit.OK(w, r, d)
+	kit.OK(w, r, departmentDetail{d, allowed})
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {

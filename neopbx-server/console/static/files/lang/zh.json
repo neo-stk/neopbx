@@ -370,6 +370,7 @@
     "clock_invalid": "时钟为 12 小时制、24 小时制或自动。",
     "code_invalid": "验证码错误或已被使用。",
     "color_invalid": "颜色请写成 #rrggbb，例如 #1b62cf。",
+    "company_settings_admin_only": "只有服务器管理员才能更改公司的号码范围并决定是否在通讯录中显示该公司。",
     "conference_announce_invalid": "请选择提示音、姓名或不播报。",
     "conference_empty": "此会议室中没有人。",
     "conference_full": "此会议室已满。",

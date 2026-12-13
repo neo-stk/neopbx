@@ -370,6 +370,7 @@
     "clock_invalid": "The clock is 12 hours, 24 hours or automatic.",
     "code_invalid": "The code is wrong or was used already.",
     "color_invalid": "Write colours as #rrggbb, such as #1b62cf.",
+    "company_settings_admin_only": "Only a server administrator can change a company's number range and publication.",
     "conference_announce_invalid": "Choose tones, names or no announcement.",
     "conference_empty": "Nobody is in this conference room.",
     "conference_full": "This conference room is full.",

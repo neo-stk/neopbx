@@ -370,6 +370,7 @@
     "clock_invalid": "L'orologio è a 12 ore, 24 ore o automatico.",
     "code_invalid": "Il codice è errato o è già stato usato.",
     "color_invalid": "Scrivi i colori come #rrggbb, per esempio #1b62cf.",
+    "company_settings_admin_only": "Solo un amministratore del server può modificare l’intervallo di numeri di un’azienda e decidere se mostrarla nell’elenco.",
     "conference_announce_invalid": "Scegli toni, nomi o nessun annuncio.",
     "conference_empty": "Nella sala conferenza non c'è nessuno.",
     "conference_full": "Questa sala conferenza è piena.",

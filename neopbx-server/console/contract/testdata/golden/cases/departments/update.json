@@ -128,6 +128,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "can_edit_company_settings": true,
       "created_at": "<time>",
       "id": "{department}",
       "is_default": false,

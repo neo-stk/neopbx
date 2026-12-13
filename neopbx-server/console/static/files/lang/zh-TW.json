@@ -370,6 +370,7 @@
     "clock_invalid": "時鐘為 12 小時制、24 小時制或自動。",
     "code_invalid": "驗證碼錯誤或已被使用。",
     "color_invalid": "顏色請寫成 #rrggbb，例如 #1b62cf。",
+    "company_settings_admin_only": "只有伺服器管理員可以變更公司的號碼範圍，並決定是否在通訊錄中顯示該公司。",
     "conference_announce_invalid": "請選擇提示音、姓名或不播報。",
     "conference_empty": "此會議室中沒有人。",
     "conference_full": "此會議室已滿。",

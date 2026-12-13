@@ -370,6 +370,7 @@
     "clock_invalid": "Zegar jest 12-godzinny, 24-godzinny lub automatyczny.",
     "code_invalid": "Kod jest nieprawidłowy lub został już użyty.",
     "color_invalid": "Zapisuj kolory jako #rrggbb, na przykład #1b62cf.",
+    "company_settings_admin_only": "Tylko administrator serwera może zmienić zakres numerów firmy i zdecydować, czy firma ma być widoczna w katalogu.",
     "conference_announce_invalid": "Wybierz dźwięki, nazwiska lub brak zapowiedzi.",
     "conference_empty": "W tej sali konferencyjnej nikogo nie ma.",
     "conference_full": "Ta sala konferencyjna jest pełna.",
