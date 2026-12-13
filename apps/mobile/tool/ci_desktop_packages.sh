@@ -68,10 +68,14 @@ check_queue_removal() (
 #!/bin/sh
 case "$*" in
   -v) echo 'device for NeoPBX_Fax: ipp://127.0.0.1:25123/ipp/print'
-      echo 'device for NeoPBX_Fax_archive: ipp://127.0.0.1:40777/ipp/print'
-      echo 'device for NeoPBX_Fax_other: ipp://127.0.0.1:25124/ipp/print' ;;
-  '-l -p NeoPBX_Fax') printf '\tDescription: NeoPBX Fax\n\tUsers allowed:\n\t\tclara\n\tForms allowed:\n' ;;
-  *) printf '\tDescription: Archive\n\tUsers allowed:\n\t\tother\n' ;;
+      echo 'device for NeoPBX_Fax_archive: ipp://127.0.0.1:25124/ipp/print'
+      echo 'device for NeoPBX_Fax_other: ipp://127.0.0.1:25125/ipp/print'
+      echo 'device for NeoPBX_Fax_clara_2: ipp://127.0.0.1:25123/ipp/print'
+      echo 'device for NeoPBX_Fax_moved: ipp://127.0.0.1:40777/ipp/print' ;;
+  '-l -p NeoPBX_Fax' | '-l -p NeoPBX_Fax_other') printf '\tDescription: NeoPBX Fax\n\tUsers allowed:\n\t\tclara\n\tForms allowed:\n' ;;
+  '-l -p NeoPBX_Fax_archive') printf '\tDescription: Archive\n\tUsers allowed:\n\t\tarchive\n' ;;
+  '-l -p NeoPBX_Fax_clara_2') printf '\tDescription: NeoPBX Fax (clara)\n\tUsers allowed:\n\t\tclara\n' ;;
+  '-l -p NeoPBX_Fax_moved') printf '\tDescription: NeoPBX Fax (moved)\n\tUsers allowed:\n\t\tmoved\n' ;;
 esac
 EOF
   cat >"$fixture/lpadmin" <<'EOF'
@@ -84,8 +88,9 @@ EOF
     sh "$script" "$action" 2>"$fixture/notice"
     case "$action" in
       upgrade | 1) [ ! -s "$removed" ] || fail 'upgrade removed a printer' ;;
-      *) [ "$(cat "$removed")" = '-x NeoPBX_Fax' ] || fail 'removal did not select just the NeoPBX printer'
-         grep -q NeoPBX_Fax_archive "$fixture/notice" || fail 'no notice for the ambiguous queue' ;;
+      *) [ "$(cat "$removed")" = $'-x NeoPBX_Fax\n-x NeoPBX_Fax_clara_2\n-x NeoPBX_Fax_moved' ] || fail 'removal did not select just the NeoPBX printers'
+         grep -q NeoPBX_Fax_archive "$fixture/notice" || fail 'no notice for the ambiguous queue'
+         grep -q NeoPBX_Fax_other "$fixture/notice" || fail 'no notice for the mismatched account' ;;
     esac
   done
 )
@@ -97,6 +102,8 @@ linux() {
   appimage="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.AppImage)"
   dpkg-deb --control "$deb" "$packages/deb-control"
   check_queue_removal "$packages/deb-control/postrm"
+  rpm -qp --queryformat '%{POSTUN}\n' "$rpm" >"$packages/rpm-postun"
+  check_queue_removal "$packages/rpm-postun"
 
   # Starts $1 as a new person on an X server of its own.
   start() {
