@@ -393,10 +393,10 @@ func (s *Store) CreatePhone(ctx context.Context, p prov.Phone) (prov.Phone, erro
 // admin changes and leaves the last fetch alone, which only
 // RecordPhoneFetch writes.
 func (s *Store) UpdatePhone(ctx context.Context, p prov.Phone) error {
-	return s.ChangePhone(ctx, p, false, nil)
+	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.ChangePhoneInTx(ctx, tx, p, false) })
 }
 
-func (s *Store) ChangePhone(ctx context.Context, p prov.Phone, remove bool, finish func(*store.Tx) error) error {
+func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone, remove bool) error {
 	id, ok := parseID(p.ID)
 	if !ok {
 		return prov.ErrNotFound
@@ -409,54 +409,44 @@ func (s *Store) ChangePhone(ctx context.Context, p prov.Phone, remove bool, fini
 			return err
 		}
 	}
-	return s.db.InTx(ctx, func(tx *store.Tx) error {
-		// FOR UPDATE holds the row on PostgreSQL until the write, so two
-		// writes on the same copy cannot both pass; SQLite has one writer
-		var current httpx.Time
-		err := tx.QueryRow(ctx, `SELECT updated_at FROM phones WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&current)
-		if isNoRows(err) {
-			return prov.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if !p.Version.IsZero() && !current.Time.Equal(p.Version) {
+	// FOR UPDATE holds the row on PostgreSQL until the write, so two
+	// writes on the same copy cannot both pass; SQLite has one writer
+	var current httpx.Time
+	err := tx.QueryRow(ctx, `SELECT updated_at FROM phones WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&current)
+	if isNoRows(err) {
+		if !p.Version.IsZero() {
 			return prov.ErrPhoneChanged
 		}
-		if remove {
-			if _, err := tx.Exec(ctx, `DELETE FROM phones WHERE id = ?`, id); err != nil || finish == nil {
-				return err
-			}
-			return finish(tx)
-		}
-		if !p.UpdatedAt.Truncate(time.Millisecond).After(current.Time) {
-			// Every write moves updated_at, so a copy read before it is
-			// told apart from the new row even within one clock tick; the
-			// column keeps milliseconds, so a write less than one after
-			// the stored time counts as the same tick
-			v.updated = store.TimeValue(current.Time.Add(time.Millisecond))
-		}
-		if err := taken(ctx, tx, id, v); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `UPDATE phones SET mac = ?, model = ?, device_id = ?, keys = ?, settings = ?, token_generation = ?,
+		return prov.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if !p.Version.IsZero() && !current.Time.Equal(p.Version) {
+		return prov.ErrPhoneChanged
+	}
+	if remove {
+		_, err := tx.Exec(ctx, `DELETE FROM phones WHERE id = ?`, id)
+		return err
+	}
+	v.updated = store.TimeValue(prov.NextPhoneVersion(current.Time, p.UpdatedAt))
+	if err := taken(ctx, tx, id, v); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE phones SET mac = ?, model = ?, device_id = ?, keys = ?, settings = ?, token_generation = ?,
 			window_until = ?, window_address = ?, known_addresses = ?, admin_password = ?, redirect = ?, updated_at = ? WHERE id = ?`,
-			v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
-			v.redirect, v.updated, id)
-		if err != nil {
-			return err
-		}
-		if err := writeHandsets(ctx, tx, id, v); err != nil || finish == nil {
-			return err
-		}
-		return finish(tx)
-	})
+		v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
+		v.redirect, v.updated, id)
+	if err != nil {
+		return err
+	}
+	return writeHandsets(ctx, tx, id, v)
 }
 
 // DeletePhone implements provisioning.Store. The fetch log keeps the
 // phone's lines without the phone.
 func (s *Store) DeletePhone(ctx context.Context, id string) error {
-	return s.ChangePhone(ctx, prov.Phone{ID: id}, true, nil)
+	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.ChangePhoneInTx(ctx, tx, prov.Phone{ID: id}, true) })
 }
 
 // maxKnownAddresses is how many addresses a phone keeps.

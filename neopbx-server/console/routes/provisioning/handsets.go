@@ -120,20 +120,6 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before := ph
-	var newDevice int64
-	var err error
-	if in.NewDevice != nil {
-		name := strings.TrimSpace(in.NewDevice.Name)
-		if name == "" {
-			name = "Handset " + strconv.Itoa(slot)
-		}
-		if newDevice, err = h.makeDevice(r, ext, name); err != nil {
-			routeutil.Internal(w, r, "new device", err)
-			return
-		}
-		id := strconv.FormatInt(newDevice, 10)
-		in.DeviceID = &id
-	}
 	replaced := ""
 	ph.Handsets = slices.DeleteFunc(slices.Clone(ph.Handsets), func(x prov.Handset) bool {
 		if x.Slot == slot {
@@ -142,22 +128,38 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		}
 		return false
 	})
-	ph.Handsets = append(ph.Handsets, prov.Handset{Slot: slot, DeviceID: *in.DeviceID})
-	slices.SortFunc(ph.Handsets, func(a, b prov.Handset) int { return a.Slot - b.Slot })
-	if replaced != "" && replaced != *in.DeviceID {
-		// The old URL may be known to whoever had the slot before
-		ph.TokenGeneration++
-	}
-	ph.UpdatedAt = h.now().UTC()
-	err = h.svc.CheckPhone(ph)
-	if err == nil {
-		err = h.changeAssignment(r, before, &ph, newDevice != 0)
-	}
-	if err != nil {
-		// The device was made for this handset only (#469)
-		if newDevice != 0 {
-			h.dropDevice(r, ext, newDevice)
+	details := map[string]any{"slot": slot, "device_id_before": replaced}
+	var deviceID string
+	assign := func(id string) error {
+		deviceID = id
+		ph.Handsets = append(ph.Handsets, prov.Handset{Slot: slot, DeviceID: id})
+		slices.SortFunc(ph.Handsets, func(left, right prov.Handset) int { return left.Slot - right.Slot })
+		if replaced != "" && replaced != id {
+			ph.TokenGeneration++
 		}
+		ph.UpdatedAt = h.now().UTC()
+		details["device_id"] = id
+		details["url_rotated"] = ph.TokenGeneration != before.TokenGeneration
+		return h.svc.CheckPhone(ph)
+	}
+	var create func(*store.Tx) error
+	if in.NewDevice != nil {
+		name := strings.TrimSpace(in.NewDevice.Name)
+		if name == "" {
+			name = "Handset " + strconv.Itoa(slot)
+		}
+		create = func(tx *store.Tx) error {
+			id, err := h.makeDeviceInTx(r, tx, ext, name)
+			if err != nil {
+				return err
+			}
+			return assign(strconv.FormatInt(id, 10))
+		}
+	} else if err := assign(*in.DeviceID); err != nil {
+		engineError(w, r, "set handset", err)
+		return
+	}
+	if err := h.changeAssignment(r, before, &ph, "phone.handset_set", details, create); err != nil {
 		engineError(w, r, "set handset", err)
 		return
 	}
@@ -166,10 +168,13 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "phone", err)
 		return
 	}
-	h.logins.Added(r, *in.DeviceID)
+	h.logins.Added(r, deviceID)
+	h.answerHandsetChange(w, r, updated, slot)
+}
+
+func (h *handlers) answerHandsetChange(w http.ResponseWriter, r *http.Request, updated prov.Phone, slot int) {
 	told, code := h.tellBase(r, updated)
-	h.audit(r, "phone.handset_set", told, map[string]any{"slot": slot, "device_id": *in.DeviceID,
-		"device_id_before": replaced, "url_rotated": updated.TokenGeneration != before.TokenGeneration, "resync": resyncResult(code)})
+	h.audit(r, "phone.handset_resync", told, map[string]any{"slot": slot, "resync": resyncResult(code)})
 	v := h.viewOf(told)
 	v.ResyncError = code
 	kit.OK(w, r, v)
@@ -201,7 +206,7 @@ func (h *handlers) tellBase(r *http.Request, ph prov.Phone) (prov.Phone, *string
 }
 
 type assignmentStore interface {
-	ChangePhone(context.Context, prov.Phone, bool, func(*store.Tx) error) error
+	ChangePhoneInTx(context.Context, *store.Tx, prov.Phone, bool) error
 }
 
 type releasedLogin struct {
@@ -259,35 +264,51 @@ func (h *handlers) retireLogin(r *http.Request, tx *store.Tx, phoneID string, lo
 		TargetID: login.deviceID, DepartmentID: device.DepartmentID, Details: details})
 }
 
-func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *prov.Phone, newDevice bool) error {
+func (h *handlers) changeAssignment(r *http.Request, before prov.Phone, after *prov.Phone, action string, details map[string]any, create func(*store.Tx) error) error {
 	ctx := r.Context()
+	write := &before
+	if after != nil {
+		write = after
+	}
 	phones, ok := h.svc.Store.(assignmentStore)
 	if !ok {
 		memory, ok := h.svc.Store.(interface {
 			DeletePhoneVersion(context.Context, prov.Phone) error
 		})
-		if !ok {
+		if !ok || create != nil {
 			return errors.New("phone store cannot change assignments")
 		}
+		var err error
 		if after == nil {
-			return memory.DeletePhoneVersion(ctx, before)
+			err = memory.DeletePhoneVersion(ctx, before)
+		} else {
+			err = h.svc.Store.UpdatePhone(ctx, *after)
 		}
-		return h.svc.Store.UpdatePhone(ctx, *after)
+		if err == nil {
+			h.audit(r, action, *write, details)
+		}
+		return err
 	}
-	write := before
-	if after != nil {
-		write = *after
-	}
-	released := releasedLogins(before, after)
-	err := phones.ChangePhone(ctx, write, after == nil, func(tx *store.Tx) error {
+	var released []releasedLogin
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if create != nil {
+			if err := create(tx); err != nil {
+				return err
+			}
+		}
+		if err := phones.ChangePhoneInTx(ctx, tx, *write, after == nil); err != nil {
+			return err
+		}
+		released = releasedLogins(before, after)
 		for _, login := range released {
 			if err := h.retireLogin(r, tx, before.ID, login); err != nil {
 				return err
 			}
 		}
-		return nil
+		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: action, TargetType: "phone",
+			TargetID: write.ID, DepartmentID: write.DepartmentID, Details: details})
 	})
-	if err == nil && (newDevice || len(released) > 0) {
+	if err == nil && (create != nil || len(released) > 0) {
 		h.d.Calling.Changed()
 	}
 	return err
@@ -351,7 +372,8 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ph.UpdatedAt = h.now().UTC()
-	if err := h.changeAssignment(r, before, &ph, false); err != nil {
+	details := map[string]any{"slot": slot, "device_id": removed}
+	if err := h.changeAssignment(r, before, &ph, "phone.handset_removed", details, nil); err != nil {
 		engineError(w, r, "remove handset", err)
 		return
 	}
@@ -360,11 +382,7 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "phone", err)
 		return
 	}
-	told, code := h.tellBase(r, updated)
-	h.audit(r, "phone.handset_removed", told, map[string]any{"slot": slot, "device_id": removed, "resync": resyncResult(code)})
-	v := h.viewOf(told)
-	v.ResyncError = code
-	kit.OK(w, r, v)
+	h.answerHandsetChange(w, r, updated, slot)
 }
 
 // tellPhones sends each phone the check-sync NOTIFY, for a change made

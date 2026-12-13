@@ -16857,6 +16857,13 @@
             "description": "The phone's id."
           },
           {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "The updated_at of the phone on screen. A stale version returns 412 `changed_meanwhile` before removing the vendor redirect. Without the header the server uses the version it reads."
+          },
+          {
             "name": "keep_redirect",
             "in": "query",
             "required": false,
