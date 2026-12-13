@@ -3,6 +3,7 @@ package callflows
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -98,21 +99,35 @@ func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	s := DefaultSettings()
 	var raw string
 	err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, KeyAllowedNetworks).Scan(&raw)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return s, err
+	}
 	if err == nil && raw != "" {
-		_ = json.Unmarshal([]byte(raw), &s.AllowedNetworks)
+		if err := json.Unmarshal([]byte(raw), &s.AllowedNetworks); err != nil {
+			return s, err
+		}
 	}
 	if err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, KeyAllowHTTP).Scan(&raw); err == nil {
 		s.AllowHTTP = raw == "true"
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return s, err
 	}
 	if s.AllowedNetworks == nil {
 		s.AllowedNetworks = []string{}
 	}
 	for _, c := range s.caps() {
-		if err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, c.key).Scan(&raw); err == nil {
-			if n, err := strconv.Atoi(raw); err == nil && n >= 1 && n <= MaxCap {
-				*c.val = n
-			}
+		err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, c.key).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
 		}
+		if err != nil {
+			return s, err
+		}
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > MaxCap {
+			return s, ErrSettingsInvalid
+		}
+		*c.val = limit
 	}
 	return s, nil
 }

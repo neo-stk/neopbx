@@ -298,10 +298,12 @@ func TestACallerCannotMakeAFlowTextAPremiumNumber(t *testing.T) {
 	}
 }
 
-// "Call my phone with the draft" texts nobody: the flow goes on as if the
-// text went out, and the record says it was a test call of the draft.
-func TestADraftCallFromOnesPhoneTextsNobody(t *testing.T) {
-	h := newHarness(t, messagesFlow().Document)
+func TestADraftCallFromOnesPhoneSendsNothing(t *testing.T) {
+	doc := messagesFlow().node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Order", Body: "Ready"})
+	doc.Limits.MaxMails = 5
+	doc.Edges[len(doc.Edges)-1].To = "mail"
+	doc.edge("mail", "sent", "sales").edge("mail", "failed", "bye")
+	h := newHarness(t, doc.Document)
 	m := &fakeMessages{}
 	h.rt.Messages = m
 	h.rt.Drafts = func(context.Context, int64) (*Running, error) { return h.flows[1], nil }
@@ -314,22 +316,22 @@ func TestADraftCallFromOnesPhoneTextsNobody(t *testing.T) {
 	h.settle()
 	h.rt.Wait()
 	h.settle()
-	if !strings.HasPrefix(h.ports(), "start.next sms.sent post.sent") {
+	if h.ports() != "start.next sms.sent post.sent hook.next mail.sent" {
 		t.Fatalf("ports %s", h.ports())
 	}
-	m.mu.Lock()
-	texts := len(m.texts)
-	m.mu.Unlock()
-	if texts != 0 {
-		t.Errorf("a draft call sent %d texts", texts)
+	if len(m.texts)+len(m.posts)+len(m.events)+len(h.mailer.sent) != 0 {
+		t.Errorf("a draft call sent %d texts, %d posts, %d events and %d emails", len(m.texts), len(m.posts), len(m.events), len(h.mailer.sent))
 	}
-	found, marked := false, false
+	var notes []string
+	marked := false
 	for _, s := range h.record(callID).Segments {
-		found = found || (s.Kind == SegmentMessage && s.Detail == "sms:draft")
+		if s.Kind == SegmentMessage {
+			notes = append(notes, s.Detail)
+		}
 		marked = marked || (s.Kind == SegmentDraft && s.Target.ID == "1")
 	}
-	if !found {
-		t.Error("the record does not say the text was left out")
+	if !slices.Equal(notes, []string{"sms:draft", "chat_post:draft", "webhook_event:draft", "mail:draft"}) {
+		t.Errorf("draft message record: %q", notes)
 	}
 	if !marked {
 		t.Error("the record does not say the call tried the draft, so the figures would count it")
@@ -337,4 +339,49 @@ func TestADraftCallFromOnesPhoneTextsNobody(t *testing.T) {
 	h.alice.HangUp()
 	h.advance(5 * time.Second)
 	h.clean()
+}
+
+func TestDeletingAFlowKeepsItsRecipientTotal(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		fixture := newOutboxFixture(t, db)
+		ctx := context.Background()
+		settings := DefaultSettings()
+		settings.MailsPerRecipientDay = 1
+		if err := SaveSettings(ctx, db, settings, fixture.now); err != nil {
+			t.Fatal(err)
+		}
+		const address = "office@fernhill.example"
+		if why := fixture.admit(t, fixture.a, MessageMail, address); why != "" {
+			t.Fatal(why)
+		}
+		if _, err := db.Exec(ctx, `DELETE FROM call_flows WHERE id = ?`, fixture.a); err != nil {
+			t.Fatal(err)
+		}
+		if why := fixture.admit(t, fixture.a2, MessageMail, address); why != RefusedRecipientDay {
+			t.Errorf("second mail after deletion: %q", why)
+		}
+	})
+}
+
+func TestUnreadableCapsTakeTheFailureExit(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		fixture := newOutboxFixture(t, db)
+		if _, err := db.Exec(t.Context(), `ALTER TABLE server_config RENAME TO unavailable_config`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadSettings(t.Context(), db); err == nil {
+			t.Error("unreadable settings returned defaults")
+		}
+		doc := newFlow().node("start", TypeStart, StartConfig{}).
+			node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Call", Body: "Hello"}).
+			node("done", TypeDisconnect, DisconnectConfig{}).node("error", TypeDisconnect, DisconnectConfig{}).
+			edge("start", "next", "mail").edge("mail", "sent", "done").edge("mail", "failed", "error")
+		harness := newHarness(t, doc.Document)
+		harness.rt.SetOutbox(fixture.box)
+		harness.callIn()
+		if harness.ports() != "start.next mail.failed" || len(harness.mailer.sent) != 0 {
+			t.Errorf("ports %s, sent %d mails", harness.ports(), len(harness.mailer.sent))
+		}
+		harness.clean()
+	})
 }

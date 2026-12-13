@@ -241,7 +241,9 @@ webhook events of flows have caps of their own, in the same settings:
 | `mails_per_recipient_day` | 100 | Mails one address gets from the flows of a department in a day |
 | `posts_per_flow_hour` | 120 | Team chat posts and webhook events of one flow together in an hour |
 
-Each is 1 to 10000. A message over a cap is not sent: the step takes `failed` (a webhook event
+Each limit is 1 to 10000. An attempt counts as soon as the server admits it, even if queueing or
+delivery fails. Deleting a flow does not reset the department's daily recipient totals.
+A message over a cap is not sent: the step takes `failed` (a webhook event
 goes on at `next`), the call's record gets a segment of kind `call_flow_message` with the result
 `refused` and the kind and reason as its detail (`sms:flow_hour`), and the home page lists the flow
 under Needs attention for a day.
@@ -288,7 +290,9 @@ designer draws the path on the canvas and lists the trace.
 
 `POST /api/call-flows/{id}/call-me` rings the person's own extension. When they answer, the call
 runs the flow's saved draft through the phone system, as a call to the flow's number would, with
-real prompts, keys, transfers, mails and requests. Every other call to the number keeps running the
+real prompts, keys, transfers and HTTP requests. It sends no SMS, mail, team chat post or webhook
+event. The call record lists each skipped message by kind, without its contents. The flow follows
+the success path and uses none of the limits across calls. Every other call to the number keeps running the
 published version. It needs `callflow.edit`, an extension of one's own with a device online
 (`no_extension`, `no_device_online`) and the phone system on. The audit log has
 `call_flow.tested` with the call's id, and the call is in the call log like any other.

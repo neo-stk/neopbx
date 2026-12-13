@@ -3,7 +3,7 @@
 -- days.
 CREATE TABLE call_flow_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    flow_id INTEGER NOT NULL REFERENCES call_flows (id) ON DELETE CASCADE,
+    flow_id INTEGER NOT NULL,
     department_id INTEGER NOT NULL,
     kind TEXT NOT NULL,
     recipient TEXT NOT NULL DEFAULT '',

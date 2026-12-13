@@ -1497,6 +1497,9 @@ func (a *app) email(c *engine.Call, cfg *EmailConfig) {
 	to := strings.TrimSpace(parts[0])
 	subject := strings.NewReplacer("\r", " ", "\n", " ").Replace(parts[1])
 	a.trace(c, "request", "", "mail to "+clip(to))
+	if a.draftMessage(c, MessageMail, "sent", to) {
+		return
+	}
 	mailer := a.r.mailer()
 	if mailer == nil {
 		a.leave(c, "failed", "no mail")
@@ -1579,6 +1582,15 @@ func (a *app) textFailed(c *engine.Call, why string) {
 	a.leave(c, "failed", "refused: "+why)
 }
 
+func (a *app) draftMessage(c *engine.Call, kind, port, detail string) bool {
+	if c.StringValue(valueDraft) == "" {
+		return false
+	}
+	a.refused(c, kind, "draft")
+	a.leave(c, port, detail)
+	return true
+}
+
 // text queues a text through the chat part's SMS outbox.
 func (a *app) text(c *engine.Call, cfg *SendSMSConfig) {
 	if !a.message(c) {
@@ -1596,16 +1608,12 @@ func (a *app) text(c *engine.Call, cfg *SendSMSConfig) {
 	}
 	to = strings.TrimSpace(to)
 	a.trace(c, "request", "", "text to "+clip(to))
+	if a.draftMessage(c, MessageSMS, "sent", to) {
+		return
+	}
 	m := a.r.messages()
 	if m == nil {
 		a.textFailed(c, "no_chat")
-		return
-	}
-	if d, _ := c.Value(valueDraft).(string); d != "" {
-		// A call that tries a draft from one's own phone texts nobody: the
-		// flow goes on as if the text went out
-		a.refused(c, MessageSMS, "draft")
-		a.leave(c, "sent", to)
 		return
 	}
 	t := Text{DepartmentID: a.run.Flow.DepartmentID, Flow: a.run.Flow.Name, DID: c.Record().DID, To: to, Body: body}
@@ -1639,6 +1647,9 @@ func (a *app) post(c *engine.Call, cfg *ChatPostConfig) {
 		return
 	}
 	a.trace(c, "request", "", "team chat")
+	if a.draftMessage(c, MessagePost, "sent", "") {
+		return
+	}
 	m := a.r.messages()
 	if m == nil {
 		a.leave(c, "failed", "no messages")
@@ -1680,6 +1691,9 @@ func (a *app) webhook(c *engine.Call, cfg *WebhookConfig) {
 	ev := FlowEvent{DepartmentID: a.run.Flow.DepartmentID, Name: cfg.Event, CallID: c.ID, FlowID: a.run.Flow.ID, Flow: a.run.Flow.Name,
 		CallerNumber: c.CallerNumber(), CallerName: rec.From.Name, DID: rec.DID, Values: values}
 	a.trace(c, "request", "", "webhooks "+cfg.Event)
+	if a.draftMessage(c, MessageEvent, "next", cfg.Event) {
+		return
+	}
 	m := a.r.messages()
 	if m == nil {
 		a.leave(c, "next", cfg.Event)
