@@ -27,8 +27,10 @@ function call(number: string): void {
 
 async function start(): Promise<void> {
 	// The server's own pages never get links
-	const { server } = (await chrome.storage.local.get('server')) as { server?: string };
-	if (server && server === location.origin) return;
+	const server: unknown = await chrome.runtime
+		.sendMessage({ type: 'neopbx-server-origin' })
+		.catch(() => null);
+	if (typeof server !== 'string' || server === location.origin) return;
 	links.scan(document.body);
 	document.addEventListener(
 		'click',

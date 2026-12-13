@@ -38,8 +38,35 @@ export const DEFAULTS: Stored = {
 	emergency_list: ''
 };
 
+const pairingKey = 'neopbx-pairing';
+const prepared = new WeakMap<chrome.storage.StorageArea, Promise<void>>();
+
+async function protect(area: chrome.storage.StorageArea): Promise<void> {
+	if (typeof area.setAccessLevel === 'function') {
+		await area.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+		return;
+	}
+	const { server, token } = await area.get(['server', 'token']);
+	if (typeof token === 'string') {
+		if (token && typeof server === 'string' && !localStorage.getItem(pairingKey)) {
+			localStorage.setItem(pairingKey, JSON.stringify({ server, token }));
+		}
+		await area.remove('token');
+	}
+}
+
+export function prepareStorage(area: chrome.storage.StorageArea = chrome.storage.local): Promise<void> {
+	let ready = prepared.get(area);
+	if (!ready) {
+		ready = protect(area);
+		prepared.set(area, ready);
+	}
+	return ready;
+}
+
 /** Reads everything, with the defaults for what is missing or of the wrong type. */
 export async function load(area: chrome.storage.StorageArea = chrome.storage.local): Promise<Stored> {
+	await prepareStorage(area);
 	const got = (await area.get(Object.keys(DEFAULTS) as (keyof Stored)[])) as Partial<
 		Record<keyof Stored, unknown>
 	>;
@@ -55,24 +82,37 @@ export async function load(area: chrome.storage.StorageArea = chrome.storage.loc
 	}
 	if (out.mode !== 'allow' && out.mode !== 'all') out.mode = 'allow';
 	out.blocked = out.blocked.filter((h) => typeof h === 'string');
+	if (typeof area.setAccessLevel !== 'function') {
+		const pairing = JSON.parse(localStorage.getItem(pairingKey) ?? 'null');
+		out.token = pairing?.server === out.server && typeof pairing.token === 'string' ? pairing.token : '';
+	}
 	return out;
 }
 
-export function save(
+export async function save(
 	values: Partial<Stored>,
 	area: chrome.storage.StorageArea = chrome.storage.local
 ): Promise<void> {
-	return area.set(values);
+	await prepareStorage(area);
+	if (typeof area.setAccessLevel === 'function' || !('token' in values)) return area.set(values);
+	const { token, ...settings } = values;
+	if (token && settings.server)
+		localStorage.setItem(pairingKey, JSON.stringify({ server: settings.server, token }));
+	else localStorage.removeItem(pairingKey);
+	await area.set(settings);
 }
 
 /** Forgets the pairing; the sites stay as they were. */
 export function forgetPairing(area: chrome.storage.StorageArea = chrome.storage.local): Promise<void> {
-	return area.set({
-		token: '',
-		token_id: '',
-		account_name: '',
-		extension: '',
-		token_ended: false,
-		device_id: ''
-	});
+	return save(
+		{
+			token: '',
+			token_id: '',
+			account_name: '',
+			extension: '',
+			token_ended: false,
+			device_id: ''
+		},
+		area
+	);
 }

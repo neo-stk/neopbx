@@ -236,6 +236,11 @@ answers 403 `token_purpose`. It works 365 days. The page Click to call lists the
 with End access…; they also show under API tokens. Unpair in the extension's settings revokes the
 token and drops the server's host permission.
 
+Only the extension's own pages and background can read the pairing token. Chromium limits local
+extension storage to those contexts. Firefox keeps the token in the extension's own origin and
+moves an existing pairing there on upgrade. The script that marks phone numbers on a site asks
+the background for the server's origin so it can leave the console alone.
+
 ### Numbers on pages
 
 `src/detect.ts`, with the server's number plans (`neopbx-server/numbering/countries`) built in. The
