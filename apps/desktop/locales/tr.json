@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Faks yazıcısı",
 	"desktop.fax_settings_switch": "NeoPBX Fax yazıcısıyla her programdan faks gönder",
 	"desktop.fax_setup": "Yazıcıyı kur",
+	"desktop.fax_state_background_elevated": "Arka planda yazdırmak için NeoPBX’i yönetici hakları olmadan yeniden başlat.",
 	"desktop.fax_state_background_ready": "{name} hazır.",
 	"desktop.fax_state_ready": "{name} hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.",
 	"desktop.fax_state_missing": "Yazıcı henüz kurulmadı.",

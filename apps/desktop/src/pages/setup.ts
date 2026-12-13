@@ -198,6 +198,7 @@ async function main(): Promise<void> {
 
 	/** The fax printer's state in one sentence, and the one action that fixes it */
 	const FAX_STATE_KEY = {
+		'background-elevated': 'desktop.fax_state_background_elevated',
 		missing: 'desktop.fax_state_missing',
 		'needs-admin': 'desktop.fax_state_needs_admin',
 		'no-spooler': 'desktop.fax_state_no_spooler',

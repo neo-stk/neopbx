@@ -12,6 +12,16 @@ fail() {
 	echo "FAIL: $*"
 	exit 1
 }
+check_elevated() {
+	local root_dir rc=0
+	root_dir=$(mktemp -d)
+	sudo env HOME="$root_dir" XDG_CONFIG_HOME="$root_dir" timeout 5 "$prog" "$@" --dir "$root_dir/printer" </dev/null >/dev/null || rc=$?
+	[ "$rc" = 4 ] || fail "an elevated $* returned $rc instead of 4"
+	sudo test ! -e "$root_dir/printer" || fail "elevated startup touched the printer folder"
+	rmdir "$root_dir"
+}
+check_elevated run --background
+check_elevated background on
 u=faxbg
 id "$u" >/dev/null 2>&1 || sudo useradd -m "$u"
 home=$(getent passwd "$u" | cut -d: -f6)

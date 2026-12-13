@@ -30,6 +30,9 @@ func TestMain(m *testing.M) {
 // it says it runs: the second one ends, and the printer stays at its port,
 // which CUPS's queue has in its address.
 func TestASecondProgramAtSignInLeavesThePrinterAtItsPort(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
 	dir := t.TempDir()
 	// The first copy holds the printer's port and has not written agent.json yet
 	hold, err := net.Listen("tcp", "127.0.0.1:0")
