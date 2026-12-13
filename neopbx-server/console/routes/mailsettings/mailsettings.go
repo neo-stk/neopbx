@@ -31,7 +31,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 	h := &handlers{d: d, a: a}
 	d.Router.Get("/api/settings/mail", h.get, d.RequirePermission("server.config"))
-	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.RequireStepUp)
+	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.StepUpForSessions)
 	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.PasswordChange.Middleware)
 	d.Router.Get("/api/settings/mail/outbox", h.outbox, d.RequirePermission("server.config"))
 }

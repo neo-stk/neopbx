@@ -10,7 +10,10 @@ layout), `console/securitymail` (the mails about accounts and sign-in) and the r
 ## Settings
 
 The SMTP settings are one row of `server_config`, key `mail.smtp`, as JSON. An admin with
-`server.config` changes them under Settings, Mail, or with `PUT /api/settings/mail` after a step-up.
+`server.config` changes them under Settings, Mail, or with `PUT /api/settings/mail`. Sessions need
+a step-up. An API token with `server.config` can use `neopbx settings mail-set` without one.
+The command keeps settings you leave out. Use `--password-stdin` to read the password from standard
+input. `--notices` replaces all notice switches, with omitted notices on.
 
 | Field | What it holds |
 |---|---|

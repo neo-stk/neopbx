@@ -13508,10 +13508,11 @@
         "operationId": "saveMailSettings",
         "tags": ["mail"],
         "summary": "Change the mail settings",
-        "description": "Needs a step-up. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
+        "description": "Sessions need a step-up. API tokens need server.config. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
         "x-permission": "server.config",
         "security": [
-          { "session": [] }
+          { "session": [] },
+          { "apiToken": [] }
         ],
         "requestBody": {
           "required": true,

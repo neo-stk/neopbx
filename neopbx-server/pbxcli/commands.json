@@ -1547,12 +1547,82 @@
     {
       "name": "settings mail",
       "summary": "Show the mail settings: server, connection, sender and which security notices go out.",
-      "description": "The password is never shown; password_set says whether one is stored. Changing the settings needs a step-up in the browser (Settings, Mail), which API tokens cannot do.",
+      "description": "The password is never shown; password_set says whether one is stored. Change the settings with neopbx settings mail-set.",
       "route": "GET /api/settings/mail",
       "permission": "server.config",
       "examples": [
         "neopbx settings mail",
         "neopbx settings mail --value configured"
+      ]
+    },
+    {
+      "name": "settings mail-set",
+      "summary": "Change the mail server, sender or security notices.",
+      "description": "Settings you leave out stay as they are. When changing the host, port or user name, supply the password again or clear it. An empty host turns mail off.",
+      "route": "PUT /api/settings/mail",
+      "permission": "server.config",
+      "merge": "data",
+      "flags": [
+        {
+          "name": "host",
+          "in": "body",
+          "type": "string",
+          "help": "the SMTP server name or address, empty to turn mail off"
+        },
+        {
+          "name": "port",
+          "in": "body",
+          "type": "int",
+          "help": "the SMTP port, 0 for the default of the connection type"
+        },
+        {
+          "name": "security",
+          "in": "body",
+          "type": "string",
+          "help": "the connection type; none refuses a user name",
+          "enum": [
+            "starttls",
+            "tls",
+            "none"
+          ]
+        },
+        {
+          "name": "username",
+          "in": "body",
+          "type": "string",
+          "help": "the SMTP user name"
+        },
+        {
+          "name": "password",
+          "in": "body",
+          "type": "string",
+          "help": "the SMTP password, empty to clear it; prefer --password-stdin",
+          "secret": true
+        },
+        {
+          "name": "from-address",
+          "field": "from_address",
+          "in": "body",
+          "type": "string",
+          "help": "the sender's mail address"
+        },
+        {
+          "name": "from-name",
+          "field": "from_name",
+          "in": "body",
+          "type": "string",
+          "help": "the sender's name"
+        },
+        {
+          "name": "notices",
+          "in": "body",
+          "type": "json",
+          "help": "replace the security notice switches with a JSON object; omitted notices are on"
+        }
+      ],
+      "examples": [
+        "neopbx settings mail-set --host smtp.example.com --security starttls --from-address it@example.com",
+        "neopbx settings mail-set --from-name 'Fernhill IT'"
       ]
     },
     {
@@ -22717,10 +22787,6 @@
     {
       "route": "PATCH /api/settings/accounts",
       "reason": "Changing the sign-in settings needs a step-up in the browser; API tokens cannot use it. neopbx settings accounts shows them; on the server, neopbx local console-allow-from clear empties the allow list."
-    },
-    {
-      "route": "PUT /api/settings/mail",
-      "reason": "Changing the mail settings needs a step-up in the browser, because they hold a password; API tokens cannot use it. neopbx settings mail shows them."
     },
     {
       "route": "POST /api/auth/password-reset",
