@@ -83,12 +83,25 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	return exitUsage
 }
 
+func needsUpdateUnit(kind, executable string) bool {
+	return updater.ByRootUnit(kind) || kind == "auto" && executable == applianceBinary
+}
+
 func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Source, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("update install", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fromRequest := fs.Bool("request", false, "install the version the console asked for, if it asked")
 	unit := fs.String("systemd-unit", "", "restart this unit and wait for the new version")
 	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	if *unit == "" && needsUpdateUnit(cfg.InstallKind, exe) {
+		fmt.Fprintln(stderr, "neopbx-server: this installation needs the update service for rollback. Use the console or add --systemd-unit neopbx-server.service.")
 		return exitUsage
 	}
 	want := fs.Arg(0)
@@ -105,11 +118,6 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 			return exitFailed
 		}
 		want = req.Version
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
-		return exitFailed
 	}
 	a := updater.Apply{Source: src, DataDir: cfg.DataDir, Binary: exe, Version: version(),
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,

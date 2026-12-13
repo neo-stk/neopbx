@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // ExitRestart is the exit status that asks the supervisor to start the
@@ -156,12 +158,19 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	_ = os.Remove(tmp)
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	dir, err := openFolder(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
+	defer unix.Close(dir)
+	name := filepath.Base(path)
+	tmp := name + ".tmp"
+	_ = unix.Unlinkat(dir, tmp, 0)
+	fd, err := unix.Openat(dir, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_CLOEXEC, 0o640)
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), path+".tmp")
 	_, err = f.Write(data)
 	if err == nil {
 		err = giveFolderOwner(f, filepath.Dir(path))
@@ -170,10 +179,10 @@ func writeJSON(path string, v any) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(tmp, path)
+		err = unix.Renameat(dir, tmp, dir, name)
 	}
 	if err != nil {
-		_ = os.Remove(tmp)
+		_ = unix.Unlinkat(dir, tmp, 0)
 	}
 	return err
 }
@@ -181,16 +190,20 @@ func writeJSON(path string, v any) error {
 // makeFolder makes a folder of the data folder, owned like its parent
 // when root makes it.
 func makeFolder(dir string) error {
-	if _, err := os.Stat(dir); err == nil {
+	if info, err := os.Lstat(dir); err == nil {
+		if !info.IsDir() {
+			return errors.New("the updates folder must be a directory, not a file or link")
+		}
 		return nil
 	}
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
-	f, err := os.Open(dir)
+	fd, err := openFolder(dir)
 	if err != nil {
 		return err
 	}
+	f := os.NewFile(uintptr(fd), dir)
 	defer f.Close()
 	return giveFolderOwner(f, filepath.Dir(dir))
 }
@@ -201,8 +214,11 @@ func readJSON(path string, v any) error {
 		return err
 	}
 	defer f.Close()
-	dec := json.NewDecoder(&limited{f: f, n: 64 << 10})
-	return dec.Decode(v)
+	return decodeJSON(f, v)
+}
+
+func decodeJSON(file *os.File, value any) error {
+	return json.NewDecoder(&limited{f: file, n: 64 << 10}).Decode(value)
 }
 
 type limited struct {

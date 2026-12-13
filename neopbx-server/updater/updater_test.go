@@ -240,6 +240,45 @@ func TestANativeInstallWritesARequestOnce(t *testing.T) {
 	}
 }
 
+func TestUpdateRequestsStayInTheirOwnFolder(t *testing.T) {
+	for _, linked := range []string{"file", "folder"} {
+		t.Run(linked, func(t *testing.T) {
+			data, other := t.TempDir(), t.TempDir()
+			if err := updater.WriteRequest(other, updater.Request{Version: "1.2.0"}); err != nil {
+				t.Fatal(err)
+			}
+			from, to := updater.UpdatesDir(other), updater.UpdatesDir(data)
+			if linked == "file" {
+				if err := os.Mkdir(to, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				from, to = updater.RequestPath(other), updater.RequestPath(data)
+			}
+			if err := os.Symlink(from, to); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := updater.ReadRequest(data); err == nil {
+				t.Error("the update service accepted a linked request")
+			}
+			_ = updater.CancelRequest(data)
+			if request, err := updater.ReadRequest(other); err != nil || request.Version != "1.2.0" {
+				t.Error("cancelling an update changed another folder")
+			}
+			if linked == "folder" {
+				if err := updater.WriteResult(data, updater.Result{To: "1.2.0"}); err == nil || updater.LastResult(other) != nil {
+					t.Error("an update result was written into another folder")
+				}
+				if err := updater.CancelRequest(other); err != nil {
+					t.Fatal(err)
+				}
+				if err := updater.WriteRequest(data, updater.Request{Version: "1.2.1"}); err == nil {
+					t.Error("a new request was written into another folder")
+				}
+			}
+		})
+	}
+}
+
 // testARequestOnce: an install a root unit carries out (native, the VM
 // image) writes the request and leaves the binary alone.
 func testARequestOnce(t *testing.T, kind string) {
