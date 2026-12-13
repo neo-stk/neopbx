@@ -112,7 +112,7 @@ LABEL org.opencontainers.image.title="neopbx" \
 	org.opencontainers.image.description="The NeoPBX server: call engine, API, command line and web console" \
 	org.opencontainers.image.source="https://github.com/neodeskapp/neopbx" \
 	org.opencontainers.image.licenses="AGPL-3.0-or-later" \
-	org.opencontainers.image.version="0.0.301"
+	org.opencontainers.image.version="0.0.302"
 
 # In a container the server listens on every address of its network; with
 # the compose file that is the host's network. The data folder is a volume.
