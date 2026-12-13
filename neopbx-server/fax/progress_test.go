@@ -32,6 +32,7 @@ type cancelSender struct {
 
 	mu      sync.Mutex
 	cancels []string
+	workers sync.WaitGroup
 }
 
 // hungUp is the calls ended so far.
@@ -46,7 +47,7 @@ func (s *cancelSender) CancelFax(ctx context.Context, callID string) error {
 	s.cancels = append(s.cancels, callID)
 	s.mu.Unlock()
 	req := s.reqs[len(s.reqs)-1]
-	go func() {
+	s.workers.Go(func() {
 		time.Sleep(s.delay)
 		if s.hold != nil {
 			<-s.hold
@@ -54,7 +55,7 @@ func (s *cancelSender) CancelFax(ctx context.Context, callID string) error {
 		req.Done(engine.FaxResult{CallID: callID, Status: "FAILED", Error: "The call dropped prematurely", Pages: s.pagesDone,
 			Outcome: engine.OutcomeAnswered, Cancelled: true})
 		s.f.s.RunOnce(s.f.ctx)
-	}()
+	})
 	return nil
 }
 
@@ -253,6 +254,7 @@ func TestDeletingAFaxMidPageStopsItsCallAndDeletesIt(t *testing.T) {
 		if _, err := GetFax(f.ctx, db, x.ID); !errors.Is(err, ErrFaxNotFound) {
 			t.Fatalf("the fax is still there: %v", err)
 		}
+		snd.workers.Wait()
 		f.now = f.now.Add(time.Hour)
 		f.s.RunOnce(f.ctx)
 		if len(snd.reqs) != 1 {
@@ -291,6 +293,7 @@ func TestCancellingAFaxMidPageKeepsItsPagesAndStartsNoRetry(t *testing.T) {
 			t.Fatalf("cancels %v", snd.cancels)
 		}
 		// No retry, and no delivery report for a fax the person stopped.
+		snd.workers.Wait()
 		f.now = f.now.Add(time.Hour)
 		f.s.RunOnce(f.ctx)
 		if len(snd.reqs) != 1 {
