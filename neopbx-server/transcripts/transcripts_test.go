@@ -461,25 +461,17 @@ func TestAQuickSummaryIsNotLeftPending(t *testing.T) {
 		if err := e.svc.RequestSummary(e.ctx, SourceVoicemail, id, "1"); err != nil {
 			t.Fatal(err)
 		}
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			r, err := e.svc.Result(e.ctx, SourceVoicemail, id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if r.SummaryState == SummaryDone {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("request %d: the summary stayed %q after its job ran", i, r.SummaryState)
-			}
-			time.Sleep(2 * time.Millisecond)
-		}
-		// The next request only once the job is out of the queue.
 		e.until("an empty queue", func() bool {
 			q, _ := e.svc.QueueList()
 			return len(q) == 0
 		})
+		result, err := e.svc.Result(e.ctx, SourceVoicemail, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.SummaryState != SummaryDone {
+			t.Fatalf("request %d: the summary stayed %q after its job ran", i, result.SummaryState)
+		}
 	}
 }
 
