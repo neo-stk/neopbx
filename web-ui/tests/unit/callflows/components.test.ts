@@ -14,6 +14,9 @@ import { CallFlowDetail, Catalogue, type Finding } from '../../../src/lib/api/ca
 import Canvas from '../../../src/lib/callflows/Canvas.svelte';
 import { FlowEditor } from '../../../src/lib/callflows/editor.svelte.ts';
 import NodePanel from '../../../src/lib/callflows/NodePanel.svelte';
+import AddStep from '../../../src/lib/callflows/story/AddStep.svelte';
+import VersionsSheet from '../../../src/lib/callflows/VersionsSheet.svelte';
+import * as flows from '../../../src/lib/api/callflows.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -38,6 +41,82 @@ function editor(): FlowEditor {
 
 const canvas = () => screen.getByRole('group', { name: 'Canvas' });
 const nodeButton = (name: string) => within(canvas()).getByRole('button', { name });
+
+describe('SMS permission', () => {
+	const reason =
+		'Pickup notice: you need the permission to send texts in Sales to publish a flow with a text message step.';
+	test('the add list explains why only SMS is unavailable', () => {
+		render(AddStep, {
+			catalogue,
+			targets: [],
+			canPaste: false,
+			smsReason: reason,
+			onpick: vi.fn(),
+			onclose: vi.fn()
+		});
+		expect(screen.getByRole('button', { name: /^Send an SMS/ }).hasAttribute('disabled')).toBe(true);
+		expect(screen.getByText(reason)).toBeTruthy();
+		expect(screen.getByRole('button', { name: /^Say something/ }).hasAttribute('disabled')).toBe(false);
+	});
+
+	test('SMS fields are read-only but the editor can still remove the step', () => {
+		const draft = editor();
+		draft.load({
+			...detail.draft,
+			nodes: [
+				{
+					id: 'notice',
+					label: 'Pickup notice',
+					type: 'send_sms',
+					x: 0,
+					y: 0,
+					config: { to: '{{caller.number}}', text: 'Ready' }
+				}
+			]
+		});
+		draft.selected = 'notice';
+		render(NodePanel, {
+			editor: draft,
+			catalogue,
+			findings: [],
+			extensions: [],
+			schedules: [],
+			departmentId: '1',
+			smsReason: reason,
+			ondelete: vi.fn()
+		});
+		expect(screen.getByDisplayValue('Ready').hasAttribute('disabled')).toBe(true);
+		expect(screen.getByDisplayValue('{{caller.number}}').hasAttribute('disabled')).toBe(true);
+		expect(screen.getByText(reason)).toBeTruthy();
+		expect(screen.getByRole('button', { name: 'Delete component…' }).hasAttribute('disabled')).toBe(false);
+	});
+
+	test('only versions with restricted text steps disable both actions', async () => {
+		const version = { published_at: '2026-12-07T11:14:02.000Z', published_by: 'Sales', note: '' };
+		const load = vi.spyOn(flows, 'listVersions').mockResolvedValue([
+			{ ...version, version: 2 },
+			{ ...version, version: 1, sms_unavailable: reason }
+		]);
+		try {
+			render(VersionsSheet, {
+				flowId: '1',
+				current: 3,
+				dirty: false,
+				canEdit: true,
+				onclose: vi.fn(),
+				onrestored: vi.fn(),
+				onpublished: vi.fn()
+			});
+			for (const name of ['Edit again', 'Publish again…']) {
+				const buttons = await screen.findAllByRole('button', { name });
+				expect(buttons.map((button) => button.hasAttribute('disabled'))).toEqual([false, true]);
+			}
+			expect(screen.getByText(reason)).toBeTruthy();
+		} finally {
+			load.mockRestore();
+		}
+	});
+});
 
 describe('Canvas', () => {
 	test('names every node, describes its outputs and problems, and gives one tab stop', () => {

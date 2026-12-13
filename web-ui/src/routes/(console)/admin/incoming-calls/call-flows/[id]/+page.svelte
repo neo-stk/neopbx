@@ -52,7 +52,7 @@
 	import SecretsSheet from '#lib/callflows/SecretsSheet.svelte';
 	import TestSheet from '#lib/callflows/TestSheet.svelte';
 	import VersionsSheet from '#lib/callflows/VersionsSheet.svelte';
-	import { CATEGORY_KEY, textOf, typeName } from '#lib/callflows/labels.ts';
+	import { CATEGORY_KEY, smsPermissionReason, textOf, typeName } from '#lib/callflows/labels.ts';
 	import {
 		addNode,
 		CATEGORIES,
@@ -91,6 +91,13 @@
 
 	const editor = new FlowEditor();
 	let flow = $state.raw<CallFlowDetail | null>(null);
+	const smsDepartment = $derived(canEdit ? flow?.sms_permission_required_in : undefined);
+	const firstSMS = $derived(editor.doc.nodes.find((node) => node.type === 'send_sms'));
+	const selectedSMS = $derived(
+		editor.doc.nodes.find((node) => node.id === editor.selected && node.type === 'send_sms')
+	);
+	const publishReason = $derived(firstSMS ? smsPermissionReason(smsDepartment, firstSMS) : '');
+	const addReason = $derived(smsPermissionReason(smsDepartment));
 	let catalogue = $state.raw<Catalogue | null>(null);
 	let findings = $state.raw<Finding[]>([]);
 	let loadError = $state<string | null>(null);
@@ -330,7 +337,7 @@
 	}
 
 	async function publish() {
-		if (!flow) return;
+		if (!flow || publishReason) return;
 		if (editor.dirty && !(await save())) return;
 		try {
 			const version = await publishFlow(flow.id, note.trim());
@@ -408,6 +415,17 @@
 		if (!doc) {
 			say(t('callflows.import_invalid'), false);
 			return;
+		}
+		if (smsDepartment) {
+			const changed = doc.nodes.find((node) => {
+				if (node?.type !== 'send_sms') return false;
+				const saved = editor.saved.nodes.find((old) => old.type === 'send_sms' && old.id === node.id);
+				return !saved || saved.config.to !== node.config?.to || saved.config.text !== node.config?.text;
+			});
+			if (changed) {
+				say(smsPermissionReason(smsDepartment, changed), false);
+				return;
+			}
 		}
 		if (
 			!(await confirm({
@@ -523,8 +541,9 @@
 					<Button
 						class="publish"
 						icon="publish"
-						variant={editor.dirty || nothingToPublish ? 'secondary' : 'primary'}
-						disabled={nothingToPublish}
+						variant={editor.dirty || nothingToPublish || publishReason ? 'secondary' : 'primary'}
+						disabled={nothingToPublish || !!publishReason}
+						aria-describedby={publishReason ? 'publish-reason' : undefined}
 						onclick={() => (publishing = true)}>{t('callflows.publish')}</Button
 					>
 					<Button class="test-run" icon={ICONS.start} onclick={() => void tryIt()}
@@ -569,6 +588,7 @@
 				{statusLine.join(' ')}
 			</p>
 		</div>
+		{#if publishReason}<p id="publish-reason">{publishReason}</p>{/if}
 		<div class="designer-tools">
 			<input
 				bind:this={importInput}
@@ -618,7 +638,10 @@
 						{#if comps.length}
 							<MenuGroup label={textOf(CATEGORY_KEY, cat)}>
 								{#each comps as c (c.type)}
-									<MenuItem onselect={() => add(c.type)}>{typeName(c.type)}</MenuItem>
+									{@const blocked = c.type === 'send_sms' && !!addReason}
+									<MenuItem disabled={blocked} onselect={() => add(c.type)}
+										>{blocked ? addReason : typeName(c.type)}</MenuItem
+									>
 								{/each}
 							</MenuGroup>
 						{/if}
@@ -673,6 +696,7 @@
 		{#if view === 'story'}
 			<StoryView
 				{editor}
+				{smsDepartment}
 				{catalogue}
 				{findings}
 				{names}
@@ -744,6 +768,7 @@
 				<aside class="page-side">
 					<NodePanel
 						{editor}
+						smsReason={selectedSMS ? smsPermissionReason(smsDepartment, selectedSMS) : ''}
 						{catalogue}
 						{findings}
 						{extensions}

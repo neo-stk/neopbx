@@ -38,6 +38,7 @@
 		promptOptions?: Option[];
 		departmentId: string;
 		readonly?: boolean;
+		smsReason?: string;
 		ondelete: (id: string) => void;
 		headingId?: string;
 	}
@@ -53,6 +54,7 @@
 		promptOptions = [],
 		departmentId,
 		readonly = false,
+		smsReason = '',
 		ondelete,
 		headingId
 	}: Props = $props();
@@ -121,13 +123,14 @@
 				</ul>
 			</Notice>
 		{/if}
+		{#if smsReason}<p>{smsReason}</p>{/if}
 		<Field label={t('callflows.label')} hint={t('callflows.label_hint')}>
 			{#snippet children(f)}<Input
 					{...f}
 					class="node-label"
 					value={node.label}
 					maxlength={80}
-					disabled={readonly}
+					disabled={readonly || !!smsReason}
 					oninput={(e) => setLabel(e.currentTarget.value)}
 				/>{/snippet}
 		</Field>
@@ -168,7 +171,7 @@
 					{promptOptions}
 					{findings}
 					{departmentId}
-					disabled={readonly}
+					disabled={readonly || !!smsReason}
 					onchange={(v) => setField(field.name, v)}
 				/>
 			{/if}

@@ -235,10 +235,10 @@ webhook events of flows have caps of their own, in the same settings:
 
 | Setting | Default | What it caps |
 |---|---:|---|
-| `sms_per_flow_hour` | 20 | Texts one flow sends in an hour |
-| `sms_per_recipient_day` | 3 | Texts one number gets from the flows of a department in a day |
-| `mails_per_flow_hour` | 60 | Mails one flow sends in an hour |
-| `mails_per_recipient_day` | 100 | Mails one address gets from the flows of a department in a day |
+| `sms_per_flow_hour` | 20 | Text attempts by one flow in an hour |
+| `sms_per_recipient_day` | 3 | Text attempts to one number by all flows in a department in 24 hours |
+| `mails_per_flow_hour` | 60 | Mail attempts by one flow in an hour |
+| `mails_per_recipient_day` | 100 | Mail attempts to one address by all flows in a department in 24 hours |
 | `posts_per_flow_hour` | 120 | Team chat posts and webhook events of one flow together in an hour |
 
 Each limit is 1 to 10000. An attempt counts as soon as the server admits it, even if queueing or
@@ -263,12 +263,16 @@ for example `sms:barred` or `sms:chat_contact_opted_out`. `sent` means chat queu
 The caller does not wait for the provider. A later delivery failure and its reason stay on the
 chat message.
 
-Adding or changing an SMS step, publishing a flow that has one, putting a version with one back
+Adding or changing an SMS step, publishing a flow that has one, republishing a version with one
 and moving such a flow to another department need the permission to send texts there
 (`chat.view` in the flow's department) besides `callflow.edit`; otherwise the request answers 403
 `call_flow_sms_not_allowed`. On publish, the error names the first SMS step by its label or ID.
-Removing an SMS step and changing the rest of the flow need only
-`callflow.edit`.
+The designer disables the SMS fields and the actions for a version with a text step. It names
+the department in `sms_permission_required_in` on the flow and shows `sms_unavailable` from
+each restricted version. You can still remove a text step or edit the rest of the flow with
+`callflow.edit`. Like saving a draft, restoring one through the API needs `chat.view` only if
+it introduces a text step or changes an existing step's recipient or text. Restoring a draft
+does not publish it.
 
 ## Test runs
 

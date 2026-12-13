@@ -110,33 +110,50 @@ func mayText(r *http.Request, departmentID int64) bool {
 	return authn.Grants(r).HasIn(chat.PermAgent, departmentID)
 }
 
-func (h *handlers) mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
+func (h *handlers) smsRestriction(w http.ResponseWriter, r *http.Request, departmentID int64) (string, bool) {
 	if mayText(r, departmentID) {
-		return true
+		return "", true
+	}
+	department, found, err := access.GetDepartment(r.Context(), h.d.Store, departmentID)
+	if err != nil {
+		routeutil.Internal(w, r, "flow department", err)
+		return "", false
+	}
+	if !found {
+		fail(w, r, "", callflows.ErrNotFound)
+		return "", false
+	}
+	return department.Name, true
+}
+
+func smsReason(r *http.Request, department string, doc callflows.Document) string {
+	if department == "" {
+		return ""
 	}
 	for _, node := range doc.Nodes {
 		if node.Type != callflows.TypeSendSMS {
 			continue
 		}
-		department, found, err := access.GetDepartment(r.Context(), h.d.Store, departmentID)
-		if err != nil {
-			routeutil.Internal(w, r, "flow department", err)
-			return false
-		}
-		if !found {
-			fail(w, r, "", callflows.ErrNotFound)
-			return false
-		}
 		name := strings.TrimSpace(node.Label)
 		if name == "" {
 			name = node.ID
 		}
-		problem := callflows.ErrTextNotAllowed
-		message := kit.T(r, "api_errors.call_flow_sms_publish_permission", kit.Vars{"step": name, "department": department.Name})
-		kit.FailCode(w, r, problem.Status, message, problem.Code)
+		return kit.T(r, "api_errors.call_flow_sms_publish_permission", kit.Vars{"step": name, "department": department})
+	}
+	return ""
+}
+
+func (h *handlers) mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
+	if mayText(r, departmentID) || !callflows.HasTexts(doc) {
+		return true
+	}
+	department, ok := h.smsRestriction(w, r, departmentID)
+	if !ok {
 		return false
 	}
-	return true
+	problem := callflows.ErrTextNotAllowed
+	kit.FailCode(w, r, problem.Status, smsReason(r, department, doc), problem.Code)
+	return false
 }
 
 // hasTexts reports whether a flow's draft or published version has an
@@ -366,9 +383,10 @@ func audit(r *http.Request, tx *store.Tx, f callflows.Flow, action string, detai
 // its secrets.
 type Detail struct {
 	callflows.Flow
-	Draft       callflows.Document `json:"draft"`
-	Findings    []Finding          `json:"findings"`
-	SecretNames []string           `json:"secret_names"`
+	SMSPermissionRequiredIn string             `json:"sms_permission_required_in,omitempty"`
+	Draft                   callflows.Document `json:"draft"`
+	Findings                []Finding          `json:"findings"`
+	SecretNames             []string           `json:"secret_names"`
 }
 
 func (h *handlers) detail(w http.ResponseWriter, r *http.Request, id int64, status int) {
@@ -391,7 +409,11 @@ func (h *handlers) detail(w http.ResponseWriter, r *http.Request, id int64, stat
 	_, fs := callflows.Check(draft, env)
 	var doc callflows.Document
 	_ = json.Unmarshal(draft.JSON(), &doc)
-	out := Detail{Flow: f, Draft: doc, Findings: findings(r, fs), SecretNames: env.Secrets}
+	restricted, ok := h.smsRestriction(w, r, f.DepartmentID)
+	if !ok {
+		return
+	}
+	out := Detail{Flow: f, Draft: doc, Findings: findings(r, fs), SecretNames: env.Secrets, SMSPermissionRequiredIn: restricted}
 	if status == http.StatusCreated {
 		kit.Created(w, r, out)
 		return
@@ -781,7 +803,15 @@ func (h *handlers) versions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	items, total, err := callflows.Versions(r.Context(), h.d.Store, f.ID, limit, offset)
+	department, ok := h.smsRestriction(w, r, f.DepartmentID)
+	if !ok {
+		return
+	}
+	var restriction func(callflows.Document) string
+	if department != "" {
+		restriction = func(doc callflows.Document) string { return smsReason(r, department, doc) }
+	}
+	items, total, err := callflows.Versions(r.Context(), h.d.Store, f.ID, limit, offset, restriction)
 	if err != nil {
 		routeutil.Internal(w, r, "versions", err)
 		return
@@ -811,6 +841,11 @@ func (h *handlers) version(w http.ResponseWriter, r *http.Request) {
 	}
 	var canon callflows.Document
 	_ = json.Unmarshal(doc.JSON(), &canon)
+	department, ok := h.smsRestriction(w, r, f.DepartmentID)
+	if !ok {
+		return
+	}
+	ver.SMSUnavailable = smsReason(r, department, doc)
 	kit.OK(w, r, VersionDetail{Version: ver, Document: canon})
 }
 

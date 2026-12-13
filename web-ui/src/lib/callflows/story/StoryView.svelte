@@ -25,7 +25,7 @@
 	import { ICONS } from '#lib/util/display.ts';
 	import type { FlowEditor } from '../editor.svelte.ts';
 	import { componentOf, connect, defaultsOf, portsOf, targetOf } from '../model.ts';
-	import { fieldLabel } from '../labels.ts';
+	import { fieldLabel, smsPermissionReason } from '../labels.ts';
 	import { saysLine, sentence, wayText, type Names } from '../sentence.ts';
 	import {
 		branchesAbove,
@@ -75,6 +75,7 @@
 		/** The office hours a new office hours step checks; '' leaves it to choose */
 		defaultSchedule?: string;
 		readonly?: boolean;
+		smsDepartment?: string;
 		/** The node ids a tried call passed, in order */
 		path?: readonly string[];
 		/** The step a step-by-step try stands at */
@@ -97,6 +98,7 @@
 		flowId = '',
 		defaultSchedule = '',
 		readonly = false,
+		smsDepartment,
 		path = [],
 		current = '',
 		figures = null
@@ -235,6 +237,11 @@
 
 	function paste(at: Way | null, frag: ReturnType<typeof stepClipboard.take>) {
 		if (!at || !frag || readonly) return;
+		const sms = frag.nodes.find((node) => node.type === 'send_sms');
+		if (sms && smsDepartment) {
+			toast.error(smsPermissionReason(smsDepartment, sms));
+			return;
+		}
 		const res = pasteSteps(editor.doc, catalogue, at, frag, flowId);
 		editor.apply(res.doc);
 		announce(
@@ -562,6 +569,7 @@
 					{#if r.kind === 'step' && editor.selected === r.node.id}
 						<StepEditor
 							node={r.node}
+							smsReason={r.node.type === 'send_sms' ? smsPermissionReason(smsDepartment, r.node) : ''}
 							{editor}
 							{catalogue}
 							{findings}
@@ -598,8 +606,10 @@
 {#if addAt}
 	<AddStep
 		{catalogue}
+		smsReason={smsPermissionReason(smsDepartment)}
 		{targets}
-		canPaste={!!stepClipboard.fragment}
+		canPaste={!!stepClipboard.fragment &&
+			!(smsDepartment && stepClipboard.fragment.nodes.some((node) => node.type === 'send_sms'))}
 		onpick={pick}
 		onclose={() => (addAt = null)}
 	/>

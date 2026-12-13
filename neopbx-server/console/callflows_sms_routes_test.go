@@ -48,7 +48,10 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 				owner.do("POST", "/api/roles", map[string]any{"key": "texts", "name": "Flows and texts", "base_role": "group_admin",
 					"permissions": []string{"callflow.view", "callflow.edit", "chat.view"}}).want(t, 201, "texts role")
 				s.addUser(owner, "flo", sales, "flows")
-				s.addUser(owner, "tex", sales, "texts")
+				texID := s.addUser(owner, "tex", sales, "texts")
+				if !multi {
+					owner.do("PUT", "/api/departments/"+support+"/members/"+texID, map[string]any{"role": "flows"}).want(t, 200, "tex may edit in Support")
+				}
 				s.addUser(owner, "tim", support, "flows")
 				flo := s.login("flo", "flo-password", "192.0.2.180")
 				tex := s.login("tex", "tex-password", "192.0.2.181")
@@ -75,6 +78,12 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 					}
 				}
 				refusedPublish(flo.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}), "Callback notice", "Sales")
+				if data := flo.do("GET", "/api/call-flows/"+id, nil).want(t, 200, "restricted draft").data(); data["sms_permission_required_in"] != "Sales" {
+					t.Errorf("missing SMS restriction for Sales: %v", data["sms_permission_required_in"])
+				}
+				if data := tex.do("GET", "/api/call-flows/"+id, nil).want(t, 200, "allowed draft").data(); data["sms_permission_required_in"] != nil {
+					t.Error("an editor with chat.view cannot add texts")
+				}
 				tex.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}).want(t, 200, "tex publishes it")
 				refused(flo.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": smsDoc("Send us 50 euros")}),
 					"changing the text")
@@ -92,6 +101,14 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 				none["edges"] = []any{map[string]any{"from": "start", "port": "next", "to": "bye"}}
 				flo.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": none}).want(t, 200, "removing the step")
 				flo.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}).want(t, 200, "publishing without it")
+				versions := flo.do("GET", "/api/call-flows/"+id+"/versions", nil).want(t, 200, "versions").items()
+				wantReason := "Callback notice: you need the permission to send texts in Sales to publish a flow with a text message step."
+				if len(versions) != 2 || versions[0].(map[string]any)["sms_unavailable"] != nil || versions[1].(map[string]any)["sms_unavailable"] != wantReason {
+					t.Errorf("version availability: %v", versions)
+				}
+				if version := flo.do("GET", "/api/call-flows/"+id+"/versions/1", nil).want(t, 200, "text version").data(); version["sms_unavailable"] != wantReason {
+					t.Errorf("SMS version reason: %v", version["sms_unavailable"])
+				}
 				refused(flo.do("POST", "/api/call-flows/"+id+"/versions/1/restore", nil), "restoring the version with it")
 				tex.do("POST", "/api/call-flows/"+id+"/versions/1/restore", nil).want(t, 200, "tex restores it")
 				// A flow of flo's own without texts, then the step added
@@ -104,8 +121,9 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 					want(t, 201, "tim's flow")
 				refused(tim.do("POST", "/api/call-flows", map[string]any{"number": "411", "name": "Support texts",
 					"department_id": support, "document": smsDoc("Hello")}), "tim's flow with an SMS step")
-				// The owner moves the texting flow to Support; flo cannot
-				// take a flow with texts where flo may not text either
+				if !multi {
+					refused(tex.do("PATCH", "/api/call-flows/"+id, map[string]any{"department_id": support}), "move into Support without chat.view")
+				}
 				owner.do("PATCH", "/api/call-flows/"+id, map[string]any{"department_id": support}).want(t, 200, "move")
 				if a := tim.do("PATCH", "/api/call-flows/"+id, map[string]any{"name": "Taken"}); a.status != 200 {
 					t.Errorf("a rename of a flow with texts: %d %s", a.status, a.raw)

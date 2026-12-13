@@ -124,6 +124,12 @@ export function textOf(table: Readonly<Record<string, string>>, word: string, fa
 
 export const typeName = (type: string) => textOf(TYPE_KEY, type);
 
+export function smsPermissionReason(department?: string, node?: FlowNode): string {
+	if (!department) return '';
+	const step = node?.label?.trim() || node?.id || typeName('send_sms');
+	return t('api_errors.call_flow_sms_publish_permission', { step, department });
+}
+
 /** The categories of the palette */
 export const CATEGORY_KEY: Readonly<Record<string, string>> = {
 	call: 'callflows.category.call',

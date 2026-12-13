@@ -89,6 +89,7 @@ export const CallFlowPage = pageOf(CallFlow);
 
 export const CallFlowDetail = v.object({
 	...flowMembers,
+	sms_permission_required_in: v.optional(v.string()),
 	draft: FlowDocument,
 	findings: v.array(Finding),
 	secret_names: v.array(v.string())
@@ -96,6 +97,7 @@ export const CallFlowDetail = v.object({
 export type CallFlowDetail = v.InferOutput<typeof CallFlowDetail>;
 
 export const Version = v.object({
+	sms_unavailable: v.optional(v.string()),
 	version: v.number(),
 	note: v.string(),
 	published_at: v.string(),

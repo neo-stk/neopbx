@@ -74,10 +74,11 @@ type Flow struct {
 
 // Version is a published version of a flow.
 type Version struct {
-	Version     int        `json:"version"`
-	Note        string     `json:"note"`
-	PublishedAt httpx.Time `json:"published_at"`
-	PublishedBy string     `json:"published_by"`
+	Version        int        `json:"version"`
+	Note           string     `json:"note"`
+	PublishedAt    httpx.Time `json:"published_at"`
+	PublishedBy    string     `json:"published_by"`
+	SMSUnavailable string     `json:"sms_unavailable,omitempty"`
 }
 
 // SealPurpose is the purpose of the key the flows' secrets are sealed
@@ -293,12 +294,16 @@ func readStored(raw string) (Document, error) {
 }
 
 // Versions lists a flow's published versions, newest first.
-func Versions(ctx context.Context, q store.Querier, id int64, limit, offset int) ([]Version, int, error) {
+func Versions(ctx context.Context, q store.Querier, id int64, limit, offset int, restriction func(Document) string) ([]Version, int, error) {
 	var total int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM call_flow_versions WHERE flow_id = ?`, id).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.Query(ctx, `SELECT version, note, published_at, published_by FROM call_flow_versions WHERE flow_id = ?
+	document := "''"
+	if restriction != nil {
+		document = "document"
+	}
+	rows, err := q.Query(ctx, `SELECT version, note, published_at, published_by, `+document+` FROM call_flow_versions WHERE flow_id = ?
 		ORDER BY version DESC LIMIT ? OFFSET ?`, id, limit, offset)
 	if err != nil {
 		return nil, 0, err
@@ -307,8 +312,16 @@ func Versions(ctx context.Context, q store.Querier, id int64, limit, offset int)
 	out := []Version{}
 	for rows.Next() {
 		var v Version
-		if err := rows.Scan(&v.Version, &v.Note, &v.PublishedAt, &v.PublishedBy); err != nil {
+		var raw string
+		if err := rows.Scan(&v.Version, &v.Note, &v.PublishedAt, &v.PublishedBy, &raw); err != nil {
 			return nil, 0, err
+		}
+		if restriction != nil {
+			doc, err := readStored(raw)
+			if err != nil {
+				return nil, 0, err
+			}
+			v.SMSUnavailable = restriction(doc)
 		}
 		out = append(out, v)
 	}

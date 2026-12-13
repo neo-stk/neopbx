@@ -99,7 +99,7 @@ func TestTheStoreKeepsDraftsVersionsAndSecrets(t *testing.T) {
 		if err := in(func(tx *store.Tx) error { v, err = s.Publish(ctx, tx, id, old, "back to 1", "owner"); return err }); err != nil || v != 3 {
 			t.Fatalf("rollback: %d %v", v, err)
 		}
-		versions, total, err := Versions(ctx, db, id, 10, 0)
+		versions, total, err := Versions(ctx, db, id, 10, 0, nil)
 		if err != nil || total != 3 || versions[0].Version != 3 || versions[0].Note != "back to 1" {
 			t.Fatalf("versions: %+v %d %v", versions, total, err)
 		}

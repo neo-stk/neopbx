@@ -43,6 +43,7 @@
 		targets?: Option[];
 		departmentId: string;
 		readonly?: boolean;
+		smsReason?: string;
 		/** The step has one way on, so a step can be added after it */
 		canAddAfter: boolean;
 		onaddafter: () => void;
@@ -70,6 +71,7 @@
 		targets = [],
 		departmentId,
 		readonly = false,
+		smsReason = '',
 		canAddAfter,
 		onaddafter,
 		oncopy,
@@ -170,7 +172,7 @@
 		{queues}
 		{flows}
 		newVariables
-		disabled={readonly}
+		disabled={readonly || !!smsReason}
 		onchange={(v) =>
 			isMenu && field.name === 'prompts'
 				? editor.apply(
@@ -182,6 +184,7 @@
 {/snippet}
 
 <div class="step-editor">
+	{#if smsReason}<p>{smsReason}</p>{/if}
 	{#each needed as field (field.name)}{@render fieldOf(field)}{/each}
 	{#if isMenu}
 		<MenuOptions {editor} {node} {promptOptions} {targets} {readonly} {onsend} />
@@ -214,7 +217,7 @@
 						{...f}
 						value={node.label}
 						maxlength={80}
-						disabled={readonly}
+						disabled={readonly || !!smsReason}
 						oninput={(e) => setLabel(e.currentTarget.value)}
 					/>{/snippet}
 			</Field>

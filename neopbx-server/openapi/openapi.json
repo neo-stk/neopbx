@@ -79749,6 +79749,10 @@
               "$ref": "#/components/schemas/CallFlowFinding"
             }
           },
+          "sms_permission_required_in": {
+            "type": "string",
+            "description": "The department where this editor lacks permission to send texts. Omitted when allowed."
+          },
           "secret_names": {
             "type": "array",
             "items": {
@@ -80834,6 +80838,10 @@
           "published_by": {
             "type": "string",
             "description": "Who published it."
+          },
+          "sms_unavailable": {
+            "type": "string",
+            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
           }
         }
       },
@@ -80863,6 +80871,10 @@
           "published_by": {
             "type": "string",
             "description": "Who published it."
+          },
+          "sms_unavailable": {
+            "type": "string",
+            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
           },
           "document": {
             "$ref": "#/components/schemas/CallFlowDocument"
