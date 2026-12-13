@@ -40,7 +40,8 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 
 | Route | What it does |
 |---|---|
-| `GET /app/events` | Server-sent events: `printouts` (the list changed) and `refused` with `reason` `unreadable`, `too_many_pages` or `full` |
+| `GET /app/events` | Server-sent events: `printouts` and `refused`. Each includes a complete `jobs` snapshot. |
+| `GET /app/jobs` | The same array of outstanding jobs, including documents still arriving or converting. |
 | `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF) and `received_at` (UTC with milliseconds, at acceptance, before conversion). The response header `X-NeoPBX-Pending` counts accepted work not yet in the list. The native app treats `offer_only: true` as waiting even after the initial count has been reached. |
 | `GET /app/printouts/{id}/pages/{n}.png` | A page as the receiver gets it (1728 pixels wide, the fax's own resolution), drawn when asked for |
 | `GET /app/printouts/{id}/fax.tif` | The pages as the TIFF `POST /api/faxes` takes |
@@ -49,7 +50,31 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. Use `keep` only for sign-out, not when turning the printer off. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
 | `POST /app/quit {"action":"pause"}` | Stop taking new jobs without removing the printer. The answer counts `listed` and `pending` together in one snapshot. The other actions are `resume` and `discard`. |
 
-The first line and printer replies include `waiting` when the program knows the CUPS queue's
+The first event on every connection is `{"type":"printouts","replay":true,"jobs":[...]}`.
+An empty array means no outstanding work. Replace the previous set on every event. Match by
+opaque `id`, never by position. A job keeps its ID and `received_at` through these states:
+
+- `receiving`: the program has admitted a request but has not accepted a document yet.
+  A request can end here. Do not open anything.
+- `pending`: the program accepted the document, before conversion. Both fresh and waiting
+  jobs get this event. For example, a fresh job can arrive as
+  `{"type":"printouts","jobs":[{"id":"0123456789abcdef","state":"pending","offer_only":false,"received_at":"2026-12-13T08:15:00.123Z"}]}`.
+  A client may open a preview in progress once for a new live `pending` ID with explicit
+  `offer_only: false`. Never do that on replay or for an unknown or waiting job.
+- `listed`: the pages are ready under the same ID in `GET /app/printouts`.
+
+A cancelled, discarded, joined-away or sent job disappears from the next set. A refusal
+also names the ID at the top level: `{"type":"refused","id":"0123456789abcdef","reason":"unreadable","jobs":[]}`.
+The other reasons are `too_many_pages` and `full`. Reconcile the whole set even on a refusal.
+Slow readers can miss intermediate states. Reconnect for the current set, not a history.
+
+At a sign-in change, buffer events and read `GET /app/jobs`. Offer all IDs already present,
+including `receiving` IDs, without opening them automatically. Keep that decision when
+processing buffered events and later pages. Retry a failed read without assuming an empty
+set. This boundary does not depend on the clock. A job still in the system queue has no
+program ID until the program admits it.
+
+The first line and printer replies include `waiting` when the program knows the print queue's
 contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
 unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
 On startup and after a pause (`kept`, `stuck` or failed set-up), the program answers printer
@@ -60,17 +85,24 @@ Buffer printout events until `want: true` returns `ready`, including across retr
 reply's `waiting` rather than adding it to the hello count. The count is for the notification
 only. A phone system going offline does not undo `kept`.
 
-For each managed CUPS printout, `GET /app/printouts` gives `offer_only` and, when known,
+For each managed printout, the events, `GET /app/jobs` and `GET /app/printouts` give `offer_only` from acceptance and, when known,
 `queued_at` (UTC, RFC 3339). Use that time for the waiting row, otherwise `received_at`.
 Always offer `offer_only: true`, even after a zero count. Never open or send it automatically.
-Only `false` identifies a fresh CUPS job. At delivery the program checks the single processing
+Only `false` identifies a fresh job. On CUPS the program checks the single processing
 job in the local queue. Its creation time must be later than the last activation of the printer
 on the same computer. Any ID present at startup or activation stays an offer even if the clock
 moves back. CUPS records whole seconds, so the activation second itself, a missing or future
 time and an ambiguous job are offers too. A routine check of a ready printer does not start a
 new activation. On every system `want: false` marks all accepted work `offer_only: true`,
 including pages already listed and conversions that finish after sign-in. The app need not
-have read the list before signing out. Windows does not supply CUPS timestamps.
+have read the list before signing out.
+
+On Windows the program checks the full queue, including jobs still printing, and the account's
+spool file before taking deliveries. A file already there is offered. If a file and jobs are
+both present, the program cannot tell whether the file belongs to one of them, so the count
+is unknown. For a released job it uses the job number and submission time from the spooler.
+Jobs present at activation, submitted no later than activation or missing a reliable time
+are offered. A cancelled job does not change how a later print is classified.
 
 Read `GET /app/printouts` one request at a time and finish applying each answer before the
 next read. If events arrive during a read, read again. Both printer routes report `pending`:
