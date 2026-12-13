@@ -87,6 +87,18 @@ func (c *Call) Bridge() asterisk.BridgeID {
 // current step.
 func (c *Call) partiesChanged() { c.companionsDue = true }
 
+func (c *Call) beforePartyChange() bool {
+	for _, companion := range c.companions {
+		if observer, ok := companion.(interface{ BeforePartyChange(*Call) }); ok {
+			observer.BeforePartyChange(c)
+			if c.ended {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // stepDone runs after every event, timer and request the loop handled: it
 // attaches the companions of calls answered for the first time and tells
 // companions about changed parties.

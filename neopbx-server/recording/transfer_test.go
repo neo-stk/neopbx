@@ -1,12 +1,123 @@
 package recording
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
+
+type recordingProbe struct {
+	asterisk.Port
+	clock           *clock.Manual
+	failures, stops int
+	first           string
+	bridge          asterisk.BridgeID
+	live, overlap   bool
+}
+
+func (probe *recordingProbe) Record(ctx context.Context, req asterisk.RecordRequest) error {
+	err := probe.Port.Record(ctx, req)
+	if err == nil && probe.first == "" {
+		probe.first, probe.bridge, probe.live = req.Name, req.Bridge, true
+	}
+	return err
+}
+
+func (probe *recordingProbe) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, channel asterisk.ChannelID, opts asterisk.BridgeOptions) error {
+	err := probe.Port.AddToBridge(ctx, bridge, channel, opts)
+	if err == nil && probe.bridge == bridge && probe.live {
+		probe.overlap = true
+		probe.clock.Advance(400 * time.Millisecond)
+	}
+	return err
+}
+
+func (probe *recordingProbe) StopRecording(ctx context.Context, name string) error {
+	if name == probe.first {
+		probe.stops++
+		if probe.stops <= probe.failures {
+			probe.clock.Advance(400 * time.Millisecond)
+			return errors.New("recording stop failed")
+		}
+		probe.live = false
+	}
+	return probe.Port.StopRecording(ctx, name)
+}
+
+func (probe *recordingProbe) install(cfg *engine.Config) {
+	probe.Port = cfg.Asterisk
+	probe.clock = cfg.Clock.(*clock.Manual)
+	cfg.Asterisk = probe
+}
+
+func TestTheOldMixEndsBeforeAdmittingAnotherParty(t *testing.T) {
+	for _, operation := range []string{"transfer", "join", "merge", "retry", "stop unavailable"} {
+		t.Run(operation, func(t *testing.T) {
+			probe := &recordingProbe{}
+			if operation == "retry" {
+				probe.failures = 1
+			} else if operation == "stop unavailable" {
+				probe.failures = 100
+			}
+			rules := []Rule{serverRule(ModeAlways), {ID: "2", Enabled: true, AppliesTo: AppliesExtension, TargetID: "3", Direction: DirectionAll, Mode: ModeOnDemand, Protect: true}}
+			harness := newEngineHarness(t, rules, probe.install, func(settings *Settings) { settings.Stereo = false })
+			caller := harness.phone(harness.ext("1", "201", "10"), "a1", fake.Behaviour{})
+			agent := harness.phone(harness.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+			target := harness.phone(harness.ext("3", "203", "10"), "c1", fake.Behaviour{AnswerAfter: time.Second})
+			caller.Dial("202")
+			harness.advance(5 * time.Second)
+			if !caller.TalksTo(agent) || !probe.live {
+				t.Fatal("first conversation not recorded")
+			}
+			if operation == "join" || operation == "merge" {
+				agent.Hold()
+				agent.Dial("203")
+				harness.advance(3 * time.Second)
+			}
+			boundary := harness.clk.Now()
+			var err error
+			switch operation {
+			case "merge":
+				err = harness.eng.Merge(t.Context(), "c1", "c2", "2")
+			case "join":
+				err = harness.eng.JoinCalls(t.Context(), "c1", "c2", "2")
+			default:
+				err = harness.eng.Transfer(t.Context(), "c1", "2", "203")
+			}
+			harness.advance(4 * time.Second)
+			if operation == "stop unavailable" {
+				if err == nil || target.Calls() != 0 || caller.Calls() != 0 {
+					t.Error("call continued with the old recorder still active")
+				}
+			} else if err != nil || !caller.TalksTo(target) {
+				t.Fatalf("new conversation not connected: %v", err)
+			}
+			if probe.overlap || (probe.failures > 0 && probe.stops < 2) {
+				t.Errorf("recording during admission: %v, stops: %d", probe.overlap, probe.stops)
+			}
+			caller.HangUp()
+			agent.HangUp()
+			harness.advance(40 * time.Second)
+			rows := harness.recordings()
+			spans := harness.segments("c1", "recording")
+			if len(rows) != 1 || len(spans) != 1 || !spans[0].EndedAt.Equal(boundary) {
+				t.Fatalf("want one recording ending at %v, got %+v", boundary, spans)
+			}
+			info, audio := harness.file(rows[0])
+			if want := int(boundary.Sub(spans[0].StartedAt)/time.Second) * info.Rate; len(audio) != want {
+				t.Errorf("first recording has %d samples, want %d", len(audio), want)
+			}
+			harness.assertClean()
+		})
+	}
+}
 
 // A recording an extension's rule asked for ends when that extension
 // transfers the call away, and does not start again for new parties no

@@ -42,8 +42,10 @@ When the call is answered the recorder applies the rules (below). When they say 
    a channel in a bridge cannot be recorded by itself, so snooping each party is the way ARI offers
    to keep them apart. A call of three, or a snoop that fails, is recorded from the bridge, mixed:
    `npr-<id>-m`.
-4. When the parties change, the span ends and a new one starts with the new parties, so one file
-   never mixes two pairs of people. When the call ends, the span ends.
+4. The recording ends before a transfer, a merge or parking. When people start talking again,
+   the rules for those people decide whether a new recording starts. The recording file ends
+   with the conversation even if stopping takes longer. If the recorder still cannot be stopped
+   after a second attempt, the call ends before anyone else joins.
 
 Asterisk writes 16-bit PCM WAV files at 8 kHz (`format=wav`) into the spool folder's `recording/`.
 When a span ended and every track finished, the service fetches the tracks over ARI

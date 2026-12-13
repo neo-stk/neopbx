@@ -233,7 +233,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	case DecideEmergency:
 		app = newOutboundDial(d, true)
 	}
-	if app == nil {
+	if app == nil || !c.beforePartyChange() {
 		return ErrTransferRefused
 	}
 
@@ -353,6 +353,13 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	result := LegTransferred
 	if merge {
 		result = LegMerged
+	}
+	if !c1.beforePartyChange() {
+		return ErrTransferRefused
+	}
+	if !c2.beforePartyChange() {
+		c1.partiesChanged()
+		return ErrTransferRefused
 	}
 	if phone {
 		c1.progress(x, asterisk.TransferAnswered)

@@ -96,12 +96,13 @@ type pendingStart struct {
 
 // recorder is the companion that records one call.
 type recorder struct {
-	svc       *Service
-	decision  Decision
-	span      *span
-	pending   *pendingStart
-	announced bool
-	objected  bool
+	svc        *Service
+	decision   Decision
+	span       *span
+	pending    *pendingStart
+	announced  bool
+	continuing bool
+	objected   bool
 	// stopped is set when someone stopped the recording, so a change of
 	// parties does not start it again.
 	stopped   bool
@@ -167,6 +168,19 @@ func (r *recorder) facts(c *engine.Call) Facts {
 	return f
 }
 
+func (r *recorder) BeforePartyChange(c *engine.Call) {
+	r.announced = false
+	if r.pending != nil {
+		playback := r.pending.playback
+		r.pending = nil
+		_ = c.StopPlaybackFor(playback)
+		r.continuing = true
+	}
+	if r.span != nil {
+		r.continuing = r.endSpan(c, "parties_changed") == nil
+	}
+}
+
 func (r *recorder) Changed(c *engine.Call) {
 	r.decision = Decide(r.svc.rules(), r.facts(c))
 	if r.pending != nil && r.pending.parties != partyKey(c) {
@@ -180,13 +194,12 @@ func (r *recorder) Changed(c *engine.Call) {
 		r.autoTried, r.flowTried, r.announced = false, false, false
 		return
 	}
-	if r.span != nil {
-		key := partyKey(c)
-		if key == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
+	if r.span != nil || r.continuing {
+		r.continuing = false
+		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
 			return
 		}
-		r.endSpan(c, "parties_changed")
-		if refused(c) {
+		if r.endSpan(c, "parties_changed") != nil || refused(c) {
 			return
 		}
 		// The new parties are recorded only when the rules still ask for it
@@ -528,7 +541,9 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 	switch action {
 	case ActionStop:
 		r.stopped = true
-		r.endSpan(c, "stopped")
+		if err := r.endSpan(c, "stopped"); err != nil {
+			return err
+		}
 		r.play(c, "recording.stopped")
 	case ActionPause:
 		if r.span.paused {
@@ -576,11 +591,22 @@ func (r *recorder) play(c *engine.Call, key string) {
 	}
 }
 
+func stopTrack(c *engine.Call, name string) error {
+	var err error
+	for range 2 {
+		err = c.StopRecordingFor(name)
+		if err == nil || errors.Is(err, asterisk.ErrNotFound) {
+			return nil
+		}
+	}
+	return err
+}
+
 // endSpan stops the span's recordings and hands the span to the service.
-func (r *recorder) endSpan(c *engine.Call, result string) {
+func (r *recorder) endSpan(c *engine.Call, result string) error {
 	sp := r.span
 	if sp == nil {
-		return
+		return nil
 	}
 	r.span = nil
 	now := c.Now()
@@ -601,9 +627,10 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		}
 	}
 	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result}
+	var stopErr error
 	for i, t := range sp.tracks {
 		if t.asked && !t.done {
-			_ = c.StopRecordingFor(t.name)
+			stopErr = errors.Join(stopErr, stopTrack(c, t.name))
 		}
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
@@ -626,10 +653,16 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		// Nothing of the fax goes into the file, also when Asterisk
 		// stops the tracks late (a slow or lost stop command).
 		e.LimitMS = (now.Sub(first) + faxCutSlack).Milliseconds()
+	} else if result == "parties_changed" || result == "stopped" || stopErr != nil {
+		e.LimitMS = max(1, now.Sub(sp.start).Milliseconds())
 	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
+	if stopErr != nil && (result == "parties_changed" || result == "stopped") {
+		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
+	}
+	return stopErr
 }
 
 // Moved follows a party to its new device (engine.Mover). A mixed
