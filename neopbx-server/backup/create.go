@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,7 +127,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	m.SecretFingerprint = Fingerprint(secret)
 	key, err := storage.NewSpeechKey(secret)
 	if err == nil {
-		err = key.ProtectExisting(ctx, env.Store)
+		err = key.ProtectExisting(ctx, env.Store, slog.Default())
 	}
 	if err != nil {
 		return nil, fmt.Errorf("transcripts of encrypted recordings are still being protected; try again shortly: %w", err)

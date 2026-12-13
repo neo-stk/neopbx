@@ -152,11 +152,11 @@ func (s *Service) RequestSummary(ctx context.Context, source, id, department str
 	if !s.Settings().SummarizesDepartment(department) {
 		return ErrDepartment
 	}
-	text, _, err := s.sourceText(ctx, source, id)
+	result, err := s.Result(ctx, source, id)
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(result.Text) == "" {
 		return ErrNoTranscript
 	}
 	return s.queueSummary(ctx, source, id)
@@ -347,13 +347,28 @@ func (s *Service) transcribeRecording(ctx context.Context, j *job) (string, erro
 			return fail(eng.Name, err)
 		}
 	}
-	if err := s.o.Store.InTx(ctx, func(tx *store.Tx) error {
+	save := func(tx *store.Tx) error {
+		if err := recording.SaveTranscript(ctx, tx, j.SourceID, recording.TranscriptDone, text); err != nil {
+			return err
+		}
 		if err := saveTranscript(ctx, tx, key, SourceRecording, j.SourceID, merged, eng.Name, eng.Model, time.Since(start), audioMS, s.o.Now()); err != nil {
 			return err
 		}
-		return recording.SaveTranscript(ctx, tx, j.SourceID, recording.TranscriptDone, text)
-	}); err != nil {
-		return eng.Name, err
+		if key != nil {
+			return clearUnreadableSummary(ctx, tx, key, j.SourceID)
+		}
+		return nil
+	}
+	for attempt := 0; attempt < 3; attempt++ {
+		err = s.o.Store.InTx(ctx, save)
+		if !abortedSave(err) || ctx.Err() != nil {
+			break
+		}
+	}
+	if err != nil {
+		_, markErr := s.o.Store.Exec(ctx, `UPDATE recordings SET transcript_state = ? WHERE id = ? AND transcript_state = ?`,
+			recording.TranscriptFailed, j.SourceID, recording.TranscriptPending)
+		return eng.Name, errors.Join(err, markErr)
 	}
 	if text != "" && s.Settings().SummarizeRecordings && s.Settings().SummarizesDepartment(row.DepartmentID) {
 		_ = s.queueSummary(ctx, SourceRecording, j.SourceID)

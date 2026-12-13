@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -24,11 +26,10 @@ func ReadProgress(ctx context.Context, db store.Querier) (Progress, error) {
 }
 
 func (key *SpeechKey) ReadSpeech(progress Progress, id, field, value string) (string, error) {
-	plain, err := key.OpenSpeech(id, field, value)
-	if err != nil && key != nil && progress != complete && id > string(progress) {
+	if key != nil && progress != complete && id > string(progress) && !strings.HasPrefix(value, SpeechPrefix) {
 		return value, nil
 	}
-	return plain, err
+	return key.OpenSpeech(id, field, value)
 }
 
 type speechRow struct {
@@ -37,7 +38,7 @@ type speechRow struct {
 
 var errChanged = errors.New("recording speech changed during conversion")
 
-func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB) error {
+func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB, logger *slog.Logger) error {
 	for {
 		cursor, err := ReadProgress(ctx, db)
 		if err != nil || cursor == complete {
@@ -51,6 +52,7 @@ func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB) error {
 		if len(batch) == batchSize {
 			next = batch[len(batch)-1].id
 		}
+		unreadable := 0
 		err = db.InTx(ctx, func(tx *store.Tx) error {
 			if err := changedOne(tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
 				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
@@ -58,14 +60,21 @@ func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB) error {
 				return err
 			}
 			for _, row := range batch {
-				if err := key.protectRow(ctx, tx, row); err != nil {
+				damaged, err := key.protectRow(ctx, tx, row)
+				if err != nil {
 					return err
+				}
+				if damaged {
+					unreadable++
 				}
 			}
 			return nil
 		})
 		if errors.Is(err, errChanged) {
 			continue
+		}
+		if err == nil && unreadable != 0 {
+			logger.Warn("kept unreadable recording speech unchanged during conversion", "count", unreadable)
 		}
 		if err != nil || next == complete {
 			return err
@@ -93,35 +102,39 @@ func readBatch(ctx context.Context, db *store.DB, cursor Progress) ([]speechRow,
 	return batch, rows.Err()
 }
 
-func (key *SpeechKey) protectRow(ctx context.Context, tx *store.Tx, row speechRow) error {
+func (key *SpeechKey) protectRow(ctx context.Context, tx *store.Tx, row speechRow) (bool, error) {
+	unreadable := false
 	seal := func(field, value string) (string, error) {
-		if _, err := key.OpenSpeech(row.id, field, value); err == nil {
+		if strings.HasPrefix(value, SpeechPrefix) {
+			if _, err := key.OpenSpeech(row.id, field, value); err != nil {
+				unreadable = true
+			}
 			return value, nil
 		}
 		return key.SealSpeech(row.id, field, value)
 	}
 	text, err := seal("transcript", row.text)
 	if err != nil {
-		return err
+		return false, err
 	}
 	segments, err := seal("segments", row.segments)
 	if err != nil {
-		return err
+		return false, err
 	}
 	summary, err := seal("summary", row.summary)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if text == row.text && segments == row.segments && summary == row.summary {
-		return nil
+		return unreadable, nil
 	}
 	if err := changedOne(tx.Exec(ctx, `UPDATE recordings SET transcript = ? WHERE id = ? AND encrypted = 1 AND transcript = ?`, text, row.id, row.text)); err != nil {
-		return err
+		return false, err
 	}
 	if segments == row.segments && summary == row.summary {
-		return nil
+		return unreadable, nil
 	}
-	return changedOne(tx.Exec(ctx, `UPDATE speech_results SET segments = ?, summary = ?
+	return unreadable, changedOne(tx.Exec(ctx, `UPDATE speech_results SET segments = ?, summary = ?
 		WHERE recording_id = ? AND segments = ? AND summary = ?`, segments, summary, row.id, row.segments, row.summary))
 }
 

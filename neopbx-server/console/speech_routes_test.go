@@ -1,8 +1,10 @@
 package console
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -10,6 +12,8 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"github.com/neodeskapp/neopbx/neopbx-server/transcripts"
 )
@@ -392,6 +396,111 @@ func TestEncryptedTranscriptSearchFollowsTheRecording(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+type repairSummary struct{}
+
+func (repairSummary) Generate(context.Context, speech.GenerateRequest) (string, error) {
+	return "new summary", nil
+}
+
+func TestUnreadableSpeechRefusesSummaryButAcceptsRepair(t *testing.T) {
+	for _, field := range []string{"transcript", "segments", "summary"} {
+		t.Run(field, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				testSpeechRepair(t, db, field)
+			})
+		})
+	}
+}
+
+func testSpeechRepair(t *testing.T, db *store.DB, damaged string) {
+	ctx := t.Context()
+	srv := newServer(t, db, nil)
+	owner := srv.setup()
+	department := defaultDepartment(t, owner)
+	const id = "00000000000000d1"
+	const path = "/api/speech/recordings/" + id
+	file := addRecording(t, srv, id, department)
+	key := srv.srv.deps.Recording.Key()
+	audio, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sealed bytes.Buffer
+	if err := key.Encrypt(&sealed, bytes.NewReader(audio), int64(len(audio))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, sealed.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	protect := func(field, value string) string {
+		if field == damaged {
+			return recording.SpeechPrefix + "damaged"
+		}
+		stored, err := key.SealSpeech(id, field, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stored
+	}
+	text, segments, summary := protect("transcript", "old"), protect("segments", `[{"text":"old"}]`), protect("summary", "old summary")
+	if _, err := db.Exec(ctx, `UPDATE recordings SET encrypted = 1, size_bytes = ?, transcript_state = 'done', transcript = ? WHERE id = ?`, sealed.Len(), text, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO speech_results (recording_id, segments, summary, summary_state, created_at, updated_at)
+		VALUES (?, ?, ?, 'done', '2026-12-05T08:00:00.000Z', '2026-12-05T08:00:00.000Z')`, id, segments, summary); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetConfig(ctx, storage.ProgressSetting, "done"); err != nil {
+		t.Fatal(err)
+	}
+	service := srv.srv.deps.Speech
+	service.Registry().Add("test", func(speech.Settings, speech.Role) (speech.Engine, error) {
+		return speech.Engine{Name: "test", Text: repairSummary{}, STT: wordsSTT{"repaired"}}, nil
+	})
+	settings := service.Settings()
+	settings.TextGeneration, settings.Transcription = "test", "test"
+	settings.SummaryDepartmentIDs = []string{department}
+	service.Apply(settings)
+	if answer := owner.do("POST", path+"/summarize", nil); answer.status != 409 || answer.code() != "recording_unreadable" {
+		t.Errorf("summary: %d %s", answer.status, answer.code())
+	}
+	var unchanged int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM recordings r JOIN speech_results s ON s.recording_id = r.id
+		WHERE r.id = ? AND r.transcript_state = 'done' AND r.transcript = ? AND s.segments = ? AND s.summary = ? AND s.summary_state = 'done'`, id, text, segments, summary).Scan(&unchanged); err != nil {
+		t.Fatal(err)
+	}
+	if pending, _ := service.QueueList(); unchanged != 1 || len(pending) != 0 {
+		t.Errorf("refused summary: unchanged rows %d, queued %d", unchanged, len(pending))
+	}
+	log := owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit")
+	if strings.Contains(string(log.raw), `"speech.summary_requested"`) {
+		t.Error("refused summary was audited as requested")
+	}
+	answer := owner.do("POST", path+"/transcribe", nil).want(t, 202, "repair").data()
+	if answer["transcript_state"] != "pending" || answer["text"] != "" || answer["summary"] != "" || answer["source_id"] != id {
+		t.Error("repair response should contain pending state without old text")
+	}
+	if pending, _ := service.QueueList(); len(pending) != 1 || pending[0].Kind != transcripts.JobTranscript {
+		t.Fatalf("repair queue: %+v", pending)
+	}
+	readyLocalEngine(t, srv, "repaired")
+	waitForSpeech(t, "repair", func() bool {
+		pending, done := service.QueueList()
+		return len(pending) == 0 && len(done) != 0
+	})
+	result := owner.do("GET", path, nil).want(t, 200, "after repair").data()
+	if result["text"] != "repaired" || result["transcript_state"] != "done" || len(result["segments"].([]any)) != 1 {
+		t.Error("repair did not restore the transcript and segments")
+	}
+	if damaged == "summary" {
+		if result["summary"] != "" || result["summary_state"] != "none" {
+			t.Error("repair left an unreadable summary")
+		}
+	} else if result["summary"] != "old summary" || result["summary_state"] != "done" {
+		t.Error("repair discarded a readable summary")
 	}
 }
 

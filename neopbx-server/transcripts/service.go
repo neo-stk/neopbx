@@ -350,7 +350,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer wg.Wait()
 	wg.Go(func() {
 		for {
-			err := s.recordingKey.ProtectExisting(ctx, s.o.Store)
+			err := s.recordingKey.ProtectExisting(ctx, s.o.Store, s.log)
 			if err == nil || ctx.Err() != nil {
 				return
 			}

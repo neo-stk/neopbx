@@ -8,12 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 func (env *env) encryptedRecording(department int64, parties ...int64) string {
@@ -63,7 +65,7 @@ func (env *env) protectRestoredSpeech() *Service {
 		env.t.Fatal(err)
 	}
 	service := env.reopen(secret)
-	if err := service.recordingKey.ProtectExisting(env.ctx, env.db); err != nil {
+	if err := service.recordingKey.ProtectExisting(env.ctx, env.db, service.log); err != nil {
 		env.t.Fatal(err)
 	}
 	return service
@@ -137,40 +139,67 @@ func TestLegacyTranscriptBeginningWithTheMarker(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		env := newEnv(t, db, nil)
 		env.close()
-		if err := db.DeleteConfig(env.ctx, "recording.speech.v1"); err != nil {
+		if err := db.DeleteConfig(env.ctx, storage.ProgressSetting); err != nil {
 			t.Fatal(err)
 		}
-		id := env.encryptedRecording(1)
-		const original = recording.SpeechPrefix + " invoice"
-		if err := recording.SaveTranscript(env.ctx, db, id, recording.TranscriptDone, original); err != nil {
-			t.Fatal(err)
+		other := env.reopen(secret + "-other")
+		fields := []string{"transcript", "segments", "summary"}
+		originals := map[string][3]string{}
+		for index, field := range append(fields, "literal") {
+			id := env.encryptedRecording(1)
+			values := [3]string{"invoice", `[{"text":"invoice"}]`, "invoice summary"}
+			if field == "literal" {
+				values[0] = recording.SpeechPrefix + " invoice"
+			} else {
+				sealed, err := other.recordingKey.SealSpeech(id, field, values[index])
+				if err != nil {
+					t.Fatal(err)
+				}
+				values[index] = sealed
+			}
+			if err := recording.SaveTranscript(env.ctx, db, id, recording.TranscriptDone, values[0]); err != nil {
+				t.Fatal(err)
+			}
+			if err := setSummary(env.ctx, db, SourceRecording, id, SummaryDone, values[2], "fake-text", "", "", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(env.ctx, `UPDATE speech_results SET segments = ? WHERE recording_id = ?`, values[1], id); err != nil {
+				t.Fatal(err)
+			}
+			originals[id] = values
 		}
-		env.svc = env.reopen(secret)
 		check := func() {
 			t.Helper()
-			result, err := env.svc.Result(env.ctx, SourceRecording, id)
-			if err != nil || result.Text != original {
-				t.Fatalf("legacy transcript: %q, %v", result.Text, err)
+			for id := range originals {
+				if _, err := env.svc.Result(env.ctx, SourceRecording, id); !errors.Is(err, recording.ErrDecrypt) {
+					t.Errorf("unreadable result %s returned %v", id, err)
+				}
 			}
 			hits, total, err := env.svc.Search(env.ctx, Scope{RecordingCond: "1=1"}, SearchQuery{Text: "invoice"})
-			if err != nil || total != 1 || len(hits) != 1 || hits[0].Snippet != original {
-				t.Fatalf("legacy search: %+v, total %d, %v", hits, total, err)
+			if err != nil || total != 0 || len(hits) != 0 {
+				t.Errorf("unreadable results in search: total %d, %v", total, err)
 			}
 		}
 		check()
+		var logs bytes.Buffer
+		env.svc.log = slog.New(slog.NewTextHandler(&logs, nil))
 		env.start()
 		env.waitForProtection()
 		env.close()
+		if !strings.Contains(logs.String(), "count=4") || strings.Contains(logs.String(), "invoice") {
+			t.Error("conversion must count unreadable recordings without logging their content")
+		}
 		check()
-		var stored string
-		if err := db.QueryRow(env.ctx, `SELECT transcript FROM recordings WHERE id = ?`, id).Scan(&stored); err != nil || strings.Contains(stored, "invoice") {
-			t.Fatalf("legacy speech was not protected: %v", err)
-		}
-		if err := recording.SaveTranscript(env.ctx, db, id, recording.TranscriptDone, original); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := env.reopen(secret).Result(env.ctx, SourceRecording, id); !errors.Is(err, recording.ErrDecrypt) {
-			t.Errorf("invalid value after conversion: %v", err)
+		for id, original := range originals {
+			for index, stored := range env.storedSpeech(id) {
+				if strings.HasPrefix(original[index], recording.SpeechPrefix) {
+					if stored != original[index] {
+						t.Errorf("conversion rewrote unreadable %s", fields[index])
+					}
+				} else if plain, err := env.rec.Key().OpenSpeech(id, fields[index], stored); err != nil || plain != original[index] {
+					t.Errorf("conversion did not protect neighbouring %s: %v", fields[index], err)
+				}
+			}
 		}
 	})
 }
@@ -228,6 +257,116 @@ func TestConversionRereadsChangedSpeech(t *testing.T) {
 	result, err := service.Result(env.ctx, SourceRecording, id)
 	if !changed || err != nil || result.Summary != "new summary" || len(result.Segments) != 1 || result.Segments[0].Text != "invoice" {
 		t.Fatalf("concurrent summary change: %+v, changed %t, %v", result, changed, err)
+	}
+}
+
+func TestConversionAndRetranscriptionLockInTheSameOrder(t *testing.T) {
+	db := storetest.PostgresMigrated(t)
+	env := newEnv(t, db, nil)
+	env.close()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	id := env.encryptedRecording(1)
+	if err := db.DeleteConfig(ctx, storage.ProgressSetting); err != nil {
+		t.Fatal(err)
+	}
+	if err := recording.SaveTranscript(ctx, db, id, recording.TranscriptDone, "old transcript"); err != nil {
+		t.Fatal(err)
+	}
+	if err := setSummary(ctx, db, SourceRecording, id, SummaryDone, "old summary", "fake-text", "", "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.svc.RequestTranscript(ctx, SourceRecording, id); err != nil {
+		t.Fatal(err)
+	}
+	conversionHasRecording := make(chan struct{})
+	jobWantsRecording := make(chan struct{})
+	var conversionOnce, jobOnce sync.Once
+	defer db.SetQueryHook(func(ctx context.Context, query string) {
+		switch {
+		case strings.Contains(query, "UPDATE speech_results SET segments ="):
+			conversionOnce.Do(func() {
+				close(conversionHasRecording)
+				select {
+				case <-jobWantsRecording:
+				case <-ctx.Done():
+				}
+			})
+		case strings.Contains(query, "UPDATE recordings SET transcript_state ="):
+			jobOnce.Do(func() { close(jobWantsRecording) })
+		case strings.Contains(query, "UPDATE speech_results SET language ="):
+			select {
+			case <-jobWantsRecording:
+			default:
+				t.Error("the job locks speech results before the recording")
+			}
+		}
+	})()
+	finished := make(chan error, 1)
+	go func() { finished <- env.svc.recordingKey.ProtectExisting(ctx, db, env.svc.log) }()
+	select {
+	case <-conversionHasRecording:
+	case err := <-finished:
+		t.Fatalf("conversion never reached the speech row: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	env.svc.run(ctx, env.svc.next())
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	result, err := env.svc.Result(ctx, SourceRecording, id)
+	if err != nil || result.TranscriptState != recording.TranscriptDone || len(result.Segments) != 2 || !strings.Contains(result.Text, "low") {
+		t.Errorf("repeat during conversion: state %s, segments %d, %v", result.TranscriptState, len(result.Segments), err)
+	}
+}
+
+func TestAbortedTranscriptSaveRetriesWithoutRunningTheEngineAgain(t *testing.T) {
+	db := storetest.PostgresMigrated(t)
+	env := newEnv(t, db, nil)
+	env.close()
+	id := env.encryptedRecording(1)
+	for _, query := range []string{
+		`CREATE SEQUENCE save_attempt`,
+		`CREATE FUNCTION abort_first_save() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF nextval('save_attempt') = 1 THEN RAISE EXCEPTION 'abort save' USING ERRCODE = '40P01'; END IF;
+			RETURN NEW;
+		END $$`,
+		`CREATE TRIGGER abort_save BEFORE UPDATE OF segments ON speech_results FOR EACH ROW EXECUTE FUNCTION abort_first_save()`,
+	} {
+		if _, err := db.Exec(env.ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := env.svc.RequestTranscript(env.ctx, SourceRecording, id); err != nil {
+		t.Fatal(err)
+	}
+	env.svc.run(t.Context(), env.svc.next())
+	result, err := env.svc.Result(env.ctx, SourceRecording, id)
+	pending, done := env.svc.QueueList()
+	if err != nil || result.TranscriptState != recording.TranscriptDone || len(result.Segments) != 2 || env.stt.calls != 2 || len(pending) != 0 || len(done) != 1 || !done[0].OK {
+		t.Errorf("state %s, %d segments, %d channel requests, %d pending, done %+v, %v", result.TranscriptState, len(result.Segments), env.stt.calls, len(pending), done, err)
+	}
+	previous := env.storedSpeech(id)
+	if _, err := db.Exec(env.ctx, `CREATE OR REPLACE FUNCTION abort_first_save() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			PERFORM nextval('save_attempt');
+			RAISE EXCEPTION 'abort every save' USING ERRCODE = '40001';
+		END $$`); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.svc.RequestTranscript(env.ctx, SourceRecording, id); err != nil {
+		t.Fatal(err)
+	}
+	env.svc.run(t.Context(), env.svc.next())
+	var attempts int
+	if err := db.QueryRow(env.ctx, `SELECT last_value FROM save_attempt`).Scan(&attempts); err != nil {
+		t.Fatal(err)
+	}
+	state, _ := env.recordingState(id)
+	if state != recording.TranscriptFailed || attempts != 5 || env.stt.calls != 4 || env.storedSpeech(id) != previous {
+		t.Errorf("persistent abort: state %s, total attempts %d, channel requests %d", state, attempts, env.stt.calls)
 	}
 }
 

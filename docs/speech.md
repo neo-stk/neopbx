@@ -193,6 +193,10 @@ service fills it; `POST /api/speech/speak` speaks a text as a WAV file for the s
   recordings per transaction. Large collections take longer and add database and disk work.
   You can read and search transcripts during the conversion. If the server stops, it resumes
   from the last committed batch. A new backup finishes the conversion before copying the database.
+  Stop all servers running an older version before upgrading so they cannot write more plain text.
+- The conversion leaves unreadable protected fields unchanged and logs how many recordings it affected.
+  A legacy transcript starting with the literal encryption marker is also unreadable. You can transcribe the audio again.
+  A summary request for an unreadable result leaves the previous summary and the queue alone.
 - Reading a transcript checks the same rights as playing the audio, and writes
   `speech.transcript_read`, as playing a recording does.
 - Nothing is sent anywhere by default: transcription is local, the other roles are off.

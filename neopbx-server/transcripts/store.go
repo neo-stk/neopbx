@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 )
 
@@ -132,10 +133,30 @@ func ensureRow(ctx context.Context, q store.Querier, source, id string, now time
 		return nil
 	}
 	_, err := q.Exec(ctx, `INSERT INTO speech_results (`+col+`, created_at, updated_at) VALUES (?, ?, ?)`, sourceKey(source, id), ts, ts)
-	if err != nil {
+	if err != nil && !abortedSave(err) {
 		return ErrGone
 	}
-	return nil
+	return err
+}
+
+func abortedSave(err error) bool {
+	var databaseError interface{ SQLState() string }
+	return errors.As(err, &databaseError) && (databaseError.SQLState() == "40P01" || databaseError.SQLState() == "40001")
+}
+
+func clearUnreadableSummary(ctx context.Context, tx *store.Tx, key *recording.Key, id string) error {
+	var summary string
+	var progress storage.Progress
+	if err := tx.QueryRow(ctx, `SELECT summary, COALESCE((SELECT value FROM server_config WHERE key = ?), '')
+		FROM speech_results WHERE recording_id = ?`, storage.ProgressSetting, id).Scan(&summary, &progress); err != nil {
+		return err
+	}
+	if _, err := key.ReadSpeech(progress, id, "summary", summary); err == nil {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE speech_results SET summary = '', summary_state = ?, summary_engine = '',
+		summary_model = '', summary_error = '', summarized_at = NULL WHERE recording_id = ?`, SummaryNone, id)
+	return err
 }
 
 // ErrGone says the message or recording was deleted while a job ran.

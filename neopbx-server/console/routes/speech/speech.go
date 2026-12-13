@@ -555,6 +555,15 @@ func (h *handlers) requested(w http.ResponseWriter, r *http.Request, action, sou
 		routeutil.Internal(w, r, "audit", err)
 		return
 	}
+	if source == transcripts.SourceRecording && action == "speech.transcript_requested" {
+		result := transcripts.Result{
+			Source: source, SourceID: id, DepartmentID: strconv.FormatInt(dept, 10),
+			TranscriptState: recording.TranscriptPending, SummaryState: transcripts.SummaryNone,
+			Segments: []sp.Segment{}, Speakers: []transcripts.Speaker{},
+		}
+		httpx.WriteJSON(w, r, http.StatusAccepted, map[string]any{"success": true, "data": result})
+		return
+	}
 	h.answer(w, r, source, id, dept, false, http.StatusAccepted)
 }
 
