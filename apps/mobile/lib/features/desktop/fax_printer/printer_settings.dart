@@ -61,6 +61,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
           key: const ValueKey('desktop-fax-printer'),
           icon: FaxIcons.fax,
           label: l10n.desktopFaxSettingsTitle,
+          subtitle: text,
           switchValue: enabled,
           onPressed: fixed != null || !policy.hasValue || view.busy
               ? null
@@ -74,11 +75,6 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
                   }
                 },
         ),
-        if (text != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
-            child: Text(text, style: NeoText.body.copyWith(color: context.neo.ink2)),
-          ),
         if (!view.busy && admin)
           NeoButton(
             key: const ValueKey('desktop-fax-setup'),

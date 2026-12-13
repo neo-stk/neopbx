@@ -141,7 +141,10 @@ void main() {
     await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
     await _settle(tester);
     expect(tester.widget<LineRow>(row).switchValue, isTrue);
-    expect(find.textContaining('Your account may not add printers'), findsWidgets);
+    final explanation = find.descendant(of: row, matching: find.textContaining('Your account may not add printers'));
+    final label = find.descendant(of: row, matching: find.text('Fax printer'));
+    expect(tester.getTopLeft(explanation).dx, tester.getTopLeft(label).dx);
+    expect(tester.getTopLeft(explanation).dy, greaterThanOrEqualTo(tester.getBottomLeft(label).dy));
     final setup = find.byKey(const ValueKey('desktop-fax-setup'));
     if (defaultTargetPlatform == TargetPlatform.windows) {
       expect(setup, findsOneWidget);
