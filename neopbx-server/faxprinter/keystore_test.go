@@ -25,7 +25,7 @@ echo "$@" >> ` + log + `
 case "$1" in
 store) cat > ` + kept + ` ;;
 lookup) [ -f ` + kept + ` ] && cat ` + kept + ` || exit 1 ;;
-clear) rm -f ` + kept + ` ;;
+clear) [ -f ` + kept + ` ] && rm ` + kept + ` || exit 1 ;;
 esac
 `
 	case "security":
@@ -34,7 +34,7 @@ echo "$@" >> ` + log + `
 case "$1" in
 -i) read -r line; echo "$line" | sed 's/.* -w //' > ` + kept + ` ;;
 find-generic-password) [ -f ` + kept + ` ] && cat ` + kept + ` || exit 44 ;;
-delete-generic-password) rm -f ` + kept + ` ;;
+delete-generic-password) [ -f ` + kept + ` ] && rm ` + kept + ` || exit 44 ;;
 esac
 `
 	}
@@ -103,12 +103,37 @@ func TestSavingToTheKeyStoreMustReadBackFromThatStore(t *testing.T) {
 	}
 }
 
+func TestRemovingAnAlreadyClearedQueueDoesNotBlockSignOut(t *testing.T) {
+	for _, name := range []string{"secret-tool", "security"} {
+		tools, _ := fakeTool(t, name)
+		store := &KeyStore{Dir: t.TempDir(), Darwin: name == "security", LookPath: func(string) (string, error) { return filepath.Join(tools, name), nil }}
+		if err := store.Save(testSecret); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err := store.Delete(); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+	}
+}
+
 func TestRefusedKeyStoreNeverFallsBackToAnUnsealedCopy(t *testing.T) {
-	store := &KeyStore{Dir: t.TempDir(), LookPath: func(string) (string, error) { return "/bin/false", nil }}
+	tool := filepath.Join(t.TempDir(), "secret-tool")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\necho 'no service' >&2\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	store := &KeyStore{Dir: t.TempDir(), LookPath: func(string) (string, error) { return tool, nil }}
 	if store.Save(testSecret) == nil || store.Delete() == nil {
 		t.Fatal("the store refused the operation")
 	}
 	if _, err := os.Stat(store.file()); !os.IsNotExist(err) {
 		t.Fatal("wrote a copy outside the key store")
+	}
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\n[ \"$1\" = lookup ] && echo still-present || exit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if store.Delete() == nil {
+		t.Fatal("the entry was still there after a failed clear")
 	}
 }
