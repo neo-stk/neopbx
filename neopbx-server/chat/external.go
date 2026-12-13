@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
@@ -16,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"golang.org/x/text/width"
 )
 
 // MaxSMSRunes is the longest text an SMS conversation takes: ten parts.
@@ -54,6 +56,30 @@ func NormalizeAddress(s string) string {
 		return s
 	}
 	return "+" + digits
+}
+
+func smsRecipient(raw string) string {
+	return strings.Map(func(char rune) rune {
+		if char > unicode.MaxASCII {
+			if narrow := width.LookupRune(char).Narrow(); narrow != 0 {
+				char = narrow
+			}
+		}
+		switch {
+		case char >= '0' && char <= '9':
+			return char
+		case unicode.IsDigit(char):
+			first := char
+			for unicode.IsDigit(first - 1) {
+				first--
+			}
+			return '0' + (char-first)%10
+		case unicode.IsSpace(char), unicode.In(char, unicode.Cc, unicode.Cf, unicode.Mn, unicode.Me, unicode.Other_Default_Ignorable_Code_Point),
+			unicode.Is(unicode.Pd, char), strings.ContainsRune("./()[]−⁄∕", char):
+			return -1
+		}
+		return char
+	}, raw)
 }
 
 const contactColumns = `id, department_id, channel, address, name, opted_out_at, created_at, updated_at`
@@ -117,7 +143,7 @@ func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversa
 		if err != nil {
 			return err
 		}
-		return checkTextNumber(ctx, q, account, c.DepartmentID.Int64, ct.Address)
+		return checkTextNumber(ctx, q, account, c.DepartmentID.Int64, smsRecipient(ct.Address))
 	}
 	return nil
 }
@@ -483,14 +509,15 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 	if err != nil {
 		return Conversation{}, err
 	}
-	if _, emergency := plan.Emergency(in.To); emergency {
+	recipient := smsRecipient(in.To)
+	if _, emergency := plan.Emergency(recipient); emergency {
 		return Conversation{}, ErrSMSCallInstead
 	}
 	e, err := calling.GetEmergency(ctx, s.o.DB)
 	if err != nil {
 		return Conversation{}, err
 	}
-	to, err := plan.Dialled(in.To, e.AreaCode)
+	to, err := plan.Dialled(recipient, e.AreaCode)
 	if err != nil {
 		return Conversation{}, ErrNumberInvalid
 	}
@@ -824,6 +851,7 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 		if !ok || !ch.Ready(ctx) {
 			serr = channel.Permanent(errors.New("channel_off"))
 		} else if j.ch == ChannelSMS {
+			j.to = smsRecipient(j.to)
 			serr = checkTextNumber(ctx, s.o.DB, j.account, j.department, j.to)
 			if problem, refused := AsProblem(serr); refused {
 				serr = channel.Permanent(errors.New(problem.Code))

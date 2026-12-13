@@ -178,10 +178,12 @@ tests and screenshots have SMS without a provider.
 - Numbers are E.164. A sender a provider writes as `4930…` or `004930…` becomes `+4930…`; an
   alphanumeric sender stays as it is and cannot get an answer (`chat_contact_not_reachable`). A
   number a person types to start a conversation is read with the server's number plan and area
-  code. Emergency numbers are refused before adding the area code. Call the emergency number
-  instead. New texts and replies follow the sender's extension barring, the conversation's
-  department and server blocks and country limits, and the refused ranges. The outbox checks
-  the destination again before handing a text to the provider, including on retries.
+  code. Chat reads decimal digits from other scripts and ignores spaces, invisible formatting
+  and phone number separators. It checks for emergency numbers before adding the area code.
+  Call the emergency number instead. New texts and replies follow the sender's extension
+  barring, the conversation's department and server blocks and country limits, and the refused
+  ranges. The outbox checks the destination again before handing a text to the provider,
+  including on retries.
 - A message that is only STOP, STOPP, ABMELDEN, ABBESTELLEN, ENDE, UNSUBSCRIBE, CANCEL, END or QUIT
   marks the contact opted out: answers are refused (`chat_contact_opted_out`) until the person
   sends START, ANMELDEN, UNSTOP or SUBSCRIBE, or a supervisor lifts it under Contacts. Both write

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat/chattest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -77,22 +78,43 @@ func TestSMSChecksEmergencyNumbersBeforeLocalExpansionAndOnReply(t *testing.T) {
 			t.Fatal(err)
 		}
 		ben := world.viewer(world.ben)
-		for _, number := range []string{"112", "1 1 0", "+49 (0) 112"} {
+		for _, number := range chattest.EmergencyRecipients {
 			expectTextRefusal(t, world.startText(ben, world.number, number), "chat_sms_call_instead")
-		}
-		var contacts int
-		if err := db.QueryRow(world.ctx, `SELECT COUNT(*) FROM chat_contacts`).Scan(&contacts); err != nil || contacts != 0 {
-			t.Errorf("contacts after refusal: %d, %v", contacts, err)
+			chattest.CheckRows(t, db, 0, 0, 0)
 		}
 		world.inbound("112", "Hello")
-		id := mustID(world.only(ben, "waiting")[0].ID)
+		var id int64
+		if err := db.QueryRow(world.ctx, `SELECT id FROM chat_conversations WHERE state = 'waiting'`).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
 		_, err := world.s.Send(world.ctx, ben, act, id, SendInput{Body: "Answer"})
 		expectTextRefusal(t, err, "chat_sms_call_instead")
-		if err := world.startText(ben, world.number, "23125 112"); err != nil {
+		for _, number := range chattest.EmergencyRecipients {
+			chattest.SetRecipient(t, db, number)
+			_, err := world.s.Send(world.ctx, ben, act, id, SendInput{Body: "Answer"})
+			expectTextRefusal(t, err, "chat_sms_call_instead")
+			chattest.CheckRows(t, db, 1, 1, 1)
+		}
+		if err := world.startText(ben, world.number, "２３١٢٥\u202f1\u200b12"); err != nil {
 			t.Fatal(err)
 		}
 		if count := must(world.s.SendQueued(world.ctx)); count != 1 || world.ch.sent[0].To.Address != "+493023125112" {
 			t.Errorf("simulator received %d messages, want only the ordinary local number", count)
+		}
+		if err := world.startText(ben, world.number, "23125 112"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(world.ctx, `UPDATE chat_contacts SET address = ? WHERE address = '+493023125112'`, "+49\u202f１\u200b١2"); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if count := must(world.s.SendQueued(world.ctx)); count != 0 || len(world.ch.sent) != 1 {
+				t.Fatal("an emergency text reached the simulator")
+			}
+		}
+		var reason string
+		if err := db.QueryRow(world.ctx, `SELECT delivery_error FROM chat_messages WHERE delivery = 'failed' AND attempts = 1`).Scan(&reason); err != nil || reason != "chat_sms_call_instead" {
+			t.Errorf("late refusal: %q, %v", reason, err)
 		}
 	})
 }
