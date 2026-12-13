@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/design/design.dart';
@@ -76,6 +77,7 @@ class _Printer implements PrinterLink {
   String removal = 'off';
   String onSignOut = 'kept';
   bool failListing = false;
+  bool missingOnDelete = false;
   PrinterStatus? previous;
   bool stopped = false;
   Completer<void>? listing;
@@ -129,7 +131,7 @@ class _Printer implements PrinterLink {
   @override
   Future<void> delete(String id) async {
     removed.add(id);
-    if (!items.any((item) => item.id == id)) throw const PrinterFailure();
+    if (missingOnDelete || !items.any((item) => item.id == id)) throw const PrinterFailure();
     items.removeWhere((item) => item.id == id);
     changes.add((type: 'printouts', reason: null, max: null));
   }
@@ -185,12 +187,16 @@ Future<void> _sendFirst(WidgetTester tester, _Printer printer, _DelayedSend repo
   expect(repo.sent.single.documents.single.bytes.last, 1);
 }
 
-Future<void> _reopen(WidgetTester tester, ProviderContainer container) async {
+Future<void> _signInAgain(WidgetTester tester, ProviderContainer container) async {
   final systems = container.read(phoneSystemsProvider.notifier);
   await systems.markSignedOut('fernhill');
   await _settle(tester);
   await systems.addAppSession(fernhill(), testAppSession(sessionId: 'session-next'));
   await _settle(tester);
+}
+
+Future<void> _reopen(WidgetTester tester, ProviderContainer container) async {
+  await _signInAgain(tester, container);
   await tester.tap(find.byKey(const ValueKey('fax-printouts-open')));
   await _settle(tester);
   expect(find.text('outgoing.tif'), findsOneWidget);
@@ -653,6 +659,25 @@ void main() {
     }, variant: linux);
   }
 
+  testWidgets('an interrupted handoff leaves the next printout available to open', (tester) async {
+    final printer = _Printer();
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo);
+    await _sendFirst(tester, printer, repo, second: true);
+    final redirect = container.listen(faxSenderSeedProvider, (_, seed) {
+      if (seed?.printoutId == 'next') scheduleMicrotask(() => container.read(routerProvider).go('/fax'));
+    });
+    repo.reply.complete();
+    await _settle(tester);
+    redirect.close();
+    expect(container.read(faxSenderSeedProvider), isNull);
+    expect(container.read(faxPrinterProvider).held, isNull);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'next');
+    await tester.tap(find.byKey(const ValueKey('fax-printouts-open')));
+    await _settle(tester);
+    expect(find.text('next.tif'), findsOneWidget);
+  }, variant: linux);
+
   for (final reply in ['off', 'kept']) {
     testWidgets('a late send cannot delete pages joined after reopening ($reply)', (tester) async {
       final printer = _Printer()..onSignOut = reply;
@@ -697,6 +722,37 @@ void main() {
     expect(container.read(faxPrinterProvider).held, 'other');
     expect(container.read(faxPrinterProvider).status.state, 'ready');
     expect(find.text('other.tif'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('a missing printout on late delete cannot release the current draft', (tester) async {
+    final printer = _Printer()..onSignOut = 'off';
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo);
+    await _sendFirst(tester, printer, repo);
+    await _signInAgain(tester, container);
+    printer.printPage('other');
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).held, 'other');
+    printer.missingOnDelete = true;
+    repo.reply.complete();
+    await _settle(tester);
+    expect(printer.removed, ['outgoing']);
+    expect(container.read(faxPrinterProvider).held, 'other');
+    expect(find.text('other.tif'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('a late send leaves a changed waiting printout intact', (tester) async {
+    final printer = _Printer()..onSignOut = 'off';
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo);
+    await _sendFirst(tester, printer, repo);
+    await _signInAgain(tester, container);
+    final original = printer.items.single;
+    printer.items[0] = Printout(original.id, original.name, 2, original.received);
+    repo.reply.complete();
+    await _settle(tester);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.pages, 2);
   }, variant: linux);
 
   testWidgets('a conversion finishing after sign-out is held for the next sign-in', (tester) async {

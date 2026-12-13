@@ -36,7 +36,7 @@ class FaxSenderSeedValue {
   final List<FaxDocument> documents;
   final String? printoutId;
   final String? systemId;
-  final VoidCallback? onDetached;
+  final void Function(bool sent)? onDetached;
 
   /// Called once the sender sent them (true) or was closed (false), so the
   /// printer can let the printout go.
@@ -47,7 +47,15 @@ class FaxSenderSeed extends Notifier<FaxSenderSeedValue?> {
   @override
   FaxSenderSeedValue? build() => null;
 
-  void set(FaxSenderSeedValue value) => state = value;
+  void set(FaxSenderSeedValue value) {
+    state = value;
+    if (value.printoutId != null) unawaited(_returnUnclaimed(value));
+  }
+
+  Future<void> _returnUnclaimed(FaxSenderSeedValue value) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (ref.mounted && identical(state, value)) take()?.onDetached?.call(false);
+  }
 
   FaxSenderSeedValue? take() {
     final v = state;
@@ -132,7 +140,9 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     if (_seed?.printoutId != null) _printed = _docs.first;
     // Taken once, after the first frame (no provider changes while building).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _seed != null) ref.read(faxSenderSeedProvider.notifier).take();
+      if (mounted && _seed != null && identical(_seed, ref.read(faxSenderSeedProvider))) {
+        ref.read(faxSenderSeedProvider.notifier).take();
+      }
     });
     _schedule(Duration.zero);
   }
@@ -143,12 +153,10 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     _to.dispose();
     _note.dispose();
     _drafts.remove(this);
-    if (!_sent) {
-      if (_closed || _seed?.printoutId == null) {
-        _seed?.onDone?.call(false);
-      } else {
-        _seed?.onDetached?.call();
-      }
+    if (!_sent && (_closed || _seed?.printoutId == null)) {
+      _seed?.onDone?.call(false);
+    } else {
+      _seed?.onDetached?.call(_sent);
     }
     super.dispose();
   }
@@ -341,7 +349,6 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     try {
       final fax = await repo.send(draft);
       _sent = true;
-      _drafts.remove(this);
       _seed?.onDone?.call(true);
       if (!mounted) return;
       ref.read(faxControllerProvider.notifier).put(fax);
@@ -808,7 +815,7 @@ void openFaxSenderWithDocuments(
   T Function<T>(ProviderListenable<T> provider) read,
   List<FaxDocument> documents, {
   void Function(bool sent)? onDone,
-  VoidCallback? onDetached,
+  void Function(bool sent)? onDetached,
   String? printoutId,
   String? systemId,
 }) {
