@@ -1,14 +1,68 @@
 package backup
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
+
+type disconnectedCopy struct{ pgx.Tx }
+
+func (tx disconnectedCopy) Conn() *pgx.Conn {
+	conn := tx.Tx.Conn()
+	_ = conn.Close(context.Background())
+	return conn
+}
+
+func TestPostgresRestoreDistinguishesFailedCopyFromBadRows(t *testing.T) {
+	ctx := t.Context()
+	for _, disconnect := range []bool{false, true} {
+		conn, err := pgx.Connect(ctx, freshSchemaDSN(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		var schema string
+		if err := tx.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `CREATE TABLE sample (id integer)`); err != nil {
+			t.Fatal(err)
+		}
+		file, err := os.CreateTemp(t.TempDir(), "rows")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer file.Close()
+		length, err := file.WriteString("invalid-value\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if disconnect {
+			tx = disconnectedCopy{tx}
+		}
+		data := postgresData{tables: map[string]copyBlock{"sample": {columns: "id", size: int64(length)}}}
+		err = data.load(ctx, tx, file, schema)
+		if err == nil || !strings.Contains(err.Error(), "sample") || strings.Contains(err.Error(), "invalid-value") {
+			t.Fatal("copy failure should identify the table without printing the row")
+		}
+		if errors.Is(err, ErrCorrupt) == disconnect || disconnect && !strings.Contains(err.Error(), "try again") {
+			t.Fatal("only invalid rows should be reported as a damaged backup")
+		}
+	}
+}
 
 func TestPostgresRestoreTakesDataButNotStatements(t *testing.T) {
 	ctx := t.Context()
@@ -83,6 +137,153 @@ func TestPostgresRestoreTakesDataButNotStatements(t *testing.T) {
 	}
 	if _, err := target.restore(wrongHistory.Path, options); !errors.Is(err, ErrCorrupt) || target.config("timezone") != "UTC" {
 		t.Fatal("inconsistent migration history must roll the restore back")
+	}
+}
+
+func TestPostgresRestoreLostCommitReply(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	source.setConfig("timezone", "Europe/Berlin")
+	writeFile(t, filepath.Join(source.dir, "etc/custom/extra.conf"), "from backup")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"reconnect", "restart"} {
+		t.Run(mode, func(t *testing.T) {
+			target := newInstall(t, "postgres")
+			before := target.read("data/secret")
+			writeFile(t, filepath.Join(target.dir, "etc/custom/extra.conf"), "original")
+			staged, err := Stage(ctx, target.env, info.Path, StageOptions{Secret: source.read("data/secret")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+				t.Fatal(err)
+			}
+			target.close()
+			dsn := target.cfg().Database.DSN
+			lost := false
+			failpoint = func(step string) error {
+				if step == "commit reply" {
+					lost = true
+					if mode == "restart" {
+						target.cfg().Database.DSN = "host=" + t.TempDir()
+					}
+					return errors.New("reply lost")
+				}
+				return nil
+			}
+			result, err := Apply(ctx, target.env)
+			failpoint = nil
+			if !lost {
+				t.Fatal("did not reach commit")
+			}
+			if mode == "restart" {
+				pending, readErr := Pending(target.cfg().DataDir)
+				if err == nil || result != nil || readErr != nil || pending == nil || pending.State != "swapping" ||
+					target.read("data/secret"+oldSuffix) != before || target.read("etc/custom"+oldSuffix+"/extra.conf") != "original" ||
+					target.read("data/secret") != source.read("data/secret") || target.read("etc/custom/extra.conf") != "from backup" {
+					t.Fatal("an unknown commit must keep the plan and both sets of files")
+				}
+				target.cfg().Database.DSN = dsn
+				result, err = Apply(ctx, target.env)
+			}
+			target.open()
+			if err != nil || result == nil || result.Backup.ID != info.Manifest.ID || target.config("timezone") != "Europe/Berlin" ||
+				target.read("data/secret") != source.read("data/secret") || target.read("etc/custom/extra.conf") != "from backup" {
+				t.Fatal("lost commit reply separated the files from the committed database")
+			}
+		})
+	}
+}
+
+func TestPostgresRestoreRepeatingAnInterruptedBackup(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	options := StageOptions{Secret: source.read("data/secret")}
+	if _, err := target.restore(info.Path, options); err != nil {
+		t.Fatal(err)
+	}
+	target.setConfig("timezone", "UTC")
+	writeFile(t, filepath.Join(target.dir, "etc/custom/after.conf"), "newer")
+	staged, err := Stage(ctx, target.env, info.Path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+		t.Fatal(err)
+	}
+	target.close()
+	failpoint = func(step string) error {
+		if step == "before database" {
+			panic("crash")
+		}
+		return nil
+	}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = Apply(ctx, target.env)
+	}()
+	failpoint = nil
+	if target.read("etc/custom"+oldSuffix+"/after.conf") != "newer" {
+		t.Fatal("test must stop after the file swap")
+	}
+	result, err := Apply(ctx, target.env)
+	target.open()
+	if result != nil || !errors.Is(err, ErrInterrupted) || target.config("timezone") != "UTC" || target.read("etc/custom/after.conf") != "newer" {
+		t.Fatal("an earlier commit of the same backup must not finish the interrupted attempt")
+	}
+}
+
+func TestPostgresRestoreSkipsLongMetadataOnce(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	if _, err := source.env.Store.Exec(ctx, `COMMENT ON TABLE server_config IS '`+strings.Repeat("a", 70000)+`'`); err != nil {
+		t.Fatal(err)
+	}
+	source.setConfig("timezone", "UTC")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	result, err := target.restore(info.Path, StageOptions{Secret: source.read("data/secret")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Backup.SkippedPostgresLines["COMMENT"] != 1 || target.config("timezone") != "UTC" {
+		t.Fatal("expected one skipped comment followed by intact rows")
+	}
+}
+
+func TestPostgresRestoreRaisesLowSequence(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	if _, err := source.env.Store.Exec(ctx, `INSERT INTO departments (name, created_at, updated_at) VALUES ('Second', now(), now());
+		SELECT setval('departments_id_seq', 1, true)`); err != nil {
+		t.Fatal(err)
+	}
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	result, err := target.restore(info.Path, StageOptions{Secret: source.read("data/secret")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var next int64
+	if err := target.env.Store.QueryRow(ctx, `SELECT nextval('departments_id_seq')`).Scan(&next); err != nil || next != 3 {
+		t.Fatal("next department ID would collide with a restored row")
+	}
+	if adjusted := result.Backup.AdjustedPostgresSequences; len(adjusted) != 1 || adjusted[0] != "departments_id_seq" {
+		t.Fatal("the restore report must name the adjusted sequence")
 	}
 }
 

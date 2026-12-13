@@ -14,7 +14,33 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
+
+func TestPostgresRestoreBlocksStartupUntilCommitIsKnown(t *testing.T) {
+	cfg := &config.Config{DataDir: t.TempDir()}
+	cfg.Database.DSN = "host=" + t.TempDir()
+	dir := filepath.Join(cfg.DataDir, "restore")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "plan.json"), []byte(`{"id":"attempt","state":"swapping","postgres":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := startWithRestore(t.Context(), cfg)
+	if lock != nil {
+		lock.Release()
+	}
+	if err == nil || !strings.Contains(err.Error(), "PostgreSQL") || !strings.Contains(err.Error(), "restart") {
+		t.Fatal("startup must stop and explain how to retry the pending restore")
+	}
+	lock, err = backup.LockDataDir(cfg.DataDir, true)
+	if err != nil {
+		t.Fatal("failed startup kept the data lock")
+	}
+	lock.Release()
+}
 
 // browser is a person's browser on a test server: its cookies and CSRF
 // token.
@@ -170,6 +196,17 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	addr, _, stop, exit := startServer(t, "-metrics=off")
 	a := newBrowser(t, addr)
 	a.setup("olivia", "owner-password-1")
+	if dialect == "postgres" {
+		db, err := store.OpenPostgres(t.Context(), os.Getenv("NEOPBX_DATABASE_URL"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = db.Exec(t.Context(), `SELECT setval('departments_id_seq', 1, false)`)
+		db.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	a.stepUp("owner-password-1")
 	a.must("PATCH", "/api/settings/general", map[string]string{"time_zone": "Europe/Berlin"}, 200)
 
@@ -310,6 +347,9 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	}
 	if strings.Contains(fmt.Sprint(audit), "skipped_postgres_lines") != (dialect == "postgres") {
 		t.Error("the audit log must report skipped dump lines only for PostgreSQL")
+	}
+	if strings.Contains(fmt.Sprint(audit), "departments_id_seq") != (dialect == "postgres") {
+		t.Error("the audit log must name the sequence adjusted before the next insert")
 	}
 }
 

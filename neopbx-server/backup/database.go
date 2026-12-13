@@ -194,10 +194,7 @@ func restoreMarker(id string) string { return "neopbx restore " + id }
 // schema carries its marker.
 func postgresRestored(ctx context.Context, db *store.DB, id string) (bool, error) {
 	var comment sql.NullString
-	err := db.QueryRow(ctx, `SELECT obj_description(oid, 'pg_namespace') FROM pg_namespace WHERE nspname = current_schema()`).Scan(&comment)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
+	err := db.QueryRow(ctx, `SELECT pg_catalog.obj_description(oid, 'pg_namespace') FROM pg_catalog.pg_namespace WHERE nspname = current_schema()`).Scan(&comment)
 	if err != nil {
 		return false, err
 	}

@@ -39,7 +39,7 @@ apart from the backup.
 
 ## Restore
 
-A restore never leaves a half-restored install. It runs in three steps:
+A restore runs in three steps:
 
 1. **Check.** The manifest is read, the version compared, the payload's checksum checked, the
    payload decrypted and unpacked into `DATA_DIR/restore/staged`, every file's checksum and the
@@ -49,8 +49,11 @@ A restore never leaves a half-restored install. It runs in three steps:
 3. **Swap.** With no server running, each part is swapped in with two renames (the old one becomes
    `<path>.neopbx-before-restore`), and PostgreSQL in one transaction: the current
    schema is renamed aside, the new one built, filled with the backup's data and marked with the
-   restore's id. The plan records each step. A failure rolls the renames back. After a crash the
-   next start rolls back, or finishes when the PostgreSQL transaction committed.
+   attempt's own ID, even when you restore the same backup twice. The plan records each step.
+   If the connection drops during commit or the server restarts during the swap, NeoPBX checks
+   for that ID in PostgreSQL. It finishes the file swap if the transaction committed and rolls
+   the files back otherwise. If it cannot check, it keeps the plan and both sets of files and
+   stops startup. Restore the database connection and restart NeoPBX to finish recovery.
 
 The server swaps a prepared restore in at its start, before it opens the database. Then it brings
 the database to this release (a backup of an older release is migrated), ends every session, writes
@@ -62,8 +65,8 @@ The rules:
 - A backup of a newer NeoPBX (product version or database schema) is refused. Update first.
 - The database kind must match: a SQLite backup restores into SQLite, a PostgreSQL backup into
   PostgreSQL.
-- A server that has accounts gets a safety backup first, made with the restore's passphrase, so it
-  holds the keys the restore replaces.
+- A server that has accounts gets a safety backup first. On PostgreSQL this requires `pg_dump`.
+  The safety backup includes keys only if you supply a passphrase for the restore.
 - Every session ends. The accounts, passwords and second factors are the backup's; API tokens stay
   as the backup has them.
 - The ARI password is restored only into an install that has none: it binds the server to the
@@ -135,7 +138,7 @@ neopbx-server backup list
 neopbx-server restore /var/lib/neopbx/backups/neopbx-20261205-023000-scheduled-1a2b3c.tar --passphrase-file /root/neopbx-passphrase --yes
 ```
 
-`backup` runs while the server runs. `restore` refuses while the server runs, since it swaps the
+`neopbx-server backup` runs while the server runs. `neopbx-server restore` refuses while the server runs, since it swaps the
 data folder; stop the server first, or add `--at-next-start`, which checks and prepares the restore
 and leaves the swap to the server's next start. A server that has accounts needs `--yes`. A backup
 without keys made on another server needs `--secret-file` with that server's `secret`.
@@ -169,8 +172,10 @@ NeoPBX rebuilds the schema from its own migrations up to the version recorded in
 It reads only the table rows and sequence positions for that schema, including from older backups.
 On startup it applies the remaining migrations. If the target schema contains a PostgreSQL
 extension, move it to another schema or give NeoPBX a schema of its own before restoring.
-The `backup.restored` audit entry counts skipped
-lines by kind in `skipped_postgres_lines`, including definitions, comments and data for extra tables.
+The `backup.restored` audit entry counts skipped lines by kind in `skipped_postgres_lines`,
+including definitions, SQL `COMMENT` statements and data for extra tables. It does not count
+blank lines or `--` comments. When a sequence would reuse a restored ID, NeoPBX advances it
+to the highest ID in its column and lists its name in `adjusted_postgres_sequences`.
 If the backup lacks required data or has a different migration history, restore stops and keeps
 the previous installation. Use a complete backup from a compatible NeoPBX release.
 

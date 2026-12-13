@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -51,7 +52,8 @@ var (
 	ErrNotEmpty = errors.New("this server has accounts; replacing them needs a safety backup first")
 	// ErrInterrupted: the start found a restore a crash interrupted and
 	// rolled it back.
-	ErrInterrupted = errors.New("a restore was interrupted and rolled back; the server runs on its data from before")
+	ErrInterrupted   = errors.New("a restore was interrupted and rolled back; the server runs on its data from before")
+	errCommitUnknown = errors.New("cannot confirm whether PostgreSQL committed the restore; the plan and both sets of files are kept. Check the database connection and restart the server to finish recovery")
 )
 
 func restoreDir(dataDir string) string { return filepath.Join(dataDir, restoreDirName) }
@@ -237,13 +239,14 @@ type postgresRestore struct {
 
 // RestoredBackup describes the backup a restore brought back.
 type RestoredBackup struct {
-	ID                   string         `json:"id"`
-	Name                 string         `json:"name"`
-	CreatedAt            time.Time      `json:"created_at"`
-	ProductVersion       string         `json:"product_version"`
-	SchemaVersion        int            `json:"schema_version"`
-	Contents             []string       `json:"contents"`
-	SkippedPostgresLines map[string]int `json:"skipped_postgres_lines,omitempty"`
+	ID                        string         `json:"id"`
+	Name                      string         `json:"name"`
+	CreatedAt                 time.Time      `json:"created_at"`
+	ProductVersion            string         `json:"product_version"`
+	SchemaVersion             int            `json:"schema_version"`
+	Contents                  []string       `json:"contents"`
+	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines,omitempty"`
+	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences,omitempty"`
 }
 
 // Prepare puts every staged part next to its place on disk and writes the
@@ -253,7 +256,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 	cfg := env.Config
 	m := s.Manifest
 	p := &Plan{
-		ID: m.ID, State: "prepared", SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
+		ID: rand.Text(), State: "prepared", SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
 		Backup: RestoredBackup{ID: m.ID, Name: m.Name, CreatedAt: m.CreatedAt, ProductVersion: m.ProductVersion,
 			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...)},
 	}
@@ -390,8 +393,7 @@ type Result struct {
 // folder (the caller holds the exclusive lock) and before the store is
 // opened. Without a plan it returns nil, nil. A plan whose swap a crash
 // interrupted is finished when the database part committed and rolled
-// back when it did not. A failure rolls the swap back and returns the
-// error; the install is then as it was.
+// back when it did not.
 func Apply(ctx context.Context, env Env) (*Result, error) {
 	cfg := env.Config
 	p, err := readPlan(cfg.DataDir)
@@ -409,7 +411,7 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 			committed = p.Postgres.Committed
 			if !committed {
 				if committed, err = postgresCommitted(ctx, env, p.ID); err != nil {
-					return nil, fmt.Errorf("check the interrupted restore: %w", err)
+					return nil, errCommitUnknown
 				}
 			}
 		}
@@ -439,6 +441,9 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 				return nil, err
 			}
 			if err := restorePostgres(ctx, env, p); err != nil {
+				if errors.Is(err, errCommitUnknown) {
+					return nil, err
+				}
 				rollback(p)
 				cleanup(cfg.DataDir, p)
 				return nil, fmt.Errorf("restore the database: %w", err)
@@ -586,11 +591,16 @@ func cleanup(dataDir string, p *Plan) {
 }
 
 func postgresCommitted(ctx context.Context, env Env, id string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
 	db, err := store.OpenPostgres(ctx, env.Config.Database.DSN)
 	if err != nil {
 		return false, err
 	}
 	defer db.Close()
+	if _, err := db.Exec(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(?, 0))`, restoreMarker(id)); err != nil {
+		return false, err
+	}
 	return postgresRestored(ctx, db, id)
 }
 

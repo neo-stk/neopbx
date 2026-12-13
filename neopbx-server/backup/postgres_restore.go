@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -41,7 +42,11 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 		return errors.New("cannot connect to PostgreSQL; check the database server and NEOPBX_DATABASE_URL")
 	}
 	defer conn.Close(ctx)
-	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+	committing := false
+	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, restoreMarker(plan.ID)); err != nil {
+			return err
+		}
 		var target, extension string
 		if err := tx.QueryRow(ctx, `SELECT n.nspname, COALESCE(e.extname, '') FROM pg_catalog.pg_namespace n
 			LEFT JOIN pg_catalog.pg_extension e ON e.extnamespace = n.oid
@@ -88,8 +93,27 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 			return err
 		}
 		plan.Backup.SkippedPostgresLines = data.skipped
-		return writePlan(env.Config.DataDir, plan)
+		plan.Backup.AdjustedPostgresSequences = data.adjusted
+		if err := writePlan(env.Config.DataDir, plan); err != nil {
+			return err
+		}
+		committing = true
+		return nil
 	})
+	if err == nil {
+		err = hit("commit reply")
+	}
+	if err == nil || !committing {
+		return err
+	}
+	committed, checkErr := postgresCommitted(ctx, env, plan.ID)
+	if checkErr != nil {
+		return errCommitUnknown
+	}
+	if !committed {
+		return fmt.Errorf("PostgreSQL did not commit the restore; check the database connection and try again: %w", err)
+	}
+	return nil
 }
 
 func (data *postgresData) load(ctx context.Context, tx pgx.Tx, file *os.File, schema string) error {
@@ -115,7 +139,7 @@ func (data *postgresData) load(ctx context.Context, tx pgx.Tx, file *os.File, sc
 				rows.Close()
 				return invalidDump("missing sequence position for " + name)
 			}
-			sequences[qualified] = position
+			sequences[name] = position
 			delete(data.sequences, name)
 			continue
 		}
@@ -163,21 +187,68 @@ func (data *postgresData) load(ctx context.Context, tx pgx.Tx, file *os.File, sc
 	for index, block := range tables {
 		reader := io.NewSectionReader(file, block.start, block.size)
 		if _, err := tx.Conn().PgConn().CopyFrom(ctx, reader, `COPY `+names[index]+` FROM STDIN`); err != nil {
-			return invalidDump("unreadable rows for " + names[index])
+			return postgresLoadError(err, "rows for "+names[index])
 		}
 	}
 	if _, err := tx.Exec(ctx, `SET CONSTRAINTS ALL IMMEDIATE`); err != nil {
-		return invalidDump("inconsistent references between tables")
+		return postgresLoadError(err, "references between tables")
 	}
 	for _, constraint := range constraints {
 		if _, err := tx.Exec(ctx, constraint+`NOT DEFERRABLE`); err != nil {
 			return err
 		}
 	}
+	rows, err = tx.Query(ctx, `SELECT seq.relname, tab.relname, col.attname
+		FROM pg_catalog.pg_class seq JOIN pg_catalog.pg_namespace ns ON ns.oid = seq.relnamespace
+		JOIN pg_catalog.pg_depend dep ON dep.objid = seq.oid AND dep.deptype IN ('a', 'i')
+			AND dep.classid = 'pg_catalog.pg_class'::regclass AND dep.refclassid = dep.classid
+		JOIN pg_catalog.pg_class tab ON tab.oid = dep.refobjid AND tab.relnamespace = ns.oid
+		JOIN pg_catalog.pg_attribute col ON col.attrelid = tab.oid AND col.attnum = dep.refobjsubid
+		WHERE ns.nspname = $1 AND seq.relkind = 'S' ORDER BY seq.relname`, schema)
+	if err != nil {
+		return err
+	}
+	type ownedSequence struct{ Name, Table, Column string }
+	owners, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ownedSequence])
+	if err != nil {
+		return err
+	}
+	for _, owner := range owners {
+		query := `SELECT max(` + pgx.Identifier{owner.Column}.Sanitize() + `) FROM ` + pgx.Identifier{schema, owner.Table}.Sanitize()
+		var highest *int64
+		if err := tx.QueryRow(ctx, query).Scan(&highest); err != nil {
+			return err
+		}
+		position := sequences[owner.Name]
+		if highest != nil && (position.value < *highest || position.value == *highest && !position.called) {
+			sequences[owner.Name] = sequencePosition{value: *highest, called: true}
+			data.adjusted = append(data.adjusted, owner.Name)
+		}
+	}
 	for name, position := range sequences {
-		if _, err := tx.Exec(ctx, `SELECT pg_catalog.setval($1::text::regclass, $2, $3)`, name, position.value, position.called); err != nil {
-			return invalidDump("invalid sequence position for " + name)
+		qualified := pgx.Identifier{schema, name}.Sanitize()
+		if _, err := tx.Exec(ctx, `SELECT pg_catalog.setval($1::text::regclass, $2, $3)`, qualified, position.value, position.called); err != nil {
+			return postgresLoadError(err, "sequence position for "+name)
 		}
 	}
 	return nil
 }
+
+func postgresLoadError(err error, item string) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && (strings.HasPrefix(pgErr.Code, "22") || strings.HasPrefix(pgErr.Code, "23")) {
+		return invalidDump("invalid " + item + " (SQLSTATE " + pgErr.Code + ")")
+	}
+	return &postgresLoadFailure{item: item, cause: err}
+}
+
+type postgresLoadFailure struct {
+	item  string
+	cause error
+}
+
+func (failure *postgresLoadFailure) Error() string {
+	return "PostgreSQL could not load " + failure.item + "; check the database and connection and try again"
+}
+
+func (failure *postgresLoadFailure) Unwrap() error { return failure.cause }

@@ -19,6 +19,7 @@ type postgresData struct {
 	tables    map[string]copyBlock
 	sequences map[string]sequencePosition
 	skipped   map[string]int
+	adjusted  []string
 }
 
 type copyBlock struct {
@@ -64,7 +65,14 @@ func readPostgresData(ctx context.Context, file *os.File, schema string) (*postg
 		start := offset
 		line, err := reader.ReadSlice('\n')
 		offset += int64(len(line))
-		if errors.Is(err, bufio.ErrBufferFull) && table != "" {
+		if errors.Is(err, bufio.ErrBufferFull) {
+			var prefix []byte
+			if table == "" {
+				if bytes.HasPrefix(line, []byte("COPY ")) || bytes.HasPrefix(line, []byte("SELECT pg_catalog.setval(")) || line[0] == '\\' {
+					return nil, invalidDump("oversized data header")
+				}
+				prefix = bytes.Clone(line[:32])
+			}
 			for errors.Is(err, bufio.ErrBufferFull) {
 				if err := ctx.Err(); err != nil {
 					return nil, err
@@ -72,17 +80,20 @@ func readPostgresData(ctx context.Context, file *os.File, schema string) (*postg
 				line, err = reader.ReadSlice('\n')
 				offset += int64(len(line))
 			}
-			if err == nil {
+			if err != nil {
+				return nil, invalidDump("incomplete record")
+			}
+			if table != "" {
 				block.rows++
 				continue
 			}
-			return nil, invalidDump("incomplete table row")
+			line = prefix
 		}
 		if errors.Is(err, io.EOF) && len(line) == 0 {
 			break
 		}
 		if err != nil {
-			return nil, invalidDump("incomplete or oversized record")
+			return nil, invalidDump("incomplete record")
 		}
 		line = bytes.TrimRight(line, "\r\n")
 		if table != "" {
