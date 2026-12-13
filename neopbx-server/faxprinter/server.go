@@ -54,6 +54,7 @@ type Server struct {
 	closed        bool
 	secretMu      sync.RWMutex
 	secretChanged bool
+	printerMu     sync.Mutex
 }
 
 // SetSecret changes the secret a job must carry while the printer runs; ""
@@ -220,7 +221,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.app(w, r)
 		return
 	}
-	if s.Control.Status().State == StateKept {
+	if state := s.Control.Status().State; state == StateKept || state == StateStuck {
 		plain(w, http.StatusServiceUnavailable, "The printer is signed out.")
 		return
 	}
@@ -353,7 +354,9 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 200, out)
 	case path == "/printer" && r.Method == http.MethodGet:
-		writeJSON(w, 200, s.Control.Status())
+		status := s.Control.Status()
+		status.Waiting = s.Control.Waiting()
+		writeJSON(w, 200, status)
 	case path == "/printer" && r.Method == http.MethodPost:
 		var in struct {
 			Want  bool `json:"want"`
@@ -365,6 +368,12 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 			plain(w, 400, "Bad request.")
 			return
 		}
+		s.printerMu.Lock()
+		defer s.printerMu.Unlock()
+		var waiting *Waiting
+		if in.Want && s.Control.Status().State == StateKept {
+			waiting = s.Control.Waiting()
+		}
 		var st Status
 		switch {
 		case in.Want:
@@ -374,6 +383,10 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		default:
 			st = s.Control.Apply(false, in.Admin)
 		}
+		if waiting == nil && st.State != StateOff {
+			waiting = s.Control.Waiting()
+		}
+		st.Waiting = waiting
 		// A new secret (or none) goes to the app, which keeps it in the system's key store
 		answer := struct {
 			Status

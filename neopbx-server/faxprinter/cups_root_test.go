@@ -92,11 +92,12 @@ func TestTheAdminStepAddsTheQueueOfTheAccountAtThePromptAndNothingElse(t *testin
 		t.Fatalf("office %v, said %s", f.queues["Office"], out.String())
 	}
 	delete(f.queues, "Office")
+	f.queues["NeoPBX_Fax_bob_2"] = map[string]string{"requesting-user-name-allowed": "bob"}
 	// Bob's removal takes out his queue and leaves Clara's
 	if err := bob.Remove(); err != nil {
 		t.Fatal(err)
 	}
-	if f.queues["NeoPBX_Fax_bob"] != nil || f.queues["NeoPBX_Fax"] == nil {
+	if f.queues["NeoPBX_Fax_bob"] != nil || f.queues["NeoPBX_Fax_bob_2"] != nil || f.queues["NeoPBX_Fax"] == nil {
 		t.Fatalf("after bob's removal: %v", f.queues)
 	}
 }

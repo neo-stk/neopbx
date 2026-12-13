@@ -191,6 +191,11 @@ func (c *CUPS) Queues(user string) ([]Queue, error) {
 	if err != nil {
 		return nil, err
 	}
+	if a.status != statusNotFound {
+		if err := c.refusal(a); err != nil {
+			return nil, err
+		}
+	}
 	var out []Queue
 	for _, g := range a.groups {
 		find := func(n string) string {
@@ -410,14 +415,19 @@ func (c *CUPS) own(user string) string {
 // Remove removes the account's queue.
 func (c *CUPS) Remove(r Registration) error {
 	if c.Socket == "" {
+		return ErrNoSpooler
+	}
+	queues, err := c.Queues(r.User)
+	if err != nil {
+		return err
+	}
+	owned := slices.IndexFunc(queues, func(queue Queue) bool {
+		return (r.Queue == "" || queue.Name == r.Queue) && len(queue.Allowed) == 1 && queue.For(r.User)
+	})
+	if owned < 0 {
 		return nil
 	}
-	if r.Queue == "" {
-		r.Queue = c.own(r.User)
-	}
-	if r.Queue == "" || c.Taken(r) {
-		return nil
-	}
+	r.Queue = queues[owned].Name
 	a, err := c.request("/admin/", cupsDeletePrinter, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue)}, nil)
 	if err != nil {
 		return err

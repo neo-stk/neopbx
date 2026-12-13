@@ -304,11 +304,12 @@ func TestTheAppDecidesWhetherThePrinterIsInTheSystem(t *testing.T) {
 	f, sock := startCUPSD(t)
 	var told []bool
 	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true,
-		OnRegistered: func(in bool, queue string) {
+		OnRegistered: func(in bool, queue string) error {
 			told = append(told, in)
 			if queue != "NeoPBX_Fax" {
 				t.Errorf("told the queue %q", queue)
 			}
+			return nil
 		}}
 	if st := c.Apply(true, false); st.State != StateReady || st.Name != PrinterName {
 		t.Fatalf("in: %+v", st)
@@ -476,7 +477,7 @@ func (f *fakeSetup) RemoveAsAdmin(Registration) error { f.asAdmin++; f.in = fals
 func TestAPrinterThatCannotBeRemovedIsSaidToBeStuck(t *testing.T) {
 	f := &fakeSetup{}
 	var told []bool
-	c := &Control{Setup: f, Manage: true, OnRegistered: func(in bool, _ string) { told = append(told, in) }}
+	c := &Control{Setup: f, Manage: true, OnRegistered: func(in bool, _ string) error { told = append(told, in); return nil }}
 	c.Apply(true, false)
 	st := c.Apply(false, false)
 	if st.State != StateStuck || st.Name != PrinterName || !f.in || len(told) != 1 {

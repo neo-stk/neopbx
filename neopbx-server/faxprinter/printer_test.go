@@ -357,8 +357,77 @@ func TestFailedSetupDoesNotReplaceTheSavedQueueSecret(t *testing.T) {
 	apply(false, StateOff, true)
 }
 
+func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
+	for _, keep := range []bool{true, false} {
+		t.Run(fmt.Sprintf("keep=%t", keep), func(t *testing.T) {
+			queues, socket := startCUPSD(t)
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara"}
+			server, _ := startServer(t, 10<<20)
+			registered := true
+			cups := adminsOf(queues, "")
+			server.Control.Setup = cups
+			server.Control.Manage = true
+			server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+			server.Control.OnRegistered = func(in bool, _ string) error { registered = in; return nil }
+			server.Control.SetSecret = server.SetSecret
+			remove := func(want string, changed bool) {
+				t.Helper()
+				body := []byte(fmt.Sprintf(`{"want":false,"admin":%t,"keep":%t}`, !keep, keep))
+				response := post(t, server, "/app/printer", body, map[string]string{"Authorization": "Bearer " + server.AppToken})
+				var reply struct {
+					State         string
+					SecretChanged bool `json:"secret_changed"`
+				}
+				if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != want || reply.SecretChanged != changed || registered == changed || (server.secret() == testSecret) == changed {
+					t.Fatalf("removal: %+v, registered=%t, want %s, changed=%t", reply, registered, want, changed)
+				}
+			}
+			remove(StateStuck, false)
+			cups.Socket = socket
+			remove(StateOff, true)
+		})
+	}
+}
+
+func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	delete(queues.admins, "clara")
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	server, _ := startServer(t, 10<<20)
+	server.Control.Setup = adminsOf(queues, socket)
+	server.Control.Manage = true
+	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+	for _, count := range []int{0, 2} {
+		if status := server.Control.Leave(false); status.State != StateKept {
+			t.Fatal(status)
+		}
+		queues.mu.Lock()
+		queues.jobs = map[string][]int32{"NeoPBX_Fax": []int32{1796900000, 1796800000}[:count]}
+		queues.mu.Unlock()
+		response := post(t, server, "/app/printer", []byte(`{"want":true}`), map[string]string{"Authorization": "Bearer " + server.AppToken})
+		var reply struct {
+			State   string
+			Waiting *struct {
+				Count int
+				Since string
+			}
+		}
+		if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count != count {
+			t.Fatalf("missing queue count %d on resume: %+v", count, reply)
+		}
+		if count > 0 && reply.Waiting.Since != time.Unix(1796800000, 0).UTC().Format(time.RFC3339) {
+			t.Fatalf("oldest job: %s", reply.Waiting.Since)
+		}
+	}
+}
+
 func TestKeptQueueWaitsWhileTheAppStillHoldsPrintouts(t *testing.T) {
 	server, _ := startServer(t, 10<<20)
+	held, err := Convert(Document{Name: "Held", Format: "image/pwg-raster", Data: pwgRaster([]testPage{framedPage(8.27, 11.69, 100, 1)}, "sgray_8")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Jobs.put(held)
 	server.Control.Setup = &fakeSetup{in: true}
 	server.Control.Manage = true
 	if status := server.Control.Leave(false); status.State != StateKept {
@@ -369,8 +438,12 @@ func TestKeptQueueWaitsWhileTheAppStillHoldsPrintouts(t *testing.T) {
 	if response := post(t, server, path, document, nil); response.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("signed out: got %d instead of asking the spooler to retry", response.StatusCode)
 	}
-	if response := app(t, server, http.MethodGet, "/printouts"); response.StatusCode != http.StatusOK {
-		t.Fatalf("held printouts: %d", response.StatusCode)
+	var list []printoutView
+	if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != 1 || list[0].ID != held.ID || list[0].Pages != 1 {
+		t.Fatalf("held printouts: %+v", list)
+	}
+	if data, err := io.ReadAll(app(t, server, http.MethodGet, "/printouts/"+held.ID+"/fax.tif").Body); err != nil || len(data) == 0 || !bytes.Equal(data, held.tiff) {
+		t.Fatal("the held page changed at sign-out")
 	}
 	server.Control.Apply(true, false)
 	if response := post(t, server, path, document, nil); response.StatusCode != http.StatusOK {

@@ -25,7 +25,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
-	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
 )
@@ -65,11 +64,17 @@ func usage() {
 // queue goes in, none while it is out.
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
 	c := &faxprinter.Control{Setup: setup(dir), Reg: reg, Manage: manage,
-		OnRegistered: func(in bool, queue string) {
-			if st.Registered != in || st.Queue != queue {
-				st.Registered, st.Queue = in, queue
-				_ = faxprinter.SaveState(dir, *st)
+		OnRegistered: func(in bool, queue string) error {
+			if st.Registered == in && st.Queue == queue {
+				return nil
 			}
+			next := *st
+			next.Registered, next.Queue = in, queue
+			if err := faxprinter.SaveState(dir, next); err != nil {
+				return err
+			}
+			*st = next
+			return nil
 		}}
 	if runtime.GOOS == "windows" || !manage {
 		return c
@@ -269,7 +274,10 @@ func runCmd(args []string) int {
 		}
 		// Another program took the port: the printer moves, and the system learns the new address
 		st.Port = faxprinter.RandomPort()
-		_ = faxprinter.SaveState(*dir, st)
+		if err := faxprinter.SaveState(*dir, st); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 	}
 	stopSpool := func() {}
 	if runtime.GOOS == "windows" {
@@ -280,32 +288,33 @@ func runCmd(args []string) int {
 			Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
 			Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
 		told := s.Control.OnRegistered
-		s.Control.OnRegistered = func(in bool, queue string) {
-			told(in, queue)
+		s.Control.OnRegistered = func(in bool, queue string) error {
 			if queue != "" {
 				name.Store(queue)
 			}
 			sp.Tidy()
+			return told(in, queue)
 		}
 		stop, done := make(chan struct{}), make(chan struct{})
 		go func() { sp.Run(stop); close(done) }()
 		// The spool folder goes when the program does, so the spooler keeps what is printed meanwhile
 		stopSpool = func() { close(stop); <-done }
 	}
-	hi := map[string]any{"port": port, "token": s.AppToken, "registered": st.Registered}
-	// What was printed while the person was away waits in CUPS: the app offers it, with how many and since when
-	if c, ok := s.Control.Setup.(*faxprinter.CUPS); ok && st.Registered {
-		if n, since, err := c.Waiting(s.Control.Reg); err == nil && n > 0 {
-			hi["waiting"] = map[string]any{"count": n, "since": since.UTC().Format(time.RFC3339)}
-		}
-	}
-	hello, _ := json.Marshal(hi)
-	fmt.Println(string(hello))
+	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting()))
 	// Gone with the app: its end of standard input closes
 	_, _ = io.Copy(io.Discard, stdin)
 	stopSpool()
 	s.Close()
 	return 0
+}
+
+func hello(port int, token string, registered bool, waiting *faxprinter.Waiting) string {
+	response := map[string]any{"port": port, "token": token, "registered": registered}
+	if registered && waiting != nil {
+		response["waiting"] = waiting
+	}
+	raw, _ := json.Marshal(response)
+	return string(raw)
 }
 
 func serveCmd(args []string) int {

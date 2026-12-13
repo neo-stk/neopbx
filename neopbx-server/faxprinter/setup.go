@@ -80,9 +80,15 @@ var (
 // Status is the printer's state for the app: one of the states, its name
 // when it is there, the reason when it failed.
 type Status struct {
-	State   string `json:"state"`
-	Name    string `json:"name,omitempty"`
-	Message string `json:"message,omitempty"`
+	State   string   `json:"state"`
+	Name    string   `json:"name,omitempty"`
+	Message string   `json:"message,omitempty"`
+	Waiting *Waiting `json:"waiting,omitempty"`
+}
+
+type Waiting struct {
+	Count int    `json:"count"`
+	Since string `json:"since,omitempty"`
 }
 
 // Control keeps the printer in the system as the app asks: in while the
@@ -94,7 +100,7 @@ type Control struct {
 	// (the conformance tests and runs with a profile of their own).
 	Manage bool
 	// OnRegistered is told whether the printer is now in the system, and its name there.
-	OnRegistered func(in bool, queue string)
+	OnRegistered func(in bool, queue string) error
 	Fresh        func() string
 	SetSecret    func(string)
 
@@ -114,6 +120,27 @@ func (c *Control) Status() Status {
 		return Status{State: StateOff}
 	}
 	return c.status
+}
+
+func (c *Control) Waiting() *Waiting {
+	if c == nil {
+		return nil
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	cups, ok := c.Setup.(*CUPS)
+	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
+		return nil
+	}
+	count, since, err := cups.Waiting(c.Reg)
+	if err != nil {
+		return nil
+	}
+	waiting := &Waiting{Count: count}
+	if count > 0 {
+		waiting.Since = since.UTC().Format(time.RFC3339)
+	}
+	return waiting
 }
 
 func (c *Control) set(s Status) Status {
@@ -154,6 +181,9 @@ func (c *Control) Apply(want, admin bool) Status {
 		}
 		return c.set(Status{State: StateOff})
 	}
+	if cups, ok := c.Setup.(*CUPS); ok && cups.Socket == "" && cups.Dir != "" {
+		cups.Socket = FindCUPSSocket()
+	}
 	// A name from an earlier time that another account's printer has since:
 	// that printer is not this account's to change or remove
 	if c.Reg.Queue != "" && c.Setup.Taken(c.Reg) {
@@ -170,8 +200,8 @@ func (c *Control) Apply(want, admin bool) Status {
 			// Never quietly: the printer is still there and the app says so
 			return c.set(Status{State: StateStuck, Name: c.Setup.DisplayName(c.Reg), Message: st.Message})
 		}
-		if c.OnRegistered != nil {
-			c.OnRegistered(false, c.Reg.Queue)
+		if c.OnRegistered != nil && c.OnRegistered(false, c.Reg.Queue) != nil {
+			return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 		}
 		if c.SetSecret != nil {
 			c.SetSecret("")
@@ -217,8 +247,8 @@ func (c *Control) Apply(want, admin bool) Status {
 			c.Reg.Queue = name
 		}
 	}
-	if c.OnRegistered != nil {
-		c.OnRegistered(true, c.Reg.Queue)
+	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
+		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
 	return c.set(Status{State: StateReady, Name: c.Setup.DisplayName(c.Reg)})
 }
