@@ -41,6 +41,23 @@ func (m *mailBox) all() []string {
 
 var flowBeepTone = phonefarm.Tones[3] // tone.beep
 
+func messageDocument(beep bool) callflows.Document {
+	cfg := func(value any) json.RawMessage { data, _ := json.Marshal(value); return data }
+	return callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
+		Variables: []callflows.Variable{{Name: "message", Type: "string"}},
+		Nodes: []callflows.Node{
+			{ID: "start", Type: callflows.TypeStart, Config: cfg(callflows.StartConfig{})},
+			{ID: "rec", Type: callflows.TypeRecord, Config: cfg(callflows.RecordConfig{Prompts: []callflows.Item{{Prompt: "ivr.welcome"}},
+				Variable: "message", MaxSeconds: 10, SilenceSeconds: 5, Beep: beep, StopKey: "#"})},
+			{ID: "mail", Type: callflows.TypeEmail, Config: cfg(callflows.EmailConfig{To: "office@fernhill.example",
+				Subject: "Message from {{caller.number}}", Body: "Recording {{message}}"})},
+			{ID: "bye", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
+			{ID: "nothing", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
+		},
+		Edges: []callflows.Edge{{From: "start", Port: "next", To: "rec"}, {From: "rec", Port: "recorded", To: "mail"},
+			{From: "rec", Port: "empty", To: "nothing"}, {From: "mail", Port: "sent", To: "bye"}, {From: "mail", Port: "failed", To: "bye"}}}
+}
+
 // A message after hours on the real Asterisk (#1021): the caller hears the
 // prompt and the beep (the catalogue's, not Asterisk's own, which the
 // image lacks), speaks six seconds and hangs up, as callers do. The
@@ -51,21 +68,7 @@ var flowBeepTone = phonefarm.Tones[3] // tone.beep
 // mail, and the file is deleted.
 func TestACallFlowKeepsAMessageTheCallerEndsByHangingUp(t *testing.T) {
 	t.Parallel()
-	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
-	d := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
-		Variables: []callflows.Variable{{Name: "message", Type: "string"}},
-		Nodes: []callflows.Node{
-			{ID: "start", Type: callflows.TypeStart, Config: cfg(callflows.StartConfig{})},
-			{ID: "rec", Type: callflows.TypeRecord, Config: cfg(callflows.RecordConfig{Prompts: []callflows.Item{{Prompt: "ivr.welcome"}},
-				Variable: "message", MaxSeconds: 10, SilenceSeconds: 5, Beep: true, StopKey: "#"})},
-			{ID: "mail", Type: callflows.TypeEmail, Config: cfg(callflows.EmailConfig{To: "office@fernhill.example",
-				Subject: "Message from {{caller.number}}", Body: "Recording {{message}}"})},
-			{ID: "bye", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
-			{ID: "nothing", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
-		},
-		Edges: []callflows.Edge{{From: "start", Port: "next", To: "rec"}, {From: "rec", Port: "recorded", To: "mail"},
-			{From: "rec", Port: "empty", To: "nothing"}, {From: "mail", Port: "sent", To: "bye"}, {From: "mail", Port: "failed", To: "bye"}}}
-	prog, fs := callflows.Check(d, callflows.Env{})
+	prog, fs := callflows.Check(messageDocument(true), callflows.Env{})
 	if callflows.HasErrors(fs) {
 		t.Fatalf("the flow has problems: %+v", fs)
 	}
