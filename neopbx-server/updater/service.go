@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // The kinds of install.
@@ -317,8 +319,33 @@ type Request struct {
 	File string `json:"file,omitempty"`
 }
 
+const requestFile = "request.json"
+
 // RequestPath is where the request is written.
-func RequestPath(dataDir string) string { return filepath.Join(UpdatesDir(dataDir), "request.json") }
+func RequestPath(dataDir string) string { return filepath.Join(UpdatesDir(dataDir), requestFile) }
+
+func openFolder(path string) (int, error) {
+	return unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+}
+
+func openRequest(dataDir string, flags int) (*os.File, error) {
+	dir, err := openFolder(UpdatesDir(dataDir))
+	if err != nil {
+		return nil, err
+	}
+	defer unix.Close(dir)
+	fd, err := unix.Openat(dir, requestFile, flags|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0o640)
+	if err != nil {
+		return nil, err
+	}
+	file := os.NewFile(uintptr(fd), RequestPath(dataDir))
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		file.Close()
+		return nil, errors.New("the update request must be a regular file")
+	}
+	return file, nil
+}
 
 // WriteRequest writes a request; there may be one at a time.
 func WriteRequest(dataDir string, r Request) error {
@@ -329,7 +356,7 @@ func WriteRequest(dataDir string, r Request) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(RequestPath(dataDir), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
+	f, err := openRequest(dataDir, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL)
 	if errors.Is(err, fs.ErrExist) {
 		return ErrRequestExists
 	}
@@ -338,7 +365,7 @@ func WriteRequest(dataDir string, r Request) error {
 	}
 	if _, err := f.Write(data); err != nil {
 		f.Close()
-		_ = os.Remove(RequestPath(dataDir))
+		_ = CancelRequest(dataDir)
 		return err
 	}
 	return f.Close()
@@ -347,7 +374,12 @@ func WriteRequest(dataDir string, r Request) error {
 // ReadRequest reads the request; fs.ErrNotExist when there is none.
 func ReadRequest(dataDir string) (Request, error) {
 	var r Request
-	err := readJSON(RequestPath(dataDir), &r)
+	file, err := openRequest(dataDir, unix.O_RDONLY)
+	if err != nil {
+		return r, err
+	}
+	defer file.Close()
+	err = decodeJSON(file, &r)
 	if err == nil && r.Action == ActionGoBack {
 		return r, nil
 	}
@@ -362,7 +394,11 @@ func ReadRequest(dataDir string) (Request, error) {
 
 // CancelRequest removes a request that the root unit has not taken yet.
 func CancelRequest(dataDir string) error {
-	err := os.Remove(RequestPath(dataDir))
+	dir, err := openFolder(UpdatesDir(dataDir))
+	if err == nil {
+		defer unix.Close(dir)
+		err = unix.Unlinkat(dir, requestFile, 0)
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
