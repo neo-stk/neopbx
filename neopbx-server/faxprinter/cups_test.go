@@ -954,6 +954,37 @@ func TestWindowsJobsWaitInTheSpoolerUntilAnAppIsThere(t *testing.T) {
 	}
 }
 
+func TestWindowsWakesTheAppIfItLeftWhileTheSpoolerWasWriting(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	queue := &fakeSpooler{file: file, jobs: []uint32{11}, content: map[uint32]string{11: "%PDF"}}
+	woke, rendered := make(chan struct{}), make(chan struct{})
+	spool := &Spool{Queue: queue, Jobs: NewJobs(), File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
+		Ready: func() bool {
+			queue.mu.Lock()
+			defer queue.mu.Unlock()
+			return len(queue.jobs) != 0
+		},
+		Knock: sync.OnceFunc(func() { close(woke) }),
+		Render: func(string, string) ([]string, error) {
+			close(rendered)
+			return nil, ErrSpoolTooManyPages
+		}}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	select {
+	case <-woke:
+		if _, err := os.Stat(file); err != nil {
+			t.Fatal(err)
+		}
+	case <-rendered:
+		t.Fatal("converted a file after the app disconnected without waking it")
+	case <-time.After(5 * time.Second):
+		t.Fatal("a released job did not wake the app")
+	}
+}
+
 func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {0}}

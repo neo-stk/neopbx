@@ -49,21 +49,28 @@ func (k *KeyStore) tool() string {
 
 // Load reads the secret; "" when there is none.
 func (k *KeyStore) Load() string {
-	if t := k.tool(); t != "" {
-		var out string
-		var code int
-		if k.Darwin {
-			out, _, code = run("", 30*time.Second, t, "find-generic-password", "-s", keyService, "-a", k.Account, "-w")
-		} else {
-			out, _, code = run("", 30*time.Second, t, "lookup", "service", keyService, "account", k.Account)
-		}
-		if s := strings.TrimSpace(out); code == 0 && SecretOK(s) {
-			return s
+	if tool := k.tool(); tool != "" {
+		if value := k.readStore(tool); value != "" {
+			return value
 		}
 	}
 	b, err := os.ReadFile(k.file())
 	if s := strings.TrimSpace(string(b)); err == nil && SecretOK(s) {
 		return s
+	}
+	return ""
+}
+
+func (k *KeyStore) readStore(tool string) string {
+	var out string
+	var code int
+	if k.Darwin {
+		out, _, code = run("", 30*time.Second, tool, "find-generic-password", "-s", keyService, "-a", k.Account, "-w")
+	} else {
+		out, _, code = run("", 30*time.Second, tool, "lookup", "service", keyService, "account", k.Account)
+	}
+	if value := strings.TrimSpace(out); code == 0 && SecretOK(value) {
+		return value
 	}
 	return ""
 }
@@ -83,7 +90,7 @@ func (k *KeyStore) Save(secret string) error {
 		} else {
 			_, errOut, code = run(secret, 30*time.Second, t, "store", "--label=NeoPBX Fax", "service", keyService, "account", k.Account)
 		}
-		if code != 0 || strings.Contains(strings.ToLower(errOut), "error") || k.Load() != secret {
+		if code != 0 || strings.Contains(strings.ToLower(errOut), "error") || k.readStore(t) != secret {
 			return errors.New("faxprinter: the key store did not save the queue")
 		}
 		return k.removeFile()

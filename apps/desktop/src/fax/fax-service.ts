@@ -106,6 +106,7 @@ export class FaxService {
 	/** Whether this run already looked for a printer left in the system from before */
 	private outChecked = false;
 	private pendingSecret: string | undefined;
+	private backgroundFailed = false;
 	private resuming = false;
 	private printoutsChanged = false;
 	private readingPrintouts = false;
@@ -204,6 +205,7 @@ export class FaxService {
 
 	printerStatus(): FaxPrinterStatus {
 		if (this.resumeRetry && this.status.state === 'ready') return { state: 'busy' };
+		if (this.status.state === 'ready' && this.backgroundFailed && this.d.background?.()) return { state: 'storage-error' };
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
@@ -267,6 +269,7 @@ export class FaxService {
 	 */
 	private async connect(atSignIn = true): Promise<boolean> {
 		if (this.link.running) return true;
+		this.backgroundFailed = false;
 		if (this.d.background?.() && atSignIn) {
 			if (await this.link.attach()) {
 				const mine = programVersion(this.d.program);
@@ -278,6 +281,7 @@ export class FaxService {
 				if (await this.link.attach()) return true;
 			}
 			this.d.warn('fax.background_failed');
+			this.backgroundFailed = true;
 			await this.backgroundOff();
 		}
 		if (this.d.background && (await this.link.attach())) {
