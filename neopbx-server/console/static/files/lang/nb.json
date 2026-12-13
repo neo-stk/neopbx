@@ -982,6 +982,7 @@
     "speech_not_playable": "Dette opptaket har ingen lyd å transkribere.",
     "speech_query_invalid": "Skriv inn 2 til 200 tegn for å søke.",
     "speech_queue_full": "For mange talejobber venter. Prøv igjen senere.",
+    "speech_rate_limited": "Du har bedt om flere transkripsjoner eller sammendrag. Vent noen minutter og prøv igjen.",
     "speech_service_failed": "Taletjenesten svarte ikke som forventet (status {status}).",
     "speech_service_not_set": "Ingen taletjeneste er satt opp. Skriv inn adressen først.",
     "speech_setting_invalid": "Taleinnstillingen {field} er ikke gyldig.",

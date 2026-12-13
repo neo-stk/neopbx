@@ -982,6 +982,7 @@
     "speech_not_playable": "Tässä tallenteessa ei ole litteroitavaa ääntä.",
     "speech_query_invalid": "Kirjoita hakuun 2–200 merkkiä.",
     "speech_queue_full": "Liian monta puhetyötä odottaa. Yritä myöhemmin uudelleen.",
+    "speech_rate_limited": "Olet pyytänyt useita litterointeja tai yhteenvetoja. Odota muutama minuutti ja yritä uudelleen.",
     "speech_service_failed": "Puhepalvelu ei vastannut odotetusti (tila {status}).",
     "speech_service_not_set": "Puhepalvelua ei ole määritetty. Anna ensin sen osoite.",
     "speech_setting_invalid": "Puheasetus {field} ei kelpaa.",

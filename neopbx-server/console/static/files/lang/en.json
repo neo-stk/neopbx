@@ -982,6 +982,7 @@
     "speech_not_playable": "This recording has no audio to transcribe.",
     "speech_query_invalid": "Enter 2 to 200 characters to search.",
     "speech_queue_full": "Too many speech jobs are waiting. Try again later.",
+    "speech_rate_limited": "You have requested several transcripts or summaries. Wait a few minutes and try again.",
     "speech_service_failed": "The speech service did not answer as expected (status {status}).",
     "speech_service_not_set": "No speech service is set up. Enter its address first.",
     "speech_setting_invalid": "The speech setting {field} is not valid.",

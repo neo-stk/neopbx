@@ -982,6 +982,7 @@
     "speech_not_playable": "To nagranie nie ma dźwięku do transkrypcji.",
     "speech_query_invalid": "Aby wyszukać, wpisz od 2 do 200 znaków.",
     "speech_queue_full": "Czeka zbyt wiele zadań mowy. Spróbuj ponownie później.",
+    "speech_rate_limited": "Poproszono o kilka transkrypcji lub podsumowań. Poczekaj kilka minut i spróbuj ponownie.",
     "speech_service_failed": "Usługa mowy nie odpowiedziała zgodnie z oczekiwaniami (stan {status}).",
     "speech_service_not_set": "Nie skonfigurowano usługi mowy. Najpierw wpisz jej adres.",
     "speech_setting_invalid": "Ustawienie mowy {field} jest nieprawidłowe.",

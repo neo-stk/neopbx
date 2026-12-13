@@ -982,6 +982,7 @@
     "speech_not_playable": "Den här inspelningen har inget ljud att transkribera.",
     "speech_query_invalid": "Ange 2 till 200 tecken för att söka.",
     "speech_queue_full": "För många taljobb väntar. Försök igen senare.",
+    "speech_rate_limited": "Du har begärt flera transkriptioner eller sammanfattningar. Vänta några minuter och försök igen.",
     "speech_service_failed": "Taltjänsten svarade inte som väntat (status {status}).",
     "speech_service_not_set": "Ingen taltjänst är inställd. Ange dess adress först.",
     "speech_setting_invalid": "Talinställningen {field} är inte giltig.",

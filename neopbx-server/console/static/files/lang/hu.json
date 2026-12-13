@@ -982,6 +982,7 @@
     "speech_not_playable": "Ebben a felvételben nincs átírható hang.",
     "speech_query_invalid": "A kereséshez adj meg 2–200 karaktert.",
     "speech_queue_full": "Túl sok beszédfeladat vár. Próbáld újra később.",
+    "speech_rate_limited": "Több átiratot vagy összefoglalót kértél. Várj néhány percet, majd próbáld újra.",
     "speech_service_failed": "A beszédszolgáltatás nem a várt módon válaszolt ({status} állapot).",
     "speech_service_not_set": "Nincs beállítva beszédszolgáltatás. Először add meg a címét.",
     "speech_setting_invalid": "A(z) {field} beszédbeállítás érvénytelen.",

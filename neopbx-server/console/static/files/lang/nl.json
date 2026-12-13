@@ -982,6 +982,7 @@
     "speech_not_playable": "Deze opname heeft geen audio om te transcriberen.",
     "speech_query_invalid": "Voer 2 tot 200 tekens in om te zoeken.",
     "speech_queue_full": "Er wachten te veel spraaktaken. Probeer het later opnieuw.",
+    "speech_rate_limited": "Je hebt meerdere transcripties of samenvattingen aangevraagd. Wacht een paar minuten en probeer het opnieuw.",
     "speech_service_failed": "De spraakdienst antwoordde niet zoals verwacht (status {status}).",
     "speech_service_not_set": "Er is geen spraakdienst ingesteld. Voer eerst het adres in.",
     "speech_setting_invalid": "De spraakinstelling {field} is niet geldig.",
