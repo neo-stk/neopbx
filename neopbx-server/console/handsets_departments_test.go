@@ -201,6 +201,50 @@ func TestAnExtensionMoveTellsTheBase(t *testing.T) {
 	})
 }
 
+// TestAPhoneChangeFromAnOlderFormIsRefused (#1383): a change sent with
+// the updated_at of a copy loaded before another change gets 412
+// changed_meanwhile on the phone and on its handsets; the current one goes
+// through, and so does a change without If-Match.
+func TestAPhoneChangeFromAnOlderFormIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServerWith(t, db, nil, nil)
+		owner := s.setup()
+		head := defaultDepartment(t, owner)
+		baseDev, _ := storeDevice(t, owner, head, "201")
+		h2, _ := storeDevice(t, owner, head, "202")
+		owner.stepUp(ownerPassword)
+		created := owner.do("POST", "/api/phones", map[string]any{"mac": "00005e005302", "model": "grandstream-dp752", "device_id": baseDev}).want(t, 201, "base").data()
+		base := created["id"].(string)
+		loaded := owner.do("PUT", "/api/phones/"+base+"/handsets/2", map[string]any{"device_id": h2}).want(t, 200, "assign handset").data()["updated_at"].(string)
+		// Someone else changes the phone after the form loaded it
+		current := owner.do("PATCH", "/api/phones/"+base, map[string]any{"settings": map[string]any{"voicemail_number": "*97"}}).want(t, 200, "another change").data()["updated_at"].(string)
+		if current == loaded {
+			t.Fatal("the change kept updated_at")
+		}
+
+		owner.headers = map[string]string{"If-Match": `"` + loaded + `"`}
+		for _, c := range []struct {
+			method, path string
+			body         any
+		}{
+			{"PATCH", "/api/phones/" + base, map[string]any{"settings": map[string]any{"voicemail_number": "*98"}}},
+			{"PUT", "/api/phones/" + base + "/handsets/2", map[string]any{"device_id": h2}},
+			{"DELETE", "/api/phones/" + base + "/handsets/2", nil},
+		} {
+			if a := owner.do(c.method, c.path, c.body); a.status != 412 || a.code() != "changed_meanwhile" {
+				t.Errorf("%s %s from the older form: %d %s", c.method, c.path, a.status, a.code())
+			}
+		}
+		if got := owner.do("GET", "/api/phones/"+base, nil).want(t, 200, "the phone").data(); got["updated_at"] != current {
+			t.Errorf("a refused change was written: %v", got["updated_at"])
+		}
+		owner.headers = map[string]string{"If-Match": `"` + current + `"`}
+		owner.do("PUT", "/api/phones/"+base+"/handsets/2", map[string]any{"device_id": h2}).want(t, 200, "handset 2 on the current copy")
+		owner.headers = nil
+		owner.do("DELETE", "/api/phones/"+base+"/handsets/2", nil).want(t, 200, "without If-Match")
+	})
+}
+
 // TestAHandsetsExtensionMovesToAnotherDepartment (#1118, #1121): two
 // departments, and the same as two companies. The extension of handset 2
 // moves from Sales to Support: the base's manager no longer sees it or

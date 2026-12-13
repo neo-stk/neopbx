@@ -29,6 +29,8 @@ mkdir -p "$work/image"
 cp -R "$app" "$work/image/NeoPBX.app"
 # Which package this is, for the updater; the bundle's seal then covers it.
 printf 'dmg\n' >"$work/image/NeoPBX.app/Contents/MacOS/package-kind"
+# The fax printer program of this commit next to the app (docs/desktop-fax.md)
+bash tool/fax_printer.sh "$work/image/NeoPBX.app/Contents/MacOS" macos
 codesign --force --deep --sign - "$work/image/NeoPBX.app"
 ln -s /Applications "$work/image/Applications"
 hdiutil create -quiet -volname NeoPBX -srcfolder "$work/image" -ov -format UDZO \

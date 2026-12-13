@@ -5003,6 +5003,10 @@
   "@signInScanQr": {
     "description": "Product key mobile.sign_in.scan_qr"
   },
+  "signInSessionAfterCall": "Your session ended. Sign in again after this call.",
+  "@signInSessionAfterCall": {
+    "description": "Product key mobile.sign_in.session_after_call"
+  },
   "signInSessionEnded": "Your session ended on the server, so you need to sign in again.",
   "@signInSessionEnded": {
     "description": "Product key mobile.sign_in.session_ended"
@@ -5010,6 +5014,10 @@
   "signInSessionMigrated": "This app updated how sign-in works, so you need to sign in again.",
   "@signInSessionMigrated": {
     "description": "Product key mobile.sign_in.session_migrated"
+  },
+  "signInSessionNotSaved": "Your renewed session could not be saved. Please sign in again.",
+  "@signInSessionNotSaved": {
+    "description": "Product key mobile.sign_in.session_not_saved"
   },
   "signInSetupNewPassword": "New password",
   "@signInSetupNewPassword": {

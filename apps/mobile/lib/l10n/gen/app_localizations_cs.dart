@@ -3480,10 +3480,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get signInScanQr => 'Naskenovat QR kód';
 
   @override
+  String get signInSessionAfterCall => 'Tvoje relace skončila. Po tomto hovoru se znovu přihlas.';
+
+  @override
   String get signInSessionEnded => 'Tvoje relace na serveru skončila, přihlas se prosím znovu.';
 
   @override
   String get signInSessionMigrated => 'Aplikace změnila způsob přihlašování, přihlas se prosím znovu.';
+
+  @override
+  String get signInSessionNotSaved => 'Tvoji obnovenou relaci se nepodařilo uložit. Přihlas se prosím znovu.';
 
   @override
   String get signInSetupNewPassword => 'Nové heslo';

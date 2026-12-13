@@ -585,7 +585,7 @@ class _LiveCall extends StatelessWidget {
           children: [
             NeoPressable(
               onPressed: onOpen,
-              semanticLabel: '${call.party.name}, $word',
+              semanticLabel: [call.party.name, word, if (call.signInAfterCall) l10n.signInSessionAfterCall].join(', '),
               builder: (context, state) => Column(
                 children: [
                   PersonAvatar(name: call.party.name, number: call.party.number, diameter: 38, ringing: ringing),
@@ -594,6 +594,18 @@ class _LiveCall extends StatelessWidget {
                     word,
                     style: NeoText.caption.copyWith(color: c.ink, fontWeight: FontWeight.w600),
                   ),
+                  // The session ended during the call: the whole sentence is
+                  // in the call window and the label.
+                  if (call.signInAfterCall)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: NeoSpace.s1),
+                      child: Text(
+                        l10n.settingsSignInAgain,
+                        key: const ValueKey('strip-sign-in-after-call'),
+                        textAlign: TextAlign.center,
+                        style: NeoText.caption.copyWith(color: c.amber),
+                      ),
+                    ),
                 ],
               ),
             ),

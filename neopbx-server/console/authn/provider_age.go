@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -39,10 +39,7 @@ func (s *Service) ProviderStale(ctx context.Context, a Account) bool {
 		logging.Logf("authn", "ERROR: read the provider of %s: %v", a.Username, err)
 		return true
 	}
-	if days <= 0 {
-		return false
-	}
-	return a.ProviderSignedInAt.IsZero() || s.now().Sub(a.ProviderSignedInAt.Time) > time.Duration(days)*24*time.Hour
+	return auth.ProviderSignInStale(a.ProviderSignedInAt.Time, s.now(), days)
 }
 
 // Usable reports whether an account may use what it signed in with

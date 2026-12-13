@@ -650,6 +650,23 @@ phone on it calls out and rings; a fax machine on a port sends and receives a pa
 (with `adapter_t38` on, over T.38, and once with it off); NeoPBX's Resync makes the unit fetch its
 file; the fetch log shows the unit's MAC address in the User-Agent after the first fetch.
 
+### Patton SmartNode SN200 (by hand)
+
+For each analogue phone port you want to use:
+
+1. In **Desk phones**, choose **Add phone** and select **Another phone** as the vendor. Choose the
+   extension and name the device after the adapter and port, for example `SN200 port 1`.
+2. In the adapter's own setup, give that port the SIP server, port, transport and password shown by
+   NeoPBX. Use the SIP user as the authentication name too. Do not reuse another port's login.
+3. Check that the device shows as registered in **Desk phones**. Call the extension from another
+   extension, check which phone rings and make a return call from that port.
+
+NeoPBX does not send this adapter a configuration file. Patton lists HTTPS provisioning on the
+[SN200 product page](https://www.patton.com/voip-gateway/sn200/), but its
+[SN200 manual and Trinity guides](https://www.patton.com/manuals/index.asp?model=SN200) require
+sign-in. We could not verify how to fetch a file directly from NeoPBX and apply the SIP settings
+without replacing the adapter's network settings. The steps above have not been tested on an SN200.
+
 ### Algo
 
 The Algo 8301, 8305 and 8373 paging adapters read `parameter = value` files, as Algo's "Paging
@@ -1020,12 +1037,18 @@ hand. No new permission names were needed.
 | `GET /api/desk-phones` | Every desk phone, provisioned or set up by hand, with its registration |
 | `GET /api/devices/{id}/sip` | What to type into a phone set up by hand, without the password |
 | `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings |
+| `PUT`, `DELETE /api/phones/{id}/handsets/{slot}` | Assign or remove a handset's extension |
 | `GET /api/phones/{id}/provisioning`, `/provisioning/qr`, `POST .../rotate`, `POST .../window` | The URL, the QR code, a new URL, the window |
 | `GET /api/phones/{id}/config` | The files the phone gets next, passwords and the URL's token replaced, with warnings |
 | `POST /api/phones/{id}/resync`, `/reboot` | SIP NOTIFY through Asterisk |
 | `POST`, `DELETE /api/phones/{id}/redirect` | The vendor's redirect service |
 | `GET /api/phones/{id}/fetches`, `GET /api/provisioning/fetches` | The fetch log |
 | `GET /api/provisioning/discovered` | Phones that asked over SIP PnP (system roles) |
+
+When editing a phone (`PATCH`) or assigning or removing a handset (`PUT`, `DELETE`), send the
+phone's `updated_at` from the form you opened in `If-Match`. If the phone has changed, the server
+returns 412 `changed_meanwhile` without saving. Load the phone again before retrying. The console
+sends this header. API clients that omit it keep their previous behavior.
 
 A phone uses a device of the kind desk phone, adapter or SIP; a web caller or app device is
 refused (`device_kind`, #468), because its credentials end after 12 hours and a second endpoint

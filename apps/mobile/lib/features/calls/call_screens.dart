@@ -736,6 +736,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
       timeText = formatClock(state.elapsed);
     }
     final notes = [
+      if (state.signInAfterCall && !moved) (l10n.signInSessionAfterCall, c.amber),
       if (state.microphoneMissing && !moved) (l10n.callMicMissing, c.amber),
       if (state.microphoneChangedTo != null && !state.microphoneMissing && !moved)
         (

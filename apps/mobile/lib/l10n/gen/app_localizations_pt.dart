@@ -3500,11 +3500,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get signInScanQr => 'Ler código QR';
 
   @override
+  String get signInSessionAfterCall => 'A sua sessão terminou. Inicie sessão novamente depois desta chamada.';
+
+  @override
   String get signInSessionEnded => 'A tua sessão terminou no servidor, por isso tens de iniciar sessão novamente.';
 
   @override
   String get signInSessionMigrated =>
       'Esta app atualizou o início de sessão, por isso tens de iniciar sessão novamente.';
+
+  @override
+  String get signInSessionNotSaved => 'Não foi possível guardar a sessão renovada. Inicie sessão novamente.';
 
   @override
   String get signInSetupNewPassword => 'Nova senha';

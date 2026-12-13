@@ -3434,10 +3434,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get signInScanQr => 'QR 코드 스캔';
 
   @override
+  String get signInSessionAfterCall => '세션이 종료되었습니다. 이 통화가 끝나면 다시 로그인하세요.';
+
+  @override
   String get signInSessionEnded => '서버에서 세션이 종료되어 다시 로그인해야 합니다.';
 
   @override
   String get signInSessionMigrated => '앱의 로그인 방식이 업데이트되어 다시 로그인해야 합니다.';
+
+  @override
+  String get signInSessionNotSaved => '갱신된 세션을 저장하지 못했습니다. 다시 로그인하세요.';
 
   @override
   String get signInSetupNewPassword => '새 비밀번호';

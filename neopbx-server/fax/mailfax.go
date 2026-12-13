@@ -278,17 +278,21 @@ type sender struct {
 
 // accountByMail finds the one active account with an address; none when
 // no account or several have it.
-func accountByMail(ctx context.Context, q store.Querier, address string) (sender, error) {
-	rows, err := q.Query(ctx, `SELECT id, username, language FROM accounts WHERE LOWER(email) = ? AND status = 'active' ORDER BY id LIMIT 2`,
+func accountByMail(ctx context.Context, q store.Querier, address string, now time.Time) (sender, error) {
+	rows, err := q.Query(ctx, `SELECT a.id, a.username, a.language, a.provider_signed_in_at, COALESCE(p.fresh_sign_in_days, 0)
+		FROM accounts a LEFT JOIN oidc_providers p ON a.identity_source = 'oidc' AND p.id = a.identity_provider_id
+		WHERE LOWER(a.email) = ? AND a.status = 'active' ORDER BY a.id LIMIT 2`,
 		strings.ToLower(address))
 	if err != nil {
 		return sender{}, err
 	}
 	defer rows.Close()
 	var found []sender
+	var signedInAt httpx.Time
+	var days int
 	for rows.Next() {
 		var a sender
-		if err := rows.Scan(&a.id, &a.name, &a.language); err != nil {
+		if err := rows.Scan(&a.id, &a.name, &a.language, &signedInAt, &days); err != nil {
 			return sender{}, err
 		}
 		found = append(found, a)
@@ -296,7 +300,7 @@ func accountByMail(ctx context.Context, q store.Querier, address string) (sender
 	if err := rows.Err(); err != nil {
 		return sender{}, err
 	}
-	if len(found) != 1 {
+	if len(found) != 1 || auth.ProviderSignInStale(signedInAt.Time, now, days) {
 		return sender{}, nil
 	}
 	return found[0], nil
@@ -559,7 +563,7 @@ func (s *Service) TakeMail(ctx context.Context, set MailSettings, raw []byte, he
 		t.outcome = MailNoSender
 		return s.refuse(ctx, set, t)
 	}
-	acc, err := accountByMail(ctx, s.o.DB, m.From)
+	acc, err := accountByMail(ctx, s.o.DB, m.From, s.now())
 	if err != nil {
 		return err
 	}

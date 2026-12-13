@@ -3,7 +3,7 @@ name: neopbx
 description: NeoPBX and its Asterisk build on a single Linux node
 type: application
 version: 0.1.0
-appVersion: "0.0.298"
+appVersion: "0.0.305"
 kubeVersion: ">=1.33.0-0"
 home: https://github.com/neodeskapp/neopbx
 icon: https://raw.githubusercontent.com/neodeskapp/neopbx/main/docs/assets/logo/logo-on-light.svg

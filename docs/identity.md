@@ -331,7 +331,8 @@ have signed in or stepped up at the provider within that many days
 - an API token gets 401 `provider_sign_in_needed`;
 - a session and an app session end with 401 `session_provider_sign_in`, and the sign-in page and the
   phone app ask for a sign-in again;
-- the console and app sockets of the account close.
+- the console and app sockets of the account close;
+- the person cannot send faxes by mail.
 
 A person the provider no longer has cannot sign in there, so their account stops within that many
 days of leaving. Turn it on when people can leave the provider without an admin here hearing of it.
