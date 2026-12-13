@@ -96,3 +96,66 @@ describe('the link to the printer program', () => {
 		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(1);
 	});
 });
+
+describe('the link to the printer at sign-in', () => {
+	it('attaches through agent.json, says what waited, and leaves the program running when the app goes', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-agent-'));
+		const http = await import('node:http');
+		let quit = 0;
+		let early = false;
+		let enabled = false;
+		let held = true;
+		const srv = http.createServer((req, res) => {
+			if (req.headers.authorization !== 'Bearer tok') {
+				res.writeHead(401);
+				return res.end();
+			}
+			if (req.url === '/app/events') {
+				if (!enabled) early = true;
+				res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+				res.write('data: {"type":"printouts"}\n\n');
+				return;
+			}
+			if (req.url === '/app/agent/quit') {
+				if (held) {
+					res.writeHead(409);
+					return res.end();
+				}
+				quit++;
+				setTimeout(() => fs.unlinkSync(path.join(dir, 'agent.json')), 100);
+			}
+			if (req.url === '/app/printer' && req.method === 'POST') enabled = true;
+			if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(req.url === '/app/printer' ? '{"state":"ready","name":"NeoPBX Fax","waiting":{"count":2,"since":"2026-12-01T08:00:00Z"}}' : '[]');
+		});
+		await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+		const port = (srv.address() as { port: number }).port;
+		const events: PrinterEvent[] = [];
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], (e) => events.push(e), () => undefined);
+		// No agent.json, and one of a program that has gone: nothing to attach to
+		expect(await link.attach()).toBe(false);
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port: 1, token: 'tok', version: 'old' }));
+		expect(await link.attach()).toBe(false);
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port, token: 'tok', version: 'b1' }));
+		expect(await link.attach()).toBe(true);
+		expect(link.agentVersion).toBe('b1');
+		expect(link.waiting).toEqual({ count: 2, since: '2026-12-01T08:00:00Z' });
+		await link.status();
+		await link.apply(true);
+		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(0);
+		expect(early).toBe(false);
+		link.stop();
+		expect(quit).toBe(0);
+		expect((await fetch(`http://127.0.0.1:${port}/app/printer`, { headers: { authorization: 'Bearer tok' } })).ok).toBe(true);
+		expect(await link.attach()).toBe(true);
+		expect(await link.quitAgent()).toBe(false);
+		expect(link.running).toBe(true);
+		held = false;
+		expect(await link.quitAgent()).toBe(true);
+		expect(fs.existsSync(path.join(dir, 'agent.json'))).toBe(false);
+		expect(quit).toBe(1);
+		srv.closeAllConnections();
+		srv.close();
+	});
+});

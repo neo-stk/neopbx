@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "Tidak ada layar atau jendela yang tersedia.",
 	"desktop.screen_share": "Bagikan",
 	"desktop.badge_description": "{count} panggilan tak terjawab atau pesan belum dibaca",
+	"desktop.fax_background_switch": "Terima cetakan saat NeoPBX tertutup",
 	"desktop.fax_unreadable": "Cetakan tidak dapat dibaca. Cetak lagi.",
 	"desktop.fax_signed_out": "Masuk ke {system} untuk mengirim faks ini. Halamannya tetap di sini.",
 	"desktop.fax_offline": "{system} tidak dapat dihubungi saat ini.",

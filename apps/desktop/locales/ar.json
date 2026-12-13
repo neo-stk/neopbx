@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "لا توجد شاشات أو نوافذ متاحة.",
 	"desktop.screen_share": "مشاركة",
 	"desktop.badge_description": "{count} مكالمات فائتة أو رسائل غير مقروءة",
+	"desktop.fax_background_switch": "استقبال المطبوعات أثناء إغلاق NeoPBX",
 	"desktop.fax_unreadable": "تعذرت قراءة المطبوعة. اطبعها مرة أخرى.",
 	"desktop.fax_signed_out": "سجّل الدخول إلى {system} لإرسال هذا الفاكس. تبقى الصفحات هنا.",
 	"desktop.fax_offline": "لا يمكن الوصول إلى {system} الآن.",

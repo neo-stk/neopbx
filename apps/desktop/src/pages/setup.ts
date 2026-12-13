@@ -249,6 +249,8 @@ async function main(): Promise<void> {
 		$<HTMLInputElement>('call-page').value = s.callPage;
 		$<HTMLSelectElement>('call-page-trigger').value = s.callPageTrigger;
 		$<HTMLInputElement>('fax-printer').checked = s.faxPrinter;
+		$<HTMLInputElement>('fax-background').checked = s.faxBackground;
+		$<HTMLInputElement>('fax-background').disabled = !s.faxPrinter;
 		renderFax(s.faxPrinterStatus);
 	};
 
@@ -316,7 +318,13 @@ async function main(): Promise<void> {
 	$<HTMLInputElement>('confirm-links').onchange = (e) =>
 		void saved({ confirmLinks: (e.target as HTMLInputElement).checked }, true);
 	$<HTMLInputElement>('fax-printer').onchange = async (e) => {
-		const r = await saved({ faxPrinter: (e.target as HTMLInputElement).checked }, true);
+		const on = (e.target as HTMLInputElement).checked;
+		$<HTMLInputElement>('fax-background').disabled = !on;
+		const r = await saved({ faxPrinter: on }, true);
+		if (r.faxPrinterStatus) renderFax(r.faxPrinterStatus);
+	};
+	$<HTMLInputElement>('fax-background').onchange = async (e) => {
+		const r = await saved({ faxBackground: (e.target as HTMLInputElement).checked }, true);
 		if (r.faxPrinterStatus) renderFax(r.faxPrinterStatus);
 	};
 	$<HTMLButtonElement>('fax-setup').onclick = async (e) => {

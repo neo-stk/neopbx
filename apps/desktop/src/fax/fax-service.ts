@@ -20,7 +20,7 @@ import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
-import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
+import { PrinterLink, programVersion, runProgram, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
 import { faxSetupFailure, type FaxPrinterStatus, type FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
@@ -50,6 +50,7 @@ export interface FaxDeps {
 	settingOn: () => boolean;
 	policyAllows: () => boolean;
 	quiet: () => boolean;
+	background?: () => boolean;
 	secret: { load: () => string; save: (secret: string) => void };
 	/** The phone system whose window is on screen, '' for none */
 	activeSystem: () => string;
@@ -137,6 +138,7 @@ export class FaxService {
 				this.d.printoutsChanged?.(count);
 				// Signed out of every system, the program stayed for its printouts: they are gone now
 				if (count === 0 && this.draining && this.link.running) this.retryRead();
+				else if (count === 0 && this.link.running && this.link.background !== !!this.d.background?.()) void this.refresh();
 			}
 		});
 		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
@@ -160,7 +162,7 @@ export class FaxService {
 		this.quitting = true;
 		this.clearResumeRetry();
 		if (this.resumeAttempt) await this.resumeAttempt;
-		if (!this.link.running) return true;
+		if (!this.link.running || this.link.background) return true;
 		try {
 			const { listed, pending } = await this.link.quit('pause');
 			if (listed + pending === 0) return true;
@@ -253,6 +255,56 @@ export class FaxService {
 		return view;
 	}
 
+	private get printerDir(): string {
+		return path.join(this.d.dataDir, 'fax-printer');
+	}
+
+	/**
+	 * Connects to the printer program: with "Take printouts while NeoPBX is
+	 * closed" the one that runs from the account's sign-in (turned on and
+	 * started when it is not there, and replaced by this app's build when it
+	 * holds no printout), otherwise one that ends with the app.
+	 */
+	private async connect(atSignIn = true): Promise<boolean> {
+		if (this.link.running) return true;
+		if (this.d.background?.() && atSignIn) {
+			if (await this.link.attach()) {
+				const mine = programVersion(this.d.program);
+				if (!mine || mine === this.link.agentVersion || this.link.held.length > 0) return true;
+				// Another build, holding nothing: this app's own takes over
+				if (!(await this.link.quitAgent())) return true;
+			}
+			if (await runProgram(this.d.program, ['background', 'on', '--from-stdin', '--dir', this.printerDir, ...this.d.programArgs], this.pendingSecret ?? this.d.secret.load())) {
+				if (await this.link.attach()) return true;
+			}
+			this.d.warn('fax.background_failed');
+			await this.backgroundOff();
+		}
+		if (this.d.background && (await this.link.attach())) {
+			if (!atSignIn || this.link.held.length || !(await this.link.quitAgent())) return true;
+			await this.backgroundOff();
+		}
+		return this.link.start();
+	}
+
+	/** The printer program at sign-in goes with the printer, and when the setting is off. */
+	private async backgroundOff(): Promise<void> {
+		if (this.link.running) await this.link.stopAndWait();
+		if (this.d.background && !(await runProgram(this.d.program, ['background', 'off', '--dir', this.printerDir]))) {
+			this.d.warn('fax.background_stop_failed');
+			this.status = { state: 'storage-error' };
+			throw new Error('fax.background_stop_failed');
+		}
+	}
+
+	/** The app was opened by the printer program's link: printouts wait for it. */
+	async woken(): Promise<void> {
+		this.d.info('fax.woken');
+		const systemId = this.d.activeSystem();
+		if (systemId) this.d.bringUp(systemId);
+		await this.refresh();
+	}
+
 	/** Keeps the secret of the printer's address when the program made a new one or dropped it. */
 	private keepSecret(st?: PrinterStatus): void {
 		if (st?.secret_changed) this.pendingSecret = st.secret ?? '';
@@ -282,7 +334,7 @@ export class FaxService {
 			this.resuming = true;
 			let checkPrinter = this.link.running;
 			if (!this.link.running && (!this.outChecked || this.status.state === 'kept')) {
-				if (!(await this.link.start())) {
+				if (!(await this.connect(false))) {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
 					return;
 				}
@@ -327,14 +379,18 @@ export class FaxService {
 			if (this.status.state === 'off') this.status = { state: 'signed-out' };
 			return;
 		}
+		if (this.d.background && this.link.running && this.link.background !== this.d.background() && !this.handoff.total) {
+			await this.stopWhenEmpty();
+		}
 		const was = this.link.running;
 		this.draining = false;
 		this.resuming = !was || this.status.state !== 'ready';
-		if (!(await this.link.start())) {
+		if (!(await this.connect())) {
 			this.status = { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
 		this.outChecked = false;
+		if (!was && this.link.held.length) await this.handoff.refresh(true);
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
 		if (st.secret_changed) this.keepSecret(st);
 		if (this.resuming && st.state === 'ready') {
@@ -457,8 +513,16 @@ export class FaxService {
 			return;
 		}
 		this.clearRetry();
-		if (this.handoff.total === 0) this.link.stop();
-		else this.d.info('fax.printouts_kept', `count=${this.handoff.total}`);
+		if (this.handoff.total) {
+			this.d.info('fax.printouts_kept', `count=${this.handoff.total}`);
+			return;
+		}
+		if (!this.d.background) return this.link.stop();
+		if (this.link.background && !(await this.link.quitAgent())) {
+			this.retryRead();
+			return;
+		}
+		await this.backgroundOff();
 	}
 
 	/** The page's faxPrintoutDone, checked; true when it named what it held */

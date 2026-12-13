@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "Aucun écran ni aucune fenêtre disponible.",
 	"desktop.screen_share": "Partager",
 	"desktop.badge_description": "{count} appels manqués ou messages non lus",
+	"desktop.fax_background_switch": "Recevoir les impressions quand NeoPBX est fermé",
 	"desktop.fax_unreadable": "L'impression n'a pas pu être lue. Imprimez-la à nouveau.",
 	"desktop.fax_signed_out": "Connectez-vous à {system} pour envoyer ce fax. Les pages restent ici.",
 	"desktop.fax_offline": "{system} est injoignable pour le moment.",

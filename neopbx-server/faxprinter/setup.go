@@ -215,9 +215,12 @@ func (c *Control) accepting() bool {
 	return false
 }
 
-func (c *Control) activate(name string) Status {
+func (c *Control) activate(name string, resuming bool) Status {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if resuming {
+		c.status = Status{State: StateOff}
+	}
 	var waiting *Waiting
 	for attempt := 0; attempt < 2; attempt++ {
 		c.attempted = false
@@ -281,6 +284,10 @@ func statusOf(err error) Status {
 
 // Apply puts the printer in (want) or takes it out; admin uses the system's admin prompt.
 func (c *Control) Apply(want, admin bool) Status {
+	return c.applyPrinter(want, admin, false)
+}
+
+func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	if c == nil {
 		return Status{State: StateOff}
 	}
@@ -361,7 +368,7 @@ func (c *Control) Apply(want, admin bool) Status {
 	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
 		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
-	return c.activate(c.Setup.DisplayName(c.Reg))
+	return c.activate(c.Setup.DisplayName(c.Reg), resuming)
 }
 
 // Leave is the person signing out of every phone system: the printer goes

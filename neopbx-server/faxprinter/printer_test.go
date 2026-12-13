@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"compress/gzip"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -854,6 +855,28 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 	}
 }
 
+func TestAgentOffersJobsCreatedWhileTheAppWasAway(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	server, _ := startServer(t, 10<<20)
+	server.Background = true
+	server.Control.Setup = adminsOf(queues, socket)
+	server.Control.Manage = true
+	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+	server.Control.set(Status{State: StateReady})
+	server.Control.activatedAt = time.Now().Add(-time.Hour)
+	queues.jobs = map[string][]int32{"NeoPBX_Fax": {int32(time.Now().Add(-time.Minute).Unix())}}
+	queues.states = []int32{jobProcessing}
+	response := post(t, server, "/app/printer", []byte(`{"want":true}`), map[string]string{"Authorization": "Bearer " + server.AppToken})
+	var status Status
+	if err := json.NewDecoder(response.Body).Decode(&status); err != nil || status.State != StateReady {
+		t.Fatalf("resume: %+v, %v", status, err)
+	}
+	if delivery := server.Control.delivery(); delivery == nil || !delivery.OfferOnly || delivery.QueuedAt == "" {
+		t.Fatalf("waiting job on reconnect: %+v", delivery)
+	}
+}
+
 func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
@@ -1072,5 +1095,81 @@ func TestNewSecretsHaveNoCaseToLoseAndNeverShowInTheLog(t *testing.T) {
 	}
 	if got := redact("printer-uri=ipp://127.0.0.1:1/ipp/print/"+strings.ToUpper(s), s); strings.Contains(strings.ToLower(got), s) {
 		t.Fatalf("the secret shows: %s", got)
+	}
+}
+
+// Running at sign-in (P94): with no app to show a printout, the printer
+// takes none. The job is answered busy and stays in the system's queue,
+// and the app is opened, once a minute at most; with the app there, the
+// printer takes printouts again.
+func TestSignInAgentRefusesToQuitWhileHoldingPages(t *testing.T) {
+	server, jobs := startServer(t, 10<<20)
+	server.Background = true
+	quit := make(chan struct{}, 2)
+	server.Quit = func() { quit <- struct{}{} }
+	jobs.put(&Printout{ID: "held"})
+	if got := app(t, server, http.MethodPost, "/agent/quit").StatusCode; got != http.StatusConflict || len(quit) != 0 {
+		t.Fatalf("quit with pages: %d", got)
+	}
+	jobs.Delete("held")
+	work := jobs.begin()
+	if work == nil {
+		t.Fatal("the agent stopped taking jobs after a refused quit")
+	}
+	if got := app(t, server, http.MethodPost, "/agent/quit").StatusCode; got != http.StatusConflict || len(quit) != 0 {
+		t.Fatalf("quit during conversion: %d", got)
+	}
+	jobs.finish(work, nil, "", "")
+	if got := app(t, server, http.MethodPost, "/agent/quit").StatusCode; got != http.StatusNoContent || len(quit) != 1 {
+		t.Fatalf("quit after discard: %d", got)
+	}
+}
+
+func TestWithoutTheAppThePrinterTakesNoPrintoutAndOpensTheApp(t *testing.T) {
+	s, jobs := startServer(t, 10<<20)
+	s.Background = true
+	s.Control.Manage = true
+	var mu sync.Mutex
+	woken := 0
+	s.Wake = func() { mu.Lock(); woken++; mu.Unlock() }
+	doc := request(opPrintJob, []Attr{aName("job-name", "Offer")}, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+	status := func(res *http.Response) uint16 {
+		b, _ := io.ReadAll(res.Body)
+		m, err := Decode(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Code
+	}
+	for range 2 {
+		if st := status(post(t, s, "/ipp/print/"+testSecret, doc, nil)); st != statusServerBusy {
+			t.Fatalf("no app: 0x%04x", st)
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	if woken != 1 || len(jobs.List()) != 0 {
+		t.Fatalf("woken %d times, %d printouts", woken, len(jobs.List()))
+	}
+	mu.Unlock()
+	// The app follows the events
+	s.Control.set(Status{State: StateReady})
+	ctx, cancel := context.WithCancel(context.Background())
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/app/events", s.Port()), nil)
+	req.Header.Set("Authorization", "Bearer "+s.AppToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := status(post(t, s, "/ipp/print/"+testSecret, doc, nil)); st != statusOK {
+		t.Fatalf("with the app: 0x%04x", st)
+	}
+	cancel()
+	res.Body.Close()
+	for deadline := time.Now().Add(2 * time.Second); s.AppConnected() && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st := status(post(t, s, "/ipp/print/"+testSecret, doc, nil)); st != statusServerBusy {
+		t.Fatalf("after the app went: 0x%04x", st)
 	}
 }

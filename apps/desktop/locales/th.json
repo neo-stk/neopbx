@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "ไม่มีหน้าจอหรือหน้าต่างที่พร้อมใช้งาน",
 	"desktop.screen_share": "แชร์",
 	"desktop.badge_description": "{count} สายที่ไม่ได้รับหรือข้อความที่ยังไม่ได้อ่าน",
+	"desktop.fax_background_switch": "รับงานพิมพ์ขณะที่ NeoPBX ปิดอยู่",
 	"desktop.fax_unreadable": "อ่านงานพิมพ์ไม่ได้ พิมพ์อีกครั้ง",
 	"desktop.fax_signed_out": "ลงชื่อเข้าใช้ {system} เพื่อส่งแฟกซ์นี้ หน้าต่าง ๆ ยังอยู่ที่นี่",
 	"desktop.fax_offline": "ไม่สามารถติดต่อ {system} ได้ในขณะนี้",

@@ -19,12 +19,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
 )
@@ -50,12 +53,14 @@ func main() {
 		os.Exit(addCmd(os.Args[2:]))
 	case "cups-setup":
 		os.Exit(cupsSetupCmd(os.Args[2:]))
+	case "background":
+		os.Exit(backgroundCmd(os.Args[2:]))
 	}
 	usage()
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] | serve --port N --secret S | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
 	os.Exit(2)
 }
 
@@ -241,22 +246,31 @@ func runCmd(args []string) int {
 	media := fs.String("media", "a4", "a4 or letter: the paper the printer starts with")
 	iconDir := fs.String("icons", "", "a folder with the printer's icons 48x48.png, 128x128.png and 512x512.png")
 	debug := fs.Bool("debug", false, "log every request the printer gets, without its secret")
+	background := fs.Bool("background", false, "run from the account's sign-in, apart from the app (P94)")
 	_ = fs.Parse(args)
 	if *dir == "" {
 		usage()
+	}
+	// One printer program a folder: the app attaches to the one that runs
+	if *background && liveAgent(*dir) != nil {
+		return 0
 	}
 	st, err := faxprinter.LoadState(*dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	// The app's first line is the secret it keeps for the printer's address
-	// (in the system's key store), never an argument: {"secret": "..."}
 	stdin := bufio.NewReader(os.Stdin)
-	secret := readSecretLine(stdin)
+	secret := ""
+	if !*background {
+		secret = readSecretLine(stdin)
+	} else if st.Registered && runtime.GOOS != "windows" {
+		secret = keyStore(*dir).Load()
+	}
 	if !st.Registered {
 		secret = ""
 	}
+	quit := make(chan struct{})
 	jobs := faxprinter.NewJobs()
 	var s *faxprinter.Server
 	var port int
@@ -264,6 +278,15 @@ func runCmd(args []string) int {
 		s = newServer(st, secret, *media, *iconDir, jobs, jobs.Add)
 		s.Debug = *debug
 		s.Control = control(*dir, &st, registration(st, secret), *manage, s.SetSecret, faxprinter.NewSecret)
+		if *background {
+			s.Background = true
+			s.Wake = wakeApp
+			var once sync.Once
+			s.Quit = func() { once.Do(func() { close(quit) }) }
+			if s.Control.Fresh != nil {
+				keepForSignIn(s.Control, keyStore(*dir))
+			}
+		}
 		port, err = s.Listen(st.Port)
 		if err == nil {
 			break
@@ -271,6 +294,15 @@ func runCmd(args []string) int {
 		if attempt >= 5 || !errors.Is(err, syscall.EADDRINUSE) && !strings.Contains(err.Error(), "address already in use") && !strings.Contains(err.Error(), "Only one usage") {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
+		}
+		// Two programs at sign-in started at once (launchd's and the app's): the first one stays, at its port
+		if *background && attempt == 0 {
+			for range 30 {
+				if liveAgent(*dir) != nil {
+					return 0
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
 		}
 		// Another program took the port: the printer moves, and the system learns the new address
 		st.Port = faxprinter.RandomPort()
@@ -288,6 +320,10 @@ func runCmd(args []string) int {
 			Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
 			Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
 		s.Control.AttachSpool(sp)
+		if *background {
+			// Jobs stay held in the spooler until an app shows them; meanwhile the app is opened
+			sp.Ready, sp.Knock = s.AppConnected, s.Knock
+		}
 		told := s.Control.OnRegistered
 		s.Control.OnRegistered = func(in bool, queue string) error {
 			if queue != "" {
@@ -300,6 +336,26 @@ func runCmd(args []string) int {
 		go func() { sp.Run(stop); close(done) }()
 		// The spool folder goes when the program does, so the spooler keeps what is printed meanwhile
 		stopSpool = func() { close(stop); <-done }
+	}
+	if *background {
+		// Found by the app in the account's own folder
+		info, _ := json.Marshal(agentInfo{PID: os.Getpid(), Port: port, Token: s.AppToken, Version: selfVersion()})
+		if err := faxprinter.WriteOwnFile(agentFile(*dir), info); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			stopSpool()
+			s.Close()
+			return 1
+		}
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		select {
+		case <-quit:
+		case <-sig:
+		}
+		stopSpool()
+		s.Close()
+		_ = os.Remove(agentFile(*dir))
+		return 0
 	}
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting()))
 	_, _ = io.Copy(io.Discard, stdin)
@@ -363,11 +419,26 @@ func removeCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	// The printer at sign-in goes with the printer
+	if err := stopAgent(*dir); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if err := autostart(*dir).Disable(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	out := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Apply(false, *admin)
 	if out.State != faxprinter.StateOff {
 		return report(out, faxprinter.StateOff)
 	}
 	// The printer is out: its secret and spool go too
+	if runtime.GOOS != "windows" {
+		if err := keyStore(*dir).Delete(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
 	if err := faxprinter.Forget(*dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

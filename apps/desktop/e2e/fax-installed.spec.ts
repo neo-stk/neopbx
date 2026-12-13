@@ -335,19 +335,63 @@ test('three documents printed in a row arrive as three printouts', async () => {
 	await expect(w.locator('#offer')).toBeHidden();
 });
 
-test('documents printed while the app is closed wait, and are offered with how many and since when once it runs again', async () => {
-	test.setTimeout(360_000);
+/** The printer at sign-in (docs/desktop-fax.md): what agent.json in the printer's folder says of it, null when it does not answer. */
+async function agent(): Promise<{ pid: number; port: number; token: string } | null> {
+	try {
+		const a = JSON.parse(fs.readFileSync(path.join(userData(), 'fax-printer', 'agent.json'), 'utf8')) as { pid: number; port: number; token: string };
+		const r = await fetch(`http://127.0.0.1:${a.port}/app/printer`, { headers: { authorization: `Bearer ${a.token}` } });
+		return r.ok ? a : null;
+	} catch {
+		return null;
+	}
+}
+async function agentPrintouts(): Promise<number> {
+	const a = await agent();
+	if (!a) return -1;
+	const r = await fetch(`http://127.0.0.1:${a.port}/app/printouts`, { headers: { authorization: `Bearer ${a.token}` } });
+	return r.ok ? ((await r.json()) as unknown[]).length : -1;
+}
+/** Whether the system starts the printer at the account's sign-in. */
+function startsAtSignIn(): boolean {
+	if (!win) return fs.existsSync(path.join(os.homedir(), 'Library', 'LaunchAgents', 'org.neopbx.fax-printer.plist'));
+	try {
+		execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'NeoPBX Fax'], { stdio: 'ignore' });
+		return true;
+	} catch {
+		return false;
+	}
+}
+/** Ends every NeoPBX app process: the one the test started and one the link started. */
+function endApp(): void {
+	child?.kill();
+	try {
+		if (win) execFileSync('taskkill', ['/F', '/IM', path.basename(exe)], { stdio: 'ignore' });
+		else execFileSync('pkill', ['-f', `${path.dirname(exe)}/`], { stdio: 'ignore' });
+	} catch {
+		// none left
+	}
+}
+
+test('documents printed while the app is closed open the app, which takes them', async () => {
+	test.setTimeout(420_000);
+	// "Take printouts while NeoPBX is closed" is on by default: the printer runs from the account's sign-in
+	await expect.poll(agent, { timeout: 60_000 }).not.toBeNull();
+	expect(startsAtSignIn()).toBe(true);
+	const before = (await agent())!;
 	await browser.close().catch(() => undefined);
-	child.kill();
+	endApp();
 	await new Promise((r) => setTimeout(r, 5000));
-	// Windows: the program took its spool folder away, so the spooler keeps the jobs; CUPS retries them
-	if (win) await expect.poll(() => fs.existsSync(path.join(userData(), 'fax-printer', 'spool')), { timeout: 30_000 }).toBe(false);
+	expect((await agent())?.pid).toBe(before.pid);
 	for (const n of [1, 2]) {
 		const f = path.join(work, `closed-${n}.txt`);
 		fs.writeFileSync(f, [`Printed while NeoPBX was closed, ${n} of 2`, '', ...Array.from({ length: n * 4 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
 		printText(f);
 	}
-	await new Promise((r) => setTimeout(r, 15_000));
+	// The printer opens the app through its link (neopbx-fax://printouts); once the app follows it, the system hands both over
+	await expect.poll(agentPrintouts, { timeout: 240_000 }).toBe(2);
+	// The app the link opened has no debugging port: the test's own app takes its place and finds both
+	endApp();
+	await new Promise((r) => setTimeout(r, 3000));
 	await launch();
 	const w = await systemPage();
 	await expect(w.getByText(/^2 printouts waiting since /)).toBeVisible({ timeout: 180_000 });
@@ -371,6 +415,7 @@ test('documents printed while the app is closed wait, and are offered with how m
 		await w.getByRole('button', { name: 'Discard' }).click();
 		await expect(w.locator('#offer')).toBeHidden();
 	}
+	expect((await agent())?.pid).toBe(before.pid);
 });
 
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
@@ -517,9 +562,14 @@ test('signing out of the phone system takes the printer away, signing in brings 
 	fake.state.signedIn = false;
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
+	// The printer at sign-in goes with it
+	await expect.poll(agent, { timeout: 60_000 }).toBeNull();
+	expect(startsAtSignIn()).toBe(false);
 	fake.state.signedIn = true;
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+	await expect.poll(agent, { timeout: 60_000 }).not.toBeNull();
+	expect(startsAtSignIn()).toBe(true);
 });
 
 test("the elevated step removes the account's own printer", async () => {
@@ -545,9 +595,11 @@ test("the elevated step removes the account's own printer", async () => {
 test('uninstalling removes the printer', async () => {
 	test.skip(!win, 'a macOS app is removed by dragging it to the Bin, with no step of its own (docs/desktop-fax.md)');
 	await browser.close().catch(() => undefined);
-	child.kill();
+	endApp();
 	await new Promise((r) => setTimeout(r, 3000));
 	const uninstaller = path.join(path.dirname(exe), 'Uninstall NeoPBX.exe');
 	execFileSync(uninstaller, ['/S'], { stdio: 'ignore' });
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
+	await expect.poll(agent, { timeout: 60_000 }).toBeNull();
+	expect(startsAtSignIn()).toBe(false);
 });

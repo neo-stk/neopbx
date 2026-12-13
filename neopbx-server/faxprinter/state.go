@@ -93,3 +93,15 @@ func Forget(dir string) error {
 	}
 	return nil
 }
+
+// WriteOwnFile writes a file of the account's only, whole or not at all.
+func WriteOwnFile(path string, b []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}

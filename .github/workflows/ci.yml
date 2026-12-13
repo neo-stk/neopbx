@@ -1573,8 +1573,9 @@ jobs:
           npx electron-builder --publish never -c.extraMetadata.version="$(cat ../../VERSION)"
 
       # The installed package: two standard accounts get their queues from the
-      # admin step and cannot reach each other's (#1218), and removing the
-      # package takes the fax printers out of CUPS
+      # admin step and cannot reach each other's (#1218), the printer at
+      # sign-in keeps a printout in CUPS until an app is there (#1081), and
+      # removing the package takes the fax printers out of CUPS and sign-in
       - name: The deb's fax printer for two standard accounts, and its removal
         if: runner.os == 'Linux' && contains(fromJSON(needs.changes.outputs.jobs), 'desktop-fax')
         working-directory: apps/desktop
@@ -1582,6 +1583,9 @@ jobs:
           sudo apt-get install -y ./release/*.deb
           test -f /usr/share/polkit-1/actions/org.neopbx.fax-printer.policy
           bash e2e/fax-cups-accounts.sh /opt/NeoPBX/resources/fax-printer/neopbx-fax-printer
+          bash e2e/fax-background-cups.sh /opt/NeoPBX/resources/fax-printer/neopbx-fax-printer
+          # The printer at sign-in on again, for the removal below to take out
+          sudo -u faxbg /opt/NeoPBX/resources/fax-printer/neopbx-fax-printer background on --dir /home/faxbg/.config/NeoPBX/fax-printer </dev/null
           build/fax-printer/linux-x64/neopbx-fax-printer serve --port=18632 --secret="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')" > "$RUNNER_TEMP/fax-printer-deb.log" 2>&1 &
           pid=$!
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:18632/ && break; sleep 1; done
@@ -1589,6 +1593,8 @@ jobs:
           lpstat -v | grep NeoPBX_Fax_ci
           sudo apt-get remove -y neopbx-desktop
           if lpstat -v 2>/dev/null | grep NeoPBX_Fax_ci; then echo "the queue is still there"; exit 1; fi
+          if sudo test -f /home/faxbg/.config/autostart/org.neopbx.fax-printer.desktop; then echo "the autostart entry is still there"; exit 1; fi
+          if pgrep -u faxbg -f "neopbx-fax-printer run --background"; then echo "the printer at sign-in still runs"; exit 1; fi
           kill "$pid"
 
       - name: Keep the installers

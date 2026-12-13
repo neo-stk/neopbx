@@ -38,6 +38,26 @@ function fixture() {
 	return { state, pages, deps, service, apply };
 }
 
+it('brings up the active system on a printer wake without opening the sender', async () => {
+	const { state, service, deps } = fixture();
+	state.signedIn = true;
+	await service.woken();
+	expect(deps.bringUp).toHaveBeenCalledWith('office');
+	expect(deps.toPage).not.toHaveBeenCalled();
+});
+
+it('asks at quit only about pages that would be lost with the app', async () => {
+	const { state, service } = fixture();
+	state.running = true;
+	await service.handoff.changed([page('held')]);
+	const quit = vi.spyOn(PrinterLink.prototype, 'quit').mockResolvedValue({ listed: 1, pending: 0 });
+	const ask = vi.fn().mockResolvedValue(false);
+	vi.spyOn(PrinterLink.prototype, 'background', 'get').mockReturnValue(true);
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(quit).not.toHaveBeenCalled();
+	expect(ask).not.toHaveBeenCalled();
+});
+
 it.each([false, true])('keeps the signed-out queue offline and removes it on switch-off (held page: %s)', async (held) => {
 	const { state, pages, service, apply, deps } = fixture();
 	if (held) {
