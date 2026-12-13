@@ -152,13 +152,14 @@ func isRead(method string) bool { return method == http.MethodGet || method == h
 // or Write, anyone else's against API.
 func (s *Set) AppLevel(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api" && !strings.HasPrefix(r.URL.Path, "/api/") {
+		association := strings.HasPrefix(r.URL.Path, "/.well-known/")
+		if !association && r.URL.Path != "/api" && !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}
 		var l *Limiter
 		switch {
-		case s.userKey(r) == "":
+		case association || s.userKey(r) == "":
 			l = s.API
 		case isRead(r.Method):
 			l = s.Read

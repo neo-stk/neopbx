@@ -273,6 +273,27 @@ func TestAppLevelCountsEachRequestAgainstOneLimiter(t *testing.T) {
 	}
 }
 
+func TestAppAssociationsCountAgainstTheAddressLimit(t *testing.T) {
+	limits := NewSet(Options{ClientIP: httpx.SocketIP, API: 2, Read: 5, UserKey: func(r *http.Request) string { return r.Header.Get("X-User") }})
+	handler := limits.AppLevel(http.HandlerFunc(ok))
+	apple, android := "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"
+	for _, path := range []string{apple, android} {
+		req := request("GET", path, "192.0.2.1")
+		req.Header.Set("X-User", "7")
+		if hit(handler, req).Code != 200 {
+			t.Fatal("an app association was refused before the limit")
+		}
+	}
+	for _, path := range []string{apple, android, "/api/app/discovery"} {
+		if hit(handler, request("GET", path, "192.0.2.1")).Code != 429 {
+			t.Errorf("%s did not share the address limit", path)
+		}
+	}
+	if hit(handler, request("GET", apple, "192.0.2.2")).Code != 200 || hit(handler, request("GET", "/.well-known-other", "192.0.2.1")).Code != 200 {
+		t.Fatal("the address limit affected another client or a regular page")
+	}
+}
+
 func TestLimiterRefusedAllowAndCount(t *testing.T) {
 	c := &clock{}
 	l := New(Config{
