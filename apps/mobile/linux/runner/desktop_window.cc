@@ -16,6 +16,7 @@ enum Mode { kWindow, kX11Dock };
 struct State {
   GtkWindow* window = nullptr;
   GtkWindow* fax = nullptr;
+  bool fax_requested = false;
   FlMethodChannel* channel = nullptr;
   Mode mode = kWindow;
   gboolean dock_type = FALSE;
@@ -264,13 +265,16 @@ gboolean FaxClose(GtkWidget*, GdkEvent*, gpointer) {
 }
 
 void ShowFax(FlView* view, gpointer) {
+  if (!g_state.fax_requested) return;
   auto* window = GTK_WINDOW(gtk_widget_get_toplevel(GTK_WIDGET(view)));
   gtk_window_present(window);
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
 void FaxPopup(int width, int height) {
+  g_state.fax_requested = true;
   if (g_state.fax != nullptr) {
+    gtk_window_set_keep_above(g_state.fax, TRUE);
     gtk_window_present(g_state.fax);
     return;
   }
@@ -352,6 +356,7 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
     FaxPopup(IntArg(args, "width", 392), IntArg(args, "height", 720));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(name, "closeFaxPopup") == 0) {
+    g_state.fax_requested = false;
     if (g_state.fax != nullptr) gtk_widget_hide(GTK_WIDGET(g_state.fax));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(name, "popup") == 0) {
@@ -360,6 +365,7 @@ void MethodCall(FlMethodChannel* channel, FlMethodCall* call, gpointer) {
   } else if (strcmp(name, "visible") == 0) {
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(fl_value_new_bool(Visible())));
   } else if (strcmp(name, "show") == 0) {
+    if (g_state.fax != nullptr) gtk_window_set_keep_above(g_state.fax, FALSE);
     TakeFocusAgain(g_state.window);
     gtk_widget_show(GTK_WIDGET(g_state.window));
     gtk_window_deiconify(g_state.window);

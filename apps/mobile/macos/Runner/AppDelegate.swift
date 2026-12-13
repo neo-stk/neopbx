@@ -529,6 +529,7 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
       result(w != nil && w!.isVisible && !w!.isMiniaturized)
     case "show":
       if let w = Self.window {
+        faxWindow?.level = .normal
         if w.isMiniaturized { w.deminiaturize(nil) }
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)

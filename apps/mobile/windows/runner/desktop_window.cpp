@@ -374,6 +374,9 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       result->Success(EncodableValue(IsWindowVisible(hwnd) != FALSE && IsIconic(hwnd) == FALSE));
     } else if (method == "show") {
       HWND hwnd = g_state.window;
+      if (fax_window) {
+        SetWindowPos(fax_window->GetHandle(), HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+      }
       // From the incoming-call window back to the strip: the dock that
       // follows takes the edge again.
       g_state.popup = false;

@@ -13,14 +13,18 @@ import '../../dialpad/number_format.dart';
 
 const _portName = 'org.neopbx.app/fax-popup';
 const _gtkPort = '$_portName/gtk';
+const _gtkStarting = '$_gtkPort/starting';
 typedef PopupMessage = Map<String, Object?>;
 
 bool runFaxPopup() {
-  final parent = IsolateNameServer.lookupPortByName(_portName);
+  final parent = IsolateNameServer.lookupPortByName(_portName) ?? IsolateNameServer.lookupPortByName(_gtkStarting);
   if (parent == null) return false;
   WidgetsFlutterBinding.ensureInitialized();
   final incoming = ReceivePort();
-  if (Platform.isLinux) IsolateNameServer.registerPortWithName(incoming.sendPort, _gtkPort);
+  if (Platform.isLinux) {
+    IsolateNameServer.registerPortWithName(incoming.sendPort, _gtkPort);
+    IsolateNameServer.removePortNameMapping(_gtkStarting);
+  }
   var main = parent;
   final state = ValueNotifier<PopupMessage?>(null);
   runApp(
@@ -73,7 +77,14 @@ class FaxPopupWindow {
     });
     _close = window.faxCloseRequests.listen((_) => action({'action': 'close'}));
     _timeout = Timer(const Duration(seconds: 8), () => action({'action': 'failed'}));
-    if (Platform.isLinux) IsolateNameServer.lookupPortByName(_gtkPort)?.send(_incoming.sendPort);
+    if (Platform.isLinux) {
+      final view = IsolateNameServer.lookupPortByName(_gtkPort);
+      if (view == null) {
+        IsolateNameServer.registerPortWithName(_incoming.sendPort, _gtkStarting);
+      } else {
+        view.send(_incoming.sendPort);
+      }
+    }
     await window.showFaxPopup();
   }
 
