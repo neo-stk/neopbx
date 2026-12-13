@@ -65,9 +65,30 @@ func TestPhoneEditsRollBackWithTheirLoginChanges(t *testing.T) {
 				if err != nil || device.Password != original {
 					t.Error("the base password changed before the handset failed")
 				}
+				var unchanged int
+				if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id IN (?, ?, ?) AND login_generation = 0
+					AND login_change = '' AND login_changed_at IS NULL`, base, handset, replacement).Scan(&unchanged); err != nil || unchanged != 3 {
+					t.Error("the failed change left login work behind")
+				}
 				var audits int
 				if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action IN ('device.password_regenerated','phone.deleted','phone.updated','phone.handset_removed')`).Scan(&audits); err != nil || audits != 0 || changed.Load() != 0 {
 					t.Fatal("a failed change was audited as successful or sent to the phone engine")
+				}
+				if edit == "delete base" {
+					if _, err := db.Exec(t.Context(), `DROP TRIGGER refuse_rotation`+db.Pick("", " ON devices")); err != nil {
+						t.Fatal(err)
+					}
+					if result := owner.do("DELETE", path, nil); result.status != 200 {
+						t.Fatalf("retry after the write recovered: %d", result.status)
+					}
+					var pending int
+					if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id IN (?, ?) AND login_generation = 1
+						AND login_change = 'retire' AND login_changed_at IS NOT NULL`, base, handset).Scan(&pending); err != nil || pending != 2 || changed.Load() != 1 {
+						t.Error("the retry did not queue both login changes and notify the engine once")
+					}
+					if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action = 'device.password_regenerated'`).Scan(&audits); err != nil || audits != 2 {
+						t.Error("the retry did not record both login changes")
+					}
 				}
 			})
 		})
