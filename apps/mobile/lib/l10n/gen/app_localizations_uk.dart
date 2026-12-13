@@ -3487,10 +3487,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get signInScanQr => 'Сканувати QR-код';
 
   @override
+  String get signInSessionAfterCall => 'Ваш сеанс завершено. Увійдіть знову після цього дзвінка.';
+
+  @override
   String get signInSessionEnded => 'Твою сесію завершено на сервері, тому потрібно увійти ще раз.';
 
   @override
   String get signInSessionMigrated => 'У застосунку оновлено спосіб входу, тому потрібно увійти ще раз.';
+
+  @override
+  String get signInSessionNotSaved => 'Не вдалося зберегти оновлений сеанс. Увійдіть ще раз.';
 
   @override
   String get signInSetupNewPassword => 'Новий пароль';

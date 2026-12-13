@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
+import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' show AppSession;
 import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/licences.dart';
@@ -575,6 +576,28 @@ void main() {
     await tester.tap(find.text('Funnel Display (variable)'));
     await tester.pumpAndSettle();
     expect(find.textContaining('SIL OPEN FONT LICENSE'), findsOneWidget);
+  });
+
+  testWidgets('the diagnostics say in words when the notes of spent tokens could not be written (#1189)', (
+    tester,
+  ) async {
+    final exporter = FakeDiagnosticsExporter();
+    final notes = MemorySpentTokenNotes()..problem = SpentNotesProblem.unwritable.words;
+    await pumpApp(tester, diagnosticsExporter: exporter, overrides: [spentTokenNotesProvider.overrideWithValue(notes)]);
+    await tester.tap(find.bySemanticsLabel('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Save diagnostics'), 250);
+    await tester.ensureVisible(find.text('Save diagnostics'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save diagnostics'));
+    for (var i = 0; i < 50 && exporter.exports.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(
+      exporter.exports.single.content,
+      contains('Session notes: the notes of a session could not be written; renewals go without them'),
+    );
   });
 
   testWidgets('sessions screen lists app and browser sessions, marks this phone, and allows ending this phone', (

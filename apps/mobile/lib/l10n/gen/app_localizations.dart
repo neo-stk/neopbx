@@ -6397,6 +6397,12 @@ abstract class AppLocalizations {
   /// **'Scan QR code'**
   String get signInScanQr;
 
+  /// Product key mobile.sign_in.session_after_call
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Sign in again after this call.'**
+  String get signInSessionAfterCall;
+
   /// Product key mobile.sign_in.session_ended
   ///
   /// In en, this message translates to:
@@ -6408,6 +6414,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This app updated how sign-in works, so you need to sign in again.'**
   String get signInSessionMigrated;
+
+  /// Product key mobile.sign_in.session_not_saved
+  ///
+  /// In en, this message translates to:
+  /// **'Your renewed session could not be saved. Please sign in again.'**
+  String get signInSessionNotSaved;
 
   /// Product key mobile.sign_in.setup_new_password
   ///
