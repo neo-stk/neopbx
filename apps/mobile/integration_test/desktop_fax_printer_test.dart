@@ -67,6 +67,10 @@ void main() {
     }
 
     await waitFor('printer setup', () => printer().status.state == 'ready');
+    if (!Platform.isWindows) {
+      final untilNextSecond = Duration.millisecondsPerSecond - DateTime.now().millisecond;
+      await tester.pump(Duration(milliseconds: untilNextSecond));
+    }
     await _print();
     await waitFor('the sender', () => repo.previews.isNotEmpty);
     final document = repo.previews.last.documents.single;

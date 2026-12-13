@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Drucker einrichten",
 	"desktop.fax_state_ready": "{name} ist bereit. Ausdrucke warten in der Druckwarteschlange, solange NeoPBX geschlossen ist.",
 	"desktop.fax_state_missing": "Der Drucker ist noch nicht eingerichtet.",
+	"desktop.fax_state_kept": "{name} bleibt unter den Druckern dieses Computers, solange du abgemeldet bist. Was du druckst, wartet, bis du dich wieder anmeldest.",
+	"desktop.fax_waited_one": "Dieser Ausdruck hat seit {date} in der Druckwarteschlange gewartet. Prüf ihn, bevor du ihn sendest.",
+	"desktop.fax_waited_other": "{count} Ausdrucke haben in der Druckwarteschlange gewartet, der älteste seit {date}. Prüf jeden, bevor du ihn sendest.",
 	"desktop.fax_state_stuck": "{name} ist noch unter den Druckern dieses Computers: Dein Konto darf ihn nicht entfernen.",
 	"desktop.fax_remove": "Drucker entfernen",
-	"desktop.fax_state_needs_admin": "Dein Konto darf keine Drucker hinzufügen. Eine Administratorin oder ein Administrator kann es einmal erlauben.",
+	"desktop.fax_state_needs_admin": "Eine Administratorin oder ein Administrator richtet den Faxdrucker einmal für dein Konto ein.",
 	"desktop.fax_state_no_spooler": "Dieser Computer hat kein Drucksystem. Installiere CUPS, um den Faxdrucker zu nutzen.",
 	"desktop.fax_state_signed_out": "Der Drucker erscheint, sobald du bei einer Telefonanlage angemeldet bist, über die du Faxe senden darfst.",
 	"desktop.fax_state_policy_off": "Deine Administration hat den Faxdrucker ausgeschaltet.",
 	"desktop.fax_state_busy": "Der Drucker wird eingerichtet",
+	"desktop.fax_state_storage_error": "Die geänderten Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker erneut ein.",
 	"desktop.fax_state_failed": "Der Drucker ließ sich nicht einrichten: {reason}"
 }

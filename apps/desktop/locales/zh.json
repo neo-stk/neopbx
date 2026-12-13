@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "设置打印机",
 	"desktop.fax_state_ready": "{name} 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。",
 	"desktop.fax_state_missing": "打印机尚未设置。",
+	"desktop.fax_state_kept": "在你退出登录期间，{name} 仍保留在这台电脑的打印机中。你打印的内容会等到你再次登录。",
+	"desktop.fax_waited_one": "这份打印自 {date} 起就在打印队列中等待。发送前请先检查。",
+	"desktop.fax_waited_other": "{count} 份打印在打印队列中等待，最早的自 {date} 起。发送前请逐一检查。",
 	"desktop.fax_state_stuck": "{name} 仍在这台电脑的打印机中：你的账户无权移除它。",
 	"desktop.fax_remove": "移除打印机",
-	"desktop.fax_state_needs_admin": "你的账户不能添加打印机。管理员可以允许一次。",
+	"desktop.fax_state_needs_admin": "管理员会为你的账户添加一次传真打印机。",
 	"desktop.fax_state_no_spooler": "这台电脑没有打印系统。请安装 CUPS 以使用传真打印机。",
 	"desktop.fax_state_signed_out": "登录到可以发送传真的电话系统后，打印机就会出现。",
 	"desktop.fax_state_policy_off": "管理员已关闭传真打印机。",
 	"desktop.fax_state_busy": "正在设置打印机",
+	"desktop.fax_state_storage_error": "NeoPBX 无法保存打印机设置的更改。请重新设置打印机。",
 	"desktop.fax_state_failed": "无法设置打印机：{reason}"
 }

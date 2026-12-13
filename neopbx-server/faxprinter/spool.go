@@ -107,10 +107,14 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	_ = os.MkdirAll(s.Dir, 0o700)
 	defer os.RemoveAll(s.Dir)
 	// One printout is drawn at a time, in the order they were printed
-	taken := make(chan string, 64)
+	type acceptedPDF struct {
+		file     string
+		received time.Time
+	}
+	taken := make(chan acceptedPDF, 64)
 	go func() {
 		for pdf := range taken {
-			s.take(pdf)
+			s.take(pdf.file, pdf.received)
 		}
 	}()
 	defer close(taken)
@@ -155,10 +159,15 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			seq++
 			to := filepath.Join(s.Dir, fmt.Sprintf("printout-%d-%d.pdf", time.Now().UnixNano(), seq))
 			// The spooler holds the file while it writes; the move works once it is done
-			if err := os.Rename(s.File, to); err != nil {
+			work := s.Jobs.begin()
+			if work == nil {
 				continue
 			}
-			taken <- to
+			if err := os.Rename(s.File, to); err != nil {
+				s.Jobs.finish(nil)
+				continue
+			}
+			taken <- acceptedPDF{to, work.received}
 			if released != 0 {
 				s.log("spool: took the printout of job %d", released)
 				finished[released] = true
@@ -213,7 +222,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				waiting = append(waiting, id)
 			}
 		}
-		if len(waiting) == 0 {
+		if len(waiting) == 0 || !s.Jobs.accepting() {
 			continue
 		}
 		_ = os.MkdirAll(folder, 0o700)
@@ -233,7 +242,9 @@ func (s *Spool) log(format string, a ...any) {
 	}
 }
 
-func (s *Spool) take(pdf string) {
+func (s *Spool) take(pdf string, received time.Time) {
+	var result *Printout
+	defer func() { s.Jobs.finish(result) }()
 	defer os.Remove(pdf)
 	out := strings.TrimSuffix(pdf, ".pdf")
 	if err := os.MkdirAll(out, 0o700); err != nil {
@@ -251,7 +262,7 @@ func (s *Spool) take(pdf string) {
 		s.Jobs.emit(Event{Type: "refused", Reason: "unreadable"})
 		return
 	}
-	p, err := printoutOf("", func(each func(GrayPage) error) error {
+	p, err := printoutOf("", received, func(each func(GrayPage) error) error {
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -275,7 +286,7 @@ func (s *Spool) take(pdf string) {
 	// The files go before the app hears of the printout
 	_ = os.RemoveAll(out)
 	_ = os.Remove(pdf)
-	s.Jobs.put(p)
+	result = p
 }
 
 // WindowsRenderScript draws a PDF's pages as PNG files with Windows' own

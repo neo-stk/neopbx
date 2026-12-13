@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Konfigurera skrivaren",
 	"desktop.fax_state_ready": "{name} är klar. Utskrifter väntar i utskriftskön medan NeoPBX är stängt.",
 	"desktop.fax_state_missing": "Skrivaren är inte konfigurerad än.",
+	"desktop.fax_state_kept": "{name} finns kvar bland datorns skrivare medan du är utloggad. Det du skriver ut väntar tills du loggar in igen.",
+	"desktop.fax_waited_one": "Den här utskriften har väntat i utskriftskön sedan {date}. Kontrollera den innan du skickar den.",
+	"desktop.fax_waited_other": "{count} utskrifter har väntat i utskriftskön, den äldsta sedan {date}. Kontrollera var och en innan du skickar.",
 	"desktop.fax_state_stuck": "{name} finns kvar bland datorns skrivare: ditt konto får inte ta bort den.",
 	"desktop.fax_remove": "Ta bort skrivaren",
-	"desktop.fax_state_needs_admin": "Ditt konto får inte lägga till skrivare. En administratör kan tillåta det en gång.",
+	"desktop.fax_state_needs_admin": "En administratör lägger till faxskrivaren för ditt konto en gång.",
 	"desktop.fax_state_no_spooler": "Den här datorn har inget utskriftssystem. Installera CUPS för att använda faxskrivaren.",
 	"desktop.fax_state_signed_out": "Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.",
 	"desktop.fax_state_policy_off": "Din administratör har stängt av faxskrivaren.",
 	"desktop.fax_state_busy": "Konfigurerar skrivaren",
+	"desktop.fax_state_storage_error": "NeoPBX kunde inte spara ändringarna i skrivarinställningarna. Konfigurera skrivaren igen.",
 	"desktop.fax_state_failed": "Skrivaren kunde inte konfigureras: {reason}"
 }

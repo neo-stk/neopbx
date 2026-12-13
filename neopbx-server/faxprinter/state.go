@@ -11,11 +11,12 @@ import (
 )
 
 // State is the printer's own settings, in state.json of its folder (the
-// app's data folder), readable by the account only: the secret in the
-// printer's address, the port, the printer's UUID, and whether the printer
-// was put into the system. Nothing of a print job is ever written.
+// app's data folder), readable by the account only: the port, the
+// printer's UUID, and whether the printer was put into the system. The
+// secret in the printer's address is not among them: the app keeps it in
+// the system's key store and hands it over at start. Nothing of a print
+// job is ever written.
 type State struct {
-	Secret     string `json:"secret"`
 	Port       int    `json:"port"`
 	UUID       string `json:"uuid"`
 	Registered bool   `json:"registered"`
@@ -35,7 +36,7 @@ func RandomPort() int {
 var uuidRE = regexp.MustCompile(`^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // LoadState reads the state of a folder, makes what is missing or broken and
-// saves it. A missing or broken secret stays empty.
+// saves it.
 func LoadState(dir string) (State, error) {
 	var s State
 	raw, err := os.ReadFile(filepath.Join(dir, "state.json"))
@@ -43,10 +44,6 @@ func LoadState(dir string) (State, error) {
 		_ = json.Unmarshal(raw, &s)
 	}
 	fixed := s
-	// A secret is made each time the printer goes into the system (Control.Fresh)
-	if !SecretOK(fixed.Secret) {
-		fixed.Secret = ""
-	}
 	if fixed.Port < 1024 || fixed.Port > 65535 {
 		fixed.Port = RandomPort()
 	}

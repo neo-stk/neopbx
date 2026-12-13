@@ -47,20 +47,35 @@ type Server struct {
 	// Debug logs every request, for finding out what a system's IPP client sends.
 	Debug bool
 
-	port     int
-	srv      *http.Server
-	ln       net.Listener
-	mu       sync.Mutex
-	closed   bool
-	secretMu sync.RWMutex
+	port          int
+	srv           *http.Server
+	ln            net.Listener
+	mu            sync.Mutex
+	closed        bool
+	secretMu      sync.RWMutex
+	secretChanged bool
+	printerMu     sync.Mutex
 }
 
 // SetSecret changes the secret a job must carry while the printer runs; ""
-// lets no job in (the printer is out of the system).
+// lets no job in (the printer is out of the system). The app hears of a
+// new one in the answer of POST /app/printer, to keep it.
 func (s *Server) SetSecret(v string) {
 	s.secretMu.Lock()
+	if s.Secret != v {
+		s.secretChanged = true
+	}
 	s.Secret = v
 	s.secretMu.Unlock()
+}
+
+// takeSecretChange reports a secret changed since it was last asked, with the secret.
+func (s *Server) takeSecretChange() (string, bool) {
+	s.secretMu.Lock()
+	defer s.secretMu.Unlock()
+	changed := s.secretChanged
+	s.secretChanged = false
+	return s.Secret, changed
 }
 
 func (s *Server) secret() string {
@@ -252,12 +267,31 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		plain(w, 400, "The request does not read.")
 		return
 	}
-	if !authorized && !anonymousOp(binary.BigEndian.Uint16(head[2:])) {
+	operation := binary.BigEndian.Uint16(head[2:])
+	delivery := operation == opPrintJob || operation == opCreateJob || operation == opSendDocument
+	if delivery && !s.Control.accepting() {
+		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
+		return
+	}
+	if !authorized && !anonymousOp(operation) {
 		s.refused(r, fmt.Sprintf("operation 0x%04x without the secret", binary.BigEndian.Uint16(head[2:])))
 		w.Header().Set("WWW-Authenticate", `Basic realm="NeoPBX Fax", charset="UTF-8"`)
 		w.Header().Set("Connection", "close")
 		plain(w, 401, "This printer needs its password.")
 		return
+	}
+	var work *admission
+	if delivery {
+		work = s.Jobs.begin()
+		if work == nil {
+			plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
+			return
+		}
+		defer func() {
+			if !work.queued {
+				s.Jobs.finish(nil)
+			}
+		}()
 	}
 	rest, err := io.ReadAll(body)
 	if err != nil {
@@ -273,7 +307,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
 	}
-	answer := s.Printer.Handle(append(head, rest...), RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized})
+	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized, work: work}
+	if operation == opPrintJob || operation == opSendDocument {
+		ctx.Delivery = s.Control.delivery()
+	}
+	answer := s.Printer.Handle(append(head, rest...), ctx)
 	if s.Debug && s.Log != nil {
 		detail := ""
 		if m, err := Decode(append(head, rest...)); err == nil {
@@ -305,10 +343,11 @@ type printoutView struct {
 	Pages    int    `json:"pages"`
 	Bytes    int    `json:"bytes"`
 	Received string `json:"received_at"`
+	*Delivery
 }
 
 func viewOf(p *Printout) printoutView {
-	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z")}
+	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z"), Delivery: p.Delivery}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -329,23 +368,74 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	case path == "/events" && r.Method == http.MethodGet:
 		s.events(w, r)
 	case path == "/printouts" && r.Method == http.MethodGet:
+		list, pending := s.Jobs.snapshot()
+		w.Header().Set("X-NeoPBX-Pending", strconv.Itoa(pending))
 		out := []printoutView{}
-		for _, p := range s.Jobs.List() {
+		for _, p := range list {
 			out = append(out, viewOf(p))
 		}
 		writeJSON(w, 200, out)
 	case path == "/printer" && r.Method == http.MethodGet:
-		writeJSON(w, 200, s.Control.Status())
-	case path == "/printer" && r.Method == http.MethodPost:
+		status := s.Control.Status()
+		status.Waiting = s.Control.Waiting()
+		_, status.Pending = s.Jobs.snapshot()
+		writeJSON(w, 200, status)
+	case path == "/quit" && r.Method == http.MethodPost:
 		var in struct {
-			Want  bool `json:"want"`
-			Admin bool `json:"admin"`
+			Action string `json:"action"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
 			plain(w, 400, "Bad request.")
 			return
 		}
-		writeJSON(w, 200, s.Control.Apply(in.Want, in.Admin))
+		listed, pending, ok := s.Jobs.quit(in.Action)
+		if !ok {
+			plain(w, 409, "Pause before discarding printouts.")
+			return
+		}
+		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
+	case path == "/printer" && r.Method == http.MethodPost:
+		var in struct {
+			Want  bool `json:"want"`
+			Admin bool `json:"admin"`
+			// Keep is a sign-out: a printer the account may not take out stays (Control.Leave)
+			Keep bool `json:"keep"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
+			plain(w, 400, "Bad request.")
+			return
+		}
+		s.printerMu.Lock()
+		defer s.printerMu.Unlock()
+		if !in.Want {
+			s.Jobs.pause(true, true)
+		}
+		var st Status
+		switch {
+		case in.Want:
+			st = s.Control.Apply(true, in.Admin)
+		case in.Keep:
+			st = s.Control.Leave(in.Admin)
+		default:
+			st = s.Control.Apply(false, in.Admin)
+		}
+		if st.State != StateReady && st.State != StateOff {
+			st.Waiting = s.Control.Waiting()
+		}
+		if in.Want {
+			s.Jobs.pause(st.State != StateReady, false)
+		}
+		_, st.Pending = s.Jobs.snapshot()
+		// A new secret (or none) goes to the app, which keeps it in the system's key store
+		answer := struct {
+			Status
+			Secret        string `json:"secret,omitempty"`
+			SecretChanged bool   `json:"secret_changed,omitempty"`
+		}{Status: st}
+		if secret, changed := s.takeSecretChange(); changed {
+			answer.Secret, answer.SecretChanged = secret, true
+		}
+		writeJSON(w, 200, answer)
 	default:
 		s.printout(w, r, path)
 	}
