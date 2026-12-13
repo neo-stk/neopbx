@@ -650,6 +650,23 @@ phone on it calls out and rings; a fax machine on a port sends and receives a pa
 (with `adapter_t38` on, over T.38, and once with it off); NeoPBX's Resync makes the unit fetch its
 file; the fetch log shows the unit's MAC address in the User-Agent after the first fetch.
 
+### Patton SmartNode SN200 (by hand)
+
+For each analogue phone port you want to use:
+
+1. In **Desk phones**, choose **Add phone** and select **Another phone** as the vendor. Choose the
+   extension and name the device after the adapter and port, for example `SN200 port 1`.
+2. In the adapter's own setup, give that port the SIP server, port, transport and password shown by
+   NeoPBX. Use the SIP user as the authentication name too. Do not reuse another port's login.
+3. Check that the device shows as registered in **Desk phones**. Call the extension from another
+   extension, check which phone rings and make a return call from that port.
+
+NeoPBX does not send this adapter a configuration file. Patton lists HTTPS provisioning on the
+[SN200 product page](https://www.patton.com/voip-gateway/sn200/), but its
+[SN200 manual and Trinity guides](https://www.patton.com/manuals/index.asp?model=SN200) require
+sign-in. We could not verify how to fetch a file directly from NeoPBX and apply the SIP settings
+without replacing the adapter's network settings. The steps above have not been tested on an SN200.
+
 ### Algo
 
 The Algo 8301, 8305 and 8373 paging adapters read `parameter = value` files, as Algo's "Paging
