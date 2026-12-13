@@ -361,6 +361,10 @@ function startsAtSignIn(): boolean {
 		return false;
 	}
 }
+
+function elevatedWindows(): boolean {
+	return win && ps('([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)').trim() === 'True';
+}
 /** Ends every NeoPBX app process: the one the test started and one the link started. */
 function endApp(): void {
 	child?.kill();
@@ -372,26 +376,29 @@ function endApp(): void {
 	}
 }
 
-test('documents printed while the app is closed open the app, which takes them', async () => {
+test('documents printed while the app is closed wait for the app, which starts without a prompt when background printing is available', async () => {
 	test.setTimeout(420_000);
-	// "Take printouts while NeoPBX is closed" is on by default: the printer runs from the account's sign-in
-	await expect.poll(agent, { timeout: 60_000 }).not.toBeNull();
-	expect(startsAtSignIn()).toBe(true);
+	const background = !elevatedWindows();
+	await expect.poll(async () => !!(await agent()), { timeout: 60_000 }).toBe(background);
+	expect(startsAtSignIn()).toBe(background);
 	const before = (await agent())!;
 	await browser.close().catch(() => undefined);
 	endApp();
 	await new Promise((r) => setTimeout(r, 5000));
-	expect((await agent())?.pid).toBe(before.pid);
+	if (background) expect((await agent())?.pid).toBe(before.pid);
+	else await expect.poll(() => fs.existsSync(path.join(userData(), 'fax-printer', 'spool')), { timeout: 30_000 }).toBe(false);
 	for (const n of [1, 2]) {
 		const f = path.join(work, `closed-${n}.txt`);
 		fs.writeFileSync(f, [`Printed while NeoPBX was closed, ${n} of 2`, '', ...Array.from({ length: n * 4 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
 		printText(f);
 	}
-	// The printer opens the app through its link (neopbx-fax://printouts); once the app follows it, the system hands both over
-	await expect.poll(agentPrintouts, { timeout: 240_000 }).toBe(2);
-	// The app the link opened has no debugging port: the test's own app takes its place and finds both
-	endApp();
-	await new Promise((r) => setTimeout(r, 3000));
+	if (background) {
+		await expect.poll(agentPrintouts, { timeout: 240_000 }).toBe(2);
+		endApp();
+		await new Promise((r) => setTimeout(r, 3000));
+	} else {
+		await new Promise((resolve) => setTimeout(resolve, 15_000));
+	}
 	await launch();
 	const w = await systemPage();
 	await expect(w.getByText(/^2 printouts waiting since /)).toBeVisible({ timeout: 180_000 });
@@ -415,7 +422,7 @@ test('documents printed while the app is closed open the app, which takes them',
 		await w.getByRole('button', { name: 'Discard' }).click();
 		await expect(w.locator('#offer')).toBeHidden();
 	}
-	expect((await agent())?.pid).toBe(before.pid);
+	if (background) expect((await agent())?.pid).toBe(before.pid);
 });
 
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
@@ -529,6 +536,38 @@ test('a second, standard account gets its own printer from an administrator, pri
 		await expect(w.locator('#offer')).toBeHidden();
 		expect(fs.statSync(file).mtimeMs).toBe(before);
 		expect(fs.readdirSync(path.join(dir, 'spool'))).toEqual(['printout.pdf']);
+		const wake = await asAccount('faxstd', pw, String.raw`
+$ErrorActionPreference = 'Stop'
+$protocol = 'HKCU:\Software\Classes\neopbx-fax'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$handler = '${dir}\open.ps1'
+$marker = '${dir}\opened.txt'
+Remove-Item -LiteralPath '${file}'
+Set-Content -LiteralPath $handler -Value 'Set-Content -LiteralPath (Join-Path $PSScriptRoot "opened.txt") -Value $args[0]'
+New-Item -Path "$protocol\shell\open\command" -Force | Out-Null
+Set-Item -Path $protocol -Value 'URL:NeoPBX Fax'
+New-ItemProperty -Path $protocol -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
+Set-Item -Path "$protocol\shell\open\command" -Value ('"' + $PSHOME + '\powershell.exe" -NoProfile -File "' + $handler + '" "%1"')
+try {
+  & '${program}' background on --dir '${dir}'
+  if ($LASTEXITCODE -ne 0) { throw 'background on failed' }
+  if ((Get-ItemPropertyValue $run 'NeoPBX Fax') -notlike '*run --background*') { throw 'missing sign-in entry' }
+  'Waiting for the desktop app' | Out-Printer -Name '${name}'
+  for ($attempt = 0; $attempt -lt 90 -and !(Test-Path $marker); $attempt++) { Start-Sleep 1 }
+  'opened: ' + (Get-Content -LiteralPath $marker)
+  $waiting = @(Get-PrintJob -PrinterName '${name}')
+  if ($waiting.Count -ne 1) { throw 'job did not wait for the app' }
+  $waiting | Remove-PrintJob
+} finally {
+  & '${program}' background off --dir '${dir}'
+  Remove-Item -Recurse -Force -LiteralPath $protocol
+}
+if (Get-ItemPropertyValue $run 'NeoPBX Fax' -ErrorAction SilentlyContinue) { throw 'sign-in entry stayed' }
+'background stopped'
+`);
+		expect(wake).toContain('opened: neopbx-fax://printouts');
+		expect(wake).toContain('"background":"off"');
+		expect(wake).toContain('background stopped');
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
@@ -568,8 +607,9 @@ test('signing out of the phone system takes the printer away, signing in brings 
 	fake.state.signedIn = true;
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
-	await expect.poll(agent, { timeout: 60_000 }).not.toBeNull();
-	expect(startsAtSignIn()).toBe(true);
+	const background = !elevatedWindows();
+	await expect.poll(async () => !!(await agent()), { timeout: 60_000 }).toBe(background);
+	expect(startsAtSignIn()).toBe(background);
 });
 
 test("the elevated step removes the account's own printer", async () => {
