@@ -2228,7 +2228,8 @@
       "variable": "Speichern in",
       "variables": "Diese Variablen mitsenden",
       "waiting_variable": "Wartende Anrufer speichern in",
-      "when": "Wann"
+      "when": "Wann",
+      "while_waiting": "Beim Warten abspielen"
     },
     "figures_30": "Anrufe der letzten 30 Tage",
     "figures_7": "Anrufe der letzten 7 Tage",
@@ -2645,7 +2646,8 @@
       "ways": "Wohin es weitergeht",
       "webhook_event": "Den Webhooks {event} melden",
       "webhook_event_none": "Den Webhooks melden (noch kein Name)",
-      "went_on_at": "Geht bei {step} weiter."
+      "went_on_at": "Geht bei {step} weiter.",
+      "while_waiting": "Beim Warten {what} sagen"
     },
     "target_option": "{name} ({id})",
     "template": {

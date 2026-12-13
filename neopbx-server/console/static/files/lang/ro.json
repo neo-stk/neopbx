@@ -2228,7 +2228,8 @@
       "variable": "Păstrează în",
       "variables": "Trimite aceste variabile",
       "waiting_variable": "Păstrează apelanții care așteaptă în",
-      "when": "Când"
+      "when": "Când",
+      "while_waiting": "Redă în timpul așteptării"
     },
     "figures_30": "Apelurile din ultimele 30 de zile",
     "figures_7": "Apelurile din ultimele 7 zile",
@@ -2645,7 +2646,8 @@
       "ways": "Unde continuă",
       "webhook_event": "Anunță webhook-urile: {event}",
       "webhook_event_none": "Anunță webhook-urile (încă fără nume)",
-      "went_on_at": "Continuă la {step}."
+      "went_on_at": "Continuă la {step}.",
+      "while_waiting": "În timpul așteptării, spune {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

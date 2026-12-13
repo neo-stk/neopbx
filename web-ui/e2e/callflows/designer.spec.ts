@@ -152,6 +152,18 @@ test.describe('call flows as the owner', () => {
 		await expect(story(page).locator(':scope > li').nth(4)).toContainText('Ask shop.example (GET)');
 	});
 
+	test('a request can play a prompt while it waits', async ({ page }) => {
+		await openFlow(page, 'Order line');
+		await step(page, /^Ask shop\.example/).click();
+		await page.getByText('More settings', { exact: true }).click();
+		const prompts = page.getByRole('group', { name: 'Play while waiting' });
+		await prompts.getByRole('button', { name: 'Add something to say' }).click();
+		await prompts.getByRole('combobox', { name: 'Value of item 1' }).selectOption('general.one_moment');
+		await expect(story(page)).toContainText('While waiting, say “One moment, please.”');
+		await prompts.getByRole('button', { name: /Remove/ }).click();
+		await expect(story(page)).not.toContainText('While waiting, say');
+	});
+
 	test('every seeded flow saves back through the designer unchanged', async ({ page }) => {
 		for (const name of ['Order line', 'After hours messages', 'Support triage']) {
 			await openFlow(page, name);

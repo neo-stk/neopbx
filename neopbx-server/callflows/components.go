@@ -186,16 +186,17 @@ type (
 	}
 
 	HTTPConfig struct {
-		Method      string    `json:"method"`
-		URL         string    `json:"url"`
-		Headers     []Header  `json:"headers"`
-		Body        string    `json:"body"`
-		ContentType string    `json:"content_type"`
-		TimeoutMS   int       `json:"timeout_ms"`
-		MaxBytes    int       `json:"max_bytes"`
-		Status      string    `json:"status_variable"`
-		BodyVar     string    `json:"body_variable"`
-		Extract     []Extract `json:"extract"`
+		Method       string    `json:"method"`
+		URL          string    `json:"url"`
+		Headers      []Header  `json:"headers"`
+		Body         string    `json:"body"`
+		ContentType  string    `json:"content_type"`
+		TimeoutMS    int       `json:"timeout_ms"`
+		MaxBytes     int       `json:"max_bytes"`
+		Status       string    `json:"status_variable"`
+		BodyVar      string    `json:"body_variable"`
+		Extract      []Extract `json:"extract"`
+		WhileWaiting []Item    `json:"while_waiting"`
 	}
 
 	LookupConfig struct {
@@ -204,6 +205,7 @@ type (
 		// NameVariable and CompanyVariable take what the provider found.
 		NameVariable    string `json:"name_variable"`
 		CompanyVariable string `json:"company_variable"`
+		WhileWaiting    []Item `json:"while_waiting"`
 	}
 
 	EmailConfig struct {
@@ -466,11 +468,12 @@ var Components = []Component{
 			{Name: "timeout_ms", Kind: FieldInteger, Min: ip(100), Max: ip(10000), Default: 3000},
 			{Name: "max_bytes", Kind: FieldInteger, Min: ip(1), Max: ip(1 << 20), Default: 65536},
 			{Name: "status_variable", Kind: FieldVariable}, {Name: "body_variable", Kind: FieldVariable},
-			{Name: "extract", Kind: FieldExtracts}}},
+			{Name: "extract", Kind: FieldExtracts}, {Name: "while_waiting", Kind: FieldPrompts}}},
 	{Type: TypeLookup, Category: "tools", Ports: ports("found", "not_found"), Waits: true, config: func() any { return &LookupConfig{} },
 		Fields: []Field{{Name: "provider", Kind: FieldChoice, Required: true, Default: "phonebook"},
 			{Name: "number", Kind: FieldExpression, Default: "caller.number"},
-			{Name: "name_variable", Kind: FieldVariable}, {Name: "company_variable", Kind: FieldVariable}}},
+			{Name: "name_variable", Kind: FieldVariable}, {Name: "company_variable", Kind: FieldVariable},
+			{Name: "while_waiting", Kind: FieldPrompts}}},
 	{Type: TypeEmail, Category: "tools", Ports: ports("sent", "failed"), config: func() any { return &EmailConfig{} },
 		Fields: []Field{{Name: "to", Kind: FieldTemplate, Required: true}, {Name: "subject", Kind: FieldTemplate, Required: true},
 			{Name: "body", Kind: FieldTemplate, Required: true}}},

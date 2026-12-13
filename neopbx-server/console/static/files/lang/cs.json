@@ -2228,7 +2228,8 @@
       "variable": "Uložit do",
       "variables": "Poslat tyto proměnné",
       "waiting_variable": "Uložit počet čekajících do",
-      "when": "Kdy"
+      "when": "Kdy",
+      "while_waiting": "Přehrát při čekání"
     },
     "figures_30": "Hovory za posledních 30 dní",
     "figures_7": "Hovory za posledních 7 dní",
@@ -2645,7 +2646,8 @@
       "ways": "Kam to pokračuje",
       "webhook_event": "Oznámit webhookům {event}",
       "webhook_event_none": "Oznámit webhookům (zatím bez názvu)",
-      "went_on_at": "Pokračuje u {step}."
+      "went_on_at": "Pokračuje u {step}.",
+      "while_waiting": "Při čekání říct {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

@@ -2228,7 +2228,8 @@
       "variable": "Keep it in",
       "variables": "Send these variables",
       "waiting_variable": "Keep the callers waiting in",
-      "when": "When"
+      "when": "When",
+      "while_waiting": "Play while waiting"
     },
     "figures_30": "Calls of the last 30 days",
     "figures_7": "Calls of the last 7 days",
@@ -2645,7 +2646,8 @@
       "ways": "Where it goes on",
       "webhook_event": "Tell the webhooks {event}",
       "webhook_event_none": "Tell the webhooks (no name yet)",
-      "went_on_at": "Goes on at {step}."
+      "went_on_at": "Goes on at {step}.",
+      "while_waiting": "While waiting, say {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

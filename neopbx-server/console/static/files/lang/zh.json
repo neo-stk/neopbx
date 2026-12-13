@@ -2228,7 +2228,8 @@
       "variable": "保存到",
       "variables": "一并发送这些变量",
       "waiting_variable": "把等待的来电者数量存入",
-      "when": "时机"
+      "when": "时机",
+      "while_waiting": "等待时播放"
     },
     "figures_30": "最近 30 天的通话",
     "figures_7": "最近 7 天的通话",
@@ -2645,7 +2646,8 @@
       "ways": "接下来去哪里",
       "webhook_event": "告诉 Webhook {event}",
       "webhook_event_none": "告诉 Webhook（还没有名称）",
-      "went_on_at": "从 {step} 继续。"
+      "went_on_at": "从 {step} 继续。",
+      "while_waiting": "等待时朗读{what}"
     },
     "target_option": "{name}（{id}）",
     "template": {

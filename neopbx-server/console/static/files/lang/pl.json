@@ -2228,7 +2228,8 @@
       "variable": "Zapisz w",
       "variables": "Wyślij te zmienne",
       "waiting_variable": "Zapisz liczbę czekających w",
-      "when": "Kiedy"
+      "when": "Kiedy",
+      "while_waiting": "Odtwórz podczas oczekiwania"
     },
     "figures_30": "Połączenia z ostatnich 30 dni",
     "figures_7": "Połączenia z ostatnich 7 dni",
@@ -2645,7 +2646,8 @@
       "ways": "Dokąd to prowadzi dalej",
       "webhook_event": "Przekazać webhookom {event}",
       "webhook_event_none": "Przekazać webhookom (jeszcze bez nazwy)",
-      "went_on_at": "Przechodzi do {step}."
+      "went_on_at": "Przechodzi do {step}.",
+      "while_waiting": "Podczas oczekiwania powiedz {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

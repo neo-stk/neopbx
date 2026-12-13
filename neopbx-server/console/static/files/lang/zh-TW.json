@@ -2228,7 +2228,8 @@
       "variable": "存放於",
       "variables": "一併傳送這些變數",
       "waiting_variable": "把等待的來電者數量存入",
-      "when": "時機"
+      "when": "時機",
+      "while_waiting": "等候時播放"
     },
     "figures_30": "最近 30 天的通話",
     "figures_7": "最近 7 天的通話",
@@ -2645,7 +2646,8 @@
       "ways": "接下來去哪裡",
       "webhook_event": "告訴 Webhook {event}",
       "webhook_event_none": "告訴 Webhook（還沒有名稱）",
-      "went_on_at": "從 {step} 繼續。"
+      "went_on_at": "從 {step} 繼續。",
+      "while_waiting": "等候時念出{what}"
     },
     "target_option": "{name}（{id}）",
     "template": {

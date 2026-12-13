@@ -2228,7 +2228,8 @@
       "variable": "Bewaren in",
       "variables": "Deze variabelen meesturen",
       "waiting_variable": "Wachtende bellers bewaren in",
-      "when": "Wanneer"
+      "when": "Wanneer",
+      "while_waiting": "Afspelen tijdens het wachten"
     },
     "figures_30": "Gesprekken van de laatste 30 dagen",
     "figures_7": "Gesprekken van de laatste 7 dagen",
@@ -2645,7 +2646,8 @@
       "ways": "Waar het verdergaat",
       "webhook_event": "{event} aan de webhooks melden",
       "webhook_event_none": "Aan de webhooks melden (nog geen naam)",
-      "went_on_at": "Gaat verder bij {step}."
+      "went_on_at": "Gaat verder bij {step}.",
+      "while_waiting": "Zeg tijdens het wachten {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

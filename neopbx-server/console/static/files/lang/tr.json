@@ -2228,7 +2228,8 @@
       "variable": "Şurada tut",
       "variables": "Bu değişkenleri gönder",
       "waiting_variable": "Bekleyen arayanları şurada tut",
-      "when": "Ne zaman"
+      "when": "Ne zaman",
+      "while_waiting": "Beklerken çal"
     },
     "figures_30": "Son 30 günün aramaları",
     "figures_7": "Son 7 günün aramaları",
@@ -2645,7 +2646,8 @@
       "ways": "Nereden devam eder",
       "webhook_event": "Webhook'lara {event} bildir",
       "webhook_event_none": "Webhook'lara bildir (henüz ad yok)",
-      "went_on_at": "{step} adımında devam eder."
+      "went_on_at": "{step} adımında devam eder.",
+      "while_waiting": "Beklerken {what} söyle"
     },
     "target_option": "{name} ({id})",
     "template": {

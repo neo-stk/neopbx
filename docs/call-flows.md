@@ -207,6 +207,12 @@ loads the published version through a cache that a publish clears, and enters th
   warns about it).
 - Blocking work (HTTP requests, lookups, mails) runs outside the engine loop and hands its result
   back through `Engine.Exec`; a result that arrives after the call moved on is dropped.
+- In an HTTP request or lookup, **More settings** lets you choose **Play while waiting**
+  (`while_waiting`). The flow prepares any speech first, then plays up to 20 items while it
+  asks for the answer. It takes one exit once both finish. An early answer or request timeout
+  waits for the prompt to end. If the prompt cannot play, the request still runs. Hanging up
+  or reaching the flow's time limit stops the wait. Work after a recorded message can still
+  run without a caller and skips the prompts.
 - A transfer to a destination checks it against the flow's department. A transfer to a number
   resolves internal numbers through the directory; anything else becomes E.164 through the
   server's number plan and goes out as `external_number` through the call rules.

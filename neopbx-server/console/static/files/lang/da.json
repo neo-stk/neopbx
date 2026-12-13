@@ -2228,7 +2228,8 @@
       "variable": "Gem i",
       "variables": "Send disse variabler med",
       "waiting_variable": "Gem ventende opkald i",
-      "when": "Hvornår"
+      "when": "Hvornår",
+      "while_waiting": "Afspil under ventetiden"
     },
     "figures_30": "Opkald de seneste 30 dage",
     "figures_7": "Opkald de seneste 7 dage",
@@ -2645,7 +2646,8 @@
       "ways": "Hvor det går videre",
       "webhook_event": "Fortæl webhooks {event}",
       "webhook_event_none": "Fortæl webhooks (intet navn endnu)",
-      "went_on_at": "Fortsætter ved {step}."
+      "went_on_at": "Fortsætter ved {step}.",
+      "while_waiting": "Sig {what} under ventetiden"
     },
     "target_option": "{name} ({id})",
     "template": {

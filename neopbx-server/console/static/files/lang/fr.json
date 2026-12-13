@@ -2228,7 +2228,8 @@
       "variable": "Le garder dans",
       "variables": "Envoyer ces variables",
       "waiting_variable": "Garder les appelants en attente dans",
-      "when": "Quand"
+      "when": "Quand",
+      "while_waiting": "Lire pendant l’attente"
     },
     "figures_30": "Appels des 30 derniers jours",
     "figures_7": "Appels des 7 derniers jours",
@@ -2645,7 +2646,8 @@
       "ways": "Où cela continue",
       "webhook_event": "Signaler {event} aux webhooks",
       "webhook_event_none": "Signaler aux webhooks (pas encore de nom)",
-      "went_on_at": "Continue à {step}."
+      "went_on_at": "Continue à {step}.",
+      "while_waiting": "Pendant l’attente, dire {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
