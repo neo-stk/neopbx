@@ -33,8 +33,8 @@ package limits
 
 import (
 	"context"
-	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -177,12 +177,13 @@ func (s *Set) AppLevel(next http.Handler) http.Handler {
 // address), an IPv6 address as its /64, written "2001:db8:1:2::/64". Text
 // that is no address is its own key.
 func AddressKey(addr string) string {
-	ip := net.ParseIP(addr)
-	if ip == nil {
+	ip, err := netip.ParseAddr(addr)
+	if err != nil {
 		return addr
 	}
-	if v4 := ip.To4(); v4 != nil {
-		return v4.String()
+	ip = ip.WithZone("").Unmap()
+	if ip.Is4() {
+		return ip.String()
 	}
-	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	return netip.PrefixFrom(ip, 64).Masked().String()
 }

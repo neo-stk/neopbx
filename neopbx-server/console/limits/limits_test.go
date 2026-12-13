@@ -331,15 +331,21 @@ func TestAddressLimitsCountIPv6PerSlash64(t *testing.T) {
 		if code("[2001:db8:1:3::1]") != 200 {
 			t.Errorf("%s: another /64 shares the count", l.name)
 		}
+		if code("[fe80::1%eth0]") != 200 || code("[fe80::2%eth0]") != 429 || code("[fe80::3%eth1]") != 429 || code("[fe80::4]") != 429 {
+			t.Errorf("%s: the zone changed a link-local address limit", l.name)
+		}
 		if code("198.51.100.1") != 200 || code("198.51.100.2") != 200 || code("[::ffff:198.51.100.1]") != 429 {
 			t.Errorf("%s: IPv4 does not count per address, or a mapped address apart from it", l.name)
 		}
 	}
 	for addr, want := range map[string]string{
-		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
-		"::ffff:192.0.2.1":     "192.0.2.1",
-		"192.0.2.1":            "192.0.2.1",
-		"unknown":              "unknown",
+		"2001:db8:1:2:3:4:5:6":  "2001:db8:1:2::/64",
+		"fe80::1%eth0":          "fe80::/64",
+		"::ffff:192.0.2.1%eth0": "192.0.2.1",
+		"unknown%eth0":          "unknown%eth0",
+		"::ffff:192.0.2.1":      "192.0.2.1",
+		"192.0.2.1":             "192.0.2.1",
+		"unknown":               "unknown",
 	} {
 		if got := AddressKey(addr); got != want {
 			t.Errorf("AddressKey(%q) = %q, want %q", addr, got, want)
