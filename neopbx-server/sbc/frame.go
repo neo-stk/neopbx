@@ -34,6 +34,8 @@ const (
 // MaxFrame is the largest frame body: 24 bits of length.
 const MaxFrame = 1<<24 - 1
 
+const MaxHello = 4 << 10
+
 // MaxSIP is the largest SIP message the tunnel carries. UDP limits a SIP
 // message to 65535 bytes anyway.
 const MaxSIP = 65535

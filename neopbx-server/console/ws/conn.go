@@ -241,15 +241,20 @@ func (c *Conn) CloseNow() {
 // (CloseStatus tells the code), the connection broke, or the server
 // stops.
 func (c *Conn) Read() (binary bool, data []byte, err error) {
+	return c.ReadLimit(c.maxPayload)
+}
+
+func (c *Conn) ReadLimit(limit int64) (binary bool, data []byte, err error) {
+	limit = min(c.maxPayload, max(0, limit))
 	typ, r, err := c.ws.Reader(c.ctx)
 	if err != nil {
 		return false, nil, err
 	}
-	data, err = io.ReadAll(io.LimitReader(r, c.maxPayload+1))
+	data, err = io.ReadAll(io.LimitReader(r, limit+1))
 	if err != nil {
 		return false, nil, err
 	}
-	if int64(len(data)) > c.maxPayload {
+	if int64(len(data)) > limit {
 		c.Close(CloseTooBig, "")
 		return false, nil, ErrTooBig
 	}

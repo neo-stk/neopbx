@@ -21,7 +21,6 @@ type WebSocketConn struct {
 // NewWebSocketConn wraps c. The connection pings every 15 seconds and
 // ends when a ping is not answered in 30 seconds.
 func NewWebSocketConn(c *websocket.Conn, remote net.Addr) *WebSocketConn {
-	c.SetReadLimit(MaxFrame + 4)
 	ctx, cancel := context.WithCancel(context.Background())
 	w := &WebSocketConn{C: c, Remote: remote, ctx: ctx, cancel: cancel}
 	go func() {
@@ -46,7 +45,8 @@ func NewWebSocketConn(c *websocket.Conn, remote net.Addr) *WebSocketConn {
 }
 
 // ReadMessage reads the next binary message.
-func (w *WebSocketConn) ReadMessage() ([]byte, error) {
+func (w *WebSocketConn) ReadMessage(limit int64) ([]byte, error) {
+	w.C.SetReadLimit(limit)
 	for {
 		typ, b, err := w.C.Read(w.ctx)
 		if err != nil {

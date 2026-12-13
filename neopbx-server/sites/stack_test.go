@@ -136,7 +136,7 @@ func newStack(t *testing.T, quic bool) *stack {
 		if err != nil {
 			return
 		}
-		st.svc.Serve(ctx, sbc.NewWSLink(sbc.NewWebSocketConn(c, nil)))
+		st.svc.Serve(ctx, sbc.AcceptWSLink(sbc.NewWebSocketConn(c, nil)))
 	})
 	st.https = httptest.NewUnstartedServer(mux)
 	st.https.TLS = serverTLS
