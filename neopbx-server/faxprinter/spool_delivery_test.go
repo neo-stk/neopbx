@@ -1,0 +1,99 @@
+package faxprinter
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestWindowsWaitingCountsAllJobsAndTheExistingFile(t *testing.T) {
+	jobs := NewJobs()
+	queue := &fakeSpooler{}
+	spool := &Spool{Queue: queue, Jobs: jobs, File: filepath.Join(t.TempDir(), "printout.pdf")}
+	control := &Control{Manage: true, Setup: &fakeSetup{in: true}}
+	control.AttachSpool(spool)
+	if jobs.accepting() {
+		t.Error("admitted a file before the startup snapshot")
+	}
+	if waiting := control.Waiting(); waiting == nil || waiting.Count != 0 {
+		t.Errorf("empty startup: %+v", waiting)
+	}
+	queue.snapshotErr = errors.New("spooler unavailable")
+	if waiting := control.Waiting(); waiting != nil {
+		t.Errorf("failed lookup reported %+v", waiting)
+	}
+	queue.snapshotErr = nil
+	if err := os.WriteFile(spool.File, []byte("%PDF"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if waiting := control.Waiting(); waiting == nil || waiting.Count != 1 || waiting.Since == "" {
+		t.Errorf("existing file: %+v", waiting)
+	}
+	if err := os.Remove(spool.File); err != nil {
+		t.Fatal(err)
+	}
+	created := time.Now().Add(-time.Minute).UTC()
+	queue.content = map[uint32]string{7: "printing"}
+	queue.submitted = map[uint32]time.Time{7: created}
+	if waiting := control.Apply(true, false).Waiting; waiting == nil || waiting.Count != 1 || waiting.Since != created.Format(time.RFC3339) {
+		t.Errorf("printing, no paused jobs: %+v", waiting)
+	}
+	control.Leave(false)
+	delete(queue.content, 7)
+	if waiting := control.Apply(true, false).Waiting; waiting == nil || waiting.Count != 0 {
+		t.Errorf("empty re-enable: %+v", waiting)
+	}
+}
+
+func TestWindowsOffersExistingAndLateJobsButNotTheNextPrint(t *testing.T) {
+	dir := t.TempDir()
+	jobs := NewJobs()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	if err := os.Mkdir(filepath.Dir(file), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("%PDF old file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now().UTC().Truncate(time.Millisecond)
+	now := before
+	queue := &fakeSpooler{file: file, jobs: []uint32{7, 8}, content: map[uint32]string{7: "old", 8: "cancelled"},
+		submitted: map[uint32]time.Time{7: before.Add(time.Second), 8: before}}
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: queue, Tick: time.Millisecond,
+		Render: func(pdf, out string) ([]string, error) {
+			path := filepath.Join(out, "page.png")
+			return []string{path}, os.WriteFile(path, page, 0600)
+		}}
+	control := &Control{Setup: &fakeSetup{in: true}, Manage: true, clock: func() time.Time { return now }}
+	control.AttachSpool(spool)
+	control.Waiting()
+	if got := control.Apply(true, false); got.State != StateReady {
+		t.Fatal(got)
+	}
+	jobs.pause(false, false)
+	now = before.Add(5 * time.Second)
+	delete(queue.content, 8)
+	queue.content[9], queue.submitted[9] = "new", before.Add(2*time.Second)
+	queue.content[10], queue.submitted[10] = "old across activation", before.Add(-time.Second)
+	queue.content[11] = "unknown time"
+	queue.jobs = []uint32{9, 7, 10, 11}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	for deadline := time.Now().Add(10 * time.Second); len(jobs.List()) < 5 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	list := jobs.List()
+	if len(list) != 5 {
+		t.Fatalf("got %d printouts", len(list))
+	}
+	for index, offer := range []bool{true, false, true, true, true} {
+		marker := list[index].Delivery
+		if marker == nil || marker.OfferOnly != offer || index == 1 && marker.QueuedAt == "" {
+			t.Errorf("printout %d: %+v, want offer_only=%t", index, marker, offer)
+		}
+	}
+}

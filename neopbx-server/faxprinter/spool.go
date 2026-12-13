@@ -41,12 +41,62 @@ type Spool struct {
 	// Tick is how often the spool looks; 0 is 100 ms.
 	Tick time.Duration
 
-	tidy atomic.Bool
+	tidy    atomic.Bool
+	control *Control
 }
 
 // Tidy has the spool take the spool folder away again once no job is
 // released: after the printer was set up, which makes it.
 func (s *Spool) Tidy() { s.tidy.Store(true) }
+
+func (c *Control) spoolWaiting() *Waiting {
+	entries, err := c.spool.Queue.Snapshot()
+	if err != nil {
+		return nil
+	}
+	if c.Status().State != StateReady {
+		c.spoolOffers = entries
+	}
+	var oldest time.Time
+	for _, submitted := range entries {
+		if submitted.IsZero() {
+			return nil
+		}
+		if oldest.IsZero() || submitted.Before(oldest) {
+			oldest = submitted
+		}
+	}
+	count := len(entries)
+	file, err := os.Stat(c.spool.File)
+	switch {
+	case err == nil:
+		if count != 0 || !file.Mode().IsRegular() {
+			return nil
+		}
+		count, oldest = 1, file.ModTime()
+	case !os.IsNotExist(err):
+		return nil
+	}
+	waiting := &Waiting{Count: count}
+	if count > 0 {
+		waiting.Since = oldest.UTC().Format(time.RFC3339)
+	}
+	return waiting
+}
+
+func (c *Control) spoolDelivery(id uint32, submitted time.Time) *Delivery {
+	if c == nil {
+		return nil
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	if id == 0 || submitted.IsZero() || c.activatedAt.IsZero() {
+		return &Delivery{OfferOnly: true}
+	}
+	old, seen := c.spoolOffers[id]
+	offer := seen && (old.IsZero() || old.Equal(submitted)) || !submitted.After(c.activatedAt) || submitted.After(c.now())
+	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format("2006-01-02T15:04:05.000Z")}
+}
 
 // SpoolQueue is the part of the spooler's queue the spool needs.
 type SpoolQueue interface {
@@ -56,6 +106,7 @@ type SpoolQueue interface {
 	// away: done before the spool folder comes back, so none of them
 	// writes over another.
 	HoldAll() error
+	Snapshot() (map[uint32]time.Time, error)
 	// Waiting lists the jobs the spooler holds, in the order they came.
 	Waiting() ([]uint32, error)
 	// Release lets one job print.
@@ -110,11 +161,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	type acceptedPDF struct {
 		file     string
 		received time.Time
+		delivery *Delivery
 	}
 	taken := make(chan acceptedPDF, 64)
 	go func() {
 		for pdf := range taken {
-			s.take(pdf.file, pdf.received)
+			s.take(pdf.file, pdf.received, pdf.delivery)
 		}
 	}()
 	defer close(taken)
@@ -127,7 +179,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	defer t.Stop()
 	seq := 0
 	var released uint32
-	var releasedAt, goneAt time.Time
+	var releasedAt, goneAt, submitted time.Time
 	var lastErr string
 	// Jobs whose printout was taken: never released again, even while the
 	// spooler still shows them
@@ -167,7 +219,11 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				s.Jobs.finish(nil)
 				continue
 			}
-			taken <- acceptedPDF{to, work.received}
+			select {
+			case taken <- acceptedPDF{to, work.received, s.control.spoolDelivery(released, submitted)}:
+			case <-stop:
+				return
+			}
 			if released != 0 {
 				s.log("spool: took the printout of job %d", released)
 				finished[released] = true
@@ -225,6 +281,11 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		if len(waiting) == 0 || !s.Jobs.accepting() {
 			continue
 		}
+		entries, err := s.Queue.Snapshot()
+		if err != nil {
+			continue
+		}
+		submitted = entries[waiting[0]]
 		_ = os.MkdirAll(folder, 0o700)
 		if err := s.Queue.Release(waiting[0]); err != nil {
 			s.log("spool: job %d: %v", waiting[0], err)
@@ -242,7 +303,7 @@ func (s *Spool) log(format string, a ...any) {
 	}
 }
 
-func (s *Spool) take(pdf string, received time.Time) {
+func (s *Spool) take(pdf string, received time.Time, delivery *Delivery) {
 	var result *Printout
 	defer func() { s.Jobs.finish(result) }()
 	defer os.Remove(pdf)
@@ -286,6 +347,7 @@ func (s *Spool) take(pdf string, received time.Time) {
 	// The files go before the app hears of the printout
 	_ = os.RemoveAll(out)
 	_ = os.Remove(pdf)
+	p.Delivery = delivery
 	result = p
 }
 

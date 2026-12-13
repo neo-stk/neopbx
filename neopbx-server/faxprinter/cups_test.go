@@ -582,10 +582,12 @@ func TestAPrinterThatCannotBeRemovedIsSaidToBeStuck(t *testing.T) {
 // fakeSpooler holds jobs as Windows' spooler holds the fax printer's: a
 // released job is written into the one file, over whatever is there.
 type fakeSpooler struct {
-	mu      sync.Mutex
-	file    string
-	jobs    []uint32
-	content map[uint32]string
+	mu          sync.Mutex
+	submitted   map[uint32]time.Time
+	snapshotErr error
+	file        string
+	jobs        []uint32
+	content     map[uint32]string
 	// linger keeps a written job in the queue, paused again, until Done
 	// takes it out, as Windows keeps a restarted job a while
 	linger bool
@@ -625,6 +627,16 @@ func (f *fakeSpooler) Done(id uint32) error {
 func (f *fakeSpooler) Hold(uint32) error { return nil }
 
 func (f *fakeSpooler) HoldAll() error { return nil }
+
+func (f *fakeSpooler) Snapshot() (map[uint32]time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	entries := make(map[uint32]time.Time)
+	for id := range f.content {
+		entries[id] = f.submitted[id]
+	}
+	return entries, f.snapshotErr
+}
 
 func (f *fakeSpooler) Waiting() ([]uint32, error) {
 	f.mu.Lock()

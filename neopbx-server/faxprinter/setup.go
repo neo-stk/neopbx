@@ -116,7 +116,18 @@ type Control struct {
 	apply       sync.Mutex
 	activatedAt time.Time
 	offerIDs    map[int32]bool
+	spool       *Spool
+	spoolOffers map[uint32]time.Time
 	clock       func() time.Time
+}
+
+func (c *Control) AttachSpool(spool *Spool) {
+	if !c.Manage {
+		return
+	}
+	spool.Jobs.pause(true, false)
+	c.spool = spool
+	spool.control = c
 }
 
 func (c *Control) now() time.Time {
@@ -149,6 +160,9 @@ func (c *Control) Waiting() *Waiting {
 }
 
 func (c *Control) waiting() *Waiting {
+	if c.spool != nil {
+		return c.spoolWaiting()
+	}
 	cups, ok := c.Setup.(*CUPS)
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil
