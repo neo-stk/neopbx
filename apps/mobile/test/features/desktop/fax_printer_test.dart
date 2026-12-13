@@ -513,6 +513,7 @@ void main() {
       if (recovery == 'reconnect') {
         printer.changes.add((type: 'disconnected', reason: null, max: null));
         await _settle(tester);
+        await controller.checkStatus();
         printer.printPage('missed');
       } else {
         printer.failListing = true;
