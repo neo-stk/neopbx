@@ -66319,6 +66319,10 @@
           "is_default": { "type": "boolean" },
           "language": { "type": "string" },
           "time_zone": { "type": "string" },
+          "can_edit_company_settings": {
+            "type": "boolean",
+            "description": "On reading or updating one department, whether you may change its number range and publication."
+          },
           "published": { "type": "boolean" },
           "number_range_start": { "type": "string" },
           "number_range_end": { "type": "string" },

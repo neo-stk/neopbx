@@ -370,6 +370,7 @@
     "clock_invalid": "Kello on 12 tuntia, 24 tuntia tai automaattinen.",
     "code_invalid": "Koodi on väärä tai jo käytetty.",
     "color_invalid": "Kirjoita värit muodossa #rrggbb, esimerkiksi #1b62cf.",
+    "company_settings_admin_only": "Vain palvelimen ylläpitäjä voi muuttaa yrityksen numeroaluetta ja määrittää, näkyykö yritys hakemistossa.",
     "conference_announce_invalid": "Valitse äänimerkit, nimet tai ei ilmoitusta.",
     "conference_empty": "Tässä neuvotteluhuoneessa ei ole ketään.",
     "conference_full": "Tämä neuvotteluhuone on täynnä.",

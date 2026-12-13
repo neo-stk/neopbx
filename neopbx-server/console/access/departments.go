@@ -136,7 +136,15 @@ func listAll(ctx context.Context, q store.Querier) ([]Department, error) {
 
 // GetDepartment reads one department; ok is false when there is none.
 func GetDepartment(ctx context.Context, q store.Querier, id int64) (Department, bool, error) {
-	d, err := scanDepartment(q.QueryRow(ctx, `SELECT `+departmentColumns+` FROM departments d WHERE d.id = ?`, id))
+	return getDepartment(ctx, q, id, "")
+}
+
+func GetDepartmentForUpdate(ctx context.Context, tx *store.Tx, id int64) (Department, bool, error) {
+	return getDepartment(ctx, tx, id, tx.Pick("", " FOR UPDATE OF d"))
+}
+
+func getDepartment(ctx context.Context, q store.Querier, id int64, lock string) (Department, bool, error) {
+	d, err := scanDepartment(q.QueryRow(ctx, `SELECT `+departmentColumns+` FROM departments d WHERE d.id = ?`+lock, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Department{}, false, nil
 	}

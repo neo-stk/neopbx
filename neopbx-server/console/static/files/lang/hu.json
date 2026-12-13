@@ -370,6 +370,7 @@
     "clock_invalid": "Az óra 12 órás, 24 órás vagy automatikus.",
     "code_invalid": "A kód hibás, vagy már felhasználták.",
     "color_invalid": "A színeket #rrggbb alakban írd, például #1b62cf.",
+    "company_settings_admin_only": "Csak a szerver rendszergazdája módosíthatja a cég számtartományát, és dönthet arról, hogy a cég megjelenjen-e a címtárban.",
     "conference_announce_invalid": "Válassz hangjelzést, neveket vagy bejelentés nélkülit.",
     "conference_empty": "Ebben a konferenciateremben nincs senki.",
     "conference_full": "Ez a konferenciaterem megtelt.",

@@ -370,6 +370,7 @@
     "clock_invalid": "Ceasul este de 12 ore, 24 de ore sau automat.",
     "code_invalid": "Codul este greșit sau a fost deja folosit.",
     "color_invalid": "Scrie culorile ca #rrggbb, de exemplu #1b62cf.",
+    "company_settings_admin_only": "Doar un administrator al serverului poate modifica intervalul de numere al unei companii și decide dacă aceasta apare în director.",
     "conference_announce_invalid": "Alege tonuri, nume sau niciun anunț.",
     "conference_empty": "Nu este nimeni în această sală de conferință.",
     "conference_full": "Această sală de conferință este plină.",

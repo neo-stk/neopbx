@@ -370,6 +370,7 @@
     "clock_invalid": "Hodiny jsou 12hodinové, 24hodinové nebo automatické.",
     "code_invalid": "Kód je nesprávný nebo už byl použit.",
     "color_invalid": "Barvy zapiš jako #rrggbb, například #1b62cf.",
+    "company_settings_admin_only": "Rozsah čísel firmy a její zveřejnění může změnit jen správce serveru.",
     "conference_announce_invalid": "Zvol tóny, jména nebo žádné oznámení.",
     "conference_empty": "V této konferenční místnosti nikdo není.",
     "conference_full": "Tato konferenční místnost je plná.",

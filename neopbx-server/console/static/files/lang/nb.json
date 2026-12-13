@@ -370,6 +370,7 @@
     "clock_invalid": "Klokken er 12 timer, 24 timer eller automatisk.",
     "code_invalid": "Koden er feil eller allerede brukt.",
     "color_invalid": "Skriv farger som #rrggbb, for eksempel #1b62cf.",
+    "company_settings_admin_only": "Bare en serveradministrator kan endre nummerområdet til en bedrift og bestemme om den skal vises i katalogen.",
     "conference_announce_invalid": "Velg toner, navn eller ingen kunngjøring.",
     "conference_empty": "Det er ingen i dette konferanserommet.",
     "conference_full": "Dette konferanserommet er fullt.",

@@ -370,6 +370,7 @@
     "clock_invalid": "Uret er 12 timer, 24 timer eller automatisk.",
     "code_invalid": "Koden er forkert eller allerede brugt.",
     "color_invalid": "Skriv farver som #rrggbb, fx #1b62cf.",
+    "company_settings_admin_only": "Kun en serveradministrator kan ændre virksomhedens nummerinterval og vælge, om virksomheden skal vises i telefonbogen.",
     "conference_announce_invalid": "Vælg toner, navne eller ingen meddelelse.",
     "conference_empty": "Der er ingen i dette konferencerum.",
     "conference_full": "Dette konferencerum er fuldt.",

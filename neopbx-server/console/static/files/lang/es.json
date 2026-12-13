@@ -370,6 +370,7 @@
     "clock_invalid": "El reloj es de 12 horas, 24 horas o automático.",
     "code_invalid": "El código es incorrecto o ya se ha usado.",
     "color_invalid": "Escribe los colores como #rrggbb, por ejemplo #1b62cf.",
+    "company_settings_admin_only": "Solo un administrador del servidor puede cambiar el rango de números de una empresa y decidir si aparece en el directorio.",
     "conference_announce_invalid": "Elige tonos, nombres o ningún aviso.",
     "conference_empty": "No hay nadie en esta sala de conferencia.",
     "conference_full": "Esta sala de conferencia está llena.",

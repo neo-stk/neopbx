@@ -370,6 +370,7 @@
     "clock_invalid": "De klok is 12 uur, 24 uur of automatisch.",
     "code_invalid": "De code is fout of werd al gebruikt.",
     "color_invalid": "Schrijf kleuren als #rrggbb, bijvoorbeeld #1b62cf.",
+    "company_settings_admin_only": "Alleen een serverbeheerder kan het nummerbereik van een bedrijf wijzigen en bepalen of het bedrijf in de telefoongids staat.",
     "conference_announce_invalid": "Kies tonen, namen of geen aankondiging.",
     "conference_empty": "Er zit niemand in deze vergaderruimte.",
     "conference_full": "Deze vergaderruimte is vol.",

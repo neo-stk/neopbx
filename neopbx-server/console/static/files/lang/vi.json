@@ -370,6 +370,7 @@
     "clock_invalid": "Đồng hồ là 12 giờ, 24 giờ hoặc tự động.",
     "code_invalid": "Mã sai hoặc đã được dùng.",
     "color_invalid": "Viết màu dạng #rrggbb, ví dụ #1b62cf.",
+    "company_settings_admin_only": "Chỉ quản trị viên máy chủ mới có thể thay đổi dải số của công ty và quyết định có hiển thị công ty trong danh bạ hay không.",
     "conference_announce_invalid": "Chọn âm báo, tên hoặc không thông báo.",
     "conference_empty": "Không có ai trong phòng hội nghị này.",
     "conference_full": "Phòng hội nghị này đã đầy.",

@@ -7,6 +7,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
+import { getDepartment } from '../../../src/lib/api/departments.ts';
 import { removeSecondFactor, type Session } from '../../../src/lib/api/users.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import PanelAccessEditor from '../../../src/lib/people/PanelAccessEditor.svelte';
@@ -14,6 +15,8 @@ import PasswordLinkView from '../../../src/lib/people/PasswordLinkView.svelte';
 import SessionsList from '../../../src/lib/people/SessionsList.svelte';
 import StepUpHost from '../../../src/lib/people/StepUpHost.svelte';
 import { StepUpCancelled, stepUpRequest, withStepUp } from '../../../src/lib/people/step-up.svelte.ts';
+import DepartmentSheet from '../../../src/routes/(console)/admin/people/departments/DepartmentSheet.svelte';
+import department from '../../fixtures/accounts/department.json';
 import me from '../../fixtures/accounts/me.json';
 import stepUp from '../../fixtures/accounts/step-up.json';
 import user from '../../fixtures/accounts/user.json';
@@ -32,6 +35,70 @@ afterEach(() => {
 
 const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+describe('DepartmentSheet', () => {
+	async function edit(canEdit: boolean, response: Response) {
+		const fetchMock = vi
+			.fn<typeof fetch>()
+			.mockResolvedValueOnce(
+				json({ success: true, data: { ...department.data, can_edit_company_settings: canEdit } })
+			)
+			.mockResolvedValueOnce(response);
+		vi.stubGlobal('fetch', fetchMock);
+		const onsaved = vi.fn();
+		render(DepartmentSheet, { department: await getDepartment('3'), onclose: vi.fn(), onsaved });
+		return {
+			fetchMock,
+			onsaved,
+			published: screen.getByRole('checkbox', { name: en.departments.published }),
+			start: screen.getByRole('textbox', { name: 'From' }),
+			end: screen.getByRole('textbox', { name: 'To' }),
+			save: screen.getByRole('button', { name: 'Save' })
+		};
+	}
+
+	test('a group administrator can read company settings and still save the name', async () => {
+		const { fetchMock, onsaved, published, start, end, save } = await edit(false, json(department));
+		expect(published).toBeChecked();
+		expect(published).toBeDisabled();
+		expect(start).toHaveValue('300');
+		expect(end).toHaveValue('399');
+		expect(start).toBeDisabled();
+		expect(end).toBeDisabled();
+		await fireEvent.input(screen.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Service' } });
+		await fireEvent.click(save);
+		await waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
+		expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ name: 'Service' });
+	});
+
+	test('a server administrator can change the range and publication', async () => {
+		const { fetchMock, onsaved, published, start, end, save } = await edit(true, json(department));
+		expect(published).toBeEnabled();
+		expect(start).toBeEnabled();
+		expect(end).toBeEnabled();
+		await fireEvent.click(published);
+		await fireEvent.input(start, { target: { value: '310' } });
+		await fireEvent.input(end, { target: { value: '390' } });
+		await fireEvent.click(save);
+		await waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
+		expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+			published: false,
+			number_range_start: '310',
+			number_range_end: '390'
+		});
+	});
+
+	test('a change in permission while editing explains the refusal at the field', async () => {
+		const error = "Only a server administrator can change a company's number range and publication.";
+		const { published, save } = await edit(
+			true,
+			json({ success: false, code: 'company_settings_admin_only', error }, 403)
+		);
+		await fireEvent.click(published);
+		await fireEvent.click(save);
+		await waitFor(() => expect(published).toHaveAccessibleDescription(expect.stringContaining(error)));
+	});
+});
 
 describe('PanelAccessEditor', () => {
 	test('shows each section with its row, and saves only the sections that have a level', async () => {

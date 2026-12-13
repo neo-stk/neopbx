@@ -370,6 +370,7 @@
     "clock_invalid": "Saat 12 saat, 24 saat ya da otomatiktir.",
     "code_invalid": "Kod yanlış ya da zaten kullanılmış.",
     "color_invalid": "Renkleri #1b62cf gibi #rrggbb biçiminde yaz.",
+    "company_settings_admin_only": "Yalnızca sunucu yöneticisi bir şirketin numara aralığını değiştirebilir ve şirketin rehberde görünüp görünmeyeceğine karar verebilir.",
     "conference_announce_invalid": "Ton, isim veya duyurusuz seçeneklerinden birini seç.",
     "conference_empty": "Bu konferans odasında kimse yok.",
     "conference_full": "Bu konferans odası dolu.",
