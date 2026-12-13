@@ -5,12 +5,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ari"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/overview"
@@ -93,6 +97,203 @@ func TestSupersededLoginNeverReopensRegistration(t *testing.T) {
 				var remaining int
 				if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id = ? AND login_generation = 2 AND login_change = ''`, target).Scan(&remaining); err != nil || remaining != 1 {
 					t.Fatal("the second generation was not published")
+				}
+			})
+		})
+	}
+}
+
+type reconnectSource struct {
+	loginSource
+	fail atomic.Bool
+}
+
+func (source *reconnectSource) Model(ctx context.Context) (pbx.Model, error) {
+	if source.fail.Swap(false) {
+		return pbx.Model{}, errors.New("model unavailable")
+	}
+	return source.loginSource.Model(ctx)
+}
+
+type loginLink struct {
+	*pbxLink
+	dir    string
+	paused chan bool
+}
+
+func (link *loginLink) Run(ctx context.Context) error {
+	<-ctx.Done()
+	return nil
+}
+
+func (link *loginLink) Info(context.Context) (ari.Info, error) {
+	return ari.Info{StartedAt: time.Now().Add(-time.Hour)}, nil
+}
+
+func (link *loginLink) ReloadModule(ctx context.Context, module string) error {
+	if module == "res_pjsip.so" {
+		files, err := os.ReadFile(filepath.Join(link.dir, astconf.FilePJSIPDevices))
+		if err != nil {
+			return err
+		}
+		select {
+		case link.paused <- strings.Contains(string(files), "max_contacts = 0"):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
+}
+
+func loginForPublication(t *testing.T, server *server, owner *client, target string) (*reconnectSource, *loginLink) {
+	t.Helper()
+	if owner.do("POST", "/api/devices/"+target+"/password", nil).status != 200 {
+		t.Fatal("could not change the login")
+	}
+	dir := t.TempDir()
+	source := &reconnectSource{loginSource: loginSource{&pbxSource{dir: dir}, server.srv.Deps().Calling.Part()}}
+	model, err := source.Model(t.Context())
+	if err != nil || len(model.LoginChanges) != 1 || model.LoginChanges[0].Phase != "retire" || model.AdvanceLogins(t.Context(), model.LoginChanges) != nil {
+		t.Fatal("could not prepare publication")
+	}
+	link := &loginLink{pbxLink: &pbxLink{Fake: fake.New(intclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}, dir: dir, paused: make(chan bool, 4)}
+	return source, link
+}
+
+func TestFirstReloadAfterReconnectUsesTheCurrentLogin(t *testing.T) {
+	for _, test := range []string{"reconnect", "failed read"} {
+		t.Run(test, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				server := newServerWith(t, db, nil, nil)
+				owner := server.setup()
+				target, _ := storeDevice(t, owner, defaultDepartment(t, owner), "201")
+				source, link := loginForPublication(t, server, owner, target)
+				clock := intclock.NewManual(time.Now())
+				service, err := pbx.New(pbx.Options{ConfigDir: link.dir, Clock: clock, Source: source, Link: link})
+				if err != nil {
+					t.Fatal(err)
+				}
+				service.Start(t.Context())
+				defer service.Stop()
+				pending := func() bool {
+					status := service.Status(t.Context()).Config
+					return status.LoginPending == 1 && slices.Contains(status.ReloadPending, "res_pjsip.so")
+				}
+				waitFor(t, pending)
+				if owner.do("POST", "/api/devices/"+target+"/password", nil).status != 200 {
+					t.Fatal("could not supersede the skipped publication")
+				}
+				source.fail.Store(test == "failed read")
+				link.out <- asterisk.ConnectionRestored{}
+				if test == "failed read" {
+					waitFor(t, func() bool { return service.Status(t.Context()).Config.LastError != nil })
+					if !pending() || len(link.paused) != 0 {
+						t.Fatal("failed read replayed or forgot the pending reload")
+					}
+					waitFor(t, func() bool { clock.Advance(time.Minute); return len(link.paused) > 0 })
+				}
+				select {
+				case paused := <-link.paused:
+					if !paused {
+						t.Fatal("the first reload published a superseded login")
+					}
+				case <-time.After(15 * time.Second):
+					t.Fatal("no reload on reconnect")
+				}
+			})
+		})
+	}
+}
+
+type heldLoginReload struct {
+	*registrationControl
+	started, release chan struct{}
+	once             sync.Once
+}
+
+func (control *heldLoginReload) Command(ctx context.Context, command string) (string, error) {
+	if command == "module reload res_pjsip.so" {
+		control.once.Do(func() {
+			close(control.started)
+			select {
+			case <-control.release:
+			case <-ctx.Done():
+			}
+		})
+	}
+	return control.registrationControl.Command(ctx, command)
+}
+
+func TestSlowLoginReloadDoesNotHoldConsoleWrites(t *testing.T) {
+	for _, test := range []string{"another device", "same device", "cancellation"} {
+		t.Run(test, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				server := newServerWith(t, db, nil, nil)
+				owner := server.setup()
+				dept := defaultDepartment(t, owner)
+				target, _ := storeDevice(t, owner, dept, "201")
+				other, _ := storeDevice(t, owner, dept, "202")
+				source, link := loginForPublication(t, server, owner, target)
+				control := &heldLoginReload{registrationControl: &registrationControl{dir: link.dir, target: astconf.DeviceEndpoint(target), sibling: astconf.DeviceEndpoint(other)}, started: make(chan struct{}), release: make(chan struct{})}
+				clock := intclock.NewManual(time.Now())
+				service, err := pbx.New(pbx.Options{ConfigDir: link.dir, Clock: clock, Source: source, Link: link, Control: control})
+				if err != nil {
+					t.Fatal(err)
+				}
+				service.Start(t.Context())
+				defer service.Stop()
+				release := sync.OnceFunc(func() { close(control.release) })
+				defer release()
+				select {
+				case <-control.started:
+				case <-time.After(15 * time.Second):
+					t.Fatal("publication did not reach Asterisk")
+				}
+				result := make(chan bool, 1)
+				go func() {
+					if test == "cancellation" {
+						device, _ := strconv.ParseInt(target, 10, 64)
+						ctx, cancel := context.WithCancel(t.Context())
+						defer cancel()
+						err := db.InTx(ctx, func(tx *store.Tx) error {
+							_, err := server.srv.Deps().Calling.RegeneratePassword(ctx, tx, device)
+							cancel()
+							return err
+						})
+						result <- err != nil && ctx.Err() != nil
+						return
+					}
+					device := target
+					if test == "another device" {
+						device = other
+					}
+					result <- owner.do("POST", "/api/devices/"+device+"/password", nil).status == 200
+				}()
+				select {
+				case ok := <-result:
+					if !ok {
+						t.Error("unexpected reset result")
+					}
+				case <-time.After(2 * time.Second):
+					t.Error("reset stayed blocked on Asterisk")
+					defer func() { release(); <-result }()
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+				defer cancel()
+				if _, err := db.Exec(ctx, `UPDATE departments SET name = ? WHERE id = ?`, "Support", dept); err != nil {
+					t.Error("department write could not get the writer")
+				}
+				release()
+				if test == "same device" && !t.Failed() {
+					waitFor(t, func() bool { return clock.Waiting() > 0 })
+					var pending int
+					if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id = ? AND login_generation = 2 AND login_change = 'retire'`, target).Scan(&pending); err != nil || pending != 1 {
+						t.Fatal("the old reload confirmed the newer login")
+					}
+					waitFor(t, func() bool { clock.Advance(time.Minute); return service.Status(t.Context()).Config.LoginPending == 0 })
+					if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id = ? AND login_generation = 2 AND login_change = ''`, target).Scan(&pending); err != nil || pending != 1 {
+						t.Fatal("the newer login did not finish on retry")
+					}
 				}
 			})
 		})

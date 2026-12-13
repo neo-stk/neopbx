@@ -205,7 +205,7 @@ func TestAnAccountHasAtMostOneExtensionInItsDepartment(t *testing.T) {
 	})
 }
 
-func TestPasswordChangeWaitsForPublication(t *testing.T) {
+func TestPublicationAcknowledgesOnlyItsOwnGeneration(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		fixture := newFixture(t, db)
 		extension := fixture.extension("201", fixture.main)
@@ -225,31 +225,22 @@ func TestPasswordChangeWaitsForPublication(t *testing.T) {
 			t.Fatal("could not finish retirement")
 		}
 		changes[0].Phase = "publish"
-		written := make(chan struct{})
-		committed := make(chan error, 1)
-		if !part.publishLogins(fixture.ctx, changes, func() {
-			go func() {
-				committed <- fixture.try(func(tx *store.Tx) error {
-					_, err := fixture.s.RegeneratePassword(fixture.ctx, tx, device)
-					close(written)
-					return err
-				})
-			}()
-			select {
-			case <-written:
-			case <-time.After(5 * time.Second):
-				t.Fatal("the concurrent change could not reach commit")
-			}
-			select {
-			case <-committed:
-				t.Fatal("a password change completed during publication")
-			case <-time.After(100 * time.Millisecond):
-			}
-		}) {
-			t.Fatal("could not publish the current generation")
+		if !part.publicationsCurrent(fixture.ctx, changes) {
+			t.Fatal("current publication refused")
 		}
-		if err := <-committed; err != nil {
-			t.Fatal("password change did not commit after publication")
+		fixture.tx(func(tx *store.Tx) error {
+			_, err := fixture.s.RegeneratePassword(fixture.ctx, tx, device)
+			return err
+		})
+		if err := part.advanceLogins(fixture.ctx, []pbx.LoginChange{{DeviceID: idText(device), Generation: 2, Phase: "retire"}}); err != nil {
+			t.Fatal("could not finish the next retirement")
+		}
+		if part.publicationsCurrent(fixture.ctx, changes) || part.advanceLogins(fixture.ctx, changes) == nil {
+			t.Fatal("the first publication could confirm the second")
+		}
+		changes[0].Generation = 2
+		if !part.publicationsCurrent(fixture.ctx, changes) || part.advanceLogins(fixture.ctx, changes) != nil {
+			t.Fatal("the second publication did not complete")
 		}
 	})
 }

@@ -43,9 +43,8 @@ type Store struct {
 	// follows the person).
 	onDirectoryWritten []func(ctx context.Context, tx *store.Tx, now time.Time) error
 
-	dirOnce          sync.Once
-	dir              *Directory
-	loginPublication sync.Mutex
+	dirOnce sync.Once
+	dir     *Directory
 
 	featOnce sync.Once
 	feat     *Features

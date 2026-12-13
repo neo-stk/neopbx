@@ -130,6 +130,28 @@ func TestEndedLoginsLoseTheirContactsAfterTheReload(t *testing.T) {
 	controller.check(0, 1)
 }
 
+func TestLoginIsCheckedAgainAtReload(t *testing.T) {
+	controller := newLoginController(t)
+	before := len(controller.link.Reloads())
+	original := controller.file(astconf.FilePJSIPDevices)
+	controller.src.edit(func(model *Model) {
+		controller.rotate(model)
+		model.Asterisk.Devices[1].PauseRegistration = false
+		model.LoginChanges[0].Phase = "publish"
+		model.PublicationsCurrent = func(context.Context, []LoginChange) bool {
+			contents, err := os.ReadFile(filepath.Join(controller.dir, astconf.FilePJSIPDevices))
+			return err == nil && string(contents) == original
+		}
+	})
+	if _, err := controller.svc.Apply(t.Context()); err == nil {
+		t.Fatal("an obsolete publication succeeded")
+	}
+	if original == controller.file(astconf.FilePJSIPDevices) || slices.Contains(controller.link.Reloads()[before:], "res_pjsip.so") {
+		t.Fatal("expected the new file to be written but not reloaded")
+	}
+	controller.check(1, 0)
+}
+
 func TestLoginChangeWaitsForControlAndReconnect(t *testing.T) {
 	controller := newLoginController(t)
 	controller.control.mu.Lock()

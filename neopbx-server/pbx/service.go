@@ -749,7 +749,7 @@ func (s *Service) loop(ctx context.Context) {
 		case <-s.linkUp:
 			s.onConnect(ctx)
 			s.mu.Lock()
-			pending := s.st.loginPending > 0
+			pending := s.st.loginPending > 0 || s.st.pending["res_pjsip.so"]
 			s.mu.Unlock()
 			if pending {
 				s.take()
@@ -774,12 +774,8 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 			pending = len(model.LoginChanges)
 			s.pendingLogins(pending)
 		}
-		var result ApplyResult
-		var err error
-		apply := func() { result, err = s.applyModel(ctx, why, model, sourceErr) }
-		if sourceErr != nil || model.PublishLogins == nil {
-			apply()
-		} else if !model.PublishLogins(ctx, model.LoginChanges, apply) {
+		result, err := s.applyModel(ctx, why, model, sourceErr)
+		if errors.Is(err, errGeneration) {
 			return s.loginFailure(errGeneration)
 		}
 		if err != nil {
@@ -839,6 +835,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	s.mu.Lock()
 	before := s.st.applied
+	pjsipPending := s.st.pending["res_pjsip.so"]
 	s.mu.Unlock()
 	var handEdited map[string]bool
 	if before != nil {
@@ -849,13 +846,22 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			}
 		}
 	}
-	rl := &reloader{s: s}
+	rl := &reloader{s: s, current: func() bool {
+		return model.PublicationsCurrent == nil || model.PublicationsCurrent(ctx, model.LoginChanges)
+	}}
+	if !rl.current() {
+		s.unlockFiles()
+		return ApplyResult{}, errGeneration
+	}
 	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, rl, astconf.Options{})
-	if err == nil && len(model.LoginChanges) > 0 && !slices.Contains(res.Reloaded, "res_pjsip.so") {
+	if err == nil && (pjsipPending || len(model.LoginChanges) > 0) && !slices.Contains(res.Reloaded, "res_pjsip.so") {
 		err = rl.ReloadModule(ctx, "res_pjsip.so")
 		res.Reloaded = append(res.Reloaded, "res_pjsip.so")
 	}
 	s.unlockFiles()
+	if errors.Is(err, errGeneration) {
+		return ApplyResult{}, errGeneration
+	}
 	if err != nil && len(rl.failed) == 0 {
 		return fail(ErrCodeWrite, err)
 	}
@@ -972,19 +978,18 @@ func (s *Service) onConnect(ctx context.Context) {
 		}
 		s.mu.Unlock()
 		if len(pending) > 0 {
-			var failed []string
 			for _, m := range astconf.ReloadOrder(pending) {
-				if err := s.o.Link.ReloadModule(ictx, m); err != nil {
-					failed = append(failed, m)
-					logging.Logf("pbx", "WARN: reload %s after the reconnect: %v", m, err)
+				if m == "res_pjsip.so" {
+					continue
 				}
+				if err := s.o.Link.ReloadModule(ictx, m); err != nil {
+					logging.Logf("pbx", "WARN: reload %s after the reconnect: %v", m, err)
+					continue
+				}
+				s.mu.Lock()
+				delete(s.st.pending, m)
+				s.mu.Unlock()
 			}
-			s.mu.Lock()
-			s.st.pending = map[string]bool{}
-			for _, m := range failed {
-				s.st.pending[m] = true
-			}
-			s.mu.Unlock()
 		}
 		s.recheckRestart()
 	}
@@ -1039,11 +1044,16 @@ func (s *Service) seedTrunkReach(ctx context.Context) {
 // module is skipped: Asterisk reads the new files when it starts.
 type reloader struct {
 	s       *Service
+	current func() bool
 	failed  []string
 	skipped []string
 }
 
 func (r *reloader) ReloadModule(ctx context.Context, name string) error {
+	if name == "res_pjsip.so" && !r.current() {
+		r.failed = append(r.failed, name)
+		return errGeneration
+	}
 	if r.s.Connected() {
 		err := r.s.o.Link.ReloadModule(ctx, name)
 		if err == nil {
@@ -1052,6 +1062,9 @@ func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 		if !errors.Is(err, asterisk.ErrUnavailable) {
 			r.failed = append(r.failed, name)
 			return err
+		}
+		if name == "res_pjsip.so" && !r.current() {
+			return errGeneration
 		}
 	}
 	if r.s.o.Control == nil {

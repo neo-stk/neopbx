@@ -72,7 +72,7 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 			m.LoginChanges = append(m.LoginChanges, change)
 			m.AdvanceLogins = p.advanceLogins
 			if change.Phase == "publish" {
-				m.PublishLogins = p.publishLogins
+				m.PublicationsCurrent = p.publicationsCurrent
 			}
 		}
 		m.Asterisk.Devices = append(m.Asterisk.Devices, d)
@@ -104,21 +104,8 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	return nil
 }
 
-func (p Part) publishLogins(ctx context.Context, changes []pbx.LoginChange, publish func()) bool {
-	return p.s.db.InSnapshot(ctx, func(tx *store.Tx) error {
-		p.s.loginPublication.Lock()
-		defer p.s.loginPublication.Unlock()
-		if !currentPublications(ctx, tx, changes) {
-			p.s.Directory().Invalidate()
-			return errors.New("login generation not confirmed")
-		}
-		publish()
-		return nil
-	}) == nil
-}
-
-func currentPublications(ctx context.Context, tx *store.Tx, changes []pbx.LoginChange) bool {
-	rows, err := tx.Query(ctx, `SELECT id, login_generation FROM devices WHERE login_change = 'publish'`)
+func (p Part) publicationsCurrent(ctx context.Context, changes []pbx.LoginChange) bool {
+	rows, err := p.s.db.Query(ctx, `SELECT id, login_generation FROM devices WHERE login_change = 'publish'`)
 	if err != nil {
 		return false
 	}
@@ -137,6 +124,7 @@ func currentPublications(ctx context.Context, tx *store.Tx, changes []pbx.LoginC
 	for _, change := range changes {
 		if change.Phase == "publish" {
 			if generation, ok := current[change.DeviceID]; !ok || generation != change.Generation {
+				p.s.Directory().Invalidate()
 				return false
 			}
 		}
