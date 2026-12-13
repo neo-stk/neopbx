@@ -24,6 +24,7 @@ import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
+import 'package:neopbx/features/fax/fax_sender.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 
 import '../../support/harness.dart';
@@ -128,6 +129,7 @@ class _Printer implements PrinterLink {
   @override
   Future<void> delete(String id) async {
     removed.add(id);
+    if (!items.any((item) => item.id == id)) throw const PrinterFailure();
     items.removeWhere((item) => item.id == id);
     changes.add((type: 'printouts', reason: null, max: null));
   }
@@ -167,6 +169,31 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pumpAndSettle();
+}
+
+Future<void> _sendFirst(WidgetTester tester, _Printer printer, _DelayedSend repo, {bool second = false}) async {
+  printer.printPage('outgoing');
+  await _settle(tester);
+  if (second) {
+    printer.printPage('next');
+    await _settle(tester);
+  }
+  await tester.enterText(find.byKey(const ValueKey('fax-to')), '030 23125950');
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('fax-send')));
+  await tester.pump();
+  expect(repo.sent.single.documents.single.bytes.last, 1);
+}
+
+Future<void> _reopen(WidgetTester tester, ProviderContainer container) async {
+  final systems = container.read(phoneSystemsProvider.notifier);
+  await systems.markSignedOut('fernhill');
+  await _settle(tester);
+  await systems.addAppSession(fernhill(), testAppSession(sessionId: 'session-next'));
+  await _settle(tester);
+  await tester.tap(find.byKey(const ValueKey('fax-printouts-open')));
+  await _settle(tester);
+  expect(find.text('outgoing.tif'), findsOneWidget);
 }
 
 void main() {
@@ -468,6 +495,34 @@ void main() {
     expect(await again, AppExitResponse.exit);
   }, variant: linux);
 
+  for (final state in ['needs-admin', 'failed', 'no-spooler']) {
+    for (final pages in [0, 1]) {
+      testWidgets('Quit checks the initial list with $pages printouts while $state', (tester) async {
+        final printer = _Printer()..result = state;
+        final repo = FakeFaxRepository();
+        final container = await _desktop(tester, printer, repo);
+        if (pages == 1) printer.items.add(Printout('incoming', 'incoming.tif', 1, DateTime.now()));
+        printer.changes.add((type: 'printouts', reason: null, max: null));
+        await _settle(tester);
+        final quit = tester.binding.handleRequestAppExit();
+        await _settle(tester);
+        expect(container.read(faxPrinterProvider).unlisted, isFalse);
+        expect(container.read(faxPrinterProvider).count, pages);
+        if (pages == 0) {
+          expect(find.text('Quit and discard'), findsNothing);
+          expect(await quit, AppExitResponse.exit);
+        } else {
+          expect(find.text('1 printout is waiting and will be discarded.'), findsOneWidget);
+          await tester.tap(find.text('Go back'));
+          await _settle(tester);
+          expect(await quit, AppExitResponse.cancel);
+        }
+        expect(printer.removed, isEmpty);
+        expect(repo.previews, isEmpty);
+      }, variant: linux);
+    }
+  }
+
   for (final state in ['ready', 'needs-admin']) {
     testWidgets('Quit asks about an unlisted printout while the printer is $state', (tester) async {
       final printer = _Printer()..result = state;
@@ -476,10 +531,13 @@ void main() {
       final pending = printer.listing = Completer<void>();
       printer.printPage('incoming');
       await _settle(tester);
-      expect(printer.listing == null, state == 'ready');
       expect(container.read(faxPrinterProvider).waiting, isEmpty);
       final quit = tester.binding.handleRequestAppExit();
+      await tester.pump();
+      expect(find.text('Quit and discard'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
       await _settle(tester);
+      expect(find.textContaining('Printouts may be waiting'), findsOneWidget);
       expect(find.text('Quit and discard'), findsOneWidget);
       await tester.tap(find.text('Go back'));
       await _settle(tester);
@@ -565,6 +623,80 @@ void main() {
     strip.show(StripSection.fax);
     await _settle(tester);
     expect(printer.removed, ['outgoing']);
+  }, variant: linux);
+
+  for (final behindSettings in [false, true]) {
+    testWidgets('sending opens the next printout in a new draft (Settings: $behindSettings)', (tester) async {
+      final printer = _Printer();
+      final repo = _DelayedSend();
+      final container = await _desktop(tester, printer, repo);
+      await _sendFirst(tester, printer, repo, second: true);
+      final strip = container.read(stripProvider.notifier);
+      if (behindSettings) {
+        strip.show(StripSection.settings);
+        await _settle(tester);
+      }
+      repo.reply.complete();
+      await _settle(tester);
+      expect(printer.removed, ['outgoing']);
+      if (behindSettings) {
+        expect(container.read(faxPrinterProvider).waiting.map((item) => item.id), ['next']);
+        strip.show(StripSection.fax);
+        await _settle(tester);
+      }
+      expect(find.text('next.tif'), findsOneWidget);
+      expect(container.read(faxPrinterProvider).held, 'next');
+      expect(container.read(faxSenderSeedProvider), isNull);
+      expect(container.read(openFaxDraftsProvider), hasLength(1));
+      expect(repo.previews.last.documents.single.name, 'next.tif');
+      expect(repo.sent, hasLength(1));
+    }, variant: linux);
+  }
+
+  for (final reply in ['off', 'kept']) {
+    testWidgets('a late send cannot delete pages joined after reopening ($reply)', (tester) async {
+      final printer = _Printer()..onSignOut = reply;
+      final repo = _DelayedSend();
+      final container = await _desktop(tester, printer, repo);
+      await _sendFirst(tester, printer, repo);
+      await _reopen(tester, container);
+      printer.printPage('extra');
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('fax-printout-join')));
+      await _settle(tester);
+      expect(repo.previews.last.documents.single.bytes.last, 2);
+      repo.reply.complete();
+      await _settle(tester);
+      expect(printer.removed, isEmpty);
+      expect(printer.items.single.pages, 2);
+      expect(container.read(faxPrinterProvider).held, 'outgoing');
+      expect(find.text('outgoing.tif'), findsOneWidget);
+      final quit = tester.binding.handleRequestAppExit();
+      await _settle(tester);
+      await tester.tap(find.text('Go back'));
+      await _settle(tester);
+      expect(await quit, AppExitResponse.cancel);
+    }, variant: linux);
+  }
+
+  testWidgets('a late send cannot delete twice or release a different draft', (tester) async {
+    final printer = _Printer()..onSignOut = 'off';
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo);
+    await _sendFirst(tester, printer, repo);
+    await _reopen(tester, container);
+    await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
+    await _settle(tester);
+    expect(printer.removed, ['outgoing']);
+    printer.printPage('other');
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).held, 'other');
+    repo.reply.complete();
+    await _settle(tester);
+    expect(printer.removed, ['outgoing']);
+    expect(container.read(faxPrinterProvider).held, 'other');
+    expect(container.read(faxPrinterProvider).status.state, 'ready');
+    expect(find.text('other.tif'), findsOneWidget);
   }, variant: linux);
 
   testWidgets('a conversion finishing after sign-out is held for the next sign-in', (tester) async {
