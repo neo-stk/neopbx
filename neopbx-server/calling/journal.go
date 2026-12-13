@@ -490,6 +490,7 @@ type CallFilter struct {
 	// Recorded keeps calls with a recording visible under RecordingScope or Own.
 	Recorded       bool
 	RecordingScope access.Scope
+	ListenScope    access.Scope
 	// QueueID keeps calls that passed through a queue segment for that queue.
 	QueueID string
 	// DepartmentID matches the call's department; EndedBy who ended it
@@ -555,13 +556,27 @@ func scanCall(s interface{ Scan(...any) error }) (Call, error) {
 	return c, err
 }
 
+func callVisibility(scope, listen access.Scope, own string) (string, []any) {
+	cond, args := scope.SQL("c.department_id")
+	if own != "" {
+		cond = "(" + cond + " OR c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?)"
+		args = append(args, own, own, own)
+	}
+	allowed, departments := listen.SQL("target.department_id")
+	cond += ` AND NOT EXISTS (SELECT 1 FROM call_segments s WHERE s.call_id = c.id
+		AND s.kind IN ('listen', 'whisper', 'barge')`
+	if own != "" {
+		cond += ` AND c.from_extension_id <> ?`
+		args = append(args, own)
+	}
+	cond += ` AND NOT EXISTS (SELECT 1 FROM calls target WHERE s.target_kind = 'call'
+		AND target.id = s.target_id AND target.department_id > 0 AND ` + allowed + `))`
+	return cond, append(args, departments...)
+}
+
 // ListCalls lists the journal's calls, newest first.
 func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallFilter, limit, offset int) ([]Call, int, error) {
-	cond, args := scope.SQL("c.department_id")
-	if f.Own != "" {
-		cond = "(" + cond + " OR c.from_extension_id = ? OR c.to_extension_id = ? OR c.answered_extension_id = ?)"
-		args = append(args, f.Own, f.Own, f.Own)
-	}
+	cond, args := callVisibility(scope, f.ListenScope, f.Own)
 	add := func(c string, v ...any) {
 		cond += " AND " + c
 		args = append(args, v...)
@@ -693,7 +708,16 @@ func RecentCallWith(ctx context.Context, q store.Querier, extensionID, otherExte
 
 // GetCall reads one call with its legs and segments.
 func GetCall(ctx context.Context, q store.Querier, id string) (Call, bool, error) {
-	c, err := scanCall(q.QueryRow(ctx, `SELECT `+callColumns+` FROM calls c WHERE c.id = ?`, id))
+	return getCall(ctx, q, id, "1=1", nil)
+}
+
+func GetVisibleCall(ctx context.Context, q store.Querier, id string, scope, listen access.Scope, own string) (Call, bool, error) {
+	cond, args := callVisibility(scope, listen, own)
+	return getCall(ctx, q, id, cond, args)
+}
+
+func getCall(ctx context.Context, q store.Querier, id, cond string, args []any) (Call, bool, error) {
+	c, err := scanCall(q.QueryRow(ctx, `SELECT `+callColumns+` FROM calls c WHERE `+cond+` AND c.id = ?`, append(args, id)...))
 	if isNoRows(err) {
 		return c, false, nil
 	}
