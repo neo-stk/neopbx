@@ -205,14 +205,15 @@ func (m *menu) loggedIn(c *engine.Call) {
 	m.silences = 0
 	m.loggedInAt = c.Now()
 	boxID := m.box.ID
+	extensionID := m.box.ExtensionID
 	var fresh, heard int
 	var plan *numbering.Plan
 	db := m.s.o.DB
 	m.s.background(c, 5*time.Second, func(ctx context.Context) error {
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_messages WHERE box_id = ? AND heard_at IS NULL`, boxID).Scan(&fresh); err != nil {
-			return err
-		}
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM voicemail_messages WHERE box_id = ? AND heard_at IS NOT NULL`, boxID).Scan(&heard); err != nil {
+		if err := db.QueryRow(ctx, `SELECT COUNT(msg.id) - COUNT(msg.heard_at), COUNT(msg.heard_at)
+			FROM voicemail_boxes b LEFT JOIN voicemail_messages msg ON msg.box_id = b.id
+			WHERE b.id = ? AND b.enabled = 1 AND (b.kind = 'shared' OR b.extension_id = ?) GROUP BY b.id`,
+			boxID, extensionID).Scan(&fresh, &heard); err != nil {
 			return err
 		}
 		p, err := calling.Plan(ctx, db)
@@ -222,7 +223,11 @@ func (m *menu) loggedIn(c *engine.Call) {
 		return nil
 	}, func(c *engine.Call, err error) {
 		if err != nil {
-			c.Logger().Warn("voicemail could not count the messages", "err", err)
+			if !isNoRows(err) {
+				c.Logger().Warn("voicemail could not count the messages", "err", err)
+			}
+			m.end(c)
+			return
 		}
 		m.plan = plan
 		var parts []any

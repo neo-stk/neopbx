@@ -18,8 +18,11 @@ The code:
 ## Boxes
 
 - Every extension has a box (`kind` `extension`). The server makes it the first time it needs it:
-  at its start, after a change of extensions, and when someone opens their voicemail. A deleted
-  extension leaves its box behind, and the hourly housekeeping removes it with its files.
+  at its start, after a change of extensions, and when someone opens their voicemail. A personal
+  box belongs to the account. Its owner can still open it without an extension and takes it to
+  their next extension. Deleting the account removes the box. On upgrade, existing boxes go to
+  the accounts linked to their extensions at that time. A box without an account stays with
+  its extension until it is assigned or deleted, then housekeeping removes that box and its files.
 - A shared box (`kind` `shared`) has a number of its own in the number space and a name, for a
   group or a department. Its members are extensions: they listen to it in the console and in the
   menu, and their phones' message lamps count its messages.
@@ -154,7 +157,7 @@ a new connection to Asterisk.
 | `attach` | the recording attached (a link instead when it is larger than the setting) |
 | `attach_delete` | the recording attached; the message is not kept |
 
-A mail goes to the box's mail address, else to the extension's account, else (a shared box) to the
+A mail goes to the box's mail address, else to the box's account, else (a shared box) to the
 accounts of its members, in each recipient's language (`server.mail.voicemail.*` in all 26
 languages), through the mail queue in the transaction that stores the message. The mail package
 carries attachments (`mail.Attachment`), sealed with the body while they wait. The quota warning

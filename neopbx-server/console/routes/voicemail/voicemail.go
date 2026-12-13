@@ -157,25 +157,30 @@ func (h *handlers) ownExtension(r *http.Request) int64 {
 	return x.ID
 }
 
+func ownAccount(r *http.Request) int64 {
+	if principal := authn.From(r); principal != nil && principal.Grants.ActsForSelf() {
+		return principal.Account.ID
+	}
+	return 0
+}
+
 // reach says how the account reaches a box: its own box, a shared box its
 // extension is a member of, or the box's department through voicemail.view
 // and voicemail.edit.
 func (h *handlers) reach(r *http.Request, b vm.Box) (int, bool) {
-	ext := h.ownExtension(r)
 	g := authn.Grants(r)
 	edit := g.HasIn(PermEdit, b.DepartmentID)
-	if ext != 0 && b.ExtensionID != nil && *b.ExtensionID == ext {
+	if b.AccountID != 0 && b.AccountID == ownAccount(r) {
 		return reachOwn, edit
+	}
+	if b.Kind == vm.BoxExtension && b.ExtensionID == nil {
+		return reachNone, false
 	}
 	if edit {
 		return reachOwn, true
 	}
-	if ext != 0 {
-		for _, m := range b.Members {
-			if m == routeutil.IDText(ext) {
-				return reachListen, false
-			}
-		}
+	if b.Kind == vm.BoxShared && h.member(r, b) {
+		return reachListen, false
 	}
 	if g.HasIn(PermView, b.DepartmentID) {
 		return reachListen, false
@@ -192,10 +197,7 @@ func (h *handlers) box(w http.ResponseWriter, r *http.Request, need int) (vm.Box
 		return vm.Box{}, false
 	}
 	b, err := vm.GetBox(r.Context(), h.d.Store, id)
-	if err != nil || (b.ExtensionID == nil && b.Kind != vm.BoxShared) {
-		if err == nil {
-			err = vm.ErrBoxNotFound
-		}
+	if err != nil {
 		fail(w, r, "read the box", err)
 		return b, false
 	}
@@ -255,8 +257,8 @@ func (h *handlers) myBoxes(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ext := h.ownExtension(r)
-	if ext == 0 {
+	account := ownAccount(r)
+	if account == 0 {
 		kit.OK(w, r, kit.Page[myBox]{Items: []myBox{}, Limit: limit, Offset: offset})
 		return
 	}
@@ -264,14 +266,14 @@ func (h *handlers) myBoxes(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read the boxes", err)
 		return
 	}
-	list, total, err := vm.ListBoxes(r.Context(), h.d.Store, access.Scope{All: true}, vm.BoxFilter{ExtensionID: ext}, limit, offset)
+	list, total, err := vm.ListBoxes(r.Context(), h.d.Store, access.Scope{All: true}, vm.BoxFilter{AccountID: account}, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list the boxes", err)
 		return
 	}
 	out := make([]myBox, 0, len(list))
 	for _, b := range list {
-		out = append(out, myBox{Box: b, Own: b.ExtensionID != nil && *b.ExtensionID == ext})
+		out = append(out, myBox{Box: b, Own: b.AccountID == account})
 	}
 	kit.OK(w, r, kit.Page[myBox]{Items: out, Total: total, Limit: limit, Offset: offset})
 }
@@ -747,12 +749,12 @@ func (h *handlers) mayRemove(w http.ResponseWriter, r *http.Request, b vm.Box) b
 // member reports whether the account's extension is a member of a shared
 // box (or owns the box).
 func (h *handlers) member(r *http.Request, b vm.Box) bool {
+	if b.Kind == vm.BoxExtension {
+		return b.AccountID != 0 && b.AccountID == ownAccount(r)
+	}
 	ext := h.ownExtension(r)
 	if ext == 0 {
 		return false
-	}
-	if b.ExtensionID != nil && *b.ExtensionID == ext {
-		return true
 	}
 	for _, m := range b.Members {
 		if m == routeutil.IDText(ext) {
@@ -1283,7 +1285,7 @@ func ReadableMessage(d *kit.Deps, r *http.Request, id int64) (vm.Message, vm.Box
 		return m, vm.Box{}, false
 	}
 	b, err := vm.GetBox(r.Context(), d.Store, m.BoxID)
-	if err != nil || (b.ExtensionID == nil && b.Kind != vm.BoxShared) {
+	if err != nil {
 		return m, b, false
 	}
 	got, _ := h.reach(r, b)

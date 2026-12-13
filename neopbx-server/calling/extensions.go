@@ -243,6 +243,10 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	if err != nil {
 		return nil, err
 	}
+	if _, err := tx.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL
+		WHERE extension_id = ? AND account_id IS DISTINCT FROM ?`, x.ID, x.AccountID); err != nil {
+		return nil, err
+	}
 	return ended, s.directoryWritten(ctx, tx)
 }
 

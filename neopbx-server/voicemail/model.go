@@ -84,6 +84,7 @@ type Box struct {
 	ID           int64  `json:"id,string"`
 	Kind         string `json:"kind"`
 	DepartmentID int64  `json:"department_id,string"`
+	AccountID    int64  `json:"-"`
 	// ExtensionID is the extension of a box of kind extension.
 	ExtensionID *int64 `json:"extension_id,string"`
 	// Number is the extension's number or the shared box's own number.

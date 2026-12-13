@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -11,6 +12,18 @@ import (
 // inbound rules, a trunk's default and later forwarding rules point at
 // them. A box's operator is a destination too, cleared when it goes.
 func init() {
+	lifecycle.RegisterDeleteCleanup(func(ctx context.Context, tx *store.Tx, accountID int64) error {
+		var boxID int64
+		err := tx.QueryRow(ctx, `SELECT id FROM voicemail_boxes WHERE account_id = ?`, accountID).Scan(&boxID)
+		if isNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		_, err = calling.ReleaseDestination(ctx, tx, calling.Destination{Kind: KindVoicemail, ID: idText(boxID)})
+		return err
+	})
 	calling.RegisterDestinationKind(calling.DestinationKind{Name: KindVoicemail, Department: func(ctx context.Context, q store.Querier, id int64) (int64, error) {
 		var dept int64
 		err := q.QueryRow(ctx, `SELECT department_id FROM voicemail_boxes WHERE id = ? AND (extension_id IS NOT NULL OR kind = 'shared')`, id).Scan(&dept)

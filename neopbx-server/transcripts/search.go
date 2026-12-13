@@ -25,6 +25,7 @@ type Scope struct {
 	VoicemailArgs []any
 	// OwnExtension is the person's extension, 0 for none.
 	OwnExtension int64
+	OwnAccount   int64
 }
 
 // SearchQuery is a search.
@@ -82,10 +83,14 @@ func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]H
 		args = append(args, like, like)
 	}
 	if sq.Source == "" || sq.Source == SourceVoicemail {
-		vis := orNone(sc.VoicemailCond)
+		vis := `((b.extension_id IS NOT NULL OR b.kind = 'shared') AND (` + orNone(sc.VoicemailCond) + `))`
 		a := append([]any{}, sc.VoicemailArgs...)
+		if sc.OwnAccount != 0 {
+			vis += ` OR b.account_id = ?`
+			a = append(a, sc.OwnAccount)
+		}
 		if sc.OwnExtension != 0 {
-			vis = "(" + vis + " OR b.extension_id = ? OR EXISTS (SELECT 1 FROM voicemail_box_members mm WHERE mm.box_id = b.id AND mm.extension_id = ?))"
+			vis += ` OR (b.account_id IS NULL AND b.extension_id = ?) OR EXISTS (SELECT 1 FROM voicemail_box_members mm WHERE mm.box_id = b.id AND mm.extension_id = ?)`
 			a = append(a, sc.OwnExtension, sc.OwnExtension)
 		}
 		parts = append(parts, `SELECT 'voicemail' AS source, CAST(m.id AS TEXT) AS source_id, m.received_at AS at, m.caller_number AS from_number,
@@ -95,7 +100,7 @@ func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]H
 			LEFT JOIN extensions e ON e.id = b.extension_id
 			LEFT JOIN numbers n ON n.kind = 'voicemail' AND n.owner_id = b.id
 			LEFT JOIN speech_results s ON s.voicemail_message_id = m.id
-			WHERE (b.extension_id IS NOT NULL OR b.kind = 'shared') AND `+vis+`
+			WHERE (`+vis+`)
 			AND (LOWER(COALESCE(m.transcript, '')) LIKE ? OR LOWER(COALESCE(s.summary, '')) LIKE ?)`)
 		args = append(args, a...)
 		args = append(args, like, like)
