@@ -50,7 +50,23 @@ it('restricts Chromium storage before saving a pairing and fails closed on refus
 	expect(area.set).toHaveBeenCalledTimes(1);
 });
 
+it('refuses Firefox pairing storage on an https page before reading or writing', async () => {
+	vi.stubGlobal('location', new URL(server));
+	vi.stubGlobal('chrome', { runtime: { getURL: () => 'moz-extension://test/' } });
+	const access = vi.fn();
+	vi.stubGlobal('localStorage', { getItem: access, setItem: access, removeItem: access });
+	const { area } = storage({ server, token: 'placeholder' });
+	const local = area as unknown as chrome.storage.StorageArea;
+	await expect(load(local)).rejects.toThrow('extension');
+	await expect(save({ server, token: 'placeholder' }, local)).rejects.toThrow('extension');
+	await expect(forgetPairing(local)).rejects.toThrow('extension');
+	expect(access).not.toHaveBeenCalled();
+	expect(area.get).not.toHaveBeenCalled();
+});
+
 it('moves old Firefox pairings into private storage and forgets them on unpair', async () => {
+	vi.stubGlobal('location', new URL('moz-extension://test/options.html'));
+	vi.stubGlobal('chrome', { runtime: { getURL: () => 'moz-extension://test/' } });
 	const saved = new Map<string, string>();
 	vi.stubGlobal('localStorage', {
 		getItem: (key: string) => saved.get(key) ?? null,

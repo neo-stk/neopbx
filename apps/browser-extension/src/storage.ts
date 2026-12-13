@@ -55,7 +55,12 @@ async function protect(area: chrome.storage.StorageArea): Promise<void> {
 	}
 }
 
-export function prepareStorage(area: chrome.storage.StorageArea = chrome.storage.local): Promise<void> {
+export async function prepareStorage(area: chrome.storage.StorageArea = chrome.storage.local): Promise<void> {
+	if (
+		typeof area.setAccessLevel !== 'function' &&
+		(location.protocol !== 'moz-extension:' || location.host !== new URL(chrome.runtime.getURL('/')).host)
+	)
+		throw Error('Pairing storage requires the extension origin');
 	let ready = prepared.get(area);
 	if (!ready) {
 		ready = protect(area);
