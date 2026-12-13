@@ -299,6 +299,7 @@
 		toFlow = false;
 		const said = [made.published ? t('ivr.to_flow_done') : t('ivr.to_flow_draft')];
 		if (made.moved) said.push(t('ivr.to_flow_moved', { count: formatNumber(made.moved) }));
+		if (made.skipped) said.push(t('ivr.to_flow_skipped', { count: formatNumber(made.skipped) }));
 		if (made.left.length)
 			said.push(t('ivr.to_flow_left', { list: formatWords(made.left.map((x) => t(LEFT_KEY[x] ?? x))) }));
 		toast.success(said.join(' '));

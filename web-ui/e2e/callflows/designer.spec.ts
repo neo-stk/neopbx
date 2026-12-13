@@ -97,10 +97,21 @@ test.describe('call flows as the owner', () => {
 		await page.route('**/api/call-flows/*/call-me', (route) =>
 			route.fulfill({ json: { success: true, data: { call_id: 'c-e2e' } } })
 		);
-		const ring = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/call-me$/);
 		await more(page, 'Call my phone with the draft');
+		await expect(page.getByText(/This draft can place calls and send HTTP requests/)).toBeVisible();
+		const ring = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/call-me$/);
+		await confirm(page, 'Call my phone with the draft', 'Call my phone with the draft');
 		await ring;
 		await expect(page.getByText('Your phone rings. Answer it to hear the draft.')).toBeVisible();
+	});
+
+	test('a failed destination list is not an empty list', async ({ page, problems }) => {
+		problems.allow.push(/http 503: GET .*\/api\/destinations\?|status of 503/);
+		await page.route('**/api/destinations*', (route) =>
+			route.fulfill({ status: 503, json: { success: false } })
+		);
+		await openFlow(page, 'Order line');
+		await expect(page.getByText('The destinations could not be loaded.').first()).toBeVisible();
 	});
 
 	test('the keyboard goes from step to step, opens one, and undo takes a change back', async ({ page }) => {

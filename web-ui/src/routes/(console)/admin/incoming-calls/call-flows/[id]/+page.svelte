@@ -114,6 +114,7 @@
 	let view = $state<'story' | 'map'>('story');
 	let prompts = $state.raw<Prompt[]>([]);
 	let destinations = $state.raw<DestinationOption[]>([]);
+	let destinationsFailed = $state(false);
 	let publishedDoc = $state.raw<FlowDocument | null>(null);
 	let stepAt = $state('');
 	let status = $state('');
@@ -190,8 +191,16 @@
 				() => (prompts = [])
 			);
 		listDestinations({}, ctrl.signal).then(
-			(list) => (destinations = list),
-			() => (destinations = [])
+			(list) => {
+				if (ctrl.signal.aborted) return;
+				destinations = list;
+				destinationsFailed = false;
+			},
+			() => {
+				if (ctrl.signal.aborted) return;
+				destinationsFailed = true;
+				destinations = [];
+			}
 		);
 		if (can('officehours.view'))
 			allSchedules(ctrl.signal).then(
@@ -219,7 +228,10 @@
 				(fs) => {
 					if (gen === checkGen) findings = fs;
 				},
-				() => {}
+				(err) => {
+					if (gen === checkGen)
+						say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
+				}
 			);
 		}, 500);
 	});
@@ -267,6 +279,14 @@
 	// Calls a person's own phone with the draft: a real call through the
 	// phone system before the draft is published (#954)
 	async function ringMe() {
+		if (
+			!(await confirm({
+				title: t('callflows.call_me'),
+				message: t('callflows.call_me_warning'),
+				confirmLabel: t('callflows.call_me')
+			}))
+		)
+			return;
 		if (!flow || (editor.dirty && !(await save()))) return;
 		try {
 			await callMe(flow.id);
@@ -589,6 +609,7 @@
 			</p>
 		</div>
 		{#if publishReason}<p id="publish-reason">{publishReason}</p>{/if}
+		{#if destinationsFailed}<p role="alert">{t('callrules.dest_load_failed')}</p>{/if}
 		<div class="designer-tools">
 			<input
 				bind:this={importInput}

@@ -121,6 +121,18 @@ test.describe('IVR menus as the owner', () => {
 		await expect(greeting.locator('audio')).toHaveCount(0);
 	});
 
+	test('a failed menu preview explains why conversion cannot start', async ({ page, problems }) => {
+		problems.allow.push(/http 503: POST .*\/api\/call-flows\/from-menu$|status of 503/);
+		await openMain(page);
+		await page.route('**/api/call-flows/from-menu', (route) =>
+			route.fulfill({ status: 503, json: { success: false } })
+		);
+		await page.getByRole('button', { name: 'Turn into a call flow' }).click();
+		const sheet = dialog(page, 'Turn into a call flow');
+		await expect(sheet.getByText(/The menu preview could not be loaded/)).toBeVisible();
+		await expect(sheet.getByRole('button', { name: 'Turn into a call flow' })).toBeDisabled();
+	});
+
 	test('the main menu turns into a call flow on a number of its own and the menu stays', async ({ page }) => {
 		await openMain(page);
 		const menuUrl = page.url();

@@ -22,6 +22,7 @@
 	import { freeNumbers, type IVRMenu } from '#lib/api/ivr.ts';
 	import { formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -39,12 +40,15 @@
 
 	// What the flow leaves out, from a dry run; null until it answered
 	let left = $state<string[] | null>(null);
+	let previewFailed = $state(false);
+	const mayMove = canWrite('number.edit');
 	const form = createForm({
 		initial: { number: '', move: false },
 		validate: (v) => ({
 			number: /^[1-9][0-9]{1,7}$/.test(v.number.trim()) ? undefined : t('callflows.number_invalid')
 		}),
 		submit: async (v) => {
+			if (left === null) return;
 			const made = await flowFromMenu({
 				menu_id: menu.id,
 				number: v.number.trim(),
@@ -60,9 +64,9 @@
 			(made) => {
 				left = made.left;
 				// An exact copy moves the numbers unless the person says not to
-				if (made.left.length === 0) form.values.move = true;
+				if (mayMove && made.left.length === 0) form.values.move = true;
 			},
-			() => (left = null)
+			() => (previewFailed = true)
 		);
 	});
 
@@ -102,21 +106,25 @@
 					bind:value={form.values.number}
 				/>{/snippet}
 		</Field>
-		{#if left?.length}
+		{#if previewFailed}
+			<p role="alert">{t('ivr.to_flow_preview_failed')}</p>
+		{:else if left?.length}
 			<p class="about">
 				{t('ivr.to_flow_left', { list: formatWords(left.map((x) => t(LEFT_KEY[x] ?? x))) })}
 			</p>
 		{/if}
-		<Checkbox
-			label={t('ivr.to_flow_move')}
-			hint={left?.length ? t('ivr.to_flow_move_left_hint') : t('ivr.to_flow_move_hint')}
-			disabled={left === null}
-			bind:checked={form.values.move}
-		/>
+		{#if mayMove}<Checkbox
+				label={t('ivr.to_flow_move')}
+				hint={left?.length ? t('ivr.to_flow_move_left_hint') : t('ivr.to_flow_move_hint')}
+				disabled={left === null}
+				bind:checked={form.values.move}
+			/>{/if}
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
-		<Button variant="primary" type="submit" form={form.id} busy={form.busy}>{t('ivr.to_flow')}</Button>
+		<Button variant="primary" type="submit" form={form.id} disabled={left === null} busy={form.busy}
+			>{t('ivr.to_flow')}</Button
+		>
 	{/snippet}
 </Sheet>
 
