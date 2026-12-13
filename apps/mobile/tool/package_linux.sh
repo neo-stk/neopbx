@@ -87,6 +87,20 @@ if command -v lpstat >/dev/null 2>&1 && command -v lpadmin >/dev/null 2>&1; then
   LC_ALL=C lpstat -v 2>/dev/null |
     sed -nE 's|^device for (NeoPBX_Fax(_[A-Za-z0-9_]+)?): ipp://127\.0\.0\.1:[0-9]+/ipp/print$|\1|p' |
     while read -r queue; do
+      if ! LC_ALL=C lpstat -l -p "$queue" 2>/dev/null | awk -v queue="$queue" '
+        /^\tDescription: / { description = substr($0, 15) }
+        /^\tUsers allowed:$/ { allowed = 1; next }
+        allowed && /^\t\t/ { user = substr($0, 3); users++; next }
+        { allowed = 0 }
+        END {
+          if (users != 1 || user == "" || user == "(none)" || user == "(all)") exit 1
+          if (description != "NeoPBX Fax" && description != "NeoPBX Fax (" user ")") exit 1
+          gsub(/[^a-zA-Z0-9_]/, "_", user)
+          if (queue != "NeoPBX_Fax" && queue !~ ("^NeoPBX_Fax_" substr(user, 1, 100) "(_[0-9]+)?$")) exit 1
+        }'; then
+        echo "Left $queue in Printers: could not confirm it belongs to NeoPBX." >&2
+        continue
+      fi
       lpadmin -x "$queue" || echo "Could not remove $queue. Remove it in Printers." >&2
   done
 fi
