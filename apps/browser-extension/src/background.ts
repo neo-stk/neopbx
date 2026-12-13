@@ -13,7 +13,7 @@
 import { numberInSelection } from './detect.ts';
 import { homePlan, PLANS } from './plans.ts';
 import { scriptMatches } from './sites.ts';
-import { load } from './storage.ts';
+import { load, prepareStorage } from './storage.ts';
 import { answer, ask, callFromPage, pendingCall, type AskDeps } from './ask.ts';
 import { isEmergencyCallNow, refreshEmergencyList } from './emergency.ts';
 import { callNumber } from './calling.ts';
@@ -22,6 +22,8 @@ import { showToast } from './toast.ts';
 
 const SCRIPT_ID = 'neopbx-numbers';
 const MENU_ID = 'neopbx-call-selection';
+
+void prepareStorage();
 
 /** Registers the content script anew from the settings and the granted sites. */
 export async function syncContentScript(): Promise<void> {
@@ -124,6 +126,13 @@ chrome.runtime.onMessage.addListener((msg: unknown, sender, reply) => {
 	if (sender.id !== chrome.runtime.id || typeof msg !== 'object' || msg === null) return false;
 	const m = msg as { type?: unknown; number?: unknown; id?: unknown; approve?: unknown };
 	const fromConfirm = (sender.url ?? '').startsWith(chrome.runtime.getURL(CONFIRM_PAGE));
+	if (m.type === 'neopbx-server-origin' && sender.tab) {
+		void chrome.storage.local.get(['server']).then(
+			({ server }) => reply(typeof server === 'string' ? siteOf(server) : ''),
+			() => reply(null)
+		);
+		return true;
+	}
 	if (m.type === 'neopbx-call' && sender.tab) {
 		if (typeof m.number !== 'string' || !/^\+?[0-9*#]{1,32}$/.test(m.number)) {
 			reply({ ok: false, text: t('extension.no_number') });

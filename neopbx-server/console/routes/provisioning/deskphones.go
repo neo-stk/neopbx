@@ -49,8 +49,9 @@ type deskPhoneView struct {
 	DepartmentID    *string `json:"department_id"`
 	// Registration is online, offline or unknown (no link to Asterisk),
 	// as on a person's page; unknown for a phone without a device.
-	Registration string      `json:"registration"`
-	LastFetchAt  *httpx.Time `json:"last_fetch_at"`
+	Registration       string      `json:"registration"`
+	LoginChangePending bool        `json:"login_change_pending,omitempty"`
+	LastFetchAt        *httpx.Time `json:"last_fetch_at"`
 }
 
 // deskPhones lists every desk phone the permission reaches: the
@@ -101,20 +102,46 @@ func (h *handlers) deskPhones(w http.ResponseWriter, r *http.Request) {
 		return "offline"
 	}
 
+	pending := map[string]bool{}
+	if h.d.Store != nil {
+		cond, args := scope.SQL("e.department_id")
+		rows, err := h.d.Store.Query(r.Context(), `SELECT d.id FROM devices d JOIN extensions e ON e.id = d.extension_id
+			WHERE d.login_change <> '' AND `+cond, args...)
+		if err != nil {
+			routeutil.Internal(w, r, "phone login changes", err)
+			return
+		}
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				routeutil.Internal(w, r, "phone login changes", err)
+				return
+			}
+			pending[routeutil.IDText(id)] = true
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			routeutil.Internal(w, r, "phone login changes", err)
+			return
+		}
+	}
 	var all []deskPhoneView
 	used := map[string]bool{}
 	for _, ph := range phones {
 		// A DECT base's handsets use their own devices: they are part of the
 		// base, not desk phones set up by hand
-		for _, d := range ph.Devices() {
-			used[d] = true
+		waiting := false
+		for _, device := range ph.Devices() {
+			used[device] = true
+			waiting = waiting || pending[device]
 		}
 		if setup == SetupManual {
 			continue
 		}
 		v := deskPhoneView{Setup: SetupAutomatic, PhoneID: &ph.ID, DeviceName: ph.DeviceName, Model: ph.Model,
 			MAC: prov.FormatMAC(ph.MAC), ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
-			Registration: registration(ph.DeviceID)}
+			Registration: registration(ph.DeviceID), LoginChangePending: waiting}
 		if m := h.svc.Catalog.Model(ph.Model); m != nil {
 			v.Vendor = m.VendorID
 		}
@@ -143,6 +170,7 @@ func (h *handlers) deskPhones(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			v.Registration = registration(*v.DeviceID)
+			v.LoginChangePending = pending[*v.DeviceID]
 			all = append(all, v)
 		}
 	}

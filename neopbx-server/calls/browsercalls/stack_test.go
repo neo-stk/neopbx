@@ -51,6 +51,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
 
 // Flags for a run by hand: -calls.grep runs only the specs whose title
@@ -227,6 +228,7 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 		"NEOPBX_WEB_UI_DIR":       filepath.Join(ui, "build"),
 		"NEOPBX_METRICS":          "off",
 		"NEOPBX_TIME_SYNC":        "off",
+		"NEOPBX_UPDATE_SOURCE":    updatertest.New(t).Source().Base,
 		"NEOPBX_RATE_LIMIT_API":   "100000",
 		"NEOPBX_RATE_LIMIT_READ":  "100000",
 		"NEOPBX_RATE_LIMIT_WRITE": "100000",

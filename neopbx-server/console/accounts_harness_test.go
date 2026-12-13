@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
 
 func init() { auth.UseTestCost() }
@@ -65,6 +66,18 @@ func newServer(t *testing.T, db *store.DB, env map[string]string) *server {
 	return newServerWith(t, db, env, nil)
 }
 
+func testServerConfig(t *testing.T, env map[string]string) *config.Config {
+	t.Helper()
+	if env["NEOPBX_UPDATE_SOURCE"] == "" {
+		env["NEOPBX_UPDATE_SOURCE"] = updatertest.New(t).Source().Base
+	}
+	cfg, err := config.Load(func(key string) string { return env[key] }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
 // newServerWith is newServer with a last say over the options.
 func newServerWith(t *testing.T, db *store.DB, env map[string]string, edit func(*Options)) *server {
 	t.Helper()
@@ -79,10 +92,7 @@ func newServerWith(t *testing.T, db *store.DB, env map[string]string, edit func(
 	for k, v := range env {
 		all[k] = v
 	}
-	cfg, err := config.Load(func(k string) string { return all[k] }, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg := testServerConfig(t, all)
 	bundle := consoleLanguages(t).Copy()
 	c := &clock{t: time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)}
 	o := Options{

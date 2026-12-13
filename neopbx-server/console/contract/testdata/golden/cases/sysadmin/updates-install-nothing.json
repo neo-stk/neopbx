@@ -33,8 +33,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "update_no_key",
-     "error": "This build has no release key, so it cannot install releases.",
+     "code": "update_none",
+     "error": "There is no newer release to install.",
      "success": false
     }
    }

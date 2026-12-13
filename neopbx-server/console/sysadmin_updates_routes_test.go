@@ -3,14 +3,18 @@ package console
 import (
 	"bytes"
 	"crypto/ed25519"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/sysadmin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
@@ -24,6 +28,28 @@ func trustTestKey(t *testing.T) {
 		return []ed25519.PublicKey{updatertest.TestKey().Public().(ed25519.PublicKey)}
 	}
 	t.Cleanup(func() { sysadmin.ReleaseKeys = old })
+}
+
+func TestConsoleTestServersDefaultToAnEmptyLocalReleaseList(t *testing.T) {
+	for name, server := range map[string]*Server{
+		"accounts": newServer(t, storetest.Migrated(t), nil).srv,
+		"console":  newHarness(t, nil, Seams{}).srv,
+	} {
+		source := server.Deps().Config.UpdateSource
+		if !strings.HasPrefix(source, "http://127.0.0.1:") {
+			t.Errorf("%s: update source is not local", name)
+			continue
+		}
+		response, err := http.Get(source + "/releases")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if err != nil || response.StatusCode != 200 || strings.TrimSpace(string(body)) != "[]" {
+			t.Errorf("%s: want an empty release list, got %d %q, %v", name, response.StatusCode, body, err)
+		}
+	}
 }
 
 func TestTheUpdatesPageFindsARequestsAndCancelsAnInstall(t *testing.T) {

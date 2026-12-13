@@ -761,12 +761,25 @@ login. Secondary bases and repeaters stay set up on the bases (#1224).
 | Another device in place of a handset's old one gives the base a new URL | the route |
 | The base cannot move to a device of another department, or to none, while it has handsets (400 `handset_department`) | `PATCH /api/phones/{id}` |
 | A handset whose device is turned off, deleted or now in another department gets no line | `Service.Profile`; a deleted device takes its handset row with it |
-| An extension that moves to another department takes its handsets off the bases of the department it left, and a base whose extension moves leaves the handsets that stay, in the move's transaction; the device is free in its new department at once (#1118). Each device the move takes off a base gets a new SIP password in the same transaction, since the base still holds the old one (audit `device.password_regenerated`, reason `extension_moved`, #1246). Rows an older move left behind go with migration 0056, and the base's page offers Remove on a handset whose extension is in another department | `calling.RegisterMoveHook` in the phone store |
+| An extension that moves to another department takes its handsets off the bases of the department it left, and a base whose extension moves leaves the handsets that stay, in the move's transaction; the device is free in its new department at once (#1118). Each device the move takes off a base gets a new SIP password in the same transaction, since the base still holds the old one (audit `device.password_regenerated`, reason `extension_moved`, #1246). The base is then told to fetch its file again (the check-sync NOTIFY), which no longer carries the account (#1382). Rows an older move left behind go with migration 0056, and the base's page offers Remove on a handset whose extension is in another department | `calling.RegisterMoveHook` in the phone store |
 | A handset slot the model lacks, or handsets on a phone that is no base, are refused (404 `handset_not_found`, 400 `phone_invalid`) | the route, `CheckPhone` |
 | A change of a phone made on a copy read before another change landed is refused (412 `changed_meanwhile`), so an edit of the base cannot write back a handset removed in the meantime or an older URL (#1119) | `UpdatePhone` compares the phone's `updated_at` with the copy's (`Phone.Version`) and holds the row (`FOR UPDATE` on PostgreSQL); every write moves `updated_at` |
 | A base set up by hand shows its handsets' logins: `GET /api/phones/{id}/provisioning` answers `manual.handsets` (slot, extension number, SIP user and device) for every handset the base's file carries, after the same step-up, and the console's provisioning dialog lists them with a **Show password** each (#1121, decision P91) | the provisioning route |
 | The device that leaves a handset (removed, or replaced by another device) gets a new SIP password at the moment of the change, so a base that keeps its old file cannot go on registering or calling with it; the audit line is `device.password_regenerated` with the reason `handset_left`. The base is then told to fetch its file again (the check-sync NOTIFY, as `POST /api/phones/{id}/resync`). When the base cannot be told (no Asterisk, not registered), the change stands, the answer has `resync_error` and the console says the base takes it at its next fetch (#1120) | the handset routes |
+| When a device gets a new password, including **New password** on an extension, Asterisk briefly pauses registration on that device. The server verifies the pause, clears its old contacts and records completion for that password change before enabling registration again. Calls already ringing or connected continue. A retry after registration resumes leaves the new contacts alone (#1382) | `calling.Store.RegeneratePassword`, `pbx.Service` |
 | A phone that lets go of a login ends it the same way: the old device of a phone moved to another device (reason `phone_device_changed`), and the own device and every handset's device of a deleted phone or base (reason `phone_deleted`), which can no longer fetch a file without them (#1246) | `PATCH` and `DELETE /api/phones/{id}` |
+
+During the change a new call may find no phone until the replacement registers. A phone still
+using the old password cannot place calls, including emergency calls, once Asterisk loads the new
+password. Keep another phone available. **Desk phones** shows the pending change. **Phone engine**
+counts changes for active devices and retries them automatically. Other configuration changes still
+apply. A disabled device or extension resumes the change when enabled. A device on an unavailable
+transport waits for the server to offer it again. Restoring a backup from before contact removal
+on the same server can clear newer registrations too. The phone must then register again.
+
+The audit entry for a handset removed by an extension move says whether
+the server sent the base a request to fetch its file. Only a later fetch confirms the base asked
+for it.
 
 `PUT` takes an existing device (`device_id`) or makes a new desk phone device on an extension
 (`new_device`), like `POST /api/phones`; a refused handset takes the new device with it. `DELETE`

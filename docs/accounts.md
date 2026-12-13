@@ -67,6 +67,9 @@ Decision P14: a server is one company by default. Switching multi-company mode o
 
 - an account belongs to at most one department; the switch is refused while one belongs to more;
 - the number ranges of departments may not overlap;
+- only a system role with `department.edit` can change a company's number range or published flag.
+  The department editor shows both read-only for everyone else. GET and PATCH on
+  `/api/departments/{id}` return `can_edit_company_settings` for this decision;
 - a published department stays visible inside its own company only (`Grants.Directory`).
 
 The rest of the mode (number ranges enforced on extensions, trunk limits per company, prompt sets,
@@ -469,8 +472,9 @@ a backup holds it and a restore brings it back, and it goes when the account is 
 
 **From the provider**: a claim that is a `data:` address of a PNG, JPEG, WebP or GIF is decoded
 in place. Any other address must be https and is fetched once, beside the sign-in: through
-`console/ssrfguard` with the provider's allowed networks, at most two redirects (each to https),
-10 seconds and 2 MiB. The sign-in never waits for it and never fails because of it: when the
+`console/ssrfguard`, with at most two redirects (each to https), 10 seconds and 2 MiB. Only the
+issuer and endpoint hosts may use the provider's allowed private networks. Every other host must
+have a public address, including after a redirect. The sign-in never waits for the picture: when the
 host does not answer, the person keeps the picture they had and the next sign-in tries again. A
 picture refused for what it is (SVG, a broken file) is not read again until the claim changes.
 The server remembers a hash of the last claim and of the last directory photo it saw: the same

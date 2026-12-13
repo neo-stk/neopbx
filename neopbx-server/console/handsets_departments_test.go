@@ -1,10 +1,13 @@
 package console
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 )
@@ -46,7 +49,7 @@ func TestAHandsetThatLeavesItsBaseGetsANewPassword(t *testing.T) {
 			t.Error("the removed handset's device keeps the password the base holds")
 		}
 		if got := n.take(); len(got) != 1 || got[0] != provisioning.NotifyCheckSync+" "+user(baseDev) {
-			t.Errorf("NOTIFYs after the removal: %v", got)
+			t.Error("expected only the base to be told of the removal")
 		}
 
 		// Another device on handset 3: the old one gets a new password, the
@@ -61,7 +64,7 @@ func TestAHandsetThatLeavesItsBaseGetsANewPassword(t *testing.T) {
 			t.Error("a device that stays on a phone got a new password")
 		}
 		if got := n.take(); len(got) != 1 || got[0] != provisioning.NotifyCheckSync+" "+user(baseDev) {
-			t.Errorf("NOTIFYs after the replacement: %v", got)
+			t.Error("expected only the base to be told of the replacement")
 		}
 		var audits int
 		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action = 'device.password_regenerated' AND details LIKE '%handset_left%'`).Scan(&audits); err != nil {
@@ -142,6 +145,58 @@ func TestAPhoneThatLetsGoOfALoginEndsIt(t *testing.T) {
 		}
 		if n := audits("phone_deleted"); n != 2 {
 			t.Errorf("%d audit lines for the deleted base, want 2", n)
+		}
+	})
+}
+
+// TestAnExtensionMoveTellsTheBase (#1382): an extension that moves to
+// another department takes its handset off the base, and the base is told
+// to fetch its file again, which no longer carries the account.
+func TestAnExtensionMoveTellsTheBase(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		n := &notified{}
+		s := newServerWith(t, db, nil, func(o *Options) { o.PhoneNotifier = n })
+		owner := s.setup()
+		head := defaultDepartment(t, owner)
+		support := s.department(owner, "Support")
+		baseDev, _ := storeDevice(t, owner, head, "201")
+		h2, _ := storeDevice(t, owner, head, "202")
+		owner.stepUp(ownerPassword)
+		base := owner.do("POST", "/api/phones", map[string]any{"mac": "00005e005302", "model": "grandstream-dp752", "device_id": baseDev}).want(t, 201, "base").data()["id"].(string)
+		owner.do("PUT", "/api/phones/"+base+"/handsets/2", map[string]any{"device_id": h2}).want(t, 200, "handset 2")
+		user := owner.do("GET", "/api/devices/"+baseDev+"/sip", nil).want(t, 200, "sip").data()["sip_username"].(string)
+		n.take()
+
+		// A change that keeps the department tells nobody
+		ext := owner.do("GET", "/api/devices/"+h2, nil).want(t, 200, "device 2").data()["extension_id"].(string)
+		owner.do("PATCH", "/api/extensions/"+ext, map[string]any{"name": "Renamed"}).want(t, 200, "rename")
+		if got := n.take(); len(got) != 0 {
+			t.Error("rename sent an unexpected notification")
+		}
+		owner.do("POST", "/api/roles", map[string]any{"key": "numbering", "name": "Numbering", "base_role": "group_admin", "permissions": []string{"extension.view", "extension.edit"}}).want(t, 201, "numbering role")
+		editorID := s.addUser(owner, "editor", head, "numbering")
+		owner.do("PUT", "/api/departments/"+support+"/members/"+editorID, map[string]any{"role": "numbering"}).want(t, 200, "add editor to support")
+		editor := s.login("editor", "editor-password", "192.0.2.174")
+		editor.do("POST", "/api/phones/"+base+"/resync", nil).want(t, 403, "cannot request resync")
+		tell := s.srv.Deps().TellPhones
+		var moved []calling.MovedPhone
+		s.srv.Deps().TellPhones = func(request *http.Request, phones []calling.MovedPhone) {
+			moved = phones
+			tell(request, phones)
+		}
+		editor.do("PATCH", "/api/extensions/"+ext, map[string]any{"department_id": support, "number": "302"}).want(t, 200, "move 202 to Support")
+		if got := n.take(); len(got) != 1 || got[0] != provisioning.NotifyCheckSync+" "+user {
+			t.Error("expected one check-sync to the affected base")
+		}
+		var audits int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.handset_removed' AND target_id = ? AND details LIKE '%extension_moved%' AND details LIKE '%sent%'`, base).Scan(&audits); err != nil || audits != 1 {
+			t.Error("the move did not audit the resync result")
+		}
+		owner.do("PATCH", "/api/phones/"+base, map[string]any{"mac": "00005e005303"}).want(t, 200, "change base")
+		n.take()
+		tell(httptest.NewRequestWithContext(t.Context(), "PATCH", "/api/extensions/"+ext, nil), moved)
+		if len(n.take()) != 0 {
+			t.Error("sent a delayed notification to a changed base")
 		}
 	})
 }

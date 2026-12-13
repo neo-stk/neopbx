@@ -12856,7 +12856,7 @@
             }
           },
           "503": {
-            "description": "The server's data could not be read (`source_failed`), or the request ended first (`busy`).",
+            "description": "The server's data could not be read (`source_failed`), a device login change is still waiting for Asterisk (`login_change_pending`), or the request ended first (`busy`).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
@@ -66654,6 +66654,10 @@
           "is_default": { "type": "boolean" },
           "language": { "type": "string" },
           "time_zone": { "type": "string" },
+          "can_edit_company_settings": {
+            "type": "boolean",
+            "description": "On reading or updating one department, whether you may change its number range and publication."
+          },
           "published": { "type": "boolean" },
           "number_range_start": { "type": "string" },
           "number_range_end": { "type": "string" },
@@ -68065,6 +68069,11 @@
                       }
                     ],
                     "description": "The last failed apply; null when the last apply worked."
+                  },
+                  "login_changes_pending": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Number of device login changes waiting for Asterisk. Omitted when none are pending."
                   },
                   "nat_media_warning": {
                     "type": ["string", "null"],
@@ -69669,6 +69678,10 @@
           "registration": {
             "enum": ["online", "offline", "unknown"],
             "description": "Whether the device is registered now; unknown without a link to Asterisk or a device."
+          },
+          "login_change_pending": {
+            "type": "boolean",
+            "description": "Present and true while the phone or one of its handsets is waiting for a login change."
           },
           "last_fetch_at": { "type": ["string", "null"], "format": "date-time" }
         }
@@ -76957,7 +76970,8 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
-              "call_flow_messages_capped"
+              "call_flow_messages_capped",
+              "phone_login_pending"
             ]
           },
           "severity": {

@@ -15,8 +15,9 @@ ready to import ([vm-image.md](vm-image.md)).
 
 What is there today, plainly:
 
-- **No release yet.** The installer refuses to install a release until there is one with a
-  signature it can check (#121). It installs images you load from tarballs (`--images-from`), or
+- **No release yet.** Once a signed release exists, use `--release VERSION` with either install.
+  The installer checks the signature on `SHA256SUMS` and the checksum of each file it uses.
+  Until then, install images you load from tarballs (`--images-from`), or
   the builds of main from the registry (`--pull`). Natively it installs files you have
   (`--from`), or the build of main the script pins by its SHA-256 (`--download`).
 - **HTTPS by NeoPBX.** The server answers HTTPS on port 443 with its own certificate: a
@@ -691,7 +692,7 @@ stage. `.node-version` and the Dockerfile's `ARG NODE_VERSION` must agree; CI ch
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, the update's plan for Asterisk (start, keep, recreate, wait for calls), the arguments, the refusal to install a release |
+| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, the update's plan for Asterisk (start, keep, recreate, wait for calls), the arguments, refusal to install a release without a key |
 | `install/test/remote-update.sh` | CI (install-checks), anywhere | `remote-update.sh`: the arguments (hosts, folders and numbers it refuses), the quoting of commands for the remote shell, the upload folder (made for the ssh user alone, links refused), the host check (sudo, architecture), when Asterisk's image is copied, the health check, and a dry run that prints the whole update and calls no ssh, scp or Docker |
 | `install/test/native-unit.sh` | CI (install-checks), anywhere | The native manager: the settings file, the fixed folders, the database file, `--from` (one file per kind, copies checked and used, the folder left as it is, `.sha256` checked, a binary that is no server refused), a tarball with files outside `opt/neopbx/asterisk` refused, `--download` (refused without pins, both files fetched and read, a blob with another digest refused, the sound packs of the pinned commit's lock fetched and checked), the sound packs of `--from DIR/sounds` and their replacement, both units (no dependency on each other, hardening, the capability only below port 1024, also for the HTTPS ports, the launcher), the update's plan for Asterisk, the calls count, the binary and tree swaps with `.prev`, the database copy, the arguments, `install.sh --native` |
 | ShellCheck | CI (install-checks) | Every script |
@@ -719,7 +720,5 @@ system's official image. The container is a test bed, not a supported way to run
 
 ## Not there yet
 
-- Installing a release, with SHA256SUMS and its signature checked against the release key (#121),
-  for both the Docker and the native install.
 - The installer's terminal logo, which the owner draws (#122). The header is one plain line.
 - The server deleting the first owner password file after the password changed (#124).

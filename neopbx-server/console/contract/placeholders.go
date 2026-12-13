@@ -48,6 +48,8 @@ var apiTime = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:
 // tokenPrefix is the part of a token that names its kind: npt_.
 var tokenPrefix = regexp.MustCompile(`^[a-z]{2,5}_`)
 
+var localReleaseFeed = regexp.MustCompile(`^http://<client-ip>:[23][0-9]{4}$`)
+
 func isIDKey(key string) bool { return key == "id" || strings.HasSuffix(key, "_id") }
 
 // tokenShape is the form of a token: no spaces, no words.
@@ -88,6 +90,8 @@ func withPlaceholders(value any, names map[string]string) any {
 	case map[string]any:
 		for key, child := range v {
 			switch text, isText := child.(string); {
+			case isText && key == "value" && v["name"] == "NEOPBX_UPDATE_SOURCE" && localReleaseFeed.MatchString(text):
+				v[key] = "http://<client-ip>:<port>"
 			case isText && isIDKey(key):
 				v[key] = idText(text, names)
 			case isText && isTokenKey(key) && tokenShape.MatchString(text):

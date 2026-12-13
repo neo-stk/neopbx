@@ -100,7 +100,7 @@
         "secret": false,
         "set": true,
         "source": "environment",
-        "value": "http://<client-ip>:9/repos/neodeskapp/neopbx"
+        "value": "http://<client-ip>:<port>"
        },
        {
         "about": "Releases to offer: stable, or prerelease for release candidates too.",

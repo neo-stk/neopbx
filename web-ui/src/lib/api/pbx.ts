@@ -42,6 +42,7 @@ export const PBXStatus = v.object({
 				v.object({ code: v.string(), message: v.string(), detail: v.string(), at: TimeOrNull })
 			),
 			reload_pending: v.array(v.string()),
+			login_changes_pending: v.optional(v.number()),
 			nat_media_warning: v.nullable(v.string())
 		})
 	),

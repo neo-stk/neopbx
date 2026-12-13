@@ -1,7 +1,7 @@
 /**
  * Settings › System against the seeded server (docs/system.md,
- * docs/updates.md, docs/failover.md): the running version and the missing
- * release key, the disks and what each kind of data takes, the system
+ * docs/updates.md, docs/failover.md): the running version and the check
+ * for updates, the disks and what each kind of data takes, the system
  * notifications with a test mail into the stack's mail folder, the texts
  * of the mails with a preview, a save and a take-back, the advanced
  * settings with search, and the standby server. Every change is put
@@ -46,14 +46,12 @@ async function steppedUp(page: Page, click: () => Promise<void>, done: Promise<u
 	await done;
 }
 
-test('the updates tab shows the running version and that this build cannot install releases', async ({
-	page
-}) => {
+test('the updates tab finds no newer version in the local release list', async ({ page }) => {
 	await openTab(page, 'updates', 'Updates');
 	await expect(page.getByText('Running version')).toBeVisible();
-	await expect(
-		page.getByText('This build has no release key, so it cannot install releases.', { exact: false })
-	).toBeVisible();
+	await expect(page.getByText(/This build has no release key/)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Look for updates' }).click();
+	await expect(page.getByText('This is the newest release.', { exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Install / })).toHaveCount(0);
 	await expect(page.getByLabel('Channel')).toHaveValue('stable');
 	await expectNoAxeViolations(page);

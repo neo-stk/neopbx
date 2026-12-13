@@ -54,7 +54,14 @@ func (c Control) Command(ctx context.Context, command string) (string, error) {
 	}
 	defer cancel()
 	defer conn.Close()
-	out, err := io.ReadAll(io.LimitReader(rd, 1<<20))
+	limit := int64(1 << 20)
+	if command == "database show registrar/contact" {
+		limit = 32 << 20
+	}
+	out, err := io.ReadAll(io.LimitReader(rd, limit+1))
+	if int64(len(out)) > limit {
+		return "", errors.New("control response too large")
+	}
 	if err != nil {
 		return string(out), fmt.Errorf("control socket %s: %w", c.Path, err)
 	}

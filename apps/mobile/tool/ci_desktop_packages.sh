@@ -59,11 +59,51 @@ started() {
   echo "$label: started as $version"
 }
 
+check_queue_removal() (
+  local fixture script="$1" action
+  fixture="$(mktemp -d)"
+  trap 'rm -rf "$fixture"' EXIT
+  export PATH="$fixture:$PATH" removed="$fixture/removed"
+  cat >"$fixture/lpstat" <<'EOF'
+#!/bin/sh
+case "$*" in
+  -v) echo 'device for NeoPBX_Fax: ipp://127.0.0.1:25123/ipp/print'
+      echo 'device for NeoPBX_Fax_archive: ipp://127.0.0.1:25124/ipp/print'
+      echo 'device for NeoPBX_Fax_other: ipp://127.0.0.1:25125/ipp/print'
+      echo 'device for NeoPBX_Fax_clara_2: ipp://127.0.0.1:25123/ipp/print'
+      echo 'device for NeoPBX_Fax_moved: ipp://127.0.0.1:40777/ipp/print' ;;
+  '-l -p NeoPBX_Fax' | '-l -p NeoPBX_Fax_other') printf '\tDescription: NeoPBX Fax\n\tUsers allowed:\n\t\tclara\n\tForms allowed:\n' ;;
+  '-l -p NeoPBX_Fax_archive') printf '\tDescription: Archive\n\tUsers allowed:\n\t\tarchive\n' ;;
+  '-l -p NeoPBX_Fax_clara_2') printf '\tDescription: NeoPBX Fax (clara)\n\tUsers allowed:\n\t\tclara\n' ;;
+  '-l -p NeoPBX_Fax_moved') printf '\tDescription: NeoPBX Fax (moved)\n\tUsers allowed:\n\t\tmoved\n' ;;
+esac
+EOF
+  cat >"$fixture/lpadmin" <<'EOF'
+#!/bin/sh
+echo "$*" >>"$removed"
+EOF
+  chmod +x "$fixture/lpstat" "$fixture/lpadmin"
+  for action in upgrade 1 remove 0; do
+    : >"$removed"
+    sh "$script" "$action" 2>"$fixture/notice"
+    case "$action" in
+      upgrade | 1) [ ! -s "$removed" ] || fail 'upgrade removed a printer' ;;
+      *) [ "$(cat "$removed")" = $'-x NeoPBX_Fax\n-x NeoPBX_Fax_clara_2\n-x NeoPBX_Fax_moved' ] || fail 'removal did not select just the NeoPBX printers'
+         grep -q NeoPBX_Fax_archive "$fixture/notice" || fail 'no notice for the ambiguous queue'
+         grep -q NeoPBX_Fax_other "$fixture/notice" || fail 'no notice for the mismatched account' ;;
+    esac
+  done
+)
+
 linux() {
   local deb rpm appimage
   deb="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.deb)"
   rpm="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.rpm)"
   appimage="$(ls "$packages"/neopbx-desktop-"$version"-linux-*.AppImage)"
+  dpkg-deb --control "$deb" "$packages/deb-control"
+  check_queue_removal "$packages/deb-control/postrm"
+  rpm -qp --queryformat '%{POSTUN}\n' "$rpm" >"$packages/rpm-postun"
+  check_queue_removal "$packages/rpm-postun"
 
   # Starts $1 as a new person on an X server of its own.
   start() {
@@ -136,6 +176,16 @@ windows() {
   # PowerShell for what Git Bash can't ask Windows.
   ask_windows() { powershell -NoProfile -NonInteractive -Command "$1"; }
 
+  local printer_data="$APPDATA\\NeoPBX\\fax-printer"
+  add_printer() {
+    "$1/neopbx-fax-printer.exe" add --dir "$printer_data" >/dev/null || fail 'could not add the fax printer'
+    ask_windows "if (-not (Get-Printer -Name 'NeoPBX Fax' -ErrorAction SilentlyContinue)) { exit 1 }" || fail 'no fax printer after setup'
+  }
+  printer_removed() {
+    ask_windows "if (Get-Printer -Name 'NeoPBX Fax' -ErrorAction SilentlyContinue) { exit 1 }" || fail "$1 left the fax printer"
+    [ ! -f "$(cygpath -u "$printer_data")/state.json" ] || fail "$1 left the printer state"
+  }
+
   # The installer for one person, silently.
   local dir="$local_app_data/Programs/NeoPBX"
   MSYS_NO_PATHCONV=1 "$exe" /S
@@ -144,9 +194,11 @@ windows() {
   [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
   reg query "$uninstall_key" //v DisplayVersion | grep -q "$version" || fail "Apps & features does not list $version"
   start "$dir/neopbx.exe" installer
+  add_printer "$dir"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
   [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"
+  printer_removed installer
   if reg query "$uninstall_key" >/dev/null 2>&1; then fail "Apps & features still lists NeoPBX"; fi
   echo "installer: installed, started and removed"
 
@@ -163,9 +215,11 @@ windows() {
   args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
   [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
   start "$program_files/neopbx.exe" MSI
+  add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
   [ ! -e "$program_files" ] || fail "$program_files is still there after uninstalling the MSI"
+  printer_removed MSI
   echo "MSI: installed with a preset server, started and removed"
 }
 

@@ -181,7 +181,8 @@ async function buildFor(browser: Browser): Promise<string> {
 	const out = path.join(here, 'dist', browser);
 	fs.rmSync(out, { recursive: true, force: true });
 	fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
-	await build({
+	const { metafile } = await build({
+		metafile: true,
 		entryPoints: ['background', 'content', 'popup', 'options', 'confirm'].map((n) => path.join(here, 'src', `${n}.ts`)),
 		outdir: out,
 		bundle: true,
@@ -192,6 +193,11 @@ async function buildFor(browser: Browser): Promise<string> {
 		plugins: [virtual],
 		logLevel: 'warning'
 	});
+	const content = Object.values(metafile.outputs).find(
+		(output) => output.entryPoint && path.resolve(output.entryPoint) === path.join(here, 'src', 'content.ts')
+	);
+	if (!content || Object.keys(content.inputs).some((file) => path.resolve(file) === path.join(here, 'src', 'storage.ts')))
+		throw Error('The content script must be built without extension storage');
 	for (const f of fs.readdirSync(path.join(here, 'static')))
 		fs.copyFileSync(path.join(here, 'static', f), path.join(out, f));
 	for (const f of fs.readdirSync(path.join(here, 'icons')).filter((x) => x.endsWith('.png')))
