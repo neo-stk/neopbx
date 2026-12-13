@@ -75,10 +75,8 @@ type app struct {
 	recordStart time.Time
 	// segment is the position of the flow's segment in the call's journal
 	// record, for the path of steps that ran after the call ended.
-	segment int
-	// hungUp is set while the flow goes on after the caller hung up
-	// during a recording: only the steps that need no caller run.
-	hungUp bool
+	segment   int
+	afterCall string
 }
 
 func (a *app) Name() string { return "call_flow" }
@@ -266,7 +264,9 @@ func (a *app) goTo(c *engine.Call, id string) {
 		a.st = stDone
 		a.trace(c, "end", "", ResultLimit+": call_steps")
 		a.closeSegment(c, ResultLimit)
-		a.sayThenEnd(c, "flow.not_available")
+		if a.afterCall == "" {
+			a.sayThenEnd(c, "flow.not_available")
+		}
 		return
 	}
 	if a.steps > a.p.Limits.MaxSteps {
@@ -277,12 +277,10 @@ func (a *app) goTo(c *engine.Call, id string) {
 		a.limit(c, "quick_steps")
 		return
 	}
-	if a.hungUp && needsCaller(n) {
-		// The caller is gone: the flow ends where it would talk to them,
-		// as "left"
+	if a.afterCall != "" && needsCaller(n) {
 		a.st = stDone
-		a.trace(c, "end", "", "left")
-		a.closeSegment(c, "left")
+		a.trace(c, "end", "", a.afterCall)
+		a.closeSegment(c, a.afterCall)
 		return
 	}
 	a.node, a.st, a.noInput, a.invalid, a.digits = n, stIdle, 0, 0, ""
@@ -805,12 +803,13 @@ func (a *app) notice(c *engine.Call, prompt string, next func(c *engine.Call)) {
 }
 
 func (a *app) expire(c *engine.Call) bool {
-	if a.st == stDone || c.Now().Sub(a.entered) < a.duration {
+	if a.st == stDone || a.afterCall != "" || c.Now().Sub(a.entered) < a.duration {
 		return false
 	}
-	if a.st == stRecording && a.recording != "" {
-		c.DiscardRecording(a.recording)
-		a.recording = ""
+	if name, duration := a.stopRecording(c, true); name != "" {
+		message := *a
+		message.afterCall = ResultLimit
+		message.recordingDone(c, name, duration)
 	}
 	a.limit(c, "call_seconds")
 	return true
@@ -859,34 +858,35 @@ func (a *app) stopPlayback(c *engine.Call) {
 	_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, id) })
 }
 
+func (a *app) stopRecording(c *engine.Call, keep bool) (string, time.Duration) {
+	if a.st != stRecording || a.recording == "" {
+		return "", 0
+	}
+	name, duration := a.recording, c.Now().Sub(a.recordStart)
+	a.recording = ""
+	if _, message := a.node.Config.(*RecordConfig); !message || !keep || c.FaxCall() || duration < time.Second {
+		c.DiscardRecording(name)
+		return "", 0
+	}
+	_ = c.Do("stop recording", func(ctx context.Context, port asterisk.Port) error { return port.StopRecording(ctx, name) })
+	return name, duration
+}
+
 func (a *app) Leave(c *engine.Call) {
 	if a.p != nil {
 		a.budget.used += c.Now().Sub(a.entered)
 		c.SetValue(valueFlowTime, a.budget)
 	}
 	a.stopPlayback(c)
-	kept := ""
-	if a.recording != "" && a.st == stRecording {
-		name := a.recording
-		// A caller who hangs up ends their message: what they said counts
-		// once it lasted a second (#1021). A call that turned into a fax
-		// keeps nothing of it (docs/fax.md), and neither does a call that
-		// something else took: its recording is discarded with its file.
-		if _, ok := a.node.Config.(*RecordConfig); ok && !c.FaxCall() && c.Caller() != nil && c.Caller().Gone && c.Now().Sub(a.recordStart) >= time.Second {
-			kept = name
-			_ = c.Do("stop recording", func(ctx context.Context, p asterisk.Port) error { return p.StopRecording(ctx, name) })
-		} else {
-			c.DiscardRecording(name)
-		}
-	}
+	kept, duration := a.stopRecording(c, c.Caller() != nil && c.Caller().Gone)
 	a.token++
 	if a.cancel != nil {
 		a.cancel()
 		a.cancel = nil
 	}
 	if kept != "" && a.st != stDone {
-		a.recording, a.hungUp = "", true
-		a.recordingDone(c, kept, c.Now().Sub(a.recordStart))
+		a.afterCall = "left"
+		a.recordingDone(c, kept, duration)
 		if a.st == stAsync {
 			// The flow goes on after the call ends: the segment ends as
 			// "left" now, and gets the rest of the path when the flow stops
@@ -904,12 +904,16 @@ func (a *app) Leave(c *engine.Call) {
 
 // gone reports whether the call ended under the flow; a flow that runs on
 // after the caller hung up during a recording is not gone.
-func (a *app) gone(c *engine.Call) bool { return c.Ended() && !a.hungUp }
+func (a *app) gone(c *engine.Call) bool { return c.Ended() && a.afterCall == "" }
 
 func (a *app) closeSegment(c *engine.Call, result string) {
 	detail := strings.Join(a.path, ",")
 	if len(detail) > 1000 {
 		detail = detail[:1000]
+	}
+	if a.afterCall == ResultLimit {
+		c.OnEnd(func(call *engine.Call) { call.AmendEndedSegment(a.segment, ResultLimit, detail) })
+		return
 	}
 	if c.Ended() {
 		// After the call: the segment ended as "left" with the call, and
@@ -978,7 +982,7 @@ func (a *app) stop(c *engine.Call, result, detail string) {
 	a.st = stDone
 	a.trace(c, "end", "", result+": "+detail)
 	a.closeSegment(c, result)
-	if a.hungUp {
+	if a.afterCall != "" {
 		// The caller is gone: nobody to send to the fallback or to tell
 		return
 	}
@@ -1125,7 +1129,9 @@ func (a *app) async2(c *engine.Call, timeout time.Duration, work func(ctx contex
 	a.cancel = cancel
 	a.st = stAsync
 	a.waited()
-	c.After("async", timeout+time.Second)
+	if a.afterCall == "" {
+		c.After("async", timeout+time.Second)
+	}
 	eng := c.Engine()
 	a.r.pending.Add(1)
 	go func() {
@@ -1136,7 +1142,9 @@ func (a *app) async2(c *engine.Call, timeout time.Duration, work func(ctx contex
 			if a.gone(c) || a.token != token || a.st != stAsync || a.expire(c) {
 				return
 			}
-			c.Cancel("async")
+			if a.afterCall == "" {
+				c.Cancel("async")
+			}
 			a.cancel = nil
 			a.st = stIdle
 			done(c, res)

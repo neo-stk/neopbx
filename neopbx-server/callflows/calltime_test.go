@@ -1,11 +1,17 @@
 package callflows
 
 import (
+	"bytes"
+	"context"
+	"io"
 	"slices"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/audio"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
@@ -265,17 +271,131 @@ func TestAKeyBeforeTheLimitStillTransfers(t *testing.T) {
 	harness.clean()
 }
 
+type heldMessage struct {
+	asterisk.Recordings
+	ready <-chan struct{}
+}
+
+func (message heldMessage) StoredRecording(ctx context.Context, name string, writer io.Writer) error {
+	select {
+	case <-message.ready:
+		return message.Recordings.StoredRecording(ctx, name, writer)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestHangupStopsChargingTimeWhileTheMessageIsChecked(t *testing.T) {
+	checkMessageAtFlowLimit(t, true, true)
+}
+
 func TestFlowExpiryStopsRecordingBeforeUnavailable(t *testing.T) {
+	t.Run("immediate read", func(t *testing.T) { checkMessageAtFlowLimit(t, false, false) })
+	t.Run("read after unavailable", func(t *testing.T) { checkMessageAtFlowLimit(t, false, true) })
+}
+
+func TestMessageAtTheStepLimitCannotPlayUnavailableTwice(t *testing.T) {
 	doc := recordFlow().Document
-	doc.Limits.MaxSeconds = 5
+	doc.Limits.MaxSeconds = 7
 	harness := newHarness(t, doc)
 	harness.callIn()
-	harness.advance(5 * time.Second)
-	if !harness.ast.Did("cancel-recording callflows/1-c1-1") || !slices.Contains(harness.plays(), "1400") {
-		t.Fatalf("want the recording stopped and unavailable playing, got %v", harness.ast.Actions())
+	harness.advance(6 * time.Second)
+	if err := harness.eng.WithCall(t.Context(), "c1", func(call *engine.Call) error {
+		call.SetValue(valueCallSteps, strconv.Itoa(maxCallSteps))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
-	harness.advance(2 * time.Second)
+	harness.advance(3 * time.Second)
 	checkEndedAtFlowLimit(t, harness, 1, 0)
+}
+
+func checkMessageAtFlowLimit(t *testing.T, hangUp, holdRead bool) {
+	t.Helper()
+	doc := newFlow().variable("message", "string", "").variable("who", "string", "").node("start", TypeStart, StartConfig{}).
+		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Beep: true, Variable: "message", MaxSeconds: 30}).
+		node("find", TypeLookup, LookupConfig{Provider: "phonebook", Number: "caller.number", NameVariable: "who"}).
+		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message from {{who}}", Body: "{{message}}"}).
+		node("person", TypeTransfer, TransferConfig{Target: "destination", Destination: toBob()}).
+		edge("start", "next", "rec").edge("rec", "recorded", "find").edge("rec", "empty", "person").
+		edge("find", "found", "mail").edge("find", "not_found", "mail").edge("mail", "sent", "person").edge("mail", "failed", "person").Document
+	doc.Limits.MaxSeconds = 7
+	doc.Fallback = toBob()
+	const name = "callflows/1-c1-1"
+	for _, sound := range []string{"speech", "silence"} {
+		t.Run(sound, func(t *testing.T) {
+			harness := newHarness(t, doc)
+			ready := make(chan struct{})
+			release := sync.OnceFunc(func() { close(ready) })
+			defer release()
+			if holdRead {
+				harness.rt.SetRecordings(heldMessage{Recordings: harness.ast, ready: ready})
+			}
+			harness.callIn()
+			harness.advance(4 * time.Second)
+			if sound == "silence" {
+				if err := harness.ast.MuteRecording(t.Context(), name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			duration := 3 * time.Second
+			if hangUp {
+				duration = 2800 * time.Millisecond
+				harness.advance(duration)
+				harness.trunk.HangUp()
+			} else {
+				harness.clk.Advance(duration)
+			}
+			if err := harness.eng.Sync(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if hangUp {
+				harness.clk.Advance(400 * time.Millisecond)
+			} else {
+				if !slices.Equal(harness.plays(), []string{"1700+1800", "1400"}) {
+					t.Errorf("prompts at the deadline: %v", harness.plays())
+				}
+				if !holdRead {
+					harness.settle()
+				}
+				harness.clk.Advance(2 * time.Second)
+				if err := harness.eng.Sync(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			release()
+			harness.settle()
+			segment := harness.flowSegment(harness.record("c1"))
+			if hangUp {
+				if segment.Result != "left" || slices.Contains(harness.plays(), "1400") {
+					t.Errorf("after hangup: %s, prompts %v", segment.Result, harness.plays())
+				}
+			} else {
+				checkEndedAtFlowLimit(t, harness, 1, 0)
+			}
+			if harness.ast.Did("originate") {
+				t.Error("the caller-free path rang a person")
+			}
+			if sound == "silence" {
+				if len(harness.mailer.sent) != 0 || !harness.ast.Did("delete-stored-recording "+name) || segment.Detail != "start,rec" {
+					t.Errorf("silent message: %v, path %s, actions %v", harness.mailer.sent, segment.Detail, harness.ast.Actions())
+				}
+			} else {
+				if !slices.Equal(harness.mailer.sent, []string{"office@fernhill.example|Message from Ben Schulz|" + name}) || segment.Detail != "start,rec,find,mail" {
+					t.Errorf("spoken message: %v, path %s", harness.mailer.sent, segment.Detail)
+				}
+				var file bytes.Buffer
+				if err := harness.ast.StoredRecording(t.Context(), name, &file); err != nil {
+					t.Fatal(err)
+				}
+				signal, err := audio.ReadWAV(file.Bytes(), time.Minute)
+				if err != nil || audio.Heard(signal, DefaultQuietLevel) != duration || signal.Duration() != duration {
+					t.Errorf("want %v of usable speech, got %v: %v", duration, signal.Duration(), err)
+				}
+			}
+			harness.clean()
+		})
+	}
 }
 
 func waitingFlow(seconds int, other string) Document {

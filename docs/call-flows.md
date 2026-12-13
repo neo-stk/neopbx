@@ -65,6 +65,12 @@ the first flow or on entry, the caller hears that the service is not available a
 ends. A key, playback or step timeout at that instant cannot send the call on. The flow
 does not use its fallback.
 
+If time runs out while the caller is leaving a message, recording stops before the
+announcement. The same rules apply as when the caller hangs up: the flow checks the
+recording, deletes silence and handles a spoken message through the steps that need no
+caller. That work can finish after the deadline, even after the call ends. It cannot
+transfer the call, place another call or play another prompt.
+
 ## Components
 
 `GET /api/call-flows/components` lists each type with its category, fields, ports and whether it
