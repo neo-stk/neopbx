@@ -43,6 +43,19 @@ func (h *handlers) visibleMonitorTarget(r *http.Request, own string) bool {
 	return false
 }
 
+func (h *handlers) monitorTargetFailed(w http.ResponseWriter, r *http.Request, own string, err error) {
+	switch {
+	case errors.Is(err, supervisor.ErrNotAllowed), errors.Is(err, supervisor.ErrEmergency),
+		errors.Is(err, engine.ErrMonitorRefused), errors.Is(err, engine.ErrNotAnswered), errors.Is(err, engine.ErrNotParty),
+		errors.Is(err, engine.ErrNotPossibleForThisCall), errors.Is(err, engine.ErrFaxCall):
+		if !h.visibleMonitorTarget(r, own) {
+			callNotFound(w, r)
+			return
+		}
+	}
+	engineFailed(w, r, err)
+}
+
 // startMonitor rings the person's device; once it answers it listens,
 // whispers or barges into the call.
 func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
@@ -74,15 +87,7 @@ func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
 		err = supervisor.MayListen(r.Context(), h.d.Store, g, x.ID, t)
 	}
 	if err != nil {
-		switch err {
-		case supervisor.ErrNotAllowed, supervisor.ErrEmergency, engine.ErrMonitorRefused, engine.ErrNotAnswered,
-			engine.ErrNotParty, engine.ErrNotPossibleForThisCall, engine.ErrFaxCall:
-			if !h.visibleMonitorTarget(r, own) {
-				callNotFound(w, r)
-				return
-			}
-		}
-		engineFailed(w, r, err)
+		h.monitorTargetFailed(w, r, own, err)
 		return
 	}
 	id, err := h.s.Monitor.Start(r.Context(), monitor.StartRequest{SupervisorExtensionID: own, DeviceID: in.DeviceID, Mode: mode,
