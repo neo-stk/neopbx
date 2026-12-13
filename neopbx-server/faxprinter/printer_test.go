@@ -11,6 +11,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -409,6 +410,12 @@ func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 		}
 		queues.mu.Lock()
 		queues.jobs = map[string][]int32{"NeoPBX_Fax": []int32{1796900000, 1796800000}[:count]}
+		queues.before = func(operation uint16) int {
+			if operation == opGetJobs && server.Control.Status().State != StateKept {
+				t.Error("counted after accepting deliveries")
+			}
+			return 0
+		}
 		queues.mu.Unlock()
 		response := post(t, server, "/app/printer", []byte(`{"want":true}`), map[string]string{"Authorization": "Bearer " + server.AppToken})
 		var reply struct {
@@ -423,6 +430,151 @@ func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 		}
 		if count > 0 && reply.Waiting.Since != time.Unix(1796800000, 0).UTC().Format(time.RFC3339) {
 			t.Fatalf("oldest job: %s", reply.Waiting.Since)
+		}
+	}
+}
+
+func TestActivationCountsAfterQueueChecksAndBeforeDelivery(t *testing.T) {
+	for _, previous := range []string{StateOff, StateKept, StateStuck, StateNoSpooler} {
+		t.Run(previous, func(t *testing.T) {
+			queues, socket := startCUPSD(t)
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			server, _ := startServer(t, 10<<20)
+			server.Control.Setup = adminsOf(queues, socket)
+			server.Control.Manage = true
+			server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+			server.Control.set(Status{State: previous})
+			counting := make(chan struct{})
+			resume := make(chan struct{})
+			var once sync.Once
+			queues.before = func(operation uint16) int {
+				if operation == cupsGetPrinters {
+					queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
+				}
+				if operation == opGetJobs {
+					once.Do(func() { close(counting); <-resume })
+				}
+				return 0
+			}
+			result := make(chan Status, 1)
+			go func() {
+				request := httptest.NewRequest(http.MethodPost, "/app/printer", strings.NewReader(`{"want":true}`))
+				request.Header.Set("Authorization", "Bearer "+server.AppToken)
+				response := httptest.NewRecorder()
+				server.app(response, request)
+				var reply Status
+				if err := json.Unmarshal(response.Body.Bytes(), &reply); err != nil {
+					t.Error(err)
+				}
+				result <- reply
+			}()
+			select {
+			case <-counting:
+			case <-time.After(3 * time.Second):
+				close(resume)
+				t.Fatal("no activation count")
+			}
+			document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+			response := post(t, server, "/ipp/print/"+testSecret, document, nil)
+			close(resume)
+			if response.StatusCode != http.StatusServiceUnavailable {
+				t.Errorf("accepted a job during activation: %d", response.StatusCode)
+			}
+			reply := <-result
+			if reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count != 1 {
+				t.Fatalf("job crossing activation: %s, %+v", reply.State, reply.Waiting)
+			}
+		})
+	}
+}
+
+func TestActivationRechecksAJobAttemptedDuringAnEmptyCount(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	server, _ := startServer(t, 10<<20)
+	server.Control.Setup = adminsOf(queues, socket)
+	server.Control.Manage = true
+	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+	document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+	if response := post(t, server, "/ipp/print/"+testSecret, document, nil); response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("accepted a job before hello: %d", response.StatusCode)
+	}
+	counted := make(chan struct{})
+	resume := make(chan struct{})
+	queues.afterCount = func() {
+		queues.afterCount = nil
+		queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
+		close(counted)
+		<-resume
+	}
+	result := make(chan Status, 1)
+	go func() { result <- server.Control.Apply(true, false) }()
+	select {
+	case <-counted:
+	case <-time.After(3 * time.Second):
+		close(resume)
+		t.Fatal("no activation count")
+	}
+	response := post(t, server, "/ipp/print/"+testSecret, document, nil)
+	close(resume)
+	reply := <-result
+	if response.StatusCode != http.StatusServiceUnavailable || reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count != 1 {
+		t.Fatalf("job crossing an empty count: HTTP %d, %s, %+v", response.StatusCode, reply.State, reply.Waiting)
+	}
+}
+
+func TestFailedActivationCountStaysUnknown(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	server, _ := startServer(t, 10<<20)
+	server.Control.Setup = adminsOf(queues, socket)
+	server.Control.Manage = true
+	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+	server.Control.set(Status{State: StateKept})
+	queues.before = func(operation uint16) int {
+		if operation == opGetJobs && server.Control.Status().State != StateReady {
+			return http.StatusServiceUnavailable
+		}
+		return 0
+	}
+	response := post(t, server, "/app/printer", []byte(`{"want":true}`), map[string]string{"Authorization": "Bearer " + server.AppToken})
+	var reply Status
+	if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != StateReady || reply.Waiting != nil {
+		t.Fatalf("failed count replaced after activation: %+v, %v", reply.Waiting, err)
+	}
+}
+
+func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
+	server, jobs := startServer(t, 10<<20)
+	server.Control.Setup = adminsOf(queues, socket)
+	server.Control.Manage = true
+	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+	if got := server.Control.Apply(true, false); got.State != StateReady {
+		t.Fatal(got.State)
+	}
+	changes, done := jobs.Subscribe()
+	defer done()
+	for index, times := range [][]int32{{1796800000, 1796900000}, {1796800000}, {1797000000}} {
+		queues.mu.Lock()
+		queues.jobs["NeoPBX_Fax"] = times
+		queues.mu.Unlock()
+		document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+		if response := post(t, server, "/ipp/print/"+testSecret, document, nil); response.StatusCode != http.StatusOK {
+			t.Fatal(response.StatusCode)
+		}
+		select {
+		case <-changes:
+		case <-time.After(5 * time.Second):
+			t.Fatal("no printout")
+		}
+		var list []struct {
+			OfferOnly bool `json:"offer_only"`
+		}
+		if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != index+1 || list[index].OfferOnly != (index < 2) {
+			t.Errorf("delivery %d: %+v, %v", index, list, err)
 		}
 	}
 }

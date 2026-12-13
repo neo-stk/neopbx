@@ -221,10 +221,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.app(w, r)
 		return
 	}
-	if state := s.Control.Status().State; state == StateKept || state == StateStuck {
-		plain(w, http.StatusServiceUnavailable, "The printer is signed out.")
-		return
-	}
 	if r.Method == http.MethodGet {
 		if m := regexp.MustCompile(`^/icon-(\d+)\.png$`).FindStringSubmatch(r.URL.Path); m != nil {
 			size, _ := strconv.Atoi(m[1])
@@ -271,7 +267,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		plain(w, 400, "The request does not read.")
 		return
 	}
-	if !authorized && !anonymousOp(binary.BigEndian.Uint16(head[2:])) {
+	operation := binary.BigEndian.Uint16(head[2:])
+	if (operation == opPrintJob || operation == opCreateJob || operation == opSendDocument) && !s.Control.accepting() {
+		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
+		return
+	}
+	if !authorized && !anonymousOp(operation) {
 		s.refused(r, fmt.Sprintf("operation 0x%04x without the secret", binary.BigEndian.Uint16(head[2:])))
 		w.Header().Set("WWW-Authenticate", `Basic realm="NeoPBX Fax", charset="UTF-8"`)
 		w.Header().Set("Connection", "close")
@@ -292,7 +293,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
 	}
-	answer := s.Printer.Handle(append(head, rest...), RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized})
+	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized}
+	if operation == opPrintJob || operation == opSendDocument {
+		ctx.OfferOnly = s.Control.offerOnly()
+	}
+	answer := s.Printer.Handle(append(head, rest...), ctx)
 	if s.Debug && s.Log != nil {
 		detail := ""
 		if m, err := Decode(append(head, rest...)); err == nil {
@@ -319,15 +324,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // ---- the app's channel
 
 type printoutView struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Pages    int    `json:"pages"`
-	Bytes    int    `json:"bytes"`
-	Received string `json:"received_at"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Pages     int    `json:"pages"`
+	Bytes     int    `json:"bytes"`
+	Received  string `json:"received_at"`
+	OfferOnly bool   `json:"offer_only,omitempty"`
 }
 
 func viewOf(p *Printout) printoutView {
-	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z")}
+	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z"), OfferOnly: p.OfferOnly}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -370,10 +376,6 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 		s.printerMu.Lock()
 		defer s.printerMu.Unlock()
-		var waiting *Waiting
-		if in.Want && s.Control.Status().State == StateKept {
-			waiting = s.Control.Waiting()
-		}
 		var st Status
 		switch {
 		case in.Want:
@@ -383,10 +385,9 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		default:
 			st = s.Control.Apply(false, in.Admin)
 		}
-		if waiting == nil && st.State != StateOff {
-			waiting = s.Control.Waiting()
+		if st.State != StateReady && st.State != StateOff {
+			st.Waiting = s.Control.Waiting()
 		}
-		st.Waiting = waiting
 		// A new secret (or none) goes to the app, which keeps it in the system's key store
 		answer := struct {
 			Status

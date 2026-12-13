@@ -415,7 +415,7 @@ func (c *CUPS) own(user string) string {
 	return ""
 }
 
-// Remove removes the account's queue.
+// Remove removes the account's queues.
 func (c *CUPS) Remove(r Registration) error {
 	if c.Socket == "" {
 		return ErrNoSpooler
@@ -424,21 +424,21 @@ func (c *CUPS) Remove(r Registration) error {
 	if err != nil {
 		return err
 	}
-	owned := slices.IndexFunc(queues, func(queue Queue) bool {
-		return (r.Queue == "" || queue.Name == r.Queue) && len(queue.Allowed) == 1 && queue.For(r.User)
-	})
-	if owned < 0 {
-		return nil
+	for _, queue := range queues {
+		if len(queue.Allowed) != 1 || !queue.For(r.User) {
+			continue
+		}
+		answer, err := c.request("/admin/", cupsDeletePrinter, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+queue.Name)}, nil)
+		if err != nil {
+			return err
+		}
+		if answer.status != statusNotFound {
+			if err := c.refusal(answer); err != nil {
+				return err
+			}
+		}
 	}
-	r.Queue = queues[owned].Name
-	a, err := c.request("/admin/", cupsDeletePrinter, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue)}, nil)
-	if err != nil {
-		return err
-	}
-	if a.status == statusNotFound {
-		return nil
-	}
-	return c.refusal(a)
+	return nil
 }
 
 // systemAdminGroups are the groups of a computer's administrators: their
@@ -450,31 +450,46 @@ var systemAdminGroups = []string{"sudo", "wheel", "admin"}
 // the app was closed, which the app offers at the next start and never
 // sends by itself.
 func (c *CUPS) Waiting(r Registration) (int, time.Time, error) {
+	jobs, oldest, err := c.waitingJobs(r)
+	return len(jobs), oldest, err
+}
+
+type queuedJob struct {
+	id, created int32
+}
+
+func (c *CUPS) waitingJobs(r Registration) (map[queuedJob]bool, time.Time, error) {
 	if c.Socket == "" || r.Queue == "" {
-		return 0, time.Time{}, nil
+		return nil, time.Time{}, ErrNoSpooler
 	}
 	a, err := c.request("/", opGetJobs, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
 		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "time-at-creation")}, nil)
 	if err != nil {
-		return 0, time.Time{}, err
+		return nil, time.Time{}, err
 	}
 	if err := c.refusal(a); err != nil {
-		return 0, time.Time{}, err
+		return nil, time.Time{}, err
 	}
-	n := 0
+	jobs := make(map[queuedJob]bool, len(a.groups))
 	var oldest time.Time
 	for _, g := range a.groups {
+		var job queuedJob
 		for _, at := range g {
-			if at.Name != "time-at-creation" {
-				continue
-			}
-			if v, ok := at.first().(int32); ok {
-				n++
-				if t := time.Unix(int64(v), 0); oldest.IsZero() || t.Before(oldest) {
-					oldest = t
-				}
+			switch at.Name {
+			case "job-id":
+				job.id, _ = at.first().(int32)
+			case "time-at-creation":
+				job.created, _ = at.first().(int32)
 			}
 		}
+		if job.id <= 0 || job.created <= 0 || jobs[job] {
+			return nil, time.Time{}, errors.New("faxprinter: CUPS did not identify each waiting job and its creation time")
+		}
+		jobs[job] = true
+		created := time.Unix(int64(job.created), 0)
+		if oldest.IsZero() || created.Before(oldest) {
+			oldest = created
+		}
 	}
-	return n, oldest, nil
+	return jobs, oldest, nil
 }

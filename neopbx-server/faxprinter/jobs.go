@@ -15,10 +15,11 @@ import (
 // it arrives until the app sends or cancels it. Nothing of it is written
 // to disk.
 type Printout struct {
-	ID       string
-	Name     string
-	Pages    []*document.Page
-	Received time.Time
+	ID        string
+	Name      string
+	Pages     []*document.Page
+	Received  time.Time
+	OfferOnly bool
 	// tiff is the pages as the send route takes them, written once
 	tiff []byte
 }
@@ -121,10 +122,14 @@ func (j *Jobs) convertLoop() {
 
 // Convert turns a document into a printout of fax pages and previews.
 func Convert(d Document) (*Printout, error) {
-	return printoutOf(d.Name, func(each func(GrayPage) error) error {
+	printout, err := printoutOf(d.Name, func(each func(GrayPage) error) error {
 		_, err := ReadDocument(d.Format, d.Data, MaxPages, each)
 		return err
 	})
+	if printout != nil {
+		printout.OfferOnly = d.OfferOnly
+	}
+	return printout, err
 }
 
 // printoutOf makes a printout of the pages a reader hands on.

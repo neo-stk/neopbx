@@ -40,7 +40,7 @@ chmod 644 /tmp/neopbx-fax-accounts.txt
 for u in faxa faxb; do
 	if [ "$u" = faxa ]; then o=faxb; else o=faxa; fi
 	seen=$(sudo -u "$u" lpstat -v 2>&1 </dev/null; sudo -u "$u" lpoptions -p "${q[$o]}" 2>&1 </dev/null || true)
-	if grep -qF "${sec[$o]}" <<<"$seen"; then fail "$u reads $o's secret"; fi
+	if grep -qF -- "${sec[$o]}" <<<"$seen"; then fail "$u reads $o's secret"; fi
 	if sudo -u "$u" lpadmin -p "${q[$o]}" -v ipp://127.0.0.1:1/ipp/print </dev/null 2>/dev/null; then fail "$u redirected $o's queue"; fi
 	if sudo -u "$u" lpadmin -x "${q[$o]}" </dev/null 2>/dev/null; then fail "$u removed $o's queue"; fi
 	if sudo -u "$u" lp -d "${q[$o]}" /tmp/neopbx-fax-accounts.txt </dev/null 2>/dev/null; then fail "$u printed into $o's queue"; fi

@@ -89,6 +89,7 @@ type Status struct {
 type Waiting struct {
 	Count int    `json:"count"`
 	Since string `json:"since,omitempty"`
+	jobs  map[queuedJob]bool
 }
 
 // Control keeps the printer in the system as the app asks: in while the
@@ -104,9 +105,11 @@ type Control struct {
 	Fresh        func() string
 	SetSecret    func(string)
 
-	mu     sync.Mutex
-	status Status
-	apply  sync.Mutex
+	mu        sync.Mutex
+	status    Status
+	attempted bool
+	apply     sync.Mutex
+	backlog   *Waiting
 }
 
 // Status is the last known state.
@@ -128,19 +131,82 @@ func (c *Control) Waiting() *Waiting {
 	}
 	c.apply.Lock()
 	defer c.apply.Unlock()
+	return c.waiting()
+}
+
+func (c *Control) waiting() *Waiting {
 	cups, ok := c.Setup.(*CUPS)
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil
 	}
-	count, since, err := cups.Waiting(c.Reg)
+	jobs, since, err := cups.waitingJobs(c.Reg)
 	if err != nil {
 		return nil
 	}
-	waiting := &Waiting{Count: count}
-	if count > 0 {
+	waiting := &Waiting{Count: len(jobs), jobs: jobs}
+	if waiting.Count > 0 {
 		waiting.Since = since.UTC().Format(time.RFC3339)
 	}
 	return waiting
+}
+
+func (c *Control) accepting() bool {
+	if c == nil || !c.Manage {
+		return true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.status.State == StateReady {
+		return true
+	}
+	c.attempted = true
+	return false
+}
+
+func (c *Control) activate(name string) Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var waiting *Waiting
+	for attempt := 0; attempt < 2; attempt++ {
+		c.attempted = false
+		c.mu.Unlock()
+		waiting = c.waiting()
+		c.mu.Lock()
+		if !c.attempted || waiting == nil {
+			break
+		}
+		waiting = nil
+	}
+	if c.status.State != StateReady || c.backlog == nil && waiting != nil && waiting.Count == 0 {
+		c.backlog = waiting
+	}
+	c.status = Status{State: StateReady, Name: name, Waiting: waiting}
+	return c.status
+}
+
+func (c *Control) offerOnly() bool {
+	if c == nil || !c.Manage {
+		return false
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	if _, ok := c.Setup.(*CUPS); !ok || c.backlog != nil && c.backlog.Count == 0 {
+		return false
+	}
+	if c.backlog == nil {
+		return true
+	}
+	current := c.waiting()
+	if current == nil {
+		return true
+	}
+	for job := range current.jobs {
+		if c.backlog.jobs[job] {
+			return true
+		}
+	}
+	c.backlog = &Waiting{}
+	return false
 }
 
 func (c *Control) set(s Status) Status {
@@ -250,7 +316,7 @@ func (c *Control) Apply(want, admin bool) Status {
 	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
 		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
-	return c.set(Status{State: StateReady, Name: c.Setup.DisplayName(c.Reg)})
+	return c.activate(c.Setup.DisplayName(c.Reg))
 }
 
 // Leave is the person signing out of every phone system: the printer goes

@@ -244,24 +244,7 @@ func (rs *RootSetup) Remove() error {
 	if err != nil {
 		return err
 	}
-	qs, err := rs.CUPS.Queues(u.Username)
-	if err != nil {
-		return err
-	}
-	for _, q := range qs {
-		if len(q.Allowed) == 1 && q.For(u.Username) {
-			a, err := rs.CUPS.request("/admin/", cupsDeletePrinter, u.Username, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+q.Name)}, nil)
-			if err != nil {
-				return err
-			}
-			if a.status != statusNotFound {
-				if err := rs.CUPS.refusal(a); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
+	return rs.CUPS.Remove(Registration{User: u.Username})
 }
 
 // IsFaxQueueName reports whether a name is one the fax printer gives its

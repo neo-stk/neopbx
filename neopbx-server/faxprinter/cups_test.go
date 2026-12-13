@@ -28,7 +28,10 @@ type fakeCUPSD struct {
 	auths    []string
 	everyone bool
 	// jobs are the times of the jobs waiting in each queue
-	jobs map[string][]int32
+	jobs            map[string][]int32
+	before          func(uint16) int
+	afterCount      func()
+	failDeleteAfter int
 }
 
 func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -40,6 +43,12 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.before != nil {
+		if code := f.before(m.Code); code != 0 {
+			w.WriteHeader(code)
+			return
+		}
+	}
 	user := m.Find(tagOperation, "requesting-user-name").str()
 	answer := func(status uint16, groups ...Group) {
 		w.Header().Set("Content-Type", "application/ipp")
@@ -68,7 +77,14 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").str(), "ipp://localhost/printers/")
 		var groups []Group
 		for i, at := range f.jobs[queue] {
-			groups = append(groups, Group{Tag: tagJob, Attrs: []Attr{aInt("job-id", int32(i+1)), aInt("time-at-creation", at)}})
+			attrs := []Attr{aInt("job-id", int32(i+1))}
+			if at > 0 {
+				attrs = append(attrs, aInt("time-at-creation", at))
+			}
+			groups = append(groups, Group{Tag: tagJob, Attrs: attrs})
+		}
+		if f.afterCount != nil {
+			f.afterCount()
 		}
 		answer(statusOK, groups...)
 		return
@@ -101,6 +117,10 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.queues[queue] = q
 		answer(statusOK)
 	case cupsDeletePrinter:
+		if f.failDeleteAfter > 0 && len(f.queues) <= f.failDeleteAfter {
+			answer(statusBadRequest)
+			return
+		}
 		if _, ok := f.queues[queue]; !ok {
 			answer(statusNotFound)
 			return
@@ -758,5 +778,43 @@ func TestTheProgramKnowsWhatWaitsInItsQueue(t *testing.T) {
 	}
 	if n, _, _ := c.Waiting(Registration{User: "clara"}); n != 0 {
 		t.Fatalf("no queue: %d", n)
+	}
+}
+
+func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.jobs = map[string][]int32{"NeoPBX_Fax": {0}}
+	control := Control{Setup: adminsOf(queues, socket), Reg: Registration{User: "clara", Queue: "NeoPBX_Fax"}}
+	if got := control.Waiting(); got != nil {
+		t.Fatalf("reported a known queue without an oldest time: %+v", got)
+	}
+}
+
+func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
+	for _, saved := range []string{"NeoPBX_Fax", "NeoPBX_Fax_missing", ""} {
+		queues, socket := startCUPSD(t)
+		for _, name := range []string{"NeoPBX_Fax", "NeoPBX_Fax_clara"} {
+			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara"}
+		}
+		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob"}
+		registered := true
+		secret := testSecret
+		cups := adminsOf(queues, socket)
+		control := Control{Setup: cups, Manage: true, Reg: Registration{User: "clara", Queue: saved, Secret: secret},
+			OnRegistered: func(in bool, _ string) error { registered = in; return nil }, SetSecret: func(value string) { secret = value }}
+		queues.failDeleteAfter = 2
+		if got := control.Apply(false, true); got.State != StateStuck || !registered || secret != testSecret {
+			t.Errorf("saved %q: partial removal reported %s, registered %t, retained %t", saved, got.State, registered, secret == testSecret)
+		}
+		queues.mu.Lock()
+		queues.failDeleteAfter = 0
+		queues.mu.Unlock()
+		if got := control.Apply(false, true); got.State != StateOff || registered || secret != "" {
+			t.Errorf("saved %q: retry reported %s, registered %t", saved, got.State, registered)
+		}
+		remaining, err := cups.Queues("clara")
+		if err != nil || len(remaining) != 1 || !remaining[0].For("bob") {
+			t.Errorf("saved %q: wrong queues left: %v, %v", saved, remaining, err)
+		}
 	}
 }
