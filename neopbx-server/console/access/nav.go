@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -428,16 +429,29 @@ func entryVisible(g *Grants, e navEntryDef, supervisesQueue bool) bool {
 	return checkAllowed(g, e.permission, e.panel)
 }
 
-func AccountNav(ctx context.Context, db store.Querier, grants *Grants, translate Translate) ([]NavArea, error) {
+// AccountNav is the navigation and panel policy of the console's first
+// load. A person whose extension supervises a queue also gets Live and
+// Wallboard and may open the wallboard pages, unless their panel access
+// hides queues. The owner gets no panel policy.
+func AccountNav(ctx context.Context, db store.Querier, grants *Grants, translate Translate) ([]NavArea, *PanelPolicy, error) {
+	if grants.Owner {
+		return Nav(grants, translate), nil, nil
+	}
+	policy := Panel(grants)
 	var supervisesQueue bool
 	if grants.ActsForSelf() && grants.allowed("queue.view") && !grants.Has("queue.view") {
 		err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM extensions e
 			JOIN queue_supervisors s ON s.extension_id = e.id WHERE e.account_id = ?)`, grants.AccountID).Scan(&supervisesQueue)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return nav(grants, translate, supervisesQueue), nil
+	if supervisesQueue {
+		policy.Pages = slices.DeleteFunc(policy.Pages, func(page PanelPage) bool {
+			return page.Prefix == "/supervisor/wallboard"
+		})
+	}
+	return nav(grants, translate, supervisesQueue), &policy, nil
 }
 
 // Nav builds the navigation the account sees: each area with at least one

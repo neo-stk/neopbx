@@ -57,6 +57,21 @@ func TestQueueSupervisionAddsOnlyTheLiveAndWallboardLinks(t *testing.T) {
 					if !slices.Equal(links, want) {
 						t.Errorf("supervisor links %v, want %v", links, want)
 					}
+					policy := boot["access"].(map[string]any)
+					if policy["sections"].(map[string]any)["queues"] != "none" {
+						t.Fatal("supervision opened the queue administration panel")
+					}
+					blocked := map[any]bool{}
+					for _, raw := range policy["pages"].([]any) {
+						page := raw.(map[string]any)
+						if page["section"] == "queues" {
+							blocked[page["prefix"]] = true
+						}
+					}
+					wantBlocked := !slices.Contains(want, "/supervisor/wallboard")
+					if !blocked["/admin/incoming-calls/queues"] || blocked["/supervisor/wallboard"] != wantBlocked {
+						t.Errorf("pages blocked by the queues panel: %v, wanted links %v", blocked, want)
+					}
 				}
 				for index, own := range teams {
 					other := teams[1-index]
