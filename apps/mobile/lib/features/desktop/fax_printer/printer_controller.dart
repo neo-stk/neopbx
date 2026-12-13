@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -363,11 +362,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final before = _status.state;
     if (before == 'kept' && want) _queue.expectWaiting(null);
     _endDrain();
-    _status = await link.apply(
-      want: want,
-      admin: admin && defaultTargetPlatform == TargetPlatform.windows,
-      keep: !want && access.keep && !admin,
-    );
+    _status = await link.apply(want: want, admin: admin && _status.supportsAdmin, keep: !want && access.keep && !admin);
     if (want && _status.state == 'ready') {
       if (_activating && _status.waiting != null) _queue.expectWaiting(_status.waiting);
       _activating = false;

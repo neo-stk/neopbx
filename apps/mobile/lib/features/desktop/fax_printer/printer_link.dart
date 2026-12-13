@@ -66,12 +66,14 @@ PrinterWaiting? printerWaiting(Object? value) {
 }
 
 class PrinterStatus {
-  const PrinterStatus(this.state, {this.name, this.message, this.waiting});
+  const PrinterStatus(this.state, {this.name, this.message, this.waiting, this.pending});
 
   final String state;
   final String? name;
   final String? message;
   final PrinterWaiting? waiting;
+  final int? pending;
+  bool get supportsAdmin => defaultTargetPlatform == TargetPlatform.windows || pending != null;
   bool get registrationNotSaved => state == 'failed' && message == 'registration_not_saved';
 }
 
@@ -374,6 +376,7 @@ class LocalPrinter implements PrinterLink {
       name: reply['name'] as String?,
       message: message?.replaceAll(_token, '…').replaceAll(RegExp(r'[A-Za-z0-9_-]{32,}'), '…'),
       waiting: printerWaiting(reply['waiting']),
+      pending: reply['pending'] as int?,
     );
   }
 

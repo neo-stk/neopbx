@@ -519,8 +519,8 @@ action and setting is left out.
   Another printout waits unless you choose **Add pages**. Calls, Settings and switching tabs leave
   a draft in the full sender in place. Printouts from while the app was
   closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
-  **Settings → Fax → Fax printer** shows the state and, on Windows, **Set up the printer** when
-  Windows needs an administrator. On Linux and macOS the app never changes CUPS group membership.
+  **Settings → Fax → Fax printer** shows the state and **Set up the printer** when the computer
+  needs an administrator. On Linux and macOS the app never changes CUPS group membership.
   See [Print to fax](desktop-fax.md) for the channel and what stays on the computer.
 - **The scan** (`fax_scan.dart`, `fax_image.dart`): behind `FaxScanner`. On iOS VisionKit's
   document camera (`org.neopbx.app/fax_scanner` in `AppDelegate.swift`) takes several pages and

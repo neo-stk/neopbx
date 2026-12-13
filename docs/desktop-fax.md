@@ -112,7 +112,7 @@ What the native app does:
   system with the person signed in and a box to send from) and say so with `POST /app/printer`
   (`keep` at a sign-out: a printer an administrator added for the account stays);
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
-  (`POST /app/printer` with `admin`) on Windows where the account needs an administrator once;
+  (`POST /app/printer` with `admin`) where the account needs an administrator once;
 - delete the printout after sending, **Discard** or deliberately closing the full sender
   (`DELETE /app/printouts/{id}`), not when closing the preview;
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
@@ -184,8 +184,8 @@ are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
 the last phone system stops new admissions and removes the printer when the account can do so.
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
-sign-in without asking or discarding. The native app keeps the program running even if the list
-is empty, so pages still being converted are offered too. A call, Settings or a change of tab
+sign-in without asking or discarding. The native app stops the program only after a fresh list
+is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
 leaves a draft in place. Only sending, deliberately closing or discarding releases the printout.
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
@@ -211,9 +211,9 @@ restarts it.
 
 ## What each system needs
 
-The native app sets up a CUPS queue only if the account can already do so. Otherwise Settings
-says an administrator is needed. On Linux and macOS only Electron currently offers the administrator
-step described below. That step changes the account's fax queue, not its group memberships.
+If the account cannot add its own queue, choose **Set up the printer** in **Settings → Fax**.
+The system asks an administrator once. On Linux and macOS this changes the account's fax queue,
+not its group memberships. The native app never requests the older CUPS setup that changed groups.
 
 | System | How the printer gets there | Rights | What the installers do |
 |---|---|---|---|

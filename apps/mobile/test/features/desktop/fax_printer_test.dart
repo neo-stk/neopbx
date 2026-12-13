@@ -178,8 +178,8 @@ class _Printer implements PrinterLink {
     applied.add((want: want, admin: admin, keep: keep));
     stopped = false;
     return previous = want
-        ? PrinterStatus(result, name: 'NeoPBX Fax', message: message, waiting: resuming)
-        : PrinterStatus(keep ? onSignOut : removal);
+        ? PrinterStatus(result, name: 'NeoPBX Fax', message: message, waiting: resuming, pending: pending)
+        : PrinterStatus(keep ? onSignOut : removal, pending: pending);
   }
 
   @override
@@ -612,7 +612,7 @@ void main() {
     expect(printer.removed, isEmpty);
   }, variant: linux);
 
-  testWidgets('a fax box enables the printer, but only Windows may ask for setup', (tester) async {
+  testWidgets('a fax box enables an older printer, but only Windows may ask for its setup', (tester) async {
     final printer = _Printer()..result = 'needs-admin';
     final container = await _desktop(tester, printer, FakeFaxRepository());
     expect(printer.applied.last, (want: true, admin: false, keep: false));
@@ -654,6 +654,43 @@ void main() {
     );
     expect(setup, defaultTargetPlatform == TargetPlatform.windows ? findsOneWidget : findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('CUPS setup and removal ask an administrator only on the explicit Settings actions', (tester) async {
+    final printer = _Printer()
+      ..result = 'needs-admin'
+      ..pending = 0;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    expect(printer.applied.last, (want: true, admin: false, keep: false));
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    final action = find.byKey(const ValueKey('desktop-fax-setup'));
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    Future<void> press(Finder button) async {
+      await Scrollable.ensureVisible(tester.element(button), alignment: 0.5);
+      await _settle(tester);
+      await tester.tap(button);
+      await _settle(tester);
+    }
+
+    expect(find.descendant(of: action, matching: find.text('Set up the printer')), findsOneWidget);
+    printer.result = 'cancelled';
+    await press(action);
+    expect(printer.applied.last, (want: true, admin: true, keep: false));
+    printer.result = 'ready';
+    await press(action);
+    expect(action, findsNothing);
+    printer.removal = 'stuck';
+    await press(row);
+    expect(printer.applied.last, (want: false, admin: false, keep: false));
+    expect(find.descendant(of: action, matching: find.text('Remove the printer')), findsOneWidget);
+    printer.removal = 'off';
+    await press(action);
+    expect(printer.applied.last, (want: false, admin: true, keep: false));
+    expect(printer.stopped, isTrue);
+    expect(action, findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
 
   testWidgets('printer settings explain a failed registration and let the person try again', (tester) async {
     final printer = _Printer()
