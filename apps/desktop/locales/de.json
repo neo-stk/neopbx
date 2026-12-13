@@ -103,6 +103,7 @@
 	"desktop.fax_settings_title": "Faxdrucker",
 	"desktop.fax_settings_switch": "Aus jedem Programm Faxe senden mit dem Drucker NeoPBX Fax",
 	"desktop.fax_setup": "Drucker einrichten",
+	"desktop.fax_state_background_ready": "{name} ist bereit.",
 	"desktop.fax_state_ready": "{name} ist bereit. Ausdrucke warten in der Druckwarteschlange, solange NeoPBX geschlossen ist.",
 	"desktop.fax_state_missing": "Der Drucker ist noch nicht eingerichtet.",
 	"desktop.fax_state_kept": "{name} bleibt unter den Druckern dieses Computers, solange du abgemeldet bist. Was du druckst, wartet, bis du dich wieder anmeldest.",

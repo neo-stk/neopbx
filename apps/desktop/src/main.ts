@@ -144,6 +144,7 @@ const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slic
 
 // --profile=DIR keeps the app's data in DIR (several profiles, tests)
 const profile = arg('profile');
+const faxBackgroundAvailable = app.isPackaged && !profile;
 if (profile) app.setPath('userData', path.resolve(profile));
 
 protocol.registerSchemesAsPrivileged([{ scheme: APP_SCHEME, privileges: { standard: true, secure: true } }]);
@@ -991,7 +992,7 @@ function startFaxService(): void {
 		settingOn: () => settings.faxPrinter,
 		policyAllows: () => policy.faxPrinter !== false,
 		quiet: () => dndActive,
-		background: app.isPackaged && !profile ? () => settings.faxBackground : undefined,
+		background: faxBackgroundAvailable ? () => settings.faxBackground : undefined,
 		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json'), safeStorage),
 		activeSystem: () => settings.activeSystemId ?? '',
 		bringUp: (id) => {
@@ -2083,7 +2084,7 @@ function handleIpc(): void {
 				selection: process.platform === 'linux',
 				version: version(),
 				faxPrinter: settings.faxPrinter && policy.faxPrinter !== false,
-				faxBackground: settings.faxBackground,
+				faxBackground: faxBackgroundAvailable ? settings.faxBackground : undefined,
 				faxPrinterStatus: faxService?.printerStatus() ?? { state: 'off' }
 			};
 		})
@@ -2155,7 +2156,7 @@ function handleIpc(): void {
 				next.faxPrinter = o.faxPrinter;
 			}
 			if ('faxBackground' in o) {
-				if (typeof o.faxBackground !== 'boolean') return { ok: false, error: 'invalid' };
+				if (!faxBackgroundAvailable || typeof o.faxBackground !== 'boolean') return { ok: false, error: 'invalid' };
 				faxChanged ||= next.faxBackground !== o.faxBackground;
 				next.faxBackground = o.faxBackground;
 			}

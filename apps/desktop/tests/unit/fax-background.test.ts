@@ -95,7 +95,7 @@ describe('the printer at sign-in', () => {
 		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
 		const stop = vi.spyOn(PrinterLink.prototype, 'stop');
 		await app.handoff.changed([{ id: 'held', name: 'held', pages: 1, bytes: 42, received_at: '2026-12-10T09:00:00Z' }]);
-		expect((await app.settingsChanged()).state).toBe('ready');
+		expect(await app.settingsChanged()).toMatchObject({ state: 'ready', background: true });
 		expect(stop).not.toHaveBeenCalled();
 		expect(ran).toHaveLength(0);
 	});

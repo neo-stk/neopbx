@@ -39,7 +39,7 @@ export interface AppSettings {
 	selection: boolean;
 	version: string;
 	faxPrinter: boolean;
-	faxBackground: boolean;
+	faxBackground?: boolean;
 	faxPrinterStatus: FaxPrinterStatus;
 }
 
