@@ -34,7 +34,7 @@ func TestThePrinterStartsAtSignInAndStopsWithThePrinter(t *testing.T) {
 			}
 			// The folder's ", $ and the program's path come back whole after the entry's two escape rules
 			want := `Exec="/opt/NeoPBX/resources/fax-printer/neopbx-fax-printer" "run" "--background" "--dir" "` +
-				strings.NewReplacer(`"`, `\\"`, `$`, `\\$`).Replace(dir) + `" "--media=letter"`
+				strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, `$`, `\\$`).Replace(dir) + `" "--media=letter"`
 			if !strings.Contains(string(b), want+"\n") || !strings.Contains(string(b), "NoDisplay=true") {
 				t.Fatalf("%s\nwant %s", b, want)
 			}

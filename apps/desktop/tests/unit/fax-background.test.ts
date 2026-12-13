@@ -48,6 +48,16 @@ function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
 }
 
 describe('the printer at sign-in', () => {
+	it('reports a failed background start even when the foreground printer works', async () => {
+		const app = service(true);
+		vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(false);
+		vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		await app.refresh();
+		expect(app.printerStatus().state).toBe('storage-error');
+		expect(ran.map((args) => args[1])).toEqual(['on', 'off']);
+	});
+
 	it('is not turned on by a start while signed out of every system, and is turned off', async () => {
 		let running = false;
 		vi.spyOn(PrinterLink.prototype, 'start').mockImplementation(async () => (running = true));

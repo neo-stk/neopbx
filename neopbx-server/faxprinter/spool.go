@@ -241,7 +241,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		case <-t.C:
 		}
 		if fi, err := os.Stat(s.File); err == nil {
-			if released == 0 && s.Ready != nil && !s.Ready() {
+			if s.Ready != nil && !s.Ready() {
 				if s.Knock != nil {
 					s.Knock()
 				}

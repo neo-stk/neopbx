@@ -90,6 +90,19 @@ func TestWithoutAKeyStoreTheSecretIsAFileOfTheAccountsOnly(t *testing.T) {
 	}
 }
 
+func TestSavingToTheKeyStoreMustReadBackFromThatStore(t *testing.T) {
+	store := &KeyStore{Dir: t.TempDir(), LookPath: func(string) (string, error) { return "/bin/true", nil }}
+	if err := os.WriteFile(store.file(), []byte(testSecret), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if store.Save(testSecret) == nil {
+		t.Fatal("an old file hid a failed key store write")
+	}
+	if value, err := os.ReadFile(store.file()); err != nil || string(value) != testSecret {
+		t.Fatal("lost the only saved copy")
+	}
+}
+
 func TestRefusedKeyStoreNeverFallsBackToAnUnsealedCopy(t *testing.T) {
 	store := &KeyStore{Dir: t.TempDir(), LookPath: func(string) (string, error) { return "/bin/false", nil }}
 	if store.Save(testSecret) == nil || store.Delete() == nil {
