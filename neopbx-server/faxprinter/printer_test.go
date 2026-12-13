@@ -356,7 +356,7 @@ func TestPauseReportsConversionsUntilTheyAreListed(t *testing.T) {
 				}
 			}
 			check("2", 0)
-			jobs.pause(false)
+			jobs.pause(false, false)
 			release()
 			for range 2 {
 				select {
@@ -422,12 +422,45 @@ func TestQuitCountsAnIncomingBodyAndResumeLeavesPrinterInstalled(t *testing.T) {
 	}
 }
 
+func TestPauseMarksListedPrintoutsWithoutAClientRead(t *testing.T) {
+	for _, state := range []string{StateKept, StateOff} {
+		t.Run(state, func(t *testing.T) {
+			server, jobs := startServer(t, 10<<20)
+			server.Control.Setup = &fakeSetup{in: true, mayRemove: state == StateOff}
+			server.Control.Manage = true
+			server.Control.set(Status{State: StateReady})
+			const queued = "2026-12-10T11:00:00Z"
+			original := &Printout{ID: "listed", Delivery: &Delivery{QueuedAt: queued}}
+			jobs.put(original)
+			jobs.put(&Printout{ID: "unmarked"})
+			apply := func(body, expected string) {
+				t.Helper()
+				reply := post(t, server, "/app/printer", []byte(body), map[string]string{"Authorization": "Bearer " + server.AppToken})
+				var status Status
+				if err := json.NewDecoder(reply.Body).Decode(&status); err != nil || status.State != expected {
+					t.Fatalf("apply: %+v, %v", status, err)
+				}
+			}
+			apply(fmt.Sprintf(`{"want":false,"keep":%t}`, state == StateKept), state)
+			apply(`{"want":true}`, StateReady)
+			list := jobs.List()
+			if len(list) != 2 || list[0].Delivery == nil || !list[0].Delivery.OfferOnly || list[0].Delivery.QueuedAt != queued || list[1].Delivery == nil || !list[1].Delivery.OfferOnly {
+				t.Fatal("an earlier page was lost or looks fresh after sign-in")
+			}
+			if original.Delivery.OfferOnly {
+				t.Error("pause mutated an earlier snapshot")
+			}
+		})
+	}
+}
+
 func TestEOFWaitsForADecisionOnAcceptedWork(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		resume := make(chan struct{})
 		jobs := newJobs(func(doc Document) (*Printout, error) { <-resume; return Convert(doc) })
 		defer close(jobs.converts)
 		jobs.Add(Document{Format: "image/pwg-raster", Data: pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8")})
+		jobs.quit("pause")
 		ended := false
 		go func() { jobs.WaitForDecision(); ended = true }()
 		synctest.Wait()
@@ -439,7 +472,6 @@ func TestEOFWaitsForADecisionOnAcceptedWork(t *testing.T) {
 		if ended || len(jobs.List()) != 1 {
 			t.Error("exited with a held page")
 		}
-		jobs.quit("pause")
 		jobs.quit("discard")
 		synctest.Wait()
 		if !ended {

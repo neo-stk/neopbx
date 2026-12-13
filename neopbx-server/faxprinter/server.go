@@ -408,7 +408,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		s.printerMu.Lock()
 		defer s.printerMu.Unlock()
 		if !in.Want {
-			s.Jobs.pause(true)
+			s.Jobs.pause(true, true)
 		}
 		var st Status
 		switch {
@@ -422,7 +422,9 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		if st.State != StateReady && st.State != StateOff {
 			st.Waiting = s.Control.Waiting()
 		}
-		s.Jobs.pause(st.State != StateReady)
+		if in.Want {
+			s.Jobs.pause(st.State != StateReady, false)
+		}
 		_, st.Pending = s.Jobs.snapshot()
 		// A new secret (or none) goes to the app, which keeps it in the system's key store
 		answer := struct {

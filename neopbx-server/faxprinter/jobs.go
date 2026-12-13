@@ -41,16 +41,17 @@ type Event struct {
 // Jobs keeps the printouts in the order they came. The app shows the
 // first; the others wait behind it.
 type Jobs struct {
-	mu       sync.Mutex
-	list     []*Printout
-	subs     map[chan Event]bool
-	converts chan Document
-	pending  int
-	paused   bool
-	pausedAt time.Time
-	quitting bool
-	discard  bool
-	eof      bool
+	mu        sync.Mutex
+	list      []*Printout
+	subs      map[chan Event]bool
+	converts  chan Document
+	pending   int
+	paused    bool
+	pausedAt  time.Time
+	holdOnEOF bool
+	quitting  bool
+	discard   bool
+	eof       bool
 	// drawn keeps the pages last drawn for the window
 	drawn      map[pageKey][]byte
 	drawnOrder []pageKey
@@ -122,13 +123,30 @@ func (j *Jobs) begin() *admission {
 	return &admission{received: time.Now()}
 }
 
-func (j *Jobs) pause(paused bool) {
+func (j *Jobs) pause(paused, explicit bool) {
 	j.mu.Lock()
 	if paused && !j.paused {
 		j.pausedAt = time.Now()
 	}
+	if explicit {
+		for index, printout := range j.list {
+			j.list[index] = printout.asOffer()
+		}
+	}
+	j.holdOnEOF = paused && (explicit || j.holdOnEOF)
 	j.paused = paused
 	j.mu.Unlock()
+}
+
+func (printout *Printout) asOffer() *Printout {
+	copy := *printout
+	delivery := Delivery{}
+	if printout.Delivery != nil {
+		delivery = *printout.Delivery
+	}
+	delivery.OfferOnly = true
+	copy.Delivery = &delivery
+	return &copy
 }
 
 func (j *Jobs) accepting() bool {
@@ -171,7 +189,7 @@ func (j *Jobs) WaitForDecision() {
 	defer done()
 	j.mu.Lock()
 	j.eof = true
-	for !j.discard && (j.pending != 0 || len(j.list) != 0) {
+	for (j.holdOnEOF || j.quitting) && !j.discard && (j.pending != 0 || len(j.list) != 0) {
 		j.mu.Unlock()
 		<-events
 		j.mu.Lock()
@@ -256,10 +274,7 @@ func (j *Jobs) finish(p *Printout) {
 		return
 	}
 	if !p.Received.After(j.pausedAt) {
-		if p.Delivery == nil {
-			p.Delivery = &Delivery{}
-		}
-		p.Delivery.OfferOnly = true
+		p = p.asOffer()
 	}
 	j.putLocked(p)
 }

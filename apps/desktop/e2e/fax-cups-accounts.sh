@@ -70,3 +70,65 @@ id -nG faxa | grep -qw lpadmin || fail "removal took away faxa's existing CUPS r
 sudo pkill -u faxa -f "$prog" || true
 sudo pkill -u faxb -f "$prog" || true
 echo "two standard accounts: passed"
+
+id faxrestart >/dev/null 2>&1 || sudo useradd -m faxrestart
+dir=/home/faxrestart/.config/NeoPBX/fax-printer
+saved=$(secret)
+asuser() { sudo -u faxrestart "$@"; }
+out=$(printf '%s\n' "$saved" | asuser "$prog" add --dir "$dir" || true)
+[[ $out == *needs-admin* ]] || fail "faxrestart added its queue alone"
+asuser jq '.registered=true | .queue="NeoPBX_Fax"' "$dir/state.json" | asuser tee "$dir/state.new" >/dev/null
+asuser mv "$dir/state.new" "$dir/state.json"
+temp=$(mktemp -d)
+trap 'rm -f "$temp/input" "$temp/hello"; rmdir "$temp"' EXIT
+mkfifo "$temp/input"
+start() {
+	(printf '{"secret":"%s"}\n' "$saved"; exec sleep 300) >"$temp/input" &
+	owner=$!
+	: >"$temp/hello"
+	sudo -u faxrestart "$prog" run --dir "$dir" <"$temp/input" >"$temp/hello" &
+	child=$!
+	for _ in $(seq 1 100); do
+		[ -s "$temp/hello" ] && break
+		sleep 0.1
+	done
+	port=$(jq -er .port "$temp/hello")
+	token=$(jq -er .token "$temp/hello")
+}
+api() { curl -sf --max-time 10 -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/$@"; }
+wait_for_page() {
+	for _ in $(seq 1 60); do
+		if api printouts | jq -e 'length == 1 and .[0].pages > 0' >/dev/null; then return; fi
+		sleep 1
+	done
+	fail 'no page from the print system'
+}
+start
+original=$port
+printf '%s\n' "$saved" | sudo env PKEXEC_UID="$(id -u faxrestart)" "$prog" cups-setup add --dir "$dir" >/dev/null
+api printer -d '{"want":true}' | jq -e '.state == "ready" and .waiting.count == 0' >/dev/null
+sample=/usr/share/cups/data/default-testpage.pdf
+asuser lp -d NeoPBX_Fax "$sample" >/dev/null
+wait_for_page
+job=$(asuser lp -d NeoPBX_Fax -H hold "$sample" | awk '{print $4}')
+[[ $job == NeoPBX_Fax-[0-9]* ]] || fail 'no held job ID'
+kill -KILL "$owner"
+wait "$owner" 2>/dev/null || true
+for _ in $(seq 1 50); do
+	kill -0 "$child" 2>/dev/null || break
+	sleep 0.1
+done
+if kill -0 "$child" 2>/dev/null; then fail 'printer program outlived its owner by five seconds'; fi
+wait "$child"
+start
+[[ $original == "$port" ]] || fail 'lost the installed printer port'
+api printer -d '{"want":true}' | jq -e '.state == "ready" and .waiting.count == 1' >/dev/null
+asuser lp -i "$job" -H resume
+wait_for_page
+api printouts | jq -e '.[0].offer_only == true' >/dev/null
+api quit -d '{"action":"pause"}' >/dev/null
+api quit -d '{"action":"discard"}' >/dev/null
+kill "$owner"
+wait "$child"
+sudo env PKEXEC_UID="$(id -u faxrestart)" "$prog" cups-setup remove
+echo 'owner killed after acceptance: same port, no administrator, held job offered'
