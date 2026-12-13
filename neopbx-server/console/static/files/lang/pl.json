@@ -225,6 +225,7 @@
     "backup_not_found": "Taka kopia zapasowa nie istnieje.",
     "backup_passphrase_short": "Hasło szyfrujące musi mieć co najmniej 12 znaków.",
     "backup_passphrase_wrong": "To hasło szyfrujące nie otwiera tej kopii zapasowej.",
+    "backup_postgres_extension": "Rozszerzenie PostgreSQL {extension} używa tego schematu. Przed przywróceniem przenieś rozszerzenie i jego obiekty do innego schematu lub przydziel NeoPBX osobny schemat.",
     "backup_postgres_tools": "Brakuje pg_dump lub psql albo są starsze niż serwer bazy danych. Zainstaluj narzędzia klienckie PostgreSQL.",
     "backup_schedule_invalid": "Harmonogram jest nieprawidłowy. Sprawdź godzinę i liczbę przechowywanych kopii.",
     "backup_secret_env": "Zmienna NEOPBX_SECRET ma inny sekret niż ten z kopii zapasowej. Zmień ją lub usuń, a następnie przywróć ponownie.",

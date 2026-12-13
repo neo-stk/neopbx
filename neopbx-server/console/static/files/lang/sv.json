@@ -225,6 +225,7 @@
     "backup_not_found": "Den säkerhetskopian finns inte.",
     "backup_passphrase_short": "En lösenfras måste ha minst 12 tecken.",
     "backup_passphrase_wrong": "Lösenfrasen öppnar inte den här säkerhetskopian.",
+    "backup_postgres_extension": "PostgreSQL-tillägget {extension} använder det här schemat. Flytta tillägget och dess objekt till ett annat schema eller ge NeoPBX ett eget schema innan du återställer.",
     "backup_postgres_tools": "pg_dump eller psql saknas eller är äldre än databasservern. Installera PostgreSQL-klientverktygen.",
     "backup_schedule_invalid": "Schemat är inte giltigt. Kontrollera tiden och hur många säkerhetskopior som ska behållas.",
     "backup_secret_env": "NEOPBX_SECRET är inställd på en annan hemlighet än säkerhetskopians. Ändra eller ta bort den och återställ igen.",

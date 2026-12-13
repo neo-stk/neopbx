@@ -213,6 +213,12 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+	defer cancel()
+	if err := backup.CheckRestoreTarget(ctx, backup.Env{Config: cfg}); err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
 	lock, err := backup.LockDataDir(cfg.DataDir, true)
 	switch {
 	case errors.Is(err, backup.ErrLocked) && !*later:
@@ -226,8 +232,6 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	defer lock.Release()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
-	defer cancel()
 	cfg, db, ok := backupStore(ctx, stderr)
 	if !ok {
 		return exitFailed

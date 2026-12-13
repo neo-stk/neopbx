@@ -54,6 +54,10 @@ A restore runs in three steps:
    for that ID in PostgreSQL. It finishes the file swap if the transaction committed and rolls
    the files back otherwise. If it cannot check, it keeps the plan and both sets of files and
    stops startup. Restore the database connection and restart NeoPBX to finish recovery.
+   The 15-second timeout applies to this recovery check, not to taking the lock or committing
+   the transaction during a new restore. If an older plan has no unique attempt ID, keep the
+   server stopped and recover the database and files together from a known good backup on a
+   separate installation.
 
 The server swaps a prepared restore in at its start, before it opens the database. Then it brings
 the database to this release (a backup of an older release is migrated), ends every session, writes
@@ -171,13 +175,16 @@ password, which it gets in `PGPASSWORD`.
 NeoPBX rebuilds the schema from its own migrations up to the version recorded in the backup.
 It reads only the table rows and sequence positions for that schema, including from older backups.
 On startup it applies the remaining migrations. If the target schema contains a PostgreSQL
-extension, move it to another schema or give NeoPBX a schema of its own before restoring.
+extension or any of its objects, move them to another schema or give NeoPBX a schema of its own
+before restoring. NeoPBX checks before preparing the restore and again during the swap.
 The `backup.restored` audit entry counts skipped lines by kind in `skipped_postgres_lines`,
 including definitions, SQL `COMMENT` statements and data for extra tables. It does not count
 blank lines or `--` comments. When a sequence would reuse a restored ID, NeoPBX advances it
 to the highest ID in its column and lists its name in `adjusted_postgres_sequences`.
 If the backup lacks required data or has a different migration history, restore stops and keeps
 the previous installation. Use a complete backup from a compatible NeoPBX release.
+NeoPBX omits row values from its error messages. PostgreSQL can include them in its own error
+log, so restrict access to that log.
 
 ## API and command line
 

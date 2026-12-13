@@ -100,6 +100,9 @@ func Stage(ctx context.Context, env Env, path string, o StageOptions) (*Staged, 
 	} else if p != nil {
 		return nil, ErrPending
 	}
+	if err := CheckRestoreTarget(ctx, env); err != nil {
+		return nil, err
+	}
 	dir := filepath.Join(restoreDir(cfg.DataDir), stagedDirName)
 	if err := os.RemoveAll(dir); err != nil {
 		return nil, err
@@ -215,7 +218,7 @@ type part struct {
 // DATA_DIR/restore/plan.json from Prepare until the swap is done or rolled
 // back.
 type Plan struct {
-	ID string `json:"id"`
+	AttemptID string `json:"attempt_id"`
 	// State is "prepared", "swapping" or "committed".
 	State    string           `json:"state"`
 	Backup   RestoredBackup   `json:"backup"`
@@ -256,7 +259,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 	cfg := env.Config
 	m := s.Manifest
 	p := &Plan{
-		ID: rand.Text(), State: "prepared", SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
+		AttemptID: rand.Text(), State: "prepared", SafetyBackup: safetyBackup, PreparedAt: env.now().UTC(),
 		Backup: RestoredBackup{ID: m.ID, Name: m.Name, CreatedAt: m.CreatedAt, ProductVersion: m.ProductVersion,
 			SchemaVersion: m.SchemaVersion, Contents: append([]string{}, m.Contents...)},
 	}
@@ -400,6 +403,9 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 	if err != nil || p == nil {
 		return nil, err
 	}
+	if p.Postgres != nil && (p.AttemptID == "" || p.AttemptID == p.Backup.ID) {
+		return nil, errors.New("cannot confirm whether PostgreSQL committed the restore: the plan has no unique attempt ID. The plan and both sets of files are kept. Keep the server stopped and recover the database and files together from a known good backup on a separate installation")
+	}
 	switch p.State {
 	case "swapping":
 		// Interrupted. Files alone can always be rolled back: every part
@@ -410,7 +416,7 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 		if p.Postgres != nil {
 			committed = p.Postgres.Committed
 			if !committed {
-				if committed, err = postgresCommitted(ctx, env, p.ID); err != nil {
+				if committed, err = postgresCommitted(ctx, env, p.AttemptID); err != nil {
 					return nil, errCommitUnknown
 				}
 			}

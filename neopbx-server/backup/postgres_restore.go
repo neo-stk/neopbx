@@ -15,6 +15,55 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
+type ExtensionError struct {
+	Extension string
+	Schema    string
+}
+
+func (failure *ExtensionError) Error() string {
+	return fmt.Sprintf("PostgreSQL extension %q uses schema %q; move it and its objects to another schema or give NeoPBX a schema of its own before restoring", failure.Extension, failure.Schema)
+}
+
+const restoreTargetSQL = `SELECT n.nspname, COALESCE((
+	SELECT e.extname FROM pg_catalog.pg_extension e
+	WHERE e.extnamespace = n.oid OR EXISTS (
+		SELECT 1 FROM pg_catalog.pg_depend member
+		LEFT JOIN pg_catalog.pg_depend location ON location.classid = member.classid
+			AND location.objid = member.objid AND location.refclassid = 'pg_catalog.pg_namespace'::regclass
+		WHERE member.refclassid = 'pg_catalog.pg_extension'::regclass AND member.refobjid = e.oid
+			AND member.deptype = 'e' AND (location.refobjid = n.oid OR
+				(member.classid = 'pg_catalog.pg_namespace'::regclass AND member.objid = n.oid)))
+	ORDER BY e.extname LIMIT 1), '')
+	FROM pg_catalog.pg_namespace n WHERE n.nspname = current_schema()`
+
+func restoreTarget(row pgx.Row) (string, error) {
+	var target ExtensionError
+	if err := row.Scan(&target.Schema, &target.Extension); err != nil {
+		return "", fmt.Errorf("check the PostgreSQL restore schema: %w", err)
+	}
+	if target.Extension != "" {
+		return "", &target
+	}
+	return target.Schema, nil
+}
+
+func CheckRestoreTarget(ctx context.Context, env Env) error {
+	if !env.Config.Database.Postgres {
+		return nil
+	}
+	db := env.Store
+	if db == nil {
+		var err error
+		db, err = store.OpenPostgres(ctx, env.Config.Database.DSN)
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+	}
+	_, err := restoreTarget(db.QueryRow(ctx, restoreTargetSQL))
+	return err
+}
+
 func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 	migrations, err := store.Migrations(store.Postgres)
 	if err != nil {
@@ -44,20 +93,15 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 	defer conn.Close(ctx)
 	committing := false
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, restoreMarker(plan.ID)); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, restoreMarker(plan.AttemptID)); err != nil {
 			return err
 		}
-		var target, extension string
-		if err := tx.QueryRow(ctx, `SELECT n.nspname, COALESCE(e.extname, '') FROM pg_catalog.pg_namespace n
-			LEFT JOIN pg_catalog.pg_extension e ON e.extnamespace = n.oid
-			WHERE n.nspname = current_schema() ORDER BY e.extname LIMIT 1`).Scan(&target, &extension); err != nil {
+		target, err := restoreTarget(tx.QueryRow(ctx, restoreTargetSQL))
+		if err != nil {
 			return err
-		}
-		if extension != "" {
-			return fmt.Errorf("PostgreSQL extension %q is installed in schema %q; move it to another schema or give NeoPBX a schema of its own before restoring", extension, target)
 		}
 		current := pgx.Identifier{target}.Sanitize()
-		old := pgx.Identifier{"neopbx_before_restore_" + plan.ID}.Sanitize()
+		old := pgx.Identifier{"neopbx_before_restore_" + plan.AttemptID}.Sanitize()
 		if _, err := tx.Exec(ctx, `ALTER SCHEMA `+current+` RENAME TO `+old+`; CREATE SCHEMA `+current+`; SET LOCAL search_path TO `+current); err != nil {
 			return err
 		}
@@ -89,7 +133,7 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 		if _, err := tx.Exec(ctx, `DROP SCHEMA `+old+` CASCADE`); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `COMMENT ON SCHEMA `+current+` IS $1`, pgx.QueryExecModeSimpleProtocol, restoreMarker(plan.ID)); err != nil {
+		if _, err := tx.Exec(ctx, `COMMENT ON SCHEMA `+current+` IS $1`, pgx.QueryExecModeSimpleProtocol, restoreMarker(plan.AttemptID)); err != nil {
 			return err
 		}
 		plan.Backup.SkippedPostgresLines = data.skipped
@@ -106,7 +150,7 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 	if err == nil || !committing {
 		return err
 	}
-	committed, checkErr := postgresCommitted(ctx, env, plan.ID)
+	committed, checkErr := postgresCommitted(ctx, env, plan.AttemptID)
 	if checkErr != nil {
 		return errCommitUnknown
 	}

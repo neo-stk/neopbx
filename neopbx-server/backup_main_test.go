@@ -2,9 +2,13 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -14,9 +18,154 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
+
+func restoreFiles(t *testing.T, dir string) map[string][32]byte {
+	t.Helper()
+	files := make(map[string][32]byte)
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			files[path] = [32]byte{}
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err == nil {
+			files[path] = sha256.Sum256(data)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestPostgresRestoreRefusesExtensionsBeforePreparing(t *testing.T) {
+	ctx := t.Context()
+	isolate(t)
+	t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+	t.Setenv("NEOPBX_POSTGRES_BIN_DIR", os.Getenv("NEOPBX_TEST_POSTGRES_BIN_DIR"))
+	source, db, ok := backupStore(ctx, io.Discard)
+	if !ok {
+		t.Fatal("open the backup source")
+	}
+	defer db.Close()
+	pass := rand.Text()
+	info, err := backup.Create(ctx, backup.Env{Config: source, Store: db, Version: version()}, backup.CreateOptions{
+		Passphrase: pass, EnvFile: []byte("NEOPBX_TIMESYNC=off\n"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	t.Setenv("NEOPBX_DATA_DIR", dir)
+	t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+	cfg, err := config.Load(os.Getenv, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := store.OpenPostgres(ctx, cfg.Database.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+	var available bool
+	if err := target.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'citext' AND installed_version IS NULL)`).Scan(&available); err != nil {
+		t.Fatal(err)
+	}
+	if !available {
+		t.Skip("the test needs citext available and not already installed")
+	}
+	if _, err := target.Exec(ctx, `CREATE EXTENSION citext`); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, backup.RestoredEnvFile), []byte("previous settings"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cfg.LoadSecret(); err != nil {
+		t.Fatal(err)
+	}
+	objects := func() string {
+		var names string
+		if err := target.QueryRow(ctx, `SELECT COALESCE(string_agg(relname, ',' ORDER BY relname), '') FROM pg_class WHERE relnamespace = current_schema()::regnamespace`).Scan(&names); err != nil {
+			t.Fatal(err)
+		}
+		return names
+	}
+	before, files := objects(), restoreFiles(t, dir)
+	var stderr bytes.Buffer
+	if code := runRestore([]string{info.Path, "--passphrase-file", "-"}, strings.NewReader(pass), io.Discard, &stderr); code != exitFailed || !strings.Contains(stderr.String(), "citext") {
+		t.Error("the local command must refuse and name the extension")
+	}
+	if objects() != before || !maps.Equal(files, restoreFiles(t, dir)) {
+		t.Error("the refused command migrated the schema or changed the data folder")
+	}
+	if _, err := target.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cfg.BackupDir = source.BackupDir
+	service := backup.NewService(backup.Options{Env: backup.Env{Config: cfg, Store: target, Version: version()}})
+	before, files = objects(), restoreFiles(t, dir)
+	settings, err := target.AllConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := service.StartRestore(ctx, backup.RestoreRequest{ID: info.Manifest.ID, Passphrase: pass}, auditlog.Actor{})
+	service.Stop()
+	if op != nil || err == nil || !strings.Contains(err.Error(), "citext") {
+		t.Error("the console must refuse before starting a restore operation")
+	}
+	after, err := target.AllConfig(ctx)
+	if err != nil || !maps.Equal(settings, after) || objects() != before || !maps.Equal(files, restoreFiles(t, dir)) {
+		t.Error("the refused console restore changed the database or the data folder")
+	}
+}
+
+func TestPostgresRestoreKeepsLegacyPlansAndBothFileSets(t *testing.T) {
+	ctx := t.Context()
+	cfg := &config.Config{DataDir: t.TempDir()}
+	cfg.Database.DSN = postgresSchema(t)
+	db, err := store.OpenPostgres(ctx, cfg.Database.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var schema string
+	if err := db.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `COMMENT ON SCHEMA `+schema+` IS 'neopbx restore repeated'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"repeated", ""} {
+		dir := t.TempDir()
+		cfg.DataDir = dir
+		target := filepath.Join(dir, "custom")
+		if err := os.Mkdir(filepath.Join(dir, "restore"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		plan := fmt.Sprintf(`{"id":%q,"backup":{"id":"repeated"},"state":"swapping","postgres":{},"parts":[{"target":%q,"had_target":true,"swapped":true}]}`, id, target)
+		for path, value := range map[string]string{target: "backup", target + ".neopbx-before-restore": "newer", filepath.Join(dir, "restore", "plan.json"): plan} {
+			if err := os.WriteFile(path, []byte(value), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := restoreFiles(t, dir)
+		lock, err := startWithRestore(ctx, cfg)
+		lock.Release()
+		after := restoreFiles(t, dir)
+		delete(after, filepath.Join(dir, backup.LockFile))
+		if err == nil || !strings.Contains(err.Error(), "attempt") || !maps.Equal(before, after) {
+			t.Error("startup must stop and keep both file sets and the plan without an attempt ID")
+		}
+	}
+}
 
 func TestPostgresRestoreBlocksStartupUntilCommitIsKnown(t *testing.T) {
 	cfg := &config.Config{DataDir: t.TempDir()}
@@ -25,7 +174,7 @@ func TestPostgresRestoreBlocksStartupUntilCommitIsKnown(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "plan.json"), []byte(`{"id":"attempt","state":"swapping","postgres":{}}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "plan.json"), []byte(`{"attempt_id":"attempt","state":"swapping","postgres":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	lock, err := startWithRestore(t.Context(), cfg)
@@ -285,6 +434,30 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	up := b.must("POST", "/api/backups/upload", file, 201)["data"].(map[string]any)
 	if up["id"] != id || up["secret_matches"] != false {
 		t.Errorf("uploaded %v", up)
+	}
+	if dialect == "postgres" {
+		db, err := store.OpenPostgres(t.Context(), os.Getenv("NEOPBX_DATABASE_URL"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		var available bool
+		if err := db.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'citext' AND installed_version IS NULL)`).Scan(&available); err != nil {
+			t.Fatal(err)
+		}
+		if available {
+			if _, err := db.Exec(t.Context(), `CREATE EXTENSION citext`); err != nil {
+				t.Fatal(err)
+			}
+			var refusal struct{ Code, Error string }
+			status := b.do("POST", "/api/backups/"+id+"/restore", nil, &refusal)
+			if status != 409 || refusal.Code != "backup_postgres_extension" || !strings.Contains(refusal.Error, "citext") || !strings.Contains(refusal.Error, "another schema") || !strings.Contains(refusal.Error, "a schema of its own") {
+				t.Fatal("the restore dialog needs the extension name and both remedies")
+			}
+			if _, err := db.Exec(t.Context(), `DROP EXTENSION citext`); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	out = b.must("POST", "/api/backups/"+id+"/restore", map[string]any{"passphrase": "wrong passphrase"}, 202)
 	if last := b.waitOperation(); last["state"] != "failed" || last["error_code"] != "backup_passphrase_wrong" {

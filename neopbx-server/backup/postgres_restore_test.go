@@ -328,6 +328,57 @@ func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
 	}
 }
 
+func TestPostgresRestoreKeepsExtensionMembers(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := newInstall(t, "postgres")
+	var available bool
+	if err := owner.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions
+		WHERE name = 'hstore' AND installed_version IS NULL)`).Scan(&available); err != nil {
+		t.Fatal(err)
+	}
+	if !available {
+		t.Skip("the test needs hstore available and not already installed")
+	}
+	if _, err := owner.env.Store.Exec(ctx, `CREATE EXTENSION hstore`); err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	before := target.read("data/secret")
+	options := StageOptions{Secret: source.read("data/secret")}
+	staged, err := Stage(ctx, target.env, info.Path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+		t.Fatal(err)
+	}
+	failpoint = func(step string) error {
+		if step == "before database" {
+			if _, err := target.env.Store.Exec(ctx, `CREATE TABLE member (id int); ALTER EXTENSION hstore ADD TABLE member`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return nil
+	}
+	defer func() { failpoint = nil }()
+	_, err = Apply(ctx, target.env)
+	if err == nil || !strings.Contains(err.Error(), "hstore") || target.read("data/secret") != before {
+		t.Error("the swap must refuse a new extension member and keep the original files")
+	}
+	var kept bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT to_regclass('member') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'hstore')`).Scan(&kept); err != nil || !kept {
+		t.Fatal("the extension and its member must still exist")
+	}
+	if _, err := Stage(ctx, target.env, info.Path, options); err == nil || !strings.Contains(err.Error(), "hstore") {
+		t.Error("the initial check must also refuse a member of an extension in another schema")
+	}
+}
+
 func TestPostgresRestoreLoadsAtBackupVersionBeforeUpgrading(t *testing.T) {
 	ctx := t.Context()
 	source := newInstall(t, "postgres")
