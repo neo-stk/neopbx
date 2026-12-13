@@ -354,6 +354,8 @@
     "chat_self": "यह आप ही हैं।",
     "chat_settings_invalid": "कोई मान सीमा से बाहर है।",
     "chat_show_invalid": "दिखाएँ का मान team, external, waiting, mine या closed होना चाहिए।",
+    "chat_sms_call_instead": "आप इस नंबर पर SMS नहीं भेज सकते। इसके बजाय आपातकालीन नंबर पर कॉल करें।",
+    "chat_sms_not_allowed": "आप इस नंबर पर SMS नहीं भेज सकते।",
     "chat_sms_number_not_found": "ऐसा कोई SMS नंबर नहीं है।",
     "chat_sms_number_taken": "यह नंबर पहले से SMS प्राप्त करता है।",
     "chat_sms_settings_invalid": "प्रदाता या कोई कुंजी मान्य नहीं है।",

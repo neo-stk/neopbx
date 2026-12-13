@@ -354,6 +354,8 @@
     "chat_self": "That is you.",
     "chat_settings_invalid": "A value is out of range.",
     "chat_show_invalid": "Show is team, external, waiting, mine or closed.",
+    "chat_sms_call_instead": "You cannot send a text to this number. Call the emergency number instead.",
+    "chat_sms_not_allowed": "You cannot send a text to this number.",
     "chat_sms_number_not_found": "There is no such SMS number.",
     "chat_sms_number_taken": "This number takes SMS already.",
     "chat_sms_settings_invalid": "The provider or a key is not valid.",

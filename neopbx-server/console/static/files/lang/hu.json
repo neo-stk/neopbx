@@ -354,6 +354,8 @@
     "chat_self": "Ez te vagy.",
     "chat_settings_invalid": "Egy érték a megengedett tartományon kívül esik.",
     "chat_show_invalid": "A nézet csak team, external, waiting, mine vagy closed lehet.",
+    "chat_sms_call_instead": "Erre a számra nem küldhetsz SMS-t. Inkább hívd a segélyhívó számot.",
+    "chat_sms_not_allowed": "Erre a számra nem küldhetsz SMS-t.",
     "chat_sms_number_not_found": "Nincs ilyen SMS-szám.",
     "chat_sms_number_taken": "Ez a szám már fogad SMS-eket.",
     "chat_sms_settings_invalid": "A szolgáltató vagy egy kulcs érvénytelen.",

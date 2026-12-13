@@ -354,6 +354,8 @@
     "chat_self": "To Ty.",
     "chat_settings_invalid": "Wartość wykracza poza dozwolony zakres.",
     "chat_show_invalid": "Widok to team, external, waiting, mine lub closed.",
+    "chat_sms_call_instead": "Nie możesz wysłać SMS-a na ten numer. Zamiast tego zadzwoń pod numer alarmowy.",
+    "chat_sms_not_allowed": "Nie możesz wysłać SMS-a na ten numer.",
     "chat_sms_number_not_found": "Taki numer SMS nie istnieje.",
     "chat_sms_number_taken": "Ten numer już odbiera SMS-y.",
     "chat_sms_settings_invalid": "Dostawca lub klucz jest nieprawidłowy.",

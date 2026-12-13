@@ -354,6 +354,8 @@
     "chat_self": "นั่นคือตัวคุณเอง",
     "chat_settings_invalid": "มีค่าที่อยู่นอกช่วงที่กำหนด",
     "chat_show_invalid": "ตัวกรองการแสดงผลต้องเป็น team, external, waiting, mine หรือ closed",
+    "chat_sms_call_instead": "คุณไม่สามารถส่ง SMS ไปยังหมายเลขนี้ได้ โปรดโทรไปยังหมายเลขฉุกเฉินแทน",
+    "chat_sms_not_allowed": "คุณไม่สามารถส่ง SMS ไปยังหมายเลขนี้ได้",
     "chat_sms_number_not_found": "ไม่พบหมายเลข SMS นี้",
     "chat_sms_number_taken": "หมายเลขนี้รับ SMS อยู่แล้ว",
     "chat_sms_settings_invalid": "ผู้ให้บริการหรือคีย์ไม่ถูกต้อง",

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -134,7 +135,8 @@ type Options struct {
 
 // Service holds the keys and the subscriptions and sends pushes.
 type Service struct {
-	o Options
+	o             Options
+	sessionPolicy func(context.Context) (session.Policy, error)
 
 	mu   sync.Mutex
 	keys *Keys
@@ -155,6 +157,10 @@ func New(o Options) *Service {
 		o.Subject = func() string { return "" }
 	}
 	return &Service{o: o}
+}
+
+func (s *Service) SetSessionPolicy(policy func(context.Context) (session.Policy, error)) {
+	s.sessionPolicy = policy
 }
 
 // Keys returns the VAPID keys, made and stored on first use. When the
@@ -262,13 +268,14 @@ func (s *Service) Check(in Input) (Subscription, error) {
 	return Subscription{Endpoint: in.Endpoint, Label: label, Service: serviceName(in.Endpoint), p256dh: p, auth: a}, nil
 }
 
-const subColumns = `id, account_id, endpoint, p256dh, auth, label, created_at, last_sent_at, last_error`
+const subColumns = `push_subscriptions.id, push_subscriptions.account_id, endpoint, p256dh, auth, label, push_subscriptions.created_at, last_sent_at, last_error`
 
-func scanSub(sc interface{ Scan(...any) error }) (Subscription, error) {
+func scanSub(sc interface{ Scan(...any) error }, extra ...any) (Subscription, error) {
 	var sub Subscription
 	var p, a string
 	var last sql.Null[httpx.Time]
-	err := sc.Scan(&sub.ID, &sub.AccountID, &sub.Endpoint, &p, &a, &sub.Label, &sub.CreatedAt, &last, &sub.LastError)
+	fields := []any{&sub.ID, &sub.AccountID, &sub.Endpoint, &p, &a, &sub.Label, &sub.CreatedAt, &last, &sub.LastError}
+	err := sc.Scan(append(fields, extra...)...)
 	if err != nil {
 		return sub, err
 	}
@@ -421,23 +428,39 @@ func (s *Service) SendTo(ctx context.Context, accounts []int64, m Message) (sent
 	}
 	// Only subscriptions whose session has not ended: a session past its
 	// end stays in the table until the housekeeping removes it.
-	args = append(args, store.TimeValue(s.o.Now()))
-	rows, err := s.o.DB.Query(ctx, `SELECT `+subColumns+` FROM push_subscriptions WHERE account_id IN (`+
-		strings.TrimSuffix(strings.Repeat("?,", len(accounts)), ",")+`) AND EXISTS (SELECT 1 FROM sessions se
-		WHERE se.id = push_subscriptions.session_id AND se.expires_at > ?) ORDER BY id`, args...)
+	var policy session.Policy
+	if s.sessionPolicy != nil {
+		policy, err = s.sessionPolicy(ctx)
+		if err != nil {
+			return 0, 0, err
+		}
+	}
+	now := s.o.Now()
+	rows, err := s.o.DB.Query(ctx, `SELECT `+subColumns+`, se.created_at, se.last_seen_at, se.expires_at, se.remember
+		FROM push_subscriptions JOIN sessions se ON se.id = push_subscriptions.session_id
+		WHERE push_subscriptions.account_id IN (`+strings.TrimSuffix(strings.Repeat("?,", len(accounts)), ",")+`)
+		ORDER BY push_subscriptions.id`, args...)
 	if err != nil {
 		return 0, 0, err
 	}
 	var subs []Subscription
 	for rows.Next() {
-		sub, err := scanSub(rows)
+		var created, seen, expires httpx.Time
+		var remember int
+		sub, err := scanSub(rows, &created, &seen, &expires, &remember)
 		if err != nil {
 			rows.Close()
 			return 0, 0, err
 		}
-		subs = append(subs, sub)
+		sess := session.Session{CreatedAt: created.Time, LastSeenAt: seen.Time, ExpiresAt: expires.Time, Remember: remember == 1}
+		if sess.State(now, policy) == session.Active {
+			subs = append(subs, sub)
+		}
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, 0, err
+	}
 	body, err := json.Marshal(m)
 	if err != nil {
 		return 0, 0, err

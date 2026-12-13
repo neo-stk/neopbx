@@ -354,6 +354,8 @@
     "chat_self": "Aceea ești tu.",
     "chat_settings_invalid": "O valoare este în afara intervalului permis.",
     "chat_show_invalid": "Afișarea este team, external, waiting, mine sau closed.",
+    "chat_sms_call_instead": "Nu poți trimite un SMS la acest număr. Sună la numărul de urgență.",
+    "chat_sms_not_allowed": "Nu poți trimite un SMS la acest număr.",
     "chat_sms_number_not_found": "Acest număr SMS nu există.",
     "chat_sms_number_taken": "Acest număr primește deja SMS-uri.",
     "chat_sms_settings_invalid": "Furnizorul sau o cheie nu este validă.",

@@ -354,6 +354,8 @@
     "chat_self": "C'est vous.",
     "chat_settings_invalid": "Une valeur est hors plage.",
     "chat_show_invalid": "Le filtre doit être team, external, waiting, mine ou closed.",
+    "chat_sms_call_instead": "Vous ne pouvez pas envoyer de SMS à ce numéro. Appelez plutôt le numéro d’urgence.",
+    "chat_sms_not_allowed": "Vous ne pouvez pas envoyer de SMS à ce numéro.",
     "chat_sms_number_not_found": "Ce numéro SMS n'existe pas.",
     "chat_sms_number_taken": "Ce numéro reçoit déjà des SMS.",
     "chat_sms_settings_invalid": "Le fournisseur ou une clé n'est pas valide.",
