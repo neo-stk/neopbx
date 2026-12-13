@@ -86,6 +86,47 @@ func TestPostgresRestoreTakesDataButNotStatements(t *testing.T) {
 	}
 }
 
+func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	source.setConfig("timezone", "Europe/Berlin")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	var available bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions
+		WHERE name = 'hstore' AND installed_version IS NULL)`).Scan(&available); err != nil {
+		t.Fatal(err)
+	}
+	if !available {
+		t.Skip("the test needs hstore available and not already installed")
+	}
+	if _, err := target.env.Store.Exec(ctx, `CREATE EXTENSION hstore`); err != nil {
+		t.Fatal(err)
+	}
+	target.setConfig("timezone", "UTC")
+	before := target.read("data/secret")
+	options := StageOptions{Secret: source.read("data/secret")}
+	if _, err := target.restore(info.Path, options); err == nil || !strings.Contains(err.Error(), "hstore") ||
+		!strings.Contains(err.Error(), "another schema") || !strings.Contains(err.Error(), "a schema of its own") {
+		t.Error("restore must name the extension and explain how to keep it")
+	}
+	var kept bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'hstore'
+		AND extnamespace = current_schema()::regnamespace)`).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if !kept || target.config("timezone") != "UTC" || target.read("data/secret") != before {
+		t.Fatal("restore changed the extension, settings or files")
+	}
+	other := newInstall(t, "postgres")
+	if _, err := other.restore(info.Path, options); err != nil || other.config("timezone") != "Europe/Berlin" {
+		t.Fatal("an extension in another schema must not prevent a restore")
+	}
+}
+
 func TestPostgresRestoreLoadsAtBackupVersionBeforeUpgrading(t *testing.T) {
 	ctx := t.Context()
 	source := newInstall(t, "postgres")

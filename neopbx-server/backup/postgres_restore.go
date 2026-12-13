@@ -42,9 +42,14 @@ func restorePostgres(ctx context.Context, env Env, plan *Plan) error {
 	}
 	defer conn.Close(ctx)
 	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		var target string
-		if err := tx.QueryRow(ctx, `SELECT current_schema()`).Scan(&target); err != nil {
+		var target, extension string
+		if err := tx.QueryRow(ctx, `SELECT n.nspname, COALESCE(e.extname, '') FROM pg_catalog.pg_namespace n
+			LEFT JOIN pg_catalog.pg_extension e ON e.extnamespace = n.oid
+			WHERE n.nspname = current_schema() ORDER BY e.extname LIMIT 1`).Scan(&target, &extension); err != nil {
 			return err
+		}
+		if extension != "" {
+			return fmt.Errorf("PostgreSQL extension %q is installed in schema %q; move it to another schema or give NeoPBX a schema of its own before restoring", extension, target)
 		}
 		current := pgx.Identifier{target}.Sanitize()
 		old := pgx.Identifier{"neopbx_before_restore_" + plan.ID}.Sanitize()

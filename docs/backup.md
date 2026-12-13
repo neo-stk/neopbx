@@ -167,7 +167,9 @@ password, which it gets in `PGPASSWORD`.
 
 NeoPBX rebuilds the schema from its own migrations up to the version recorded in the backup.
 It reads only the table rows and sequence positions for that schema, including from older backups.
-On startup it applies the remaining migrations. The `backup.restored` audit entry counts skipped
+On startup it applies the remaining migrations. If the target schema contains a PostgreSQL
+extension, move it to another schema or give NeoPBX a schema of its own before restoring.
+The `backup.restored` audit entry counts skipped
 lines by kind in `skipped_postgres_lines`, including definitions, comments and data for extra tables.
 If the backup lacks required data or has a different migration history, restore stops and keeps
 the previous installation. Use a complete backup from a compatible NeoPBX release.
