@@ -2983,7 +2983,7 @@ jobs:
       - name: Start CUPS for the runner's desktop account
         if: matrix.part == 'linux'
         run: |
-          sudo usermod -aG lpadmin "$USER"
+          sudo usermod -aG lpadmin,sudo "$USER"
           sudo systemctl start cups
           lpstat -r
 
