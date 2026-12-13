@@ -261,7 +261,8 @@ export const FromMenu = v.object({
 	id: v.string(),
 	published: v.boolean(),
 	left: v.array(v.string()),
-	moved: v.number()
+	moved: v.number(),
+	skipped: v.optional(v.number())
 });
 export type FromMenu = v.InferOutput<typeof FromMenu>;
 

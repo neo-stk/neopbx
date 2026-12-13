@@ -41,7 +41,7 @@ func TestAMenuBecomesAFlowThatChecksClean(t *testing.T) {
 		next[e.From+"."+e.Port] = e.To
 	}
 	for from, to := range map[string]string{"start.next": "hours", "hours.open": "menu", "hours.closed": "to_closed",
-		"hours.break": "menu", "hours.holiday": "menu", "menu.1": "to_key_1", "menu.2": "menu", "menu.3": "lang_3",
+		"hours.break": "to_closed", "hours.holiday": "to_closed", "menu.1": "to_key_1", "menu.2": "menu", "menu.3": "lang_3",
 		"lang_3.next": "menu", "menu.9": "goodbye", "menu.*": "goodbye", "menu.timeout": "to_timeout", "menu.invalid": "end_invalid"} {
 		if next[from] != to {
 			t.Errorf("%s leads to %q, want %q", from, next[from], to)

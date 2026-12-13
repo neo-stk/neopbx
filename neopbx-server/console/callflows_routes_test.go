@@ -484,6 +484,19 @@ func TestACallFlowIsMadeFromAVoiceMenu(t *testing.T) {
 		}
 		// The menu stays
 		owner.do("GET", "/api/ivr-menus/"+menu, nil).want(t, 200, "menu stays")
+		local := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "501", "name": "Local", "options": []any{map[string]any{"key": "1", "action": "end_call"}}}).want(t, 201, "local menu").data()["id"].(string)
+		line := owner.do("POST", "/api/dids", map[string]any{"number": "+493023125301", "trunk_id": trunk, "destination": map[string]any{"kind": "ivr_menu", "id": local}}).want(t, 201, "local line").data()["id"].(string)
+		if err := db.SetConfig(t.Context(), access.MultiCompanyKey, "1"); err != nil {
+			t.Fatal(err)
+		}
+		copy := owner.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": local, "department_id": sales, "number": "311", "move_numbers": true}).want(t, 201, "copy to another company").data()
+		if copy["published"] != true || copy["moved"] != float64(0) || copy["skipped"] != float64(1) {
+			t.Errorf("cross-company move: %v", copy)
+		}
+		keptLine := owner.do("GET", "/api/dids/"+line, nil).want(t, 200, "kept line").data()["destination"].(map[string]any)
+		if keptLine["kind"] != "ivr_menu" || keptLine["id"] != local {
+			t.Errorf("number lost its route: %v", keptLine)
+		}
 	})
 }
 

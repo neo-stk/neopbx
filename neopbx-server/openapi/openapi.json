@@ -78963,6 +78963,11 @@
             "type": "integer",
             "minimum": 0,
             "description": "The numbers that send calls to the flow now."
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Numbers left with the menu because they cannot reach the flow or the editor cannot change them."
           }
         }
       },

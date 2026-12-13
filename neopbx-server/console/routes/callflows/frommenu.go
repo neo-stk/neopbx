@@ -41,7 +41,8 @@ type FromMenu struct {
 	// (callflows.Left*).
 	Left []string `json:"left"`
 	// Moved counts the numbers that send calls to the flow now.
-	Moved int `json:"moved"`
+	Moved   int `json:"moved"`
+	Skipped int `json:"skipped,omitempty"`
 }
 
 // fromMenu makes a flow from a voice menu (#956): it does what the menu
@@ -125,7 +126,7 @@ func (h *handlers) fromMenu(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if in.MoveNumbers {
-			out.Moved, err = moveNumbers(ctx, r, tx, menuID, id)
+			err = moveNumbers(ctx, r, tx, menuID, &out)
 		}
 		return err
 	}) {
@@ -142,11 +143,11 @@ func sameSet(a, b []string) bool {
 
 // moveNumbers sends the numbers that sent calls to the menu to the flow,
 // those the person may change (number.edit in their department).
-func moveNumbers(ctx context.Context, r *http.Request, tx *store.Tx, menu, flow int64) (int, error) {
+func moveNumbers(ctx context.Context, r *http.Request, tx *store.Tx, menu int64, out *FromMenu) error {
 	rows, err := tx.Query(ctx, `SELECT id, number, department_id FROM dids WHERE destination_kind = ? AND destination_id = ? ORDER BY number`,
 		ivr.Kind, strconv.FormatInt(menu, 10))
 	if err != nil {
-		return 0, err
+		return err
 	}
 	type did struct {
 		id, dept int64
@@ -157,30 +158,38 @@ func moveNumbers(ctx context.Context, r *http.Request, tx *store.Tx, menu, flow 
 		var d did
 		if err := rows.Scan(&d.id, &d.number, &d.dept); err != nil {
 			rows.Close()
-			return 0, err
+			return err
 		}
 		list = append(list, d)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return 0, err
+		return err
 	}
 	g := authn.Grants(r)
-	moved := 0
+	destination := calling.Destination{Kind: callflows.Kind, ID: out.ID}
 	for _, d := range list {
 		if !g.HasIn("number.edit", d.dept) {
+			out.Skipped++
+			continue
+		}
+		if err := calling.CheckDestination(ctx, tx, &destination, d.dept); err != nil {
+			if !errors.Is(err, calling.ErrDestinationInvalid) {
+				return err
+			}
+			out.Skipped++
 			continue
 		}
 		if _, err := tx.Exec(ctx, `UPDATE dids SET destination_kind = ?, destination_id = ? WHERE id = ?`,
-			callflows.Kind, strconv.FormatInt(flow, 10), d.id); err != nil {
-			return 0, err
+			destination.Kind, destination.ID, d.id); err != nil {
+			return err
 		}
 		if err := auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "did.updated", TargetType: "did",
 			TargetID: routeutil.IDText(d.id), DepartmentID: d.dept,
-			Details: map[string]any{"number": d.number, "destination": calling.Destination{Kind: callflows.Kind, ID: strconv.FormatInt(flow, 10)}}}); err != nil {
-			return 0, err
+			Details: map[string]any{"number": d.number, "destination": destination}}); err != nil {
+			return err
 		}
-		moved++
+		out.Moved++
 	}
-	return moved, nil
+	return nil
 }

@@ -72,13 +72,17 @@ func FromMenu(m ivr.Menu) (Document, []string) {
 		b.node("hours", TypeOfficeHours, 200, OfficeHoursConfig{ScheduleID: m.ScheduleID})
 		b.edge("start", "next", "hours")
 		b.edge("hours", "open", "menu")
+		closed := "menu"
+		if m.ClosedDestination != nil {
+			closed = b.transfer("closed", m.ClosedDestination)
+		}
+		b.edge("hours", "closed", closed)
 		for _, s := range []struct {
 			port string
 			dest *calling.Destination
-		}{{"closed", m.ClosedDestination}, {"break", m.BreakDestination}, {"holiday", m.HolidayDestination}} {
-			// A state without a destination plays the menu, as the menu does
+		}{{"break", m.BreakDestination}, {"holiday", m.HolidayDestination}} {
 			if s.dest == nil {
-				b.edge("hours", s.port, "menu")
+				b.edge("hours", s.port, closed)
 				continue
 			}
 			b.edge("hours", s.port, b.transfer(s.port, s.dest))

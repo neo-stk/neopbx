@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 )
@@ -42,6 +43,26 @@ func (o outcome) String() string {
 // the greeting (one group, then the next after a pause) and says what
 // happened.
 func runParity(t *testing.T, m ivr.Menu, asFlow bool, keys []string) outcome {
+	return runAtHours(t, m, asFlow, keys, engine.HoursOpen)
+}
+
+func TestConvertedMenuInheritsTheClosedDestination(t *testing.T) {
+	menu := parityMenu()
+	menu.OfficeHours = calling.OfficeHours{ScheduleID: "9", ClosedDestination: &calling.Destination{Kind: calling.KindExtension, ID: "alice"}}
+	for _, state := range []engine.HoursState{engine.HoursBreak, engine.HoursHoliday} {
+		original := runAtHours(t, menu, false, nil, state)
+		converted := runAtHours(t, menu, true, nil, state)
+		if original.rang != "alice" || original != converted {
+			t.Errorf("%s: menu %v, flow %v", state, original, converted)
+		}
+	}
+	menu.BreakDestination = toBob()
+	if got := runAtHours(t, menu, true, nil, engine.HoursBreak); got.rang != "bob" {
+		t.Errorf("explicit break: %v", got)
+	}
+}
+
+func runAtHours(t *testing.T, m ivr.Menu, asFlow bool, keys []string, state engine.HoursState) outcome {
 	t.Helper()
 	var h *harness
 	if asFlow {
@@ -68,6 +89,7 @@ func runParity(t *testing.T, m ivr.Menu, asFlow bool, keys []string) outcome {
 			rang = "alice"
 		}
 	}
+	h.hours[m.ScheduleID] = state
 	h.callIn()
 	h.advance(3 * time.Second)
 	for _, k := range keys {

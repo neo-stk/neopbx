@@ -356,12 +356,13 @@ after hours (681) and a support triage draft (682).
 
 `POST /api/call-flows/from-menu` (`neopbx call-flows from-menu`, the menu page's **Turn into a
 call flow**) makes a flow that does what a voice menu does, on a number of its own: the menu's
-office hours with their destinations (a state without one plays the menu), the greeting for every
+office hours (breaks and holidays without their own destination use the closed destination,
+or the menu if there is none), the greeting for every
 language with what each key says, each key's destination, repeat, hang up and language keys, and
 where calls go when no key or only wrong keys come. It is published when it checks clean. With
 `move_numbers` the numbers that send calls to the menu send them to the flow, those the person may
-change with `number.edit` (each a `did.updated` audit entry). The menu stays until someone deletes
-it.
+change with `number.edit` (each a `did.updated` audit entry). Numbers that cannot reach the flow
+or that the editor cannot change stay with the menu. The result counts them as `skipped`.
 
 The answer lists what the flow leaves out: an uploaded greeting (the flow says the greeting's
 prompt), dialling an extension during the menu, the language by the caller's number, greetings of
