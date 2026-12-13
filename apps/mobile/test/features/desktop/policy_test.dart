@@ -21,6 +21,7 @@ import 'package:neopbx/features/desktop/shortcuts/hotkey.dart';
 import 'package:neopbx/features/sign_in/sign_in_controller.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 void main() {
   group('DesktopPolicy.parse', () {
@@ -427,6 +428,7 @@ void main() {
       );
       container.read(routerProvider).go('/settings');
       await tester.pumpAndSettle();
+      await openSettingsTopic(tester, 'computer');
       await tester.scrollUntilVisible(find.byKey(const ValueKey('desktop-policy-refused')), 300);
       expect(find.text('A policy file was found but is not used: $words.'), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
@@ -439,6 +441,7 @@ void main() {
     );
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
+    await openSettingsTopic(tester, 'computer');
     expect(find.byKey(const ValueKey('desktop-policy-refused')), findsNothing);
     expect(find.textContaining('policy file'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
@@ -478,6 +481,7 @@ void main() {
     );
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
+    await openSettingsTopic(tester, 'computer');
     await tester.scrollUntilVisible(find.byKey(const ValueKey('desktop-preset-server')), 300);
     expect(find.text('Your administrator set this server: \u2066pbx.fernhill-it.de:8443\u2069'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
