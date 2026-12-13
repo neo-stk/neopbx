@@ -41,14 +41,13 @@ type flowTime struct {
 
 // app is one call in one flow.
 type app struct {
-	entered     time.Time
-	duration    time.Duration
-	budget      flowTime
-	callLimited bool
-	r           *Runtime
-	run         *Running
-	ref         engine.Ref
-	p           *Program
+	entered  time.Time
+	duration time.Duration
+	budget   flowTime
+	r        *Runtime
+	run      *Running
+	ref      engine.Ref
+	p        *Program
 
 	vars      map[string]expr.Value
 	languages []string
@@ -107,7 +106,6 @@ func (a *app) Enter(c *engine.Call) {
 		a.budget.limit = max(a.budget.limit, own)
 		left := a.budget.limit - a.budget.used
 		a.duration = min(own, left)
-		a.callLimited = a.budget.used > 0 && left <= own
 	}
 	if visits > MaxVisits {
 		c.CloseSegmentWith(ResultLoopLimit, "")
@@ -144,8 +142,7 @@ func (a *app) Enter(c *engine.Call) {
 	a.loops = map[string]int{}
 	a.languages = a.chooseLanguages(c)
 	a.entered = c.Now()
-	if a.duration <= 0 {
-		a.limit(c, "call_seconds")
+	if a.expire(c) {
 		return
 	}
 	c.After("limit", a.duration)
@@ -250,7 +247,7 @@ func (a *app) set(c *engine.Call, name string, v expr.Value) error {
 
 // goTo runs a node.
 func (a *app) goTo(c *engine.Call, id string) {
-	if a.gone(c) || a.st == stDone {
+	if a.gone(c) || a.st == stDone || a.expire(c) {
 		return
 	}
 	n := a.p.Nodes[id]
@@ -651,7 +648,7 @@ func safeName(s string) string {
 }
 
 func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
-	if a.st == stDone && a.next == nil {
+	if (a.st == stDone && a.next == nil) || a.expire(c) {
 		return
 	}
 	switch ev := ev.(type) {
@@ -807,16 +804,20 @@ func (a *app) notice(c *engine.Call, prompt string, next func(c *engine.Call)) {
 	next(c)
 }
 
-func (a *app) Timer(c *engine.Call, name string) {
-	if a.st == stDone {
-		return
+func (a *app) expire(c *engine.Call) bool {
+	if a.st == stDone || c.Now().Sub(a.entered) < a.duration {
+		return false
 	}
-	if name == "limit" || c.Now().Sub(a.entered) >= a.duration {
-		if a.callLimited {
-			a.limit(c, "call_seconds")
-		} else {
-			a.limit(c, "max_seconds")
-		}
+	if a.st == stRecording && a.recording != "" {
+		c.DiscardRecording(a.recording)
+		a.recording = ""
+	}
+	a.limit(c, "call_seconds")
+	return true
+}
+
+func (a *app) Timer(c *engine.Call, name string) {
+	if a.st == stDone || a.expire(c) {
 		return
 	}
 	switch name {
@@ -937,6 +938,9 @@ func (a *app) end(c *engine.Call, result string) {
 // fail ends the flow after a mistake that only shows while it runs: the
 // call goes to the fallback, or hears that the service is not available.
 func (a *app) fail(c *engine.Call, err error) {
+	if a.expire(c) {
+		return
+	}
 	c.Logger().Warn("call flow failed", "flow", a.ref.ID, "node", nodeID(a.node), "err", err)
 	a.stop(c, ResultError, errorText(err))
 }
@@ -1057,6 +1061,9 @@ func (a *app) transfer(c *engine.Call, cfg *TransferConfig) {
 		a.fail(c, errors.New("the destination is in another company"))
 		return
 	}
+	if a.expire(c) {
+		return
+	}
 	a.st = stDone
 	a.trace(c, "end", "", ResultTransfer+": "+string(ref.Kind)+" "+ref.ID)
 	a.closeSegment(c, ResultTransfer)
@@ -1126,7 +1133,7 @@ func (a *app) async2(c *engine.Call, timeout time.Duration, work func(ctx contex
 		res := work(ctx)
 		cancel()
 		_ = eng.Exec(context.Background(), func() {
-			if a.gone(c) || a.token != token || a.st != stAsync {
+			if a.gone(c) || a.token != token || a.st != stAsync || a.expire(c) {
 				return
 			}
 			c.Cancel("async")
