@@ -48,12 +48,10 @@ class _CallPageSettingsViewState extends ConsumerState<CallPageSettingsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The field's own label is the heading: no second one above it.
-        const SizedBox(height: NeoSpace.s5),
         NeoTextField(
           fieldKey: const ValueKey('desktop-call-page'),
-          label: l10n.desktopCallPageTitle,
-          hint: 'https://crm.example.com/search?number={number}',
+          label: l10n.addAddress,
+          hint: 'https://crm.example/{number}',
           controller: _field,
           keyboardType: TextInputType.url,
           textDirection: TextDirection.ltr,

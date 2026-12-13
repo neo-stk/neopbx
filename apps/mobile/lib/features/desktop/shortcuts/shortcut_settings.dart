@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
+import '../../settings/setting_target.dart';
 import '../policy.dart';
 import 'global_shortcuts.dart';
 import 'hotkey.dart';
@@ -15,7 +16,9 @@ import 'hotkey.dart';
 /// selected number, Answer and Hang up, each with its keys. A click on a row
 /// waits for new keys; Backspace takes the shortcut away, Esc keeps it.
 class ShortcutSettings extends ConsumerStatefulWidget {
-  const ShortcutSettings({super.key});
+  const ShortcutSettings({super.key, this.target});
+
+  final SettingTarget? target;
 
   @override
   ConsumerState<ShortcutSettings> createState() => _ShortcutSettingsState();
@@ -102,9 +105,7 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
       onKeyEvent: _onKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GroupLabel(l10n.desktopShortcutsTitle),
-          const Hairline(),
+        children: <Widget>[
           if (supported == false)
             Padding(
               key: const ValueKey('desktop-shortcuts-unsupported'),
@@ -134,7 +135,7 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
                   ),
                 ),
               ),
-        ],
+        ].map((row) => widget.target?.mark(row) ?? row).toList(),
       ),
     );
   }
