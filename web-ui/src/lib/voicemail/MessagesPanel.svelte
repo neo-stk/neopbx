@@ -39,15 +39,13 @@
 
 	interface Props {
 		box: MyBox;
-		/** The person's boxes, as forward targets */
-		boxes: readonly MyBox[];
 		canDelete: boolean;
 		open?: string | null;
 		onopened?: () => void;
 		onchanged?: () => void;
 	}
 
-	let { box, boxes, canDelete, open = null, onopened, onchanged }: Props = $props();
+	let { box, canDelete, open = null, onopened, onchanged }: Props = $props();
 
 	const PAGE_SIZE = 50;
 	type Filter = '' | 'new' | 'heard';
@@ -261,13 +259,7 @@
 	/>
 {/if}
 {#if forwarding}
-	<ForwardDialog
-		message={forwarding}
-		{box}
-		{boxes}
-		onclose={() => (forwarding = null)}
-		onforwarded={changed}
-	/>
+	<ForwardDialog message={forwarding} {box} onclose={() => (forwarding = null)} onforwarded={changed} />
 {/if}
 
 <style>

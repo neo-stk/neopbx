@@ -36,6 +36,7 @@ class DesktopPolicy {
     this.server,
     this.startAtSignIn,
     this.openPhoneLinks,
+    this.faxPrinter,
     this.shortcuts = const {},
     this.callPage,
     this.problems = const [],
@@ -139,7 +140,7 @@ class DesktopPolicy {
       problems.add('call_page_not_object');
     }
 
-    const known = {'server', 'start_at_sign_in', 'open_phone_links', 'shortcuts', 'call_page'};
+    const known = {'server', 'start_at_sign_in', 'open_phone_links', 'fax_printer', 'shortcuts', 'call_page'};
     for (final k in raw.keys.where((k) => !known.contains(k))) {
       problems.add('unknown_key:${policyProblemField(k)}');
     }
@@ -147,6 +148,7 @@ class DesktopPolicy {
       server: server,
       startAtSignIn: flag('start_at_sign_in'),
       openPhoneLinks: flag('open_phone_links'),
+      faxPrinter: flag('fax_printer'),
       shortcuts: shortcuts,
       callPage: callPage,
       problems: problems,
@@ -158,6 +160,7 @@ class DesktopPolicy {
   final String? server;
   final bool? startAtSignIn;
   final bool? openPhoneLinks;
+  final bool? faxPrinter;
 
   /// The shortcuts the administrator set; null for none.
   final Map<ShortcutAction, Hotkey?> shortcuts;
@@ -178,7 +181,7 @@ class DesktopPolicy {
 
   /// Whether anything is fixed for the person.
   bool get locksSomething =>
-      startAtSignIn != null || openPhoneLinks != null || shortcuts.isNotEmpty || callPage != null;
+      startAtSignIn != null || openPhoneLinks != null || faxPrinter != null || shortcuts.isNotEmpty || callPage != null;
 }
 
 /// A field name from the file as a problem code may show it: letters,

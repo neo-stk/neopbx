@@ -42,9 +42,6 @@ type office struct {
 func newOffice(t *testing.T, db *store.DB) *office {
 	t.Helper()
 	o := &office{t: t, ctx: context.Background(), db: db, dev: map[int64]int64{}}
-	if _, err := db.Migrate(o.ctx); err != nil {
-		t.Fatal(err)
-	}
 	var err error
 	if o.calls, err = calling.New(db, testSecret); err != nil {
 		t.Fatal(err)
@@ -131,7 +128,7 @@ func (o *office) publish(dept int64) {
 func ids(s Seen) []int64 { return s.IDs }
 
 func TestAnExtensionSeesItsDepartmentThePublishedAndTheSharedOnes(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		if got := ids(o.world().SeenFrom(o.ben)); !slices.Equal(got, []int64{o.main}) {
 			t.Fatalf("ben sees %v, want only main %d", got, o.main)
@@ -157,7 +154,7 @@ func TestAnExtensionSeesItsDepartmentThePublishedAndTheSharedOnes(t *testing.T) 
 }
 
 func TestMultiCompanyModeKeepsEveryCompanyToItself(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		if err := o.setRules(Rules{DepartmentID: o.support, Pickup: PickupDepartment, SharedWith: IDs{o.main}}); err != nil {
 			t.Fatal(err)
@@ -179,7 +176,7 @@ func TestMultiCompanyModeKeepsEveryCompanyToItself(t *testing.T) {
 }
 
 func TestPickupFollowsTheDepartmentsRuleAndCallControl(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		w := o.world()
 		if !w.MayPickUp(o.ada, o.ben) || w.MayPickUp(o.mira, o.ben) {
@@ -232,7 +229,7 @@ type mailboxes map[int64]bool
 func (m mailboxes) Mailboxes(context.Context) (map[int64]bool, error) { return m, nil }
 
 func TestThePartGivesEveryDeviceTheScopeOfItsPerson(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		m := o.model()
 		files, err := astconf.Render(m.Asterisk)
@@ -291,7 +288,7 @@ type statuses map[int64]Status
 func (s statuses) Statuses(context.Context) (map[int64]Status, error) { return s, nil }
 
 func TestTheServicePushesDoNotDisturbAndAwayToAsterisk(t *testing.T) {
-	db := storetest.SQLite(t)
+	db := storetest.Migrated(t)
 	o := newOffice(t, db)
 	bus := events.NewBus()
 	sub := bus.Subscribe(TypeChanged)
@@ -335,7 +332,7 @@ func TestTheServicePushesDoNotDisturbAndAwayToAsterisk(t *testing.T) {
 }
 
 func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
-	db := storetest.SQLite(t)
+	db := storetest.Migrated(t)
 	o := newOffice(t, db)
 	w := o.world()
 	dev := func(x int64) string { return strconv.FormatInt(o.dev[x], 10) }
@@ -389,7 +386,7 @@ func TestEntriesFollowTheCallsAndTheRegistrations(t *testing.T) {
 }
 
 func TestSetMessagesSetsTheMailboxOfTheExtension(t *testing.T) {
-	db := storetest.SQLite(t)
+	db := storetest.Migrated(t)
 	o := newOffice(t, db)
 	s := New(Options{DB: db})
 	if err := s.SetMessages(o.ctx, o.ben, 2, 1); err != nil {
@@ -409,7 +406,7 @@ func TestSetMessagesSetsTheMailboxOfTheExtension(t *testing.T) {
 }
 
 func TestARoleChangeThatChangesTheScopesTellsTheLink(t *testing.T) {
-	db := storetest.SQLite(t)
+	db := storetest.Migrated(t)
 	o := newOffice(t, db)
 	s := New(Options{DB: db})
 	l := &link{port: fake.New(clock.NewManual(time.Now()), fake.Options{})}
@@ -432,7 +429,7 @@ func TestARoleChangeThatChangesTheScopesTellsTheLink(t *testing.T) {
 // moment, not after the next refresh (#352). Departments of one company
 // and two companies in multi-company mode.
 func TestTheServicesPickupRuleIsNeverStale(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		svc := New(Options{DB: db, Refresh: time.Hour})
 		ext := func(id int64) engine.Extension { return engine.Extension{ID: strconv.FormatInt(id, 10)} }

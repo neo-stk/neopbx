@@ -76,6 +76,7 @@ Section "Uninstall"
   !insertmacro DropScheme "tel"
   !insertmacro DropScheme "callto"
   !insertmacro DropScheme "sip"
+  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --dir "$APPDATA\NeoPBX\fax-printer"'
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd

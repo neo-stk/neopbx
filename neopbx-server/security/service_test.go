@@ -37,14 +37,6 @@ func (c *clock) Add(d time.Duration) {
 	c.mu.Unlock()
 }
 
-func migrated(t *testing.T, db *store.DB) *store.DB {
-	t.Helper()
-	if _, err := db.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	return db
-}
-
 func newService(t *testing.T, db *store.DB, clk *clock, change func(*Settings)) *Service {
 	t.Helper()
 	s := New(Options{DB: db, Now: clk.Now})
@@ -76,9 +68,8 @@ func fail(s *Service, kind, addr string, n int) bool {
 }
 
 func TestRepeatedWrongSIPPasswordsBlockTheAddress(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		db = migrated(t, db)
 		clk := newClock()
 		s := newService(t, db, clk, func(set *Settings) { set.SIPPasswordFailures, set.SIPBlockSeconds = 5, 3600 })
 		changes := 0
@@ -115,7 +106,7 @@ func TestRepeatedWrongSIPPasswordsBlockTheAddress(t *testing.T) {
 }
 
 func TestFailuresSpreadWiderThanTheWindowDoNotBlock(t *testing.T) {
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, func(set *Settings) { set.SIPUnknownUsers, set.SIPWindowSeconds = 3, 60 })
 	for range 6 {
@@ -130,7 +121,7 @@ func TestFailuresSpreadWiderThanTheWindowDoNotBlock(t *testing.T) {
 }
 
 func TestAnIPv6BlockCoversTheWholeSlash64(t *testing.T) {
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, func(set *Settings) { set.SIPBadRequests = 3 })
 	// A scanner that moves through its /64 counts as one host.
@@ -148,7 +139,7 @@ func TestAnIPv6BlockCoversTheWholeSlash64(t *testing.T) {
 
 func TestAnAllowedOrKnownAddressIsNeverBlockedAutomatically(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, func(set *Settings) { set.SIPPasswordFailures = 3 })
 	if err := db.InTx(ctx, func(tx *store.Tx) error {
@@ -179,7 +170,7 @@ func TestAnAllowedOrKnownAddressIsNeverBlockedAutomatically(t *testing.T) {
 }
 
 func TestSecurityEventsOfPJSIPCount(t *testing.T) {
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, func(set *Settings) { set.SIPUnknownUsers, set.SIPPasswordFailures = 2, 2 })
 	ctx := context.Background()
@@ -209,9 +200,8 @@ func TestSecurityEventsOfPJSIPCount(t *testing.T) {
 }
 
 func TestTheBlockSurvivesARestartAndEndsWithItsTime(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		db = migrated(t, db)
 		clk := newClock()
 		s := newService(t, db, clk, func(set *Settings) { set.SIPUnknownUsers, set.SIPBlockSeconds = 2, 600 })
 		fail(s, SourceSIPUnknownUser, "203.0.113.50", 2)
@@ -239,7 +229,7 @@ func TestTheBlockSurvivesARestartAndEndsWithItsTime(t *testing.T) {
 
 func TestTheLocalUnblockReachesARunningServer(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	running := newService(t, db, clk, func(set *Settings) { set.WebFailures = 2 })
 	running.HandleSignIn(ctx, "admin", "2001:db8:aa:bb::/64", false)
@@ -269,7 +259,7 @@ func TestTheLocalUnblockReachesARunningServer(t *testing.T) {
 
 func TestWouldBlockSeesTheChangeBeforeItIsMade(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	s := newService(t, db, newClock(), nil)
 	block := func(p string) func([]Rule) []Rule {
 		return func(rules []Rule) []Rule {
@@ -302,7 +292,7 @@ func (f *fakeNotifier) Notify(_ context.Context, _ Settings, n []Notice) error {
 
 func TestNoticesGoOutAtMostOncePerInterval(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	n := &fakeNotifier{}
 	s := newService(t, db, clk, func(set *Settings) { set.SIPUnknownUsers, set.NotifyIntervalSeconds = 1, 600 })
@@ -346,9 +336,8 @@ func TestNoticesGoOutAtMostOncePerInterval(t *testing.T) {
 }
 
 func TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		db = migrated(t, db)
 		clk := newClock()
 		body := "# test list\n203.0.113.0/26\n198.51.100.7 ; scanner\n2001:db8:dead::/48\n192.0.2.44\nnot-an-address\n127.0.0.1\n"
 		s := New(Options{DB: db, Now: clk.Now, Fetch: func(context.Context, string) ([]byte, error) { return []byte(body), nil }})
@@ -401,7 +390,7 @@ func TestAFeedBlocksItsAddressesButNeverAKnownOrTheCreatorsOne(t *testing.T) {
 
 func TestTheACLDeniesBlocksAndPermitsAllowsAndTrunksButNeverTheServer(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, nil)
 	if err := db.InTx(ctx, func(tx *store.Tx) error {
@@ -508,7 +497,7 @@ func TestPasswordPolicyNamesEveryBrokenRule(t *testing.T) {
 
 func TestWeakPasswordsAreFlaggedUntilThePasswordChanges(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	now := time.Now()
 	id, err := db.Insert(ctx, `INSERT INTO accounts (username, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?)`,
 		"mia", "hash-one", store.TimeValue(now), store.TimeValue(now))

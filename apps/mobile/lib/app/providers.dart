@@ -5,14 +5,17 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/api/api_caller.dart';
 import '../core/api/app_session.dart';
 import '../core/api/cookie_jar.dart';
 import '../core/api/server_address.dart';
 import '../core/events/live_events.dart';
+import '../core/logging/app_log.dart';
 import '../core/phone_systems/connection.dart';
 import '../core/phone_systems/phone_system.dart';
 import '../core/phone_systems/phone_systems_repository.dart';
@@ -244,6 +247,14 @@ final phoneSystemsRepositoryProvider = Provider<PhoneSystemsRepository>((ref) {
     preferences: ref.watch(preferencesProvider),
     secrets: ref.watch(secretStoreProvider),
     allowPlainHttp: ref.watch(appConfigProvider).allowPlainHttp,
+    // A refused delete that went through later: the notes of its session go.
+    onEndedDeleted: (systemId, sessionId) async {
+      try {
+        await ref.read(spentTokenNotesProvider)?.drop(systemId, sessionId);
+      } on Object {
+        // A note of an ended session names a token never sent.
+      }
+    },
   );
   ref.onDispose(repo.dispose);
   return repo;
@@ -269,6 +280,16 @@ class SessionDeleteFailures extends Notifier<Set<String>> {
 /// never ends a newer sign-in to the same phone system.
 typedef EndedSession = ({String sessionId, String keyId});
 
+/// The phone systems with a call up here now (the call service sets it).
+final systemsInCallProvider = NotifierProvider<SystemsInCall, Set<String>>(SystemsInCall.new);
+
+class SystemsInCall extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const {};
+
+  void set(Set<String> ids) => state = ids;
+}
+
 /// The phone systems on this phone and the active one.
 final phoneSystemsProvider = AsyncNotifierProvider<PhoneSystemsController, PhoneSystems>(PhoneSystemsController.new);
 
@@ -277,8 +298,17 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   PhoneSystemsRepository get _repo => ref.read(phoneSystemsRepositoryProvider);
   final _signingOut = <String, Future<void>>{};
 
+  /// Automatic sign-outs waiting for the last call of their system to end.
+  final _afterCall = <String, ({AppSignOutReason reason, EndedSession? session})>{};
+
   @override
   Future<PhoneSystems> build() async {
+    ref.listen(systemsInCallProvider, (_, inCall) {
+      for (final id in _afterCall.keys.where((id) => !inCall.contains(id)).toList()) {
+        final waiting = _afterCall.remove(id)!;
+        unawaited(_markSignedOut(id, reason: waiting.reason, session: waiting.session));
+      }
+    });
     final loaded = await _repo.load();
     // Deletes the keyring refused before (a sign-out, a removed system).
     unawaited(_repo.retryDeletes());
@@ -317,10 +347,45 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
   /// Ends [system]'s session here; a delete the store refuses is tried
   /// again by the repository and shown in Settings.
   Future<bool> _forgetQuietly(PhoneSystem system, {String? sessionId}) async {
+    if (!await _repo.endSession(system, sessionId: sessionId)) return false;
+    await _deleteEnded(system);
+    return true;
+  }
+
+  /// Deletes the pair of [system]'s ended session ([PhoneSystemsRepository.endSession]
+  /// first), then its notes of spent tokens (#1189). Under the refresh lock:
+  /// a renewal still under way, and its note, end first. When the lock does
+  /// not come in time (an unlock prompt held by a renewal), the keyring
+  /// queue still keeps that renewal's write before the delete, and the
+  /// notes go only after a delete that went through.
+  Future<void> _deleteEnded(PhoneSystem system) async {
+    Future<void> run() async {
+      String? sessionId;
+      try {
+        sessionId = await _repo.endedSessionOf(system);
+        await _repo.deleteEnded(system);
+      } on SessionDeleteFailed {
+        // Tried again by the repository and shown in Settings; its notes go
+        // with that delete.
+        return;
+      }
+      if (sessionId != null && sessionId.isNotEmpty) await _dropSpentNotes(system.id, sessionId);
+    }
+
     try {
-      return await _repo.forgetSession(system, sessionId: sessionId);
-    } on SessionDeleteFailed {
-      return true;
+      await ref.read(sessionRefreshLockProvider).runExclusive(system.id, run);
+    } on ApiException {
+      await run();
+    }
+  }
+
+  /// No note of [sessionId]'s tokens is on disk any more; a damaged file
+  /// goes too.
+  Future<void> _dropSpentNotes(String systemId, String sessionId) async {
+    try {
+      await ref.read(spentTokenNotesProvider)?.drop(systemId, sessionId);
+    } on Object {
+      // A note that stays names a token of an ended session: never sent.
     }
   }
 
@@ -340,6 +405,16 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
       signedOutReason: AppSignOutReason.none,
     );
     final oldKeyId = same?.installKeyId ?? '';
+    // The sessions before this one here: the one signed in, and one that
+    // ended whose pair the keyring has not deleted yet.
+    final oldSessions = <String>{};
+    if (same != null) {
+      try {
+        oldSessions.addAll([?await _repo.sessionIdOf(stored), ?await _repo.endedSessionOf(stored)]);
+      } on Object {
+        // Their notes stay; they name tokens of sessions that ended.
+      }
+    }
     // Stored first. Until it is committed below, everything stays as it was
     // (an open connection keeps its pair and install key), and a write the
     // store refuses leaves it so.
@@ -367,6 +442,11 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final committing = _repo.commitAppSession(stored, session);
     await _set(PhoneSystems(List.unmodifiable(list), stored.id));
     await committing;
+    // The sessions before are replaced in the keyring: their notes go, a
+    // damaged file too. The new session's notes are its own and stay.
+    for (final old in oldSessions) {
+      if (old.isNotEmpty && old != session.sessionId) await _dropSpentNotes(stored.id, old);
+    }
     if (oldKeyId.isNotEmpty && oldKeyId != session.keyId && oldKeyId != _repo.boundKeyId(stored)) {
       await _deleteInstallKey(oldKeyId);
     }
@@ -492,6 +572,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
           readStored: () => _repo.appSession(system),
           writeStored: (next) => _repo.saveAppSession(system, next),
           storeUnlocked: _repo.secretsUnlocked,
+          spentNotes: ref.read(spentTokenNotesProvider),
           onRevoked: (_, _) async {},
           lock: ref.read(sessionRefreshLockProvider),
         );
@@ -524,14 +605,35 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final ended = appSession == null
         ? await _sessionOf(id)
         : (sessionId: appSession.sessionId, keyId: appSession.keyId);
+    _afterCall.remove(id);
     await _markSignedOut(id, reason: AppSignOutReason.none, session: ended, onServer: appSession);
   }
 
   /// The server ended or refused the session: wipe credentials, install key
   /// and cached account data here. Only for [session], or the one signed in
   /// when this starts: a newer sign-in to the same system stays.
-  Future<void> markSignedOut(String id, {AppSignOutReason reason = AppSignOutReason.none, EndedSession? session}) =>
-      _markSignedOut(id, reason: reason, session: session);
+  ///
+  /// One the app finds by itself (a refused renewal, a revoked session)
+  /// never ends a call: while a call is up on the system, it keeps its call
+  /// engine and its connection, says that the person signs in again after
+  /// the call, and signs out once the last call has ended. One the person
+  /// asks for ([byPerson]) goes at once.
+  Future<void> markSignedOut(
+    String id, {
+    AppSignOutReason reason = AppSignOutReason.none,
+    EndedSession? session,
+    bool byPerson = false,
+  }) async {
+    if (!byPerson && ref.read(systemsInCallProvider).contains(id)) {
+      _afterCall[id] ??= (reason: reason, session: session);
+      ref
+          .read(systemReachabilityProvider.notifier)
+          .setBlock(id, const AppReachabilityBlock(kind: AppReachabilityKind.signInAfterCall));
+      return;
+    }
+    _afterCall.remove(id);
+    return _markSignedOut(id, reason: reason, session: session);
+  }
 
   Future<void> _markSignedOut(
     String id, {
@@ -586,7 +688,12 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     final ours = await _repo.endSession(system, sessionId: ended?.sessionId);
     if (!ours) {
       // A newer sign-in replaced the session: only this one's own install
-      // key goes.
+      // key goes, and a line that the session before ended during a call
+      // does not stay on the new one.
+      final reachability = ref.read(systemReachabilityProvider.notifier);
+      if (ref.read(systemReachabilityProvider)[id]?.kind == AppReachabilityKind.signInAfterCall) {
+        reachability.setBlock(id, null);
+      }
       if (keyId.isNotEmpty && keyId != _repo.boundKeyId(system)) await _deleteInstallKey(keyId);
       return;
     }
@@ -594,11 +701,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
     // after this, the app shows the system signed out.
     await _saveSignedOut(id, reason);
     if (onServer != null) await _signOutOnServer(system, onServer).timeout(serverSignOutDeadline, onTimeout: () {});
-    try {
-      await _repo.deleteEnded(system);
-    } on SessionDeleteFailed {
-      // Tried again by the repository and shown in Settings.
-    }
+    await _deleteEnded(system);
     if (keyId.isNotEmpty && keyId != _repo.boundKeyId(system)) await _deleteInstallKey(keyId);
     if (system.installKeyId.isNotEmpty && system.installKeyId != keyId && !_repo.isBound(system)) {
       await _deleteInstallKey(system.installKeyId);
@@ -645,11 +748,7 @@ class PhoneSystemsController extends AsyncNotifier<PhoneSystems> {
         if (keyId.isNotEmpty && keyId != _repo.boundKeyId(system)) await _deleteInstallKey(keyId);
         return;
       }
-      try {
-        await _repo.deleteEnded(system);
-      } on SessionDeleteFailed {
-        // Tried again by the repository and shown in Settings.
-      }
+      await _deleteEnded(system);
       final keyId = ended?.keyId ?? '';
       if (keyId.isNotEmpty && keyId != _repo.boundKeyId(system)) await _deleteInstallKey(keyId);
       if (system.installKeyId.isNotEmpty && system.installKeyId != keyId && !_repo.isBound(system)) {
@@ -729,6 +828,7 @@ final connectionProvider = FutureProvider.family<ServerConnection?, String>((ref
     readStored: () => repo.appSession(system),
     writeStored: (next) => repo.saveAppSession(system, next),
     storeUnlocked: repo.secretsUnlocked,
+    spentNotes: ref.read(spentTokenNotesProvider),
     onRevoked: (reason, _) async {
       if (!ref.mounted) return;
       await ref
@@ -762,3 +862,30 @@ final activeConnectionProvider = FutureProvider<ServerConnection?>((ref) async {
 /// Reads a typed address with the build's http rule.
 (ServerAddress?, AddressProblem?) parseAddress(Ref ref, String input) =>
     ServerAddress.parse(input, allowPlainHttp: ref.read(appConfigProvider).allowPlainHttp);
+
+/// Notes of the refresh tokens sent while the pair after them is not stored
+/// yet (#1189): a file in the app's folder on a computer, the preferences on
+/// a phone.
+final spentTokenNotesProvider = Provider<SpentTokenNotes?>((ref) {
+  if (!isDesktopPlatform) {
+    final prefs = ref.watch(preferencesProvider);
+    return PreferencesSpentTokenNotes(
+      get: prefs.getString,
+      set: (key, value) => value == null ? prefs.remove(key) : prefs.setString(key, value),
+      report: logSpentNotesProblem,
+    );
+  }
+  final dir = ref.watch(desktopAppDirectoryProvider);
+  return dir == null
+      ? null
+      : FileSpentTokenNotes('$dir${Platform.pathSeparator}session-notes', report: logSpentNotesProblem);
+});
+
+/// A problem of the notes of spent tokens, in the app's log (a computer's).
+void logSpentNotesProblem(SpentNotesProblem problem, Object? error) {
+  appLog?.log('session_notes', {'problem': problem.name, ...?(error == null ? null : errorFields(error))});
+}
+
+/// The app's own folder on a computer (its log, the notes of spent tokens);
+/// null on a phone.
+final desktopAppDirectoryProvider = Provider<String?>((ref) => isDesktopPlatform ? desktopAppDirectory() : null);

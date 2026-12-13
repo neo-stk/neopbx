@@ -383,6 +383,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       permissions: ref.read(permissionsProvider).value,
       recentEvents: await _callDiagnostics(),
       desktop: isDesktopPlatform ? await _desktopDiagnostics() : const [],
+      sessionNotes: ref.read(spentTokenNotesProvider)?.problem,
     );
     final stamp = now.toUtc().toIso8601String().replaceAll(':', '-').split('.').first;
     try {

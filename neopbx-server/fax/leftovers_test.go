@@ -100,6 +100,7 @@ func TestCancellingAFaxIsAuditedOnceAndWinsTheRace(t *testing.T) {
 				t.Errorf("a cancel answered %+v %v", a.f.Status, a.err)
 			}
 		}
+		snd.workers.Wait()
 		if _, err := f.s.Cancel(f.ctx, running, audit); !errors.Is(err, ErrNotCancellable) {
 			t.Errorf("a cancel after the end answered %v", err)
 		}

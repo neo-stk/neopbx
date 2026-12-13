@@ -13,9 +13,8 @@ import (
 func intp(n int) *int { return &n }
 
 func TestCallLimitsFollowTheServerAndTheDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		db = migrated(t, db)
 		clk := newClock()
 		now := clk.Now()
 		dept, err := db.Insert(ctx, `INSERT INTO departments (name, created_at, updated_at) VALUES ('Support', ?, ?)`, store.TimeValue(now), store.TimeValue(now))

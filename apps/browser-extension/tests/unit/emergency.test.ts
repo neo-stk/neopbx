@@ -5,6 +5,7 @@ import { isEmergencyCall, isEmergencyCallNow, refreshEmergencyList } from '../..
 /** chrome.storage.local in memory */
 function memoryArea(values: Record<string, unknown> = {}): chrome.storage.StorageArea {
 	const area = {
+		setAccessLevel: async () => {},
 		get: async (keys: string[]) =>
 			Object.fromEntries(keys.filter((k) => k in values).map((k) => [k, values[k]])),
 		set: async (v: Record<string, unknown>) => void Object.assign(values, v)

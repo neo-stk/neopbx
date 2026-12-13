@@ -171,6 +171,14 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await waitFor(tester, find.text('Sign in again'));
     expect(find.text('Sign in again'), findsOneWidget);
+    // The list says signed out first; the server sign-out (at most 10 s) and
+    // the deletes follow (docs/mobile.md, "Writes and deletes of a sign-in").
+    final deleted = DateTime.now().add(const Duration(seconds: 30));
+    while (DateTime.now().isBefore(deleted) &&
+        (await const PlatformInstallKeyStore().hasKey(adaKeyId) ||
+            await PlatformSecretStore().read(adaSessionKey) != null)) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     expect(await const PlatformInstallKeyStore().hasKey(adaKeyId), isFalse);
     expect(await PlatformSecretStore().read(adaSessionKey), isNull);
     await shot(tester, 'settings-signed-out-dark');

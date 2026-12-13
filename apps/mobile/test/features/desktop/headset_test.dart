@@ -15,6 +15,22 @@ import 'package:neopbx/features/desktop/headset/headset_buttons.dart';
 const _mpris = 'org.mpris.MediaPlayer2.neopbx';
 const _player = 'org.mpris.MediaPlayer2.Player';
 
+class _PlayerClient extends DBusClient {
+  _PlayerClient(super.address, this.desktop);
+
+  final DBusClient desktop;
+  bool? playerPresentAtClose;
+
+  @override
+  Future<void> close() async {
+    try {
+      playerPresentAtClose = await desktop.nameHasOwner(_mpris);
+    } finally {
+      await super.close();
+    }
+  }
+}
+
 class _Buttons implements HeadsetButtons {
   final active = <bool>[];
   final _pressed = StreamController<HeadsetButton>.broadcast();
@@ -237,6 +253,15 @@ void main() {
     });
 
     Future<bool> there() => desktop.nameHasOwner(_mpris);
+
+    test('releases the player name before disconnecting from the bus', () async {
+      final client = _PlayerClient(address, desktop);
+      final buttons = LinuxHeadsetButtons(client: () => client);
+      await buttons.setActive(true);
+      expect(await there(), isTrue);
+      await buttons.setActive(false);
+      expect(client.playerPresentAtClose, isFalse);
+    });
 
     test('is a player only during a call, and its play/pause and stop are the buttons', () async {
       final buttons = LinuxHeadsetButtons(client: () => DBusClient(address));

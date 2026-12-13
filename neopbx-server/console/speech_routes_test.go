@@ -250,7 +250,7 @@ func TestVoicemailTranscriptsFollowTheirBox(t *testing.T) {
 			want(t, 201, "extension").data()["id"].(string)
 		ctx := context.Background()
 		now := "2026-12-05T08:00:00.000Z"
-		box, err := db.Insert(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, created_at, updated_at) VALUES ('extension', ?, ?, ?, ?)`, main, ext, now, now)
+		box, err := db.Insert(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, account_id, created_at, updated_at) VALUES ('extension', ?, ?, ?, ?, ?)`, main, ext, benID, now, now)
 		if err != nil {
 			t.Fatal(err)
 		}

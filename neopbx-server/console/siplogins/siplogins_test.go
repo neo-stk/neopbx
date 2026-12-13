@@ -89,15 +89,53 @@ func TestDevicesHaveTheirOwnLimit(t *testing.T) {
 	l := New()
 	ben := &authn.Principal{Account: authn.Account{ID: 9}}
 	for i := 0; i < DevicesPerHour; i++ {
-		if !l.Device(httptest.NewRecorder(), ask(ben)) {
+		if _, ok := l.Device(httptest.NewRecorder(), ask(ben)); !ok {
 			t.Fatalf("device %d was refused", i+1)
 		}
 	}
 	w := httptest.NewRecorder()
-	if l.Device(w, ask(ben)) || w.Code != http.StatusTooManyRequests {
+	if _, ok := l.Device(w, ask(ben)); ok || w.Code != http.StatusTooManyRequests {
 		t.Errorf("one device too many: %d", w.Code)
 	}
 	if !l.Logins(httptest.NewRecorder(), ask(ben), ShowPassword, LoginsPerHour) {
 		t.Error("the devices used up the logins")
+	}
+}
+
+func TestRolloutCreditEndsWithTheOriginalDeviceWindow(t *testing.T) {
+	now := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
+	limits := New()
+	limits.Now = func() time.Time { return now }
+	owner := ask(&authn.Principal{Account: authn.Account{ID: 1}})
+	other := ask(&authn.Principal{Account: authn.Account{ID: 2}})
+	reserve := func() func(string) {
+		t.Helper()
+		record, ok := limits.Device(httptest.NewRecorder(), owner)
+		if !ok {
+			t.Fatal("device refused")
+		}
+		return record
+	}
+	reserve()("1")
+	now = now.Add(59 * time.Minute)
+	reserve()("2")
+	late := reserve()
+	if !limits.Created(owner, "2") || limits.Created(other, "2") || limits.Created(owner, "3") {
+		t.Fatal("only a committed device belongs to its creator's rollout")
+	}
+	if ok, count := limits.Phone(httptest.NewRecorder(), owner, PhoneURL, []string{"1", "2", "4"}); !ok || count != 1 {
+		t.Fatalf("mixed base: allowed %t, counted %d, want one", ok, count)
+	}
+	if ok, count := limits.Phone(httptest.NewRecorder(), other, PhoneWindow, []string{"1", "2"}); !ok || count != 2 {
+		t.Fatalf("another account: allowed %t, counted %d, want two", ok, count)
+	}
+	now = now.Add(time.Minute)
+	if limits.Created(owner, "2") {
+		t.Fatal("a device still counted as new after the creation hour")
+	}
+	reserve()("5")
+	late("3")
+	if ok, count := limits.Phone(httptest.NewRecorder(), owner, PhoneWindow, []string{"1", "2", "3", "4", "5"}); !ok || count != 3 {
+		t.Fatalf("next device window: allowed %t, counted %d, want three", ok, count)
 	}
 }

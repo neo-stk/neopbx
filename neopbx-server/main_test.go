@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/testports"
+	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
 
 func TestVersionPrintsTheProductVersion(t *testing.T) {
@@ -206,6 +207,9 @@ func TestPortsClash(t *testing.T) {
 // address, its restart function, a stop channel and its exit code.
 func startServer(t *testing.T, args ...string) (addr string, restart func(), stop chan struct{}, exit chan int) {
 	t.Helper()
+	if os.Getenv("NEOPBX_UPDATE_SOURCE") == "" {
+		t.Setenv("NEOPBX_UPDATE_SOURCE", updatertest.New(t).Source().Base)
+	}
 	port := testports.Block(t, []int{0}, nil)
 	args = append([]string{"-port", fmt.Sprint(port), "-host", "127.0.0.1"}, args...)
 	ready := make(chan struct{})

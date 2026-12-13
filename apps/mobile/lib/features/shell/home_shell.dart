@@ -208,7 +208,12 @@ class HomeShell extends ConsumerWidget {
 
     final activeSystem = ref.watch(activeSystemProvider);
     final reachabilityBlock = ref.watch(activeReachabilityBlockProvider);
-    final reachabilityBannerText = activeSystem != null && activeSystem.signedIn && reachabilityBlock != null
+    // A session that ended during a call is said on the call's own screen.
+    final reachabilityBannerText =
+        activeSystem != null &&
+            activeSystem.signedIn &&
+            reachabilityBlock != null &&
+            reachabilityBlock.kind != AppReachabilityKind.signInAfterCall
         ? phoneSystemReachabilityText(l10n, reachabilityBlock)
         : null;
     final signedOutBannerText =
@@ -342,6 +347,7 @@ String phoneSystemReachabilityText(AppLocalizations l10n, AppReachabilityBlock b
   AppReachabilityKind.addressBlocked => l10n.errorAddressBlocked,
   AppReachabilityKind.rateLimited => l10n.errorRateLimited,
   AppReachabilityKind.serverError => l10n.errorServer,
+  AppReachabilityKind.signInAfterCall => l10n.signInSessionAfterCall,
 };
 
 /// One sentence explaining why a phone system was signed out, or null when
@@ -351,6 +357,7 @@ String? phoneSystemSignedOutReason(AppLocalizations l10n, AppSignOutReason reaso
   AppSignOutReason.refreshRefused => l10n.signInSessionEnded,
   AppSignOutReason.updateRequired => l10n.addErrorAppTooOld,
   AppSignOutReason.sessionMigrated => l10n.signInSessionMigrated,
+  AppSignOutReason.renewalNotSaved => l10n.signInSessionNotSaved,
 };
 
 /// "Clara Fernhill, extension 200", or "Signed out".

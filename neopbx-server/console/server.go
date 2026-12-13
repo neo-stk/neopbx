@@ -35,6 +35,7 @@ import (
 	meetingroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/meetings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/owndevices"
 	provroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/provisioning"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -511,6 +512,12 @@ func New(o Options) (*Server, error) {
 		if o.Push, err = NewPush(o.Store, o.Secret, cfg); err != nil {
 			return nil, err
 		}
+	}
+	if o.Push != nil && auth != nil {
+		o.Push.SetSessionPolicy(func(ctx context.Context) (session.Policy, error) {
+			settings, err := auth.Settings(ctx)
+			return settings.Session, err
+		})
 	}
 	if o.Meetings == nil && o.Store != nil {
 		if o.Meetings, err = meetings.New(meetings.Options{DB: o.Store, Secret: o.Secret}); err != nil {

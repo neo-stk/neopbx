@@ -17,7 +17,7 @@ import (
 // revision row (#462).
 func TestAnAutomaticBlockDoesNotReadTheListAgain(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, func(set *Settings) { set.SIPUnknownUsers = 1 })
 	before := s.loads.Load()
@@ -108,7 +108,7 @@ func TestALargeListIsCheckedByPrefix(t *testing.T) {
 // keep an expired block in place (#462).
 func TestASlowFeedDoesNotHoldUpExpiry(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	hang := make(chan struct{})
 	defer close(hang)
@@ -154,7 +154,7 @@ func TestASlowFeedDoesNotHoldUpExpiry(t *testing.T) {
 // when they pushed sent ones out of the list (#462).
 func TestNoticesMadeDuringASendAreKept(t *testing.T) {
 	ctx := context.Background()
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	clk := newClock()
 	s := newService(t, db, clk, func(set *Settings) { set.SIPUnknownUsers = 1 })
 	sent := 0

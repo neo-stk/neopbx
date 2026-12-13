@@ -299,29 +299,34 @@ func (s *Service) stopRinging(ctx context.Context, active map[int64]waitingCall,
 	return nil
 }
 
+func voicemailAccounts(ctx context.Context, db *store.DB, box int64) ([]int64, error) {
+	rows, err := db.Query(ctx, `SELECT account_id FROM voicemail_boxes WHERE id = ? AND account_id IS NOT NULL
+		UNION SELECT e.account_id FROM extensions e JOIN voicemail_box_members m ON m.extension_id = e.id WHERE m.box_id = ? AND e.account_id IS NOT NULL`, box, box)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var accounts []int64
+	for rows.Next() {
+		var account int64
+		if err := rows.Scan(&account); err != nil {
+			return nil, err
+		}
+		accounts = append(accounts, account)
+	}
+	return accounts, rows.Err()
+}
+
 func (s *Service) alert(ctx context.Context, n notification) error {
 	st, err := read(ctx, s.db)
 	if err != nil || st.Mode == Off || st.ServerID == "" {
 		return err
 	}
 	if n.kind == protocol.Voicemail {
-		rows, err := s.db.Query(ctx, `SELECT e.account_id FROM extensions e JOIN voicemail_boxes b ON b.extension_id = e.id WHERE b.id = ? AND e.account_id IS NOT NULL
-			UNION SELECT e.account_id FROM extensions e JOIN voicemail_box_members m ON m.extension_id = e.id WHERE m.box_id = ? AND e.account_id IS NOT NULL`, n.box, n.box)
+		n.accounts, err = voicemailAccounts(ctx, s.db, n.box)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var account int64
-			if err := rows.Scan(&account); err != nil {
-				return err
-			}
-			n.accounts = append(n.accounts, account)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		rows.Close()
 	}
 	ids := make([]any, 0, len(n.accounts))
 	for _, account := range n.accounts {

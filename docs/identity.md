@@ -331,7 +331,8 @@ have signed in or stepped up at the provider within that many days
 - an API token gets 401 `provider_sign_in_needed`;
 - a session and an app session end with 401 `session_provider_sign_in`, and the sign-in page and the
   phone app ask for a sign-in again;
-- the console and app sockets of the account close.
+- the console and app sockets of the account close;
+- the person cannot send faxes by mail.
 
 A person the provider no longer has cannot sign in there, so their account stops within that many
 days of leaving. Turn it on when people can leave the provider without an admin here hearing of it.
@@ -344,8 +345,9 @@ own account: when the directory's entry for the account's name belongs to anothe
 step-up fails. Either kind of account adds its first passkey after such a step-up.
 
 A provider's `picture` claim becomes the person's profile picture, fetched beside the sign-in
-through the provider's allowed networks; the sign-in never waits for it (see "Profile pictures"
-in [accounts.md](accounts.md)). Answers of the token and userinfo endpoints may have 4 MiB,
+using the provider's allowed networks only for its issuer and endpoint hosts. The sign-in never
+waits for it (see "Profile pictures" in [accounts.md](accounts.md)). Answers of the token and
+userinfo endpoints may have 4 MiB,
 because a provider may put an uploaded picture into both as a `data:` address.
 
 ## Sign-in button icons

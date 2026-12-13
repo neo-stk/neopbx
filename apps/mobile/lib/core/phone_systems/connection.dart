@@ -249,13 +249,14 @@ class HttpConnectionFactory implements ConnectionFactory {
     required AppSessionCredentials session,
     required InstallKeyStore keyStore,
     required Future<AppSessionCredentials?> Function() readStored,
-    required Future<void> Function(AppSessionCredentials next) writeStored,
+    required Future<bool> Function(AppSessionCredentials next) writeStored,
     required Future<void> Function(AppSignOutReason reason, ApiException? error) onRevoked,
     void Function(AppReachabilityBlock? block)? onReachabilityChanged,
     SessionRefreshLock? lock,
     RefreshGate? refreshGate,
     DateTime Function()? clock,
     Future<bool> Function()? storeUnlocked,
+    SpentTokenNotes? spentNotes,
   }) {
     final http = _client();
     late final AppSessionManager manager;
@@ -268,6 +269,7 @@ class HttpConnectionFactory implements ConnectionFactory {
       readStored: readStored,
       writeStored: writeStored,
       storeUnlocked: storeUnlocked,
+      spentNotes: spentNotes,
       onRevoked: onRevoked,
       onReachabilityChanged: onReachabilityChanged,
       sendRaw: (method, path, {headers, body, timeout}) =>

@@ -11,7 +11,7 @@ import (
 func ptr(v int64) *int64 { return &v }
 
 func TestKeysAreCheckedNumberedAndKeptInOrder(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		w := o.world()
 		seen := w.SeenFrom(o.ben)

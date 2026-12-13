@@ -76,6 +76,9 @@ const Map<String, Map<String, LogField>> logEvents = {
   },
   'audio_route': {'current': LogField.code, 'available': LogField.integer},
   'error': {'type': LogField.code, 'code': LogField.code, 'where': LogField.code},
+  // The notes of spent refresh tokens (#1189): damaged, unreadable or
+  // unwritable, and the error's fixed type.
+  'session_notes': {'problem': LogField.code, 'type': LogField.code, 'code': LogField.code},
 };
 
 /// The longest a line is, in UTF-8 bytes with its line break; a longer

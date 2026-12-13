@@ -1005,7 +1005,10 @@ class SignInFlow extends Notifier<SignInState> {
         session: current,
         keyStore: ref.read(installKeyStoreProvider),
         readStored: () async => _setupSession ?? current,
-        writeStored: (next) async => _setupSession = current = next,
+        writeStored: (next) async {
+          _setupSession = current = next;
+          return true;
+        },
         onRevoked: (_, _) async {},
         lock: ref.read(sessionRefreshLockProvider),
       );
@@ -1191,7 +1194,10 @@ class SignInFlow extends Notifier<SignInState> {
       session: current,
       keyStore: ref.read(installKeyStoreProvider),
       readStored: () async => current,
-      writeStored: (next) async => current = next,
+      writeStored: (next) async {
+        current = next;
+        return true;
+      },
       onRevoked: (_, _) async {},
       lock: ref.read(sessionRefreshLockProvider),
     );

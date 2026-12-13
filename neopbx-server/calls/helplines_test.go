@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
@@ -136,15 +137,7 @@ func TestCallsToHelpLinesKeepTheirNumberNowhere(t *testing.T) {
 					t.Errorf("record %s: help line %v, to %+v, outcome %s, from %+v", rec.ID, rec.HelpLine, rec.To, rec.Outcome, rec.From)
 				}
 			}
-			var all []byte
-			for _, r := range pbx.Journal.All() {
-				b, _ := json.Marshal(r)
-				all = append(all, b...)
-			}
-			for _, ev := range pbx.Live() {
-				b, _ := json.Marshal(ev)
-				all = append(all, b...)
-			}
+			all := helpLineSearchText(t, pbx.Journal.All(), pbx.Live())
 			for _, c := range tc.calls {
 				if c.forms == nil {
 					continue
@@ -155,5 +148,53 @@ func TestCallsToHelpLinesKeepTheirNumberNowhere(t *testing.T) {
 			}
 			pbx.AssertIdle(ctx)
 		})
+	}
+}
+
+func helpLineSearchText(t *testing.T, records []engine.CallRecord, events []engine.LiveEvent) []byte {
+	t.Helper()
+	data, err := json.Marshal([]any{records, events})
+	must(t, err)
+	var values any
+	must(t, json.Unmarshal(data, &values))
+	stripCallMetadata(values)
+	data, err = json.Marshal(values)
+	must(t, err)
+	return data
+}
+
+func stripCallMetadata(value any) {
+	switch fields := value.(type) {
+	case []any:
+		for _, item := range fields {
+			stripCallMetadata(item)
+		}
+	case map[string]any:
+		for key, field := range fields {
+			switch key {
+			case "At", "StartedAt", "AnsweredAt", "EndedAt", "started_at", "ringing_at", "answered_at", "ended_at", "ring_ms", "talk_ms",
+				"id", "ID", "channel_id", "department_id", "device_id", "extension_id", "trunk_id", "outbound_rule_id", "recording_id", "target_id",
+				"DepartmentID", "TrunkID", "CallID", "ExtensionID", "FromDeviceID", "ToDeviceID", "Ringing", "WakeDevices", "DeclinedWake", "Queues":
+				delete(fields, key)
+			default:
+				stripCallMetadata(field)
+			}
+		}
+	}
+}
+
+func TestHelpLineSearchIgnoresTimesAndIDsButKeepsNumbers(t *testing.T) {
+	at := time.Date(2026, 12, 12, 12, 56, 22, 507615227, time.UTC)
+	records := []engine.CallRecord{{ID: "c1522", StartedAt: at, AnsweredAt: at.Add(1522 * time.Millisecond), Legs: []engine.LegRecord{{Channel: "ch1522"}}}}
+	events := []engine.LiveEvent{{At: at, Call: &engine.CallSnapshot{StartedAt: at, ID: "c1522", Ringing: []string{"dev1522"}}}}
+	if strings.Contains(string(helpLineSearchText(t, records, events)), "1522") {
+		t.Error("matched the digits in an ID, timestamp or duration")
+	}
+	records[0].Legs[0].Number = "1522"
+	records[0].CallerIDPresented = "+391522"
+	records[0].DID = "1522"
+	events[0].Call.To.Number = "1522"
+	if count := strings.Count(string(helpLineSearchText(t, records, events)), "1522"); count != 4 {
+		t.Errorf("found the number %d times, want the journal leg, caller ID, DID and live call", count)
 	}
 }

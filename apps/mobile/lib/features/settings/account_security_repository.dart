@@ -370,7 +370,7 @@ class SessionsAndDevicesController extends AsyncNotifier<SessionsAndDevicesSnaps
       if (systemId != null) {
         await ref
             .read(phoneSystemsProvider.notifier)
-            .markSignedOut(systemId, session: (sessionId: sessionId, keyId: keyId));
+            .markSignedOut(systemId, session: (sessionId: sessionId, keyId: keyId), byPerson: true);
       }
       if (_stillFor(systemId)) state = const AsyncData(SessionsAndDevicesSnapshot(sessions: [], devices: []));
       return true;
@@ -427,7 +427,7 @@ class SessionsAndDevicesController extends AsyncNotifier<SessionsAndDevicesSnaps
     if (system != null) {
       await ref
           .read(phoneSystemsProvider.notifier)
-          .markSignedOut(system.id, session: (sessionId: sessionId ?? '', keyId: keyId));
+          .markSignedOut(system.id, session: (sessionId: sessionId ?? '', keyId: keyId), byPerson: true);
     }
     if (_stillFor(system?.id)) state = const AsyncData(SessionsAndDevicesSnapshot(sessions: [], devices: []));
   }

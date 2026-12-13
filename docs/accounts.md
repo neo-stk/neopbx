@@ -469,8 +469,9 @@ a backup holds it and a restore brings it back, and it goes when the account is 
 
 **From the provider**: a claim that is a `data:` address of a PNG, JPEG, WebP or GIF is decoded
 in place. Any other address must be https and is fetched once, beside the sign-in: through
-`console/ssrfguard` with the provider's allowed networks, at most two redirects (each to https),
-10 seconds and 2 MiB. The sign-in never waits for it and never fails because of it: when the
+`console/ssrfguard`, with at most two redirects (each to https), 10 seconds and 2 MiB. Only the
+issuer and endpoint hosts may use the provider's allowed private networks. Every other host must
+have a public address, including after a redirect. The sign-in never waits for the picture: when the
 host does not answer, the person keeps the picture they had and the next sign-in tries again. A
 picture refused for what it is (SVG, a broken file) is not read again until the claim changes.
 The server remembers a hash of the last claim and of the last directory photo it saw: the same

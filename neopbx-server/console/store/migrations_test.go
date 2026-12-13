@@ -74,9 +74,6 @@ func TestBothDialectsEndWithTheSameTables(t *testing.T) {
 	ctx := context.Background()
 	shape := func(t *testing.T, db *store.DB) map[string][]store.Column {
 		t.Helper()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatalf("migrate %s: %v", db.Dialect(), err)
-		}
 		tables, err := db.Tables(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -91,11 +88,11 @@ func TestBothDialectsEndWithTheSameTables(t *testing.T) {
 		}
 		return out
 	}
-	lite := shape(t, storetest.SQLite(t))
+	lite := shape(t, storetest.Migrated(t))
 	if _, ok := lite["server_config"]; !ok {
 		t.Fatalf("sqlite tables %v lack server_config", lite)
 	}
-	pg := shape(t, storetest.Postgres(t))
+	pg := shape(t, storetest.PostgresMigrated(t))
 	for table, cols := range lite {
 		if !reflect.DeepEqual(cols, pg[table]) {
 			t.Errorf("table %s: sqlite %+v, postgres %+v", table, cols, pg[table])
@@ -228,13 +225,10 @@ func TestServersStartingTogetherMigrateOnce(t *testing.T) {
 // A database whose recorded migration has another name than the binary's
 // file of that number is refused.
 func TestMigrateRefusesARenamedMigration(t *testing.T) {
-	db := storetest.SQLite(t)
+	db := storetest.Migrated(t)
 	ctx := context.Background()
 	all, err := store.Migrations(db.Dialect())
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	renamed := append([]store.Migration{}, all...)
@@ -283,11 +277,8 @@ INSERT INTO a VALUES ('it''s;')`
 }
 
 func TestConfigValues(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		if _, ok, err := db.GetConfig(ctx, "a.b"); err != nil || ok {
 			t.Fatalf("unsaved key: ok %v, %v", ok, err)
 		}

@@ -28,17 +28,20 @@ type qualityReport struct {
 // ownsDevice reports whether the device is the person's: the device of the
 // app session that reports (a desktop install's is of kind web, #1156), their
 // web device (the same checks as the socket's, an expired password included,
-// since a call may outlast it), or an app device of their own extension.
+// since a call may outlast it), or an app device without an app session.
 func (p *Proxy) ownsDevice(ctx context.Context, pr *authn.Principal, deviceID string) bool {
+	if !pr.Grants.ActsForSelf() {
+		return false
+	}
 	usable := func(err error) bool {
 		return err == nil || errors.Is(err, ErrExpired) || errors.Is(err, ErrDisabled)
 	}
 	if pr.App != nil {
 		if apps, ok := p.devices.(appDevices); ok {
-			if _, err := apps.AppDevice(ctx, *pr.App, deviceID); usable(err) {
-				return true
-			}
+			_, err := apps.AppDevice(ctx, *pr.App, deviceID)
+			return usable(err)
 		}
+		return false
 	}
 	accountID := pr.Account.ID
 	if _, err := p.devices.Device(ctx, accountID, deviceID); usable(err) {
@@ -56,7 +59,7 @@ func (p *Proxy) ownsDevice(ctx context.Context, pr *authn.Principal, deviceID st
 		return false
 	}
 	d, err := calling.GetDevice(ctx, p.d.Store, id)
-	return err == nil && d.ExtensionID == x.ID && d.Kind == calling.DeviceApp
+	return err == nil && d.ExtensionID == x.ID && d.Kind == calling.DeviceApp && d.AppSessionID() == ""
 }
 
 // quality stores a call's quality summary on the device's leg. A person

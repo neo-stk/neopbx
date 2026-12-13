@@ -1588,6 +1588,82 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxPrintoutsWaitingOne => '1 utskrift väntar';
+
+  @override
+  String desktopFaxPrintoutsWaitingOther(String count) {
+    return '$count utskrifter väntar';
+  }
+
+  @override
+  String get desktopFaxQuitBack => 'Gå tillbaka';
+
+  @override
+  String get desktopFaxQuitDiscard => 'Avsluta och släng';
+
+  @override
+  String get desktopFaxQuitUnknown =>
+      'Det kan finnas utskrifter i kö. Gå tillbaka och kontrollera skrivaren eller avsluta och kasta utskrifterna.';
+
+  @override
+  String get desktopFaxQuitWaitingOne => '1 utskrift väntar och slängs.';
+
+  @override
+  String desktopFaxQuitWaitingOther(String count) {
+    return '$count utskrifter väntar och slängs.';
+  }
+
+  @override
+  String get desktopFaxRefusedFull =>
+      'Utskriften togs inte emot: För många sidor väntar. Skicka eller avbryt dem först.';
+
+  @override
+  String get desktopFaxRemove => 'Ta bort skrivaren';
+
+  @override
+  String get desktopFaxSettingsTitle => 'Faxskrivare';
+
+  @override
+  String get desktopFaxSetup => 'Konfigurera skrivaren';
+
+  @override
+  String get desktopFaxStateBusy => 'Konfigurerar skrivaren';
+
+  @override
+  String get desktopFaxStateNeedsAdmin =>
+      'Ditt konto får inte lägga till skrivare. En administratör kan tillåta det en gång.';
+
+  @override
+  String get desktopFaxStateNoSpooler =>
+      'Den här datorn har inget utskriftssystem. Installera CUPS för att använda faxskrivaren.';
+
+  @override
+  String get desktopFaxStatePolicyOff => 'Din administratör har stängt av faxskrivaren.';
+
+  @override
+  String desktopFaxStateReady(String name) {
+    return '$name är klar. Utskrifter väntar i utskriftskön medan NeoPBX är stängt.';
+  }
+
+  @override
+  String get desktopFaxStateSignedOut =>
+      'Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.';
+
+  @override
+  String desktopFaxStateStuck(String name) {
+    return 'Ditt konto får inte ta bort $name. Be en administratör att ta bort den i datorns skrivarinställningar.';
+  }
+
+  @override
+  String get desktopFaxStorage => 'Faxskrivaren kommer inte åt nyckelringen. Lås upp den och försök igen.';
+
+  @override
+  String get desktopFaxUnavailable => 'Faxskrivaren är inte tillgänglig. Kontrollera datorns skrivare och försök igen.';
+
+  @override
+  String get desktopFaxUnreadable => 'Utskriften gick inte att läsa. Skriv ut den igen.';
+
+  @override
   String get desktopIncomingTitle => 'Inkommande samtal';
 
   @override
@@ -1622,6 +1698,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get desktopNotifyPermissionOff => 'Notiser är avstängda i datorns inställningar.';
+
+  @override
+  String get desktopOfflineTitle => 'Servern går inte att nå';
 
   @override
   String get desktopOpenLinks => 'Öppna telefonlänkar (tel:, callto: och sip:) med NeoPBX';
@@ -2177,6 +2256,46 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get faxPreviewTo => 'Skriv ett faxnummer eller ett namn för att börja.';
+
+  @override
+  String get faxPrintoutsDiscard => 'Släng';
+
+  @override
+  String get faxPrintoutsDiscardMessage => 'De tas bort från den här datorn. Skriv ut dem igen för att skicka dem.';
+
+  @override
+  String get faxPrintoutsDiscardTitleOne => 'Slänga utskriften som väntar?';
+
+  @override
+  String faxPrintoutsDiscardTitleOther(String count) {
+    return 'Slänga $count utskrifter som väntar?';
+  }
+
+  @override
+  String get faxPrintoutsJoin => 'Lägg till sidorna i det här faxet';
+
+  @override
+  String faxPrintoutsMoreOne(String count) {
+    return '$count utskrift till väntar';
+  }
+
+  @override
+  String faxPrintoutsMoreOther(String count) {
+    return '$count utskrifter till väntar';
+  }
+
+  @override
+  String get faxPrintoutsOpen => 'Öppna';
+
+  @override
+  String faxPrintoutsWaitingOne(String count, String time) {
+    return '$count utskrift väntar sedan $time';
+  }
+
+  @override
+  String faxPrintoutsWaitingOther(String count, String time) {
+    return '$count utskrifter väntar sedan $time';
+  }
 
   @override
   String get faxProgressConnected => 'Ansluten';
@@ -3490,10 +3609,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get signInScanQr => 'Skanna QR-kod';
 
   @override
+  String get signInSessionAfterCall => 'Din session har avslutats. Logga in igen efter det här samtalet.';
+
+  @override
   String get signInSessionEnded => 'Din session avslutades på servern, så du behöver logga in igen.';
 
   @override
   String get signInSessionMigrated => 'Appen har uppdaterat inloggningen, så du behöver logga in igen.';
+
+  @override
+  String get signInSessionNotSaved => 'Din förnyade session kunde inte sparas. Logga in igen.';
 
   @override
   String get signInSetupNewPassword => 'Nytt lösenord';

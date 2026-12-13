@@ -360,6 +360,10 @@ func (h *handlers) dialOut(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !authn.Grants(r).ActsForSelf() {
+		fail(w, r, "", meetings.ErrDialOutRefused)
+		return
+	}
 	var in dialInput
 	if !kit.Bind(w, r, &in) {
 		return

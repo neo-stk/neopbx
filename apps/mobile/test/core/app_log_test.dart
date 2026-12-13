@@ -3,7 +3,10 @@ import 'dart:io';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_platform.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
@@ -461,6 +464,30 @@ void main() {
     ]);
     await log.close();
   });
+
+  test(
+    'damaged notes of spent tokens reach the log as a problem with a fixed type, through the app\'s notes (#1189)',
+    () async {
+      final log = appLog = AppLog('${dir.path}/logs');
+      addTearDown(() => appLog = null);
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final container = ProviderContainer(
+        overrides: [desktopAppDirectoryProvider.overrideWithValue('${dir.path}/app')],
+      );
+      addTearDown(container.dispose);
+      final notes = container.read(spentTokenNotesProvider)!;
+      await notes.put('sys-1', 'sess-1', spentTokenHash('npr_x'), SpentNote(DateTime.utc(2026, 12, 12)));
+      final file = Directory('${dir.path}/app/session-notes').listSync().whereType<File>().single;
+      file.writeAsBytesSync([0xff, 0xfe, 0x00]);
+      expect(await notes.read('sys-1', 'sess-1'), isEmpty);
+      await log.flush(limit: _wait);
+      expect(_plain(log.path).where((r) => r['event'] == 'session_notes'), [
+        {'event': 'session_notes', 'problem': 'damaged', 'type': 'FormatException', 'code': 'format'},
+      ]);
+      await log.close();
+    },
+  );
 
   test('Open log folder hands the folder to the system\'s file manager', () async {
     final ran = <String>[];

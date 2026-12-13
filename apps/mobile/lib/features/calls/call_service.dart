@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:call_engine/flutter_webrtc.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, setEquals;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -64,6 +64,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     this.onReplyMessage,
     this.onOpenMicrophoneSettings,
     this.onSignedOut,
+    this.signInAfterCall,
     this.onRequestPermission,
     this.onVibrate,
     this.qualityRetryDelay = const Duration(seconds: 2),
@@ -232,6 +233,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// slot's connection was signed in with, so a newer sign-in stays.
   final Future<void> Function(String systemId, String? sessionId)? onSignedOut;
 
+  /// Whether the phone system [systemId]'s session ended while a call is up
+  /// on it, so the call screen says the person signs in again after it.
+  final bool Function(String systemId)? signInAfterCall;
+
+  /// Draws the call again: what [signInAfterCall] answers has changed.
+  void signInAfterCallChanged() => _rebuildAndEmit();
+
   /// Optional UI hook showing a one-sentence reason before requesting a system
   /// permission. Returns true to continue with the OS request.
   PermissionPrompt? onRequestPermission;
@@ -347,6 +355,23 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
 
   @override
   CallViewState? get current => _currentView;
+
+  /// The phone systems with a call up here now. An automatic sign-out of
+  /// one of them waits until its last call has ended (#1189).
+  Set<String> get systemsInCall => _systemsInCall;
+  Set<String> _systemsInCall = const {};
+  final _systemsInCallChanges = StreamController<Set<String>>.broadcast();
+  Stream<Set<String>> get systemsInCallChanges => _systemsInCallChanges.stream;
+
+  void _updateSystemsInCall() {
+    final now = {
+      for (final slot in _slots.values)
+        if (slot.engine.state.calls.any((c) => !c.isEnded)) slot.system.id,
+    };
+    if (setEquals(now, _systemsInCall)) return;
+    _systemsInCall = Set.unmodifiable(now);
+    if (!_systemsInCallChanges.isClosed) _systemsInCallChanges.add(_systemsInCall);
+  }
 
   @override
   Stream<CallViewState?> get changes => _viewChanges.stream;
@@ -2717,6 +2742,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final next = _buildViewState();
     _currentView = next;
     if (!_viewChanges.isClosed) _viewChanges.add(next);
+    _updateSystemsInCall();
     _syncOwnRinging();
     checkIdle();
   }
@@ -2849,6 +2875,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       notice: _inlineNotice,
       microphoneMissing: snap.microphoneMissing,
       microphoneChangedTo: snap.microphoneChangedTo,
+      signInAfterCall: signInAfterCall?.call(slot.system.id) ?? false,
     );
   }
 
@@ -3291,6 +3318,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     await _elsewhereChanges.close();
     await _notices.close();
     await _appDevices.close();
+    await _systemsInCallChanges.close();
   }
 
   static String _callKey(String systemId, String engineCallId) => '$systemId::$engineCallId';

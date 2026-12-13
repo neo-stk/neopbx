@@ -33,9 +33,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	calls, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +103,7 @@ func (f *fixture) phone(mac, device string) prov.Phone {
 }
 
 func TestPhonesAreStoredWithTheirDepartmentAndSealedAdminPassword(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		dev, _ := f.device("201", f.main, "")
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -151,7 +148,7 @@ func TestPhonesAreStoredWithTheirDepartmentAndSealedAdminPassword(t *testing.T) 
 }
 
 func TestPhoneMACAndDeviceAreUniqueAndTheDeviceMustExist(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		dev1, _ := f.device("201", f.main, "")
 		dev2, _ := f.device("202", f.main, "")
@@ -198,7 +195,7 @@ func TestPhoneMACAndDeviceAreUniqueAndTheDeviceMustExist(t *testing.T) {
 }
 
 func TestPhoneListFiltersByDepartmentVendorAndMAC(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		mainDev, _ := f.device("201", f.main, "")
 		salesDev, _ := f.device("301", f.sales, "")
@@ -246,7 +243,7 @@ func TestPhoneListFiltersByDepartmentVendorAndMAC(t *testing.T) {
 }
 
 func TestRecordPhoneFetchKeepsEightAddressesAndChangesNothingElse(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		dev, _ := f.device("201", f.main, "")
 		p := f.phone("000413000001", dev)
@@ -283,7 +280,7 @@ func TestRecordPhoneFetchKeepsEightAddressesAndChangesNothingElse(t *testing.T) 
 }
 
 func TestRecordPhoneFetchesAtOnceLoseNoAddress(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		dev, _ := f.device("201", f.main, "")
 		p := f.phone("000413000001", dev)
@@ -311,7 +308,7 @@ func TestRecordPhoneFetchesAtOnceLoseNoAddress(t *testing.T) {
 }
 
 func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		target, _ := f.device("202", f.main, "")
 		dev, password := f.device("201", f.main, "de")
@@ -369,7 +366,7 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 }
 
 func TestTheFetchLogIsScopedNewestFirstAndKeptThirtyDays(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		mainDev, _ := f.device("201", f.main, "")
 		salesDev, _ := f.device("301", f.sales, "")

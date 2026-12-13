@@ -295,6 +295,62 @@ Future<void> _isolateLockWorker(Map<String, Object?> args) async {
 }
 
 void main() {
+  group('whether a request may have reached the server (#1189)', () {
+    Future<ApiException> failure(ServerAddress address) async {
+      try {
+        await sendHttpRequest(
+          client: HttpClient(),
+          address: address,
+          method: 'POST',
+          path: '/api/app/refresh',
+          body: ApiBody.json({'refresh_token': 'npr_x'}),
+          timeout: const Duration(seconds: 5),
+        );
+      } on ApiException catch (e) {
+        return e;
+      }
+      fail('the request went through');
+    }
+
+    test('a connection refused never left', () async {
+      final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = closed.port;
+      await closed.close();
+      final e = await failure(ServerAddress.stored('http://127.0.0.1:$port', allowPlainHttp: true)!);
+      expect(e.failure, ApiFailure.network);
+      expect(e.maybeArrived, isFalse);
+    });
+
+    test('a TLS handshake that fails never left', () async {
+      // Answers the handshake with bytes that are no TLS.
+      final plain = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(plain.close);
+      plain.listen((socket) {
+        socket.add(utf8.encode('HTTP/1.1 400 Bad Request\r\n\r\n'));
+        unawaited(socket.close());
+      });
+      final e = await failure(ServerAddress.stored('https://127.0.0.1:${plain.port}')!);
+      expect(e.failure, isNot(ApiFailure.badAnswer));
+      expect(e.maybeArrived, isFalse);
+    });
+
+    test('an answer lost after the request was sent may have arrived', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((r) async {
+        await r.drain<void>();
+        (await r.response.detachSocket(writeHeaders: false)).destroy();
+      });
+      final e = await failure(ServerAddress.stored('http://127.0.0.1:${server.port}', allowPlainHttp: true)!);
+      expect(e.failure, ApiFailure.network);
+      expect(e.maybeArrived, isTrue);
+    });
+
+    test('a failure the transport does not describe counts as may have arrived', () {
+      expect(const ApiException(ApiFailure.network).maybeArrived, isTrue);
+    });
+  });
+
   setUp(() {
     HttpOverrides.global = null;
   });
@@ -319,6 +375,7 @@ void main() {
       writeStored: (next) async {
         events.add('stored:${next.accessToken}');
         stored = next;
+        return true;
       },
       onRevoked: (_, _) async => events.add('revoked'),
       lock: MemorySessionRefreshLock(),
@@ -366,6 +423,7 @@ void main() {
           throw StateError('keyring locked');
         }
         stored = next;
+        return true;
       },
       onRevoked: (_, _) async => revoked = true,
       lock: MemorySessionRefreshLock(),
@@ -411,10 +469,14 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (_, _) async => revoked = true,
       lock: MemorySessionRefreshLock(),
       clock: () => now,
+      spentNotes: MemorySpentTokenNotes(),
     );
     addTearDown(() => conn.close(force: true));
 
@@ -428,7 +490,7 @@ void main() {
     expect(stored.refreshToken, server.currentRefresh);
   });
 
-  test('double network drop during refresh does not wipe local credentials', () async {
+  test('notes that can\'t be written: a lost answer over HTTP is not tried again and signs nobody out', () async {
     var now = DateTime.utc(2026, 12, 7, 15, 0);
     final server = await _AppSessionServer.start(() => now);
     addTearDown(server.close);
@@ -446,10 +508,14 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (_, _) async => revoked = true,
       lock: MemorySessionRefreshLock(),
       clock: () => now,
+      spentNotes: MemorySpentTokenNotes()..refuseWrites = true,
     );
     addTearDown(() => conn.close(force: true));
 
@@ -458,8 +524,8 @@ void main() {
       conn.caller.json('GET', '/api/me'),
       throwsA(isA<ApiException>().having((e) => e.failure, 'failure', ApiFailure.network)),
     );
-    expect(server.refreshHits, 2, reason: 'tried once and retried once inside grace window, then stopped');
-    expect(revoked, isFalse, reason: 'offline network failure must not sign the phone system out');
+    expect(server.refreshHits, 1, reason: 'without a note the token is not sent again');
+    expect(revoked, isFalse, reason: 'notes that can\'t be written sign nobody out');
   });
 
   test('concurrent API calls trigger only a single serialized refresh', () async {
@@ -482,6 +548,7 @@ void main() {
       writeStored: (next) async {
         writeCount++;
         stored = next;
+        return true;
       },
       onRevoked: (_, _) async {},
       lock: MemorySessionRefreshLock(),
@@ -559,7 +626,10 @@ void main() {
       session: sharedStore,
       keyStore: keys,
       readStored: () async => sharedStore,
-      writeStored: (next) async => sharedStore = next,
+      writeStored: (next) async {
+        sharedStore = next;
+        return true;
+      },
       onRevoked: (_, _) async {},
       lock: lock,
       clock: () => now,
@@ -595,7 +665,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (reason, _) async => revokedReason = reason,
       lock: MemorySessionRefreshLock(),
       clock: () => now,
@@ -636,7 +709,10 @@ void main() {
         session: stored,
         keyStore: keys,
         readStored: () async => stored,
-        writeStored: (next) async => stored = next,
+        writeStored: (next) async {
+          stored = next;
+          return true;
+        },
         onRevoked: (_, _) async => revoked = true,
         lock: MemorySessionRefreshLock(),
         // Phone clock is skewed by +/- 10 minutes relative to the server.
@@ -674,7 +750,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (_, _) async => revoked = true,
       lock: MemorySessionRefreshLock(),
       clock: () => now,
@@ -744,7 +823,10 @@ void main() {
         session: stored,
         keyStore: keys,
         readStored: () async => stored,
-        writeStored: (next) async => stored = next,
+        writeStored: (next) async {
+          stored = next;
+          return true;
+        },
         onRevoked: (_, _) async => revoked = true,
         lock: MemorySessionRefreshLock(),
         clock: () => now,
@@ -798,7 +880,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (_, _) async => revoked = true,
       lock: MemorySessionRefreshLock(),
       refreshGate: () async => allowRefresh,
@@ -851,7 +936,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (_, _) async => revoked = true,
       onReachabilityChanged: (block) => currentBlock = block,
       lock: MemorySessionRefreshLock(),
@@ -995,7 +1083,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (reason, _) async => revokedReason = reason,
       lock: MemorySessionRefreshLock(),
       clock: () => now,
@@ -1030,7 +1121,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (_, _) async => revoked = true,
       lock: MemorySessionRefreshLock(),
       clock: () => now,
@@ -1105,7 +1199,10 @@ void main() {
       session: sharedStore,
       keyStore: keys,
       readStored: () async => sharedStore,
-      writeStored: (next) async => sharedStore = next,
+      writeStored: (next) async {
+        sharedStore = next;
+        return true;
+      },
       onRevoked: (_, _) async => revokedA = true,
       lock: lockA,
       refreshGate: () {
@@ -1120,7 +1217,10 @@ void main() {
       session: sharedStore,
       keyStore: keys,
       readStored: () async => sharedStore,
-      writeStored: (next) async => sharedStore = next,
+      writeStored: (next) async {
+        sharedStore = next;
+        return true;
+      },
       onRevoked: (_, _) async => revokedB = true,
       lock: lockB,
       clock: () => now,
@@ -1170,7 +1270,10 @@ void main() {
       session: stored,
       keyStore: keys,
       readStored: () async => stored,
-      writeStored: (next) async => stored = next,
+      writeStored: (next) async {
+        stored = next;
+        return true;
+      },
       onRevoked: (reason, _) async => revokedReason = reason,
       lock: MemorySessionRefreshLock(),
       clock: () => now,

@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../fax/fax_providers.dart';
 import 'call_page_settings.dart';
 import 'desktop_providers.dart';
+import 'fax_printer/printer_settings.dart';
 import 'policy.dart';
 import 'shortcuts/shortcut_settings.dart';
 import 'strip/strip_state.dart';
@@ -99,6 +101,7 @@ class DesktopSettingsSection extends ConsumerWidget {
               ? null
               : () => unawaited(controller.setOpenPhoneLinks(!settings.openPhoneLinks)),
         ),
+        if (ref.watch(faxAvailableProvider)) const PrinterSettings(),
         const ShortcutSettings(),
         const CallPageSettingsView(),
         // Docking only where the system can do it right (P87: off by default).

@@ -26,7 +26,7 @@ func (s *Service) liveBus() *events.Bus {
 // permission: its owner extension and any shared box members.
 func boxExtensions(b Box) []string {
 	var out []string
-	if b.ExtensionID != nil {
+	if b.ExtensionID != nil && b.AccountID == 0 {
 		out = append(out, idText(*b.ExtensionID))
 	}
 	for _, m := range b.Members {
@@ -68,7 +68,7 @@ func (s *Service) PublishMessageDeleted(ctx context.Context, boxID, msgID int64)
 		MessageID:     idText(msgID),
 		NewMessages:   b.NewMessages,
 		TotalMessages: b.TotalMessages,
-	}, boxExtensions(b))
+	}, boxExtensions(b), b.AccountID)
 }
 
 // PublishBoxUpdated publishes voicemail.box_updated for a box with its
@@ -89,7 +89,7 @@ func (s *Service) PublishBoxUpdated(ctx context.Context, boxID int64) {
 		DepartmentID:  idText(b.DepartmentID),
 		NewMessages:   b.NewMessages,
 		TotalMessages: b.TotalMessages,
-	}, boxExtensions(b))
+	}, boxExtensions(b), b.AccountID)
 }
 
 // PublishBoxDeleted publishes voicemail.box_updated with Deleted set for
@@ -103,7 +103,7 @@ func (s *Service) PublishBoxDeleted(b Box) {
 		BoxID:        idText(b.ID),
 		DepartmentID: idText(b.DepartmentID),
 		Deleted:      true,
-	}, boxExtensions(b))
+	}, boxExtensions(b), b.AccountID)
 }
 
 func (s *Service) publishMessage(ctx context.Context, typ string, boxID, msgID int64) {
@@ -129,7 +129,7 @@ func (s *Service) publishMessage(ctx context.Context, typ string, boxID, msgID i
 		v.Heard = &heard
 		v.TranscriptStatus = m.TranscriptStatus
 	}
-	live.PublishVoicemail(bus, typ, v, boxExtensions(b))
+	live.PublishVoicemail(bus, typ, v, boxExtensions(b), b.AccountID)
 }
 
 func eventContext(ctx context.Context) (context.Context, context.CancelFunc) {

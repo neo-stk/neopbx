@@ -1,16 +1,20 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/logging/app_log.dart';
 import '../core/platform/desktop_platform.dart';
 import '../design/design.dart';
 import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
+import '../features/desktop/fax_printer/printer_controller.dart';
 import '../features/desktop/phone_link_sheet.dart';
 import '../features/desktop/policy.dart';
 import '../features/desktop/strip/strip_state.dart';
+import '../features/desktop/tray/tray_providers.dart';
 import '../features/settings/app_lock_gate.dart';
 import '../features/settings/settings_providers.dart';
 import '../l10n/l10n.dart';
@@ -28,12 +32,23 @@ class NeoPbxApp extends ConsumerStatefulWidget {
 class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
   StreamSubscription<String>? _enrolLinks;
   StreamSubscription<String>? _desktopLinks;
+  AppLifecycleListener? _desktopLifecycle;
 
   @override
   void initState() {
     super.initState();
     Future.microtask(_listenForEnrolmentLinks);
-    if (isDesktopPlatform) Future.microtask(_listenForDesktopLinks);
+    if (isDesktopPlatform) {
+      Future.microtask(_listenForDesktopLinks);
+      _desktopLifecycle = AppLifecycleListener(
+        onStateChange: (state) => appLog?.log('lifecycle', {'state': state.name}),
+        onExitRequested: () async {
+          if (!await ref.read(desktopQuitProvider)()) return AppExitResponse.cancel;
+          await appLog?.close();
+          return AppExitResponse.exit;
+        },
+      );
+    }
   }
 
   /// Links other programs hand the desktop app: setup links, the identity
@@ -107,11 +122,13 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
   void dispose() {
     unawaited(_enrolLinks?.cancel());
     unawaited(_desktopLinks?.cancel());
+    _desktopLifecycle?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (isDesktopPlatform) ref.watch(faxPrinterProvider.notifier);
     final mode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
     final locale = ref.watch(localeProvider).value;
     return MaterialApp.router(

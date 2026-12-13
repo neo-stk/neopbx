@@ -236,6 +236,7 @@ class CallViewState {
     this.notice,
     this.microphoneMissing = false,
     this.microphoneChangedTo,
+    this.signInAfterCall = false,
     this.others = const [],
     this.fax,
     this.takeFaxAllowed = false,
@@ -334,6 +335,10 @@ class CallViewState {
   /// The microphone the call took when its own went away ('' without a
   /// name); null while it has its first.
   final String? microphoneChangedTo;
+
+  /// The session of the call's phone system ended while the call is up: the
+  /// call goes on, and the person signs in again after it (#1189).
+  final bool signInAfterCall;
 
   /// Everyone else in a call of three or more, after Join: the call screen
   /// names them all instead of [party]. Empty for a call of two.

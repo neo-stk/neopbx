@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/api_caller.dart';
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../desktop/fax_printer/printout_widgets.dart';
 import 'fax_models.dart';
 import 'fax_providers.dart';
 import 'fax_reader.dart';
@@ -206,6 +208,7 @@ class _FaxList extends StatelessWidget {
                 ),
             ],
           ),
+          if (isDesktopPlatform) const WaitingPrintouts(),
           if (data.filterBoxes)
             FilterChips<String?>(
               key: const ValueKey('fax-box-filter'),

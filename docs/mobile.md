@@ -201,7 +201,7 @@ phone system. `connectionProvider(id)` makes it for a signed-in phone system and
   cookies, CSRF tokens or an `Origin` header (`docs/app-sign-in.md`). Refreshes are serialised per
   phone system inside an isolate and across isolates (`FileSessionRefreshLock`), the new pair is
   stored before it is used, a lost network answer retries once with the previous refresh token
-  inside the 20-second grace window, and clock skew is calibrated from the server's `Date` header.
+  while it can still arrive inside the 20-second grace window (see notes of spent tokens below), and clock skew is calibrated from the server's `Date` header.
   A refresh refused with `401 token_invalid` (or `400 app_update_required`) signs only that phone
   system out with one sentence explaining why and deletes its tokens and install key; `403
   address_not_allowed`, `429` rate limits and `5xx` server errors keep the key and tokens intact
@@ -511,6 +511,14 @@ action and setting is left out.
   refusal before anything is dialled, in words that say what to do. An emergency number is refused
   in the app and never handed to the phone's dialer. A person who may send from no box (no
   extension) is told so once. A printout (`faxSenderSeedProvider`) opens the sender with its pages.
+- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. The native sender opens
+  with the printed TIFF; enter a number and send as usual. Another printout waits, with **Add its
+  pages to this fax**. Only sending or deliberately closing releases that printout. Calls, Settings
+  and switching tabs leave the draft in place. Printouts from while the app was
+  closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
+  **Settings → Fax → Fax printer** shows the state and, on Windows, **Set up the printer** when
+  Windows needs an administrator. On Linux and macOS the app never changes CUPS group membership.
+  See [Print to fax](desktop-fax.md) for the channel and what stays on the computer.
 - **The scan** (`fax_scan.dart`, `fax_image.dart`): behind `FaxScanner`. On iOS VisionKit's
   document camera (`org.neopbx.app/fax_scanner` in `AppDelegate.swift`) takes several pages and
   straightens them; elsewhere, and where VisionKit is not supported (the simulator), the phone's
@@ -1015,6 +1023,46 @@ Who else can use the install key and the session on the same computer:
   next start, unless a new sign-in stored its own pair since. The system's other secrets (its
   calling device sign-in) are deleted the same way. An install key made for a sign-in the person
   left meanwhile is deleted once it exists.
+- **Notes of spent tokens** (#1189): before a refresh token goes to the server, the app notes its
+  SHA-256 (no secret) with the time and two marks: whether its one retry went out, and whether the
+  server answered with the pair after it. Each session has notes of its own: on a computer a file
+  per session in `session-notes` in the app's folder (`FileSpentTokenNotes`, replaced as a whole; on
+  Linux and macOS the folder is 700 and each file 600), on a phone a preference per session
+  (`PreferencesSpentTokenNotes`). A note stays until the pair after its token is stored; a renewed
+  pair of a session that ended here is not stored, and its notes go with the sign-out's cleanup,
+  after a delete that went through, under the refresh lock. A new sign-in drops the notes of the
+  sessions it replaces. Only a request that may have reached the server counts as sent: one that
+  provably never left (no connection, the name not found, a refused connection or TLS handshake, a
+  proof the key store would not sign, a refused keyring read) gives its note back. The server takes
+  a token again only inside its 20-second grace window after the first request with it, so a token
+  whose answer was lost (a timeout or a broken connection after the request went out, a non-JSON
+  answer, a success without a pair), or whose sender ended before the answer, goes out once more
+  only while that retry can still arrive: it leaves by 15 seconds after the first request and gives
+  up 1 second before the window ends. In one run the monotonic clock counts, and the wall clock when
+  it says more (a phone's monotonic clock stops while it sleeps); after a restart the wall clock,
+  and a time behind the note's (a clock stepped back) is outside the window. A gateway's answer is
+  told by its status before its body (a proxy writes the body as it likes). A 504 (it had the server
+  on the line) keeps the note: the next renewal is the retry. A 502 or 503 (the server restarting
+  behind its proxy, for an update) counts as not arrived: the note goes back and the next renewal
+  renews as usual. A renewed pair held in memory while a new sign-in's write waits at the keyring is
+  not stored, so its notes stay. The token never goes out a second time, never after the window, and
+  never once the server answered with the pair after it; then the app asks to sign in again ("Your
+  renewed session could not be saved."), since sending it would read as a stolen token and end the
+  session with a reuse entry in the audit log. Notes it can't make sense of are put aside
+  (`.damaged-<time>`) and the session starts with none; notes that can't be read or written sign
+  nobody out: the renewal goes without them and a lost answer is not tried again. Both go to the log
+  (`session_notes`) and to the diagnostics, in words. The refresh keeps the per-system refresh lock
+  until the new pair is stored, and the sign-out's cleanup takes the same lock, so neither reads a
+  pair whose token is spent while its successor is on its way. A refresh while that write still
+  waits goes on with the new pair in memory.
+- **A sign-out the app finds by itself never ends a call** (#1189): a renewal that ends in "sign in
+  again", a refused refresh or a revoked session, while a call is up on that phone system, leaves
+  the system its call engine and connection, says "Your session ended. Sign in again after this
+  call." for the call's own system (the call window and, under the call's time, the strip on a
+  computer; the call screen on a phone), and signs out once the last call there has ended
+  (`PhoneSystemsController.markSignedOut`, `MobileCallService.systemsInCall`). On a computer that
+  keeps an emergency call up. One the person asks for (Sign out, ending this device's session in
+  Sessions and devices, Sign out everywhere) goes at once.
 - **Emergency numbers** go through the phone system on a computer, as in the web caller: a computer
   has no phone dialer and no mobile network that knows where it is
   (`MobileCallService.emergencyToPhoneDialer`, off on a computer, #1098). The phone system routes
@@ -1170,6 +1218,7 @@ Who else can use the install key and the session on the same computer:
     "server": "https://pbx.example.com",
     "start_at_sign_in": true,
     "open_phone_links": true,
+    "fax_printer": true,
     "shortcuts": { "show": "Ctrl+Shift+Space", "call_selection": "", "answer": "Ctrl+Shift+A", "hang_up": "" },
     "call_page": { "url": "https://crm.example.com/search?number={number}", "when": "ringing" }
   }
@@ -1180,7 +1229,8 @@ Who else can use the install key and the session on the same computer:
   screen says "Your administrator set this server" with the host, while it checks the server and
   beside the password and the second factor, and Settings says it too (a server from the command
   line is not said to be the administrator's). The other keys are fixed: Settings shows them disabled, says the
-  administrator set them, and start at sign-in follows the file at every start. An empty shortcut
+  administrator set them, and start at sign-in follows the file at every start. `fax_printer`
+  fixes the switch on or off; on still requires a signed-in system with a box to send from. An empty shortcut
   means none; keys the file gives one action leave the person's other action, and keys it gives
   two actions go to neither (both have none while the file holds). With the file gone, the person's own choices come back: start at
   sign-in as it was before the file (kept in `desktop.autostart_before_policy` until the system
@@ -1316,6 +1366,9 @@ flutter run -d linux --dart-define=NEOPBX_ALLOW_HTTP=true    # or -d windows, -d
 
 The CI job `desktop app` proves it on each system:
 
+- **Every system**: `integration_test/desktop_fax_printer_test.dart` prints with `lp` or Windows
+  `Out-Printer`, checks the TIFF in the sender and closes it without sending. The computer's print
+  system and the printer program are real; the signed-in phone system is a test fixture.
 - **Linux**: `integration_test/desktop_calling_test.dart` (`tool/ci_desktop_calling.sh`) signs in
   to a seeded server with Asterisk and the phone farm, registers, calls phone B (the harness hears
   the app's ring-back while B rings) and takes a call
@@ -1339,7 +1392,12 @@ The CI job `desktop app` proves it on each system:
 
 The desktop app's packages are built in CI, unsigned, with the release's version
 (`VERSION`), which the build carries as `--dart-define=NEOPBX_VERSION` and `--build-name` and
-shows in Settings and the log's start line.
+shows in Settings and the log's start line. `tool/fax_printer.sh` builds `neopbx-fax-printer`
+from the same revision with Go. The package checks start it next to the app and check its icons.
+Both Windows uninstallers run its `remove` command for this account, not on upgrade. On Linux
+removing the deb or rpm checks each local fax queue's name, address, description and permitted
+account. It leaves ambiguous queues in place and reports them. Before deleting the AppImage or the macOS app,
+turn the printer off in Settings.
 
 - Linux (`tool/package_linux.sh`): a deb and an rpm named `neopbx-desktop`, which install the
   release build in `/opt/neopbx` with `/usr/bin/neopbx`, the menu entry `neopbx.desktop` and the

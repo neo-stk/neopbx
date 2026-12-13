@@ -225,6 +225,7 @@ class LineRow extends StatelessWidget {
     required this.icon,
     required this.label,
     super.key,
+    this.subtitle,
     this.onPressed,
     this.switchValue,
     this.opens = true,
@@ -232,6 +233,7 @@ class LineRow extends StatelessWidget {
 
   final IconData icon;
   final String label;
+  final String? subtitle;
   final VoidCallback? onPressed;
 
   /// A switch at the end instead of the chevron.
@@ -244,11 +246,12 @@ class LineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.neo;
+    final title = Text(label, style: NeoText.body.copyWith(color: c.ink));
     return NeoPressable(
       onPressed: onPressed,
       toggled: switchValue,
       builder: (context, state) => Opacity(
-        opacity: state.enabled ? 1 : 0.38,
+        opacity: state.enabled || subtitle != null ? 1 : 0.38,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s1),
@@ -261,10 +264,24 @@ class LineRow extends StatelessWidget {
               Icon(icon, size: 24, color: c.ink2),
               const SizedBox(width: NeoSpace.s3),
               Expanded(
-                child: Text(label, style: NeoText.body.copyWith(color: c.ink)),
+                child: subtitle == null
+                    ? title
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(0, NeoSpace.s2, NeoSpace.s3, NeoSpace.s2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            title,
+                            Text(subtitle!, style: NeoText.body.copyWith(color: c.ink2)),
+                          ],
+                        ),
+                      ),
               ),
               if (switchValue != null)
-                NeoSwitch(value: switchValue!)
+                Opacity(
+                  opacity: state.enabled || subtitle == null ? 1 : 0.38,
+                  child: NeoSwitch(value: switchValue!),
+                )
               else if (opens)
                 Icon(
                   Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : NeoIcons.next,

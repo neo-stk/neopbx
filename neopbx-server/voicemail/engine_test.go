@@ -68,9 +68,7 @@ func TestACallNobodyAnswersEndsInTheBoxAndLightsTheLamp(t *testing.T) {
 	if !h.fileExists(m.file) || !strings.HasPrefix(m.file, "voicemail/messages/") {
 		t.Fatalf("the message file %q is missing", m.file)
 	}
-	if !h.rec.wasDeleted("neopbx-vm-c1-1") {
-		t.Fatal("the recording stayed in Asterisk's folder")
-	}
+	h.until("the recording removed from Asterisk's folder", func() bool { return h.rec.wasDeleted("neopbx-vm-c1-1") })
 	h.until("the lamp", func() bool { n, ok := h.lamps.of(bob.id); return ok && n == [2]int{1, 0} })
 	rec, ok := h.journal.Get("c1")
 	if !ok {

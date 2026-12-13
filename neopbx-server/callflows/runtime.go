@@ -263,6 +263,7 @@ const (
 	valueCallSteps = "callflow.steps"
 	// valueLimitFallback says the call took a fallback at the visit limit.
 	valueLimitFallback = "callflow.limit_fallback"
+	valueFlowTime      = "callflow.time"
 )
 
 // Resolve makes the application of a flow.

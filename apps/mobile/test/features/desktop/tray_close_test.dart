@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/tray/system_tray.dart';
 import 'package:neopbx/features/desktop/tray/tray_icon.dart';
@@ -25,6 +27,11 @@ import '../../support/harness.dart';
 /// the window", on by default.
 
 const _desktop = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
+
+class _HeldPage extends FaxPrinterController {
+  @override
+  PrinterView build() => const PrinterView(held: 'invoice');
+}
 
 class _Tray implements SystemTray {
   final _clicks = StreamController<String>.broadcast();
@@ -73,6 +80,7 @@ Future<void> _settle(WidgetTester tester) async {
 Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
   WidgetTester tester, {
   Map<String, String> prefs = const {},
+  bool printout = false,
 }) async {
   final window = FixedDesktopWindow(const DockCapabilities(DockMode.appBar), const [
     _screen,
@@ -88,6 +96,7 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
       systemTrayProvider.overrideWithValue(tray),
+      if (printout) faxPrinterProvider.overrideWith(_HeldPage.new),
       desktopLinksProvider.overrideWithValue(const _Links()),
       // The icon is drawn from an image, which needs real time: not here.
       trayMarkToneProvider.overrideWith((ref) => Completer<TrayMarkTone>().future),
@@ -100,6 +109,27 @@ Future<(ProviderContainer, FixedDesktopWindow, _Tray)> _pump(
 
 void main() {
   final l10n = AppLocalizationsEn();
+
+  testWidgets('window close, tray Quit and native exit share one discard decision', (tester) async {
+    final (_, window, tray) = await _pump(tester, printout: true);
+    window.close();
+    await _settle(tester);
+    expect(find.text(l10n.desktopFaxQuitDiscard), findsOneWidget);
+    await tester.tap(find.text(l10n.desktopFaxQuitBack));
+    await _settle(tester);
+    expect(window.events, isNot(contains('quit')));
+    tray.click(TrayAction.quit);
+    await _settle(tester);
+    final native = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    expect(find.text(l10n.desktopFaxQuitDiscard), findsOneWidget);
+    await tester.tap(find.text(l10n.desktopFaxQuitDiscard));
+    await _settle(tester);
+    expect(find.text(l10n.desktopFaxQuitDiscard), findsNothing);
+    expect(await native, AppExitResponse.exit);
+    expect(window.events.where((event) => event == 'quit'), hasLength(1));
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+  }, variant: _desktop);
 
   testWidgets('the first close asks once; Keep running hides the window now and at every close after', (tester) async {
     final (container, window, _) = await _pump(tester);

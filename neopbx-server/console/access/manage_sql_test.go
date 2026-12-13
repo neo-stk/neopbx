@@ -14,7 +14,7 @@ import (
 // LoadMany gives each account what Load gives it alone: reading many at
 // once mixes nobody's roles, overrides or panel rows into another's.
 func TestLoadManyGivesEachAccountWhatLoadGives(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w, ids := mixedWorld(t, db)
 		all, err := LoadMany(w.ctx, db, append(ids, 999999))
 		if err != nil {
@@ -35,7 +35,7 @@ func TestLoadManyGivesEachAccountWhatLoadGives(t *testing.T) {
 // (SQLite takes 32,766, PostgreSQL 65,535): presence loads the grants of
 // every account with an extension at once.
 func TestLoadManyReadsMoreAccountsThanAStatementTakes(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w, ids := mixedWorld(t, db)
 		many := slices.Clone(ids)
 		for i := range 70000 {
@@ -149,7 +149,7 @@ func mixedWorld(t *testing.T, db *store.DB) (*world, []int64) {
 }
 
 func TestManageSQLPicksWhomCanManageAllows(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w, ids := mixedWorld(t, db)
 
 		checked := 0

@@ -141,10 +141,7 @@ func TestMigration0063KeepsWhatAnInstallHas(t *testing.T) {
 			t.Errorf("an install set up before: %+v", set)
 		}
 	})
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		if _, err := db.Migrate(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		if set, _ := fax.LoadSettings(t.Context(), db); set.DetectNewNumbers != fax.DetectAll {
 			t.Errorf("a new server: %q", set.DetectNewNumbers)
 		}

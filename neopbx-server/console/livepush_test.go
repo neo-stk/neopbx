@@ -70,9 +70,14 @@ func (ls *liveServer) dial(c *client) (*sock, int) {
 	for _, ck := range c.cookies {
 		h.Add("Cookie", ck.Name+"="+ck.Value)
 	}
+	return ls.dialWithHeaders(ls.url, h)
+}
+
+func (ls *liveServer) dialWithHeaders(url string, headers http.Header) (*sock, int) {
+	ls.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	conn, res, err := websocket.Dial(ctx, ls.url, &websocket.DialOptions{HTTPHeader: h})
+	conn, res, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPHeader: headers})
 	if err != nil {
 		if res != nil {
 			return nil, res.StatusCode

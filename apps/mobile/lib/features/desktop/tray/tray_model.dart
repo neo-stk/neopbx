@@ -103,6 +103,7 @@ TrayView trayView({
   required MyStatusSnapshot? status,
   required List<RecentCallItem> recent,
   required int count,
+  int printouts = 0,
   String showKeys = '',
   bool? docked,
 }) {
@@ -129,6 +130,12 @@ TrayView trayView({
     tooltip: count > 0 ? 'NeoPBX: $state ($count)' : 'NeoPBX: $state',
     menu: [
       TrayItem('state', state, enabled: false),
+      if (printouts > 0)
+        TrayItem(
+          'printouts',
+          printouts == 1 ? l10n.desktopFaxPrintoutsWaitingOne : l10n.desktopFaxPrintoutsWaitingOther('$printouts'),
+          enabled: false,
+        ),
       if (systems.systems.isNotEmpty) ...[
         const TrayItem.separator(),
         for (final s in systems.systems)
