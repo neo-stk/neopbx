@@ -45,6 +45,14 @@ func ConsoleAddressRefusal(w http.ResponseWriter, r *http.Request) {
 	Fail(w, r, http.StatusConflict, "api_errors.console_address_mismatch", "console_address_mismatch")
 }
 
+func RequireMailAddress(w http.ResponseWriter, r *http.Request, publicURL string) bool {
+	if publicURL == "" {
+		Fail(w, r, http.StatusConflict, "api_errors.public_url_required", "public_url_required")
+		return false
+	}
+	return true
+}
+
 // ID reads a path value as an id: digits, more than 0. A bad one answers
 // 404 with notFound's code and ok is false.
 func ID(w http.ResponseWriter, r *http.Request, name, notFoundKey, code string) (int64, bool) {

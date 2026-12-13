@@ -847,6 +847,7 @@
     "provisioning_no_address": "Defina primeiro o endereço do servidor para telefones nas definições de aprovisionamento.",
     "provisioning_settings_invalid": "Uma definição de aprovisionamento não é válida: {field}.",
     "public_url_invalid": "O endereço da consola tem de começar por http:// ou https:// e não ter caminho.",
+    "public_url_required": "Para enviar ligações por email, defina o endereço da consola em Definições > Servidor > Endereço da consola.",
     "push_endpoint_refused": "O serviço push deste navegador não é um para onde o servidor envia.",
     "push_keys_invalid": "As chaves push do navegador não servem. Desative e volte a ativar as notificações.",
     "push_label_invalid": "O nome do navegador pode ter até 80 caracteres, sem quebras de linha.",
@@ -10148,7 +10149,7 @@
     "pictures_from_sign_in": "Imagens do fornecedor de início de sessão e do diretório",
     "pictures_from_sign_in_help": "Cada início de sessão vai buscar a imagem da pessoa, a não ser que ela tenha posto a sua. Desligado remove as imagens obtidas assim.",
     "public_url": "Endereço da consola",
-    "public_url_help": "Por exemplo https://pbx.example.com. As ligações nos emails usam-no e as chaves de acesso só funcionam no seu anfitrião. Vazio usa o endereço de cada visita.",
+    "public_url_help": "As ligações nos emails e os códigos QR usam este endereço.",
     "public_url_invalid": "Introduza um endereço com http:// ou https:// e sem caminho.",
     "recordings": {
       "archive_after": "Arquivar depois de (dias)",

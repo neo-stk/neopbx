@@ -151,6 +151,51 @@ func TestMailSettingsKeepThePasswordAndSendATestMail(t *testing.T) {
 	})
 }
 
+func TestLinkMailNeedsTheConsoleAddressBeforeCreatingAnything(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server, fake := mailServer(t, db)
+		owner := server.setup()
+		owner.https = true
+		configureMail(t, owner, fake)
+		refused := func(path string, body map[string]any) {
+			t.Helper()
+			answer := owner.do("POST", path, body)
+			if answer.status != 409 || answer.code() != "public_url_required" {
+				t.Errorf("%s: expected a console address refusal, got %d", path, answer.status)
+			}
+		}
+		body := map[string]any{"username": "testperson", "email": "testperson@fernhill-it.example"}
+		for _, path := range []string{"/api/users", "/api/people"} {
+			refused(path, body)
+		}
+		body["username"] = "testother"
+		body["send_mail"] = false
+		created := owner.do("POST", "/api/users", body)
+		if created.status != 201 {
+			t.Fatal("could not create the same account without sending mail")
+		}
+		id := created.data()["user"].(map[string]any)["id"].(string)
+		for _, action := range []string{"password-link", "app-invitations"} {
+			refused("/api/users/"+id+"/"+action, map[string]any{"send_mail": true})
+		}
+		if len(invitationStates(t, owner, id)) != 0 {
+			t.Error("refused mail created an app invitation")
+		}
+		_, original, _ := strings.Cut(created.data()["password_link"].(map[string]any)["url"].(string), "#")
+		if server.client("192.0.2.11").do("GET", "/api/auth/password-links/"+original, nil).status != 200 {
+			t.Error("refused mail replaced the previous password link")
+		}
+		var count int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM accounts WHERE username = ?`, "testperson").Scan(&count); err != nil || count != 0 {
+			t.Error("refused welcome mail created an account")
+		}
+		server.deliver()
+		if len(fake.Mails()) != 0 {
+			t.Error("refused link mail was queued")
+		}
+	})
+}
+
 func TestWelcomeMailCarriesThePasswordLinkInTheAccountsLanguage(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, fake := mailServer(t, db)
@@ -161,6 +206,8 @@ func TestWelcomeMailCarriesThePasswordLinkInTheAccountsLanguage(t *testing.T) {
 			t.Fatalf("queued without mail settings: %s", a.raw)
 		}
 		configureMail(t, owner, fake)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "set console address")
+		owner.headers["Host"] = "local.example"
 		a = owner.do("POST", "/api/users", map[string]any{"username": "jonas", "email": "jonas@fernhill-it.example", "language": "de"}).
 			want(t, 201, "add jonas")
 		link := a.data()["password_link"].(map[string]any)
@@ -173,6 +220,9 @@ func TestWelcomeMailCarriesThePasswordLinkInTheAccountsLanguage(t *testing.T) {
 			t.Fatalf("mails %d", len(mails))
 		}
 		m := readMail(t, mails[0])
+		if !strings.Contains(m.text, "https://pbx.fernhill-it.example/set-password#") || strings.Contains(m.text+m.html, "local.example") {
+			t.Error("the welcome mail did not use the configured address")
+		}
 		if m.to != "jonas@fernhill-it.example" || m.subject != "Dein Konto bei NeoPBX" || m.lang != "de" {
 			t.Fatalf("welcome mail %+v", m)
 		}
@@ -286,6 +336,7 @@ func TestSecurityNoticesGoOutAndCanBeSwitchedOff(t *testing.T) {
 			t.Fatalf("mails after a sign-in from a known browser %v", got)
 		}
 		other := s.client("203.0.113.9")
+		other.headers["Host"] = "local.example"
 		other.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
 		other.do("POST", "/api/auth/login", map[string]any{"username": "ben", "password": "ben-password"}).want(t, 200, "other browser")
 		got := subjects()
@@ -300,6 +351,12 @@ func TestSecurityNoticesGoOutAndCanBeSwitchedOff(t *testing.T) {
 		got = subjects()
 		if len(got) != 3 || got[1] != "Your password was changed" || got[2] != "A new API token for your account" {
 			t.Fatalf("notices %v", got)
+		}
+		for _, message := range fake.Mails() {
+			notice := readMail(t, message)
+			if strings.Contains(notice.text+notice.html, "local.example") || strings.Contains(notice.text, "Open NeoPBX") || strings.Contains(notice.text, "Sent by NeoPBX at") {
+				t.Error("a notification had a console link or address without a configured address")
+			}
 		}
 		owner.do("PUT", "/api/settings/mail", map[string]any{"host": fake.Host, "port": fake.Port, "security": "starttls", "username": "pbx",
 			"from_address": "pbx@fernhill-it.example", "notices": map[string]any{"token_created": false, "password_changed": false}}).want(t, 200, "switch off")

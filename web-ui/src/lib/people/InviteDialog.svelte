@@ -17,6 +17,7 @@
 		type InvitationHours
 	} from '#lib/api/users.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -28,6 +29,7 @@
 	import InvitationCard from './InvitationCard.svelte';
 	import { failureText } from './step-up.svelte.ts';
 	import { HOURS_KEY } from './invitations.ts';
+	import { mailAddressSetting } from './mail-address.ts';
 
 	interface Props {
 		user: { id: string; display_name: string; email: string };
@@ -39,6 +41,7 @@
 	let { user, onclose, oncreated }: Props = $props();
 
 	let created = $state.raw<AppInvitationCreated | null>(null);
+	let addressSetting = $state('');
 	/** The server asked for the admin's password again */
 	let confirming = $state(false);
 	/** The admin's own second factor: its code field shows while confirming */
@@ -53,6 +56,7 @@
 			code: confirming && needsCode && !v.code.trim() ? t('stepup.code_required') : undefined
 		}),
 		submit: async (v) => {
+			addressSetting = '';
 			if (confirming) {
 				try {
 					await stepUp(v.password, needsCode ? v.code.trim() : undefined);
@@ -75,6 +79,7 @@
 					confirming = true;
 					return;
 				}
+				addressSetting = mailAddressSetting(err);
 				const text = failureText(err, t('people.invite_failed'));
 				if (text) throw new FormError(text);
 				return;
@@ -123,6 +128,9 @@
 				/>
 			{/if}
 			{#if form.status.state === 'error'}<FormStatus status={form.status} />{/if}
+			{#if addressSetting && form.values.mail}
+				<a href={link(addressSetting)}>{t('settings.public_url')}</a>
+			{/if}
 		</form>
 	{/if}
 	{#snippet footer()}

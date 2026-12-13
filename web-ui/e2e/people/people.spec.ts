@@ -204,6 +204,31 @@ test.describe('Add a person', () => {
 		expect(others).toEqual([]);
 	});
 
+	test('a missing console address leaves a choice to create the account without mail', async ({
+		page,
+		problems
+	}) => {
+		problems.allow.push(/http 409: POST .*\/api\/people|status of 409/);
+		await page.route('**/api/people', (route) => {
+			if (route.request().method() !== 'POST' || bodyOf(route.request()).send_mail === false)
+				return route.fallback();
+			return route.fulfill({
+				status: 409,
+				json: { success: false, error: 'Set the console address first.', code: 'public_url_required' }
+			});
+		});
+		await open(page, '/admin/people', 'People');
+		await addPerson(page, { firstName: 'Ida', lastName: 'Krause', email: 'ida@fernhill-it.example' });
+		const sheet = dialog(page, 'Add a person');
+		await expect(sheet.getByRole('link', { name: 'Console address' })).toHaveAttribute(
+			'href',
+			/\/admin\/settings\/server#public-url$/
+		);
+		await sheet.getByRole('checkbox', { name: /Send by mail/ }).uncheck();
+		await sheet.getByRole('button', { name: 'Create person' }).click();
+		await expect(dialog(page, 'Ready for Ida Krause')).toBeVisible();
+	});
+
 	test('a desk phone asks for the password first, and a cancelled step-up makes nothing', async ({
 		page,
 		problems
@@ -467,6 +492,37 @@ test.describe('One person', () => {
 		await confirm(page, 'Withdraw the invitation?', 'Withdraw');
 		await gone;
 		await expect(page.getByText('The invitation was withdrawn.').first()).toBeVisible();
+	});
+
+	test('a missing console address points to the setting for password links and app invitations', async ({
+		page,
+		problems
+	}) => {
+		problems.allow.push(/http 409: POST .*\/(password-link|app-invitations)|status of 409/);
+		await page.route(/\/api\/users\/2\/(password-link|app-invitations)$/, (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			return route.fulfill({
+				status: 409,
+				json: { success: false, error: 'Set the console address first.', code: 'public_url_required' }
+			});
+		});
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		await moreAction(page, 'Password link…');
+		await expect(page.getByRole('alert').getByRole('link', { name: 'Console address' })).toHaveAttribute(
+			'href',
+			/\/admin\/settings\/server#public-url$/
+		);
+		await page
+			.getByRole('region', { name: 'App invitations' })
+			.getByRole('button', { name: 'Invite to the app' })
+			.click();
+		const invite = dialog(page, 'Invite to the app');
+		await invite.getByRole('checkbox', { name: /Send by mail/ }).check();
+		await invite.getByRole('button', { name: 'Make invitation' }).click();
+		await expect(invite.getByRole('link', { name: 'Console address' })).toHaveAttribute(
+			'href',
+			/\/admin\/settings\/server#public-url$/
+		);
 	});
 
 	test.describe('a password link', () => {

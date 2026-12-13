@@ -847,6 +847,7 @@
     "provisioning_no_address": "Angi først serverens adresse for telefoner i klargjøringsinnstillingene.",
     "provisioning_settings_invalid": "En klargjøringsinnstilling passer ikke: {field}.",
     "public_url_invalid": "Konsolladressen må begynne med http:// eller https:// og kan ikke ha en sti.",
+    "public_url_required": "Angi konsolladressen under Innstillinger > Server > Konsolladresse for å sende lenker på e-post.",
     "push_endpoint_refused": "Denne nettleserens push-tjeneste er ikke en serveren sender til.",
     "push_keys_invalid": "Nettleserens push-nøkler kan ikke brukes. Slå varsler av og på igjen.",
     "push_label_invalid": "Nettleserens navn kan ha opptil 80 tegn og ingen linjeskift.",
@@ -10148,7 +10149,7 @@
     "pictures_from_sign_in": "Bilder fra påloggingstjenesten og katalogen",
     "pictures_from_sign_in_help": "Hver pålogging henter personens bilde derfra, med mindre personen har satt sitt eget. Av fjerner bildene som er hentet slik.",
     "public_url": "Konsolladresse",
-    "public_url_help": "For eksempel https://pbx.example.com. Lenker i e-post bruker den, og tilgangsnøkler virker bare på verten dens. Tom bruker adressen fra hvert besøk.",
+    "public_url_help": "Lenker i e-post og QR-koder bruker denne adressen.",
     "public_url_invalid": "Skriv inn en adresse med http:// eller https:// og uten sti.",
     "recordings": {
       "archive_after": "Arkiver etter (dager)",

@@ -847,6 +847,7 @@
     "provisioning_no_address": "Angiv først serverens adresse til telefoner i klargøringsindstillingerne.",
     "provisioning_settings_invalid": "En klargøringsindstilling passer ikke: {field}.",
     "public_url_invalid": "Konsoladressen skal starte med http:// eller https:// og må ikke have en sti.",
+    "public_url_required": "Angiv konsoladressen under Indstillinger > Server > Konsoladresse for at sende links med mail.",
     "push_endpoint_refused": "Denne browsers push-tjeneste er ikke en, serveren sender til.",
     "push_keys_invalid": "Browserens push-nøgler kan ikke bruges. Slå notifikationer fra og til igen.",
     "push_label_invalid": "Browserens navn må have op til 80 tegn og ingen linjeskift.",
@@ -10148,7 +10149,7 @@
     "pictures_from_sign_in": "Billeder fra login-udbyderen og kataloget",
     "pictures_from_sign_in_help": "Hvert login henter personens billede derfra, medmindre personen har sat sit eget. Fra fjerner de billeder, der er hentet sådan.",
     "public_url": "Konsoladresse",
-    "public_url_help": "Fx https://pbx.example.com. Links i mails bruger den, og adgangsnøgler virker kun på dens vært. Tom bruger adressen fra hvert besøg.",
+    "public_url_help": "Links i mails og QR-koder bruger denne adresse.",
     "public_url_invalid": "Indtast en adresse med http:// eller https:// og uden sti.",
     "recordings": {
       "archive_after": "Arkivér efter (dage)",

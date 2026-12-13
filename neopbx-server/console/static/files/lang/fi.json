@@ -847,6 +847,7 @@
     "provisioning_no_address": "Määritä ensin palvelimen osoite puhelimille käyttöönottoasetuksissa.",
     "provisioning_settings_invalid": "Käyttöönottoasetus ei kelpaa: {field}.",
     "public_url_invalid": "Konsolin osoitteen on alettava http:// tai https:// eikä siinä saa olla polkua.",
+    "public_url_required": "Aseta konsolin osoite kohdassa Asetukset > Palvelin > Konsolin osoite, jotta voit lähettää linkkejä sähköpostitse.",
     "push_endpoint_refused": "Tämän selaimen push-palvelu ei ole sellainen, jolle palvelin lähettää.",
     "push_keys_invalid": "Selaimen push-avaimet eivät kelpaa. Poista ilmoitukset käytöstä ja ota ne uudelleen käyttöön.",
     "push_label_invalid": "Selaimen nimessä voi olla enintään 80 merkkiä eikä rivinvaihtoja.",
@@ -10148,7 +10149,7 @@
     "pictures_from_sign_in": "Kuvat kirjautumispalvelusta ja hakemistosta",
     "pictures_from_sign_in_help": "Jokainen kirjautuminen hakee henkilön kuvan sieltä, ellei hän ole asettanut omaansa. Pois päältä poistaa näin haetut kuvat.",
     "public_url": "Konsolin osoite",
-    "public_url_help": "Esimerkiksi https://pbx.example.com. Viestien linkit käyttävät sitä, ja pääsyavaimet toimivat vain sen isännässä. Tyhjä käyttää kunkin käynnin osoitetta.",
+    "public_url_help": "Sähköpostien linkit ja QR-koodit käyttävät tätä osoitetta.",
     "public_url_invalid": "Anna osoite, jossa on http:// tai https:// eikä polkua.",
     "recordings": {
       "archive_after": "Arkistoi (päivän päästä)",

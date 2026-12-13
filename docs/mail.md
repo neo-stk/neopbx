@@ -44,6 +44,11 @@ Housekeeping deletes rows after 30 days.
 
 ## The mails
 
+Mail always uses the console address under Settings, Server, even when the administrator
+opens the console under a different name. First-run setup suggests the address in the browser
+unless the server already has one. Without it, notifications omit the console link and footer
+address. To create a person without a welcome mail, turn off sending the link or set a password.
+
 All mails are written in the recipient's language (the account's, else the server's default
 language) from the keys `server.mail.*` in the language files, and laid out by `brandmail`: an HTML
 part with the NeoPBX logo as an inline image, and a plain-text part that says the same.

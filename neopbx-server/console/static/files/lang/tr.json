@@ -847,6 +847,7 @@
     "provisioning_no_address": "Önce hazırlama ayarlarında telefonlar için sunucu adresini belirleyin.",
     "provisioning_settings_invalid": "Bir hazırlama ayarı uygun değil: {field}.",
     "public_url_invalid": "Konsol adresi http:// veya https:// ile başlamalı ve yol içermemelidir.",
+    "public_url_required": "E-postayla bağlantı göndermek için Ayarlar > Sunucu > Konsol adresi bölümünde konsol adresini ayarlayın.",
     "push_endpoint_refused": "Bu tarayıcının anlık bildirim hizmeti, sunucunun gönderdiği hizmetlerden değil.",
     "push_keys_invalid": "Tarayıcının bildirim anahtarları kullanılamıyor. Bildirimleri kapatıp yeniden aç.",
     "push_label_invalid": "Tarayıcı adı en fazla 80 karakter olabilir; satır sonu olamaz.",
@@ -10148,7 +10149,7 @@
     "pictures_from_sign_in": "Oturum açma sağlayıcısından ve dizinden resimler",
     "pictures_from_sign_in_help": "Her oturum açma, kişi kendi resmini koymadıysa resmini oradan alır. Kapalı, bu şekilde alınan resimleri kaldırır.",
     "public_url": "Konsol adresi",
-    "public_url_help": "Örneğin https://pbx.example.com. E-postalardaki bağlantılar bunu kullanır ve geçiş anahtarları yalnızca bu ana bilgisayarda çalışır. Boşsa her ziyaretin adresi kullanılır.",
+    "public_url_help": "E-postalardaki bağlantılar ve QR kodları bu adresi kullanır.",
     "public_url_invalid": "http:// veya https:// ile başlayan ve yol içermeyen bir adres girin.",
     "recordings": {
       "archive_after": "Şu kadar gün sonra arşivle",

@@ -847,6 +847,7 @@
     "provisioning_no_address": "请先在配置设置中设置供电话使用的服务器地址。",
     "provisioning_settings_invalid": "某项配置设置无效：{field}。",
     "public_url_invalid": "控制台地址必须以 http:// 或 https:// 开头，且不能带路径。",
+    "public_url_required": "要通过邮件发送链接，请在“设置 > 服务器 > 控制台地址”中设置控制台地址。",
     "push_endpoint_refused": "此浏览器的推送服务不在服务器发送的范围内。",
     "push_keys_invalid": "浏览器的推送密钥不可用。请关闭通知后再重新打开。",
     "push_label_invalid": "浏览器名称最多 80 个字符，且不能换行。",
@@ -10148,7 +10149,7 @@
     "pictures_from_sign_in": "来自登录提供方和目录的图片",
     "pictures_from_sign_in_help": "每次登录都会从那里获取此人的图片，除非其设置了自己的图片。关闭后会移除以此方式获取的图片。",
     "public_url": "控制台地址",
-    "public_url_help": "例如 https://pbx.example.com。邮件中的链接使用此地址，通行密钥只在该主机上可用。留空则使用每次访问的地址。",
+    "public_url_help": "邮件中的链接和二维码使用此地址。",
     "public_url_invalid": "请输入以 http:// 或 https:// 开头且不带路径的地址。",
     "recordings": {
       "archive_after": "多少天后归档",
