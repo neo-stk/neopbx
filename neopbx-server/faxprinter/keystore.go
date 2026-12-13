@@ -116,7 +116,14 @@ func (k *KeyStore) Delete() error {
 				code = 0
 			}
 		} else {
-			_, _, code = run("", 30*time.Second, t, "clear", "service", keyService, "account", k.Account)
+			var diagnostic string
+			_, diagnostic, code = run("", 30*time.Second, t, "clear", "service", keyService, "account", k.Account)
+			if code == 1 && diagnostic == "" {
+				value, message, result := run("", 30*time.Second, t, "lookup", "service", keyService, "account", k.Account)
+				if result == 1 && value == "" && message == "" {
+					code = 0
+				}
+			}
 		}
 		if code != 0 {
 			return errors.New("faxprinter: the key store did not remove the queue")
