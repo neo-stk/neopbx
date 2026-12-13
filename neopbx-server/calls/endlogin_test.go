@@ -19,9 +19,16 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
+func requireLoginStep(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("phone call step failed (%T)", err)
+	}
+}
+
 func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 	t.Parallel()
-	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), OmitFailureLogs: true})
 	ctx := p.Context()
 	a1, b1 := p.Phone("a1"), p.Phone("b1")
 	if _, err := p.Reconfigure(ctx, func(c *astconf.Config) {
@@ -37,26 +44,26 @@ func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 
 	// The old registration still rings: what #1382 is about
 	out, err := a1.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	ring, err := b1.WaitCall(ctx)
-	must(t, err)
+	requireLoginStep(t, err)
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, nil)
 	n, err := svc.DropContacts(ctx, []string{astconf.DeviceEndpoint("b1")})
-	must(t, err)
+	requireLoginStep(t, err)
 	if n == 0 {
 		t.Fatal("no contact removed")
 	}
-	must(t, ring.Answer(ctx))
-	must(t, out.HearsOnly(ctx, b1.Tone()))
-	must(t, ring.HearsOnly(ctx, a1.Tone()))
-	must(t, out.Hangup(ctx))
-	must(t, ring.WaitEnded(ctx))
+	requireLoginStep(t, ring.Answer(ctx))
+	requireLoginStep(t, out.HearsOnly(ctx, b1.Tone()))
+	requireLoginStep(t, ring.HearsOnly(ctx, a1.Tone()))
+	requireLoginStep(t, out.Hangup(ctx))
+	requireLoginStep(t, ring.WaitEnded(ctx))
 	_, err = p.WaitEnded(ctx, "c1")
-	must(t, err)
+	requireLoginStep(t, err)
 	out, err = a1.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	code, err := out.WaitFailed(ctx)
-	must(t, err)
+	requireLoginStep(t, err)
 	if code != 480 {
 		t.Errorf("alice got %d, want 480", code)
 	}
@@ -76,7 +83,7 @@ func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 // and rings.
 func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	t.Parallel()
-	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), OmitFailureLogs: true})
 	ctx := p.Context()
 	a1, b1 := p.Phone("a1"), p.Phone("b1")
 	const newPassword = "test-only-new-password-0123456789"
@@ -104,21 +111,21 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 
 	// Up on the old registration when the contacts go
 	out, err := a1.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	in, err := b1.WaitCall(ctx)
-	must(t, err)
-	must(t, in.Answer(ctx))
-	must(t, out.HearsOnly(ctx, b1.Tone()))
+	requireLoginStep(t, err)
+	requireLoginStep(t, in.Answer(ctx))
+	requireLoginStep(t, out.HearsOnly(ctx, b1.Tone()))
 	if removed, err := svc.DropContacts(ctx, endpoints); err != nil || removed != 1 {
 		t.Fatal("expected one contact removed during the call")
 	}
 	setPaused(false)
-	must(t, out.HearsOnly(ctx, b1.Tone()))
-	must(t, in.HearsOnly(ctx, a1.Tone()))
-	must(t, in.Hangup(ctx))
-	must(t, out.WaitEnded(ctx))
+	requireLoginStep(t, out.HearsOnly(ctx, b1.Tone()))
+	requireLoginStep(t, in.HearsOnly(ctx, a1.Tone()))
+	requireLoginStep(t, in.Hangup(ctx))
+	requireLoginStep(t, out.WaitEnded(ctx))
 	_, err = p.WaitEnded(ctx, "c1")
-	must(t, err)
+	requireLoginStep(t, err)
 
 	// The phone registers again with the old password, as one that did not
 	// fetch yet would: refused, so it has no contact again
@@ -130,34 +137,34 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 		t.Fatal("replacement registration refused")
 	}
 	out, err = a1.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	ring, err := b1new.WaitCall(ctx)
-	must(t, err)
+	requireLoginStep(t, err)
 	if removed, err := svc.DropContacts(ctx, endpoints); err == nil || removed != 0 {
 		t.Fatal("late cleanup was not refused")
 	}
-	must(t, ring.Answer(ctx))
-	must(t, out.HearsOnly(ctx, b1new.Tone()))
-	must(t, ring.HearsOnly(ctx, a1.Tone()))
-	must(t, out.Hangup(ctx))
-	must(t, ring.WaitEnded(ctx))
+	requireLoginStep(t, ring.Answer(ctx))
+	requireLoginStep(t, out.HearsOnly(ctx, b1new.Tone()))
+	requireLoginStep(t, ring.HearsOnly(ctx, a1.Tone()))
+	requireLoginStep(t, out.Hangup(ctx))
+	requireLoginStep(t, ring.WaitEnded(ctx))
 	_, err = p.WaitEnded(ctx, "c2")
-	must(t, err)
+	requireLoginStep(t, err)
 
 	out, err = a1.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	ring, err = b1new.WaitCall(ctx)
-	must(t, err)
-	must(t, out.Hangup(ctx))
-	must(t, ring.WaitEnded(ctx))
+	requireLoginStep(t, err)
+	requireLoginStep(t, out.Hangup(ctx))
+	requireLoginStep(t, ring.WaitEnded(ctx))
 	_, err = p.WaitEnded(ctx, "c3")
-	must(t, err)
+	requireLoginStep(t, err)
 	p.AssertIdle(ctx)
 }
 
 func TestADeletedDeviceDoesNotRing(t *testing.T) {
 	t.Parallel()
-	system := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	system := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), OmitFailureLogs: true})
 	ctx := system.Context()
 	_, err := system.Reconfigure(ctx, func(config *astconf.Config) {
 		config.Devices = slices.DeleteFunc(config.Devices, func(device astconf.Device) bool { return device.ID == "b1" })
@@ -167,7 +174,7 @@ func TestADeletedDeviceDoesNotRing(t *testing.T) {
 		t.Fatal("device removal failed")
 	}
 	call, err := system.Phone("a1").Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	short, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	if code, err := call.WaitFailed(short); err != nil || code != 480 {
@@ -223,19 +230,19 @@ func (control *interruptedDelete) Command(ctx context.Context, command string) (
 
 func TestLoginRetryRecoversWithoutAnotherApply(t *testing.T) {
 	t.Parallel()
-	system := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), NoEngine: true, PhoneTimeout: 45 * time.Second})
+	system := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), OmitFailureLogs: true, NoEngine: true, PhoneTimeout: 45 * time.Second})
 	ctx := system.Context()
 	dir := t.TempDir()
 	files, err := astconf.Render(system.Config)
-	must(t, err)
+	requireLoginStep(t, err)
 	_, err = astconf.Apply(ctx, dir, files, nil, astconf.Options{})
-	must(t, err)
+	requireLoginStep(t, err)
 	client, err := ari.New(ari.Config{URL: "http://" + net.JoinHostPort(system.Asterisk.IP, "8088") + "/ari", Username: astconf.ARIUser, Password: system.Config.System.ARIPassword})
-	must(t, err)
+	requireLoginStep(t, err)
 	control := &interruptedDelete{cliControl: cliControl{dir: dir, ast: system.Asterisk}}
 	source := &rotatingLogin{config: system.Config}
 	service, err := pbx.New(pbx.Options{Source: source, ConfigDir: dir, Link: syncLink{Client: client, dir: dir, ast: system.Asterisk}, Control: control, Directory: system.Directory})
-	must(t, err)
+	requireLoginStep(t, err)
 	service.Start(ctx)
 	defer service.Stop()
 	for !service.Connected() {
@@ -246,14 +253,14 @@ func TestLoginRetryRecoversWithoutAnotherApply(t *testing.T) {
 		}
 	}
 	_, err = service.Apply(ctx)
-	must(t, err)
+	requireLoginStep(t, err)
 	source.phase.Store(1)
 	if _, err := service.Apply(ctx); err == nil || !control.interrupted.Load() || service.Status(ctx).Config.LoginPending != 1 {
 		t.Fatal("an interrupted delete must remain pending")
 	}
 	caller := system.Phone("a1")
 	call, err := caller.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	if code, err := call.WaitFailed(ctx); err != nil || code != 480 {
 		t.Fatalf("call during the change: got %d, want 480", code)
 	}
@@ -266,11 +273,11 @@ func TestLoginRetryRecoversWithoutAnotherApply(t *testing.T) {
 		}
 	}
 	call, err = caller.Dial(ctx, "202")
-	must(t, err)
+	requireLoginStep(t, err)
 	ring, err := replacement.WaitCall(ctx)
-	must(t, err)
-	must(t, call.Hangup(ctx))
-	must(t, ring.WaitEnded(ctx))
+	requireLoginStep(t, err)
+	requireLoginStep(t, call.Hangup(ctx))
+	requireLoginStep(t, ring.WaitEnded(ctx))
 	for source.phase.Load() != 3 || service.Status(ctx).Config.LoginPending != 0 {
 		select {
 		case <-ctx.Done():

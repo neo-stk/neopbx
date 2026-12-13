@@ -12,9 +12,10 @@ import (
 // ends. When the test fails, it writes each phone's log (SIP trace and
 // events) to the test output.
 type Farm struct {
-	t    testing.TB
-	base Config
-	wait time.Duration
+	t               testing.TB
+	base            Config
+	wait            time.Duration
+	omitFailureLogs bool
 
 	mu     sync.Mutex
 	phones []*Phone
@@ -22,6 +23,10 @@ type Farm struct {
 
 // Option sets defaults for every phone of a farm.
 type Option func(*Farm)
+
+func WithFailureLogs(enabled bool) Option {
+	return func(farm *Farm) { farm.omitFailureLogs = !enabled }
+}
 
 // WithRegistrar sets the registrar (host:port) every phone registers with
 // and sends its calls through.
@@ -103,6 +108,9 @@ func (f *Farm) Phone(user string, opts ...PhoneOption) *Phone {
 	}
 	p, err := NewPhone(cfg)
 	if err != nil {
+		if f.omitFailureLogs {
+			f.t.Fatalf("phonefarm: could not start phone %d", n+1)
+		}
 		f.t.Fatalf("phonefarm: start phone %s: %v", user, err)
 	}
 	f.mu.Lock()
@@ -164,7 +172,7 @@ func (f *Farm) cleanup() {
 		}()
 	}
 	wg.Wait()
-	if f.t.Failed() {
+	if f.t.Failed() && !f.omitFailureLogs {
 		for _, p := range phones {
 			f.t.Logf("phonefarm: log of %s\n%s", p.User(), p.Log())
 		}

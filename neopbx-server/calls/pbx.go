@@ -109,7 +109,8 @@ const (
 
 // Setup describes the phone system of one test.
 type Setup struct {
-	Extensions []Extension
+	OmitFailureLogs bool
+	Extensions      []Extension
 	// RingTimeout is how long devices ring; zero means 20 seconds.
 	RingTimeout time.Duration
 	// Carrier starts the carrier simulator and connects NeoPBX to it
@@ -364,14 +365,18 @@ func Start(t *testing.T, s Setup) *PBX {
 		}})
 	}
 	p.Asterisk = sandbox.StartAsterisk(t, sandbox.AsteriskSpec{
-		Role:     "pbx",
-		Uploads:  append(uploads, s.Uploads...),
-		LogFiles: []string{"full.log"},
-		IP:       p.ip,
+		OmitFailureLogs: s.OmitFailureLogs,
+		Role:            "pbx",
+		Uploads:         append(uploads, s.Uploads...),
+		LogFiles:        []string{"full.log"},
+		IP:              p.ip,
 	})
 	if problems, err := p.Asterisk.Problems(ctx); err != nil {
 		t.Fatal(err)
 	} else if len(problems) > 0 {
+		if s.OmitFailureLogs {
+			t.Fatalf("Asterisk reported %d warnings while loading the configuration", len(problems))
+		}
 		t.Fatalf("Asterisk warned while loading NeoPBX's configuration:\n%s", strings.Join(problems, "\n"))
 	}
 	if p.Carrier != nil {
@@ -404,6 +409,7 @@ func Start(t *testing.T, s Setup) *PBX {
 	}
 
 	p.Farm = phonefarm.New(t,
+		phonefarm.WithFailureLogs(!s.OmitFailureLogs),
 		phonefarm.WithRegistrar(p.Asterisk.IP+":5060"),
 		phonefarm.WithIP(p.Sandbox.IP),
 		phonefarm.WithTimeout(s.PhoneTimeout))
@@ -418,6 +424,9 @@ func Start(t *testing.T, s Setup) *PBX {
 				continue
 			}
 			if err := ph.Register(ctx); err != nil {
+				if s.OmitFailureLogs {
+					t.Fatal("phone registration failed")
+				}
 				t.Fatalf("register %s: %v", d.ID, err)
 			}
 			if err := p.waitOnline(ctx, d.ID); err != nil {
@@ -463,6 +472,9 @@ func (p *PBX) WaitEndpoint(ctx context.Context, resource string) error {
 		}
 		select {
 		case <-ctx.Done():
+			if p.setup.OmitFailureLogs {
+				return fmt.Errorf("calls: endpoint did not come online: %w", ctx.Err())
+			}
 			return fmt.Errorf("calls: endpoint %s did not come online: %v (last %s)", resource, ctx.Err(), last)
 		case <-time.After(20 * time.Millisecond):
 		}
@@ -843,6 +855,10 @@ func (p *PBX) StartEngine() {
 	}
 	p.t.Cleanup(func() {
 		if twice := port.Twice(); len(twice) > 0 {
+			if p.setup.OmitFailureLogs {
+				p.t.Errorf("calls: the engine got %d events twice", len(twice))
+				return
+			}
 			p.t.Errorf("calls: the engine got these events twice:\n%s", strings.Join(twice, "\n"))
 		}
 	})
@@ -1144,6 +1160,10 @@ func (p *PBX) AssertIdle(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			if p.setup.OmitFailureLogs {
+				p.t.Error("calls: phone system did not become idle")
+				return
+			}
 			p.t.Errorf("calls: left over: %s", last)
 			return
 		case <-time.After(50 * time.Millisecond):
@@ -1192,7 +1212,7 @@ func (p *PBX) leftovers(ctx context.Context) string {
 // report prints what a failed test needs: the engine's events and log,
 // the call records and the live events.
 func (p *PBX) report() {
-	if !p.t.Failed() {
+	if !p.t.Failed() || p.setup.OmitFailureLogs {
 		return
 	}
 	var b strings.Builder
