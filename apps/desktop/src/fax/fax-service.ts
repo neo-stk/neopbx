@@ -119,7 +119,10 @@ export class FaxService {
 	constructor(d: FaxDeps) {
 		this.d = d;
 		this.handoff = new PrintoutHandoff({
-			printouts: () => this.link.printouts(),
+			printouts: () => this.link.printouts().catch((err) => {
+				this.retryRead();
+				throw err;
+			}),
 			tiff: async (id) => (await this.link.tiff(id)) ?? Buffer.alloc(0),
 			drop: (id) => this.link.drop(id),
 			activeSystem: d.activeSystem,

@@ -256,6 +256,20 @@ it.each([true, false])('retries failed list reads with backoff even offline (kep
 	expect(service.printerStatus().state).toBe(kept ? 'kept' : 'ready');
 });
 
+it('retries the first list read when the Fax tab starts listening offline', async () => {
+	vi.useFakeTimers();
+	const { state, pages, deps, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	state.offline = true;
+	pages.push({ ...page('waiting'), offer_only: true });
+	const reads = vi.mocked(PrinterLink.prototype.printouts).mockClear().mockRejectedValueOnce(new Error('503'));
+	await expect(service.handoff.listen('office')).rejects.toThrow('503');
+	await vi.advanceTimersByTimeAsync(500);
+	expect(reads).toHaveBeenCalledTimes(2);
+	expect(deps.toPage).toHaveBeenCalledWith('office', expect.objectContaining({ waiting: 1, open: null }));
+});
+
 it('asks about listed and converting jobs from the paused program and resumes on cancel', async () => {
 	const { state, service, apply } = fixture();
 	state.signedIn = true;
