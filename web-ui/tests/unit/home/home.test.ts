@@ -60,6 +60,18 @@ describe('attentionCopy covers all 13 conditions (17 kinds)', () => {
 	const cases: { item: HomeAttentionItem; title: string; detail: string; action: string }[] = [
 		{
 			item: {
+				kind: 'phone_login_pending',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/settings/network#phone-engine',
+				details: {}
+			},
+			title: 'Login change waiting for the phone system',
+			detail: 'automatically',
+			action: 'Open phone engine'
+		},
+		{
+			item: {
 				kind: 'phone_engine_down',
 				severity: 'critical',
 				count: 1,

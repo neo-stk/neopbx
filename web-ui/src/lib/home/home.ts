@@ -107,6 +107,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_engine_off_detail'),
 				actionLabel: t('home.att_engine_action')
 			};
+		case 'phone_login_pending':
+			return {
+				title: t('phones.login_pending'),
+				detail: t('api_errors.pbx_login_pending'),
+				actionLabel: t('home.att_engine_action')
+			};
 		case 'lines_down': {
 			const name = d.name ?? '';
 			const names = d.names ?? '';

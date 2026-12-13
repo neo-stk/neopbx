@@ -2,8 +2,10 @@ package calling
 
 import (
 	"context"
+	"errors"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
@@ -66,6 +68,10 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		}
 		d.EmergencyRoute = offeredHops(d.EmergencyRoute, trunks)
 		devices[d.ID] = true
+		if change, ok := pm.logins[d.ID]; ok {
+			m.LoginChanges = append(m.LoginChanges, change)
+			m.AdvanceLogins = p.advanceLogins
+		}
 		m.Asterisk.Devices = append(m.Asterisk.Devices, d)
 	}
 	for _, h := range pm.hints {
@@ -93,6 +99,27 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	m.Extensions = append(m.Extensions, pm.extensions...)
 	m.Devices = append(m.Devices, pm.engDevs...)
 	return nil
+}
+
+func (p Part) advanceLogins(ctx context.Context, changes []pbx.LoginChange) error {
+	defer p.s.Directory().Invalidate()
+	return p.s.db.InTx(ctx, func(tx *store.Tx) error {
+		for _, change := range changes {
+			next := ""
+			if change.Phase == "retire" {
+				next = "publish"
+			}
+			result, err := tx.Exec(ctx, `UPDATE devices SET login_change = ? WHERE id = ? AND login_generation = ? AND login_change = ?`,
+				next, change.DeviceID, change.Generation, change.Phase)
+			if err != nil {
+				return err
+			}
+			if count, err := result.RowsAffected(); err != nil || count != 1 {
+				return errors.New("device changed during login retirement")
+			}
+		}
+		return nil
+	})
 }
 
 // offeredHops keeps the hops of an emergency route whose trunk went into

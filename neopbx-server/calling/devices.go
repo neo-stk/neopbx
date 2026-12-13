@@ -13,14 +13,15 @@ import (
 
 const deviceColumns = `d.id, d.extension_id, e.department_id, d.name, d.kind, d.transport, d.emergency_caller_id,
 	d.enabled, d.credential_expires_at, d.created_at, d.updated_at, d.sip_password, d.client_id, d.client_kind, d.last_seen_at,
-	COALESCE(d.app_session_id, '')`
+	COALESCE(d.app_session_id, ''), d.login_generation, d.login_change`
 
 func scanDevice(s interface{ Scan(...any) error }) (Device, error) {
 	var d Device
 	var enabled int
 	var expires, seen httpx.Time
 	err := s.Scan(&d.ID, &d.ExtensionID, &d.DepartmentID, &d.Name, &d.Kind, &d.Transport, &d.EmergencyCallerID,
-		&enabled, &expires, &d.CreatedAt, &d.UpdatedAt, &d.sealed, &d.clientID, &d.ClientKind, &seen, &d.appSessionID)
+		&enabled, &expires, &d.CreatedAt, &d.UpdatedAt, &d.sealed, &d.clientID, &d.ClientKind, &seen, &d.appSessionID,
+		&d.loginGeneration, &d.loginChange)
 	d.Enabled = enabled == 1
 	if !expires.IsZero() {
 		d.CredentialExpiresAt = &expires
@@ -172,8 +173,10 @@ func (s *Store) RegeneratePassword(ctx context.Context, tx *store.Tx, id int64) 
 	if err != nil {
 		return "", err
 	}
-	res, err := tx.Exec(ctx, `UPDATE devices SET sip_password = ?, credential_expires_at = NULL, updated_at = ? WHERE id = ?`,
-		sealed, store.TimeValue(s.now()), id)
+	now := store.TimeValue(s.now())
+	res, err := tx.Exec(ctx, `UPDATE devices SET sip_password = ?, credential_expires_at = NULL, updated_at = ?,
+		login_generation = login_generation + 1, login_change = 'retire', login_changed_at = ? WHERE id = ?`,
+		sealed, now, now, id)
 	if err != nil {
 		return "", err
 	}

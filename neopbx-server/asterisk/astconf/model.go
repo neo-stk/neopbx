@@ -398,7 +398,8 @@ type Device struct {
 	WebRTC bool
 	// MaxContacts is how many registrations the device may hold. Zero means
 	// one; a newer registration replaces the old one.
-	MaxContacts int
+	MaxContacts       int
+	PauseRegistration bool
 	// EmergencyRoute is the device's own emergency route for the
 	// failsafe: its department's emergency trunk first, or its own
 	// emergency caller ID on every trunk. Empty means Emergency.Route.

@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
@@ -70,6 +71,7 @@ type snapshot struct {
 
 // partModel is what the pbx.Part writes into Asterisk's configuration.
 type partModel struct {
+	logins     map[string]pbx.LoginChange
 	devices    []astconf.Device
 	trunks     []astconf.Trunk
 	hints      []astconf.Hint
@@ -587,6 +589,13 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		ad := astconf.Device{
 			ID: id, Extension: x.Number, DisplayName: x.Name, Password: password, Transport: astconf.Transport(d.Transport),
 			Codecs: []string{"g722", "alaw", "ulaw"},
+		}
+		if d.loginChange != "" {
+			if snap.model.logins == nil {
+				snap.model.logins = make(map[string]pbx.LoginChange)
+			}
+			snap.model.logins[id] = pbx.LoginChange{DeviceID: id, Generation: d.loginGeneration, Phase: d.loginChange}
+			ad.PauseRegistration = d.loginChange == "retire"
 		}
 		if d.Transport == string(astconf.TransportWS) {
 			ad.WebRTC = true

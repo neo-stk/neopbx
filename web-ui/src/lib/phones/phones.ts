@@ -122,13 +122,15 @@ export interface PhonesView {
 	page: number;
 }
 
-export type RegistrationKey = 'phones.registered' | 'phones.not_registered' | 'phones.registration_unknown';
+export type RegistrationKey =
+	'phones.registered' | 'phones.not_registered' | 'phones.registration_unknown' | 'phones.login_pending';
 
 /** Whether a desk phone is registered now, as the list says it */
-export function registrationState(p: Pick<DeskPhone, 'registration'>): {
+export function registrationState(p: Pick<DeskPhone, 'registration' | 'login_change_pending'>): {
 	key: RegistrationKey;
 	tone: string;
 } {
+	if (p.login_change_pending) return { key: 'phones.login_pending', tone: 'warning' };
 	if (p.registration === 'online') return { key: 'phones.registered', tone: 'good' };
 	if (p.registration === 'offline') return { key: 'phones.not_registered', tone: 'warning' };
 	return { key: 'phones.registration_unknown', tone: 'neutral' };

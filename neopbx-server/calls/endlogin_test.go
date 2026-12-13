@@ -4,22 +4,21 @@ package calls_test
 
 import (
 	"context"
+	"errors"
+	"net"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ari"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
-// TestAPhoneWhoseLoginEndedStopsRinging (#1382): bob's device gets a new
-// SIP password, as when a phone lets go of its login, and PJSIP reloads.
-// His phone with the old password is still registered and still rings,
-// since Asterisk has no command that removes a contact (ASTERISK-BUGS.md
-// B9). Once the server deletes the device's contacts from Asterisk's
-// database, a call to him finds no phone: 480, and his old phone does not
-// ring.
 func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 	t.Parallel()
 	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
@@ -29,10 +28,11 @@ func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 		for i := range c.Devices {
 			if c.Devices[i].ID == "b1" {
 				c.Devices[i].Password = "test-only-new-password-0123456789"
+				c.Devices[i].PauseRegistration = true
 			}
 		}
 	}); err != nil {
-		t.Fatal(err)
+		t.Fatal("could not pause registration")
 	}
 
 	// The old registration still rings: what #1382 is about
@@ -40,17 +40,19 @@ func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 	must(t, err)
 	ring, err := b1.WaitCall(ctx)
 	must(t, err)
-	must(t, out.Hangup(ctx))
-	must(t, ring.WaitEnded(ctx))
-	_, err = p.WaitEnded(ctx, "c1")
-	must(t, err)
-
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, nil)
 	n, err := svc.DropContacts(ctx, []string{astconf.DeviceEndpoint("b1")})
 	must(t, err)
 	if n == 0 {
-		t.Fatal("no contact of dev-b1 in Asterisk's database")
+		t.Fatal("no contact removed")
 	}
+	must(t, ring.Answer(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, ring.HearsOnly(ctx, a1.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, ring.WaitEnded(ctx))
+	_, err = p.WaitEnded(ctx, "c1")
+	must(t, err)
 	out, err = a1.Dial(ctx, "202")
 	must(t, err)
 	code, err := out.WaitFailed(ctx)
@@ -60,8 +62,8 @@ func TestAPhoneWhoseLoginEndedStopsRinging(t *testing.T) {
 	}
 	short, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	if c, err := b1.WaitCall(short); err == nil {
-		t.Errorf("bob's phone with the old password rings: %v", c)
+	if _, err := b1.WaitCall(short); err == nil {
+		t.Error("the phone with the old password rings")
 	}
 	p.AssertIdle(ctx)
 }
@@ -78,25 +80,26 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	ctx := p.Context()
 	a1, b1 := p.Phone("a1"), p.Phone("b1")
 	const newPassword = "test-only-new-password-0123456789"
-	_, err := p.Reconfigure(ctx, func(c *astconf.Config) {
-		for i := range c.Devices {
-			if c.Devices[i].ID == "b1" {
-				c.Devices[i].Password = newPassword
-			}
-		}
-	})
-	must(t, err)
-	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, nil)
-	dropBob := func() {
+	setPaused := func(paused bool) {
 		t.Helper()
-		endpoints := []string{astconf.DeviceEndpoint("b1")}
-		removed, err := svc.DropContacts(ctx, endpoints)
-		must(t, err)
-		contacts, err := p.Asterisk.CLI(ctx, "database show registrar/contact")
-		must(t, err)
-		if removed != 1 || len(pbx.ContactKeys(contacts, endpoints)) != 0 {
-			t.Fatal("expected Bob's one contact to be removed during the call")
+		_, err := p.Reconfigure(ctx, func(config *astconf.Config) {
+			for index := range config.Devices {
+				if config.Devices[index].ID == "b1" {
+					config.Devices[index].Password = newPassword
+					config.Devices[index].PauseRegistration = paused
+				}
+			}
+		})
+		if err != nil {
+			t.Fatal("could not change registration setting")
 		}
+	}
+	setPaused(true)
+	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, nil)
+	endpoints := []string{astconf.DeviceEndpoint("b1")}
+	b1new := p.Farm.Phone(endpoints[0], phonefarm.Password(newPassword))
+	if b1new.Register(ctx) == nil || b1.Register(ctx) == nil {
+		t.Fatal("registration accepted during retirement")
 	}
 
 	// Up on the old registration when the contacts go
@@ -106,7 +109,10 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	must(t, err)
 	must(t, in.Answer(ctx))
 	must(t, out.HearsOnly(ctx, b1.Tone()))
-	dropBob()
+	if removed, err := svc.DropContacts(ctx, endpoints); err != nil || removed != 1 {
+		t.Fatal("expected one contact removed during the call")
+	}
+	setPaused(false)
 	must(t, out.HearsOnly(ctx, b1.Tone()))
 	must(t, in.HearsOnly(ctx, a1.Tone()))
 	must(t, in.Hangup(ctx))
@@ -120,15 +126,16 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 		t.Fatal("the old password registers again")
 	}
 
-	// Ringing on a contact registered before the contacts go: answered
-	// after they went, with audio both ways
-	b1new := p.Farm.Phone(astconf.DeviceEndpoint("b1"), phonefarm.Password(newPassword))
-	must(t, b1new.Register(ctx))
+	if b1new.Register(ctx) != nil {
+		t.Fatal("replacement registration refused")
+	}
 	out, err = a1.Dial(ctx, "202")
 	must(t, err)
 	ring, err := b1new.WaitCall(ctx)
 	must(t, err)
-	dropBob()
+	if removed, err := svc.DropContacts(ctx, endpoints); err == nil || removed != 0 {
+		t.Fatal("late cleanup was not refused")
+	}
 	must(t, ring.Answer(ctx))
 	must(t, out.HearsOnly(ctx, b1new.Tone()))
 	must(t, ring.HearsOnly(ctx, a1.Tone()))
@@ -137,9 +144,6 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	_, err = p.WaitEnded(ctx, "c2")
 	must(t, err)
 
-	// The phone with the new password comes back by itself at its next
-	// registration and rings again
-	must(t, b1new.Register(ctx))
 	out, err = a1.Dial(ctx, "202")
 	must(t, err)
 	ring, err = b1new.WaitCall(ctx)
@@ -149,4 +153,126 @@ func TestCallsOnAnEndedLoginGoOnAndThePhoneComesBack(t *testing.T) {
 	_, err = p.WaitEnded(ctx, "c3")
 	must(t, err)
 	p.AssertIdle(ctx)
+}
+
+func TestADeletedDeviceDoesNotRing(t *testing.T) {
+	t.Parallel()
+	system := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	ctx := system.Context()
+	_, err := system.Reconfigure(ctx, func(config *astconf.Config) {
+		config.Devices = slices.DeleteFunc(config.Devices, func(device astconf.Device) bool { return device.ID == "b1" })
+		config.Hints = slices.DeleteFunc(config.Hints, func(hint astconf.Hint) bool { return hint.Extension == "202" })
+	})
+	if err != nil {
+		t.Fatal("device removal failed")
+	}
+	call, err := system.Phone("a1").Dial(ctx, "202")
+	must(t, err)
+	short, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if code, err := call.WaitFailed(short); err != nil || code != 480 {
+		t.Fatalf("call to removed device: got %d, want 480", code)
+	}
+	if _, err := system.Phone("b1").WaitCall(short); err == nil {
+		t.Error("deleted device rang")
+	}
+	system.AssertIdle(ctx)
+}
+
+type rotatingLogin struct {
+	config astconf.Config
+	phase  atomic.Int32
+}
+
+func (source *rotatingLogin) Model(context.Context) (pbx.Model, error) {
+	model := pbx.Model{Asterisk: source.config}
+	phase := source.phase.Load()
+	if phase == 0 {
+		return model, nil
+	}
+	model.Asterisk.Devices = slices.Clone(source.config.Devices)
+	for index := range model.Asterisk.Devices {
+		device := &model.Asterisk.Devices[index]
+		if device.ID == "b1" {
+			device.Password += "-replacement"
+			device.PauseRegistration = phase == 1
+		}
+	}
+	if phase < 3 {
+		model.LoginChanges = []pbx.LoginChange{{DeviceID: "b1", Generation: 1, Phase: []string{"", "retire", "publish"}[phase]}}
+		model.AdvanceLogins = func(context.Context, []pbx.LoginChange) error {
+			source.phase.Add(1)
+			return nil
+		}
+	}
+	return model, nil
+}
+
+type interruptedDelete struct {
+	cliControl
+	interrupted atomic.Bool
+}
+
+func (control *interruptedDelete) Command(ctx context.Context, command string) (string, error) {
+	answer, err := control.cliControl.Command(ctx, command)
+	if err == nil && strings.HasPrefix(command, "database del registrar/contact ") && !control.interrupted.Swap(true) {
+		return "", errors.New("reply interrupted")
+	}
+	return answer, err
+}
+
+func TestLoginRetryRecoversWithoutAnotherApply(t *testing.T) {
+	t.Parallel()
+	system := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), NoEngine: true, PhoneTimeout: 45 * time.Second})
+	ctx := system.Context()
+	dir := t.TempDir()
+	files, err := astconf.Render(system.Config)
+	must(t, err)
+	_, err = astconf.Apply(ctx, dir, files, nil, astconf.Options{})
+	must(t, err)
+	client, err := ari.New(ari.Config{URL: "http://" + net.JoinHostPort(system.Asterisk.IP, "8088") + "/ari", Username: astconf.ARIUser, Password: system.Config.System.ARIPassword})
+	must(t, err)
+	control := &interruptedDelete{cliControl: cliControl{dir: dir, ast: system.Asterisk}}
+	source := &rotatingLogin{config: system.Config}
+	service, err := pbx.New(pbx.Options{Source: source, ConfigDir: dir, Link: syncLink{Client: client, dir: dir, ast: system.Asterisk}, Control: control, Directory: system.Directory})
+	must(t, err)
+	service.Start(ctx)
+	defer service.Stop()
+	for !service.Connected() {
+		select {
+		case <-ctx.Done():
+			t.Fatal("engine did not connect")
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	_, err = service.Apply(ctx)
+	must(t, err)
+	source.phase.Store(1)
+	if _, err := service.Apply(ctx); err == nil || !control.interrupted.Load() || service.Status(ctx).Config.LoginPending != 1 {
+		t.Fatal("an interrupted delete must remain pending")
+	}
+	caller := system.Phone("a1")
+	call, err := caller.Dial(ctx, "202")
+	must(t, err)
+	if code, err := call.WaitFailed(ctx); err != nil || code != 480 {
+		t.Fatalf("call during the change: got %d, want 480", code)
+	}
+	replacement := system.Farm.Phone(astconf.DeviceEndpoint("b1"), phonefarm.Password(system.DevicePassword("b1")+"-replacement"))
+	for replacement.Register(ctx) != nil {
+		select {
+		case <-ctx.Done():
+			t.Fatal("replacement could not register on retry")
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+	call, err = caller.Dial(ctx, "202")
+	must(t, err)
+	ring, err := replacement.WaitCall(ctx)
+	must(t, err)
+	must(t, call.Hangup(ctx))
+	must(t, ring.WaitEnded(ctx))
+	if source.phase.Load() != 3 || service.Status(ctx).Config.LoginPending != 0 {
+		t.Fatal("replacement did not finish automatically")
+	}
+	system.AssertIdle(ctx)
 }

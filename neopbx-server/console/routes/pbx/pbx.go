@@ -86,14 +86,15 @@ type asteriskAnswer struct {
 }
 
 type configAnswer struct {
-	Folder          string        `json:"folder"`
-	NATMediaWarning *string       `json:"nat_media_warning"`
-	Revision        *string       `json:"revision"`
-	AppliedAt       httpx.Time    `json:"applied_at"`
-	MatchesDisk     *bool         `json:"matches_disk"`
-	Drift           []driftAnswer `json:"drift"`
-	LastError       *errorAnswer  `json:"last_error"`
-	ReloadPending   []string      `json:"reload_pending"`
+	Folder              string        `json:"folder"`
+	NATMediaWarning     *string       `json:"nat_media_warning"`
+	Revision            *string       `json:"revision"`
+	AppliedAt           httpx.Time    `json:"applied_at"`
+	MatchesDisk         *bool         `json:"matches_disk"`
+	Drift               []driftAnswer `json:"drift"`
+	LastError           *errorAnswer  `json:"last_error"`
+	ReloadPending       []string      `json:"reload_pending"`
+	LoginChangesPending int           `json:"login_changes_pending,omitempty"`
 }
 
 type driftAnswer struct {
@@ -132,10 +133,11 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 			Reconnects: st.Reconnects,
 		},
 		Config: &configAnswer{
-			Folder:        st.Config.Folder,
-			AppliedAt:     httpx.TimeOf(st.Config.AppliedAt),
-			Drift:         []driftAnswer{},
-			ReloadPending: append([]string{}, st.Config.ReloadPending...),
+			Folder:              st.Config.Folder,
+			AppliedAt:           httpx.TimeOf(st.Config.AppliedAt),
+			Drift:               []driftAnswer{},
+			ReloadPending:       append([]string{}, st.Config.ReloadPending...),
+			LoginChangesPending: st.Config.LoginPending,
 		},
 		Restart: &restartAnswer{
 			Needed:      st.Restart.Needed,
@@ -204,6 +206,8 @@ func ApplyErrorText(r *http.Request, code string) string {
 		return kit.T(r, "api_errors.pbx_config_invalid", nil)
 	case link.ErrCodeWrite:
 		return kit.T(r, "api_errors.pbx_write_failed", nil)
+	case link.ErrCodeLoginPending:
+		return kit.T(r, "api_errors.pbx_login_pending", nil)
 	default:
 		return kit.T(r, "api_errors.pbx_reload_failed", nil)
 	}
@@ -243,7 +247,7 @@ func (h *handlers) apply(w http.ResponseWriter, r *http.Request) {
 		switch ae.Code {
 		case link.ErrCodeInvalid:
 			status = http.StatusUnprocessableEntity
-		case link.ErrCodeSource:
+		case link.ErrCodeSource, link.ErrCodeLoginPending:
 			status = http.StatusServiceUnavailable
 		case link.ErrCodeReload:
 			status = http.StatusBadGateway

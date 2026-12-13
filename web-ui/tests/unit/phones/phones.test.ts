@@ -105,6 +105,10 @@ describe('a desk phone in the list', () => {
 		expect(registrationState({ registration: 'online' })).toEqual({ key: 'phones.registered', tone: 'good' });
 		expect(registrationState({ registration: 'offline' }).key).toBe('phones.not_registered');
 		expect(registrationState({ registration: 'unknown' }).key).toBe('phones.registration_unknown');
+		expect(registrationState({ registration: 'online', login_change_pending: true })).toEqual({
+			key: 'phones.login_pending',
+			tone: 'warning'
+		});
 	});
 	test('opens a provisioned phone page, else the by-hand values of its device', () => {
 		expect(deskPhonePath({ phone_id: '4', device_id: '9' })).toBe('/admin/devices/phones/4');

@@ -131,10 +131,19 @@ ten seconds: Asterisk waits that long for the ARI application's task processor o
 
 `GET /api/pbx/status` answers the link's state: `link` (connected, since, reconnects, error),
 `asterisk` (version, start, uptime), `config` (folder, revision, applied at, `matches_disk`,
-`drift`, `last_error`, `reload_pending`), `restart` (needed, files, since, scheduled),
+`drift`, `last_error`, `reload_pending`, `login_changes_pending`), `restart` (needed, files, since, scheduled),
 `registered_devices` and `active_calls`. The Phone engine settings page and `neopbx pbx status`
 show the `config.nat_media_warning` message when calls may still advertise a private audio address.
 `POST /api/pbx/apply` applies at once and answers what changed. The OpenAPI file describes every member.
+
+`config.login_changes_pending` counts devices whose login change is still waiting for Asterisk.
+It is absent when there are none. A configuration can be on disk while the previous registration
+still rings or the replacement cannot register yet. Apply returns `login_change_pending` in that
+case. The server retries after one second, doubling the delay up to 30 seconds, and on reconnect.
+It resumes unfinished changes after a restart. Check the control socket if the warning stays.
+The **Phones** list marks a phone or base as soon as one of its logins is waiting. After five
+minutes **Needs attention** on the Admin home also points to the phone engine. If the engine is
+off or unreachable, its existing notice takes precedence.
 
 All three routes ask for the permission `server.config`, which the owner and system admins hold.
 The console shows the status on **Admin › Settings › Network and certificates**, part Phone engine (`/admin/settings/network#phone-engine`), loaded again when the live events say the link changed (`pbx.link`) and every few seconds only while a restart runs, with

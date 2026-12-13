@@ -36,11 +36,12 @@ func dropHandsetsAcross(ctx context.Context, tx *store.Tx, d calling.Destination
 		return `(SELECT CASE WHEN dv.extension_id = ? THEN ? ELSE ex.department_id END
 			FROM devices dv JOIN extensions ex ON ex.id = dv.extension_id WHERE dv.id = ` + device + `)`
 	}
+	version := time.Now().UTC().Truncate(time.Millisecond)
 	res, err := tx.Exec(ctx, `UPDATE phones SET updated_at = ? WHERE id IN (
 			SELECT h.phone_id FROM phone_handsets h JOIN phones p ON p.id = h.phone_id
 			WHERE (h.device_id IN (SELECT id FROM devices WHERE extension_id = ?) OR p.device_id IN (SELECT id FROM devices WHERE extension_id = ?))
 			AND `+deptOf("h.device_id")+` <> `+deptOf("p.device_id")+`)`,
-		store.TimeValue(time.Now().UTC()), ext, ext, ext, dept, ext, dept)
+		store.TimeValue(version), ext, ext, ext, dept, ext, dept)
 	if err != nil {
 		return none, err
 	}
@@ -51,19 +52,20 @@ func dropHandsetsAcross(ctx context.Context, tx *store.Tx, d calling.Destination
 			OR phone_id IN (SELECT p.id FROM phones p WHERE p.device_id IN (SELECT id FROM devices WHERE extension_id = ?)))
 		AND ` + deptOf("phone_handsets.device_id") + ` <> ` + deptOf("(SELECT p.device_id FROM phones p WHERE p.id = phone_handsets.phone_id)")
 	args := []any{ext, ext, ext, dept, ext, dept}
-	rows, err := tx.Query(ctx, `SELECT device_id, phone_id FROM phone_handsets WHERE `+across, args...)
+	rows, err := tx.Query(ctx, `SELECT device_id, phone_id, (SELECT p.device_id FROM phones p WHERE p.id = phone_handsets.phone_id)
+		FROM phone_handsets WHERE `+across, args...)
 	if err != nil {
 		return none, err
 	}
 	var e calling.MoveEffect
 	for rows.Next() {
-		var id, phone int64
-		if err := rows.Scan(&id, &phone); err != nil {
+		var id, phone, primary int64
+		if err := rows.Scan(&id, &phone, &primary); err != nil {
 			rows.Close()
 			return none, err
 		}
 		e.Devices = append(e.Devices, id)
-		e.Phones = append(e.Phones, strconv.FormatInt(phone, 10))
+		e.Phones = append(e.Phones, calling.MovedPhone{ID: strconv.FormatInt(phone, 10), DeviceID: strconv.FormatInt(primary, 10), Version: version})
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {

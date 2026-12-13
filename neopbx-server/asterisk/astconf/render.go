@@ -479,6 +479,9 @@ func renderDevices(cfg Config) *confWriter {
 		if max == 0 {
 			max = 1
 		}
+		if d.PauseRegistration {
+			max = 0
+		}
 		w.setInt("max_contacts", max)
 		w.setBool("remove_existing", true)
 		w.setBool("remove_unavailable", true)

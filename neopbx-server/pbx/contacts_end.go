@@ -2,124 +2,168 @@ package pbx
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"regexp"
-	"sort"
+	"strconv"
 	"strings"
+	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
-// A device that loses its SIP login (a new password when a phone lets go
-// of it, #1120, #1246) can no longer register or call out once Asterisk
-// has the new password, but a phone that registered before keeps its
-// contact until the registration expires and goes on ringing for the
-// extension (#1382). Asterisk has no CLI or AMI command that removes a
-// registered contact (lead/neopbx/ASTERISK-BUGS.md, B9); PJSIP keeps the
-// contacts of its registrar in Asterisk's database under
-// registrar/contact/<aor>;@<hash>, and deleting a key there ends that
-// contact at once. NeoPBX writes one AOR per device with the endpoint's
-// name (decision P8).
+type LoginChange struct {
+	DeviceID   string
+	Generation int64
+	Phase      string
+}
 
-// contactKey is a key of registrar/contact as "database show" prints it:
-// "/registrar/contact/dev-17;@0f1e2d3c..." followed by its value.
-var contactKey = regexp.MustCompile(`(?m)^/registrar/contact/([a-z0-9][a-z0-9-]{0,62};@[0-9a-f]{1,64})\s*:`)
+var (
+	contactKey   = regexp.MustCompile(`^/registrar/contact/([a-z0-9][a-z0-9-]{0,62};@[0-9a-f]{1,64})\s*:`)
+	contactTotal = regexp.MustCompile(`^([0-9]+) results? found\.$`)
+	maxContacts  = regexp.MustCompile(`(?m)^\s*max_contacts\s*:\s*([0-9]+)\s*$`)
+	errListing   = errors.New("incomplete contact listing")
+	errDelete    = errors.New("contact deletion not confirmed")
+	errFence     = errors.New("registration setting not confirmed")
+	errControl   = errors.New("control unavailable")
+)
 
-// EndLogins removes the registered contacts of the endpoints right after
-// the next apply that reloads Asterisk's configuration, so the phones
-// that still hold the old passwords stop ringing, and cannot register
-// again in between. It asks for that apply itself. A nil service does
-// nothing; a name NeoPBX does not write is skipped.
-func (s *Service) EndLogins(endpoints ...string) {
-	if s == nil {
-		return
+func contactKeys(out string, endpoints []string) ([]string, error) {
+	want := make(map[string]bool, len(endpoints))
+	for _, endpoint := range endpoints {
+		want[endpoint] = true
 	}
-	s.cmu.Lock()
-	for _, e := range endpoints {
-		if !notifyName.MatchString(e) {
-			logging.Logf("pbx", "WARN: %q is not an endpoint NeoPBX writes; its contacts stay", e)
-			continue
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	trailer := contactTotal.FindStringSubmatch(strings.TrimSpace(lines[len(lines)-1]))
+	if trailer == nil || trailer[1] != strconv.Itoa(len(lines)-1) {
+		return nil, errListing
+	}
+	var keys []string
+	for _, line := range lines[:len(lines)-1] {
+		match := contactKey.FindStringSubmatch(strings.TrimSpace(line))
+		if match == nil {
+			return nil, errListing
 		}
-		if s.endLogins == nil {
-			s.endLogins = map[string]bool{}
+		endpoint, _, _ := strings.Cut(match[1], ";@")
+		if want[endpoint] {
+			keys = append(keys, match[1])
 		}
-		s.endLogins[e] = true
 	}
-	s.cmu.Unlock()
-	s.Changed()
+	return keys, nil
 }
 
-// takeEndLogins hands an apply the endpoints whose contacts go once it
-// reloaded; endpoints queued later wait for the next apply.
-func (s *Service) takeEndLogins() []string {
-	s.cmu.Lock()
-	defer s.cmu.Unlock()
-	out := make([]string, 0, len(s.endLogins))
-	for e := range s.endLogins {
-		out = append(out, e)
+func (s *Service) checkRegistration(ctx context.Context, endpoint string, paused bool) error {
+	if s.o.Control == nil || !notifyName.MatchString(endpoint) {
+		return errControl
 	}
-	s.endLogins = nil
-	sort.Strings(out)
-	return out
+	answer, err := s.o.Control.Command(ctx, "pjsip show aor "+endpoint)
+	if err != nil {
+		return errControl
+	}
+	match := maxContacts.FindStringSubmatch(answer)
+	if match == nil || (match[1] == "0") != paused {
+		return errFence
+	}
+	return nil
 }
 
-// requeueEndLogins puts endpoints back for the next apply, after one
-// that failed: their contacts must not go before Asterisk has the new
-// passwords, or the phones register again with the old ones.
-func (s *Service) requeueEndLogins(endpoints []string) {
-	if len(endpoints) == 0 {
-		return
+func (s *Service) registeredKeys(ctx context.Context, endpoints []string) ([]string, error) {
+	if s.o.Control == nil {
+		return nil, errControl
 	}
-	s.cmu.Lock()
-	if s.endLogins == nil {
-		s.endLogins = map[string]bool{}
+	listing, err := s.o.Control.Command(ctx, "database show registrar/contact")
+	if err != nil {
+		return nil, errControl
 	}
-	for _, e := range endpoints {
-		s.endLogins[e] = true
-	}
-	s.cmu.Unlock()
+	return contactKeys(listing, endpoints)
 }
 
-// DropContacts deletes the registered contacts of the endpoints from
-// Asterisk's database and says how many went. Without a control socket
-// there is no Asterisk running, so no contact either.
 func (s *Service) DropContacts(ctx context.Context, endpoints []string) (int, error) {
-	if len(endpoints) == 0 || s.o.Control == nil {
-		return 0, nil
+	for _, endpoint := range endpoints {
+		if err := s.checkRegistration(ctx, endpoint, true); err != nil {
+			return 0, err
+		}
 	}
-	out, err := s.o.Control.Command(ctx, "database show registrar/contact")
+	keys, err := s.registeredKeys(ctx, endpoints)
 	if err != nil {
 		return 0, err
 	}
-	n := 0
-	for _, key := range ContactKeys(out, endpoints) {
-		res, err := s.o.Control.Command(ctx, "database del registrar/contact "+key)
+	removed := 0
+	for _, key := range keys {
+		answer, err := s.o.Control.Command(ctx, "database del registrar/contact "+key)
 		if err != nil {
-			return n, err
+			return removed, errControl
 		}
-		// "Database entry removed.", or "... does not exist." for a
-		// contact that expired in between
-		if !strings.Contains(res, "removed") && !strings.Contains(res, "does not exist") {
-			return n, fmt.Errorf("pbx: database del registrar/contact %s: %s", key, strings.TrimSpace(res))
+		switch strings.TrimSpace(answer) {
+		case "Database entry removed.":
+			removed++
+		case "Database entry does not exist.":
+		default:
+			return removed, errDelete
 		}
-		n++
 	}
-	return n, nil
+	if len(keys) > 0 {
+		left, err := s.registeredKeys(ctx, endpoints)
+		if err != nil {
+			return removed, err
+		}
+		if len(left) != 0 {
+			return removed, errDelete
+		}
+	}
+	for _, endpoint := range endpoints {
+		s.mu.Lock()
+		delete(s.st.online, endpoint)
+		s.mu.Unlock()
+		if s.o.Live != nil {
+			s.o.Live.DeviceRegistered(endpoint, false)
+		}
+	}
+	return removed, nil
 }
 
-// ContactKeys picks the registrar/contact keys of the endpoints from the
-// output of "database show registrar/contact", in their order.
-func ContactKeys(out string, endpoints []string) []string {
-	want := map[string]bool{}
-	for _, e := range endpoints {
-		want[e] = true
-	}
-	var keys []string
-	for _, m := range contactKey.FindAllStringSubmatch(out, -1) {
-		aor, _, _ := strings.Cut(m[1], ";@")
-		if want[aor] {
-			keys = append(keys, m[1])
+func (s *Service) advanceLogins(ctx context.Context, model Model) (bool, error) {
+	var paused []string
+	for _, change := range model.LoginChanges {
+		endpoint := astconf.DeviceEndpoint(change.DeviceID)
+		switch change.Phase {
+		case "retire":
+			paused = append(paused, endpoint)
+		case "publish":
+			if err := s.checkRegistration(ctx, endpoint, false); err != nil {
+				return false, err
+			}
+		default:
+			return false, errFence
 		}
 	}
-	return keys
+	if len(paused) > 0 {
+		removed, err := s.DropContacts(ctx, paused)
+		if err != nil {
+			return false, err
+		}
+		logging.Logf("pbx", "Removed %d contacts for %d retired logins", removed, len(paused))
+	}
+	if model.AdvanceLogins == nil || model.AdvanceLogins(ctx, model.LoginChanges) != nil {
+		return false, errors.New("login generation not confirmed")
+	}
+	return len(paused) != 0, nil
+}
+
+func (s *Service) retryLogins() {
+	s.cmu.Lock()
+	defer s.cmu.Unlock()
+	s.loginBackoff = min(max(time.Second, 2*s.loginBackoff), 30*time.Second)
+	s.loginRetry = s.clock.Now().Add(s.loginBackoff)
+}
+
+func (s *Service) pendingLogins(count int) {
+	s.mu.Lock()
+	s.st.loginPending = count
+	s.mu.Unlock()
+	if count == 0 {
+		s.cmu.Lock()
+		s.loginRetry, s.loginBackoff = time.Time{}, 0
+		s.cmu.Unlock()
+	}
 }

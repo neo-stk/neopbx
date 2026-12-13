@@ -63,7 +63,7 @@
 	/* A restart someone started: follow it until it is done */
 	const restarting = $derived(!!status?.restart?.scheduled);
 	$effect(() => {
-		if (!allowed || !restarting) return;
+		if (!allowed || (!restarting && !status?.config?.login_changes_pending)) return;
 		return poll(load, { every: 3_000, immediate: false, essential: true });
 	});
 
@@ -223,6 +223,9 @@
 				<section class="section" aria-labelledby="config-title">
 					<h4 id="config-title">{t('pbx.config_title')}</h4>
 					<Facts items={configFacts} label={t('pbx.config_title')} />
+					{#if status.config?.login_changes_pending}
+						<Notice tone="warning" message={t('api_errors.pbx_login_pending')} />
+					{/if}
 					{#if status.config?.nat_media_warning}
 						<Notice tone="warning" message={status.config.nat_media_warning} />
 					{/if}

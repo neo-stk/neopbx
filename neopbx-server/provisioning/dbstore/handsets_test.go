@@ -182,7 +182,7 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 		}
 		// move moves a device's extension and says whose SIP login it ended,
 		// keeping the bases it changed in bases
-		var bases []string
+		var bases []calling.MovedPhone
 		move := func(device string, dept int64, number string) (ended []int64) {
 			t.Helper()
 			f.tx(func(tx *store.Tx) error {
@@ -216,8 +216,8 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 			t.Errorf("the move ended the logins of %v, want handset 2's device %s", ended, h2)
 		}
 		// The base is told to fetch again, which drops the account (#1382)
-		if !slices.Equal(bases, []string{p.ID}) {
-			t.Errorf("the move names the bases %v, want %s", bases, p.ID)
+		if len(bases) != 1 || bases[0].ID != p.ID || bases[0].DeviceID != base || bases[0].Version.IsZero() {
+			t.Error("the move must name the affected base and its current assignment")
 		}
 		if sealed(h2) == was2 || sealed(h3) != was3 || sealed(base) != wasBase {
 			t.Errorf("after handset 2's move: its password changed %v, handset 3's %v, the base's %v",

@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -333,14 +332,8 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	// The bases that still hold those logins stop ringing for them once
-	// Asterisk has the new passwords, and fetch their files again, which
-	// no longer carry them (#1382)
-	for _, id := range moved.Devices {
-		h.d.PBX.EndLogins(astconf.DeviceEndpoint(idText(id)))
-	}
 	if len(moved.Phones) > 0 && h.d.TellPhones != nil {
-		h.d.TellPhones(r.Context(), moved.Phones)
+		h.d.TellPhones(r, moved.Phones)
 	}
 	h.answerExtension(w, r, x.ID, http.StatusOK)
 }

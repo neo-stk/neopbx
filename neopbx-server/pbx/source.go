@@ -20,9 +20,11 @@ import (
 // numbers and devices up in. Both come from the same data, so a device
 // the engine knows is a device Asterisk knows.
 type Model struct {
-	Asterisk   astconf.Config
-	Extensions []engine.Extension
-	Devices    []engine.Device
+	Asterisk      astconf.Config
+	Extensions    []engine.Extension
+	Devices       []engine.Device
+	LoginChanges  []LoginChange
+	AdvanceLogins func(context.Context, []LoginChange) error
 }
 
 // Source gives the current model. The service asks it at the start and

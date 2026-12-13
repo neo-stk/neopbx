@@ -67705,6 +67705,11 @@
                     ],
                     "description": "The last failed apply; null when the last apply worked."
                   },
+                  "login_changes_pending": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Number of device login changes waiting for Asterisk. Omitted when none are pending."
+                  },
                   "nat_media_warning": {
                     "type": ["string", "null"],
                     "description": "Localized warning when calls outside the local networks may still advertise a private audio address with NAT configured."
@@ -69308,6 +69313,10 @@
           "registration": {
             "enum": ["online", "offline", "unknown"],
             "description": "Whether the device is registered now; unknown without a link to Asterisk or a device."
+          },
+          "login_change_pending": {
+            "type": "boolean",
+            "description": "Present and true while the phone or one of its handsets is waiting for a login change."
           },
           "last_fetch_at": { "type": ["string", "null"], "format": "date-time" }
         }
@@ -76578,6 +76587,7 @@
             "enum": [
               "phone_engine_down",
               "phone_engine_off",
+              "phone_login_pending",
               "lines_down",
               "emergency",
               "people_unreachable",

@@ -17,6 +17,7 @@ export type AttentionSeverity = (typeof ATTENTION_SEVERITIES)[number];
 export const ATTENTION_KINDS = [
 	'phone_engine_down',
 	'phone_engine_off',
+	'phone_login_pending',
 	'lines_down',
 	'emergency',
 	'people_unreachable',

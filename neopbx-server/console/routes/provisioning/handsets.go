@@ -1,14 +1,12 @@
 package provisioning
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -192,7 +190,7 @@ func (h *handlers) tellBase(r *http.Request, ph prov.Phone) (prov.Phone, *string
 		case errors.Is(err, link.ErrNotRunning):
 			code = "asterisk_not_running"
 		default:
-			logging.Logf("provisioning", "WARN: tell %s of its handsets: %v", ph, err)
+			logging.Logf("provisioning", "WARN: phone %s: resync_failed", ph.ID)
 		}
 		return ph, &code
 	}
@@ -235,13 +233,10 @@ func (h *handlers) endLogin(r *http.Request, ph prov.Phone, deviceID, reason str
 	})
 	if err != nil {
 		if !errors.Is(err, calling.ErrDeviceNotFound) {
-			logging.Logf("provisioning", "ERROR: the device %s that left %s (%s) keeps its SIP password: %v", deviceID, ph, reason, err)
+			logging.Logf("provisioning", "ERROR: device %s, phone %s: password_change_failed", deviceID, ph.ID)
 		}
 		return false
 	}
-	// The phone that holds the old password stops ringing once Asterisk
-	// has the new one (#1382)
-	h.d.PBX.EndLogins(astconf.DeviceEndpoint(deviceID))
 	return true
 }
 
@@ -321,14 +316,14 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 // outside the phone routes (kit.Deps.TellPhones): an extension move that
 // took handsets off a base (#1382). A phone that cannot be told takes the
 // change at its next own fetch.
-func (h *handlers) tellPhones(ctx context.Context, phoneIDs []string) {
-	for _, id := range phoneIDs {
-		ph, err := h.svc.Store.Phone(ctx, id)
-		if err != nil {
+func (h *handlers) tellPhones(r *http.Request, phones []calling.MovedPhone) {
+	for _, phone := range phones {
+		ph, err := h.svc.Store.Phone(r.Context(), phone.ID)
+		if err != nil || ph.DeviceID != phone.DeviceID || !ph.Version.Equal(phone.Version) {
+			logging.Logf("provisioning", "WARN: phone %s: resync skipped, assignment not confirmed", phone.ID)
 			continue
 		}
-		if _, err := h.svc.ResyncPhone(ctx, ph, false); err != nil && !errors.Is(err, prov.ErrNoNotifier) {
-			logging.Logf("provisioning", "WARN: %s takes the change at its next fetch: %v", ph, err)
-		}
+		told, code := h.tellBase(r, ph)
+		h.audit(r, "phone.handset_removed", told, map[string]any{"reason": "extension_moved", "resync": resyncResult(code)})
 	}
 }

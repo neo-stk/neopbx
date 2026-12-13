@@ -171,9 +171,11 @@ type Device struct {
 	CreatedAt  httpx.Time  `json:"created_at"`
 	UpdatedAt  httpx.Time  `json:"updated_at"`
 
-	sealed       string
-	clientID     string
-	appSessionID string
+	sealed          string
+	clientID        string
+	appSessionID    string
+	loginGeneration int64
+	loginChange     string
 }
 
 // AppSessionID is the native app session that owns this calling device, "" for none.

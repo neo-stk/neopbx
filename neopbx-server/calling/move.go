@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -49,7 +51,12 @@ type MoveEffect struct {
 	// Phones are the phones whose files changed, to be told to fetch them
 	// again once the move is committed (#1382). Calling does not read
 	// them.
-	Phones []string
+	Phones []MovedPhone
+}
+
+type MovedPhone struct {
+	ID, DeviceID string
+	Version      time.Time
 }
 
 var moveHooks struct {
@@ -80,7 +87,7 @@ func moved(ctx context.Context, tx *store.Tx, d Destination, dept int64) (MoveEf
 	}
 	slices.Sort(all.Devices)
 	all.Devices = slices.Compact(all.Devices)
-	slices.Sort(all.Phones)
+	slices.SortFunc(all.Phones, func(left, right MovedPhone) int { return strings.Compare(left.ID, right.ID) })
 	all.Phones = slices.Compact(all.Phones)
 	return all, nil
 }

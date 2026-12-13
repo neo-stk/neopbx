@@ -81,9 +81,10 @@ const (
 
 // Attention item kinds.
 const (
-	AttentionPhoneEngineDown = "phone_engine_down"
-	AttentionPhoneEngineOff  = "phone_engine_off"
-	AttentionLinesDown       = "lines_down"
+	AttentionPhoneEngineDown   = "phone_engine_down"
+	AttentionPhoneEngineOff    = "phone_engine_off"
+	AttentionPhoneLoginPending = "phone_login_pending"
+	AttentionLinesDown         = "lines_down"
 	// AttentionEmergency: emergency calls have no line (critical) or no
 	// chosen line (warning); details gap is lines.EmergencyGap's word.
 	AttentionEmergency           = "emergency"
@@ -278,6 +279,20 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				Kind: AttentionPhoneEngineDown, Severity: SeverityCritical, Count: 1,
 				Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
 			})
+		} else {
+			var waiting int
+			err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM devices d JOIN extensions e ON e.id = d.extension_id
+				WHERE d.login_change <> '' AND d.enabled = 1 AND e.enabled = 1 AND d.login_changed_at < ?`, store.TimeValue(now.Add(-5*time.Minute))).Scan(&waiting)
+			if err != nil {
+				routeutil.Internal(w, r, "home phone login changes", err)
+				return
+			}
+			if waiting > 0 {
+				attention = append(attention, AttentionItem{
+					Kind: AttentionPhoneLoginPending, Severity: SeverityWarning, Count: waiting,
+					Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
+				})
+			}
 		}
 
 		if item, ok, err := h.rtpAttention(ctx); err != nil {
@@ -608,7 +623,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionRTPBlockedPort:
+	case AttentionLinesDown, AttentionEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
