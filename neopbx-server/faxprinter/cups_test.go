@@ -29,6 +29,7 @@ type fakeCUPSD struct {
 	everyone bool
 	// jobs are the times of the jobs waiting in each queue
 	jobs            map[string][]int32
+	states          []int32
 	before          func(uint16) int
 	afterCount      func()
 	failDeleteAfter int
@@ -78,6 +79,9 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var groups []Group
 		for i, at := range f.jobs[queue] {
 			attrs := []Attr{aInt("job-id", int32(i+1))}
+			if i < len(f.states) {
+				attrs = append(attrs, aEnum("job-state", f.states[i]))
+			}
 			if at > 0 {
 				attrs = append(attrs, aInt("time-at-creation", at))
 			}
@@ -793,10 +797,10 @@ func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
 func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 	for _, saved := range []string{"NeoPBX_Fax", "NeoPBX_Fax_missing", ""} {
 		queues, socket := startCUPSD(t)
-		for _, name := range []string{"NeoPBX_Fax", "NeoPBX_Fax_clara"} {
-			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara"}
+		for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
+			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
 		}
-		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob"}
+		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print"}
 		registered := true
 		secret := testSecret
 		cups := adminsOf(queues, socket)

@@ -92,13 +92,55 @@ func TestTheAdminStepAddsTheQueueOfTheAccountAtThePromptAndNothingElse(t *testin
 		t.Fatalf("office %v, said %s", f.queues["Office"], out.String())
 	}
 	delete(f.queues, "Office")
-	f.queues["NeoPBX_Fax_bob_2"] = map[string]string{"requesting-user-name-allowed": "bob"}
+	f.queues["NeoPBX_Fax_bob_2"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23460/ipp/print"}
 	// Bob's removal takes out his queue and leaves Clara's
 	if err := bob.Remove(); err != nil {
 		t.Fatal(err)
 	}
 	if f.queues["NeoPBX_Fax_bob"] != nil || f.queues["NeoPBX_Fax_bob_2"] != nil || f.queues["NeoPBX_Fax"] == nil {
 		t.Fatalf("after bob's removal: %v", f.queues)
+	}
+}
+
+func TestRemovalLeavesOfficeQueuesAlone(t *testing.T) {
+	for _, mode := range []string{"ordinary", "administrator"} {
+		t.Run(mode, func(t *testing.T) {
+			queues, socket := startCUPSD(t)
+			queues.admins["root"] = true
+			office := map[string]string{
+				"Office":             "ipp://127.0.0.1:23456/printers/office",
+				"NeoPBX_Fax_Archive": "ipp://127.0.0.1:23456/printers/office",
+				"NeoPBX_Fax_Laser":   "ipp://192.0.2.10:23456/ipp/print",
+				"NeoPBX_Fax_Other":   "socket://127.0.0.1:23456/ipp/print",
+			}
+			for name, uri := range office {
+				queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": uri, "printer-info": "Office laser"}
+			}
+			for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
+				queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
+			}
+			if mode == "ordinary" {
+				control := Control{Setup: adminsOf(queues, socket), Manage: true, Reg: Registration{User: "clara", Queue: "NeoPBX_Fax_Archive"}}
+				if status := control.Apply(false, false); status.State != StateOff {
+					t.Fatal(status.State)
+				}
+			} else {
+				step, _ := rootAt(t, socket, "clara")
+				if err := step.Remove(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			queues.mu.Lock()
+			defer queues.mu.Unlock()
+			for name, uri := range office {
+				if queues.queues[name]["device-uri"] != uri {
+					t.Errorf("removed or changed %s", name)
+				}
+			}
+			if queues.queues["NeoPBX_Fax"] != nil || queues.queues["NeoPBX_Fax_clara"] != nil {
+				t.Fatal("left a fax queue behind")
+			}
+		})
 	}
 }
 

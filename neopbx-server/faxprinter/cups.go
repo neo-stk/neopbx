@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -185,6 +186,23 @@ type Queue struct {
 // For reports whether the queue takes jobs from an account.
 func (q Queue) For(user string) bool { return slices.Contains(q.Allowed, user) }
 
+var faxDevice = regexp.MustCompile(`^ipp://(?:fax:[A-Za-z0-9_-]+@)?127\.0\.0\.1:([1-9][0-9]{0,4})/ipp/print$`)
+
+func (q Queue) faxPortFor(user string) int {
+	if len(q.Allowed) != 1 || !q.For(user) || !safeName.MatchString(q.Name) {
+		return 0
+	}
+	match := faxDevice.FindStringSubmatch(q.DeviceURI)
+	if match == nil {
+		return 0
+	}
+	port, err := strconv.ParseUint(match[1], 10, 16)
+	if err != nil {
+		return 0
+	}
+	return int(port)
+}
+
 // Queues lists the fax queues of every account.
 func (c *CUPS) Queues(user string) ([]Queue, error) {
 	a, err := c.request("/", cupsGetPrinters, user, []Attr{aKw("requested-attributes", "printer-name", "printer-info", "device-uri", "requesting-user-name-allowed")}, nil)
@@ -243,7 +261,7 @@ func (c *CUPS) Pick(r Registration) string {
 	qs, _ := c.Queues(r.User)
 	free := func(name string) bool {
 		for _, q := range qs {
-			if q.Name == name && !q.For(r.User) {
+			if q.Name == name && q.faxPortFor(r.User) == 0 {
 				return false
 			}
 		}
@@ -270,7 +288,7 @@ func (c *CUPS) Taken(r Registration) bool {
 	}
 	for _, q := range qs {
 		if q.Name == r.Queue {
-			return !q.For(r.User)
+			return q.faxPortFor(r.User) == 0
 		}
 	}
 	return false
@@ -299,9 +317,8 @@ func (c *CUPS) State(r Registration) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	want := fmt.Sprintf("ipp://127.0.0.1:%d/ipp/print", r.Port)
 	for _, q := range qs {
-		if q.Name == r.Queue && regexp.MustCompile(`//[^@/]*@`).ReplaceAllString(q.DeviceURI, "//") == want {
+		if q.Name == r.Queue && r.Port > 0 && q.faxPortFor(r.User) == r.Port {
 			return StateReady, nil
 		}
 	}
@@ -425,7 +442,7 @@ func (c *CUPS) Remove(r Registration) error {
 		return err
 	}
 	for _, queue := range queues {
-		if len(queue.Allowed) != 1 || !queue.For(r.User) {
+		if queue.faxPortFor(r.User) == 0 {
 			continue
 		}
 		answer, err := c.request("/admin/", cupsDeletePrinter, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+queue.Name)}, nil)

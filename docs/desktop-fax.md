@@ -96,9 +96,11 @@ app passes it when it runs with `NEOPBX_FAX_PRINTER_DEBUG=1`.
 macOS with the secret on standard input) and `neopbx-fax-printer remove --dir <folder>` takes it out
 and deletes its spool (the Windows uninstaller runs it); both print the printer's state as JSON, and
 with `--admin` ask for the system's admin prompt. `neopbx-fax-printer cups-setup add|remove --dir
-<folder>` is the admin step on Linux and macOS, run as root by that prompt. Removal ignores the
-folder and takes out every NeoPBX fax queue that allows only the account at the prompt, including
-duplicates. On Windows an administrator can set the printer up for another account with
+<folder>` is the admin step on Linux and macOS, run as root by that prompt. With or without the
+prompt, removal ignores the folder. It takes out every NeoPBX fax queue that allows only the
+requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including duplicates on
+different ports. A matching name alone does not make an office printer a fax queue.
+On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
