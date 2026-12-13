@@ -24,6 +24,7 @@ import '../../dialpad/number_format.dart';
 import '../../dialpad/real_dial_contacts.dart';
 import '../../fax/fax_notifications.dart';
 import '../../fax/fax_providers.dart';
+import '../../fax/fax_sender.dart';
 import '../../fax/fax_widgets.dart';
 import '../../recent/recent_providers.dart';
 import '../../settings/settings_screen.dart';
@@ -158,17 +159,21 @@ class _StripShellState extends ConsumerState<StripShell> {
     });
     final call = ref.watch(currentCallProvider).value;
     if (strip.popup && call != null) {
-      return CallSessionHost(
-        child: Scaffold(
-          backgroundColor: context.neo.bg,
-          body: IncomingPopup(call: call),
+      return _keepDraft(
+        ref,
+        widget.shell,
+        CallSessionHost(
+          child: Scaffold(
+            backgroundColor: context.neo.bg,
+            body: IncomingPopup(call: call),
+          ),
         ),
       );
     }
     // Back from the incoming-call window, the window grows a moment after:
     // until it has the height, nothing to draw.
     if (MediaQuery.sizeOf(context).height < popupSize.height * 2) {
-      return ColoredBox(color: context.neo.bg);
+      return _keepDraft(ref, widget.shell, ColoredBox(color: context.neo.bg));
     }
     // A window has no strip to fold to: the content is always there.
     final wanted = strip.expanded || !docked;
@@ -185,7 +190,7 @@ class _StripShellState extends ConsumerState<StripShell> {
           child: _Column(field: _field, shell: widget.shell, docks: docked, left: left),
         ),
       if (expanded) VerticalDivider(width: 1, thickness: 1, color: context.neo.line),
-      bar,
+      if (expanded) bar else _keepDraft(ref, widget.shell, bar),
     ];
     return CallSessionHost(
       child: ChatLifecycleObserver(
@@ -229,6 +234,31 @@ class _StripShellState extends ConsumerState<StripShell> {
       ),
     );
   }
+}
+
+Widget _keepDraft(WidgetRef ref, StatefulNavigationShell shell, Widget foreground) {
+  if (ref.read(openFaxDraftsProvider).isEmpty) return foreground;
+  return Stack(
+    children: [
+      foreground,
+      Positioned.fill(
+        child: Offstage(
+          child: ExcludeFocus(
+            child: TickerMode(
+              enabled: false,
+              child: OverflowBox(
+                minWidth: StripSize.column.toDouble(),
+                maxWidth: StripSize.column.toDouble(),
+                minHeight: 720,
+                maxHeight: 720,
+                child: shell,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _FoldIntent extends Intent {
@@ -685,9 +715,9 @@ class _Column extends ConsumerWidget {
   /// Under the field: the section, or what is typed. Team is filtered in
   /// its own list, with a typed number offered to call above it; elsewhere
   /// the people and numbers that match.
-  Widget _content(StripState strip) {
+  Widget _content(WidgetRef ref, StripState strip) {
     if (strip.query.isEmpty) return shell;
-    if (!_filtersInPlace(strip.section)) return _Results(query: strip.query);
+    if (!_filtersInPlace(strip.section)) return _keepDraft(ref, shell, _Results(query: strip.query));
     final number = extractPastedPhoneNumber(strip.query);
     if (number == null || number.isEmpty) return shell;
     return Column(
@@ -709,25 +739,29 @@ class _Column extends ConsumerWidget {
         final wide = box.maxWidth >= StripSize.split;
         Widget body;
         if (strip.section == StripSection.settings) {
-          body = SettingsScreen(onClose: () => ref.read(stripProvider.notifier).fold());
+          body = _keepDraft(ref, shell, SettingsScreen(onClose: () => ref.read(stripProvider.notifier).fold()));
         } else if (!wide || callView == null || strip.section != StripSection.call) {
           // Narrow, the section or the call; wide, the section's own screen
           // puts its list and the chosen item side by side.
           if (callView != null && strip.section == StripSection.call && strip.query.isEmpty) {
             // The call's own ground: the tint and the lime line the strip
             // shows it with.
-            body = DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.neo.tint,
-                border: Border(top: BorderSide(color: context.neo.lime, width: 2)),
+            body = _keepDraft(
+              ref,
+              shell,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.neo.tint,
+                  border: Border(top: BorderSide(color: context.neo.lime, width: 2)),
+                ),
+                child: callView,
               ),
-              child: callView,
             );
           } else {
             body = Column(
               children: [
                 _Head(field: field, docks: docks, left: left, section: strip.section),
-                Expanded(child: _content(strip)),
+                Expanded(child: _content(ref, strip)),
               ],
             );
           }
@@ -740,7 +774,7 @@ class _Column extends ConsumerWidget {
                 child: Column(
                   children: [
                     _Head(field: field, docks: docks, left: left, section: strip.section),
-                    Expanded(child: _content(strip)),
+                    Expanded(child: _content(ref, strip)),
                   ],
                 ),
               ),

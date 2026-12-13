@@ -28,13 +28,15 @@ import 'fax_widgets.dart';
 /// Documents handed to the next sender that opens: a printout of the
 /// desktop's fax printer, a file shared to the app. Taken once.
 final faxSenderSeedProvider = NotifierProvider<FaxSenderSeed, FaxSenderSeedValue?>(FaxSenderSeed.new);
+final openFaxDraftsProvider = Provider((ref) => <Object>{});
 
 class FaxSenderSeedValue {
-  const FaxSenderSeedValue({required this.documents, this.onDone, this.printoutId, this.systemId});
+  const FaxSenderSeedValue({required this.documents, this.onDone, this.onDetached, this.printoutId, this.systemId});
 
   final List<FaxDocument> documents;
   final String? printoutId;
   final String? systemId;
+  final VoidCallback? onDetached;
 
   /// Called once the sender sent them (true) or was closed (false), so the
   /// printer can let the printout go.
@@ -115,12 +117,15 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   int _scans = 0;
   FaxSenderSeedValue? _seed;
   bool _sent = false;
+  bool _closed = false;
+  late final _drafts = ref.read(openFaxDraftsProvider);
   FaxDocument? _printed;
   bool _joining = false;
 
   @override
   void initState() {
     super.initState();
+    _drafts.add(this);
     if (widget.name.isNotEmpty && widget.number.isNotEmpty) _contact = FaxContact(widget.name, widget.number);
     _seed = ref.read(faxSenderSeedProvider);
     if (_seed != null) _docs.addAll(_seed!.documents);
@@ -137,7 +142,12 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     _debounce?.cancel();
     _to.dispose();
     _note.dispose();
-    if (!_sent) _seed?.onDone?.call(false);
+    _drafts.remove(this);
+    if (_sent || _closed || _seed?.printoutId == null) {
+      _seed?.onDone?.call(_sent);
+    } else {
+      _seed?.onDetached?.call();
+    }
     super.dispose();
   }
 
@@ -329,10 +339,12 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     try {
       final fax = await repo.send(draft);
       _sent = true;
-      _seed?.onDone?.call(true);
+      if (!mounted) {
+        _seed?.onDone?.call(true);
+        return;
+      }
       ref.read(faxControllerProvider.notifier).put(fax);
       ref.read(faxSendingProvider.notifier).follow(fax);
-      if (!mounted) return;
       if (context.canPop()) {
         context.pop(fax);
       } else {
@@ -354,6 +366,7 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   }
 
   void _close() {
+    _closed = true;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -794,11 +807,19 @@ void openFaxSenderWithDocuments(
   T Function<T>(ProviderListenable<T> provider) read,
   List<FaxDocument> documents, {
   void Function(bool sent)? onDone,
+  VoidCallback? onDetached,
   String? printoutId,
   String? systemId,
 }) {
-  read(faxSenderSeedProvider.notifier)
-      .set(FaxSenderSeedValue(documents: documents, onDone: onDone, printoutId: printoutId, systemId: systemId));
+  read(faxSenderSeedProvider.notifier).set(
+    FaxSenderSeedValue(
+      documents: documents,
+      onDone: onDone,
+      onDetached: onDetached,
+      printoutId: printoutId,
+      systemId: systemId,
+    ),
+  );
   if (isDesktopPlatform) {
     final strip = read(stripProvider);
     if (!strip.expanded || strip.section != StripSection.fax) read(stripProvider.notifier).show(StripSection.fax);

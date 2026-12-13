@@ -86,7 +86,15 @@ typedef OpenPrintout = void Function(String account, String id, FaxDocument docu
 final openPrintoutProvider = Provider<OpenPrintout>(
   (ref) => (account, id, document, done) {
     unawaited(ref.read(desktopWindowProvider).show());
-    openFaxSenderWithDocuments(ref.read, [document], onDone: done, printoutId: id, systemId: account);
+    final controller = ref.read(faxPrinterProvider.notifier);
+    openFaxSenderWithDocuments(
+      ref.read,
+      [document],
+      onDone: done,
+      onDetached: () => controller.detach(id),
+      printoutId: id,
+      systemId: account,
+    );
   },
 );
 
@@ -97,7 +105,8 @@ final canPresentPrintoutProvider = Provider<bool Function()>(
     return !lock.isLocked &&
         !lock.isCovered &&
         path != null &&
-        path != '/fax/new' &&
+        ref.read(openFaxDraftsProvider).isEmpty &&
+        ref.read(faxSenderSeedProvider) == null &&
         path != '/add' &&
         path != '/setup' &&
         ref.read(faxAvailableProvider);
@@ -105,6 +114,7 @@ final canPresentPrintoutProvider = Provider<bool Function()>(
 );
 
 typedef PrinterNotice = ({String reason, int? max});
+typedef _Arrival = ({String? account, int generation});
 
 class PrinterView {
   const PrinterView({
@@ -146,6 +156,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
   bool _disposed = false;
   bool _removed = false;
   Timer? _retry;
+  int _generation = 0;
+  bool _activating = true;
 
   @override
   PrinterView build() {
@@ -158,9 +170,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
       unawaited(_link?.stop());
     });
     ref.listen(printerAccessProvider, (_, next) {
+      _generation++;
       if (next.isLoading) return;
       final value = next.value ?? _unknown;
-      if (_access.active != value.active) _queue.leave();
+      if (_access.active != value.active) _queue.pause();
       _access = value;
       unawaited(_run(() => _apply(admin: false)));
     }, fireImmediately: true);
@@ -231,24 +244,29 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return;
       }
       _link = started;
+      _activating = true;
       _removed = false;
       _queue = PrintoutQueue(registered: started.registered, waiting: started.waiting);
-      _events = started.events.listen(
-        (event) => unawaited(_run(() => _event(started, event))),
-        onDone: () => unawaited(_run(() => _lost(started))),
-      );
+      _events = started.events.listen((event) {
+        final arrival = _arrival;
+        unawaited(_run(() => _event(started, event, arrival)));
+      }, onDone: () => unawaited(_run(() => _lost(started))));
     }
     final link = _link!;
     if (access != _access) return;
     final before = _status.state;
-    final resuming = before == 'kept' && want && _queue.total > 0;
-    if (resuming) _queue.expectWaiting(null);
+    if (before == 'kept' && want) _queue.expectWaiting(null);
     _status = await link.apply(
       want: want,
       admin: admin && defaultTargetPlatform == TargetPlatform.windows,
       keep: !want && access.keep && !admin,
     );
-    if (resuming) _queue.expectWaiting(_status.waiting);
+    if (want && _status.state == 'ready') {
+      if (_activating && _status.waiting != null) _queue.expectWaiting(_status.waiting);
+      _activating = false;
+    } else {
+      _activating = true;
+    }
     if (before != _status.state && const {'stuck', 'needs-admin', 'no-spooler', 'failed'}.contains(_status.state)) {
       _notice = (reason: _status.state, max: null);
     }
@@ -287,7 +305,12 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _retry = Timer(const Duration(seconds: 5), refresh);
   }
 
-  Future<void> _event(PrinterLink link, PrinterEvent event) async {
+  _Arrival get _arrival => (account: _active, generation: _generation);
+
+  bool _fresh(_Arrival arrival) =>
+      !_activating && arrival.account != null && arrival == _arrival && _status.state == 'ready';
+
+  Future<void> _event(PrinterLink link, PrinterEvent event, _Arrival arrival) async {
     if (_link != link) return;
     switch (event.type) {
       case 'refused':
@@ -299,9 +322,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
         if (_disposed) return;
         _queue.update(
           items,
-          canOpen: _active != null && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
+          canOpen: _fresh(arrival) && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
         );
-        await _open(asked: false);
+        if (_fresh(arrival)) await _open(asked: false);
     }
   }
 
@@ -313,37 +336,43 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   Future<void> take() => _run(() => _open(asked: true));
 
-  Future<void> _release(PrinterLink link, String id, String account, bool sent) async {
-    if (link != _link || _queue.held != id) return;
-    if (!sent && _active != account) {
-      _queue.leave();
-      return;
-    }
+  void detach(String id) {
+    unawaited(
+      _run(() async {
+        if (_queue.held == id) _queue.leave();
+      }),
+    );
+  }
+
+  Future<void> _release(PrinterLink link, String id, _Arrival arrival, bool sent) async {
+    if (link != _link || (!sent && _queue.held != id)) return;
     try {
       await link.delete(id);
-      _queue.update(await link.printouts(), canOpen: _active != null);
+      _queue.update(await link.printouts(), canOpen: _fresh(arrival));
     } on Object {
       _queue.leave();
       rethrow;
     }
-    await _open(asked: false);
+    if (_fresh(arrival)) await _open(asked: false);
   }
 
   Future<void> _open({required bool asked}) async {
-    final account = _active;
+    final arrival = _arrival;
+    final account = arrival.account;
     final link = _link;
     if (account == null || link == null || !ref.read(canPresentPrintoutProvider)()) return;
     final item = _queue.take(asked: asked);
     if (item == null) return;
     try {
       final bytes = await link.pages(item.id);
-      if (account != _active || _queue.held != item.id || !ref.read(canPresentPrintoutProvider)()) {
+      if (arrival != _arrival || _queue.held != item.id || !ref.read(canPresentPrintoutProvider)()) {
         _queue.leave();
         return;
       }
       final document = FaxDocument(name: item.name, bytes: bytes, mediaType: 'image/tiff');
       ref.read(openPrintoutProvider)(account, item.id, document, (sent) {
-        unawaited(_run(() => _release(link, item.id, account, sent)));
+        final finished = _arrival;
+        unawaited(_run(() => _release(link, item.id, finished, sent)));
       });
     } on Object {
       _queue.leave();

@@ -51,7 +51,7 @@ class PrintoutQueue {
       if (pending > 0) {
         _oldest ??= item.id;
         _outstanding = pending - 1;
-      } else if (canOpen) {
+      } else if (canOpen && !item.offerOnly) {
         _fresh.add(item.id);
       }
     }
@@ -68,7 +68,9 @@ class PrintoutQueue {
   }
 
   void leave() {
-    _fresh.clear();
+    pause();
     _held = null;
   }
+
+  void pause() => _fresh.clear();
 }

@@ -295,17 +295,22 @@ void main() {
     addTearDown(printer.changes.close);
     String? system = 'first';
     final opened = <String>[];
-    final container = ProviderContainer(overrides: [
-      startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
-      printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
-      canPresentPrintoutProvider.overrideWithValue(() => true),
-      openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add('$account:$id')),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
+        canPresentPrintoutProvider.overrideWithValue(() => true),
+        openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add('$account:$id')),
+      ],
+    );
     addTearDown(container.dispose);
     final controller = container.read(faxPrinterProvider.notifier);
     await container.read(printerAccessProvider.future);
     await controller.checkStatus();
-    for (final changes in [['second'], [null, 'second']]) {
+    for (final changes in [
+      ['second'],
+      [null, 'second'],
+    ]) {
       final pending = printer.listing = Completer<void>();
       printer.printPage('for-$system');
       await Future<void>.delayed(Duration.zero);
@@ -507,10 +512,12 @@ cat >/dev/null
         handshake: PrinterHandshake(MemorySecretStore()),
       );
       var signedIn = true;
-      final container = ProviderContainer(overrides: [
-        startPrinterProvider.overrideWithValue(({required wanted}) async => link),
-        printerAccessProvider.overrideWith((ref) async => (want: signedIn, keep: !signedIn, active: null)),
-      ]);
+      final container = ProviderContainer(
+        overrides: [
+          startPrinterProvider.overrideWithValue(({required wanted}) async => link),
+          printerAccessProvider.overrideWith((ref) async => (want: signedIn, keep: !signedIn, active: null)),
+        ],
+      );
       try {
         final controller = container.read(faxPrinterProvider.notifier);
         await container.read(printerAccessProvider.future);
@@ -587,6 +594,32 @@ cat >/dev/null
     empty.update([after(1)], canOpen: true);
     expect(empty.take(asked: false)?.id, '1');
   });
+
+  testWidgets('activation replaces the startup count and late offer-only jobs stay in Fax', (tester) async {
+    final snapshot = (count: 1, since: DateTime(2026, 12, 12, 8));
+    final printer = _Printer(registered: true, waiting: (count: 2, since: snapshot.since))..resuming = snapshot;
+    final repo = FakeFaxRepository();
+    final container = await _desktop(tester, printer, repo);
+    expect(container.read(faxPrinterProvider).waitingCount, 1);
+    printer.printPage('old');
+    await _settle(tester);
+    printer.items.add(
+      Printout.fromJson({
+        'id': '0000000000000001',
+        'pages': 1,
+        'name': 'late',
+        'received_at': DateTime.now().toUtc().toIso8601String(),
+        'offer_only': true,
+      }),
+    );
+    printer.changes.add((type: 'printouts', reason: null, max: null));
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).waitingCount, 2);
+    expect(repo.previews, isEmpty);
+    printer.printPage('fresh');
+    await _settle(tester);
+    expect(repo.previews.single.documents.single.name, 'fresh.tif');
+  }, variant: linux);
 
   testWidgets('a new TIFF opens Fax, joins only on request, and close releases the next printout', (tester) async {
     final printer = _Printer();

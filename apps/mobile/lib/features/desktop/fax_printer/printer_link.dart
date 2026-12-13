@@ -87,7 +87,7 @@ class PrinterHandshake {
 }
 
 class Printout {
-  const Printout(this.id, this.name, this.pages, this.received);
+  const Printout(this.id, this.name, this.pages, this.received, {this.offerOnly = false});
 
   factory Printout.fromJson(Map<String, Object?> value) {
     final id = value['id'] as String;
@@ -99,6 +99,7 @@ class Printout {
       '${name.isEmpty ? 'NeoPBX Fax' : name}.tif',
       value['pages'] as int,
       DateTime.parse(value['received_at'] as String).toLocal(),
+      offerOnly: value['offer_only'] == true,
     );
   }
 
@@ -106,6 +107,7 @@ class Printout {
   final String name;
   final int pages;
   final DateTime received;
+  final bool offerOnly;
 }
 
 class PrinterFailure implements Exception {
