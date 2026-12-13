@@ -213,6 +213,7 @@ GROUPS = {
         "apps/mobile/lib/core/platform/**",
         "apps/mobile/lib/features/desktop/**",
         "apps/mobile/integration_test/desktop_smoke_test.dart",
+        "apps/mobile/integration_test/desktop_fax_printer_test.dart",
         "apps/mobile/tool/ci_desktop_smoke.sh",
         "apps/mobile/tool/fake_server.dart",
         "apps/mobile/tool/ci_desktop_packages.sh",
@@ -303,7 +304,7 @@ JOBS = {
     "mobile-calling-android": [APP, "@calls"],
     # The desktop app is the phone app on Windows, macOS and Linux: its calls
     # on Linux go through the server's calling stack like the emulator's.
-    "desktop-app": [APP, "@calls"],
+    "desktop-app": [APP, "@calls", "neopbx-server/faxprinter/**", "neopbx-server/cmd/neopbx-fax-printer/**"],
     "desktop-app-macos": ["!", "@macos"],
     # The desktop app's packages for Linux: built, installed, started and
     # removed for every change of the app.

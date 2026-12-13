@@ -69,7 +69,8 @@
 #                           web-ui/tests/fixtures/smart-paste.json, @sign-in
 #   mobile-ios              @ios, (not for shared files)
 #   mobile-calling-android  apps/mobile, @calls
-#   desktop-app             apps/mobile, @calls
+#   desktop-app             apps/mobile, @calls, neopbx-server/faxprinter,
+#                           neopbx-server/cmd/neopbx-fax-printer
 #   desktop-app-macos       @macos, (not for shared files)
 #   desktop-packages        apps/mobile, neopbx-server/faxprinter,
 #                           neopbx-server/cmd/neopbx-fax-printer
@@ -112,6 +113,7 @@
 #                           apps/mobile/lib/core/platform,
 #                           apps/mobile/lib/features/desktop,
 #                           apps/mobile/integration_test/desktop_smoke_test.dart,
+#                           apps/mobile/integration_test/desktop_fax_printer_test.dart,
 #                           apps/mobile/tool/ci_desktop_smoke.sh,
 #                           apps/mobile/tool/fake_server.dart,
 #                           apps/mobile/tool/ci_desktop_packages.sh,
@@ -2951,16 +2953,15 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: neopbx-server/go.mod
+          cache-dependency-path: neopbx-server/go.mod
+
       - name: Smoke test on Windows (no audio device on the runner)
         if: matrix.part == 'windows'
         working-directory: apps/mobile
         run: bash tool/ci_desktop_smoke.sh windows optional
-
-      - if: matrix.part == 'linux'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
 
       - name: Linux desktop, PulseAudio, keyring and X tools
         if: matrix.part == 'linux'
@@ -2970,7 +2971,14 @@ jobs:
             clang cmake ninja-build pkg-config
             libgtk-3-dev libsecret-1-dev libpulse-dev libblkid-dev liblzma-dev
             pulseaudio pulseaudio-utils xvfb dbus-x11 gnome-keyring
-            imagemagick xdotool x11-utils
+            imagemagick xdotool x11-utils cups cups-client cups-filters ghostscript
+
+      - name: Start CUPS for the runner's desktop account
+        if: matrix.part == 'linux'
+        run: |
+          sudo usermod -aG lpadmin "$USER"
+          sudo systemctl start cups
+          lpstat -r
 
       - if: matrix.part == 'linux'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
