@@ -352,6 +352,8 @@
     "chat_self": "Đó là bạn.",
     "chat_settings_invalid": "Có giá trị nằm ngoài phạm vi cho phép.",
     "chat_show_invalid": "Bộ lọc hiển thị phải là team, external, waiting, mine hoặc closed.",
+    "chat_sms_call_instead": "Bạn không thể gửi tin nhắn đến số này. Hãy gọi số khẩn cấp.",
+    "chat_sms_not_allowed": "Bạn không thể gửi tin nhắn đến số này.",
     "chat_sms_number_not_found": "Không có số SMS này.",
     "chat_sms_number_taken": "Số này đã nhận SMS rồi.",
     "chat_sms_settings_invalid": "Nhà cung cấp hoặc khóa không hợp lệ.",

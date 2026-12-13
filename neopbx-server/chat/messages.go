@@ -297,7 +297,7 @@ func (s *Service) Send(ctx context.Context, v Viewer, act auditlog.Actor, id int
 			reply = rid
 		}
 		if c.Kind == KindExternal {
-			if err := s.checkOutbound(ctx, tx, c); err != nil {
+			if err := s.checkOutbound(ctx, tx, c, v.AccountID); err != nil {
 				return err
 			}
 			if !c.AssigneeID.Valid {

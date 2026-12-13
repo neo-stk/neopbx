@@ -352,6 +352,8 @@
     "chat_self": "Це ти.",
     "chat_settings_invalid": "Значення виходить за межі допустимого діапазону.",
     "chat_show_invalid": "Показ має бути team, external, waiting, mine або closed.",
+    "chat_sms_call_instead": "Ви не можете надіслати SMS на цей номер. Натомість зателефонуйте за номером екстреної допомоги.",
+    "chat_sms_not_allowed": "Ви не можете надіслати SMS на цей номер.",
     "chat_sms_number_not_found": "Такого номера SMS немає.",
     "chat_sms_number_taken": "Цей номер уже приймає SMS.",
     "chat_sms_settings_invalid": "Постачальник або ключ недійсний.",

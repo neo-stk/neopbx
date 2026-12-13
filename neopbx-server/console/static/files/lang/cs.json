@@ -352,6 +352,8 @@
     "chat_self": "To jste vy.",
     "chat_settings_invalid": "Některá hodnota je mimo povolený rozsah.",
     "chat_show_invalid": "Hodnota zobrazení musí být team, external, waiting, mine nebo closed.",
+    "chat_sms_call_instead": "Na toto číslo nemůžete poslat SMS. Místo toho zavolejte na tísňovou linku.",
+    "chat_sms_not_allowed": "Na toto číslo nemůžete poslat SMS.",
     "chat_sms_number_not_found": "Takové číslo SMS neexistuje.",
     "chat_sms_number_taken": "Toto číslo už SMS přijímá.",
     "chat_sms_settings_invalid": "Poskytovatel nebo klíč není platný.",
