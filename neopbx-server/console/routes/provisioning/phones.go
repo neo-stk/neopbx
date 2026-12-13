@@ -44,6 +44,7 @@ type phoneView struct {
 	// a window open to any address or none.
 	WindowAddress       *string `json:"window_address"`
 	CertificateBound    bool    `json:"certificate_bound,omitempty"`
+	CanEdit             bool    `json:"can_edit"`
 	CanResetCertificate bool    `json:"can_reset_certificate"`
 	// RedirectError is set on an update the redirect service could not
 	// follow; null otherwise.
@@ -67,9 +68,11 @@ type lastFetchView struct {
 }
 
 func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
+	canEdit := reaches(r, "device.edit", ph)
 	v := phoneView{ID: ph.ID, MAC: prov.FormatMAC(ph.MAC), Model: ph.Model, Keys: ph.Keys, Settings: ph.Settings,
 		CertificateBound:    ph.CertificateBound(),
-		CanResetCertificate: ph.CertificateBound() && authn.Grants(r).Has("server.config") && reaches(r, "device.edit", ph),
+		CanEdit:             canEdit,
+		CanResetCertificate: canEdit && ph.CertificateBound() && authn.Grants(r).Has("server.config"),
 		DeviceName:          ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
 		Redirect: ph.Redirect, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil), Handsets: handsetViews(ph),
 		CreatedAt: httpx.TimeOf(ph.CreatedAt), UpdatedAt: httpx.TimeOf(ph.UpdatedAt)}

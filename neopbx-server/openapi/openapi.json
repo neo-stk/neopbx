@@ -69455,6 +69455,7 @@
           "window_address",
           "last_fetch",
           "redirect_error",
+          "can_edit",
           "can_reset_certificate",
           "firmware_needed",
           "created_at",
@@ -69619,6 +69620,10 @@
           "certificate_bound": {
             "type": "boolean",
             "description": "Present and true when this phone must send its factory certificate because it fetched with one before. The server may separately require certificates."
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "True when the caller's device.edit permission covers this phone."
           },
           "can_reset_certificate": {
             "type": "boolean",

@@ -1059,7 +1059,7 @@ hand. No new permission names were needed.
 | `GET`, `PATCH /api/provisioning/settings` | Base URL, SIP host, transport, SRTP, TLS, codecs, first contact, window, certificates, resync, PnP, the Yealink RPS account |
 | `GET /api/desk-phones` | Every desk phone, provisioned or set up by hand, with its registration |
 | `GET /api/devices/{id}/sip` | What to type into a phone set up by hand, without the password |
-| `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings |
+| `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings. `can_edit` says whether the person's `device.edit` permission covers this phone. |
 | `PUT`, `DELETE /api/phones/{id}/handsets/{slot}` | Assign or remove a handset's extension |
 | `GET /api/phones/{id}/provisioning`, `/provisioning/qr`, `POST .../rotate`, `POST .../window` | The URL, the QR code, a new URL, the window |
 | `POST /api/phones/{id}/provisioning/reset-certificate` | Clear the certificate requirement learned for one phone. The phone's `can_reset_certificate` says whether the person can do this. |

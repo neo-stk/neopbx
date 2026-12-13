@@ -32,6 +32,7 @@
      "data": {
       "items": [
        {
+        "can_edit": true,
         "can_reset_certificate": true,
         "certificate_bound": true,
         "created_at": "<time>",

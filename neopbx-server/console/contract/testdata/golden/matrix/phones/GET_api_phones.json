@@ -131,6 +131,7 @@
      "data": {
       "items": [
        {
+        "can_edit": true,
         "can_reset_certificate": true,
         "certificate_bound": true,
         "created_at": "<time>",
@@ -176,6 +177,7 @@
         "window_until": null
        },
        {
+        "can_edit": true,
         "can_reset_certificate": false,
         "created_at": "<time>",
         "department_id": "<id>",
@@ -215,6 +217,7 @@
         "window_until": "<time>"
        },
        {
+        "can_edit": true,
         "can_reset_certificate": false,
         "created_at": "<time>",
         "department_id": "<id>",
@@ -259,6 +262,7 @@
         "window_until": null
        },
        {
+        "can_edit": true,
         "can_reset_certificate": false,
         "created_at": "<time>",
         "department_id": null,

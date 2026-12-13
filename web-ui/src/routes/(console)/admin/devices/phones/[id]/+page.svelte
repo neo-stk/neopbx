@@ -54,6 +54,8 @@
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Facts, { type Fact } from '#lib/ui/Facts.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import States from '#lib/ui/States.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Time from '#lib/ui/Time.svelte';
@@ -62,10 +64,10 @@
 	import { ICONS } from '#lib/util/display.ts';
 
 	const allowed = can('device.view');
-	const canEdit = canWrite('device.edit');
 	const id = $derived(page.params.id ?? '');
 
 	let phone = $state.raw<Phone | null>(null);
+	const canEdit = $derived(!!phone?.can_edit && canWrite('device.edit'));
 	let loadError = $state<string | null>(null);
 	let notFound = $state(false);
 	let models = $state.raw<PhoneModel[]>([]);
@@ -351,31 +353,19 @@
 					<Button class="open-window" size="sm" busy={busy === 'window'} onclick={() => void openTheWindow()}
 						>{t('phones.open_window')}</Button
 					>
-					<Button class="rotate" size="sm" busy={busy === 'rotate'} onclick={() => void rotate()}
-						>{t('phones.rotate_menu')}</Button
-					>
-					{#if phone.can_reset_certificate && canWrite('server.config')}
-						<Button
-							size="sm"
-							busy={busy === 'certificate'}
-							onclick={() => phone && void resetCertificate(phone)}>{t('phones.reset_certificate')}</Button
-						>
-					{/if}
-					{#if vendor?.redirect && !phone.redirect}
-						<Button
-							class="redirect-set"
-							size="sm"
-							busy={busy === 'redirect'}
-							onclick={() => void redirect(true)}>{t('phones.redirect_set')}</Button
-						>
-					{:else if phone.redirect}
-						<Button
-							class="redirect-remove"
-							size="sm"
-							busy={busy === 'redirect'}
-							onclick={() => void redirect(false)}>{t('phones.redirect_remove')}</Button
-						>
-					{/if}
+					<MenuButton label={t('extensions.more')} size="sm" align="end" disabled={!!busy}>
+						<MenuItem haspopup="dialog" onselect={() => void rotate()}>{t('phones.rotate_menu')}</MenuItem>
+						{#if phone.can_reset_certificate && canWrite('server.config')}
+							<MenuItem haspopup="dialog" onselect={() => phone && void resetCertificate(phone)}
+								>{t('phones.reset_certificate')}</MenuItem
+							>
+						{/if}
+						{#if vendor?.redirect && !phone.redirect}
+							<MenuItem onselect={() => void redirect(true)}>{t('phones.redirect_set')}</MenuItem>
+						{:else if phone.redirect}
+							<MenuItem onselect={() => void redirect(false)}>{t('phones.redirect_remove')}</MenuItem>
+						{/if}
+					</MenuButton>
 				</div>
 				{#if lineAt === 'facts'}<FormStatus message={line.message} tone={line.tone} />{/if}
 			{/if}

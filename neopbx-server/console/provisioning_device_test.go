@@ -36,14 +36,17 @@ func TestCertificateResetFollowsEachPhonesEditScope(t *testing.T) {
 		manager.stepUp("mia-password")
 		for _, id := range []string{editable, visible} {
 			phone := manager.do("GET", "/api/phones/"+id, nil).want(t, 200, "visible phone").data()
+			if phone["can_edit"] != (id == editable) {
+				t.Error("the phone actions do not match the phone's edit scope")
+			}
 			if phone["certificate_bound"] != true || phone["can_reset_certificate"] != (id == editable) {
 				t.Error("the reset action does not match the phone's edit scope")
 			}
 		}
 		manager.do("POST", "/api/phones/"+visible+"/provisioning/reset-certificate", nil).want(t, 404, "outside Sales")
 		result := manager.do("POST", "/api/phones/"+editable+"/provisioning/reset-certificate", nil).want(t, 200, "in Sales").data()
-		if result["can_reset_certificate"] != false {
-			t.Error("an unbound phone must not offer a reset")
+		if result["can_edit"] != true || result["can_reset_certificate"] != false {
+			t.Error("an unbound phone must still allow edits but not another reset")
 		}
 	})
 }
