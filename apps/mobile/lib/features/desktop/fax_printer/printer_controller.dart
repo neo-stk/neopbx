@@ -158,6 +158,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Timer? _retry;
   int _generation = 0;
   bool _activating = true;
+  _Arrival? _buffered;
 
   @override
   PrinterView build() {
@@ -174,6 +175,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (next.isLoading) return;
       final value = next.value ?? _unknown;
       if (_access.active != value.active) _queue.pause();
+      if (value.keep && !_access.keep) _link?.cancelPending();
       _access = value;
       unawaited(_run(() => _apply(admin: false)));
     }, fireImmediately: true);
@@ -187,6 +189,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (_disposed) return;
       try {
         await action();
+      } on PrinterInterrupted {
+        return;
       } on Object catch (error) {
         final reason = error is PrinterStoreFailure ? 'storage' : 'failed';
         _status = PrinterStatus(reason);
@@ -245,6 +249,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       }
       _link = started;
       _activating = true;
+      _buffered = null;
       _removed = false;
       _queue = PrintoutQueue(registered: started.registered, waiting: started.waiting);
       _events = started.events.listen((event) {
@@ -264,6 +269,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (want && _status.state == 'ready') {
       if (_activating && _status.waiting != null) _queue.expectWaiting(_status.waiting);
       _activating = false;
+      final buffered = _buffered;
+      if (buffered != null) {
+        await _deliver(link, buffered);
+        _buffered = null;
+      }
     } else {
       _activating = true;
     }
@@ -273,12 +283,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (!want && (_status.state == 'off' || _status.state == 'kept')) {
       _removed = _status.state == 'off';
       _queue.update(await link.printouts(), canOpen: false);
-      if (_queue.total == 0) {
-        _link = null;
-        _queue = PrintoutQueue();
-        await link.stop();
-        await _events?.cancel();
-      }
+      _buffered = null;
     }
   }
 
@@ -318,14 +323,19 @@ class FaxPrinterController extends Notifier<PrinterView> {
       case 'disconnected':
         _notice = (reason: 'failed', max: null);
       case 'printouts':
-        final items = await link.printouts();
-        if (_disposed) return;
-        _queue.update(
-          items,
-          canOpen: _fresh(arrival) && (_queue.held != null || ref.read(canPresentPrintoutProvider)()),
-        );
-        if (_fresh(arrival)) await _open(asked: false);
+        if (_activating && _access.want == true) {
+          _buffered ??= arrival;
+          return;
+        }
+        await _deliver(link, arrival);
     }
+  }
+
+  Future<void> _deliver(PrinterLink link, _Arrival arrival) async {
+    final items = await link.printouts();
+    if (_disposed) return;
+    _queue.update(items, canOpen: _fresh(arrival) && (_queue.held != null || ref.read(canPresentPrintoutProvider)()));
+    if (_fresh(arrival)) await _open(asked: false);
   }
 
   String? get _active {

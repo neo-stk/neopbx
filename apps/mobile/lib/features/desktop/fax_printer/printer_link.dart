@@ -114,6 +114,10 @@ class PrinterFailure implements Exception {
   const PrinterFailure();
 }
 
+class PrinterInterrupted implements Exception {
+  const PrinterInterrupted();
+}
+
 abstract interface class PrinterLink {
   bool get registered;
   PrinterWaiting? get waiting;
@@ -124,15 +128,17 @@ abstract interface class PrinterLink {
   Future<Uint8List> pages(String id);
   Future<void> join(String id, int maxPages);
   Future<void> delete(String id);
+  void cancelPending();
   Future<void> stop();
 }
 
 class LocalPrinter implements PrinterLink {
-  LocalPrinter._(this._child, this._port, this._token, this.registered, this.waiting, this._handshake) {
+  LocalPrinter._(this._child, this._port, this._token, this.registered, this.waiting, this._handshake, this._timeout) {
     unawaited(
       _child.exitCode.then((_) {
         _ended = true;
-        _http.close(force: true);
+        cancelPending();
+        _events?.close(force: true);
       }),
     );
   }
@@ -142,6 +148,7 @@ class LocalPrinter implements PrinterLink {
     required String directory,
     required String? country,
     required PrinterHandshake handshake,
+    Duration timeout = const Duration(seconds: 45),
   }) async {
     final prefix = '$folder${Platform.pathSeparator}';
     final program = '${prefix}neopbx-fax-printer${Platform.isWindows ? '.exe' : ''}';
@@ -157,11 +164,7 @@ class LocalPrinter implements PrinterLink {
       ]);
       unawaited(child.stderr.drain<void>());
       await handshake.start(child.stdin);
-      final line = await child.stdout
-          .transform(utf8.decoder)
-          .transform(const LineSplitter())
-          .first
-          .timeout(const Duration(seconds: 15));
+      final line = await _hello(child.stdout).timeout(const Duration(seconds: 15));
       final hello = jsonDecode(line) as Map<String, Object?>;
       final port = hello['port'] as int;
       final token = hello['token'] as String;
@@ -172,15 +175,31 @@ class LocalPrinter implements PrinterLink {
         child,
         port,
         token,
-        hello['registered'] == true,
+        hello['registered'] != false,
         printerWaiting(hello['waiting']),
         handshake,
+        timeout,
       );
     } on Object catch (error) {
       if (child != null) await _close(child);
       if (error is PrinterStoreFailure) rethrow;
       throw const PrinterFailure();
     }
+  }
+
+  static Future<String> _hello(Stream<List<int>> output) async {
+    final bytes = BytesBuilder();
+    await for (final chunk in output) {
+      final end = chunk.indexOf(10);
+      if (bytes.length + (end < 0 ? chunk.length : end) > 8192) throw const PrinterFailure();
+      if (end < 0) {
+        bytes.add(chunk);
+      } else {
+        bytes.add(chunk.sublist(0, end));
+        return utf8.decode(bytes.takeBytes());
+      }
+    }
+    throw const PrinterFailure();
   }
 
   final Process _child;
@@ -191,10 +210,20 @@ class LocalPrinter implements PrinterLink {
   final bool registered;
   @override
   final PrinterWaiting? waiting;
-  final _http = HttpClient()
+  final Duration _timeout;
+  Completer<Never>? _pending;
+  HttpClient? _events;
+  bool _ended = false;
+
+  HttpClient _client() => HttpClient()
     ..connectionTimeout = const Duration(seconds: 5)
     ..findProxy = (_) => 'DIRECT';
-  bool _ended = false;
+
+  @override
+  void cancelPending() {
+    _pending?.completeError(const PrinterInterrupted());
+    _pending = null;
+  }
 
   static Future<void> _close(Process child) async {
     try {
@@ -209,22 +238,26 @@ class LocalPrinter implements PrinterLink {
   Future<void> stop() async {
     if (_ended) return;
     _ended = true;
-    _http.close(force: true);
+    cancelPending();
+    _events?.close(force: true);
     await _close(_child);
   }
 
-  Future<HttpClientResponse> _request(String path, {String method = 'GET', Map<String, bool>? body}) async {
+  Future<HttpClientResponse> _request(
+    HttpClient client,
+    String path, {
+    String method = 'GET',
+    Map<String, bool>? body,
+  }) async {
     if (path != 'events') await _handshake.save();
-    final request = await _http.openUrl(method, Uri.parse('http://127.0.0.1:$_port/app/$path'));
+    final request = await client.openUrl(method, Uri.parse('http://127.0.0.1:$_port/app/$path'));
     request.followRedirects = false;
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode(body));
     }
-    final response = await request.close().timeout(
-      body?['admin'] == true ? const Duration(minutes: 6) : const Duration(seconds: 45),
-    );
+    final response = await request.close();
     if (response.statusCode < 200 || response.statusCode >= 300) {
       await response.drain<void>();
       throw const PrinterFailure();
@@ -232,23 +265,51 @@ class LocalPrinter implements PrinterLink {
     return response;
   }
 
-  Future<Object?> _json(String path, {Map<String, bool>? body}) async {
-    final response = await _request(path, method: body == null ? 'GET' : 'POST', body: body);
-    return jsonDecode(await response.transform(utf8.decoder).join());
+  Future<Result> _read<Result>(
+    String path,
+    Future<Result> Function(HttpClientResponse) consume, {
+    String method = 'GET',
+    Map<String, bool>? body,
+  }) async {
+    if (_ended) throw const PrinterFailure();
+    final client = _client();
+    final pending = _pending = Completer<Never>();
+    final deadline = body?['admin'] == true ? const Duration(minutes: 6) : _timeout;
+    try {
+      return await Future.any<Result>([
+        _request(client, path, method: method, body: body).then(consume),
+        pending.future,
+      ]).timeout(deadline);
+    } finally {
+      client.close(force: true);
+      if (_pending == pending) _pending = null;
+    }
   }
+
+  Future<Object?> _json(String path, {Map<String, bool>? body}) => _read(
+    path,
+    (response) async => jsonDecode(await response.transform(utf8.decoder).join()),
+    method: body == null ? 'GET' : 'POST',
+    body: body,
+  );
 
   @override
   Stream<PrinterEvent> get events async* {
     while (!_ended) {
+      final client = _events = _client();
       try {
-        final response = await _request('events');
-        await for (final line in response.transform(utf8.decoder).transform(const LineSplitter())) {
+        final response = await _request(client, 'events').timeout(_timeout);
+        final lines = response.transform(utf8.decoder).transform(const LineSplitter());
+        await for (final line in lines.timeout(_timeout)) {
           if (!line.startsWith('data:')) continue;
           final event = jsonDecode(line.substring(5)) as Map<String, Object?>;
           yield (type: event['type'] as String, reason: event['reason'] as String?, max: event['max'] as int?);
         }
       } on Object {
         if (_ended) return;
+      } finally {
+        client.close(force: true);
+        _events = null;
       }
       if (!_ended) {
         yield (type: 'disconnected', reason: null, max: null);
@@ -282,20 +343,16 @@ class LocalPrinter implements PrinterLink {
   ];
 
   @override
-  Future<Uint8List> pages(String id) async {
-    final response = await _request('printouts/$id/fax.tif');
+  Future<Uint8List> pages(String id) => _read('printouts/$id/fax.tif', (response) async {
     final bytes = await response.fold(BytesBuilder(copy: false), (buffer, chunk) => buffer..add(chunk));
     if (bytes.isEmpty || response.headers.contentType?.mimeType != 'image/tiff') throw const PrinterFailure();
     return bytes.takeBytes();
-  }
+  });
 
   @override
-  Future<void> join(String id, int maxPages) async {
-    await (await _request('printouts/$id/join?max_pages=$maxPages', method: 'POST')).drain<void>();
-  }
+  Future<void> join(String id, int maxPages) =>
+      _read('printouts/$id/join?max_pages=$maxPages', (response) => response.drain<void>(), method: 'POST');
 
   @override
-  Future<void> delete(String id) async {
-    await (await _request('printouts/$id', method: 'DELETE')).drain<void>();
-  }
+  Future<void> delete(String id) => _read('printouts/$id', (response) => response.drain<void>(), method: 'DELETE');
 }

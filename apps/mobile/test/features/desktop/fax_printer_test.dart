@@ -115,6 +115,9 @@ class _Printer implements PrinterLink {
   }
 
   @override
+  void cancelPending() {}
+
+  @override
   Future<void> stop() async => stopped = true;
 }
 
@@ -214,7 +217,7 @@ void main() {
     final printer = _Printer();
     await _desktop(tester, printer, FakeFaxRepository(boxes: []));
     expect(printer.applied.single.want, isFalse);
-    expect(printer.stopped, isTrue);
+    expect(printer.stopped, isFalse);
   }, variant: linux);
 
   testWidgets('a printout never replaces a draft the person is editing', (tester) async {
@@ -519,16 +522,44 @@ cat >/dev/null
         ],
       );
       try {
+        container.listen(faxPrinterProvider, (_, _) {});
         final controller = container.read(faxPrinterProvider.notifier);
         await container.read(printerAccessProvider.future);
         final check = controller.checkStatus();
         await stalled.future.timeout(const Duration(seconds: 5));
         signedIn = false;
         controller.refresh();
+        expect((await container.read(printerAccessProvider.future)).keep, isTrue);
         await signedOut.future.timeout(const Duration(seconds: 3));
         await check;
       } finally {
         container.dispose();
+        await link.stop();
+      }
+    }, _Loopback());
+  }, skip: Platform.isWindows);
+
+  test('the response deadline covers partial TIFFs, error drains and a missing event heartbeat', () async {
+    final (folder, server, _) = await localHelper();
+    server.listen((request) async {
+      final response = request.response;
+      if (request.method == 'DELETE') response.statusCode = 500;
+      response.write(request.uri.path.endsWith('events') ? ': hello\n\n' : 'x');
+      await response.flush();
+    });
+    await HttpOverrides.runWithHttpOverrides(() async {
+      final link = await LocalPrinter.start(
+        folder: folder.path,
+        directory: folder.path,
+        country: 'US',
+        handshake: PrinterHandshake(MemorySecretStore()),
+        timeout: const Duration(milliseconds: 350),
+      );
+      try {
+        await expectLater(link.pages('invoice'), throwsA(isA<TimeoutException>())).timeout(const Duration(seconds: 4));
+        await expectLater(link.delete('invoice'), throwsA(isA<TimeoutException>())).timeout(const Duration(seconds: 4));
+        expect((await link.events.first.timeout(const Duration(seconds: 4))).type, 'disconnected');
+      } finally {
         await link.stop();
       }
     }, _Loopback());
@@ -597,12 +628,19 @@ cat >/dev/null
 
   testWidgets('activation replaces the startup count and late offer-only jobs stay in Fax', (tester) async {
     final snapshot = (count: 1, since: DateTime(2026, 12, 12, 8));
-    final printer = _Printer(registered: true, waiting: (count: 2, since: snapshot.since))..resuming = snapshot;
+    final printer = _Printer(registered: true, waiting: (count: 2, since: snapshot.since))
+      ..result = 'needs-admin'
+      ..resuming = snapshot;
     final repo = FakeFaxRepository();
     final container = await _desktop(tester, printer, repo);
-    expect(container.read(faxPrinterProvider).waitingCount, 1);
     printer.printPage('old');
     await _settle(tester);
+    expect(container.read(faxPrinterProvider).waiting, isEmpty);
+    printer.result = 'ready';
+    container.read(faxPrinterProvider.notifier).refresh();
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).waitingCount, 1);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'old');
     printer.items.add(
       Printout.fromJson({
         'id': '0000000000000001',
@@ -753,7 +791,7 @@ cat >/dev/null
       await controller.checkStatus();
       if (held) printer.printPage('waiting');
       await change(false, keep: true);
-      expect(printer.stopped, !held);
+      expect(printer.stopped, isFalse);
       final calls = printer.applied.length;
       await change(null);
       expect(container.read(faxPrinterProvider).status.state, 'kept');
