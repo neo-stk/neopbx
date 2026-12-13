@@ -160,6 +160,15 @@ func stage(ctx context.Context, env Env, path string, o StageOptions, dir string
 			return nil, fmt.Errorf("%w: the database's schema name is missing", ErrCorrupt)
 		}
 		s.schema = strings.TrimSpace(string(b))
+		file, err := os.Open(dbFile)
+		if err != nil {
+			return nil, err
+		}
+		_, err = readPostgresData(ctx, file, s.schema)
+		file.Close()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	have := installSecret(env)
@@ -228,12 +237,13 @@ type postgresRestore struct {
 
 // RestoredBackup describes the backup a restore brought back.
 type RestoredBackup struct {
-	ID             string    `json:"id"`
-	Name           string    `json:"name"`
-	CreatedAt      time.Time `json:"created_at"`
-	ProductVersion string    `json:"product_version"`
-	SchemaVersion  int       `json:"schema_version"`
-	Contents       []string  `json:"contents"`
+	ID                   string         `json:"id"`
+	Name                 string         `json:"name"`
+	CreatedAt            time.Time      `json:"created_at"`
+	ProductVersion       string         `json:"product_version"`
+	SchemaVersion        int            `json:"schema_version"`
+	Contents             []string       `json:"contents"`
+	SkippedPostgresLines map[string]int `json:"skipped_postgres_lines,omitempty"`
 }
 
 // Prepare puts every staged part next to its place on disk and writes the
@@ -428,11 +438,7 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 				cleanup(cfg.DataDir, p)
 				return nil, err
 			}
-			target, err := targetSchema(ctx, env)
-			if err == nil {
-				err = restorePostgres(ctx, cfg.Database.DSN, env.tools(), target, p.Postgres.Schema, p.Postgres.Dump, p.ID)
-			}
-			if err != nil {
+			if err := restorePostgres(ctx, env, p); err != nil {
 				rollback(p)
 				cleanup(cfg.DataDir, p)
 				return nil, fmt.Errorf("restore the database: %w", err)
@@ -577,17 +583,6 @@ func cleanup(dataDir string, p *Plan) {
 	dir := restoreDir(dataDir)
 	_ = os.RemoveAll(filepath.Join(dir, stagedDirName))
 	_ = os.Remove(filepath.Join(dir, planFile))
-}
-
-// targetSchema opens the install's database for a moment and asks for
-// its schema.
-func targetSchema(ctx context.Context, env Env) (string, error) {
-	db, err := store.OpenPostgres(ctx, env.Config.Database.DSN)
-	if err != nil {
-		return "", err
-	}
-	defer db.Close()
-	return currentSchema(ctx, db)
 }
 
 func postgresCommitted(ctx context.Context, env Env, id string) (bool, error) {

@@ -517,9 +517,6 @@ func TestARestoreInterruptedAfterThePostgresCommitIsFinished(t *testing.T) {
 	}
 }
 
-// A PostgreSQL dump is SQL that psql runs, and a backup file may come
-// from anywhere: a backslash command in it (\! runs a shell) is refused
-// and the install stays as it was.
 func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	ctx := context.Background()
 	a := newInstall(t, "postgres")
@@ -527,9 +524,6 @@ func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	info, err := Create(ctx, a.env, CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if key, err := dumpKeyOf(t, info.Path); err != nil || key == "" {
-		t.Logf("the dump has no \\restrict line (pg_dump before 17.6): %v", err)
 	}
 	b := newInstall(t, "postgres")
 	b.setConfig("timezone", "UTC")
@@ -562,15 +556,6 @@ func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	if got := b.config("timezone"); got != "Europe/Berlin" {
 		t.Errorf("timezone after the restore %q", got)
 	}
-}
-
-func dumpKeyOf(t *testing.T, path string) (string, error) {
-	t.Helper()
-	dir := t.TempDir()
-	if _, _, err := extract(path, "", dir); err != nil {
-		return "", err
-	}
-	return dumpRestrictKey(filepath.Join(dir, filepath.FromSlash(postgresFile)))
 }
 
 // rewritePayload copies an unencrypted backup with its payload changed by
@@ -667,24 +652,6 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestPsqlRestrictsFromTheAugust2025Releases(t *testing.T) {
-	for line, want := range map[string]bool{
-		"psql (PostgreSQL) 18.1":    true,
-		"psql (PostgreSQL) 17.6":    true,
-		"psql (PostgreSQL) 17.5":    false,
-		"psql (PostgreSQL) 16.10":   true,
-		"psql (PostgreSQL) 16.9":    false,
-		"psql (PostgreSQL) 15.14":   true,
-		"psql (PostgreSQL) 12.22":   false,
-		"psql (PostgreSQL) 19devel": true,
-		"something else":            false,
-	} {
-		if got := psqlRestricts(line); got != want {
-			t.Errorf("%q: %v, want %v", line, got, want)
-		}
 	}
 }
 

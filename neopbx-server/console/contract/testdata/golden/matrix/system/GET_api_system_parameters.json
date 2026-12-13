@@ -1062,7 +1062,7 @@
         "value": "<volatile>"
        },
        {
-        "about": "Folder with pg_dump and psql for backups of a PostgreSQL database (default: PATH).",
+        "about": "Folder with pg_dump for backups of a PostgreSQL database (default: PATH).",
         "default": "",
         "name": "NEOPBX_POSTGRES_BIN_DIR",
         "restart": true,

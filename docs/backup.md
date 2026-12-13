@@ -47,8 +47,8 @@ A restore never leaves a half-restored install. It runs in three steps:
 2. **Prepare.** Each part is copied next to its place on disk (`<path>.neopbx-restore`) and the plan
    is written to `DATA_DIR/restore/plan.json`.
 3. **Swap.** With no server running, each part is swapped in with two renames (the old one becomes
-   `<path>.neopbx-before-restore`), and PostgreSQL in one `psql --single-transaction`: the current
-   schema is renamed aside, the dump loaded, the schema renamed into place and marked with the
+   `<path>.neopbx-before-restore`), and PostgreSQL in one transaction: the current
+   schema is renamed aside, the new one built, filled with the backup's data and marked with the
    restore's id. The plan records each step. A failure rolls the renames back. After a crash the
    next start rolls back, or finishes when the PostgreSQL transaction committed.
 
@@ -158,17 +158,19 @@ one-off container of the server's image and starts the server again.
 
 ### PostgreSQL
 
-A PostgreSQL database is backed up with `pg_dump` and restored with `psql`, whose major version
+A PostgreSQL database is backed up with `pg_dump`, whose major version
 must be at least the database server's; the server checks and says what to install. The server's
 image has `postgresql18-client`. A native install takes the PostgreSQL client package, and
 `NEOPBX_POSTGRES_BIN_DIR` names its folder when it is not on `PATH`
-(`/usr/lib/postgresql/18/bin`). The address in `NEOPBX_DATABASE_URL` goes to the tools without its
-password, which they get in `PGPASSWORD`.
+(`/usr/lib/postgresql/18/bin`). The address in `NEOPBX_DATABASE_URL` goes to `pg_dump` without its
+password, which it gets in `PGPASSWORD`.
 
-A backup file can come from anywhere, so the restore runs its dump in psql's restricted mode
-(`\restrict`), in which psql refuses every backslash command (`\!` would run a shell). That needs
-psql 18, or 17.6, 16.10, 15.14, 14.19, 13.22 or a later point release of these; an older psql is
-refused with that sentence.
+NeoPBX rebuilds the schema from its own migrations up to the version recorded in the backup.
+It reads only the table rows and sequence positions for that schema, including from older backups.
+On startup it applies the remaining migrations. The `backup.restored` audit entry counts skipped
+lines by kind in `skipped_postgres_lines`, including definitions, comments and data for extra tables.
+If the backup lacks required data or has a different migration history, restore stops and keeps
+the previous installation. Use a complete backup from a compatible NeoPBX release.
 
 ## API and command line
 
@@ -195,7 +197,7 @@ P26). Every change writes an audit entry (`backup.*`).
 | Variable | Default | What it does |
 |---|---|---|
 | `NEOPBX_BACKUP_DIR` | `DATA_DIR/backups` | The folder of the server's backups |
-| `NEOPBX_POSTGRES_BIN_DIR` | (PATH) | The folder with `pg_dump` and `psql` |
+| `NEOPBX_POSTGRES_BIN_DIR` | (PATH) | The folder with `pg_dump` |
 | `NEOPBX_BACKUP_UPLOAD_MAX_BYTES` | 20 GiB | The largest upload the console takes |
 
 ## Tests
@@ -207,8 +209,8 @@ go test -run 'Backup|LocalCommands' .
 NEOPBX_TEST_POSTGRES_DSN=postgres://... NEOPBX_TEST_POSTGRES_BIN_DIR=/path/to/pg/bin go test ./backup/ .
 ```
 
-The PostgreSQL tests need `pg_dump` and `psql` of the server's version in
-`NEOPBX_TEST_POSTGRES_BIN_DIR`; CI makes wrappers that run them from the `postgres:17-alpine`
+The PostgreSQL tests need `pg_dump` of the server's version in
+`NEOPBX_TEST_POSTGRES_BIN_DIR`; CI makes a wrapper that runs it from the `postgres:17-alpine`
 image. `install/test/e2e.sh` makes a backup of one install and restores it on a fresh one.
 
 ## Not there yet

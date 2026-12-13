@@ -364,8 +364,12 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 		}
 	}
 	actor := auditlog.Actor{ID: res.RequestedByID, Name: res.RequestedBy, Via: auditlog.ViaSystem}
+	details := map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}
+	if skipped := res.Backup.SkippedPostgresLines; len(skipped) > 0 {
+		details["skipped_postgres_lines"] = skipped
+	}
 	if err := auditlog.Write(ctx, db, actor, auditlog.Entry{Action: "backup.restored", TargetType: "backup", TargetID: res.Backup.ID,
-		Details: map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}}); err != nil {
+		Details: details}); err != nil {
 		log.Printf("WARN: audit entry of the restore: %v", err)
 	}
 	return res

@@ -308,6 +308,9 @@ func roundTripThroughTheConsole(t *testing.T, dialect string) {
 	if !strings.Contains(fmt.Sprint(audit), "backup.restored") {
 		t.Errorf("the audit log does not name the restore")
 	}
+	if strings.Contains(fmt.Sprint(audit), "skipped_postgres_lines") != (dialect == "postgres") {
+		t.Error("the audit log must report skipped dump lines only for PostgreSQL")
+	}
 }
 
 // The local commands: a backup on one install, restored with "restore"
