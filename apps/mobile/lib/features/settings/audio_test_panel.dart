@@ -81,14 +81,14 @@ class _AudioTestPanelState extends ConsumerState<AudioTestPanel> {
     final c = context.neo;
     final perms = ref.watch(permissionsProvider).value;
 
-    if (perms?.microphone == PermissionState.denied) {
+    if (widget.target == null && perms?.microphone == PermissionState.denied) {
       return NoMicrophonePermissionView(
         compact: widget.compactBlocked,
         onOpenSettings: () => unawaited(ref.read(permissionsProvider.notifier).openAppSettings()),
       );
     }
 
-    if (perms?.microphone == PermissionState.notDetermined) {
+    if (widget.target == null && perms?.microphone == PermissionState.notDetermined) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -113,13 +113,29 @@ class _AudioTestPanelState extends ConsumerState<AudioTestPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.target case final target?) ...[
-          LineRow(
-            key: target.keyFor(micLabel),
-            icon: NeoIcons.mic,
-            label: micLabel,
-            opens: false,
-            onPressed: _toggleMic,
-          ),
+          if (perms?.microphone != PermissionState.granted)
+            LineRow(
+              key: target.keyFor(l10n.setupMicAllow),
+              icon: NeoIcons.mic,
+              label: l10n.setupMicAllow,
+              subtitle: perms?.microphone == PermissionState.denied ? l10n.desktopMicText : l10n.setupMicText,
+              onPressed: () {
+                final controller = ref.read(permissionsProvider.notifier);
+                if (perms?.microphone == PermissionState.denied) {
+                  unawaited(controller.openAppSettings());
+                } else {
+                  unawaited(controller.requestMicrophone());
+                }
+              },
+            )
+          else
+            LineRow(
+              key: target.keyFor(micLabel),
+              icon: NeoIcons.mic,
+              label: micLabel,
+              opens: false,
+              onPressed: _toggleMic,
+            ),
           LineRow(
             key: target.keyFor(toneLabel),
             icon: _playingTone ? NeoIcons.audio : NeoIcons.resume,

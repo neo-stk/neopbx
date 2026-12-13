@@ -10,7 +10,6 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../sign_in/app_step_up.dart';
 import 'account_security_repository.dart';
-
 import 'setting_target.dart';
 
 /// Shows the person's active app sessions, browser sessions, and registered

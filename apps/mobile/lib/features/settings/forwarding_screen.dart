@@ -9,7 +9,6 @@ import '../../l10n/l10n.dart';
 import '../status/status_repository.dart';
 import '../status/status_view.dart';
 import 'forwarding_repository.dart';
-
 import 'setting_target.dart';
 
 /// Mutable editing state of one [StatusProfile].

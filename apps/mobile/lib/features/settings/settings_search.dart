@@ -8,9 +8,9 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
   final searching = query.text.trim().isNotEmpty;
   final matches = <SettingsTopic, String?>{};
 
-  void index(SettingsTopic page, List<String> labels, {String? value, Map<String, String> aliases = const {}}) {
+  void index(SettingsTopic page, List<String> labels, {Map<String, String> aliases = const {}}) {
     if (!searching) {
-      matches[page] = value;
+      matches[page] = null;
       return;
     }
     final title = page.describe(text).$1;
@@ -40,24 +40,25 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
   index(
     SettingsTopic.calls,
     [if (rows.hasStatus) text.statusTitle, text.settingsCallWaiting, text.settingsSmartPaste],
-    value: rows.hasStatus ? text.settingsForwardingTitle : null,
     aliases: {
       text.desktopSearchClipboard: text.settingsSmartPaste,
       if (rows.hasStatus) ...{
         text.desktopSearchStatus: text.statusTitle,
+        text.settingsForwardingTitle: text.statusTitle,
         text.statusAvailable: text.statusTitle,
         text.statusAway: text.statusTitle,
         text.statusDnd: text.statusTitle,
       },
     },
   );
+  final micAction = rows.microphone == PermissionState.granted ? text.settingsTestMic : text.setupMicAllow;
   index(
     SettingsTopic.sound,
     [
       text.settingsRingTone,
       if (rows.ringOutputs.isNotEmpty) text.desktopRingDevice,
       text.settingsNoiseDefault,
-      text.settingsTestMic,
+      micAction,
       text.setupPlayTestSound,
     ],
     aliases: {
@@ -72,9 +73,9 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
         tone: text.settingsRingTone,
       for (final device in rows.ringOutputs) device: text.desktopRingDevice,
       text.desktopSearchSound: rows.ringOutputs.isEmpty ? text.settingsRingTone : text.desktopRingDevice,
-      text.settingsInputLevel: text.settingsTestMic,
-      text.setupAudioTitle: text.settingsTestMic,
-      text.setupMicAllow: text.settingsTestMic,
+      text.settingsInputLevel: micAction,
+      text.setupAudioTitle: micAction,
+      if (rows.microphone == PermissionState.denied) text.desktopOpenSystemSettings: micAction,
     },
   );
   if (searching) {
@@ -110,11 +111,13 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
         },
       );
     }
-    index(SettingsTopic.sessions, [
-      text.settingsDevicesHeading,
-      text.sessionsSignOutEverywhere,
-      text.sessionsBrowserHeading,
-    ]);
+    if (rows.hasSessions) {
+      index(
+        SettingsTopic.sessions,
+        [text.settingsDevicesHeading, text.sessionsSignOutEverywhere, text.sessionsBrowserHeading],
+        aliases: {text.desktopSearchLogout: text.sessionsSignOutEverywhere},
+      );
+    }
     index(
       SettingsTopic.incomingPage,
       [text.desktopCallPageRinging, text.desktopCallPageAnswered],
@@ -129,7 +132,7 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       text.settingsNotifyVoicemail,
       if (rows.hasFax && rows.faxAlert == null) text.settingsNotifyFax,
       text.settingsNotifyMissed,
-      if (rows.permission.isNotEmpty) ...[text.settingsAllowNotifications, text.desktopOpenSystemSettings],
+      for (final row in rows.permission.whereType<LineRow>()) row.label,
     ],
     aliases: {text.desktopSearchChat: text.settingsNotifyHidePreview},
   );
@@ -178,6 +181,13 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       },
     );
   }
+  final security = [
+    if (defaultTargetPlatform != TargetPlatform.linux) ...[
+      text.settingsAppLock,
+      if (rows.hasLockTimeout) text.settingsAppLockAfter,
+    ],
+    if (rows.signedIn) text.desktopSignOutComputer,
+  ];
   index(
     SettingsTopic.systems,
     [
@@ -188,25 +198,16 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       if (rows.signedOut) text.settingsSignInAgain,
       if (rows.signedIn) text.desktopSignOutSystem,
       text.desktopRemoveFromComputer,
-      text.settingsPhoneSystemActive,
+      if (!rows.hasSessions) ...security,
     ],
-    value: rows.systemName,
     aliases: {
       text.desktopSearchAccount: text.systemsHeading,
       if (rows.signedIn) text.desktopSearchLogout: text.desktopSignOutSystem,
     },
   );
-  index(
-    SettingsTopic.security,
-    [
-      if (defaultTargetPlatform != TargetPlatform.linux) ...[
-        text.settingsAppLock,
-        if (rows.hasLockTimeout) text.settingsAppLockAfter,
-      ],
-      if (rows.signedIn) text.desktopSignOutComputer,
-    ],
-    aliases: {if (rows.signedIn) text.desktopSearchLogout: text.desktopSignOutComputer},
-  );
+  if (rows.hasSessions) {
+    index(SettingsTopic.security, security, aliases: {text.desktopSearchLogout: text.desktopSignOutComputer});
+  }
   index(
     SettingsTopic.about,
     [
@@ -217,7 +218,7 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
       if (rows.hasLogs) text.desktopOpenLogFolder,
       if (rows.showGallery) text.settingsGallery,
     ],
-    aliases: {text.desktopSearchSupport: text.settingsDiagnostics},
+    aliases: {text.desktopSearchSupport: text.settingsDiagnostics, 'NeoPBX': 'NeoPBX'},
   );
 
   return [

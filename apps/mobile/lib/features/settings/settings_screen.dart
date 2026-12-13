@@ -320,6 +320,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _confirmSignOutPhone() async {
     final l10n = context.l10n;
     final activeName = ref.read(activeSystemProvider)?.name ?? 'NeoPBX';
+    final systems = ref.read(phoneSystemsProvider).value?.systems ?? const <PhoneSystem>[];
+    final signedInNames = systems.where((system) => system.signedIn).map((system) => system.name);
     final yes = await showNeoSheet<bool>(
       context: context,
       builder: (context, bottom) => NeoSheet(
@@ -327,7 +329,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         bottom: bottom,
         body: Text(
           isDesktopPlatform
-              ? l10n.desktopSignOutComputerConfirm(activeName)
+              ? l10n.desktopSignOutComputerConfirm(signedInNames.join(', '))
               : l10n.settingsSignOutPhoneConfirm(activeName),
           style: NeoText.body.copyWith(color: context.neo.ink),
         ),
@@ -343,7 +345,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (!(yes ?? false) || !mounted) return;
-    final systems = ref.read(phoneSystemsProvider).value?.systems ?? const <PhoneSystem>[];
     final controller = ref.read(phoneSystemsProvider.notifier);
     for (final s in systems) {
       if (s.signedIn) await controller.signOut(s.id);
@@ -753,6 +754,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       missed,
     ];
 
+    final hasSessions = systems.active?.signedIn == true;
     final securityItems = <Widget>[
       if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsSecurity), const Hairline()],
       // Linux has no system lock (Windows Hello, Touch ID, a phone's) for it.
@@ -779,18 +781,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Builder(
             key: ValueKey(l10n.settingsAppLockAfter),
             builder: (anchor) => choice(
-              icon: NeoIcons.lock,
+              icon: isDesktopPlatform ? NeoIcons.clock : NeoIcons.lock,
               title: l10n.settingsAppLockAfter,
               subtitle: _lockTimeoutLabel(l10n, appLock.timeoutSeconds),
               onPressed: () => _pickLockTimeout(anchor, appLock),
             ),
           ),
       ],
-      choice(
-        icon: NeoIcons.move,
-        title: l10n.settingsSessionsAndDevices,
-        onPressed: () => context.push('/settings/sessions'),
-      ),
+      if (!isDesktopPlatform || hasSessions)
+        choice(
+          icon: NeoIcons.move,
+          title: l10n.settingsSessionsAndDevices,
+          onPressed: () => context.push('/settings/sessions'),
+        ),
       if (!isDesktopPlatform)
         Padding(
           padding: const EdgeInsets.only(top: NeoSpace.s3),
@@ -813,7 +816,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           LineRow(
             icon: NeoIcons.system,
             label: system.name,
-            subtitle: _serverVersionLine(l10n, system.name, versions[system.id] ?? system.version),
+            subtitle: (versions[system.id] ?? system.version).isEmpty
+                ? l10n.settingsServerVersionUnknown(system.name)
+                : l10n.settingsVersion(versions[system.id] ?? system.version),
             opens: false,
           ),
         choice(icon: NeoIcons.file, title: l10n.settingsLicences, onPressed: () => context.push('/settings/licences')),
@@ -861,7 +866,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           title: l10n.desktopOpenLogFolder,
           onPressed: () => unawaited(openFolder(appLog!.directory)),
         ),
-      if (config.showGallery)
+      if (config.showGallery && isDesktopPlatform)
+        choice(icon: NeoIcons.appearance, title: l10n.settingsGallery, onPressed: () => context.push('/gallery'))
+      else if (config.showGallery)
         NeoRow(
           wrap: true,
           title: l10n.settingsGallery,
@@ -875,7 +882,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         onClose: widget.onClose ?? () => context.pop(),
         rows: (
           systems: phoneSystemsItems,
-          systemName: systems.active?.name,
           systemNames: [for (final system in systems.systems) system.name],
           ringOutputs: [for (final device in ringDevices) device.name],
           showGallery: config.showGallery,
@@ -884,13 +890,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           signedOut: systems.systems.any((system) => !system.signedIn),
           signedIn: systems.systems.any((system) => system.signedIn),
           hasLockTimeout: appLock.enabled,
+          hasSessions: hasSessions,
+          microphone: permissions?.microphone ?? PermissionState.notDetermined,
           hasKeyboard: ref.watch(globalShortcutsSupportedProvider).value == true,
-          hasStatus: status?.hasExtension != false,
+          hasStatus: status?.hasExtension == true,
           docked: ref.watch(desktopSettingsProvider).value?.dockToEdge == true,
           tray: ref.watch(trayShownProvider),
           docks: (ref.watch(dockCapabilitiesProvider).value?.docks ?? false),
           appearance: appearanceItems,
-          status: status?.hasExtension == false ? [] : statusForwardingItems,
+          status: status?.hasExtension == true ? statusForwardingItems : [],
           ringing: ringing,
           calls: callOptions,
           noise: noise,
@@ -948,7 +956,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ...appearanceItems,
                   ...statusForwardingItems,
                   ...callsItems,
-
                   ...notificationsItems,
                   ...securityItems,
                   ...aboutItems,
@@ -983,7 +990,7 @@ class _SystemRow extends ConsumerWidget {
         : null;
     final subtitleLines = [
       detail,
-      if (!isDesktopPlatform) system.address.display,
+      system.address.display,
       if (!isDesktopPlatform && active) l10n.settingsPhoneSystemActive,
     ];
     return Column(

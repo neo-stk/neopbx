@@ -9,15 +9,18 @@ class SettingTarget {
   final _key = GlobalKey();
   bool _shown = false;
 
+  void _reveal(BuildContext? Function() find) {
+    if (_shown) return;
+    _shown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = find();
+      if (context != null && context.mounted) Scrollable.ensureVisible(context, alignment: 0.35);
+    });
+  }
+
   Key? keyFor(String title) {
     if (title != label) return null;
-    if (!_shown) {
-      _shown = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final context = _key.currentContext;
-        if (context != null) Scrollable.ensureVisible(context, alignment: 0.35);
-      });
-    }
+    _reveal(() => _key.currentContext);
     return _key;
   }
 
@@ -33,12 +36,7 @@ class SettingTarget {
     if (title != label) return row;
     return Builder(
       builder: (context) {
-        if (!_shown) {
-          _shown = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.35);
-          });
-        }
+        _reveal(() => context);
         return row;
       },
     );

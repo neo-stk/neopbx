@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/http_api_caller.dart' show appVersion;
+import '../../core/platform/app_permissions.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../desktop/call_page_settings.dart';
@@ -17,7 +18,6 @@ part 'settings_search.dart';
 
 typedef SettingsRows = ({
   List<Widget> Function(SettingTarget) systems,
-  String? systemName,
   List<String> systemNames,
   List<String> ringOutputs,
   bool showGallery,
@@ -27,6 +27,8 @@ typedef SettingsRows = ({
   bool docked,
   bool hasKeyboard,
   bool hasStatus,
+  bool hasSessions,
+  PermissionState microphone,
   bool hasLockTimeout,
   bool signedOut,
   bool signedIn,
@@ -117,7 +119,8 @@ class _DesktopSettingsMenuState extends State<DesktopSettingsMenu> {
   void didUpdateWidget(DesktopSettingsMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
     if ((_history.lastOrNull == SettingsTopic.fax && widget.rows.faxAlert == null) ||
-        (_history.lastOrNull == SettingsTopic.keyboard && !widget.rows.hasKeyboard)) {
+        (_history.lastOrNull == SettingsTopic.keyboard && !widget.rows.hasKeyboard) ||
+        (_history.lastOrNull == SettingsTopic.security && !widget.rows.hasSessions)) {
       _history.clear();
     }
   }
@@ -137,7 +140,7 @@ class _DesktopSettingsMenuState extends State<DesktopSettingsMenu> {
     final home = topic == SettingsTopic.home;
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
-      child: Focus(
+      child: FocusScope(
         autofocus: true,
         child: Scaffold(
           backgroundColor: context.neo.bg,
@@ -221,7 +224,7 @@ class _Menu {
       AudioTestPanel(target: target),
     ],
     SettingsTopic.calls => [...rows.status, ...rows.calls, ...rows.paste, link(SettingsTopic.incomingPage)],
-    SettingsTopic.incomingPage => [const CallPageSettingsView()],
+    SettingsTopic.incomingPage => [CallPageSettingsView(target: target)],
     SettingsTopic.notifications => rows.notifications,
     SettingsTopic.appearance => rows.appearance,
     SettingsTopic.computer => [DesktopSettingsSection(target: target)],
@@ -234,7 +237,10 @@ class _Menu {
         alert,
       ],
     ],
-    SettingsTopic.systems => rows.systems(target),
+    SettingsTopic.systems => [
+      ...rows.systems(target),
+      if (!rows.hasSessions) ...[...rows.security, if (rows.signedIn) rows.signOut],
+    ],
     SettingsTopic.security => [...rows.security, rows.signOut],
     SettingsTopic.about => [...rows.about, rows.setup],
     _ => throw StateError('Missing page: $topic'),
