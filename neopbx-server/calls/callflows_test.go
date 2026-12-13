@@ -50,6 +50,26 @@ var (
 
 const flowToneDir = "/var/lib/neopbx/flow-test"
 
+const flowDID = "+493023125100"
+const flowCaller = "+493023125017"
+
+func flowOutsideSetup(hours string) calls.Setup {
+	return calls.Setup{
+		Extensions: queueUsers(),
+		Carrier: &carriersim.Options{ExtraRegistrationDID: flowDID,
+			Phones: []carriersim.Phone{{User: "outside", Number: flowCaller}}},
+		Routing: func(pbx *calls.PBX) *engine.Routing {
+			routing := calls.SimRouting(pbx, nil)
+			routing.DIDs[flowDID] = engine.DID{Number: flowDID, TrunkID: calls.TrunkRegistration, DepartmentID: "d1",
+				Destination: engine.Ref{Kind: callflows.Kind, ID: "1"}}
+			if hours != "" {
+				routing.Hours = tryHours(hours)
+			}
+			return routing
+		},
+	}
+}
+
 type flowStore map[int64]*callflows.Running
 
 func (f flowStore) Running(_ context.Context, id int64) (*callflows.Running, error) {
@@ -169,11 +189,7 @@ func startFlowRuntime(t *testing.T, rt *callflows.Runtime, speaker callflows.Ton
 		Settings: func(context.Context) (callflows.Settings, error) {
 			return callflows.Settings{AllowedNetworks: []string{"127.0.0.1"}, AllowHTTP: true}, nil
 		}}
-	s := outsideSetup(func(r *engine.Routing) {
-		d := r.DIDs[carriersim.RegistrationDID(1)]
-		d.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
-		r.DIDs[d.Number] = d
-	})
+	s := flowOutsideSetup("")
 	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
 		dests := engine.NewDestinations(20 * time.Second)
 		dests.Register(callflows.Kind, rt)
@@ -209,7 +225,7 @@ func TestCallFlowAsksTheShopAndTransfersTheCaller(t *testing.T) {
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.Hears(ctx, flowMenuTone))
@@ -246,7 +262,7 @@ func TestCallFlowSaysGoodbyeWhenTheShopDoesNotKnowTheOrder(t *testing.T) {
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.Hears(ctx, flowMenuTone))
@@ -307,7 +323,7 @@ func TestCallFlowSpeaksGermanAfterTheLanguageStepAndGoesOnByTheCallsTime(t *test
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.Hears(ctx, flowWelcomeEN))
@@ -378,11 +394,7 @@ func TestCallFlowChecksTheQueueAndGoesOnByItsAgents(t *testing.T) {
 				"flow.not_available": flowQueueNobodyTone}}
 			rt := &callflows.Runtime{Flows: flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1, PublishedVersion: 1},
 				Program: prog}}, Speaker: speaker, QueueState: callflows.QueueStateOf(m)}
-			s := outsideSetup(func(r *engine.Routing) {
-				d := r.DIDs[carriersim.RegistrationDID(1)]
-				d.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
-				r.DIDs[d.Number] = d
-			})
+			s := flowOutsideSetup("")
 			s.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
 				dests := engine.NewDestinations(20 * time.Second)
 				m.Register(dests)
@@ -419,7 +431,7 @@ func TestCallFlowChecksTheQueueAndGoesOnByItsAgents(t *testing.T) {
 			}
 			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 			must(t, err)
-			out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+			out, err := outside.Dial(ctx, flowDID)
 			must(t, err)
 			must(t, out.WaitAnswered(ctx))
 			switch tc.way {
@@ -483,7 +495,7 @@ func TestCallFlowAsksForASurveyAfterTheOtherSideHangsUp(t *testing.T) {
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	in, err := pbx.Phone("b1").WaitCall(ctx)
 	must(t, err)
@@ -723,7 +735,7 @@ func TestCallFlowLooksTheCallerUpWithTheLookupProviders(t *testing.T) {
 			ctx := pbx.Context()
 			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 			must(t, err)
-			out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+			out, err := outside.Dial(ctx, flowDID)
 			must(t, err)
 			if tc.found {
 				in, err := pbx.Phone("b1").WaitCall(ctx)
@@ -846,7 +858,7 @@ func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 	pctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(pctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(pctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(pctx, flowDID)
 	must(t, err)
 	in, err := pbx.Phone("b1").WaitCall(pctx)
 	must(t, err)
@@ -867,6 +879,9 @@ func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	caller := rec.From.Number
+	if caller != flowCaller || rec.DID != flowDID {
+		t.Fatalf("got caller %q and dialled number %q", caller, rec.DID)
+	}
 	box.mu.Lock()
 	sent := append([]channel.Outbound(nil), box.sent...)
 	box.mu.Unlock()
@@ -956,7 +971,7 @@ func TestCallFlowRunsAnotherFlowAndGoesOnWithWhatItHandsBack(t *testing.T) {
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	// The other flow's prompt
@@ -1005,7 +1020,7 @@ func TestCallFlowTagsTheCallAndShowsTheCallerAs(t *testing.T) {
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	in, err := pbx.Phone("b1").WaitCall(ctx)
 	must(t, err)
@@ -1053,7 +1068,7 @@ func TestAMenuTurnedIntoACallFlowAnswersLikeTheMenu(t *testing.T) {
 	ctx := pbx.Context()
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.Hears(ctx, flowMenuTone))
@@ -1126,7 +1141,7 @@ func TestADraftIsCalledFromOnesOwnExtension(t *testing.T) {
 	// Everyone else reaches the published version
 	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := outside.Dial(ctx, flowDID)
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.Hears(ctx, flowByeTone))

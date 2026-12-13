@@ -15,7 +15,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
@@ -74,11 +73,7 @@ func TestACallFlowKeepsAMessageTheCallerEndsByHangingUp(t *testing.T) {
 		"general.goodbye": flowByeTone}}
 	mails := &mailBox{}
 	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Mailer: mails, Outbox: testFlowOutbox{}}
-	s := outsideSetup(func(r *engine.Routing) {
-		x := r.DIDs[carriersim.RegistrationDID(1)]
-		x.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
-		r.DIDs[x.Number] = x
-	})
+	s := flowOutsideSetup("")
 	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
 		dests := engine.NewDestinations(20 * time.Second)
 		dests.Register(callflows.Kind, rt)
@@ -113,7 +108,7 @@ func TestACallFlowKeepsAMessageTheCallerEndsByHangingUp(t *testing.T) {
 	} {
 		id, name := fmt.Sprintf("c%d", i+1), fmt.Sprintf("callflows/1-c%d-1", i+1)
 		before := len(mails.all())
-		out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+		out, err := outside.Dial(ctx, flowDID)
 		must(t, err)
 		must(t, out.WaitAnswered(ctx))
 		must(t, out.Hears(ctx, flowMenuTone))

@@ -22,7 +22,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
@@ -247,7 +246,7 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 					}
 					return engine.HoursState(tc.hours), nil
 				}}
-			run, err := dbg.Test(context.Background(), flow, prog, callflows.SecretSet{}, callflows.Script{Inputs: tc.inputs, CallerName: "outside", CallerNumber: "+49305557001", DID: carriersim.RegistrationDID(1)})
+			run, err := dbg.Test(context.Background(), flow, prog, callflows.SecretSet{}, callflows.Script{Inputs: tc.inputs, CallerName: "outside", CallerNumber: flowCaller, DID: flowDID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -272,11 +271,11 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 					defer tmu.Unlock()
 					realResult = result
 				}}
-			pbx := startRuntime(t, rt, tc.hours)
+			pbx := startWith(t, flowOutsideSetup(tc.hours), rt)
 			ctx := pbx.Context()
 			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 			must(t, err)
-			out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+			out, err := outside.Dial(ctx, flowDID)
 			must(t, err)
 			must(t, out.WaitAnswered(ctx))
 			for _, p := range tc.real {
@@ -329,21 +328,6 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 			}
 		})
 	}
-}
-
-// startRuntime is startFlowWith with a runtime of the test's own and the
-// office hours answering a fixed state.
-func startRuntime(t *testing.T, rt *callflows.Runtime, hours string) *calls.PBX {
-	t.Helper()
-	s := outsideSetup(func(r *engine.Routing) {
-		d := r.DIDs[carriersim.RegistrationDID(1)]
-		d.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
-		r.DIDs[d.Number] = d
-		if hours != "" {
-			r.Hours = tryHours(hours)
-		}
-	})
-	return startWith(t, s, rt)
 }
 
 func startWith(t *testing.T, s calls.Setup, rt *callflows.Runtime) *calls.PBX {

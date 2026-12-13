@@ -150,6 +150,7 @@ type Phone struct {
 
 // Options say what a simulator offers besides its fixed number plan.
 type Options struct {
+	ExtraRegistrationDID string
 	// UseSDPForRTP sends media to the address in the offer, even when
 	// incoming RTP comes from a different address.
 	UseSDPForRTP bool
@@ -227,6 +228,7 @@ type Sim struct {
 }
 
 type templateData struct {
+	ExtraRegistrationDID string
 	UseSDPForRTP         bool
 	RegistrationUser     string
 	RegistrationPassword string
@@ -344,6 +346,7 @@ func Start(t testing.TB, opts Options) *Sim {
 	t.Helper()
 	s := &Sim{opts: opts, http: &http.Client{Timeout: 10 * time.Second}}
 	s.data = templateData{
+		ExtraRegistrationDID: opts.ExtraRegistrationDID,
 		UseSDPForRTP:         opts.UseSDPForRTP,
 		RegistrationUser:     RegistrationUser,
 		EmergencyNumbers:     []string{"110", "112"},
@@ -439,6 +442,9 @@ func (s *Sim) phone(user string) (Phone, bool) {
 
 // render fills in the templates of etc/.
 func (s *Sim) render() (map[string][]byte, error) {
+	if number := s.data.ExtraRegistrationDID; number != "" && !numbering.ValidE164(number) {
+		return nil, errors.New("carriersim: the extra registration number must be in E.164")
+	}
 	entries, err := etc.ReadDir("etc")
 	if err != nil {
 		return nil, err
