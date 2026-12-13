@@ -50,6 +50,7 @@ func init() {
 			Capture: map[string]string{"ownermsg": "data.items[0].id"}},
 		contract.Case{Name: "mine", Path: "/api/voicemail/my-boxes"},
 		contract.Case{Name: "forward-targets", Path: "/api/voicemail/forward-targets", Query: url.Values{"limit": {"5"}}},
+		contract.Case{Name: "forward-targets-from-box", Path: "/api/voicemail/forward-targets", Query: url.Values{"limit": {"5"}, "source_box_id": {"{ownerbox}"}}},
 		contract.Case{Name: "list", Path: "/api/voicemail/boxes", Query: url.Values{"limit": {"5"}}},
 		contract.Case{Name: "list-shared", Path: "/api/voicemail/boxes", Query: url.Values{"kind": {"shared"}}},
 		contract.Case{Name: "list-bad-kind", Path: "/api/voicemail/boxes", Query: url.Values{"kind": {"group"}}, Roles: contract.Roles("owner")},

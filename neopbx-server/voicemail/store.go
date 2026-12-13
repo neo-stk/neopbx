@@ -279,7 +279,7 @@ type ForwardTarget struct {
 // ownExtensionID > 0, that extension's own mailbox and, outside
 // multi-company mode, the specific shared mailboxes it is a member of),
 // ordered by number.
-func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope, ownExtensionID int64, multiCompany bool, search string, limit, offset int) ([]ForwardTarget, int, error) {
+func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope, ownExtensionID int64, multiCompany bool, source *Box, search string, limit, offset int) ([]ForwardTarget, int, error) {
 	scoped, args := scope.SQL("b.department_id")
 	if !scope.All && ownExtensionID > 0 {
 		if multiCompany {
@@ -291,6 +291,14 @@ func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope
 		}
 	}
 	cond := "b.enabled = 1 AND (b.extension_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
+	if source != nil {
+		cond += " AND b.id <> ?"
+		args = append(args, source.ID)
+		if multiCompany {
+			cond += " AND b.department_id = ?"
+			args = append(args, source.DepartmentID)
+		}
+	}
 	if search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
 		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END) LIKE ? ESCAPE '\')`

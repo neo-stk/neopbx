@@ -82,6 +82,39 @@ func TestPersonalVoicemailFollowsTheAccount(t *testing.T) {
 				checkDetachedVoicemail(t, supportAdmin, box, message, target, false)
 				checkDetachedVoicemail(t, salesAdmin, box, message, target, true)
 				message = leaveMessage(t, srv, box, "+493023125019")
+				t.Run("forward targets from a specific box", func(t *testing.T) {
+					const directory = "/api/voicemail/forward-targets"
+					const from = directory + "?source_box_id="
+					if got := owner.do("GET", directory, nil).want(t, 200, "all targets").items(); len(got) != 2 {
+						t.Fatalf("directory without a source: %v", got)
+					}
+					want := 2
+					if mode == "companies" {
+						want = 1
+					}
+					page := owner.do("GET", from+box, nil).want(t, 200, "system administrator's targets")
+					if len(page.items()) != want || page.data()["total"] != float64(want) || page.items()[0].(map[string]any)["id"] != target {
+						t.Fatalf("targets for the detached box: %v, want %d starting with Kim", page.data(), want)
+					}
+					for _, item := range page.items() {
+						owner.do("POST", "/api/voicemail/messages/"+message+"/forward", map[string]any{"box_id": item.(map[string]any)["id"]}).want(t, 201, "forward to each offered target")
+					}
+					attached := owner.do("GET", from+target+"&limit=1", nil).want(t, 200, "attached source")
+					if attached.data()["total"] != float64(want-1) || len(attached.items()) != want-1 || want == 2 && attached.items()[0].(map[string]any)["number"] != "301" {
+						t.Fatalf("source not excluded before pagination: %v", attached.data())
+					}
+					for _, person := range []*client{ben, salesAdmin} {
+						got := person.do("GET", from+box, nil).want(t, 200, "Sales targets").items()
+						if len(got) != 1 || got[0].(map[string]any)["id"] != target {
+							t.Fatalf("Sales targets: %v", got)
+						}
+					}
+					for _, id := range []string{box, "999999999", "", "bad"} {
+						if got := supportAdmin.do("GET", from+id, nil).want(t, 404, "unknown source").code(); got != "voicemail_box_not_found" {
+							t.Errorf("source %q: %s", id, got)
+						}
+					}
+				})
 				ben.do("POST", "/api/voicemail/messages/"+message+"/forward", map[string]any{"box_id": target}).want(t, 201, "owner forwards")
 				newExt := addExtension("202", sales, benID)
 				if got := mine(ben); got["id"] != box || got["extension_id"] != newExt || got["total_messages"] != float64(1) {

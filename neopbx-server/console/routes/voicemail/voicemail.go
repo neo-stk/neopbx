@@ -196,6 +196,10 @@ func (h *handlers) box(w http.ResponseWriter, r *http.Request, need int) (vm.Box
 	if !ok {
 		return vm.Box{}, false
 	}
+	return h.reachableBox(w, r, id, need)
+}
+
+func (h *handlers) reachableBox(w http.ResponseWriter, r *http.Request, id int64, need int) (vm.Box, bool) {
 	b, err := vm.GetBox(r.Context(), h.d.Store, id)
 	if err != nil {
 		fail(w, r, "read the box", err)
@@ -293,6 +297,20 @@ func (h *handlers) forwardTargets(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	query := r.URL.Query()
+	var source *vm.Box
+	if query.Has("source_box_id") {
+		id, valid := routeutil.ParseID(query.Get("source_box_id"))
+		if !valid {
+			fail(w, r, "", vm.ErrBoxNotFound)
+			return
+		}
+		box, visible := h.reachableBox(w, r, id, reachListen)
+		if !visible {
+			return
+		}
+		source = &box
+	}
 	ctx := r.Context()
 	g := authn.Grants(r)
 	ext := h.ownExtension(r)
@@ -345,7 +363,7 @@ func (h *handlers) forwardTargets(w http.ResponseWriter, r *http.Request) {
 		slices.Sort(ids)
 		scope = access.Scope{IDs: ids}
 	}
-	list, total, err := vm.ListForwardTargets(ctx, h.d.Store, scope, ext, multi, r.URL.Query().Get("search"), limit, offset)
+	list, total, err := vm.ListForwardTargets(ctx, h.d.Store, scope, ext, multi, source, query.Get("search"), limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list forward targets", err)
 		return
