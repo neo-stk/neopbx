@@ -117,8 +117,13 @@ func (source *reconnectSource) Model(ctx context.Context) (pbx.Model, error) {
 
 type loginLink struct {
 	*pbxLink
-	dir    string
-	paused chan bool
+	dir     string
+	reloads chan loginReload
+}
+
+type loginReload struct {
+	module string
+	paused bool
 }
 
 func (link *loginLink) Run(ctx context.Context) error {
@@ -131,18 +136,22 @@ func (link *loginLink) Info(context.Context) (ari.Info, error) {
 }
 
 func (link *loginLink) ReloadModule(ctx context.Context, module string) error {
+	reload := loginReload{module: module}
 	if module == "res_pjsip.so" {
 		files, err := os.ReadFile(filepath.Join(link.dir, astconf.FilePJSIPDevices))
 		if err != nil {
 			return err
 		}
-		select {
-		case link.paused <- strings.Contains(string(files), "max_contacts = 0"):
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+		reload.paused = strings.Contains(string(files), "max_contacts = 0")
+	} else if module != "pbx_config.so" {
+		return nil
 	}
-	return nil
+	select {
+	case link.reloads <- reload:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func loginForPublication(t *testing.T, server *server, owner *client, target string) (*reconnectSource, *loginLink) {
@@ -156,12 +165,12 @@ func loginForPublication(t *testing.T, server *server, owner *client, target str
 	if err != nil || len(model.LoginChanges) != 1 || model.LoginChanges[0].Phase != "retire" || model.AdvanceLogins(t.Context(), model.LoginChanges) != nil {
 		t.Fatal("could not prepare publication")
 	}
-	link := &loginLink{pbxLink: &pbxLink{Fake: fake.New(intclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}, dir: dir, paused: make(chan bool, 4)}
+	link := &loginLink{pbxLink: &pbxLink{Fake: fake.New(intclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}, dir: dir, reloads: make(chan loginReload, 4)}
 	return source, link
 }
 
 func TestFirstReloadAfterReconnectUsesTheCurrentLogin(t *testing.T) {
-	for _, test := range []string{"reconnect", "failed read"} {
+	for _, test := range []string{"reconnect", "matching files", "failed read"} {
 		t.Run(test, func(t *testing.T) {
 			eachDB(t, func(t *testing.T, db *store.DB) {
 				server := newServerWith(t, db, nil, nil)
@@ -177,28 +186,31 @@ func TestFirstReloadAfterReconnectUsesTheCurrentLogin(t *testing.T) {
 				defer service.Stop()
 				pending := func() bool {
 					status := service.Status(t.Context()).Config
-					return status.LoginPending == 1 && slices.Contains(status.ReloadPending, "res_pjsip.so")
+					return status.LoginPending == 1 && slices.Contains(status.ReloadPending, "res_pjsip.so") && slices.Contains(status.ReloadPending, "pbx_config.so")
 				}
 				waitFor(t, pending)
-				if owner.do("POST", "/api/devices/"+target+"/password", nil).status != 200 {
+				superseded := test != "matching files"
+				if superseded && owner.do("POST", "/api/devices/"+target+"/password", nil).status != 200 {
 					t.Fatal("could not supersede the skipped publication")
 				}
 				source.fail.Store(test == "failed read")
 				link.out <- asterisk.ConnectionRestored{}
 				if test == "failed read" {
 					waitFor(t, func() bool { return service.Status(t.Context()).Config.LastError != nil })
-					if !pending() || len(link.paused) != 0 {
+					if !pending() || len(link.reloads) != 0 {
 						t.Fatal("failed read replayed or forgot the pending reload")
 					}
-					waitFor(t, func() bool { clock.Advance(time.Minute); return len(link.paused) > 0 })
+					waitFor(t, func() bool { clock.Advance(time.Minute); return len(link.reloads) > 0 })
 				}
-				select {
-				case paused := <-link.paused:
-					if !paused {
-						t.Fatal("the first reload published a superseded login")
+				for _, want := range []loginReload{{"res_pjsip.so", superseded}, {"pbx_config.so", false}} {
+					select {
+					case got := <-link.reloads:
+						if got != want {
+							t.Fatalf("reconnect reload: got %+v, want %+v", got, want)
+						}
+					case <-time.After(15 * time.Second):
+						t.Fatalf("no %s reload on reconnect", want.module)
 					}
-				case <-time.After(15 * time.Second):
-					t.Fatal("no reload on reconnect")
 				}
 			})
 		})
@@ -285,12 +297,14 @@ func TestSlowLoginReloadDoesNotHoldConsoleWrites(t *testing.T) {
 				}
 				release()
 				if test == "same device" && !t.Failed() {
-					waitFor(t, func() bool { return clock.Waiting() > 0 })
+					retry := clock.Now().Add(time.Second)
+					waitFor(t, func() bool { next, ok := clock.Next(); return ok && next.Equal(retry) })
 					var pending int
 					if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id = ? AND login_generation = 2 AND login_change = 'retire'`, target).Scan(&pending); err != nil || pending != 1 {
 						t.Fatal("the old reload confirmed the newer login")
 					}
-					waitFor(t, func() bool { clock.Advance(time.Minute); return service.Status(t.Context()).Config.LoginPending == 0 })
+					clock.Set(retry)
+					waitFor(t, func() bool { return service.Status(t.Context()).Config.LoginPending == 0 })
 					if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM devices WHERE id = ? AND login_generation = 2 AND login_change = ''`, target).Scan(&pending); err != nil || pending != 1 {
 						t.Fatal("the newer login did not finish on retry")
 					}

@@ -835,7 +835,13 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	s.mu.Lock()
 	before := s.st.applied
-	pjsipPending := s.st.pending["res_pjsip.so"]
+	var opts astconf.Options
+	if s.st.pending["res_pjsip.so"] || len(model.LoginChanges) > 0 {
+		opts.Reload = append(opts.Reload, "res_pjsip.so")
+		if s.st.pending["pbx_config.so"] {
+			opts.Reload = append(opts.Reload, "pbx_config.so")
+		}
+	}
 	s.mu.Unlock()
 	var handEdited map[string]bool
 	if before != nil {
@@ -853,11 +859,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		s.unlockFiles()
 		return ApplyResult{}, errGeneration
 	}
-	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, rl, astconf.Options{})
-	if err == nil && (pjsipPending || len(model.LoginChanges) > 0) && !slices.Contains(res.Reloaded, "res_pjsip.so") {
-		err = rl.ReloadModule(ctx, "res_pjsip.so")
-		res.Reloaded = append(res.Reloaded, "res_pjsip.so")
-	}
+	res, err := astconf.Apply(ctx, s.o.ConfigDir, files, rl, opts)
 	s.unlockFiles()
 	if errors.Is(err, errGeneration) {
 		return ApplyResult{}, errGeneration
@@ -980,7 +982,7 @@ func (s *Service) onConnect(ctx context.Context) {
 		if len(pending) > 0 {
 			for _, m := range astconf.ReloadOrder(pending) {
 				if m == "res_pjsip.so" {
-					continue
+					break
 				}
 				if err := s.o.Link.ReloadModule(ictx, m); err != nil {
 					logging.Logf("pbx", "WARN: reload %s after the reconnect: %v", m, err)
