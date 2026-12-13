@@ -146,7 +146,7 @@ minutes **Needs attention** on the Admin home also points to the phone engine. I
 off or unreachable, its existing notice takes precedence.
 
 All three routes ask for the permission `server.config`, which the owner and system admins hold.
-The console shows the status on **Admin › Settings › Network and certificates**, part Phone engine (`/admin/settings/network#phone-engine`), loaded again when the live events say the link changed (`pbx.link`) and every few seconds only while a restart runs, with
+The console shows the status on **Admin › Settings › Network and certificates**, part Phone engine (`/admin/settings/network#phone-engine`), loaded again when the live events say the link changed (`pbx.link`) and every few seconds while a restart or login change is pending, with
 Apply now and the two restarts.
 Changes go into the audit log with the actions `pbx.config_applied`, `pbx.config_apply_failed` and
 `pbx.restart_requested`.

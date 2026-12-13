@@ -12856,7 +12856,7 @@
             }
           },
           "503": {
-            "description": "The server's data could not be read (`source_failed`), or the request ended first (`busy`).",
+            "description": "The server's data could not be read (`source_failed`), a device login change is still waiting for Asterisk (`login_change_pending`), or the request ended first (`busy`).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
