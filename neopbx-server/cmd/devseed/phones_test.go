@@ -40,6 +40,9 @@ func TestSeedGivesFernhillDeskPhonesOfFourVendors(t *testing.T) {
 	}
 	withDevice, fetched := 0, 0
 	for _, p := range all {
+		if p.CertificateBound() != (p.Model == "snom-d385") {
+			t.Error("only the phone with a verified fetch should require its certificate")
+		}
 		if p.AdminPassword == "" {
 			t.Errorf("%s has no admin password", p)
 		}

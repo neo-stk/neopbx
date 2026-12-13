@@ -7,7 +7,7 @@ import { session } from '../../../src/lib/state/session.svelte.ts';
 import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import PhonePage from '../../../src/routes/(console)/admin/devices/phones/[id]/+page.svelte';
 import phone from '../../fixtures/phones/phone.json';
-import { fakeServer, ok } from '../public/fake-server.ts';
+import { fail, fakeServer, ok } from '../public/fake-server.ts';
 
 vi.mock('$app/state', () => ({
 	page: { params: { id: '1' }, url: new URL('http://localhost/admin/devices/phones/1') }
@@ -29,23 +29,42 @@ afterEach(() => {
 	session.permissions = [];
 });
 
-function showPhone() {
+function showPhone(allowed = false, response = ok(phone.data)) {
 	const server = fakeServer();
-	server.reply('GET /api/phones/1', ok({ ...phone.data, certificate_bound: true }));
-	server.reply(`POST ${reset}`, ok(phone.data));
+	server.reply(
+		'GET /api/phones/1',
+		ok({ ...phone.data, certificate_bound: true, can_reset_certificate: allowed })
+	);
+	server.reply(`POST ${reset}`, response);
 	render(PhonePage);
 	return server;
 }
 
 test('a phone editor cannot reset the certificate requirement', async () => {
+	showPhone(true);
+	await screen.findByRole('button', { name: en.phones.open_window });
+	expect(screen.queryByRole('button', label)).toBeNull();
+});
+
+test('system settings and editing another department do not offer a reset here', async () => {
+	session.permissions = [...session.permissions, 'server.config'];
 	showPhone();
 	await screen.findByRole('button', { name: en.phones.open_window });
 	expect(screen.queryByRole('button', label)).toBeNull();
 });
 
+test('a stale reset explains how to reload without retrying it', async () => {
+	session.permissions = [...session.permissions, 'server.config'];
+	const server = showPhone(true, fail(412, 'changed_meanwhile', en.api_errors.changed_meanwhile));
+	await fireEvent.click(await screen.findByRole('button', label));
+	await screen.findByText(en.api_errors.changed_meanwhile);
+	expect(server.posted(`POST ${reset}`)).toHaveLength(1);
+	expect(screen.queryByText(en.phones.reset_certificate_done)).toBeNull();
+});
+
 test('an admin confirms the selected phone and resets only the version on screen', async () => {
 	session.permissions = [...session.permissions, 'server.config'];
-	const server = showPhone();
+	const server = showPhone(true);
 	const button = await screen.findByRole('button', label);
 	vi.mocked(confirm).mockResolvedValueOnce(false);
 	await fireEvent.click(button);

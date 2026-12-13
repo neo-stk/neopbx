@@ -69455,6 +69455,7 @@
           "window_address",
           "last_fetch",
           "redirect_error",
+          "can_reset_certificate",
           "firmware_needed",
           "created_at",
           "updated_at",
@@ -69618,6 +69619,10 @@
           "certificate_bound": {
             "type": "boolean",
             "description": "Present and true when this phone must send its factory certificate because it fetched with one before. The server may separately require certificates."
+          },
+          "can_reset_certificate": {
+            "type": "boolean",
+            "description": "True when the phone has a learned certificate requirement and the caller has server.config and device.edit for this phone. A session must still step up."
           },
           "window_address": {
             "type": ["string", "null"],

@@ -42,8 +42,9 @@ type phoneView struct {
 	LastFetch   *lastFetchView     `json:"last_fetch"`
 	// WindowAddress is the address a short window is bound to, null for
 	// a window open to any address or none.
-	WindowAddress    *string `json:"window_address"`
-	CertificateBound bool    `json:"certificate_bound,omitempty"`
+	WindowAddress       *string `json:"window_address"`
+	CertificateBound    bool    `json:"certificate_bound,omitempty"`
+	CanResetCertificate bool    `json:"can_reset_certificate"`
 	// RedirectError is set on an update the redirect service could not
 	// follow; null otherwise.
 	RedirectError *string `json:"redirect_error"`
@@ -65,10 +66,11 @@ type lastFetchView struct {
 	Firmware  string     `json:"firmware"`
 }
 
-func (h *handlers) viewOf(ph prov.Phone) phoneView {
+func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
 	v := phoneView{ID: ph.ID, MAC: prov.FormatMAC(ph.MAC), Model: ph.Model, Keys: ph.Keys, Settings: ph.Settings,
-		CertificateBound: ph.CertificateBound(),
-		DeviceName:       ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
+		CertificateBound:    ph.CertificateBound(),
+		CanResetCertificate: ph.CertificateBound() && authn.Grants(r).Has("server.config") && reaches(r, "device.edit", ph),
+		DeviceName:          ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
 		Redirect: ph.Redirect, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil), Handsets: handsetViews(ph),
 		CreatedAt: httpx.TimeOf(ph.CreatedAt), UpdatedAt: httpx.TimeOf(ph.UpdatedAt)}
 	if m := h.svc.Catalog.Model(ph.Model); m != nil {
@@ -150,7 +152,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]phoneView, 0, len(items))
 	for _, ph := range items {
-		out = append(out, h.viewOf(ph))
+		out = append(out, h.viewOf(r, ph))
 	}
 	kit.OK(w, r, kit.Page[phoneView]{Items: out, Total: total, Limit: limit, Offset: offset})
 }
@@ -165,7 +167,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v := h.viewOf(ph)
+	v := h.viewOf(r, ph)
 	need, err := h.svc.FirmwareNeeded(r.Context(), ph)
 	if err != nil {
 		routeutil.Internal(w, r, "phone firmware", err)
@@ -356,7 +358,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "phone.created", created, map[string]any{"mac": prov.FormatMAC(created.MAC), "model": created.Model, "device_id": created.DeviceID,
 		"lines": lines})
-	kit.Created(w, r, h.viewOf(created))
+	kit.Created(w, r, h.viewOf(r, created))
 }
 
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
@@ -425,7 +427,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if again, err := h.svc.Store.Phone(r.Context(), ph.ID); err == nil {
 		updated = again
 	}
-	v := h.viewOf(updated)
+	v := h.viewOf(r, updated)
 	v.RedirectError = code
 	kit.OK(w, r, v)
 }
@@ -740,7 +742,7 @@ func (h *handlers) resetCertificate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	kit.OK(w, r, h.viewOf(phone))
+	kit.OK(w, r, h.viewOf(r, phone))
 }
 
 func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
@@ -764,7 +766,7 @@ func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.audit(r, "phone.window_opened", ph, map[string]any{"until": ph.WindowUntil.UTC().Format(time.RFC3339), "lines": lines})
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 // configAnswer is the preview of a phone's files.
@@ -817,7 +819,7 @@ func (h *handlers) notify(w http.ResponseWriter, r *http.Request, reboot bool) {
 	} else {
 		h.audit(r, "phone.resynced", ph, details)
 	}
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
@@ -847,7 +849,7 @@ func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.audit(r, "phone.redirect_set", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": service})
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 func (h *handlers) unredirect(w http.ResponseWriter, r *http.Request) {
@@ -867,7 +869,7 @@ func (h *handlers) unredirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.audit(r, "phone.redirect_removed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": service})
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 // fetchView is a line of the fetch log.

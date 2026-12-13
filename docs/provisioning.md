@@ -929,7 +929,9 @@ clears only the rule learned for this MAC address (`certificate_bound`). It does
 change the URL or override `client_certificates = require`. The next verified fetch restores the
 rule. The same action is `neopbx phones reset-certificate <id>` or
 `POST /api/phones/{id}/provisioning/reset-certificate`. It needs `server.config` and `device.edit`
-for the phone. The audit log records `phone.certificate_reset`.
+for the phone. The audit log records `phone.certificate_reset`. If the server requires certificates
+and the phone has no learned rule, a missing certificate gives the same refusal but there is no
+reset button. The phone must send a valid certificate.
 
 The other makers in the catalogue publish no authority for their phones' certificates (the
 vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way.
@@ -1060,13 +1062,15 @@ hand. No new permission names were needed.
 | `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings |
 | `PUT`, `DELETE /api/phones/{id}/handsets/{slot}` | Assign or remove a handset's extension |
 | `GET /api/phones/{id}/provisioning`, `/provisioning/qr`, `POST .../rotate`, `POST .../window` | The URL, the QR code, a new URL, the window |
+| `POST /api/phones/{id}/provisioning/reset-certificate` | Clear the certificate requirement learned for one phone. The phone's `can_reset_certificate` says whether the person can do this. |
 | `GET /api/phones/{id}/config` | The files the phone gets next, passwords and the URL's token replaced, with warnings |
 | `POST /api/phones/{id}/resync`, `/reboot` | SIP NOTIFY through Asterisk |
 | `POST`, `DELETE /api/phones/{id}/redirect` | The vendor's redirect service |
 | `GET /api/phones/{id}/fetches`, `GET /api/provisioning/fetches` | The fetch log |
 | `GET /api/provisioning/discovered` | Phones that asked over SIP PnP (system roles) |
 
-When editing a phone (`PATCH`) or assigning or removing a handset (`PUT`, `DELETE`), send the
+When editing a phone (`PATCH`), assigning or removing a handset (`PUT`, `DELETE`), or resetting
+the phone's certificate requirement (`POST .../reset-certificate`), send the
 phone's `updated_at` from the form you opened in `If-Match`. If the phone has changed, the server
 returns 412 `changed_meanwhile` without saving. Load the phone again before retrying. The console
 sends this header. API clients that omit it keep their previous behavior.
@@ -1083,7 +1087,7 @@ device with it (`device.created`, then `device.deleted` with the reason `phone_r
 console's "Make a new desk phone device" uses it.
 
 Every change writes an audit entry: `phone.created`, `phone.updated`, `phone.deleted`,
-`phone.url_rotated`, `phone.window_opened`, `phone.resynced`, `phone.rebooted`,
+`phone.url_rotated`, `phone.window_opened`, `phone.certificate_reset`, `phone.resynced`, `phone.rebooted`,
 `phone.redirect_set`, `phone.redirect_removed`, `phone.redirect_failed`, `phone.secrets_viewed`,
 `provisioning.settings_changed`. The command line has them as `neopbx phones ...`.
 

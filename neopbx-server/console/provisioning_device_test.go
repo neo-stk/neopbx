@@ -4,9 +4,106 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/provisioning"
 )
+
+func TestCertificateResetFollowsEachPhonesEditScope(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServerWith(t, db, nil, nil)
+		owner := server.setup()
+		sales := server.department(owner, "Sales")
+		support := server.department(owner, "Support")
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/roles", map[string]any{"key": "phone_settings", "name": "Phone settings", "base_role": "system_admin",
+			"permissions": []string{"server.config", "device.view"}}).want(t, 201, "system role")
+		account := server.addUser(owner, "mia", sales, "manager")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET system_role = 'phone_settings' WHERE id = ?`, account); err != nil {
+			t.Fatal(err)
+		}
+		makePhone := func(department, number, mac string) string {
+			device, _ := storeDevice(t, owner, department, number)
+			return owner.do("POST", "/api/phones", map[string]any{"mac": mac, "model": "snom-d385", "device_id": device}).want(t, 201, "phone").data()["id"].(string)
+		}
+		editable := makePhone(sales, "201", "000413aabb01")
+		visible := makePhone(support, "202", "000413aabb02")
+		if _, err := db.Exec(t.Context(), `UPDATE phones SET certified_mac = mac`); err != nil {
+			t.Fatal(err)
+		}
+		manager := server.login("mia", "mia-password", "192.0.2.61")
+		manager.stepUp("mia-password")
+		for _, id := range []string{editable, visible} {
+			phone := manager.do("GET", "/api/phones/"+id, nil).want(t, 200, "visible phone").data()
+			if phone["certificate_bound"] != true || phone["can_reset_certificate"] != (id == editable) {
+				t.Error("the reset action does not match the phone's edit scope")
+			}
+		}
+		manager.do("POST", "/api/phones/"+visible+"/provisioning/reset-certificate", nil).want(t, 404, "outside Sales")
+		result := manager.do("POST", "/api/phones/"+editable+"/provisioning/reset-certificate", nil).want(t, 200, "in Sales").data()
+		if result["can_reset_certificate"] != false {
+			t.Error("an unbound phone must not offer a reset")
+		}
+	})
+}
+
+type concurrentCertificateReads struct {
+	provisioning.Store
+	read, resume chan struct{}
+}
+
+func (gate *concurrentCertificateReads) Phone(ctx context.Context, id string) (provisioning.Phone, error) {
+	phone, err := gate.Store.Phone(ctx, id)
+	gate.read <- struct{}{}
+	select {
+	case <-gate.resume:
+	case <-ctx.Done():
+	}
+	return phone, err
+}
+
+func TestOnlyOneCertificateResetCanCommitTheSameVersion(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServerWith(t, db, nil, nil)
+		owner := server.setup()
+		device, _ := storeDevice(t, owner, defaultDepartment(t, owner), "201")
+		phone := owner.do("POST", "/api/phones", map[string]any{"mac": "000413aabb01", "model": "snom-d385", "device_id": device}).want(t, 201, "phone").data()
+		if _, err := db.Exec(t.Context(), `UPDATE phones SET certified_mac = mac`); err != nil {
+			t.Fatal(err)
+		}
+		second := server.login("olivia", ownerPassword, "192.0.2.62")
+		second.stepUp(ownerPassword)
+		gate := &concurrentCertificateReads{Store: server.srv.Phones().Store, read: make(chan struct{}, 2), resume: make(chan struct{})}
+		server.srv.Phones().Store = gate
+		path := "/api/phones/" + phone["id"].(string) + "/provisioning/reset-certificate"
+		answers := make(chan answer, 2)
+		for _, editor := range []*client{owner, second} {
+			editor.headers = map[string]string{"If-Match": `"` + phone["updated_at"].(string) + `"`}
+			go func() { answers <- editor.do("POST", path, nil) }()
+		}
+		for range 2 {
+			select {
+			case <-gate.read:
+			case <-time.After(5 * time.Second):
+				close(gate.resume)
+				t.Fatal("both requests must read the phone before either writes")
+			}
+		}
+		close(gate.resume)
+		first, next := <-answers, <-answers
+		if first.status != 200 {
+			first, next = next, first
+		}
+		if first.status != 200 || next.status != 412 || next.code() != "changed_meanwhile" {
+			t.Fatalf("concurrent resets returned %d and %d, want 200 and 412", first.status, next.status)
+		}
+		var count int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.certificate_reset'`).Scan(&count); err != nil || count != 1 {
+			t.Fatal("expected exactly one committed reset")
+		}
+	})
+}
 
 func TestOnlyAnAdminCanResetOnePhonesCertificate(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
@@ -67,7 +164,8 @@ func TestOnlyAnAdminCanResetOnePhonesCertificate(t *testing.T) {
 			t.Fatal("an earlier confirmation can be reused after a reset")
 		}
 		var count int
-		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.certificate_reset' AND target_type = 'phone' AND target_id = ? AND department_id = ?`, first, sales).Scan(&count); err != nil || count != 1 {
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'phone.certificate_reset' AND target_type = 'phone' AND target_id = ? AND department_id = ?
+			AND actor_id = (SELECT id FROM accounts WHERE username = 'olivia') AND via = 'session' AND details = ?`, first, sales, `{"mac":"00:04:13:aa:bb:01"}`).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("phone certificate resets in the audit log: %d, %v", count, err)
 		}
 	})

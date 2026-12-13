@@ -173,7 +173,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 	told, code := h.tellBase(r, updated)
 	h.audit(r, "phone.handset_set", told, map[string]any{"slot": slot, "device_id": *in.DeviceID,
 		"device_id_before": replaced, "url_rotated": updated.TokenGeneration != before.TokenGeneration, "resync": resyncResult(code)})
-	v := h.viewOf(told)
+	v := h.viewOf(r, told)
 	v.ResyncError = code
 	kit.OK(w, r, v)
 }
@@ -316,7 +316,7 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 	}
 	told, code := h.tellBase(r, updated)
 	h.audit(r, "phone.handset_removed", told, map[string]any{"slot": slot, "device_id": removed, "resync": resyncResult(code)})
-	v := h.viewOf(told)
+	v := h.viewOf(r, told)
 	v.ResyncError = code
 	kit.OK(w, r, v)
 }

@@ -91,6 +91,7 @@ export const Phone = v.object({
 	window_until: v.nullable(v.string()),
 	window_address: v.nullable(v.string()),
 	certificate_bound: v.optional(v.boolean()),
+	can_reset_certificate: v.boolean(),
 	last_fetch: v.nullable(
 		v.object({ at: v.string(), address: v.string(), user_agent: v.string(), firmware: v.string() })
 	),

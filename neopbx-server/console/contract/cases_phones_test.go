@@ -100,7 +100,11 @@ func init() {
 		// An open window lets the MAC path hand out the URL (#579)
 		contract.Case{Name: "window-without-step-up", Method: "POST", Path: "/api/phones/{phone}/provisioning/window", Roles: admin},
 		contract.Case{Name: "window", Method: "POST", Path: "/api/phones/{phone}/provisioning/window", Roles: admin, Headers: bearer, NoCookies: true},
-		contract.Case{Name: "reset-certificate", Method: "POST", Path: "/api/phones/{phone}/provisioning/reset-certificate", Roles: admin, Headers: bearer, NoCookies: true},
+		contract.Case{
+			Name: "certified-phone", Path: "/api/phones", Roles: admin, Query: url.Values{"vendor": {"snom"}},
+			Capture: map[string]string{"certified_phone": "data.items[0].id"},
+		},
+		contract.Case{Name: "reset-certificate", Method: "POST", Path: "/api/phones/{certified_phone}/provisioning/reset-certificate", Roles: admin, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "config-without-device", Path: "/api/phones/{phone}/config", Roles: admin},
 		contract.Case{Name: "resync-without-asterisk", Method: "POST", Path: "/api/phones/{phone}/resync", Roles: admin},
 		contract.Case{Name: "reboot-without-asterisk", Method: "POST", Path: "/api/phones/{phone}/reboot", Roles: admin},

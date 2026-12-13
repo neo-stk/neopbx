@@ -354,7 +354,7 @@
 					<Button class="rotate" size="sm" busy={busy === 'rotate'} onclick={() => void rotate()}
 						>{t('phones.rotate_menu')}</Button
 					>
-					{#if phone.certificate_bound && canWrite('server.config')}
+					{#if phone.can_reset_certificate && canWrite('server.config')}
 						<Button
 							size="sm"
 							busy={busy === 'certificate'}
