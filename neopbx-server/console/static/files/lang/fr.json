@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Une requête {method} n'a pas de corps.",
         "branch_invalid": "« {id} » ne peut pas nommer une branche : utilisez des minuscules, chiffres et _, une seule fois chacun.",
         "config_invalid": "Les réglages ne se lisent pas : {detail}",
+        "consent_question": "Posez la question sur l’enregistrement uniquement dans un menu. Reliez uniquement la touche indiquée à l’étape d’enregistrement de l’appel.",
         "date_invalid": "Saisissez les dates au format AAAA-MM-JJ, la première pas après la dernière.",
         "destination_invalid": "Cette destination n'existe pas ou est hors de portée.",
         "digits_range_invalid": "Le nombre maximal de chiffres ne peut pas être inférieur au minimum.",

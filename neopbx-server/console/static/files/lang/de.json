@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Eine {method}-Anfrage hat keinen Inhalt.",
         "branch_invalid": "„{id}“ kann keinen Zweig benennen: nutze Kleinbuchstaben, Ziffern und _, jeweils einmal.",
         "config_invalid": "Die Einstellungen lassen sich nicht lesen: {detail}",
+        "consent_question": "Stell die Frage zur Aufnahme nur in einem Menü. Verbinde nur die genannte Taste mit der Gesprächsaufnahme.",
         "date_invalid": "Gib Daten als JJJJ-MM-TT ein, das erste nicht nach dem letzten.",
         "destination_invalid": "Dieses Ziel gibt es nicht, oder es ist außer Reichweite.",
         "digits_range_invalid": "Höchstens Ziffern darf nicht kleiner sein als mindestens Ziffern.",

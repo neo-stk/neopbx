@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Een {method}-verzoek heeft geen inhoud.",
         "branch_invalid": "\"{id}\" kan geen tak benoemen: gebruik kleine letters, cijfers en _, elk één keer.",
         "config_invalid": "De instellingen zijn niet te lezen: {detail}",
+        "consent_question": "Vraag alleen in een menu om toestemming voor opname. Koppel alleen de genoemde toets aan de stap voor gespreksopname.",
         "date_invalid": "Voer datums in als JJJJ-MM-DD, de eerste niet na de laatste.",
         "destination_invalid": "Deze bestemming bestaat niet of is buiten bereik.",
         "digits_range_invalid": "Hoogstens cijfers mag niet minder zijn dan minstens cijfers.",

@@ -8918,6 +8918,7 @@
         "body_not_allowed": "Zapytanie {method} nie ma treści.",
         "branch_invalid": "„{id}” nie może nazywać gałęzi: użyj małych liter, cyfr i _, każdej nazwy raz.",
         "config_invalid": "Ustawień nie da się odczytać: {detail}",
+        "consent_question": "O zgodę na nagrywanie pytaj tylko w menu. Z krokiem nagrywania rozmowy połącz tylko klawisz podany w pytaniu.",
         "date_invalid": "Wpisz daty jako RRRR-MM-DD, pierwszą nie po ostatniej.",
         "destination_invalid": "Ten cel nie istnieje lub jest poza zasięgiem.",
         "digits_range_invalid": "Najwięcej cyfr nie może być mniej niż najmniej cyfr.",

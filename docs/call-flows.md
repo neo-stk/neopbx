@@ -339,6 +339,8 @@ The command line has the same as `neopbx call-flows` ([neopbx call-flows](https:
 `closed_hours` (the office hours, then the team or a message by mail), `menu` (1 for sales, 2 for
 support), `recording_consent` (press 1 after the question to agree to recording the conversation;
 an early key, silence, another key, a hang-up or a failed question never grants consent).
+The press must start after the question finishes. Holding a key through the end does not count.
+Use the recording question only in a menu and connect only the key it names to the recording step.
 The call record shows when the question finished playing and the answer, or why there was none.
 Changing the key also changes the spoken question. Other templates include
 `survey_after_call` (the call goes to the team; when the other side hangs up first, the

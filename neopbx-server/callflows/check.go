@@ -98,6 +98,7 @@ const (
 	// the caller says nothing or presses a wrong key, so silence counts as
 	// agreement (P100).
 	FindRecordWithoutYes = "record_without_yes"
+	FindConsentQuestion  = "consent_question"
 )
 
 // FindingCodes lists every code, so a test can check each has its
@@ -107,7 +108,7 @@ var FindingCodes = []string{FindFormat, FindNoStart, FindManyStarts, FindTooMany
 	FindVariableType, FindTooManyVars, FindEdgeFrom, FindEdgeTo, FindEdgePort, FindEdgeTwice, FindPortOpen,
 	FindUnreachable, FindLoop, FindQuickLoop, FindLimits, FindTimeZone, FindLanguage, FindLanguageSounds, FindSelfTransfer, FindFlowRound, FindPrompt, FindPromptVar, FindItem,
 	FindDestination, FindSchedule, FindExtension, FindProvider, FindSecret, FindKey, FindBranch, FindTime, FindDate,
-	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindEventName, FindFlow, FindTag, FindRecordWithoutYes}
+	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion}
 
 // Env is what the check asks the server: whether the prompts,
 // destinations, schedules, extensions and secrets a document names
@@ -213,7 +214,8 @@ type CompiledNode struct {
 	Component *Component
 	Config    any
 	// Next maps each output port to the node it leads to.
-	Next map[string]string
+	Next            map[string]string
+	invalidQuestion bool
 }
 
 // Expr returns a parsed expression of the program.
@@ -685,32 +687,40 @@ func (c *checker) recordWithoutYes() {
 	for _, id := range slices.Sorted(maps.Keys(c.prog.Nodes)) {
 		n := c.prog.Nodes[id]
 		for _, port := range noAnswerPorts[n.Type] {
-			next := []string{n.Next[port]}
-			seen := map[string]bool{}
-			for len(next) > 0 {
-				at := next[0]
-				next = next[1:]
-				m, ok := c.prog.Nodes[at]
-				if !ok || seen[at] || n.ID == at {
-					continue
-				}
-				seen[at] = true
-				if _, asks := noAnswerPorts[m.Type]; asks {
-					continue
-				}
-				if cfg, ok := m.Config.(*RecordCallConfig); ok {
-					if cfg.Record == "yes" && !warned[at] {
-						warned[at] = true
-						c.node = m
-						c.add(SeverityWarning, FindRecordWithoutYes, "record", nil)
-						c.node = nil
-					}
-					continue
-				}
-				for _, to := range slices.Sorted(maps.Values(m.Next)) {
-					next = append(next, to)
+			for _, step := range c.recordingSteps(n.Next[port]) {
+				if !warned[step.ID] {
+					warned[step.ID] = true
+					c.node = step
+					c.add(SeverityWarning, FindRecordWithoutYes, "record", nil)
+					c.node = nil
 				}
 			}
 		}
 	}
+}
+
+func (c *checker) recordingSteps(start string) []*CompiledNode {
+	var steps []*CompiledNode
+	next := []string{start}
+	seen := map[string]bool{}
+	for len(next) > 0 {
+		at := next[0]
+		next = next[1:]
+		step := c.prog.Nodes[at]
+		if step == nil || seen[at] {
+			continue
+		}
+		seen[at] = true
+		if _, asks := noAnswerPorts[step.Type]; asks {
+			continue
+		}
+		if cfg, ok := step.Config.(*RecordCallConfig); ok {
+			if cfg.Record == "yes" {
+				steps = append(steps, step)
+			}
+			continue
+		}
+		next = append(next, slices.Sorted(maps.Values(step.Next))...)
+	}
+	return steps
 }

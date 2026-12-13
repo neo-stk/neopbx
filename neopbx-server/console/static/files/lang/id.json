@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Permintaan {method} tidak memiliki isi.",
         "branch_invalid": "\"{id}\" tidak dapat menjadi nama cabang: gunakan huruf kecil, angka, dan _, masing-masing sekali.",
         "config_invalid": "Pengaturan tidak terbaca: {detail}",
+        "consent_question": "Tanyakan izin merekam hanya di menu. Hubungkan hanya tombol yang disebutkan dalam pertanyaan ke langkah perekaman panggilan.",
         "date_invalid": "Masukkan tanggal sebagai YYYY-MM-DD, yang pertama tidak setelah yang terakhir.",
         "destination_invalid": "Tujuan ini tidak ada atau di luar jangkauan.",
         "digits_range_invalid": "Digit terbanyak tidak boleh kurang dari digit paling sedikit.",

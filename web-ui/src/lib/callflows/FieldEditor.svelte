@@ -189,7 +189,13 @@
 		value: o,
 		label: choiceLabel(o)
 	}))}
-	<Field {label} hint={fieldHint(field.name)} error={errorText} width="medium" required={field.required}>
+	<Field
+		{label}
+		hint={fieldHint(field.name)}
+		error={errorText}
+		width={field.name === 'record' ? 'host' : 'medium'}
+		required={field.required}
+	>
 		{#snippet children(f)}<Select
 				{...f}
 				{options}

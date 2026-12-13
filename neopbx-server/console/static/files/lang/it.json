@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Una richiesta {method} non ha corpo.",
         "branch_invalid": "\"{id}\" non può nominare un ramo: usa lettere minuscole, cifre e _, una volta ciascuno.",
         "config_invalid": "Le impostazioni non si leggono: {detail}",
+        "consent_question": "Chiedi il consenso alla registrazione solo in un menu. Collega alla registrazione della chiamata solo il tasto indicato nella domanda.",
         "date_invalid": "Inserisci le date come AAAA-MM-GG, la prima non dopo l'ultima.",
         "destination_invalid": "Questa destinazione non esiste o è fuori portata.",
         "digits_range_invalid": "Le cifre massime non possono essere meno delle cifre minime.",

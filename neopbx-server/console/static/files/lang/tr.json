@@ -8916,6 +8916,7 @@
         "body_not_allowed": "{method} isteği gövde almaz.",
         "branch_invalid": "\"{id}\" bir dalın adı olamaz: küçük harf, rakam ve _ kullan, her biri bir kez.",
         "config_invalid": "Ayarlar okunamıyor: {detail}",
+        "consent_question": "Kayıt iznini yalnızca menüde sorun. Görüşmeyi kaydetme adımına yalnızca soruda belirtilen tuşu bağlayın.",
         "date_invalid": "Tarihleri YYYY-AA-GG olarak gir, ilki sonuncudan sonra olmasın.",
         "destination_invalid": "Bu hedef yok veya erişilemez.",
         "digits_range_invalid": "En çok rakam, en az rakamdan küçük olmamalı.",

@@ -8916,6 +8916,7 @@
         "body_not_allowed": "{method} 请求没有正文。",
         "branch_invalid": "\"{id}\" 不能作为分支名称：请使用小写字母、数字和 _，且各不相同。",
         "config_invalid": "无法读取设置：{detail}",
+        "consent_question": "请仅在菜单中询问是否同意录音。只有问题中指定的按键可以连接到通话录音步骤。",
         "date_invalid": "日期格式为 YYYY-MM-DD，第一天不能晚于最后一天。",
         "destination_invalid": "此目的地不存在或无法使用。",
         "digits_range_invalid": "最多位数不能少于最少位数。",

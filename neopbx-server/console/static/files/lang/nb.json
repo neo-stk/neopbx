@@ -8916,6 +8916,7 @@
         "body_not_allowed": "En {method}-forespørsel har ikke innhold.",
         "branch_invalid": "«{id}» kan ikke navngi en gren: bruk små bokstaver, sifre og _, én gang hver.",
         "config_invalid": "Innstillingene kan ikke leses: {detail}",
+        "consent_question": "Spør om opptak bare i en meny. Koble bare tasten som nevnes i spørsmålet til opptak av samtalen.",
         "date_invalid": "Skriv inn datoer som ÅÅÅÅ-MM-DD, den første ikke etter den siste.",
         "destination_invalid": "Dette målet finnes ikke eller er utenfor rekkevidde.",
         "digits_range_invalid": "Høyst sifre kan ikke være færre enn minst sifre.",

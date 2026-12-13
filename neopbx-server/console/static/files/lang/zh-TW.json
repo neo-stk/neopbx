@@ -8916,6 +8916,7 @@
         "body_not_allowed": "{method} 請求沒有內文。",
         "branch_invalid": "\"{id}\" 不能作為分支名稱：請使用小寫字母、數字和 _，且各不相同。",
         "config_invalid": "無法讀取設定：{detail}",
+        "consent_question": "請只在選單中詢問是否同意錄音。只有問題中指定的按鍵可以連到通話錄音步驟。",
         "date_invalid": "日期格式為 YYYY-MM-DD，第一天不能晚於最後一天。",
         "destination_invalid": "這個目的地不存在或無法使用。",
         "digits_range_invalid": "最多位數不能少於最少位數。",

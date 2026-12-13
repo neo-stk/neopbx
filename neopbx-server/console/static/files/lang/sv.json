@@ -8916,6 +8916,7 @@
         "body_not_allowed": "En {method}-förfrågan har inget innehåll.",
         "branch_invalid": "\"{id}\" kan inte namnge en gren: använd små bokstäver, siffror och _, en gång var.",
         "config_invalid": "Inställningarna går inte att läsa: {detail}",
+        "consent_question": "Fråga bara om inspelning i en meny. Koppla bara knappen som nämns i frågan till steget för samtalsinspelning.",
         "date_invalid": "Ange datum som ÅÅÅÅ-MM-DD, det första inte efter det sista.",
         "destination_invalid": "Det här målet finns inte eller är utom räckhåll.",
         "digits_range_invalid": "Högst siffror får inte vara färre än minst siffror.",

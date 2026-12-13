@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Yêu cầu {method} không có nội dung.",
         "branch_invalid": "\"{id}\" không thể làm tên nhánh: dùng chữ thường, chữ số và _, mỗi tên một lần.",
         "config_invalid": "Không đọc được cài đặt: {detail}",
+        "consent_question": "Chỉ hỏi về việc ghi âm trong menu. Chỉ nối phím được nêu trong câu hỏi với bước ghi âm cuộc gọi.",
         "date_invalid": "Nhập ngày dạng YYYY-MM-DD, ngày đầu không sau ngày cuối.",
         "destination_invalid": "Đích này không tồn tại hoặc nằm ngoài phạm vi.",
         "digits_range_invalid": "Số chữ số nhiều nhất không được ít hơn số chữ số ít nhất.",

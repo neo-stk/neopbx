@@ -58,20 +58,21 @@ type app struct {
 	quick     int
 	loops     map[string]int
 
-	node      *CompiledNode
-	st        state
-	playback  asterisk.PlaybackID
-	recording string
-	digits    string
-	typeahead string
-	question  bool
-	yesKey    string
-	noInput   int
-	invalid   int
-	next      func(c *engine.Call)
-	token     int
-	cancel    context.CancelFunc
-	recorded  int
+	node          *CompiledNode
+	st            state
+	playback      asterisk.PlaybackID
+	recording     string
+	digits        string
+	typeahead     string
+	question      bool
+	questionEnded time.Time
+	yesKey        string
+	noInput       int
+	invalid       int
+	next          func(c *engine.Call)
+	token         int
+	cancel        context.CancelFunc
+	recorded      int
 	// recordStart is when the running recording started.
 	recordStart time.Time
 	// segment is the position of the flow's segment in the call's journal
@@ -330,6 +331,14 @@ func (a *app) goTo(c *engine.Call, id string) {
 	a.node, a.st, a.noInput, a.invalid, a.digits = n, stIdle, 0, 0, ""
 	a.path = append(a.path, id)
 	a.trace(c, "entered", "", "")
+	if n.invalidQuestion {
+		c.SetValue(engine.ValueRecording, "no")
+		a.consent(c, "failed")
+		a.trace(c, "end", "", FindConsentQuestion)
+		a.closeSegment(c, ResultError)
+		a.notAvailable(c)
+		return
+	}
 	switch cfg := n.Config.(type) {
 	case *StartConfig:
 		a.leave(c, "next", "")
@@ -692,6 +701,7 @@ func (a *app) questionFailed(c *engine.Call) {
 func (a *app) prompt(c *engine.Call, list []Item) {
 	if _, menu := a.node.Config.(*MenuConfig); menu && slices.ContainsFunc(list, func(item Item) bool { return item.Prompt == "recording.ask_key" }) {
 		a.question, a.yesKey, a.typeahead = true, "", ""
+		a.questionEnded = time.Time{}
 		c.SetValue(valueConsent, nil)
 		c.SetValue(engine.ValueRecording, "no")
 	}
@@ -812,6 +822,7 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 				a.questionFailed(c)
 				return
 			}
+			a.questionEnded = ev.Time()
 			a.consent(c, "asked")
 		}
 		if next := a.next; next != nil {
@@ -820,6 +831,9 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 	case asterisk.ChannelDTMF:
 		if leg != c.Caller() {
+			return
+		}
+		if a.question && (a.questionEnded.IsZero() || ev.Duration <= 0 || ev.Time().Add(-ev.Duration).Before(a.questionEnded)) {
 			return
 		}
 		a.dtmf(c, ev.Digit)

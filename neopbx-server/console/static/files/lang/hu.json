@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Egy {method} kérésnek nincs törzse.",
         "branch_invalid": "A(z) „{id}” nem nevezhet meg ágat: használj kisbetűket, számjegyeket és _-t, mindegyiket egyszer.",
         "config_invalid": "A beállítások nem olvashatók: {detail}",
+        "consent_question": "A rögzítésről csak menüben kérdezz. Csak a kérdésben megnevezett gombot kösd a hívás rögzítéséhez.",
         "date_invalid": "A dátumokat ÉÉÉÉ-HH-NN alakban add meg, az első ne legyen az utolsó után.",
         "destination_invalid": "Ez a cél nem létezik, vagy nem érhető el.",
         "digits_range_invalid": "A legfeljebb számjegy nem lehet kevesebb a legalább számjegynél.",

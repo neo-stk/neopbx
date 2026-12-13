@@ -8916,6 +8916,7 @@
         "body_not_allowed": "{method}-pyynnöllä ei ole sisältöä.",
         "branch_invalid": "\"{id}\" ei voi nimetä haaraa: käytä pieniä kirjaimia, numeroita ja _, kutakin kerran.",
         "config_invalid": "Asetuksia ei voi lukea: {detail}",
+        "consent_question": "Kysy tallennuslupa vain valikossa. Yhdistä puhelun tallennukseen vain kysymyksessä mainittu näppäin.",
         "date_invalid": "Anna päivämäärät muodossa VVVV-KK-PP, ensimmäinen ei viimeisen jälkeen.",
         "destination_invalid": "Tätä kohdetta ei ole, tai se ei ole ulottuvilla.",
         "digits_range_invalid": "Enintään numeroita ei saa olla vähemmän kuin vähintään numeroita.",

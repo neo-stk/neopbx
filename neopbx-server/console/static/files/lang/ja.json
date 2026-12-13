@@ -8916,6 +8916,7 @@
         "body_not_allowed": "{method} リクエストには本文がありません。",
         "branch_invalid": "\"{id}\" は分岐名にできません。小文字、数字、_ を使い、重複させないでください。",
         "config_invalid": "設定を読み取れません: {detail}",
+        "consent_question": "録音の同意はメニューでのみ確認してください。通話録音のステップには、質問で案内したキーだけを接続してください。",
         "date_invalid": "日付は YYYY-MM-DD で入力し、開始日は終了日より後にしないでください。",
         "destination_invalid": "この宛先は存在しないか、利用できません。",
         "digits_range_invalid": "最大桁数は最小桁数より小さくできません。",

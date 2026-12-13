@@ -8916,6 +8916,7 @@
         "body_not_allowed": "{method} 요청에는 본문이 없습니다.",
         "branch_invalid": "\"{id}\"은(는) 분기 이름이 될 수 없습니다. 소문자, 숫자, _를 쓰고 각각 한 번만 쓰세요.",
         "config_invalid": "설정을 읽을 수 없습니다: {detail}",
+        "consent_question": "녹음 동의는 메뉴에서만 요청하세요. 질문에서 안내한 키만 통화 녹음 단계에 연결하세요.",
         "date_invalid": "날짜는 YYYY-MM-DD로 입력하고, 첫날이 마지막 날보다 늦지 않게 하세요.",
         "destination_invalid": "이 목적지가 없거나 사용할 수 없습니다.",
         "digits_range_invalid": "최대 자릿수는 최소 자릿수보다 작을 수 없습니다.",

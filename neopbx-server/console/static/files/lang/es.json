@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Una petición {method} no lleva cuerpo.",
         "branch_invalid": "«{id}» no puede nombrar una rama: usa minúsculas, cifras y _, una vez cada uno.",
         "config_invalid": "Los ajustes no se pueden leer: {detail}",
+        "consent_question": "Pregunta por la grabación solo en un menú. Conecta solo la tecla indicada en la pregunta al paso de grabación de la llamada.",
         "date_invalid": "Escribe las fechas como AAAA-MM-DD, la primera no después de la última.",
         "destination_invalid": "Este destino no existe o está fuera de alcance.",
         "digits_range_invalid": "El máximo de cifras no puede ser menor que el mínimo.",

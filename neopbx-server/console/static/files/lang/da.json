@@ -8916,6 +8916,7 @@
         "body_not_allowed": "En {method}-forespørgsel har intet indhold.",
         "branch_invalid": "\"{id}\" kan ikke navngive en gren: brug små bogstaver, cifre og _, én gang hver.",
         "config_invalid": "Indstillingerne kan ikke læses: {detail}",
+        "consent_question": "Brug kun spørgsmålet om optagelse i en menu. Kun den nævnte tast må føre til optagelse af samtalen.",
         "date_invalid": "Indtast datoer som ÅÅÅÅ-MM-DD, den første ikke efter den sidste.",
         "destination_invalid": "Denne destination findes ikke eller er uden for rækkevidde.",
         "digits_range_invalid": "Højst cifre må ikke være færre end mindst cifre.",

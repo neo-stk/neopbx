@@ -147,8 +147,16 @@ func (c *checker) prompts(field string, items []Item, required bool) {
 		c.err(FindRange, field, map[string]string{"min": "0", "max": "20"})
 		return
 	}
+	asked := false
 	for i, it := range items {
 		f := fmt.Sprintf("%s.%d", field, i)
+		if it.Prompt == "recording.ask_key" {
+			if asked || !c.consentKeyMatches(it.Vars["key"]) {
+				c.node.invalidQuestion = true
+				c.err(FindConsentQuestion, f+".prompt", nil)
+			}
+			asked = true
+		}
 		kinds := 0
 		for _, s := range []string{it.Prompt, it.Text, it.Recording} {
 			if s != "" {
@@ -171,6 +179,23 @@ func (c *checker) prompts(field string, items []Item, required bool) {
 			c.expression(f+".recording", it.Recording, expr.String)
 		}
 	}
+}
+
+func (c *checker) consentKeyMatches(source string) bool {
+	menu, ok := c.node.Config.(*MenuConfig)
+	if !ok {
+		return false
+	}
+	key := strings.TrimSpace(source)
+	if len(key) != 3 || key[0] != '\'' || key[2] != '\'' || !slices.Contains(menu.Options, key[1:2]) {
+		return false
+	}
+	for port, next := range c.node.Next {
+		if (port == key[1:2]) != (len(c.recordingSteps(next)) > 0) {
+			return false
+		}
+	}
+	return c.node.Next[key[1:2]] != ""
 }
 
 func (c *checker) prompt(field string, it Item) {

@@ -8916,6 +8916,7 @@
         "body_not_allowed": "Um pedido {method} não tem corpo.",
         "branch_invalid": "\"{id}\" não pode nomear um ramo: use letras minúsculas, algarismos e _, uma vez cada.",
         "config_invalid": "As definições não se leem: {detail}",
+        "consent_question": "Peça autorização para gravar apenas num menu. Ligue apenas a tecla indicada na pergunta ao passo de gravação da chamada.",
         "date_invalid": "Introduza as datas como AAAA-MM-DD, a primeira não depois da última.",
         "destination_invalid": "Este destino não existe ou está fora de alcance.",
         "digits_range_invalid": "O máximo de algarismos não pode ser menor que o mínimo.",

@@ -46,7 +46,10 @@
 	const free = $derived(freeKeys(node));
 	const sayings = $derived(promptOptions.filter((p) => OPTION_PROMPT.test(p.value)));
 	/** The first option prompt no key says yet, for a new option */
-	const nextSaying = $derived(sayings.find((p) => !options.some((o) => o.says === p.value))?.value ?? '');
+	const nextSaying = $derived(
+		sayings.find((p) => p.value !== 'recording.ask_key' && !options.some((o) => o.says === p.value))?.value ??
+			''
+	);
 </script>
 
 <fieldset class="menu-options">

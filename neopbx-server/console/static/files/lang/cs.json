@@ -8917,6 +8917,7 @@
         "body_not_allowed": "Požadavek {method} nemá tělo.",
         "branch_invalid": "„{id}“ nemůže pojmenovat větev: použij malá písmena, číslice a _, každý název jednou.",
         "config_invalid": "Nastavení nelze přečíst: {detail}",
+        "consent_question": "Na souhlas s nahráváním se ptejte jen v nabídce. K nahrávání hovoru veďte jen uvedenou klávesu.",
         "date_invalid": "Zadej data jako RRRR-MM-DD, první ne po posledním.",
         "destination_invalid": "Tento cíl neexistuje nebo je mimo dosah.",
         "digits_range_invalid": "Nejvíce číslic nesmí být méně než nejméně číslic.",

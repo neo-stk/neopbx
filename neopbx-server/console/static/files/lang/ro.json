@@ -8917,6 +8917,7 @@
         "body_not_allowed": "O cerere {method} nu are conținut.",
         "branch_invalid": "„{id}” nu poate numi o ramură: folosește litere mici, cifre și _, câte o dată.",
         "config_invalid": "Setările nu se pot citi: {detail}",
+        "consent_question": "Cere acordul pentru înregistrare doar într-un meniu. Conectează la pasul de înregistrare a apelului doar tasta indicată în întrebare.",
         "date_invalid": "Introdu datele ca AAAA-LL-ZZ, prima nu după ultima.",
         "destination_invalid": "Această destinație nu există sau e în afara accesului.",
         "digits_range_invalid": "Cel mult cifre nu poate fi mai mic decât cel puțin cifre.",
