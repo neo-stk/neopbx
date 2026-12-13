@@ -437,6 +437,9 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	}
 	g := authn.Grants(r)
 	sc := transcripts.Scope{OwnExtension: h.ownExtension(r)}
+	if principal := authn.From(r); principal != nil && g.ActsForSelf() {
+		sc.OwnAccount = principal.Account.ID
+	}
 	sc.RecordingCond, sc.RecordingArgs = g.Scope("recording.view").SQL("r.department_id")
 	vc, va := g.Scope(vmroutes.PermView).SQL("b.department_id")
 	ec, ea := g.Scope(vmroutes.PermEdit).SQL("b.department_id")

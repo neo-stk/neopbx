@@ -86,9 +86,22 @@ func SaveSettings(ctx context.Context, tx *store.Tx, s Settings, now time.Time) 
 // box the extension's. It reports whether it changed anything.
 func EnsureBoxes(ctx context.Context, q store.Querier, delivery string, now time.Time) (bool, error) {
 	ts := store.TimeValue(now)
-	res, err := q.Exec(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, delivery, created_at, updated_at)
-		SELECT 'extension', e.department_id, e.id, ?, ?, ? FROM extensions e
-		WHERE NOT EXISTS (SELECT 1 FROM voicemail_boxes b WHERE b.extension_id = e.id) ORDER BY e.id`, delivery, ts, ts)
+	res, err := q.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = NULL
+		WHERE extension_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM extensions e
+			WHERE e.id = voicemail_boxes.extension_id AND e.account_id IS NOT DISTINCT FROM voicemail_boxes.account_id)`)
+	if err != nil {
+		return false, err
+	}
+	detached, _ := res.RowsAffected()
+	res, err = q.Exec(ctx, `UPDATE voicemail_boxes SET extension_id = (SELECT e.id FROM extensions e WHERE e.account_id = voicemail_boxes.account_id)
+		WHERE extension_id IS NULL AND account_id IS NOT NULL AND EXISTS (SELECT 1 FROM extensions e WHERE e.account_id = voicemail_boxes.account_id)`)
+	if err != nil {
+		return false, err
+	}
+	attached, _ := res.RowsAffected()
+	res, err = q.Exec(ctx, `INSERT INTO voicemail_boxes (kind, department_id, extension_id, account_id, delivery, created_at, updated_at)
+		SELECT 'extension', e.department_id, e.id, e.account_id, ?, ?, ? FROM extensions e
+		WHERE NOT EXISTS (SELECT 1 FROM voicemail_boxes b WHERE b.extension_id = e.id) ORDER BY e.id ON CONFLICT DO NOTHING`, delivery, ts, ts)
 	if err != nil {
 		return false, err
 	}
@@ -99,12 +112,12 @@ func EnsureBoxes(ctx context.Context, q store.Querier, delivery string, now time
 		return false, err
 	}
 	moved, _ := res.RowsAffected()
-	return made+moved > 0, nil
+	return detached+attached+made+moved > 0, nil
 }
 
 // boxColumns are the columns scanBox reads; the counts come from the
 // messages and the number from the extension or the number space.
-const boxColumns = `b.id, b.kind, b.department_id, b.extension_id,
+const boxColumns = `b.id, b.kind, b.department_id, COALESCE(b.account_id, 0), b.extension_id,
 	COALESCE(e.number, n.number, ''), CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END,
 	b.enabled, b.take_unanswered, b.pin_hash, b.pin_failures, b.locked_until, b.skip_pin_own_device, b.play_caller_id, b.play_received_at,
 	b.language, b.temporary_greeting, b.temporary_until, b.delivery, b.mail_address,
@@ -122,7 +135,7 @@ func scanBox(s interface{ Scan(...any) error }) (Box, error) {
 	var ext *int64
 	var enabled, take, skip, playCaller, playAt, temp int
 	var locked, until httpx.Time
-	err := s.Scan(&b.ID, &b.Kind, &b.DepartmentID, &ext, &b.Number, &b.Name, &enabled, &take, &b.pinHash, &b.failures, &locked,
+	err := s.Scan(&b.ID, &b.Kind, &b.DepartmentID, &b.AccountID, &ext, &b.Number, &b.Name, &enabled, &take, &b.pinHash, &b.failures, &locked,
 		&skip, &playCaller, &playAt, &b.Language, &temp, &until, &b.Delivery, &b.MailAddress,
 		&b.Operator.Kind, &b.Operator.ID, &b.MaxMessages, &b.CreatedAt, &b.UpdatedAt,
 		&b.NewMessages, &b.TotalMessages, &b.SizeBytes)
@@ -202,15 +215,19 @@ type BoxFilter struct {
 	Kind         string
 	DepartmentID int64
 	// Search matches the number or the name.
-	Search string
-	// ExtensionID lists the boxes an extension owns or is a member of.
-	ExtensionID int64
+	Search    string
+	AccountID int64
 }
 
 // ListBoxes lists the boxes in scope, by number.
 func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFilter, limit, offset int) ([]Box, int, error) {
 	scoped, args := scope.SQL("b.department_id")
-	cond := "(b.extension_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
+	cond := "(b.extension_id IS NOT NULL OR b.account_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
+	if f.AccountID != 0 {
+		cond = scoped + ` AND (b.account_id = ? OR (b.kind = 'shared' AND EXISTS (SELECT 1 FROM voicemail_box_members x
+			JOIN extensions member ON member.id = x.extension_id WHERE x.box_id = b.id AND member.account_id = ?)))`
+		args = append(args, f.AccountID, f.AccountID)
+	}
 	if f.Kind != "" {
 		cond += ` AND b.kind = ?`
 		args = append(args, f.Kind)
@@ -218,10 +235,6 @@ func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFi
 	if f.DepartmentID != 0 {
 		cond += ` AND b.department_id = ?`
 		args = append(args, f.DepartmentID)
-	}
-	if f.ExtensionID != 0 {
-		cond += ` AND (b.extension_id = ? OR EXISTS (SELECT 1 FROM voicemail_box_members x WHERE x.box_id = b.id AND x.extension_id = ?))`
-		args = append(args, f.ExtensionID, f.ExtensionID)
 	}
 	if f.Search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
@@ -266,7 +279,7 @@ type ForwardTarget struct {
 // ownExtensionID > 0, that extension's own mailbox and, outside
 // multi-company mode, the specific shared mailboxes it is a member of),
 // ordered by number.
-func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope, ownExtensionID int64, multiCompany bool, search string, limit, offset int) ([]ForwardTarget, int, error) {
+func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope, ownExtensionID int64, multiCompany bool, source *Box, search string, limit, offset int) ([]ForwardTarget, int, error) {
 	scoped, args := scope.SQL("b.department_id")
 	if !scope.All && ownExtensionID > 0 {
 		if multiCompany {
@@ -278,6 +291,14 @@ func ListForwardTargets(ctx context.Context, q store.Querier, scope access.Scope
 		}
 	}
 	cond := "b.enabled = 1 AND (b.extension_id IS NOT NULL OR b.kind = 'shared') AND " + scoped
+	if source != nil {
+		cond += " AND b.id <> ?"
+		args = append(args, source.ID)
+		if multiCompany {
+			cond += " AND b.department_id = ?"
+			args = append(args, source.DepartmentID)
+		}
+	}
 	if search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(search)) + "%"
 		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END) LIKE ? ESCAPE '\')`
@@ -631,7 +652,7 @@ func deleteBox(ctx context.Context, tx *store.Tx, id int64) ([]string, calling.R
 
 // orphanBoxes lists the boxes whose extension was deleted.
 func orphanBoxes(ctx context.Context, q store.Querier) ([]int64, error) {
-	rows, err := q.Query(ctx, `SELECT id FROM voicemail_boxes WHERE kind = 'extension' AND extension_id IS NULL`)
+	rows, err := q.Query(ctx, `SELECT id FROM voicemail_boxes WHERE kind = 'extension' AND extension_id IS NULL AND account_id IS NULL`)
 	if err != nil {
 		return nil, err
 	}

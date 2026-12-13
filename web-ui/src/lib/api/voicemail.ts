@@ -59,6 +59,10 @@ export const MyBox = v.object({ ...boxEntries, own: v.boolean() });
 export type MyBox = v.InferOutput<typeof MyBox>;
 export const MyBoxPage = pageOf(MyBox);
 
+const ForwardTarget = v.pick(Box, ['id', 'kind', 'number', 'name']);
+export type ForwardTarget = v.InferOutput<typeof ForwardTarget>;
+const ForwardTargetPage = pageOf(ForwardTarget);
+
 export const Message = v.object({
 	id: v.string(),
 	box_id: v.string(),
@@ -123,6 +127,21 @@ const id = (s: string) => encodeURIComponent(s);
 
 export function listMyBoxes(signal?: AbortSignal): Promise<v.InferOutput<typeof MyBoxPage>> {
 	return api(wrapped(MyBoxPage), '/api/voicemail/my-boxes', { query: { limit: 200, offset: 0 }, signal });
+}
+
+export async function listForwardTargets(
+	sourceBoxId: string,
+	signal?: AbortSignal
+): Promise<ForwardTarget[]> {
+	const targets: ForwardTarget[] = [];
+	for (;;) {
+		const page = await api(wrapped(ForwardTargetPage), '/api/voicemail/forward-targets', {
+			query: { source_box_id: sourceBoxId, limit: 500, offset: targets.length },
+			signal
+		});
+		targets.push(...page.items);
+		if (!page.items.length || targets.length >= page.total) return targets;
+	}
 }
 
 export interface BoxQuery {

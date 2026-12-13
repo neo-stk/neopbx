@@ -377,13 +377,13 @@ func TestOwnCallVoicemailAndReplyRoutes(t *testing.T) {
 
 		// Enable voicemail boxes for Uma, Carol and Dave; leave Bob's voicemail off.
 		var umaBoxID string
-		for _, pair := range []struct{ id, dept, name string }{
-			{x201, main, "Uma Example"},
-			{x203, main, "Carol Example"},
-			{x204, sales, "Dave Sales"},
+		for _, pair := range []struct{ id, dept, account, name string }{
+			{x201, main, uma, "Uma Example"},
+			{x203, main, carol, "Carol Example"},
+			{x204, sales, dave, "Dave Sales"},
 		} {
-			if _, err := db.Exec(ctx, `INSERT INTO voicemail_boxes (department_id, kind, extension_id, name, enabled, delivery, pin_hash, created_at, updated_at)
-				VALUES (?, 'extension', ?, ?, 1, 'keep', '', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z')`, pair.dept, pair.id, pair.name); err != nil {
+			if _, err := db.Exec(ctx, `INSERT INTO voicemail_boxes (department_id, kind, extension_id, account_id, name, enabled, delivery, pin_hash, created_at, updated_at)
+				VALUES (?, 'extension', ?, ?, ?, 1, 'keep', '', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z')`, pair.dept, pair.id, pair.account, pair.name); err != nil {
 				t.Fatal(err)
 			}
 		}

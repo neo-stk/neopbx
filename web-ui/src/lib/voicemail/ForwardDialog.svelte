@@ -1,12 +1,12 @@
-<!--
-  Forward a copy of a message to another box: the person's other boxes,
-  and with voicemail.view every box it reaches.
--->
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { forwardMessage, listBoxes, type Box, type Message, type MyBox } from '#lib/api/voicemail.ts';
+	import {
+		forwardMessage,
+		listForwardTargets,
+		type ForwardTarget,
+		type Message,
+		type MyBox
+	} from '#lib/api/voicemail.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -18,38 +18,41 @@
 	interface Props {
 		message: Message;
 		box: MyBox;
-		boxes: readonly MyBox[];
 		onclose: () => void;
 		onforwarded: () => void;
 	}
 
-	let { message, box, boxes, onclose, onforwarded }: Props = $props();
+	let { message, box, onclose, onforwarded }: Props = $props();
 
-	let more = $state.raw<Box[]>([]);
-	$effect(() => {
-		if (!can('voicemail.view')) return;
-		untrack(() => {
-			listBoxes({ limit: 500, offset: 0 })
-				.then((p) => (more = p.items))
-				.catch(() => (more = []));
-		});
-	});
-
-	const options = $derived.by(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this derivation
-		const seen = new Set<string>([box.id]);
-		const out: { value: string; label: string }[] = [{ value: '', label: t('voicemail.forward_pick') }];
-		for (const b of [...boxes, ...more]) {
-			if (seen.has(b.id) || !b.enabled) continue;
-			seen.add(b.id);
-			out.push({ value: b.id, label: boxLabel(b) });
-		}
-		return out;
-	});
-
+	let targets = $state.raw<ForwardTarget[]>([]);
 	let target = $state('');
 	let busy = $state(false);
 	let error = $state('');
+
+	$effect(() => {
+		const controller = new AbortController();
+		targets = [];
+		target = '';
+		error = '';
+		listForwardTargets(box.id, controller.signal)
+			.then((items) => {
+				if (!controller.signal.aborted) targets = items;
+			})
+			.catch((err) => {
+				if (controller.signal.aborted) return;
+				error = err instanceof Error && err.message ? err.message : t('voicemail.list_failed');
+			});
+		return () => controller.abort();
+	});
+
+	const options = $derived.by(() => {
+		const out: { value: string; label: string }[] = [{ value: '', label: t('voicemail.forward_pick') }];
+		for (const item of targets) {
+			const label = boxLabel(item);
+			if (item.id !== box.id && label) out.push({ value: item.id, label });
+		}
+		return out;
+	});
 
 	async function send(e: SubmitEvent) {
 		e.preventDefault();

@@ -19,7 +19,11 @@ type Voicemail struct {
 // who may open the box over HTTP: the box's owner and shared-box member
 // extensions, and accounts holding voicemail.view or voicemail.edit in
 // the box's department.
-func PublishVoicemail(bus *events.Bus, typ string, v Voicemail, extensions []string) {
+func PublishVoicemail(bus *events.Bus, typ string, v Voicemail, extensions []string, owner int64) {
+	var accounts []int64
+	if owner != 0 {
+		accounts = []int64{owner}
+	}
 	publish(bus, &Message{
 		Type:      typ,
 		Voicemail: &v,
@@ -28,6 +32,7 @@ func PublishVoicemail(bus *events.Bus, typ string, v Voicemail, extensions []str
 			Permissions: []string{"voicemail.edit"},
 			Department:  parseID(v.DepartmentID),
 			Extensions:  extensions,
+			Accounts:    accounts,
 		},
 	})
 }
