@@ -9,6 +9,7 @@ import 'package:neopbx/app/app.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/api/app_session.dart';
 import 'package:neopbx/core/api/server_address.dart';
+import 'package:neopbx/core/events/live_events.dart';
 import 'package:neopbx/core/phone_systems/connection.dart';
 import 'package:neopbx/core/phone_systems/phone_system.dart';
 import 'package:neopbx/core/platform/app_permissions.dart';
@@ -477,7 +478,17 @@ void main() {
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(NeoPbxApp)));
 
-    await _waitFor(tester, () => serverA.activeSockets.length == 1 && serverA.statusReloads > 0);
+    bool connected(PhoneSystem system) =>
+        container.read(connectionProvider(system.id)).value?.liveEvents().state.status == LiveStatus.open;
+
+    await _waitFor(
+      tester,
+      () =>
+          serverA.activeSockets.length == 1 &&
+          serverA.statusReloads > 0 &&
+          serverA.chatReloads > 0 &&
+          connected(systemA),
+    );
     expect(serverB.activeSockets, isEmpty);
 
     // Switch active system to Oakridge: Fernhill's live socket closes and Oakridge opens one.
@@ -485,7 +496,11 @@ void main() {
     await tester.pump();
     await _waitFor(
       tester,
-      () => serverA.activeSockets.isEmpty && serverB.activeSockets.length == 1 && serverB.statusReloads > 0,
+      () =>
+          serverA.activeSockets.isEmpty &&
+          serverB.activeSockets.length == 1 &&
+          serverB.statusReloads > 0 &&
+          connected(systemB),
       describe: () => 'activeA=${serverA.activeSockets.length} activeB=${serverB.activeSockets.length}',
     );
 
@@ -496,14 +511,22 @@ void main() {
     await tester.pump();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    await _waitFor(tester, () => serverB.openedSockets.length == 2 && serverB.activeSockets.length == 1);
+    await _waitFor(
+      tester,
+      () => serverB.openedSockets.length == 2 && serverB.activeSockets.length == 1 && connected(systemB),
+    );
 
     // Removing Oakridge closes its socket and switches back to Fernhill.
+    final previousReloads = serverA.chatReloads;
     await tester.runAsync(() => container.read(phoneSystemsProvider.notifier).remove('oakridge'));
     await tester.pump();
     await _waitFor(
       tester,
-      () => serverB.activeSockets.isEmpty && serverA.activeSockets.length == 1 && serverA.chatReloads >= 2,
+      () =>
+          serverB.activeSockets.isEmpty &&
+          serverA.activeSockets.length == 1 &&
+          serverA.chatReloads > previousReloads &&
+          connected(systemA),
     );
 
     await tester.pumpWidget(const SizedBox.shrink());
