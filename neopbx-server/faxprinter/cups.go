@@ -526,11 +526,7 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 	return jobs, nil
 }
 
-func (c *CUPS) processingJob(reg Registration) (int32, time.Time) {
-	jobs, err := c.waitingJobs(reg)
-	if err != nil {
-		return 0, time.Time{}
-	}
+func processingJob(jobs map[int32]queuedJob) (int32, time.Time) {
 	var processing int32
 	var created time.Time
 	for id, job := range jobs {

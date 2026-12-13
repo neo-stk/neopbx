@@ -153,6 +153,22 @@ func (c *Control) waiting() *Waiting {
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil
 	}
+	jobs := c.snapshot(cups)
+	if jobs == nil {
+		return nil
+	}
+	count, since, err := waitingSummary(jobs)
+	if err != nil {
+		return nil
+	}
+	waiting := &Waiting{Count: count}
+	if waiting.Count > 0 {
+		waiting.Since = since.UTC().Format(time.RFC3339)
+	}
+	return waiting
+}
+
+func (c *Control) snapshot(cups *CUPS) map[int32]queuedJob {
 	jobs, err := cups.waitingJobs(c.Reg)
 	if err != nil {
 		return nil
@@ -167,15 +183,7 @@ func (c *Control) waiting() *Waiting {
 			c.offerIDs[id] = true
 		}
 	}
-	count, since, err := waitingSummary(jobs)
-	if err != nil {
-		return nil
-	}
-	waiting := &Waiting{Count: count}
-	if waiting.Count > 0 {
-		waiting.Since = since.UTC().Format(time.RFC3339)
-	}
-	return waiting
+	return jobs
 }
 
 func (c *Control) accepting() bool {
@@ -222,7 +230,7 @@ func (c *Control) delivery() *Delivery {
 	if !ok {
 		return nil
 	}
-	id, created := cups.processingJob(c.Reg)
+	id, created := processingJob(c.snapshot(cups))
 	if created.IsZero() || c.activatedAt.IsZero() {
 		return &Delivery{OfferOnly: true}
 	}

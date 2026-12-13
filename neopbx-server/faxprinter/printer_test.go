@@ -356,6 +356,7 @@ func TestPauseReportsConversionsUntilTheyAreListed(t *testing.T) {
 				}
 			}
 			check("2", 0)
+			jobs.pause(false)
 			release()
 			for range 2 {
 				select {
@@ -365,6 +366,11 @@ func TestPauseReportsConversionsUntilTheyAreListed(t *testing.T) {
 				}
 			}
 			check("0", 2)
+			for _, printout := range jobs.List() {
+				if printout.Delivery == nil || !printout.Delivery.OfferOnly {
+					t.Error("an earlier conversion looks fresh after resuming")
+				}
+			}
 		})
 	}
 }
@@ -766,7 +772,7 @@ func TestJobQueuedAcrossActivationWithoutDeliveryAttempt(t *testing.T) {
 }
 
 func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
-	for _, snapshot := range []string{"hello", "activation", "later"} {
+	for _, snapshot := range []string{"hello", "activation", "later", "delivery"} {
 		t.Run(snapshot, func(t *testing.T) {
 			queues, socket := startCUPSD(t)
 			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
@@ -779,7 +785,7 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 				queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800002}}
 				queues.states, queues.jobIDs = []int32{state}, []int32{id}
 			}
-			if snapshot != "later" {
+			if snapshot == "hello" || snapshot == "activation" {
 				setJob(71, 4)
 			}
 			if snapshot == "hello" {
@@ -796,6 +802,12 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 			if snapshot == "later" {
 				setJob(71, 4)
 				control.Waiting()
+			}
+			if snapshot == "delivery" {
+				setJob(71, jobProcessing)
+				if !control.delivery().OfferOnly {
+					t.Fatal("future job treated as fresh")
+				}
 			}
 			now = now.Add(3 * time.Second)
 			setJob(72, jobProcessing)

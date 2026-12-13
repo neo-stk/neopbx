@@ -47,6 +47,7 @@ type Jobs struct {
 	converts chan Document
 	pending  int
 	paused   bool
+	pausedAt time.Time
 	quitting bool
 	discard  bool
 	eof      bool
@@ -123,6 +124,9 @@ func (j *Jobs) begin() *admission {
 
 func (j *Jobs) pause(paused bool) {
 	j.mu.Lock()
+	if paused && !j.paused {
+		j.pausedAt = time.Now()
+	}
 	j.paused = paused
 	j.mu.Unlock()
 }
@@ -250,6 +254,12 @@ func (j *Jobs) finish(p *Printout) {
 			j.notify(Event{Type: "printouts"})
 		}
 		return
+	}
+	if !p.Received.After(j.pausedAt) {
+		if p.Delivery == nil {
+			p.Delivery = &Delivery{}
+		}
+		p.Delivery.OfferOnly = true
 	}
 	j.putLocked(p)
 }
