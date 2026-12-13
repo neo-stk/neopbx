@@ -64,8 +64,9 @@ job in the local queue. Its creation time must be later than the last activation
 on the same computer. Any ID present at startup or activation stays an offer even if the clock
 moves back. CUPS records whole seconds, so the activation second itself, a missing or future
 time and an ambiguous job are offers too. A routine check of a ready printer does not start a
-new activation. On every system a conversion still in progress at sign-out or switch-off gets
-`offer_only: true` even if it finishes after sign-in. Windows does not supply CUPS timestamps.
+new activation. On every system `want: false` marks all accepted work `offer_only: true`,
+including pages already listed and conversions that finish after sign-in. The app need not
+have read the list before signing out. Windows does not supply CUPS timestamps.
 
 Read `GET /app/printouts` one request at a time and finish applying each answer before the
 next read. If events arrive during a read, read again. Both printer routes report `pending`:
@@ -77,9 +78,15 @@ or a missing header does not mean empty.
 
 Before quitting, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
 is positive, ask whether to discard that many printouts. On cancellation post `resume` to the
-same route. Only after confirmation post `discard`. Closing standard input ends the program
-when nothing remains or the app has confirmed discard. Otherwise the program stops taking new
-jobs and waits for a decision. None of the quit actions changes the installed queue.
+same route. Retry a failed resume with backoff and do not show the printer as ready until it
+answers. A print submitted during the question and delivered after Go back is a fresh print.
+Only after confirmation post `discard`. None of the quit actions changes the installed queue.
+
+After a quit pause or `want: false`, closing standard input ends the program once nothing
+remains or the app has confirmed discard. If the app crashes or is killed without pausing,
+the program exits within seconds to free the installed printer's port. Accepted work that
+has not reached the app is lost, including pages still converting. Jobs still in CUPS stay
+there and are offered on the next start.
 
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not

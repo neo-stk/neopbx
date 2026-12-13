@@ -205,6 +205,7 @@ test('the printer goes into CUPS once Ben is signed in, its secret hidden', asyn
 
 test('a printout the print system kept until the printer program ran is offered with how many and since when, never opened by itself', async () => {
 	fake.state.signedIn = true;
+	// With the worker registered, Playwright relaunched into a visible window with an empty URL. Three manual tray quits and reopens loaded the phone.
 	await phone.evaluate(async () => {
 		for (const registration of await navigator.serviceWorker.getRegistrations()) await registration.unregister();
 	});
