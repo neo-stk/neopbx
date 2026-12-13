@@ -61,6 +61,7 @@ class _Printer implements PrinterLink {
   final applied = <({bool want, bool admin, bool keep})>[];
   final joined = <(String, int)>[];
   String result = 'ready';
+  String removal = 'off';
   PrinterStatus? previous;
   bool stopped = false;
   Completer<void>? listing;
@@ -79,7 +80,7 @@ class _Printer implements PrinterLink {
     stopped = false;
     return previous = want
         ? PrinterStatus(result, name: 'NeoPBX Fax', waiting: resuming)
-        : PrinterStatus(keep ? 'kept' : 'off');
+        : PrinterStatus(keep ? 'kept' : removal);
   }
 
   @override
@@ -185,10 +186,16 @@ void main() {
     }
     await Scrollable.ensureVisible(tester.element(row), alignment: 0.5);
     await _settle(tester);
+    printer.removal = 'stuck';
     await tester.tap(row);
     await _settle(tester);
     expect(printer.applied.last, (want: false, admin: false, keep: false));
     expect(await container.read(preferencesProvider).getString('desktop.fax_printer'), 'false');
+    expect(
+      find.descendant(of: row, matching: find.textContaining('Ask an administrator to remove it')),
+      findsOneWidget,
+    );
+    expect(setup, defaultTargetPlatform == TargetPlatform.windows ? findsOneWidget : findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}));
 
   testWidgets('wait for policy and keep a fixed printer off without overwriting the personal choice', (tester) async {
@@ -208,6 +215,7 @@ void main() {
     expect(find.text('Your administrator turned the fax printer off.'), findsOneWidget);
     await container.read(desktopSettingsProvider.notifier).setFaxPrinter(true);
     expect(await container.read(preferencesProvider).getString('desktop.fax_printer'), isNull);
+    expect(printer.applied, isNotEmpty);
     expect(printer.applied.every((request) => !request.want), isTrue);
     expect(DesktopPolicy.parse('{"fax_printer":true}').faxPrinter, isTrue);
     expect(DesktopPolicy.parse('{"fax_printer":1}').problems, ['not_true_or_false:fax_printer']);
@@ -498,7 +506,7 @@ cat >/dev/null
       } else if (request.uri.path == '/app/printer') {
         response.write('{');
         await response.flush();
-        stalled.complete();
+        if (!stalled.isCompleted) stalled.complete();
       } else if (request.uri.path == '/app/events') {
         response.write(': ping\n\n');
         await response.flush();
@@ -527,11 +535,13 @@ cat >/dev/null
         await container.read(printerAccessProvider.future);
         final check = controller.checkStatus();
         await stalled.future.timeout(const Duration(seconds: 5));
+        final queued = controller.checkStatus();
         signedIn = false;
         controller.refresh();
         expect((await container.read(printerAccessProvider.future)).keep, isTrue);
         await signedOut.future.timeout(const Duration(seconds: 3));
         await check;
+        await queued;
       } finally {
         container.dispose();
         await link.stop();

@@ -13,7 +13,6 @@ class PrintoutQueue {
   String? _held;
 
   String? get held => _held;
-  int get total => _items.length;
   int get outstanding => _outstanding ?? 0;
   DateTime? get since {
     final first = waiting.firstOrNull;

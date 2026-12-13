@@ -295,9 +295,12 @@ class FaxPrinterController extends Notifier<PrinterView> {
     });
   }
 
-  Future<void> checkStatus() => _run(() async {
-    if (_link != null && _access.want != null) _status = await _link!.status();
-  });
+  Future<void> checkStatus() {
+    final generation = _generation;
+    return _run(() async {
+      if (generation == _generation && _link != null && _access.want != null) _status = await _link!.status();
+    });
+  }
 
   Future<void> _lost(PrinterLink link) async {
     if (_link != link) return;
@@ -323,6 +326,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       case 'disconnected':
         _notice = (reason: 'failed', max: null);
       case 'printouts':
+        if (_access.keep && arrival.generation != _generation) return;
         if (_activating && _access.want == true) {
           _buffered ??= arrival;
           return;
