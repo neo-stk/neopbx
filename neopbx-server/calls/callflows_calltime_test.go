@@ -10,10 +10,15 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 )
+
+func internalFlowSetup() calls.Setup {
+	return calls.Setup{Extensions: queueUsers(), Resolve: func(number string) (engine.Destination, bool) {
+		return engine.Destination{Kind: callflows.Kind, ID: "1", Number: number}, number == "700"
+	}}
+}
 
 func TestQueueWaitDoesNotUseTheFallbackFlowsTime(t *testing.T) {
 	t.Parallel()
@@ -37,11 +42,7 @@ func TestQueueWaitDoesNotUseTheFallbackFlowsTime(t *testing.T) {
 	}, Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{
 		"general.goodbye": flowByeTone, "flow.not_available": flowInputTone,
 	}}}
-	setup := outsideSetup(func(routing *engine.Routing) {
-		did := routing.DIDs[carriersim.RegistrationDID(1)]
-		did.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
-		routing.DIDs[did.Number] = did
-	})
+	setup := internalFlowSetup()
 	_, attach := withQueues(t, support(func(queue *queues.Queue) {
 		queue.Agents = []queues.Agent{{ExtensionID: "bob", Skill: 1}}
 		queue.MaxWait = 7 * time.Second
@@ -54,9 +55,7 @@ func TestQueueWaitDoesNotUseTheFallbackFlowsTime(t *testing.T) {
 	}
 	pbx := startWith(t, setup, runtime)
 	ctx := pbx.Context()
-	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
-	must(t, err)
-	call, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	call, err := pbx.Phone("a1").Dial(ctx, "700")
 	must(t, err)
 	must(t, call.WaitAnswered(ctx))
 	must(t, call.Hears(ctx, calls.MusicOnHoldTones[0]))
@@ -101,15 +100,14 @@ func TestACallsTimeInAllItsFlowsEndsOnAsterisk(t *testing.T) {
 	}
 	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone,
 		"general.goodbye": flowByeTone, "flow.not_available": flowInputTone}}
-	pbx := startFlowWith(t, flows, speaker)
+	pbx := startWith(t, internalFlowSetup(), &callflows.Runtime{Flows: flows, Speaker: speaker})
 	ctx := pbx.Context()
-	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
-	must(t, err)
-	out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+	out, err := pbx.Phone("a1").Dial(ctx, "700")
 	must(t, err)
 	must(t, out.WaitAnswered(ctx))
 	answered := time.Now()
 	must(t, out.Hears(ctx, flowMenuTone))
+	must(t, out.Hears(ctx, flowInputTone))
 	rec, err := pbx.WaitEnded(ctx, "c1")
 	must(t, err)
 	if took := time.Since(answered); took < 8*time.Second || took > 18*time.Second {
