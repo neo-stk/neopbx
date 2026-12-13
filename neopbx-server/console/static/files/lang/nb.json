@@ -6328,6 +6328,7 @@
       "dock_where_text": "Andre skjermer begynner på begge sider av denne skjermen. Velg en skjerm og en kant.",
       "enrol_account_note": "Sørg for at du stoler på dette telefonsystemet før du fortsetter. Det logger denne datamaskinen på kontoen som laget koden.",
       "enrol_replace_note": "Denne datamaskinen har allerede {account} på dette telefonsystemet. Hvis du fortsetter, erstattes den påloggingen.",
+      "fax_not_saved": "Skriverinnstillingene kunne ikke lagres. Sett opp skriveren på nytt.",
       "fax_popup_add": "Legg til sider",
       "fax_popup_another": "En ny utskrift har kommet",
       "fax_popup_cancelled": "Utskriften ble avbrutt.",

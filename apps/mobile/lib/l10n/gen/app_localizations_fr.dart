@@ -1593,6 +1593,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved =>
+      'Les réglages de l’imprimante n’ont pas pu être enregistrés. Configurez à nouveau l’imprimante.';
+
+  @override
   String get desktopFaxPopupAdd => 'Ajouter les pages';
 
   @override

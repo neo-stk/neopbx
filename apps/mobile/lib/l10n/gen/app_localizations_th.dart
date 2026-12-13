@@ -1580,6 +1580,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'บันทึกการตั้งค่าเครื่องพิมพ์ไม่ได้ โปรดตั้งค่าเครื่องพิมพ์อีกครั้ง';
+
+  @override
   String get desktopFaxPopupAdd => 'เพิ่มหน้า';
 
   @override

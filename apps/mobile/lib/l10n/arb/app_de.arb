@@ -467,6 +467,7 @@
   "desktopDockWhereText": "An beiden Seiten dieses Bildschirms beginnen weitere Monitore. Wähle einen Bildschirm und einen Rand.",
   "desktopEnrolAccountNote": "Prüfe vor dem Fortfahren, ob du dieser Telefonanlage vertraust. Dieser Computer wird bei dem Konto angemeldet, das den Code erstellt hat.",
   "desktopEnrolReplaceNote": "Auf diesem Computer ist bereits {account} an dieser Telefonanlage angemeldet. Wenn du fortfährst, wird diese Anmeldung ersetzt.",
+  "desktopFaxNotSaved": "Die Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker noch einmal ein.",
   "desktopFaxPopupAdd": "Seiten hinzufügen",
   "desktopFaxPopupAnother": "Ein weiterer Ausdruck ist da",
   "desktopFaxPopupCancelled": "Der Druck wurde abgebrochen.",

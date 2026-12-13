@@ -467,6 +467,7 @@
   "desktopDockWhereText": "Ennek a képernyőnek mindkét oldalán másik monitor kezdődik. Válassz képernyőt és szélt.",
   "desktopEnrolAccountNote": "Folytatás előtt győződj meg róla, hogy megbízol ebben a telefonrendszerben. Ez a számítógép annak a fióknak a nevében jelentkezik be, amely a kódot létrehozta.",
   "desktopEnrolReplaceNote": "Ezen a számítógépen már be van jelentkezve {account} ebbe a telefonrendszerbe. Ha folytatod, ez a bejelentkezés lecserélődik.",
+  "desktopFaxNotSaved": "A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.",
   "desktopFaxPopupAdd": "Oldalak hozzáadása",
   "desktopFaxPopupAnother": "Újabb nyomtatás érkezett",
   "desktopFaxPopupCancelled": "A nyomtatás megszakadt.",

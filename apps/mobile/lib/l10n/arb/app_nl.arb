@@ -467,6 +467,7 @@
   "desktopDockWhereText": "Aan beide kanten van dit scherm beginnen andere monitoren. Kies een scherm en een rand.",
   "desktopEnrolAccountNote": "Controleer of je deze telefooncentrale vertrouwt voordat je verdergaat. Deze computer wordt aangemeld bij het account dat de code heeft gemaakt.",
   "desktopEnrolReplaceNote": "Op deze computer is {account} al aangemeld bij deze telefooncentrale. Als je doorgaat, wordt die aanmelding vervangen.",
+  "desktopFaxNotSaved": "De printerinstellingen konden niet worden opgeslagen. Stel de printer opnieuw in.",
   "desktopFaxPopupAdd": "Pagina’s toevoegen",
   "desktopFaxPopupAnother": "Er is nog een afdruk binnengekomen",
   "desktopFaxPopupCancelled": "Het afdrukken is geannuleerd.",

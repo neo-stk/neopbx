@@ -1590,6 +1590,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'No se pudo guardar la configuración de la impresora. Vuelve a configurarla.';
+
+  @override
   String get desktopFaxPopupAdd => 'Añadir páginas';
 
   @override

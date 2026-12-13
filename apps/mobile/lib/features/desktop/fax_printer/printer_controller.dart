@@ -171,6 +171,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
   bool _busy = false;
   bool _disposed = false;
   bool _removed = false;
+  PrinterStatus? _draining;
+  Timer? _drainRetry;
+  int _drainDelay = 1;
   bool _exiting = false;
   bool _resuming = false;
   Timer? _resumeRetry;
@@ -192,6 +195,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _popup?.close(action: null);
       timer.cancel();
       _retry?.cancel();
+      _drainRetry?.cancel();
       _resumeRetry?.cancel();
       unawaited(_events?.cancel());
       unawaited(_link?.stop());
@@ -358,6 +362,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     }
     final before = _status.state;
     if (before == 'kept' && want) _queue.expectWaiting(null);
+    _endDrain();
     _status = await link.apply(
       want: want,
       admin: admin && defaultTargetPlatform == TargetPlatform.windows,
@@ -381,9 +386,49 @@ class FaxPrinterController extends Notifier<PrinterView> {
     }
     if (!want && (_status.state == 'off' || _status.state == 'kept')) {
       _removed = _status.state == 'off';
-      await _readList(link);
+      _draining = _status;
       _buffered = null;
+      await _readList(link);
     }
+  }
+
+  void _endDrain() {
+    _drainRetry?.cancel();
+    _drainRetry = null;
+    _drainDelay = 1;
+    _draining = null;
+  }
+
+  void _retryDrain(PrinterLink link) {
+    if (_disposed || _draining == null || link != _link || _drainRetry != null) return;
+    _drainRetry = Timer(Duration(seconds: _drainDelay), () {
+      _drainRetry = null;
+      unawaited(
+        _run(() async {
+          if (_draining != null && link == _link) await _readList(link);
+        }),
+      );
+    });
+    if (_drainDelay < 32) _drainDelay *= 2;
+  }
+
+  Future<void> _drained(PrinterLink link, PrintoutList snapshot) async {
+    final paused = _draining;
+    if (paused == null || link != _link || _access.want == true) return;
+    _status = paused;
+    _drainRetry?.cancel();
+    _drainRetry = null;
+    if (snapshot.items.isNotEmpty || snapshot.pending != 0) return;
+    _endDrain();
+    _link = null;
+    _jobs = null;
+    _offerOnly.clear();
+    _boundaryNeeded = false;
+    _recoverList = false;
+    _disconnected = false;
+    _queue = PrintoutQueue();
+    unawaited(_events?.cancel());
+    await link.stop();
   }
 
   Future<void> setup() {
@@ -407,6 +452,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   Future<void> _lost(PrinterLink link) async {
     if (_link != link) return;
+    _endDrain();
     _resumeRetry?.cancel();
     _resumeRetry = null;
     _popup?.close();
@@ -492,6 +538,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       final previous = _jobs;
       _reconcile(link, event, arrival, jobs);
       if (event.type == 'printouts' &&
+          _draining == null &&
           !event.replay &&
           !_recoverList &&
           !jobs.any((job) => job.state == 'listed') &&
@@ -505,7 +552,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
         if (event.id == null || event.id != _popup?.id) {
           _notice = (reason: event.reason ?? 'unreadable', max: event.max);
         }
-        if (event.jobs != null) await _deliver(link, arrival);
+        if (event.jobs != null || _draining != null) await _deliver(link, arrival);
       case 'disconnected':
         _disconnected = true;
         _recoverList = true;
@@ -526,14 +573,17 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _markUnlisted();
     final revision = _listRevision;
     final List<Printout> items;
+    final PrintoutList snapshot;
     try {
-      final listed = await link.printouts();
+      snapshot = await link.printouts();
+      final listed = snapshot.items;
       final jobs = _jobs;
-      items = arrival != null && jobs != null
+      items = _draining == null && arrival != null && jobs != null
           ? listed.where((item) => jobs[item.id]?.state == 'listed').toList()
           : listed;
     } on Object {
       _recoverList = true;
+      _retryDrain(link);
       rethrow;
     }
     if (_disposed) return items;
@@ -555,6 +605,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       activeSince: _activeSince,
     );
     _recoverList = _disconnected;
+    if (revision == _listRevision) await _drained(link, snapshot);
     return items;
   }
 

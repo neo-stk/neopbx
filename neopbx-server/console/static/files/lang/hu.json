@@ -6328,6 +6328,7 @@
       "dock_where_text": "Ennek a képernyőnek mindkét oldalán másik monitor kezdődik. Válassz képernyőt és szélt.",
       "enrol_account_note": "Folytatás előtt győződj meg róla, hogy megbízol ebben a telefonrendszerben. Ez a számítógép annak a fióknak a nevében jelentkezik be, amely a kódot létrehozta.",
       "enrol_replace_note": "Ezen a számítógépen már be van jelentkezve {account} ebbe a telefonrendszerbe. Ha folytatod, ez a bejelentkezés lecserélődik.",
+      "fax_not_saved": "A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.",
       "fax_popup_add": "Oldalak hozzáadása",
       "fax_popup_another": "Újabb nyomtatás érkezett",
       "fax_popup_cancelled": "A nyomtatás megszakadt.",

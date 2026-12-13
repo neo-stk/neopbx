@@ -6328,6 +6328,7 @@
       "dock_where_text": "An beiden Seiten dieses Bildschirms beginnen weitere Monitore. Wähle einen Bildschirm und einen Rand.",
       "enrol_account_note": "Prüfe vor dem Fortfahren, ob du dieser Telefonanlage vertraust. Dieser Computer wird bei dem Konto angemeldet, das den Code erstellt hat.",
       "enrol_replace_note": "Auf diesem Computer ist bereits {account} an dieser Telefonanlage angemeldet. Wenn du fortfährst, wird diese Anmeldung ersetzt.",
+      "fax_not_saved": "Die Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker noch einmal ein.",
       "fax_popup_add": "Seiten hinzufügen",
       "fax_popup_another": "Ein weiterer Ausdruck ist da",
       "fax_popup_cancelled": "Der Druck wurde abgebrochen.",

@@ -1587,6 +1587,9 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.';
+
+  @override
   String get desktopFaxPopupAdd => 'Tambahkan halaman';
 
   @override

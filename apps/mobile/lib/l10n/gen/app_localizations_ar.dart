@@ -1582,6 +1582,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'تعذّر حفظ إعدادات الطابعة. أعد إعداد الطابعة.';
+
+  @override
   String get desktopFaxPopupAdd => 'إضافة صفحات';
 
   @override

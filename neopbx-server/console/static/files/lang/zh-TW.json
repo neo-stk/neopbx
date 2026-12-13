@@ -6328,6 +6328,7 @@
       "dock_where_text": "此螢幕兩側都連著其他顯示器。請選擇螢幕和邊緣。",
       "enrol_account_note": "繼續之前，請確認你信任此電話系統。此電腦將登入建立該代碼的帳號。",
       "enrol_replace_note": "此電腦已在此電話系統上登入 {account}。繼續將取代該登入。",
+      "fax_not_saved": "無法儲存印表機設定。請重新設定印表機。",
       "fax_popup_add": "新增頁面",
       "fax_popup_another": "又收到了一份列印文件",
       "fax_popup_cancelled": "已取消列印。",

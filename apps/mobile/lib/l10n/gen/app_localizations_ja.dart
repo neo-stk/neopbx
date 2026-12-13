@@ -1575,6 +1575,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'プリンターの設定を保存できませんでした。もう一度プリンターを設定してください。';
+
+  @override
   String get desktopFaxPopupAdd => 'ページを追加';
 
   @override

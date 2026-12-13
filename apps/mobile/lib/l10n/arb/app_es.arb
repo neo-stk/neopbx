@@ -467,6 +467,7 @@
   "desktopDockWhereText": "Hay otros monitores a ambos lados de esta pantalla. Elige una pantalla y un borde.",
   "desktopEnrolAccountNote": "Asegúrate de que confías en esta centralita antes de continuar. Este ordenador iniciará sesión con la cuenta que creó el código.",
   "desktopEnrolReplaceNote": "Este ordenador ya tiene {account} en esta centralita. Si continúas, se sustituye ese inicio de sesión.",
+  "desktopFaxNotSaved": "No se pudo guardar la configuración de la impresora. Vuelve a configurarla.",
   "desktopFaxPopupAdd": "Añadir páginas",
   "desktopFaxPopupAnother": "Ha llegado otra impresión",
   "desktopFaxPopupCancelled": "Se canceló la impresión.",

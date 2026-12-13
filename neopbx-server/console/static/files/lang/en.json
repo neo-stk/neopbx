@@ -6328,6 +6328,7 @@
       "dock_where_text": "Other monitors begin at both sides of this screen. Pick a screen and an edge.",
       "enrol_account_note": "Make sure you trust this phone system before continuing. It will sign this computer into the account that created the code.",
       "enrol_replace_note": "This computer already has {account} on this phone system. Continuing replaces that sign-in.",
+      "fax_not_saved": "The printer settings could not be saved. Set up the printer again.",
       "fax_popup_add": "Add pages",
       "fax_popup_another": "Another printout arrived",
       "fax_popup_cancelled": "The print was cancelled.",

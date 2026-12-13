@@ -1584,6 +1584,9 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Skriverinnstillingene kunne ikke lagres. Sett opp skriveren på nytt.';
+
+  @override
   String get desktopFaxPopupAdd => 'Legg til sider';
 
   @override

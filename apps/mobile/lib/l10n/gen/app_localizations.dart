@@ -2941,6 +2941,12 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_not_saved
+  ///
+  /// In en, this message translates to:
+  /// **'The printer settings could not be saved. Set up the printer again.'**
+  String get desktopFaxNotSaved;
+
   /// Product key mobile.desktop.fax_popup_add
   ///
   /// In en, this message translates to:

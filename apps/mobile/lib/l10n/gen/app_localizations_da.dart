@@ -1585,6 +1585,9 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Printerindstillingerne kunne ikke gemmes. Indstil printeren igen.';
+
+  @override
   String get desktopFaxPopupAdd => 'Tilføj sider';
 
   @override

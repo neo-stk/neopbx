@@ -466,6 +466,7 @@
   "desktopDockWhereText": "mobile.desktop.dock_where_text",
   "desktopEnrolAccountNote": "mobile.desktop.enrol_account_note",
   "desktopEnrolReplaceNote": "mobile.desktop.enrol_replace_note",
+  "desktopFaxNotSaved": "mobile.desktop.fax_not_saved",
   "desktopFaxPopupAdd": "mobile.desktop.fax_popup_add",
   "desktopFaxPopupAnother": "mobile.desktop.fax_popup_another",
   "desktopFaxPopupCancelled": "mobile.desktop.fax_popup_cancelled",

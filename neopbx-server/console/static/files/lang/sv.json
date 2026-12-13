@@ -6328,6 +6328,7 @@
       "dock_where_text": "Andra skärmar börjar på båda sidor av den här skärmen. Välj en skärm och en kant.",
       "enrol_account_note": "Se till att du litar på det här telefonsystemet innan du fortsätter. Den här datorn loggas in på kontot som skapade koden.",
       "enrol_replace_note": "Den här datorn har redan {account} på det här telefonsystemet. Om du fortsätter ersätts den inloggningen.",
+      "fax_not_saved": "Det gick inte att spara skrivarinställningarna. Ställ in skrivaren igen.",
       "fax_popup_add": "Lägg till sidor",
       "fax_popup_another": "En till utskrift har kommit",
       "fax_popup_cancelled": "Utskriften avbröts.",

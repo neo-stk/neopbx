@@ -1575,6 +1575,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => '无法保存打印机设置。请重新设置打印机。';
+
+  @override
   String get desktopFaxPopupAdd => '添加页面';
 
   @override
@@ -5850,6 +5853,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String desktopEnrolReplaceNote(String account) {
     return '此電腦已在此電話系統上登入 $account。繼續將取代該登入。';
   }
+
+  @override
+  String get desktopFaxNotSaved => '無法儲存印表機設定。請重新設定印表機。';
 
   @override
   String get desktopFaxPopupAdd => '新增頁面';

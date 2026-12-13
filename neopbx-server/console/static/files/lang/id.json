@@ -6328,6 +6328,7 @@
       "dock_where_text": "Monitor lain dimulai di kedua sisi layar ini. Pilih layar dan tepi.",
       "enrol_account_note": "Pastikan Anda memercayai sistem telepon ini sebelum melanjutkan. Komputer ini akan masuk ke akun yang membuat kode tersebut.",
       "enrol_replace_note": "Komputer ini sudah masuk sebagai {account} di sistem telepon ini. Melanjutkan akan menggantikan sesi masuk tersebut.",
+      "fax_not_saved": "Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.",
       "fax_popup_add": "Tambahkan halaman",
       "fax_popup_another": "Ada hasil cetak baru",
       "fax_popup_cancelled": "Pencetakan dibatalkan.",

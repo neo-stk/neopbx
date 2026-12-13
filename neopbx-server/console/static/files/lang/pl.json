@@ -6328,6 +6328,7 @@
       "dock_where_text": "Po obu stronach tego ekranu zaczynają się inne monitory. Wybierz ekran i krawędź.",
       "enrol_account_note": "Zanim przejdziesz dalej, upewnij się, że ufasz tej centrali telefonicznej. Ten komputer zostanie zalogowany na konto, które utworzyło kod.",
       "enrol_replace_note": "Na tym komputerze w tej centrali jest już zalogowane konto {account}. Kontynuowanie zastąpi to logowanie.",
+      "fax_not_saved": "Nie udało się zapisać ustawień drukarki. Skonfiguruj drukarkę ponownie.",
       "fax_popup_add": "Dodaj strony",
       "fax_popup_another": "Nadszedł kolejny wydruk",
       "fax_popup_cancelled": "Drukowanie zostało anulowane.",

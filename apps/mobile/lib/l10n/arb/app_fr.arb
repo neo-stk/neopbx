@@ -467,6 +467,7 @@
   "desktopDockWhereText": "D'autres écrans commencent des deux côtés de celui-ci. Choisissez un écran et un bord.",
   "desktopEnrolAccountNote": "Vérifiez que vous faites confiance à ce système téléphonique avant de continuer. Il connectera cet ordinateur au compte qui a créé le code.",
   "desktopEnrolReplaceNote": "Cet ordinateur est déjà connecté à ce système téléphonique avec {account}. Continuer remplace cette connexion.",
+  "desktopFaxNotSaved": "Les réglages de l’imprimante n’ont pas pu être enregistrés. Configurez à nouveau l’imprimante.",
   "desktopFaxPopupAdd": "Ajouter les pages",
   "desktopFaxPopupAnother": "Une autre impression est arrivée",
   "desktopFaxPopupCancelled": "L’impression a été annulée.",

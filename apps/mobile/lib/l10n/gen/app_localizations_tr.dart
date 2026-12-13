@@ -1585,6 +1585,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Yazıcı ayarları kaydedilemedi. Yazıcıyı yeniden kurun.';
+
+  @override
   String get desktopFaxPopupAdd => 'Sayfaları ekle';
 
   @override

@@ -39,6 +39,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     final text = switch (state) {
       'stuck' => l10n.desktopFaxStateStuck(name),
       'storage' => l10n.desktopFaxStorage,
+      'failed' when view.status.registrationNotSaved => l10n.desktopFaxNotSaved,
       'failed' => [l10n.desktopFaxUnavailable, ?view.status.message].join(' '),
       _ when fixed == false => l10n.desktopFaxStatePolicyOff,
       _ when !enabled => null,

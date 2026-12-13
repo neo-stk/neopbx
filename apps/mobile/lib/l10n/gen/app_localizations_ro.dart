@@ -1589,6 +1589,9 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Nu s-au putut salva setările imprimantei. Configurează din nou imprimanta.';
+
+  @override
   String get desktopFaxPopupAdd => 'Adaugă pagini';
 
   @override

@@ -467,6 +467,7 @@
   "desktopDockWhereText": "この画面の両側に別のモニターがあります。画面と端を選んでください。",
   "desktopEnrolAccountNote": "続行する前に、この電話システムを信頼できることを確認してください。このコンピューターはコードを作成したアカウントでサインインします。",
   "desktopEnrolReplaceNote": "このコンピューターは既にこの電話システムに {account} でサインインしています。続行するとそのサインインが置き換えられます。",
+  "desktopFaxNotSaved": "プリンターの設定を保存できませんでした。もう一度プリンターを設定してください。",
   "desktopFaxPopupAdd": "ページを追加",
   "desktopFaxPopupAnother": "別の印刷データが届きました",
   "desktopFaxPopupCancelled": "印刷がキャンセルされました。",

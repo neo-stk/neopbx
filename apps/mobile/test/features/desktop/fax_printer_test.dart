@@ -123,6 +123,7 @@ class _Printer implements PrinterLink {
   final applied = <({bool want, bool admin, bool keep})>[];
   final joined = <(String, int)>[];
   String result = 'ready';
+  String? message;
   String removal = 'off';
   String onSignOut = 'kept';
   bool failListing = false;
@@ -177,7 +178,7 @@ class _Printer implements PrinterLink {
     applied.add((want: want, admin: admin, keep: keep));
     stopped = false;
     return previous = want
-        ? PrinterStatus(result, name: 'NeoPBX Fax', waiting: resuming)
+        ? PrinterStatus(result, name: 'NeoPBX Fax', message: message, waiting: resuming)
         : PrinterStatus(keep ? onSignOut : removal);
   }
 
@@ -185,15 +186,15 @@ class _Printer implements PrinterLink {
   Future<PrinterStatus> status() async => previous ?? const PrinterStatus('off');
 
   @override
-  Future<List<Printout>> printouts() async {
+  Future<PrintoutList> printouts() async {
     if (failListing) {
       failListing = false;
       throw const PrinterFailure();
     }
-    final pending = listing;
+    final read = listing;
     listing = null;
-    if (pending != null) await pending.future;
-    return items.toList();
+    if (read != null) await read.future;
+    return (items: items.toList(), pending: pending);
   }
 
   @override
@@ -653,6 +654,27 @@ void main() {
     );
     expect(setup, defaultTargetPlatform == TargetPlatform.windows ? findsOneWidget : findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('printer settings explain a failed registration and let the person try again', (tester) async {
+    final printer = _Printer()
+      ..result = 'failed'
+      ..message = 'registration_not_saved';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(find.descendant(of: row, matching: find.textContaining('Set up the printer again.')), findsOneWidget);
+    expect(find.textContaining('registration_not_saved'), findsNothing);
+    final retry = find.text('Retry').last;
+    await Scrollable.ensureVisible(tester.element(retry), alignment: 0.5);
+    await _settle(tester);
+    printer.result = 'ready';
+    await tester.tap(retry);
+    await _settle(tester);
+    expect(find.descendant(of: row, matching: find.textContaining('NeoPBX Fax is ready')), findsOneWidget);
+  }, variant: linux);
 
   testWidgets('wait for policy and keep a fixed printer off without overwriting the personal choice', (tester) async {
     final file = Completer<PolicyFile>();
@@ -1265,6 +1287,58 @@ void main() {
     expect(repo.sent, isEmpty);
   }, variant: linux);
 
+  for (final reply in ['off', 'kept']) {
+    testWidgets('sign-out waits for an empty list with zero pending after $reply', (tester) async {
+      final printer = _Printer()
+        ..onSignOut = reply
+        ..pending = 1;
+      final container = await _desktop(tester, printer, FakeFaxRepository());
+      await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+      await _settle(tester);
+      expect(printer.stopped, isFalse);
+      printer.pending = 0;
+      printer.printPage('late');
+      await _settle(tester);
+      expect(printer.stopped, isFalse);
+      expect(container.read(faxPrinterProvider).waiting.single.id, 'late');
+      printer.items.clear();
+      printer.changes.add(const PrinterEvent('printouts', jobs: []));
+      await _settle(tester);
+      expect(printer.decisions, ['eof']);
+      expect(container.read(faxPrinterProvider).status.state, reply);
+    }, variant: linux);
+  }
+
+  testWidgets('an unreadable list after sign-out retries even offline before closing input', (tester) async {
+    final printer = _Printer()..pending = 0;
+    PrinterAccess access = (want: true, keep: false, active: 'first');
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => access),
+      ],
+    );
+    addTearDown(printer.changes.close);
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await tester.pump();
+    printer.failListing = true;
+    access = (want: false, keep: true, active: null);
+    controller.refresh();
+    await container.read(printerAccessProvider.future);
+    await tester.pump();
+    expect(container.read(faxPrinterProvider).status.state, 'failed');
+    access = (want: null, keep: false, active: null);
+    controller.refresh();
+    await container.read(printerAccessProvider.future);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 999));
+    expect(printer.stopped, isFalse);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(printer.decisions, ['eof']);
+    expect(container.read(faxPrinterProvider).status.state, 'kept');
+  }, variant: linux);
+
   testWidgets('refused printouts explain the page limit, full queue and unreadable document', (tester) async {
     final printer = _Printer();
     await _desktop(tester, printer, FakeFaxRepository());
@@ -1432,6 +1506,41 @@ cat >/dev/null
         await expectLater(link.pages('invoice'), throwsA(isA<TimeoutException>())).timeout(const Duration(seconds: 4));
         await expectLater(link.delete('invoice'), throwsA(isA<TimeoutException>())).timeout(const Duration(seconds: 4));
         expect((await link.events.first.timeout(const Duration(seconds: 4))).type, 'disconnected');
+      } finally {
+        await link.stop();
+      }
+    }, _Loopback());
+  }, skip: Platform.isWindows);
+
+  test('the list takes pending from its own response and rejects a missing count on a new printer', () async {
+    final (folder, server, sample) = await localHelper();
+    var listed = false;
+    server.listen((request) async {
+      final response = request.response;
+      if (request.headers.value(HttpHeaders.authorizationHeader) != 'Bearer $sample') {
+        response.statusCode = 401;
+      } else if (request.uri.path == '/app/printer') {
+        response.write('{"state":"off","pending":0}');
+      } else if (request.uri.path == '/app/printouts') {
+        if (!listed) response.headers.set('X-NeoPBX-Pending', '2');
+        listed = true;
+        response.write('[]');
+      } else {
+        response.statusCode = 404;
+      }
+      await response.close();
+    });
+    await HttpOverrides.runWithHttpOverrides(() async {
+      final link = await LocalPrinter.start(
+        folder: folder.path,
+        directory: folder.path,
+        country: 'US',
+        handshake: PrinterHandshake(MemorySecretStore()),
+      );
+      try {
+        await link.status();
+        expect((await link.printouts()).pending, 2);
+        await expectLater(link.printouts(), throwsA(isA<PrinterFailure>()));
       } finally {
         await link.stop();
       }

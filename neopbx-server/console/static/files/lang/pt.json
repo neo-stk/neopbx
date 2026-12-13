@@ -6328,6 +6328,7 @@
       "dock_where_text": "Há outros monitores dos dois lados deste ecrã. Escolha um ecrã e uma margem.",
       "enrol_account_note": "Confirme que confia neste sistema telefónico antes de continuar. Este computador iniciará sessão na conta que criou o código.",
       "enrol_replace_note": "Este computador já tem {account} neste sistema telefónico. Continuar substitui essa sessão.",
+      "fax_not_saved": "Não foi possível guardar as definições da impressora. Configure a impressora novamente.",
       "fax_popup_add": "Adicionar páginas",
       "fax_popup_another": "Chegou outra impressão",
       "fax_popup_cancelled": "A impressão foi cancelada.",

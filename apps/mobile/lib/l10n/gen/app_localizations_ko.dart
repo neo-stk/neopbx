@@ -1575,6 +1575,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => '프린터 설정을 저장하지 못했습니다. 프린터를 다시 설정하세요.';
+
+  @override
   String get desktopFaxPopupAdd => '페이지 추가';
 
   @override

@@ -55,6 +55,7 @@ class PrinterEvent {
 }
 
 typedef PrinterWaiting = ({int count, DateTime? since});
+typedef PrintoutList = ({List<Printout> items, int? pending});
 
 PrinterWaiting? printerWaiting(Object? value) {
   if (value is! Map<String, Object?>) return null;
@@ -71,6 +72,7 @@ class PrinterStatus {
   final String? name;
   final String? message;
   final PrinterWaiting? waiting;
+  bool get registrationNotSaved => state == 'failed' && message == 'registration_not_saved';
 }
 
 class PrinterStoreFailure implements Exception {
@@ -161,7 +163,7 @@ abstract interface class PrinterLink {
   Future<PrinterStatus> status();
   Future<int?> quit(PrinterQuit action);
   Future<PrinterStatus> apply({required bool want, required bool admin, required bool keep});
-  Future<List<Printout>> printouts();
+  Future<PrintoutList> printouts();
   Future<List<PrinterJob>> jobs();
   Future<Uint8List> pages(String id);
   Future<Uint8List> preview(String id, int page);
@@ -409,9 +411,12 @@ class LocalPrinter implements PrinterLink {
   Future<List<PrinterJob>> jobs() async => PrinterJob.parse(await _json('jobs') as List<Object?>);
 
   @override
-  Future<List<Printout>> printouts() async => [
-    for (final value in await _json('printouts') as List<Object?>) Printout.fromJson(value! as Map<String, Object?>),
-  ];
+  Future<PrintoutList> printouts() => _read('printouts', (response) async {
+    final pending = int.tryParse(response.headers.value('X-NeoPBX-Pending') ?? '');
+    if (_supportsQuit == true && (pending == null || pending < 0)) throw const PrinterFailure();
+    final values = jsonDecode(await response.transform(utf8.decoder).join()) as List<Object?>;
+    return (items: [for (final value in values) Printout.fromJson(value! as Map<String, Object?>)], pending: pending);
+  });
 
   @override
   Future<Uint8List> pages(String id) => _image('printouts/$id/fax.tif', 'image/tiff');

@@ -1584,6 +1584,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Không thể lưu cài đặt máy in. Hãy thiết lập lại máy in.';
+
+  @override
   String get desktopFaxPopupAdd => 'Thêm trang';
 
   @override

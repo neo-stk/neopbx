@@ -6328,6 +6328,7 @@
       "dock_where_text": "D'autres écrans commencent des deux côtés de celui-ci. Choisissez un écran et un bord.",
       "enrol_account_note": "Vérifiez que vous faites confiance à ce système téléphonique avant de continuer. Il connectera cet ordinateur au compte qui a créé le code.",
       "enrol_replace_note": "Cet ordinateur est déjà connecté à ce système téléphonique avec {account}. Continuer remplace cette connexion.",
+      "fax_not_saved": "Les réglages de l’imprimante n’ont pas pu être enregistrés. Configurez à nouveau l’imprimante.",
       "fax_popup_add": "Ajouter les pages",
       "fax_popup_another": "Une autre impression est arrivée",
       "fax_popup_cancelled": "L’impression a été annulée.",

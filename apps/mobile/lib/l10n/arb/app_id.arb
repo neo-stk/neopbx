@@ -467,6 +467,7 @@
   "desktopDockWhereText": "Monitor lain dimulai di kedua sisi layar ini. Pilih layar dan tepi.",
   "desktopEnrolAccountNote": "Pastikan Anda memercayai sistem telepon ini sebelum melanjutkan. Komputer ini akan masuk ke akun yang membuat kode tersebut.",
   "desktopEnrolReplaceNote": "Komputer ini sudah masuk sebagai {account} di sistem telepon ini. Melanjutkan akan menggantikan sesi masuk tersebut.",
+  "desktopFaxNotSaved": "Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.",
   "desktopFaxPopupAdd": "Tambahkan halaman",
   "desktopFaxPopupAnother": "Ada hasil cetak baru",
   "desktopFaxPopupCancelled": "Pencetakan dibatalkan.",

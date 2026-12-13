@@ -1584,6 +1584,9 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Nastavení tiskárny se nepodařilo uložit. Nastavte tiskárnu znovu.';
+
+  @override
   String get desktopFaxPopupAdd => 'Přidat stránky';
 
   @override

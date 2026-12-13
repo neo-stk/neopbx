@@ -1590,6 +1590,9 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.';
+
+  @override
   String get desktopFaxPopupAdd => 'Oldalak hozzáadása';
 
   @override
