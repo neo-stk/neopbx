@@ -83,6 +83,7 @@ type Mailer interface {
 
 // Text is a text message a flow sends, and the call it comes from.
 type Text struct {
+	FlowID       int64
 	DepartmentID int64
 	Flow         string
 	// DID is the number the call came in on; the text goes out from it

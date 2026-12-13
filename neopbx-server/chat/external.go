@@ -846,7 +846,7 @@ func (s *Service) RunOutbox(ctx context.Context, interval time.Duration) {
 // how many went out.
 func (s *Service) SendQueued(ctx context.Context) (int, error) {
 	rows, err := s.o.DB.Query(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, ''),
-		COALESCE(m.author_id, 0), COALESCE(c.department_id, 0), COALESCE(m.flow_department_id, 0)
+		COALESCE(m.author_id, 0), COALESCE(c.department_id, 0), COALESCE(m.flow_department_id, 0), COALESCE(m.flow_id, 0)
 		FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id LEFT JOIN chat_contacts ct ON ct.id = c.contact_id
 		WHERE m.delivery = 'queued' AND m.direction = 'out' AND m.deleted_at IS NULL ORDER BY m.id LIMIT 50`)
 	if err != nil {
@@ -854,14 +854,14 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 	}
 	type job struct {
 		id, conv, account, department    int64
-		flowDepartment                   int64
+		flowDepartment, flowID           int64
 		body, author, ch, from, to, name string
 		attempts                         int
 	}
 	var jobs []job
 	for rows.Next() {
 		var j job
-		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department, &j.flowDepartment); err != nil {
+		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department, &j.flowDepartment, &j.flowID); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -881,6 +881,12 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 		} else if j.ch == ChannelSMS {
 			j.to = smsRecipient(j.to)
 			if j.flowDepartment != 0 {
+				if j.flowID != 0 {
+					err := s.o.DB.QueryRow(ctx, `SELECT department_id FROM call_flows WHERE id = ?`, j.flowID).Scan(&j.flowDepartment)
+					if err != nil && !errors.Is(err, sql.ErrNoRows) {
+						return sent, err
+					}
+				}
 				number, err := smsNumberOf(ctx, s.o.DB, j.from)
 				if err != nil {
 					serr = err

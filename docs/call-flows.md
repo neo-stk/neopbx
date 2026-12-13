@@ -251,7 +251,9 @@ under Needs attention for a day.
 A flow texts as itself. It has no extension and keeps sending if the person who published it
 leaves. The flow's department and the department handling the SMS number must both allow the
 recipient. Chat checks their outbound blocks, the server's blocks and refused ranges, and the
-country limits when it queues the text and again before delivery. It checks for emergency
+country limits when it queues the text and before each delivery attempt. If the flow has moved,
+Chat checks its new department. If the flow was deleted, Chat uses the department saved with
+the queued text. It checks for emergency
 numbers before adding the local area code. These checks also apply to numbers a caller typed or
 said. A flow can text only mobile numbers at home and only explicitly allowed countries abroad
 ([security.md](security.md)). A draft tried from one's own phone sends no text (`sms:draft`).

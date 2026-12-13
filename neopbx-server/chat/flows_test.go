@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -140,6 +141,55 @@ func TestFlowSMSChecksBothDepartmentsAgainOnDelivery(t *testing.T) {
 			t.Fatalf("failed %d, want four with a reason: %v", failed, err)
 		}
 	})
+}
+
+func TestFlowSMSRechecksTheFlowOnRetry(t *testing.T) {
+	for _, operation := range []string{"move", "delete"} {
+		t.Run(operation, func(t *testing.T) {
+			storetest.Each(t, func(t *testing.T, db *store.DB) {
+				world := newSMSWorld(t, db)
+				ctx, now := world.ctx, store.TimeValue(world.clock.now())
+				flowID := must(db.Insert(ctx, `INSERT INTO call_flows (number, department_id, name, draft, draft_updated_at, created_at, updated_at)
+					VALUES ('700', ?, 'Orders', '{}', ?, ?, ?)`, world.main, now, now, now))
+				if operation == "delete" {
+					if _, err := db.Exec(ctx, `UPDATE ring_groups SET department_id = ? WHERE id = ?`, world.support, world.ringGroup); err != nil {
+						t.Fatal(err)
+					}
+				}
+				for _, recipient := range []string{"+493023125867", "+493023125868"} {
+					if err := world.s.TextFromFlow(ctx, FlowText{FlowID: flowID, DepartmentID: world.main, Flow: "Orders", DID: ourNumber, To: recipient, Body: "Ready"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				world.ch.fail = errors.New("temporary failure")
+				if sent := must(world.s.SendQueued(ctx)); sent != 0 {
+					t.Fatalf("sent %d while offline", sent)
+				}
+				world.ch.fail = nil
+				blocked := world.support
+				if operation == "move" {
+					if _, err := db.Exec(ctx, `UPDATE call_flows SET department_id = ? WHERE id = ?`, world.support, flowID); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					blocked = world.main
+					if _, err := db.Exec(ctx, `DELETE FROM call_flows WHERE id = ?`, flowID); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if _, err := db.Exec(ctx, `INSERT INTO blocked_numbers (department_id, pattern, direction, created_at) VALUES (?, '*867', 'outbound', ?)`, blocked, now); err != nil {
+					t.Fatal(err)
+				}
+				if sent := must(world.s.SendQueued(ctx)); sent != 1 || len(world.ch.sent) != 1 || world.ch.sent[0].To.Address != "+493023125868" {
+					t.Fatalf("sent %d on retry, want only the permitted recipient", sent)
+				}
+				var failed int
+				if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM chat_messages WHERE attempts = 2 AND delivery = 'failed' AND delivery_error = 'chat_sms_not_allowed'`).Scan(&failed); err != nil || failed != 1 {
+					t.Fatalf("failed on retry: %d, %v", failed, err)
+				}
+			})
+		})
+	}
 }
 
 func TestFlowSMSChecksCountryLimitsWithoutAnExtension(t *testing.T) {

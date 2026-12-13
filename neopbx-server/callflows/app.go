@@ -1616,7 +1616,7 @@ func (a *app) text(c *engine.Call, cfg *SendSMSConfig) {
 		a.textFailed(c, "no_chat")
 		return
 	}
-	t := Text{DepartmentID: a.run.Flow.DepartmentID, Flow: a.run.Flow.Name, DID: c.Record().DID, To: to, Body: body}
+	t := Text{FlowID: a.run.Flow.ID, DepartmentID: a.run.Flow.DepartmentID, Flow: a.run.Flow.Name, DID: c.Record().DID, To: to, Body: body}
 	callID := c.ID
 	a.async2(c, 10*time.Second, func(ctx context.Context) any {
 		if why := a.admit(ctx, MessageSMS, to, callID); why != "" {

@@ -141,7 +141,7 @@ func (m Messages) Text(ctx context.Context, t Text) error {
 	if m.Chat == nil {
 		return ErrNoChat
 	}
-	return m.Chat.TextFromFlow(ctx, chat.FlowText{DepartmentID: t.DepartmentID, Flow: t.Flow, DID: t.DID, To: t.To, Body: t.Body})
+	return m.Chat.TextFromFlow(ctx, chat.FlowText{FlowID: t.FlowID, DepartmentID: t.DepartmentID, Flow: t.Flow, DID: t.DID, To: t.To, Body: t.Body})
 }
 
 // Post writes into the team chat of a department.

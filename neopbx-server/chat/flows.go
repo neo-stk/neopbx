@@ -13,6 +13,7 @@ import (
 
 // FlowText is a text a call flow sends to a number.
 type FlowText struct {
+	FlowID int64
 	// DepartmentID is the flow's department.
 	DepartmentID int64
 	// Flow is the flow's name, shown as the message's author.
@@ -85,8 +86,8 @@ func (s *Service) TextFromFlow(ctx context.Context, t FlowText) error {
 		if err := s.checkOutbound(ctx, tx, c, smsSender{flowDepartment: t.DepartmentID}); err != nil {
 			return err
 		}
-		mid, err := tx.Insert(ctx, `INSERT INTO chat_messages (conversation_id, author_kind, author_name, body, direction, delivery, created_at, flow_department_id)
-			VALUES (?, 'system', ?, ?, 'out', 'queued', ?, ?)`, c.ID, cut(t.Flow, 120), body, store.TimeValue(now), t.DepartmentID)
+		mid, err := tx.Insert(ctx, `INSERT INTO chat_messages (conversation_id, author_kind, author_name, body, direction, delivery, created_at, flow_department_id, flow_id)
+			VALUES (?, 'system', ?, ?, 'out', 'queued', ?, ?, ?)`, c.ID, cut(t.Flow, 120), body, store.TimeValue(now), t.DepartmentID, t.FlowID)
 		if err != nil {
 			return err
 		}

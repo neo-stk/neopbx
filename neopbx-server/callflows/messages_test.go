@@ -78,7 +78,7 @@ func TestAFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 	m.mu.Lock()
 	texts, posts, events := m.texts, m.posts, m.events
 	m.mu.Unlock()
-	if len(texts) != 1 || texts[0] != (Text{DepartmentID: 1, Flow: "Orders", DID: "+493023125100", To: "+493023125017",
+	if len(texts) != 1 || texts[0] != (Text{FlowID: 1, DepartmentID: 1, Flow: "Orders", DID: "+493023125100", To: "+493023125017",
 		Body: "Order 48213 has shipped"}) {
 		t.Errorf("texts %+v", texts)
 	}
