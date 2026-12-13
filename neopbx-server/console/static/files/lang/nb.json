@@ -9823,7 +9823,7 @@
     "hours_one": "{count} time",
     "hours_other": "{count} timer",
     "idle": "Logg ut etter minutter uten aktivitet",
-    "idle_help": "En økt uten aktivitet avsluttes etter så mange minutter. 0: aldri.",
+    "idle_help": "En økt uten aktivitet avsluttes etter så mange minutter. Minst 1 minutt. 0: aldri.",
     "language": "Språk",
     "load_failed": "Kunne ikke laste innstillingene.",
     "lockout": "Sperretid i minutter",
@@ -9903,7 +9903,7 @@
       "username_help": "For e-postservere som krever innlogging. Tom for ingen."
     },
     "max_age": "Øktlengde i timer",
-    "max_age_help": "En økt avsluttes så lenge etter innlogging, aktiv eller ikke. 0: ingen fast slutt.",
+    "max_age_help": "En økt avsluttes så lenge etter innlogging, aktiv eller ikke. Minst 1 time. 0: ingen fast slutt.",
     "max_failures": "Feil passord per konto",
     "max_failures_help": "Etter så mange feil passord fra én adresse sperres kontoen der.",
     "minutes_one": "{count} minutt",

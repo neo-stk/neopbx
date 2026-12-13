@@ -10417,8 +10417,16 @@
                 "properties": {
                   "require_second_factor": { "type": "boolean" },
                   "multi_company": { "type": "boolean" },
-                  "session_idle_seconds": { "type": "integer" },
-                  "session_max_age_seconds": { "type": "integer" },
+                  "session_idle_seconds": {
+                    "type": "integer",
+                    "description": "0 disables idle sign-out. Otherwise, 60 seconds to 366 days.",
+                    "oneOf": [{ "enum": [0] }, { "minimum": 60, "maximum": 31622400 }]
+                  },
+                  "session_max_age_seconds": {
+                    "type": "integer",
+                    "description": "0 disables the maximum age. Otherwise, 3600 seconds to 366 days.",
+                    "oneOf": [{ "enum": [0] }, { "minimum": 3600, "maximum": 31622400 }]
+                  },
                   "remember_me_seconds": { "type": "integer" },
                   "sessions_per_account": { "type": "integer" },
                   "login_max_failures": { "type": "integer" },

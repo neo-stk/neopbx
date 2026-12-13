@@ -203,8 +203,8 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	c := s.cfg
 	out := Settings{
 		Session: session.Policy{
-			Idle:           time.Duration(num(KeySessionIdle, c.SessionIdleSeconds)) * time.Second,
-			MaxAge:         time.Duration(num(KeySessionMaxAge, c.SessionMaxAgeSeconds)) * time.Second,
+			Idle:           time.Duration(config.SessionLimit(num(KeySessionIdle, c.SessionIdleSeconds), config.MinIdleSeconds)) * time.Second,
+			MaxAge:         time.Duration(config.SessionLimit(num(KeySessionMaxAge, c.SessionMaxAgeSeconds), config.MinSessionAgeSeconds)) * time.Second,
 			RememberMaxAge: time.Duration(num(KeySessionRemember, c.SessionRememberSeconds)) * time.Second,
 			MaxPerAccount:  int(num(KeySessionMax, c.SessionMaxPerAccount)),
 		},

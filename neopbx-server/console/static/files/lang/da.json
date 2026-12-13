@@ -9823,7 +9823,7 @@
     "hours_one": "{count} time",
     "hours_other": "{count} timer",
     "idle": "Log ud efter minutter uden aktivitet",
-    "idle_help": "En session uden aktivitet slutter efter så mange minutter. 0: aldrig.",
+    "idle_help": "En session uden aktivitet slutter efter så mange minutter. Mindst 1 minut. 0: aldrig.",
     "language": "Sprog",
     "load_failed": "Indstillingerne kunne ikke indlæses.",
     "lockout": "Spærretid i minutter",
@@ -9903,7 +9903,7 @@
       "username_help": "Til mailservere, der kræver login. Tom for intet."
     },
     "max_age": "Sessionslængde i timer",
-    "max_age_help": "En session slutter så længe efter login, aktiv eller ej. 0: ingen fast slutning.",
+    "max_age_help": "En session slutter så længe efter login, aktiv eller ej. Mindst 1 time. 0: ingen fast slutning.",
     "max_failures": "Forkerte adgangskoder pr. konto",
     "max_failures_help": "Efter så mange forkerte adgangskoder fra én adresse spærres kontoen der.",
     "minutes_one": "{count} minut",

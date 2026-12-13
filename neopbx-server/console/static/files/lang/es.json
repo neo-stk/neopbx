@@ -9823,7 +9823,7 @@
     "hours_one": "{count} hora",
     "hours_other": "{count} horas",
     "idle": "Cerrar sesión tras minutos de inactividad",
-    "idle_help": "Una sesión sin actividad termina tras estos minutos. 0: nunca.",
+    "idle_help": "Una sesión sin actividad termina tras estos minutos. Mínimo: 1 minuto. 0: nunca.",
     "language": "Idioma",
     "load_failed": "No se pudieron cargar los ajustes.",
     "lockout": "Minutos de bloqueo",
@@ -9903,7 +9903,7 @@
       "username_help": "Para servidores que piden iniciar sesión. Vacío si no hace falta."
     },
     "max_age": "Duración de la sesión en horas",
-    "max_age_help": "Una sesión termina este tiempo después de iniciarla, activa o no. 0: sin fin fijo.",
+    "max_age_help": "Una sesión termina este tiempo después de iniciarla, activa o no. Mínimo: 1 hora. 0: sin fin fijo.",
     "max_failures": "Contraseñas erróneas por cuenta",
     "max_failures_help": "Tras este número de contraseñas erróneas desde una dirección, la cuenta queda bloqueada allí.",
     "minutes_one": "{count} minuto",

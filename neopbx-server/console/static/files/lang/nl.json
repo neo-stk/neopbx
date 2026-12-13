@@ -9823,7 +9823,7 @@
     "hours_one": "{count} uur",
     "hours_other": "{count} uur",
     "idle": "Afmelden na minuten zonder activiteit",
-    "idle_help": "Een sessie zonder activiteit eindigt na zoveel minuten. 0: nooit.",
+    "idle_help": "Een sessie zonder activiteit eindigt na zoveel minuten. Minimaal 1 minuut. 0: nooit.",
     "language": "Taal",
     "load_failed": "De instellingen konden niet worden geladen.",
     "lockout": "Blokkeertijd in minuten",
@@ -9903,7 +9903,7 @@
       "username_help": "Voor mailservers die om een aanmelding vragen. Leeg als dat niet hoeft."
     },
     "max_age": "Sessieduur in uren",
-    "max_age_help": "Een sessie eindigt zo lang na het aanmelden, actief of niet. 0: geen vast einde.",
+    "max_age_help": "Een sessie eindigt zo lang na het aanmelden, actief of niet. Minimaal 1 uur. 0: geen vast einde.",
     "max_failures": "Foute wachtwoorden per account",
     "max_failures_help": "Na zoveel foute wachtwoorden vanaf één adres wordt het account daar geblokkeerd.",
     "minutes_one": "{count} minuut",

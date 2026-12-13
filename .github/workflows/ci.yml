@@ -946,14 +946,14 @@ jobs:
         run: npx playwright test e2e/people/people.spec.ts e2e/shell/rate-limited.spec.ts --project firefox
 
       # main: seeded, for every flow; fresh: no seed, for the first-run
-      # setup; idle: seeded, sessions end after 10 seconds without activity;
+      # setup; idle: seeded, sessions end after a minute without activity;
       # live: seeded, with the simulated Asterisk, for the live calls
       - name: Start the test stack
         run: |
           s=.github/test-stack/up.sh
           STACK_SESSION_LIMIT=off $s start main "$RUNNER_TEMP/bin"
           STACK_SEED=0 $s start fresh "$RUNNER_TEMP/bin"
-          $s start idle "$RUNNER_TEMP/bin" NEOPBX_SESSION_IDLE_SECONDS=10
+          $s start idle "$RUNNER_TEMP/bin" NEOPBX_SESSION_IDLE_SECONDS=60
           STACK_SESSION_LIMIT=off $s start live "$RUNNER_TEMP/bin" NEOPBX_ASTERISK=on NEOPBX_ASTERISK_SIMULATED=on
           {
             echo "NEOPBX_URL=$($s url main)"

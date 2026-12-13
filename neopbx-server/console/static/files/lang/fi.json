@@ -9823,7 +9823,7 @@
     "hours_one": "{count} tunti",
     "hours_other": "{count} tuntia",
     "idle": "Uloskirjaus käyttämättömien minuuttien jälkeen",
-    "idle_help": "Istunto ilman toimintaa päättyy näin monen minuutin jälkeen. 0: ei koskaan.",
+    "idle_help": "Istunto ilman toimintaa päättyy näin monen minuutin jälkeen. Vähintään 1 minuutti. 0: ei koskaan.",
     "language": "Kieli",
     "load_failed": "Asetuksia ei voitu ladata.",
     "lockout": "Lukitusaika minuutteina",
@@ -9903,7 +9903,7 @@
       "username_help": "Palvelimille, jotka vaativat kirjautumisen. Tyhjä, jos ei tarvita."
     },
     "max_age": "Istunnon pituus tunteina",
-    "max_age_help": "Istunto päättyy näin kauan kirjautumisen jälkeen, aktiivisena tai ei. 0: ei kiinteää loppua.",
+    "max_age_help": "Istunto päättyy näin kauan kirjautumisen jälkeen, aktiivisena tai ei. Vähintään 1 tunti. 0: ei kiinteää loppua.",
     "max_failures": "Väärät salasanat tiliä kohden",
     "max_failures_help": "Näin monen väärän salasanan jälkeen yhdestä osoitteesta tili lukitaan siellä.",
     "minutes_one": "{count} minuutti",

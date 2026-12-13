@@ -9823,7 +9823,7 @@
     "hours_one": "{count} giờ",
     "hours_other": "{count} giờ",
     "idle": "Đăng xuất sau số phút không hoạt động",
-    "idle_help": "Phiên không có hoạt động sẽ kết thúc sau ngần ấy phút. 0: không bao giờ.",
+    "idle_help": "Phiên không có hoạt động sẽ kết thúc sau ngần ấy phút. Tối thiểu 1 phút. 0: không bao giờ.",
     "language": "Ngôn ngữ",
     "load_failed": "Không tải được cài đặt.",
     "lockout": "Thời gian khóa (phút)",
@@ -9903,7 +9903,7 @@
       "username_help": "Cho máy chủ thư yêu cầu đăng nhập. Để trống nếu không cần."
     },
     "max_age": "Độ dài phiên (giờ)",
-    "max_age_help": "Phiên kết thúc sau ngần ấy thời gian kể từ khi đăng nhập, dù có hoạt động hay không. 0: không có hạn cố định.",
+    "max_age_help": "Phiên kết thúc sau ngần ấy thời gian kể từ khi đăng nhập, dù có hoạt động hay không. Tối thiểu 1 giờ. 0: không có hạn cố định.",
     "max_failures": "Số lần sai mật khẩu mỗi tài khoản",
     "max_failures_help": "Sau ngần ấy lần sai mật khẩu từ một địa chỉ, tài khoản bị khóa ở đó.",
     "minutes_one": "{count} phút",

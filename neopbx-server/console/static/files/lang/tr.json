@@ -9823,7 +9823,7 @@
     "hours_one": "{count} saat",
     "hours_other": "{count} saat",
     "idle": "Boşta kalınan dakika sonra çıkış",
-    "idle_help": "Etkinlik olmayan bir oturum bu kadar dakikadan sonra sona erer. 0: hiçbir zaman.",
+    "idle_help": "Etkinlik olmayan bir oturum bu kadar dakikadan sonra sona erer. En az 1 dakika. 0: hiçbir zaman.",
     "language": "Dil",
     "load_failed": "Ayarlar yüklenemedi.",
     "lockout": "Kilit süresi (dakika)",
@@ -9903,7 +9903,7 @@
       "username_help": "Oturum açma isteyen e-posta sunucuları için. Gerekmiyorsa boş bırakın."
     },
     "max_age": "Oturum süresi (saat)",
-    "max_age_help": "Bir oturum, etkin olsun ya da olmasın, oturum açmadan bu kadar sonra sona erer. 0: sabit bir sonu yok.",
+    "max_age_help": "Bir oturum, etkin olsun ya da olmasın, oturum açmadan bu kadar sonra sona erer. En az 1 saat. 0: sabit bir sonu yok.",
     "max_failures": "Hesap başına yanlış parola",
     "max_failures_help": "Bir adresten bu kadar yanlış paroladan sonra hesap orada kilitlenir.",
     "minutes_one": "{count} dakika",

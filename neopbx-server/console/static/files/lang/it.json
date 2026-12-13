@@ -9823,7 +9823,7 @@
     "hours_one": "{count} ora",
     "hours_other": "{count} ore",
     "idle": "Disconnetti dopo minuti di inattività",
-    "idle_help": "Una sessione senza attività termina dopo questi minuti. 0: mai.",
+    "idle_help": "Una sessione senza attività termina dopo questi minuti. Minimo: 1 minuto. 0: mai.",
     "language": "Lingua",
     "load_failed": "Impossibile caricare le impostazioni.",
     "lockout": "Minuti di blocco",
@@ -9903,7 +9903,7 @@
       "username_help": "Per i server che chiedono un accesso. Vuoto se non serve."
     },
     "max_age": "Durata della sessione in ore",
-    "max_age_help": "Una sessione termina dopo questo tempo dall'accesso, attiva o no. 0: nessuna fine fissa.",
+    "max_age_help": "Una sessione termina dopo questo tempo dall'accesso, attiva o no. Minimo: 1 ora. 0: nessuna fine fissa.",
     "max_failures": "Password errate per account",
     "max_failures_help": "Dopo questo numero di password errate da un indirizzo, l'account viene bloccato lì.",
     "minutes_one": "{count} minuto",
