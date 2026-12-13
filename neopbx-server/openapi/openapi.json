@@ -32767,6 +32767,15 @@
             "description": "Match the mailbox number or name."
           },
           {
+            "name": "source_box_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Omit this mailbox and, in multi-company mode, show only destinations in its company. An unknown mailbox or one the caller cannot listen to returns 404."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -32814,6 +32823,9 @@
           },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"

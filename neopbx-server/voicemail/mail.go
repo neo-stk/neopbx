@@ -74,9 +74,9 @@ func recipients(ctx context.Context, q store.Querier, b Box) ([]recipient, error
 		Err() error
 	}
 	var err error
-	if b.Kind == BoxExtension && b.ExtensionID != nil {
+	if b.Kind == BoxExtension {
 		rows, err = q.Query(ctx, `SELECT a.id, a.email, a.first_name, a.language, a.time_zone FROM accounts a
-			JOIN extensions e ON e.account_id = a.id WHERE e.id = ? AND a.status = 'active'`, *b.ExtensionID)
+			WHERE a.id = ? AND a.status = 'active'`, b.AccountID)
 	} else {
 		rows, err = q.Query(ctx, `SELECT a.id, a.email, a.first_name, a.language, a.time_zone FROM accounts a
 			JOIN extensions e ON e.account_id = a.id JOIN voicemail_box_members m ON m.extension_id = e.id

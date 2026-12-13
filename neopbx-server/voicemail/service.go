@@ -302,8 +302,12 @@ func (s *Service) Refresh(ctx context.Context) error {
 	if hook != nil {
 		hook()
 	}
-	made, err := EnsureBoxes(ctx, s.o.DB, set.DefaultDelivery, s.o.Now())
-	if err != nil {
+	var made bool
+	if err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		made, err = EnsureBoxes(ctx, tx, set.DefaultDelivery, s.o.Now())
+		return err
+	}); err != nil {
 		return err
 	}
 	snap, err := loadSnapshot(ctx, s.o.DB, set)
