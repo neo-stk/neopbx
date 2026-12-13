@@ -112,6 +112,8 @@ export class FaxService {
 	private retryDelay = 500;
 	private draining = false;
 	private quitting = false;
+	private resumeRetry: ReturnType<typeof setTimeout> | null = null;
+	private resumeAttempt: Promise<void> | null = null;
 	private readonly notes = new Set<Notification>();
 	/** Printouts go to the web caller's sender where the page listens (fax-handoff.ts) */
 	readonly handoff: PrintoutHandoff;
@@ -148,6 +150,7 @@ export class FaxService {
 
 	stop(): void {
 		this.clearRetry();
+		this.clearResumeRetry();
 		if (this.refreshTimer) clearInterval(this.refreshTimer);
 		if (this.trackTimer) clearInterval(this.trackTimer);
 		this.link.stop();
@@ -155,6 +158,8 @@ export class FaxService {
 
 	async confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> {
 		this.quitting = true;
+		this.clearResumeRetry();
+		if (this.resumeAttempt) await this.resumeAttempt;
 		if (!this.link.running) return true;
 		try {
 			const { listed, pending } = await this.link.quit('pause');
@@ -166,17 +171,37 @@ export class FaxService {
 		} catch (err) {
 			this.d.warn('fax.quit_failed', (err as Error).message.slice(0, 200));
 		}
-		try {
-			await this.link.quit('resume');
-		} catch (err) {
-			this.d.warn('fax.resume_failed', (err as Error).message.slice(0, 200));
-		}
 		this.quitting = false;
+		await this.resumeAfterQuit(500);
 		if (this.link.running) this.retryRead();
 		return false;
 	}
 
+	private clearResumeRetry(): void {
+		if (this.resumeRetry) clearTimeout(this.resumeRetry);
+		this.resumeRetry = null;
+	}
+
+	private async resumeAfterQuit(delay: number): Promise<void> {
+		if (!this.link.running || this.quitting) {
+			this.clearResumeRetry();
+			return;
+		}
+		try {
+			await this.link.quit('resume');
+			this.clearResumeRetry();
+		} catch (err) {
+			this.d.warn('fax.resume_failed', (err as Error).message.slice(0, 200));
+			if (this.quitting || !this.link.running) return;
+			this.resumeRetry = setTimeout(() => {
+				this.resumeAttempt = this.resumeAfterQuit(Math.min(delay * 2, 15_000));
+			}, delay);
+			this.resumeRetry.unref();
+		}
+	}
+
 	printerStatus(): FaxPrinterStatus {
+		if (this.resumeRetry && this.status.state === 'ready') return { state: 'busy' };
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 

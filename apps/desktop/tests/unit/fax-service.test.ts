@@ -289,6 +289,32 @@ it('asks about listed and converting jobs from the paused program and resumes on
 	expect(apply).toHaveBeenCalledExactlyOnceWith(true, false);
 });
 
+it('stays not ready after Go back until the program acknowledges resume', async () => {
+	vi.useFakeTimers();
+	const { state, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	const actions: string[] = [];
+	service['link'].quit = async (action) => {
+		actions.push(action);
+		if (action === 'resume' && actions.length < 4) throw new Error('503');
+		return { listed: 1, pending: 0 };
+	};
+	expect(await service.confirmQuit(async () => false)).toBe(false);
+	expect.soft(service.printerStatus().state).not.toBe('ready');
+	await service.refresh();
+	await vi.advanceTimersByTimeAsync(499);
+	expect(actions).toEqual(['pause', 'resume']);
+	expect.soft(service.printerStatus().state).not.toBe('ready');
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(actions).toEqual(['pause', 'resume', 'resume']);
+	expect(service.printerStatus().state).not.toBe('ready');
+	await vi.advanceTimersByTimeAsync(1);
+	expect(service.printerStatus().state).toBe('ready');
+	await vi.advanceTimersByTimeAsync(30_000);
+	expect(actions).toEqual(['pause', 'resume', 'resume', 'resume']);
+});
+
 it('saves a replacement once, ignores unchanged replies and deletes only on confirmed removal', async () => {
 	const { state, service, apply, deps } = fixture();
 	state.signedIn = true;
