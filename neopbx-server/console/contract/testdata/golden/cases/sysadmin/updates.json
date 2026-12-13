@@ -99,7 +99,7 @@
       "checked_at": null,
       "command": "",
       "install_kind": "native",
-      "key_configured": false,
+      "key_configured": true,
       "last_result": null,
       "previous_version": "",
       "progress": null,

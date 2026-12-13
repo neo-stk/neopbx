@@ -217,6 +217,24 @@ func TestPlaceholdersForIDsTimesAndTokens(t *testing.T) {
 	}
 }
 
+func TestOnlyTheLocalUpdateSourcePortVaries(t *testing.T) {
+	for _, check := range []struct{ name, address, want string }{
+		{"NEOPBX_UPDATE_SOURCE", "http://<client-ip>:23456", "http://<client-ip>:<port>"},
+		{"NEOPBX_UPDATE_SOURCE", "http://<client-ip>:31234", "http://<client-ip>:<port>"},
+		{"NEOPBX_UPDATE_SOURCE", "http://<client-ip>:9", "http://<client-ip>:9"},
+		{"NEOPBX_UPDATE_SOURCE", "https://<client-ip>:23456", "https://<client-ip>:23456"},
+		{"NEOPBX_UPDATE_SOURCE", "http://example.org:23456", "http://example.org:23456"},
+		{"NEOPBX_UPDATE_SOURCE", "http://<client-ip>:23456/other", "http://<client-ip>:23456/other"},
+		{"NEOPBX_PUBLIC_URL", "http://<client-ip>:23456", "http://<client-ip>:23456"},
+	} {
+		item := map[string]any{"name": check.name, "value": check.address}
+		withPlaceholders(item, nil)
+		if item["value"] != check.want {
+			t.Errorf("%s %s: got %v, want %s", check.name, check.address, item["value"], check.want)
+		}
+	}
+}
+
 func mustJSON(t *testing.T, v any) []byte {
 	t.Helper()
 	b, err := json.Marshal(v)

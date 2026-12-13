@@ -14,9 +14,7 @@ import (
 // backup.restore), so the turns are signed out, a manager (refused), a
 // system admin and the owner. Writes go with a token the system admin
 // makes and revokes, so no step-up reaches the groups after this one, and
-// every change is put back in the same turn. The test stack points the
-// release source at a closed port, so a check fails the same way every
-// time and never leaves the machine.
+// every change is put back in the same turn.
 func init() {
 	admins := contract.Roles("signed-out", "manager", "system_admin")
 	admin := contract.Roles("system_admin")
