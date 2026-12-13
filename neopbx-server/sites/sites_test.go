@@ -344,6 +344,46 @@ func readSIP(t *testing.T, gw sbc.Link) (string, *sbc.Message) {
 	}
 }
 
+type refusedGateway struct {
+	sbc.PendingLink
+	test   *testing.T
+	reason string
+}
+
+func (gateway *refusedGateway) Activate() sbc.Link {
+	gateway.test.Fatal("the server started the normal tunnel before accepting the gateway")
+	return nil
+}
+
+func (gateway *refusedGateway) Close(reason string) error {
+	gateway.reason = reason
+	return gateway.PendingLink.Close(reason)
+}
+
+func TestRefusedGatewaysNeverStartTheTunnel(t *testing.T) {
+	relay := newRelay(t)
+	site := relay.site("Branch", nil)
+	secret := relay.pair(site)
+	site.Enabled = false
+	if err := relay.tx(func(tx *store.Tx) error { return Update(relay.ctx, tx, site) }); err != nil {
+		t.Fatal(err)
+	}
+	for reason, value := range map[string]string{"site_auth_failed": "unknown", "site_off": secret} {
+		t.Run(reason, func(t *testing.T) {
+			gateway, pending := sbc.Pipe()
+			defer gateway.Close("")
+			if err := gateway.WriteFrame(jsonFrame(sbc.FrameHello, sbc.Hello{Secret: value})); err != nil {
+				t.Fatal(err)
+			}
+			observed := &refusedGateway{PendingLink: pending, test: t}
+			relay.svc.Serve(t.Context(), observed)
+			if observed.reason != reason {
+				t.Errorf("refused with %q, want %q", observed.reason, reason)
+			}
+		})
+	}
+}
+
 func TestTheRelayPassesOnlyItsSitesDevicesToAsterisk(t *testing.T) {
 	r := newRelay(t)
 	hamburg := r.site("Hamburg office", nil)

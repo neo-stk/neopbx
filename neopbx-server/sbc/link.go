@@ -14,6 +14,13 @@ import (
 	"github.com/quic-go/quic-go"
 )
 
+type PendingLink interface {
+	RemoteAddr() net.Addr
+	ReadHello() (Frame, error)
+	Activate() Link
+	Close(reason string) error
+}
+
 // Link is one tunnel between a gateway and the server, over QUIC or a
 // WebSocket. Frames are reliable and in order; media is not (a QUIC
 // datagram, or a frame on the WebSocket); streams carry provisioning
@@ -83,7 +90,7 @@ func DialQUIC(ctx context.Context, addr string, tlsConf *tls.Config) (Link, erro
 
 // AcceptQUIC takes a QUIC connection of a gateway and waits for its
 // control stream.
-func AcceptQUIC(ctx context.Context, conn *quic.Conn) (Link, error) {
+func AcceptQUIC(ctx context.Context, conn *quic.Conn) (PendingLink, error) {
 	st, err := conn.AcceptStream(ctx)
 	if err != nil {
 		return nil, err
@@ -99,6 +106,8 @@ func AcceptQUIC(ctx context.Context, conn *quic.Conn) (Link, error) {
 func (l *quicLink) Transport() string         { return "quic" }
 func (l *quicLink) RemoteAddr() net.Addr      { return l.conn.RemoteAddr() }
 func (l *quicLink) Done() <-chan struct{}     { return l.conn.Context().Done() }
+func (l *quicLink) ReadHello() (Frame, error) { return ReadFrame(l.reader, MaxHello) }
+func (l *quicLink) Activate() Link            { return l }
 func (l *quicLink) ReadFrame() (Frame, error) { return ReadFrame(l.reader, MaxFrame) }
 
 func (l *quicLink) WriteFrame(f Frame) error {
@@ -163,11 +172,26 @@ func (c *quicStreamConn) Close() error {
 
 // MessageConn is a WebSocket as the link needs it: whole binary messages.
 type MessageConn interface {
-	ReadMessage() ([]byte, error)
+	ReadMessage(limit int64) ([]byte, error)
 	WriteMessage([]byte) error
 	Close() error
 	RemoteAddr() net.Addr
 }
+
+type pendingWS struct{ MessageConn }
+
+func AcceptWSLink(conn MessageConn) PendingLink { return pendingWS{conn} }
+
+func (pending pendingWS) ReadHello() (Frame, error) {
+	msg, err := pending.ReadMessage(MaxHello + 4)
+	if err != nil {
+		return Frame{}, err
+	}
+	return DecodeFrame(msg)
+}
+
+func (pending pendingWS) Activate() Link     { return NewWSLink(pending.MessageConn) }
+func (pending pendingWS) Close(string) error { return pending.MessageConn.Close() }
 
 // wsLink carries frames, media and streams over one WebSocket.
 type wsLink struct {
@@ -223,7 +247,7 @@ func (l *wsLink) fail(err error) {
 
 func (l *wsLink) readLoop() {
 	for {
-		msg, err := l.conn.ReadMessage()
+		msg, err := l.conn.ReadMessage(MaxFrame + 4)
 		if err != nil {
 			l.fail(err)
 			return
