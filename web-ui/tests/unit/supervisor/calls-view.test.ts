@@ -35,6 +35,7 @@ const NAMES = callNameLookupFrom(FILTERS);
 
 const T = (key: string, vars?: Record<string, string>) => {
 	const map: Record<string, string> = {
+		'api_errors.chat_contact_opted_out': 'The person asked for no more messages (STOP).',
 		'calls.direction_internal': 'Internal',
 		'calls.direction_outbound': 'Outbound',
 		'calls.outcome_no_answer': 'No answer',
@@ -248,6 +249,30 @@ describe('call presentation helpers', () => {
 });
 
 describe('buildCallPath', () => {
+	test('explains why chat refused a flow text', () => {
+		const call = sampleCall({
+			segments: [
+				{
+					kind: 'call_flow_message',
+					extension_id: '',
+					device_id: '',
+					trunk_id: '',
+					target_kind: 'call_flow',
+					target_id: '4',
+					started_at: '2026-12-07T11:14:02.000Z',
+					ended_at: '2026-12-07T11:14:02.000Z',
+					duration_ms: 0,
+					result: 'refused',
+					detail: 'sms:chat_contact_opted_out',
+					recording_id: ''
+				}
+			]
+		});
+		expect(buildCallPath(call, NAMES, T).map((step) => step.detail)).toContain(
+			'The person asked for no more messages (STOP).'
+		);
+	});
+
 	test('builds chronological journey steps folding redundant answered ring into talk', () => {
 		const c = sampleCall({
 			segments: [

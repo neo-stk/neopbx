@@ -335,6 +335,19 @@ const FLOW_MESSAGE_KEY: Readonly<Record<string, string>> = {
 };
 
 const FLOW_MESSAGE_WHY_KEY: Readonly<Record<string, string>> = {
+	chat_body_empty: 'api_errors.chat_body_empty',
+	chat_body_too_long: 'api_errors.chat_body_too_long',
+	chat_channel_off: 'api_errors.chat_channel_off',
+	chat_contact_not_found: 'api_errors.chat_contact_not_found',
+	chat_contact_not_reachable: 'api_errors.chat_contact_not_reachable',
+	chat_contact_opted_out: 'api_errors.chat_contact_opted_out',
+	chat_number_invalid: 'api_errors.chat_number_invalid',
+	chat_sms_call_instead: 'api_errors.chat_sms_call_instead',
+	chat_sms_not_allowed: 'api_errors.chat_sms_not_allowed',
+	chat_sms_number_not_found: 'api_errors.chat_sms_number_not_found',
+	no_chat: 'api_errors.chat_channel_off',
+	invalid_recipient: 'api_errors.chat_number_invalid',
+	invalid_text: 'supervisor.path_flow_message_why_error',
 	barred: 'supervisor.path_flow_message_why_barred',
 	flow_hour: 'supervisor.path_flow_message_why_flow_hour',
 	recipient_day: 'supervisor.path_flow_message_why_recipient_day',
@@ -499,7 +512,12 @@ export function buildCallPath(
 				const titleKey = FLOW_MESSAGE_KEY[what];
 				const title = titleKey ? t(titleKey) : s.detail;
 				const whyKey = FLOW_MESSAGE_WHY_KEY[why];
-				steps.push({ at: s.started_at, title, detail: whyKey ? t(whyKey) : why, kind: 'step' });
+				steps.push({
+					at: s.started_at,
+					title,
+					detail: t(whyKey ?? 'supervisor.path_flow_message_why_error'),
+					kind: 'step'
+				});
 				break;
 			}
 			case 'voicemail': {
