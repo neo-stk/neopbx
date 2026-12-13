@@ -151,7 +151,7 @@ func Sees(a live.Audience, g *access.Grants, extension string) bool {
 			len(a.MemberDepartments) == 0 && !a.PublishedDepartment &&
 			len(a.Accounts) == 0 && len(a.Extensions) == 0 && a.ExcludeAccount == 0 && a.Reach == nil
 	}
-	if slices.Contains(a.Accounts, g.AccountID) {
+	if g.ActsForSelf() && slices.Contains(a.Accounts, g.AccountID) {
 		return true
 	}
 	if extension != "" && slices.Contains(a.Extensions, extension) {
