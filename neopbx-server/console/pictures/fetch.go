@@ -120,8 +120,14 @@ func (f Fetcher) Fetch(ctx context.Context, raw string) ([]byte, error) {
 			return nil, fmt.Errorf("%w: %w", ErrFetch, ssrfguard.ErrBlocked)
 		}
 		var requestError *url.Error
-		if errors.As(err, &requestError) && errors.Is(requestError.Err, ErrFetch) {
-			return nil, requestError.Err
+		if errors.As(err, &requestError) {
+			if errors.Is(requestError.Err, ErrFetch) {
+				return nil, requestError.Err
+			}
+			switch requestError.Err.(type) {
+			case net.Error, *tls.CertificateVerificationError:
+				return nil, fmt.Errorf("%w: %w", ErrFetch, requestError.Err)
+			}
 		}
 		return nil, ErrFetch
 	}
