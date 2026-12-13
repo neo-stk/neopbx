@@ -11,7 +11,7 @@ PDF driver writing into the account's folder, and Windows' own PDF renderer draw
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
 package `neopbx-server/faxprinter`), written in Go without Electron or Node, so a native desktop
 app can keep the printer and hand its printouts to a fax sender of its own. The app ships it next to itself and starts it;
-the program ends when the app goes.
+the program stops once the app has dealt with every printout it accepted.
 
 | Part | What it is |
 |---|---|
@@ -31,18 +31,19 @@ its standard input, `{"secret": <secret>}` (the secret of the printer's address,
 sealed with the system's key store, or "" when it has none), and reads its first line of output:
 `{"port": <port>, "token": <token>, "registered": <bool>}` with an optional `waiting` object.
 Write and flush the first line on every system, including Windows. The token is new on every start
-and goes only through that pipe. Closing standard input stops the program. The channel is HTTP on the same
+and goes only through that pipe. The channel is HTTP on the same
 loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 
 | Route | What it does |
 |---|---|
 | `GET /app/events` | Server-sent events: `printouts` (the list changed) and `refused` with `reason` `unreadable`, `too_many_pages` or `full` |
-| `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF) |
+| `GET /app/printouts` | An array of printouts with `id`, `name`, `pages`, `bytes` (of the TIFF) and `received_at` (UTC with milliseconds, at acceptance, before conversion). The response header `X-NeoPBX-Pending` counts accepted work not yet in the list. |
 | `GET /app/printouts/{id}/pages/{n}.png` | A page as the receiver gets it (1728 pixels wide, the fax's own resolution), drawn when asked for |
 | `GET /app/printouts/{id}/fax.tif` | The pages as the TIFF `POST /api/faxes` takes |
 | `POST /app/printouts/{id}/join?max_pages=N` | Adds the next printout's pages to this one (409 `too_many_pages` past N) |
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
 | `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
+| `POST /app/quit {"action":"pause"}` | Stop taking new jobs without removing the printer. The answer counts `listed` and `pending` together in one snapshot. The other actions are `resume` and `discard`. |
 
 The first line and printer replies include `waiting` when the program knows the CUPS queue's
 contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
@@ -60,14 +61,25 @@ For each managed CUPS printout, `GET /app/printouts` gives `offer_only` and, whe
 Always offer `offer_only: true`, even after a zero count. Never open or send it automatically.
 Only `false` identifies a fresh CUPS job. At delivery the program checks the single processing
 job in the local queue. Its creation time must be later than the last activation of the printer
-on the same computer. CUPS records whole seconds, so the activation second itself, a missing
+on the same computer. Any ID present at startup or activation stays an offer even if the clock
+moves back. CUPS records whole seconds, so the activation second itself, a missing or future
 time and an ambiguous job are offers too. A routine check of a ready printer does not start a
-new activation. Windows does not yet supply these fields.
+new activation. On every system a conversion still in progress at sign-out or switch-off gets
+`offer_only: true` even if it finishes after sign-in. Windows does not supply CUPS timestamps.
 
 Read `GET /app/printouts` one request at a time and finish applying each answer before the
-next read. If events arrive during a read, read again. After `kept` or `off`, confirm the list
-is empty with a fresh read before closing standard input. If that read fails or pages remain,
-keep the program running. Closing it discards all the pages it holds.
+next read. If events arrive during a read, read again. Both printer routes report `pending`:
+incoming documents the program has admitted, documents in line and conversions in progress.
+`want: false` stops new admissions. After `kept` or `off`, close standard input only when a
+fresh list is empty and its own `X-NeoPBX-Pending` is zero. The list and header come from
+one snapshot. Retry failed reads with backoff even when the phone system is offline. An error
+or a missing header does not mean empty.
+
+Before quitting, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
+is positive, ask whether to discard that many printouts. On cancellation post `resume` to the
+same route. Only after confirmation post `discard`. Closing standard input ends the program
+when nothing remains or the app has confirmed discard. Otherwise the program stops taking new
+jobs and waits for a decision. None of the quit actions changes the installed queue.
 
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
@@ -142,7 +154,8 @@ shows that system's Fax tab. The tray's menu names waiting printouts under its s
 printout whose pages cannot be read is reported ("The printout could not be read. Print it again.")
 and let go, so the ones after it are not stuck behind it.
 
-Printouts live in the printer program's memory. Quitting NeoPBX while some wait asks first ("2
+Printouts live in the printer program's memory. Quitting NeoPBX while some wait, even if they
+are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
 the last phone system removes the printer when the account can do so. Otherwise the queue stays
 and new jobs wait in CUPS. The program keeps any printouts it already holds until they are sent
