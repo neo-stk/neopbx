@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -46,6 +47,15 @@ type Server struct {
 	Log func(string)
 	// Debug logs every request, for finding out what a system's IPP client sends.
 	Debug bool
+	// Background is the program running at sign-in (P94): while no app is
+	// connected to the channel, it takes no printout. A job is answered
+	// busy, so it waits in the system's print queue, and Wake opens the app.
+	Background bool
+	// Wake opens the app through its registered link, at most once in WakeEvery (0: a minute).
+	Wake      func()
+	WakeEvery time.Duration
+	// Quit ends the program at sign-in (POST /app/quit); nil where the app's end ends it.
+	Quit func()
 
 	port          int
 	srv           *http.Server
@@ -55,6 +65,28 @@ type Server struct {
 	secretMu      sync.RWMutex
 	secretChanged bool
 	printerMu     sync.Mutex
+	appClients    atomic.Int32
+	lastWake      atomic.Int64
+}
+
+// AppConnected reports whether an app follows the channel's events.
+func (s *Server) AppConnected() bool { return s.appClients.Load() > 0 }
+
+// Knock opens the app when none is connected, at most once in WakeEvery.
+func (s *Server) Knock() {
+	if s.Wake == nil || s.AppConnected() {
+		return
+	}
+	every := s.WakeEvery
+	if every == 0 {
+		every = time.Minute
+	}
+	now := time.Now().UnixNano()
+	last := s.lastWake.Load()
+	if now-last < int64(every) || !s.lastWake.CompareAndSwap(last, now) {
+		return
+	}
+	go s.Wake()
 }
 
 // SetSecret changes the secret a job must carry while the printer runs; ""
@@ -269,7 +301,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	operation := binary.BigEndian.Uint16(head[2:])
 	delivery := operation == opPrintJob || operation == opCreateJob || operation == opSendDocument
-	if delivery && !s.Control.accepting() {
+	detached := s.Background && !s.AppConnected()
+	if delivery && !s.Control.accepting() && !detached {
 		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
 		return
 	}
@@ -281,7 +314,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var work *admission
-	if delivery {
+	if delivery && !detached {
 		work = s.Jobs.begin()
 		if work == nil {
 			plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
@@ -306,6 +339,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	uri := fmt.Sprintf("ipp://127.0.0.1:%d/ipp/print", s.port)
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
+	}
+	if s.Background && delivery && (detached || !s.AppConnected()) {
+		s.Knock()
+		w.Header().Set("Content-Type", "application/ipp")
+		_, _ = w.Write(s.Printer.Busy(append(head, rest...)))
+		return
 	}
 	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized, work: work}
 	if operation == opPrintJob || operation == opSendDocument {
@@ -421,6 +460,13 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
+	case path == "/agent/quit" && r.Method == http.MethodPost && s.Quit != nil:
+		if !s.Jobs.stopIfIdle() {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		w.WriteHeader(204)
+		s.Quit()
 	case path == "/printer" && r.Method == http.MethodPost:
 		var in struct {
 			Want  bool `json:"want"`
@@ -440,7 +486,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		var st Status
 		switch {
 		case in.Want:
-			st = s.Control.Apply(true, in.Admin)
+			st = s.Control.applyPrinter(true, in.Admin, s.Background && !s.AppConnected())
 		case in.Keep:
 			st = s.Control.Leave(in.Admin)
 		default:
@@ -529,6 +575,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	initial, wake, take, done := s.Jobs.subscribe()
 	defer done()
+	// An app follows the events: the printer takes printouts again
+	s.appClients.Add(1)
+	defer s.appClients.Add(-1)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(200)

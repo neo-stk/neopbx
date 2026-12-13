@@ -8,7 +8,8 @@
  * and their pages. The app shows them and sends them.
  */
 
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -43,6 +44,15 @@ export interface PrinterEvent {
 	max?: number;
 }
 
+/** Runs one of the program's commands (background on|off) and answers whether it went well. */
+export function runProgram(program: string, args: string[], secret?: string): Promise<boolean> {
+	return new Promise((resolve) => {
+		const child = execFile(program, args, { timeout: 75_000, windowsHide: true }, (err) => resolve(!err));
+		child.stdin?.on('error', () => resolve(false));
+		child.stdin?.end(secret === undefined ? '' : `${JSON.stringify({ secret })}\n`);
+	});
+}
+
 /** Where the program is: next to the packaged app, or built for development (node build-fax-printer.ts). */
 export function programPath(o: { packaged: boolean; resources: string; appDir: string; env: NodeJS.ProcessEnv; platform: NodeJS.Platform; arch: string }): string {
 	const exe = o.platform === 'win32' ? 'neopbx-fax-printer.exe' : 'neopbx-fax-printer';
@@ -73,7 +83,78 @@ export class PrinterLink {
 	) {}
 
 	get running(): boolean {
-		return !!this.child && !!this.base;
+		return (!!this.child || this.attached) && !!this.base;
+	}
+
+	private attached = false;
+	get background(): boolean {
+		return this.attached;
+	}
+	held: PrintoutView[] = [];
+
+	/**
+	 * Follows the program that runs from the account's sign-in (P94), found
+	 * by agent.json in the printer's folder: its port, its channel's token
+	 * and its build. Leaving it later leaves the program running.
+	 */
+	async attach(): Promise<boolean> {
+		if (this.running) return true;
+		let info: { port?: unknown; token?: unknown; version?: unknown };
+		try {
+			info = JSON.parse(fs.readFileSync(path.join(this.dir, 'agent.json'), 'utf8')) as typeof info;
+		} catch {
+			return false;
+		}
+		if (typeof info.port !== 'number' || !Number.isInteger(info.port) || info.port < 1 || info.port > 65535 || typeof info.token !== 'string' || !info.token) return false;
+		this.base = `http://127.0.0.1:${info.port}/app`;
+		this.token = info.token;
+		this.agentVersion = typeof info.version === 'string' ? info.version : '';
+		try {
+			const status = await this.status();
+			this.waitingAtStart = status.waiting ?? null;
+			this.held = await this.printouts();
+		} catch {
+			this.base = '';
+			return false;
+		}
+		this.attached = true;
+		this.stopping = false;
+		this.wasRegistered = true;
+		this.events = null;
+		return true;
+	}
+
+	/** The build of the program at sign-in this link follows. */
+	agentVersion = '';
+
+	/** Ends the program at sign-in (to run another build of it). */
+	async quitAgent(): Promise<boolean> {
+		if (!this.attached) return true;
+		const response = await this.call('/agent/quit', { method: 'POST' });
+		if (response.status === 409) {
+			this.held = await this.printouts();
+			return false;
+		}
+		if (!response.ok) throw new Error('fax.background_stop_failed');
+		this.stop();
+		for (let attempt = 0; attempt < 100; attempt++) {
+			if (!fs.existsSync(path.join(this.dir, 'agent.json'))) return true;
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+		throw new Error('fax.background_stop_failed');
+	}
+
+	async stopAndWait(): Promise<void> {
+		const child = this.child;
+		this.stop();
+		if (!child || child.exitCode !== null || child.signalCode !== null) return;
+		await new Promise<void>((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error('fax.background_stop_failed')), 5000);
+			child.once('exit', () => {
+				clearTimeout(timer);
+				resolve();
+			});
+		});
 	}
 
 	/** What waited in the system's print queue for the printer when the program started. */
@@ -97,7 +178,6 @@ export class PrinterLink {
 		fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
 		const child = spawn(this.program, ['run', '--dir', this.dir, ...this.args], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
 		this.child = child;
-		// The first line: the secret, never in an argument
 		child.stdin?.write(`${JSON.stringify({ secret: this.secret() })}\n`);
 		child.stderr?.on('data', (d: Buffer) => this.log('fax.program_says', d.toString('utf8').trim().slice(0, 2000)));
 		child.on('exit', (code) => {
@@ -140,6 +220,9 @@ export class PrinterLink {
 
 	stop(): void {
 		this.stopping = true;
+		this.attached = false;
+		this.held = [];
+		this.agentVersion = '';
 		this.events?.abort();
 		// Closing its standard input ends the program
 		this.child?.stdin?.end();
@@ -151,6 +234,7 @@ export class PrinterLink {
 		if (!this.base) throw new Error('the fax printer is not running');
 		return fetch(`${this.base}${p}`, {
 			...init,
+			redirect: 'error',
 			headers: { Authorization: `Bearer ${this.token}`, ...(init.headers ?? {}) },
 			signal: init.signal ?? AbortSignal.timeout(p === '/printer' && init.method === 'POST' ? 300_000 : 30_000)
 		});
@@ -185,12 +269,15 @@ export class PrinterLink {
 			} catch {
 				/* the program ended or restarts */
 			}
+			if (ac.signal.aborted) return;
 			await new Promise((r) => setTimeout(r, 1000));
+			if (ac.signal.aborted) return;
 		}
 	}
 
 	async status(): Promise<PrinterStatus> {
 		const res = await this.call('/printer');
+		if (!res.ok) throw new Error('the printer did not answer');
 		return (await res.json()) as PrinterStatus;
 	}
 
@@ -201,7 +288,9 @@ export class PrinterLink {
 	 */
 	async apply(want: boolean, admin = false, keep = false): Promise<PrinterStatus> {
 		const res = await this.call('/printer', { method: 'POST', body: JSON.stringify({ want, admin, keep }), headers: { 'Content-Type': 'application/json' } });
-		return (await res.json()) as PrinterStatus;
+		const status = (await res.json()) as PrinterStatus;
+		if (this.attached && !this.events && want && status.state === 'ready') void this.listen();
+		return status;
 	}
 
 	async printouts(): Promise<PrintoutView[]> {
@@ -230,5 +319,14 @@ export class PrinterLink {
 
 	async drop(id: string): Promise<void> {
 		if (/^[a-f0-9]{16}$/.test(id)) await this.call(`/printouts/${id}`, { method: 'DELETE' });
+	}
+}
+
+/** The build of a printer program file, as the program names its own (sha256, 16 hex digits). */
+export function programVersion(file: string): string {
+	try {
+		return createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16);
+	} catch {
+		return '';
 	}
 }

@@ -39,6 +39,7 @@ export interface AppSettings {
 	selection: boolean;
 	version: string;
 	faxPrinter: boolean;
+	faxBackground: boolean;
 	faxPrinterStatus: FaxPrinterStatus;
 }
 
@@ -51,6 +52,7 @@ export interface SaveSettingsPayload {
 	callPage?: string;
 	callPageTrigger?: CallPageTrigger;
 	faxPrinter?: boolean;
+	faxBackground?: boolean;
 }
 
 export interface SaveSettingsResult {

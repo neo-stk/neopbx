@@ -37,5 +37,10 @@ case "$1" in
         lpadmin -x "$q" || true
       done
     fi
+    # The fax printer at each account's sign-in goes too (P94), and the copies running now end
+    for f in /home/*/.config/autostart/org.neopbx.fax-printer.desktop /root/.config/autostart/org.neopbx.fax-printer.desktop; do
+      [ -f "$f" ] && rm -f "$f"
+    done
+    pkill -f '/opt/${sanitizedProductName}/resources/fax-printer/neopbx-fax-printer run --background' || true
     ;;
 esac

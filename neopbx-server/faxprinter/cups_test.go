@@ -919,6 +919,41 @@ func TestTheProgramKnowsWhatWaitsInItsQueue(t *testing.T) {
 	}
 }
 
+// At sign-in, with no app yet: Windows' jobs stay held in the spooler,
+// the app is opened, and the jobs print once it is there.
+func TestWindowsJobsWaitInTheSpoolerUntilAnAppIsThere(t *testing.T) {
+	dir := t.TempDir()
+	page := pngPage(t, framedPage(8.27, 11.69, SpoolDPI, 1))
+	jobs := NewJobs()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	q := &fakeSpooler{file: file, jobs: []uint32{5}, content: map[uint32]string{5: "%PDF waited"}}
+	var mu sync.Mutex
+	ready, knocks := false, 0
+	sp := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: q, Tick: 5 * time.Millisecond,
+		Ready: func() bool { mu.Lock(); defer mu.Unlock(); return ready },
+		Knock: func() { mu.Lock(); knocks++; mu.Unlock() },
+		Render: func(pdf, out string) ([]string, error) {
+			f := filepath.Join(out, "page-0000.png")
+			return []string{f}, os.WriteFile(f, page, 0o600)
+		}}
+	stop := make(chan struct{})
+	defer close(stop)
+	go sp.Run(stop)
+	time.Sleep(100 * time.Millisecond)
+	mu.Lock()
+	if knocks == 0 || len(jobs.List()) != 0 || len(q.jobs) != 1 {
+		t.Fatalf("without an app: %d knocks, %d printouts, %d held", knocks, len(jobs.List()), len(q.jobs))
+	}
+	ready = true
+	mu.Unlock()
+	for deadline := time.Now().Add(5 * time.Second); len(jobs.List()) == 0 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(jobs.List()) != 1 {
+		t.Fatal("the job did not print once the app was there")
+	}
+}
+
 func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {0}}

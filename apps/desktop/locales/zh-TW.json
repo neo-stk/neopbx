@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "沒有可用的螢幕或視窗。",
 	"desktop.screen_share": "分享",
 	"desktop.badge_description": "{count} 則未接來電或未讀訊息",
+	"desktop.fax_background_switch": "NeoPBX 關閉時也接收列印",
 	"desktop.fax_unreadable": "無法讀取列印件。請重新列印。",
 	"desktop.fax_signed_out": "登入 {system} 即可傳送此傳真。頁面會保留在這裡。",
 	"desktop.fax_offline": "目前無法連線到 {system}。",

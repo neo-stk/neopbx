@@ -40,6 +40,10 @@ type Spool struct {
 	Queue SpoolQueue
 	// Tick is how often the spool looks; 0 is 100 ms.
 	Tick time.Duration
+	// Ready reports whether an app shows printouts (nil: always): until
+	// one does, the jobs stay held in the spooler and Knock opens the app.
+	Ready func() bool
+	Knock func()
 
 	tidy    atomic.Bool
 	control *Control
@@ -237,6 +241,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		case <-t.C:
 		}
 		if fi, err := os.Stat(s.File); err == nil {
+			if released == 0 && s.Ready != nil && !s.Ready() {
+				if s.Knock != nil {
+					s.Knock()
+				}
+				continue
+			}
 			if fi.Size() != lastSize || !fi.ModTime().Equal(lastMod) {
 				lastSize, lastMod, sameSince = fi.Size(), fi.ModTime(), time.Now()
 			}
@@ -310,6 +320,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		all, err := s.Queue.Waiting()
 		if err != nil {
+			continue
+		}
+		if s.Ready != nil && !s.Ready() {
+			if len(all) > 0 && s.Knock != nil {
+				s.Knock()
+			}
 			continue
 		}
 		var waiting []uint32

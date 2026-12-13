@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "Nu sunt disponibile ecrane sau ferestre.",
 	"desktop.screen_share": "Partajează",
 	"desktop.badge_description": "{count} apeluri pierdute sau mesaje necitite",
+	"desktop.fax_background_switch": "Primește tipăriturile cât timp NeoPBX este închis",
 	"desktop.fax_unreadable": "Imprimarea nu a putut fi citită. Imprim-o din nou.",
 	"desktop.fax_signed_out": "Conectează-te la {system} ca să trimiți acest fax. Paginile rămân aici.",
 	"desktop.fax_offline": "{system} nu poate fi contactat acum.",

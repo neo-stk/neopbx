@@ -991,6 +991,7 @@ function startFaxService(): void {
 		settingOn: () => settings.faxPrinter,
 		policyAllows: () => policy.faxPrinter !== false,
 		quiet: () => dndActive,
+		background: app.isPackaged && !profile ? () => settings.faxBackground : undefined,
 		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json'), safeStorage),
 		activeSystem: () => settings.activeSystemId ?? '',
 		bringUp: (id) => {
@@ -1434,9 +1435,13 @@ function applyAllHotkeys(hotkeys: HotkeySettings): Partial<Record<HotkeyAction, 
 	return hotkeyConflicts;
 }
 
+/** The fax printer's link (wakeURL in neopbx-fax-printer): always the app's, whatever the phone links do. */
+const faxWake = (url: string) => url === 'neopbx-fax://printouts' || url === 'neopbx-fax://printouts/';
+
 function applyProtocols(on: boolean): void {
 	// Only the packaged app registers OS protocol handlers so dev runs do not capture links
 	if (!app.isPackaged) return;
+	app.setAsDefaultProtocolClient('neopbx-fax');
 	for (const scheme of ['tel', 'callto', 'sip']) {
 		if (on) app.setAsDefaultProtocolClient(scheme);
 		else app.removeAsDefaultProtocolClient(scheme);
@@ -2078,6 +2083,7 @@ function handleIpc(): void {
 				selection: process.platform === 'linux',
 				version: version(),
 				faxPrinter: settings.faxPrinter && policy.faxPrinter !== false,
+				faxBackground: settings.faxBackground,
 				faxPrinterStatus: faxService?.printerStatus() ?? { state: 'off' }
 			};
 		})
@@ -2147,6 +2153,11 @@ function handleIpc(): void {
 				if (typeof o.faxPrinter !== 'boolean') return { ok: false, error: 'invalid' };
 				faxChanged = next.faxPrinter !== o.faxPrinter;
 				next.faxPrinter = o.faxPrinter;
+			}
+			if ('faxBackground' in o) {
+				if (typeof o.faxBackground !== 'boolean') return { ok: false, error: 'invalid' };
+				faxChanged ||= next.faxBackground !== o.faxBackground;
+				next.faxBackground = o.faxBackground;
 			}
 
 			settings = next;
@@ -2431,6 +2442,11 @@ function startSystemMonitors(): void {
 
 function start(): void {
 	app.on('second-instance', (_e, args) => {
+		// The fax printer's link: printouts wait for the app
+		if (args.some(faxWake)) {
+			void faxService?.woken();
+			return;
+		}
 		const link = linkInArgs(args);
 		if (!appReady) {
 			if (link) pendingStartupLink = link;
@@ -2443,6 +2459,10 @@ function start(): void {
 
 	app.on('open-url', (e, url) => {
 		e.preventDefault();
+		if (faxWake(url)) {
+			if (appReady) void faxService?.woken();
+			return;
+		}
 		if (!appReady) {
 			pendingStartupLink = url;
 			return;
@@ -2519,7 +2539,7 @@ function start(): void {
 		applyAllHotkeys(settings.hotkeys);
 		startSystemMonitors();
 
-		const startHidden = argv.includes('--hidden');
+		const startHidden = argv.includes('--hidden') && !argv.some(faxWake);
 		const preset = serverOrigin(arg('server') ?? '');
 		if (settings.systems.length === 0) {
 			openSetup('first', preset ?? '');

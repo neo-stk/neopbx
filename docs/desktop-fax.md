@@ -12,8 +12,10 @@ PDF driver writing into the account's folder, and Windows' own PDF renderer draw
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
 package `neopbx-server/faxprinter`), written in Go without Electron or Node. Flutter hands its
 printouts directly to its own sender; only Electron needs a bridge to the web caller. Each app
-ships the program next to itself and starts it. On a normal quit the program stops once the app
-has dealt with every printout it accepted.
+ships the program next to itself and starts it. In the installed Electron app, **Take printouts
+while NeoPBX is closed** is on by default. The program runs from the account's sign-in and opens
+the app when something is printed. With that setting off, and in the native app, the program stops
+on a normal quit once the app has dealt with every printout it accepted.
 
 | Part | What it is |
 |---|---|
@@ -22,14 +24,15 @@ has dealt with every printout it accepted.
 | `faxprinter/setup.go`, `cups.go`, `windows.go`, `state.go` | The printer put into the system and taken out (CUPS on Linux and macOS, Microsoft Print To PDF on Windows), the account's secret and port |
 | `faxprinter/spool.go` | Windows: the printouts taken from the account's spool file and drawn with `Windows.Data.Pdf` |
 | `apps/mobile/lib/features/desktop/fax_printer/` | The native app's channel, printer setting, eligibility, waiting printouts and handover to `features/fax/fax_sender.dart` |
-| `apps/desktop/src/fax/fax-printer-link.ts` | The app's side of the channel: starts the program, follows its events |
+| `faxprinter/keystore.go`, `autostart.go` | The secret in the system's key store, and the program at the account's sign-in |
+| `apps/desktop/src/fax/fax-printer-link.ts` | The app's side of the channel: starts the program or attaches to it, follows its events |
 | `apps/desktop/src/fax/fax-service.ts`, `fax-client.ts` | Whether the printer should be there, following a sent fax, the notifications |
 | `apps/desktop/src/fax/fax-handoff.ts`, `fax-bridge.ts`, `../preload.ts` | Printouts handed to the web caller's sender over the app's bridge: which page gets one, which ones wait, and the main process's check of every call |
 | `web-ui/src/lib/fax/printouts.svelte.ts`, `web-ui/src/lib/caller/fax.svelte.ts` | The web caller's side: it listens through the bridge, opens the sender and offers the waiting printouts |
 
 ### The channel between the program and the app
 
-The app starts `neopbx-fax-printer run --dir <the app's data>/fax-printer`. On every system,
+For a printer that ends with the app, start `neopbx-fax-printer run --dir <the app's data>/fax-printer`. On every system,
 including Windows, write one line of JSON to standard input, `{"secret": <secret>}`, and flush
 it without closing the pipe. Use the computer account's saved printer secret, sealed with the
 system's key store, or `{"secret":""}` when there is none. Older programs ignore this line.
@@ -49,6 +52,23 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
 | `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. Use `keep` only for sign-out, not when turning the printer off. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
 | `POST /app/quit {"action":"pause"}` | Stop taking new jobs without removing the printer. The answer counts `listed` and `pending` together in one snapshot. The other actions are `resume` and `discard`. |
+| `POST /app/agent/quit` | Ends only the sign-in program. A 409 means it is still converting or holding pages. Leave it running. |
+
+For **Take printouts while NeoPBX is closed**, register the fixed link `neopbx-fax://printouts`
+to show the app. It has no document, number or other arguments. In the account's printer folder,
+look for `agent.json` (`port`, `token`, `pid`, `version`). If no program answers there, run
+`neopbx-fax-printer background on --from-stdin --dir <folder>` as the account, with the same
+first line. This sets up sign-in, starts the program now and returns. Read `agent.json` again.
+Keep its token private. The program itself starts with `run --background` and reads the queue
+value from the account's key store, not from a pipe.
+
+Offer any pages already in `GET /app/printouts` separately from jobs still in the spooler.
+Send `POST /app/printer` to enable the queue before following `GET /app/events`. An open event
+stream tells the program that an app is there to receive printouts. Closing the stream leaves
+the program running. To change builds, ask the idle program to quit, wait for `agent.json` to
+go, then run `background on` again. `background off --dir <folder>` stops the idle program,
+removes the sign-in entry and removes its copy of the queue value. Keep the app's own copy
+until the printer reply says to delete it.
 
 The first event on every connection is `{"type":"printouts","replay":true,"jobs":[...]}`.
 An empty array means no outstanding work. Replace the previous set on every event. Match by
@@ -117,7 +137,8 @@ fresh list is empty and its own `X-NeoPBX-Pending` is zero. The list and header 
 one snapshot. Retry failed reads with backoff even when the phone system is offline. An error
 or a missing header does not mean empty.
 
-Before quitting, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
+When leaving the sign-in program running, close the event stream without pausing it. For a
+program that ends with the app, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
 is positive, ask whether to discard that many printouts. On cancellation post `resume` to the
 same route. Retry a failed resume with backoff and do not show the printer as ready until it
 answers. A print submitted during the question and delivered after Go back is a fresh print
@@ -156,6 +177,8 @@ What the native app does:
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
+
+In Electron the Windows uninstaller also takes out the sign-in entry and stops the background program.
 
 Everything else stays in the program.
 
@@ -220,8 +243,8 @@ shows that system's Fax tab. The tray's menu names waiting printouts under its s
 printout whose pages cannot be read is reported ("The printout could not be read. Print it again.")
 and let go, so the ones after it are not stuck behind it.
 
-Printouts live in the printer program's memory. Quitting NeoPBX while some wait, even if they
-are still being converted, asks first ("2
+Printouts live in the printer program's memory. The sign-in program keeps them when the app quits.
+When the program ends with the app, quitting NeoPBX while some wait, even if they are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
 the last phone system stops new admissions and removes the printer when the account can do so.
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
@@ -232,16 +255,36 @@ leaves a draft in place. Only sending, deliberately closing or discarding releas
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you
 signed in) and ones printed while NeoPBX was closed. When the page starts listening it says "2
-printouts waiting since 08:15", and the Fax tab offers them with **Open**. Printing while NeoPBX is
-closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
-queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
-(#1081). Both apps offer waiting jobs however late they arrive, even if a new job overtakes one.
+printouts waiting since 08:15", and the Fax tab offers them with **Open**.
+Both apps offer waiting jobs however late they arrive, even if a new job overtakes one.
 The native app reads `waiting.count` and `waiting.since` at startup and on return from `kept`.
 It waits for `ready` before handing over pages. The activation count replaces the startup count.
 With no per-job marker, the native app offers deliveries from an existing queue of unknown size
 and treats a known zero as empty. No timer turns a waiting printout into a new one in the native
 app. Without a count or a marker, Electron treats printouts in the first 45 seconds after startup
 and in the 20 seconds after each of them as waiting ones.
+
+In the native app, printing while the app is closed leaves the job in the system queue until
+the app starts. In Electron, printing while the app is closed opens it and offers the printout. The printer
+program runs from the account's sign-in for that, as the account and never elevated, and takes
+no printout while no app follows its channel: it answers the job "busy", so it waits in the
+computer's print queue (CUPS's queue tries again, `printer-error-policy retry-job`; on Windows the
+spooler holds it), and opens the app through its link `neopbx-fax://printouts` with the system's
+own opener (`xdg-open`, `open`, `rundll32 url.dll,FileProtocolHandler`). The link carries nothing
+from the printout, and nothing a printout or another account sends can change what is started.
+Once the app is there, the queue's next try hands the printout over. The setting **Take printouts
+while NeoPBX is closed** (Settings, **Fax printer**, on by default) turns this off: then the
+program ends with the app and the printout waits until the app runs.
+
+The program at sign-in is an XDG autostart entry (`~/.config/autostart/org.neopbx.fax-printer.desktop`)
+on Linux, a launchd agent (`~/Library/LaunchAgents/org.neopbx.fax-printer.plist`) on macOS and the
+value "NeoPBX Fax" of the account's `Run` key on Windows. On Windows and from an AppImage it runs a
+copy of the program in the printer's folder (`agent/`), so an update of the app never finds it in
+use; the new app replaces a program of an older build once it holds no printout, and a printout
+that arrives in between waits in the queue. It goes with the printer: turning the printer or the
+setting off, signing out of every phone system, and uninstalling (the Windows uninstaller and the
+deb's and rpm's removal) take the entry out and end it. On macOS and with an AppImage, which have
+no uninstall step, turn the printer off before removing the app.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
@@ -309,7 +352,7 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   admin step on its standard input (on macOS in a file of the account's that it reads once and
   deletes).
 - The app's channel needs a token that is new on every start and goes only through the pipe
-  between the app and the program.
+  between the app and the program, or `agent.json`, which only the account can read.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
   sent or cancelled; nothing of them is written to disk. The printer's settings (port, UUID,
   name) are in `fax-printer/state.json` in the app's data, readable by the account only.
@@ -341,7 +384,10 @@ All of this is NeoPBX's own code under AGPL-3.0; no tool of the computer is call
 
 ## Settings and policy
 
-In the native app, **Settings → Fax → Fax printer** is on by default. Under the switch one
+In the native app, **Settings → Fax → Fax printer** is on by default. In Electron, **Settings →
+Fax printer** offers **Send faxes from any program with the printer NeoPBX Fax** and, in an
+installed app with its default profile, **Take printouts while NeoPBX is closed**. Both switches
+are on by default. Below the settings one
 sentence says how the printer is (ready, not set up, needs an
 administrator once, no print system, waits for a sign-in, turned off by the administrator) and,
 where it helps, the one action **Set up the printer**.

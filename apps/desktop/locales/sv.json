@@ -77,6 +77,7 @@
 	"desktop.screen_empty": "Inga skärmar eller fönster är tillgängliga.",
 	"desktop.screen_share": "Dela",
 	"desktop.badge_description": "{count} missade samtal eller olästa meddelanden",
+	"desktop.fax_background_switch": "Ta emot utskrifter medan NeoPBX är stängt",
 	"desktop.fax_unreadable": "Utskriften gick inte att läsa. Skriv ut den igen.",
 	"desktop.fax_signed_out": "Logga in på {system} för att skicka det här faxet. Sidorna stannar här.",
 	"desktop.fax_offline": "{system} går inte att nå just nu.",

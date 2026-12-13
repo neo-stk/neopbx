@@ -67,6 +67,8 @@ export interface Settings {
 	mini: Point | null;
 	/** The printer "NeoPBX Fax" (docs/desktop-fax.md): on unless the person turned it off */
 	faxPrinter: boolean;
+	/** "Take printouts while NeoPBX is closed": the printer runs from the account's sign-in (P94) */
+	faxBackground: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -81,7 +83,8 @@ export const DEFAULTS: Settings = {
 	callPageTrigger: 'ringing',
 	windowBounds: {},
 	mini: null,
-	faxPrinter: true
+	faxPrinter: true,
+	faxBackground: true
 };
 
 /** The part of safeStorage the settings use. */
@@ -125,6 +128,7 @@ interface FileShapeV2 {
 	windowBounds: Record<string, WindowBounds>;
 	mini?: Point | null;
 	faxPrinter?: boolean;
+	faxBackground?: boolean;
 }
 
 /**
@@ -244,6 +248,7 @@ function loadV2(raw: Partial<FileShapeV2>, sealer: Sealer): Settings {
 	if (raw.callPageTrigger === 'ringing' || raw.callPageTrigger === 'answered')
 		out.callPageTrigger = raw.callPageTrigger;
 	if (typeof raw.faxPrinter === 'boolean') out.faxPrinter = raw.faxPrinter;
+	if (typeof raw.faxBackground === 'boolean') out.faxBackground = raw.faxBackground;
 
 	if (raw.hotkeys && typeof raw.hotkeys === 'object' && !Array.isArray(raw.hotkeys)) {
 		const h = raw.hotkeys as Partial<HotkeySettings>;
@@ -344,7 +349,8 @@ export class Config {
 			callPageTrigger: s.callPageTrigger,
 			windowBounds: { ...s.windowBounds },
 			mini: s.mini,
-			faxPrinter: s.faxPrinter
+			faxPrinter: s.faxPrinter,
+			faxBackground: s.faxBackground
 		};
 		fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
 		const tmp = `${this.file}.tmp`;

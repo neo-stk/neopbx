@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# The fax printer at sign-in with a real cupsd (#1081, docs/desktop-fax.md):
+# the program starts as the account with the secret from the account's key
+# store; with no app, a printout stays in CUPS's queue and the program opens
+# the app's link; once an app follows the program's channel, CUPS hands the
+# printout over. Nothing of the secret or the printout goes into its log.
+#
+#   fax-background-cups.sh <the printer program>     (as an administrator with sudo)
+set -euo pipefail
+prog=$1
+fail() {
+	echo "FAIL: $*"
+	exit 1
+}
+u=faxbg
+id "$u" >/dev/null 2>&1 || sudo useradd -m "$u"
+home=$(getent passwd "$u" | cut -d: -f6)
+dir=$home/.config/NeoPBX/fax-printer
+as() { sudo -u "$u" env PATH="$home/bin:$PATH" "$@" </dev/null; }
+# The system's opener, as the program finds it: here it only notes what it was asked to open
+as mkdir -p "$home/bin"
+printf '#!/bin/sh\necho "$@" >> %s/opened\n' "$home" | sudo -u "$u" tee "$home/bin/xdg-open" >/dev/null
+as chmod 755 "$home/bin/xdg-open"
+# The printer's folder, as the app's first add leaves it: the account alone is refused
+secret=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | tr 'A-Z' 'a-z')
+out=$(printf '%s\n' "$secret" | sudo -u "$u" "$prog" add --dir "$dir" || true)
+[[ $out == *needs-admin* ]] || fail "the account added its queue alone: $out"
+# The admin prompt with a new secret, which the account keeps (no Secret Service here: its 0600 file)
+setstate() { as sh -c "jq $1 '$dir/state.json' > '$dir/state.new' && mv '$dir/state.new' '$dir/state.json'"; }
+setstate "'.registered=true'"
+# cupsd asks the account's printer what it is while the queue goes in
+printf '{"secret":"%s"}\n' "$secret" | sudo -u "$u" "$prog" background on --from-stdin --dir "$dir" >/dev/null
+for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
+out=$(printf '%s\n' "$secret" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir")
+queue=$(sed -n 's/.*"queue":"\([^"]*\)".*/\1/p' <<<"$out")
+[ -n "$queue" ] || fail "no queue: $out"
+setstate "--arg q $queue '.queue=\$q'"
+first=$(sudo cat "$dir/agent.json")
+curl -sf -X POST -H "Authorization: Bearer $(jq -r .token <<<"$first")" "http://127.0.0.1:$(jq -r .port <<<"$first")/app/agent/quit" >/dev/null
+for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" || break; sleep 0.2; done
+# The next sign-in: the program starts as the account, as its autostart entry starts it (here with
+# every request logged, to show none of them carries the secret or the printout)
+as touch "$home/program.log"
+sudo -u "$u" env PATH="$home/bin:$PATH" "$prog" run --background --debug --dir "$dir" </dev/null 2>>"$home/program.log" >/dev/null &
+for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
+# Turning it on, with the settings the app passes, keeps the one that runs and adds the entry
+as "$prog" background on --dir "$dir" --media=letter --icons="$(dirname "$prog")/icons" >/dev/null || fail "background on failed"
+entry=$home/.config/autostart/org.neopbx.fax-printer.desktop
+sudo grep -q '"--media=letter"' "$entry" || fail "no autostart entry with the paper: $(sudo cat "$entry" 2>&1)"
+info=$(sudo cat "$dir/agent.json")
+[ "$(sudo stat -c '%a %U' "$dir/agent.json")" = "600 $u" ] || fail "agent.json is not the account's only"
+pid=$(jq -r .pid <<<"$info")
+port=$(jq -r .port <<<"$info")
+token=$(jq -r .token <<<"$info")
+[ "$(ps -o user= -p "$pid")" = "$u" ] || fail "the program does not run as the account"
+api() { curl -sf -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app$1"; }
+# Printed while the app is closed
+echo "printed while NeoPBX was closed" >/tmp/neopbx-fax-background.txt
+chmod 644 /tmp/neopbx-fax-background.txt
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+for _ in $(seq 1 60); do sudo test -s "$home/opened" && break; sleep 1; done
+sudo grep -qx "neopbx-fax://printouts" "$home/opened" || fail "the app was not opened: $(sudo cat "$home/opened" 2>/dev/null)"
+[ "$(api /printouts | jq length)" = 0 ] || fail "the program took a printout with no app there"
+lpstat -o "$queue" | grep -q . || fail "the printout is not in CUPS's queue"
+[ "$(api /printer | jq .waiting.count)" = 1 ] || fail "the program does not say what waits"
+# An app follows the channel: CUPS's next try hands the printout over
+curl -sf -H "Authorization: Bearer $token" -d '{"want":true}' "http://127.0.0.1:$port/app/printer" | jq -e '.state == "ready" and .waiting.count == 1' > /dev/null || fail "the waiting job was not offered on activation"
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+for _ in $(seq 1 120); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
+[ "$(api /printouts | jq length)" = 1 ] || fail "the printout did not come once the app was there"
+api /printouts | jq -e '.[0].offer_only == true' >/dev/null || fail "the waiting printout could open by itself"
+kill "$follower"
+if as "$prog" background off --dir "$dir" >/dev/null 2>&1; then fail "the program stopped with a page still waiting"; fi
+sudo test -f "$entry" || fail "the entry went away with a page still waiting"
+page=$(api /printouts | jq -r '.[0].id')
+curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+# Off: the entry goes and the program ends
+as "$prog" background off --dir "$dir" >/dev/null || fail "background off failed"
+sudo test -f "$entry" && fail "the autostart entry stayed"
+for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+kill -0 "$pid" 2>/dev/null && fail "the program still runs"
+sudo test -f "$dir/agent.json" && fail "agent.json stayed"
+sudo test -f "$dir/secret" && fail "the sign-in copy of the queue value stayed"
+# Its log says nothing of the secret or the printout
+log=$(sudo cat "$home/program.log")
+grep -q . <<<"$log" || fail "nothing was logged"
+if grep -qF -- "$secret" <<<"$log"; then fail "the secret is in the log"; fi
+if grep -qF "printed while NeoPBX was closed" <<<"$log"; then fail "the printout is in the log"; fi
+sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup remove
+echo "the printer at sign-in: passed"
