@@ -2,12 +2,18 @@
 # Adds Ubuntu's own archive to apt's sources when the runner's image lacks
 # it. Some ubuntu-26.04 images (20261207) list only packages.microsoft.com,
 # so "apt-get install" finds none of Ubuntu's packages ("Unable to locate
-# package"). An image that has the archive is left as it is.
+# package").
 #
 #   sources.sh            (needs sudo)
 set -euo pipefail
 
-if grep -rqsE '^[^#]*(archive\.ubuntu\.com|ports\.ubuntu\.com|apt-mirrors\.txt|mirror\+file:)' \
+for source in /etc/apt/sources.list.d/*.{list,sources}; do
+    if [ -f "$source" ] && grep -qE '^[^#]*https?://packages\.microsoft\.com/' "$source"; then
+        sudo mv "$source" "$source.disabled"
+    fi
+done
+
+if grep -rqsE --include='*.list' --include='*.sources' '^[^#]*(archive\.ubuntu\.com|ports\.ubuntu\.com|apt-mirrors\.txt|mirror\+file:)' \
     /etc/apt/sources.list /etc/apt/sources.list.d/; then
     exit 0
 fi
