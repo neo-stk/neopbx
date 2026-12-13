@@ -23,8 +23,9 @@ func pictureHost(t *testing.T, h http.HandlerFunc) (*httptest.Server, Fetcher) {
 	srv := httptest.NewTLSServer(h)
 	t.Cleanup(srv.Close)
 	f := Fetcher{
-		Policy: ssrfguard.Policy{Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
-		TLS:    srv.Client().Transport.(*http.Transport).TLSClientConfig,
+		ProviderHosts: []string{"127.0.0.1"},
+		Policy:        ssrfguard.Policy{Allowed: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
+		TLS:           srv.Client().Transport.(*http.Transport).TLSClientConfig,
 	}
 	return srv, f
 }

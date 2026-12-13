@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -29,7 +31,8 @@ var ErrFetch = errors.New("pictures: the picture could not be fetched")
 type Fetcher struct {
 	// Policy is where the fetch may connect: the provider's allowed
 	// networks.
-	Policy ssrfguard.Policy
+	Policy        ssrfguard.Policy
+	ProviderHosts []string
 	// Timeout is FetchTimeout when zero.
 	Timeout time.Duration
 	// TLS is the TLS configuration, nil for the system's (or SetTestTLS).
@@ -72,13 +75,28 @@ func (f Fetcher) Fetch(ctx context.Context, raw string) ([]byte, error) {
 	if timeout <= 0 {
 		timeout = FetchTimeout
 	}
-	client := f.Policy.HTTPClient(timeout)
+	client := ssrfguard.Policy{}.HTTPClient(timeout)
+	transport := client.Transport.(*http.Transport)
+	publicDial := transport.DialContext
+	provider := f.Policy.Dialer(timeout)
+	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		for _, allowed := range f.ProviderHosts {
+			if strings.EqualFold(host, allowed) {
+				return provider.DialContext(ctx, network, address)
+			}
+		}
+		return publicDial(ctx, network, address)
+	}
 	// The transport writes its protocols into the configuration it gets, so
 	// each fetch has a copy: two pictures are fetched at the same moment.
 	if tc := f.TLS; tc != nil {
-		client.Transport.(*http.Transport).TLSClientConfig = tc.Clone()
+		transport.TLSClientConfig = tc.Clone()
 	} else if tc := testTLS.Load(); tc != nil {
-		client.Transport.(*http.Transport).TLSClientConfig = tc.Clone()
+		transport.TLSClientConfig = tc.Clone()
 	}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > FetchRedirects {
@@ -93,12 +111,19 @@ func (f Fetcher) Fetch(ctx context.Context, raw string) ([]byte, error) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrFetch, err)
+		return nil, ErrFetch
 	}
 	req.Header.Set("Accept", "image/jpeg, image/png, image/webp, image/gif")
 	res, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrFetch, err)
+		if errors.Is(err, ssrfguard.ErrBlocked) {
+			return nil, fmt.Errorf("%w: %w", ErrFetch, ssrfguard.ErrBlocked)
+		}
+		var requestError *url.Error
+		if errors.As(err, &requestError) && errors.Is(requestError.Err, ErrFetch) {
+			return nil, requestError.Err
+		}
+		return nil, ErrFetch
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {

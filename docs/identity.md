@@ -345,8 +345,9 @@ own account: when the directory's entry for the account's name belongs to anothe
 step-up fails. Either kind of account adds its first passkey after such a step-up.
 
 A provider's `picture` claim becomes the person's profile picture, fetched beside the sign-in
-through the provider's allowed networks; the sign-in never waits for it (see "Profile pictures"
-in [accounts.md](accounts.md)). Answers of the token and userinfo endpoints may have 4 MiB,
+using the provider's allowed networks only for its issuer and endpoint hosts. The sign-in never
+waits for it (see "Profile pictures" in [accounts.md](accounts.md)). Answers of the token and
+userinfo endpoints may have 4 MiB,
 because a provider may put an uploaded picture into both as a `data:` address.
 
 ## Sign-in button icons

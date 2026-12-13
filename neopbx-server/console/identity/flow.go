@@ -332,7 +332,9 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 		return err
 	})
 	if err == nil {
-		s.takePicture(f.Account, person, p.AllowedNetworks)
+		meta := client.Metadata()
+		s.takePicture(f.Account, person, p.AllowedNetworks, meta.Issuer, meta.AuthorizationEndpoint,
+			meta.TokenEndpoint, meta.UserinfoEndpoint, meta.JWKSURI, meta.EndSessionEndpoint)
 	}
 	return f, err
 }
