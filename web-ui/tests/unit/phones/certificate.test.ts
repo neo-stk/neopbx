@@ -44,7 +44,7 @@ test('a phone editor cannot reset the certificate requirement', async () => {
 });
 
 test('an admin confirms the selected phone and resets only the version on screen', async () => {
-	session.permissions.push('server.config');
+	session.permissions = [...session.permissions, 'server.config'];
 	const server = showPhone();
 	const button = await screen.findByRole('button', label);
 	vi.mocked(confirm).mockResolvedValueOnce(false);
