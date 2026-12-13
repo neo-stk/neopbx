@@ -461,25 +461,17 @@ func TestAQuickSummaryIsNotLeftPending(t *testing.T) {
 		if err := e.svc.RequestSummary(e.ctx, SourceVoicemail, id, "1"); err != nil {
 			t.Fatal(err)
 		}
-		deadline := time.Now().Add(5 * time.Second)
-		for {
-			r, err := e.svc.Result(e.ctx, SourceVoicemail, id)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if r.SummaryState == SummaryDone {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("request %d: the summary stayed %q after its job ran", i, r.SummaryState)
-			}
-			time.Sleep(2 * time.Millisecond)
-		}
-		// The next request only once the job is out of the queue.
 		e.until("an empty queue", func() bool {
 			q, _ := e.svc.QueueList()
 			return len(q) == 0
 		})
+		result, err := e.svc.Result(e.ctx, SourceVoicemail, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.SummaryState != SummaryDone {
+			t.Fatalf("request %d: the summary stayed %q after its job ran", i, result.SummaryState)
+		}
 	}
 }
 
@@ -713,7 +705,7 @@ func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
 			t.Fatal(err)
 		}
 		find := func(sc Scope, q, source string) string {
-			hits, total, err := Search(e.ctx, db, sc, SearchQuery{Text: q, Source: source, Limit: 50})
+			hits, total, err := e.svc.Search(e.ctx, sc, SearchQuery{Text: q, Source: source, Limit: 50})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -751,7 +743,7 @@ func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
 		if got := find(Scope{}, "invoice", ""); got != "" {
 			t.Fatalf("someone without rights finds %v", got)
 		}
-		if _, _, err := Search(e.ctx, db, own, SearchQuery{Text: "a"}); err != ErrQuery {
+		if _, _, err := e.svc.Search(e.ctx, own, SearchQuery{Text: "a"}); err != ErrQuery {
 			t.Fatalf("a one-letter search: %v", err)
 		}
 	})

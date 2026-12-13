@@ -70,10 +70,11 @@ type Options struct {
 
 // Service runs the speech features.
 type Service struct {
-	o      Options
-	sealer *auth.Sealer
-	reg    *speech.Registry
-	log    *slog.Logger
+	o            Options
+	sealer       *auth.Sealer
+	recordingKey *recording.Key
+	reg          *speech.Registry
+	log          *slog.Logger
 
 	settings atomic.Pointer[speech.Settings]
 
@@ -139,7 +140,11 @@ func New(o Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{o: o, sealer: sealer, reg: o.Registry, log: o.Logger.With("part", "speech"),
+	key, err := recording.NewKey(o.Secret)
+	if err != nil {
+		return nil, err
+	}
+	s := &Service{o: o, sealer: sealer, recordingKey: key, reg: o.Registry, log: o.Logger.With("part", "speech"),
 		running: map[string]*job{}, wake: make(chan struct{}, 1)}
 	if s.reg == nil {
 		s.reg = speech.NewRegistry()
@@ -343,6 +348,20 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	wg.Go(func() {
+		for {
+			err := s.recordingKey.ProtectExisting(ctx, s.o.Store, s.log)
+			if err == nil || ctx.Err() != nil {
+				return
+			}
+			s.log.Warn("could not protect existing recording transcripts; retrying in a minute", "err", err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Minute):
+			}
+		}
+	})
 	for {
 		for {
 			j := s.next()

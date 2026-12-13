@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 // Env is the install a backup is made of or restored into.
@@ -118,6 +120,18 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		return nil, errors.New("the database has no migrations")
 	}
 	m.SchemaVersion = applied[len(applied)-1].Version
+	secret, err := cfg.LoadSecret()
+	if err != nil {
+		return nil, err
+	}
+	m.SecretFingerprint = Fingerprint(secret)
+	key, err := storage.NewSpeechKey(secret)
+	if err == nil {
+		err = key.ProtectExisting(ctx, env.Store, slog.Default())
+	}
+	if err != nil {
+		return nil, fmt.Errorf("transcripts of encrypted recordings are still being protected; try again shortly: %w", err)
+	}
 
 	// The database first: its copy is the moment the backup stands for.
 	dbCopy := filepath.Join(work, "database")
@@ -134,12 +148,6 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		}
 		m.Database = Database{Dialect: "sqlite", File: sqliteFile, Tool: "vacuum into"}
 	}
-	secret, err := cfg.LoadSecret()
-	if err != nil {
-		return nil, err
-	}
-	m.SecretFingerprint = Fingerprint(secret)
-
 	m.Payload.File = payloadPlain
 	if m.Encrypted {
 		m.Payload.File = payloadEncrypted
