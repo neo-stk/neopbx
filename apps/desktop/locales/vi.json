@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.",
 	"desktop.fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",
 	"desktop.fax_state_busy": "Đang thiết lập máy in",
+	"desktop.fax_state_storage_error": "NeoPBX không thể lưu thay đổi trong cài đặt máy in. Hãy thiết lập lại máy in.",
 	"desktop.fax_state_failed": "Không thể thiết lập máy in: {reason}"
 }

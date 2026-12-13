@@ -1,0 +1,113 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { PrinterLink, type PrinterStatus, type PrintoutView } from '../../src/fax/fax-printer-link.ts';
+import { FaxService, type FaxDeps } from '../../src/fax/fax-service.ts';
+
+vi.mock('electron', () => ({ Notification: { isSupported: () => false } }));
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.useRealTimers();
+});
+
+const page = (id: string): PrintoutView => ({ id, name: id, pages: 1, bytes: 42, received_at: '2026-12-10T11:00:00Z' });
+
+function fixture() {
+	const state = { signedIn: false, offline: false, enabled: true, running: false };
+	const pages: PrintoutView[] = [];
+	const printer = PrinterLink.prototype;
+	vi.spyOn(printer, 'running', 'get').mockImplementation(() => state.running);
+	vi.spyOn(printer, 'registered', 'get').mockReturnValue(true);
+	vi.spyOn(printer, 'start').mockImplementation(async () => (state.running = true));
+	vi.spyOn(printer, 'stop').mockImplementation(() => { state.running = false; });
+	vi.spyOn(printer, 'printouts').mockImplementation(async () => [...pages]);
+	vi.spyOn(printer, 'tiff').mockResolvedValue(Buffer.from('page'));
+	const apply = vi.spyOn(printer, 'apply').mockImplementation(async (want, _admin, keep): Promise<PrinterStatus> => {
+		if (want) return { state: 'ready' };
+		return keep ? { state: 'kept' } : { state: 'off', secret_changed: true };
+	});
+	const deps: FaxDeps = {
+		dataDir: '', program: '', programArgs: [], tr: () => (key) => key,
+		systems: () => [{ id: 'office', name: 'Fernhill IT', origin: 'https://example.test' }],
+		fetchFor: () => async (url) => Response.json({ success: true, data: url.endsWith('/auth/state')
+			? { signed_in: state.signedIn } : { items: [{ id: '1', name: 'Office' }] } }),
+		offline: () => state.offline, settingOn: () => state.enabled, policyAllows: () => true,
+		activeSystem: () => 'office', quiet: () => true, secret: { load: () => '', save: vi.fn() },
+		showSystem: vi.fn(), openSettings: vi.fn(), icon: vi.fn(), info: vi.fn(), warn: vi.fn(), bringUp: vi.fn(), toPage: vi.fn()
+	};
+	const service = new FaxService(deps);
+	return { state, pages, deps, service, apply };
+}
+
+it.each([false, true])('keeps the signed-out queue offline and removes it on switch-off (held page: %s)', async (held) => {
+	const { state, pages, service, apply, deps } = fixture();
+	if (held) {
+		pages.push(page('held'));
+		await service.handoff.changed(pages);
+	}
+	await service.refresh();
+	expect(service.printerStatus().state).toBe('kept');
+	expect(state.running).toBe(held);
+	state.offline = true;
+	await service.refresh();
+	expect.soft(service.printerStatus().state).toBe('kept');
+	expect.soft(apply).toHaveBeenCalledTimes(1);
+	state.enabled = false;
+	expect((await service.settingsChanged()).state).toBe('off');
+	expect(apply).toHaveBeenLastCalledWith(false, true, false);
+	expect(deps.secret.save).toHaveBeenCalledWith('');
+	expect(service.handoff.total).toBe(held ? 1 : 0);
+});
+
+it('offers a late delivery alongside the page held across sign-out', async () => {
+	vi.useFakeTimers();
+	const { state, pages, service, apply, deps } = fixture();
+	pages.push(page('held'));
+	await service.handoff.changed(pages);
+	await service.refresh();
+	expect(service.printerStatus().state).toBe('kept');
+	await service.handoff.listen('office');
+	state.signedIn = true;
+	const since = '2026-12-10T09:00:00Z';
+	apply.mockResolvedValueOnce({ state: 'ready', waiting: { count: 1, since } });
+	await service.refresh();
+	vi.advanceTimersByTime(60_000);
+	pages.push(page('late'));
+	await service.handoff.changed(pages);
+	expect(deps.bringUp).not.toHaveBeenCalled();
+	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 2, since });
+});
+
+it('saves a replacement once, ignores unchanged replies and deletes only on confirmed removal', async () => {
+	const { state, service, apply, deps } = fixture();
+	state.signedIn = true;
+	apply.mockResolvedValueOnce({ state: 'ready', secret_changed: true, secret: 'replacement' });
+	await service.refresh();
+	await service.refresh();
+	state.signedIn = false;
+	await service.refresh();
+	expect(deps.secret.save).toHaveBeenCalledExactlyOnceWith('replacement');
+	state.enabled = false;
+	await service.settingsChanged();
+	expect(deps.secret.save).toHaveBeenNthCalledWith(2, '');
+});
+
+it.each([true, false])('reports and retries a refused store update (saving: %s)', async (saving) => {
+	const { state, service, apply, deps } = fixture();
+	state.signedIn = true;
+	state.enabled = saving;
+	const value = saving ? 'fixture' : '';
+	apply.mockResolvedValueOnce({ state: saving ? 'ready' : 'off', secret_changed: true, secret: value || undefined });
+	vi.mocked(deps.secret.save).mockImplementationOnce(() => { throw new Error('store unavailable'); });
+	expect((await service.settingsChanged()).state).toBe('storage-error');
+	expect(deps.secret.save).toHaveBeenCalledWith(value);
+	await service.refresh();
+	expect(deps.secret.save).toHaveBeenNthCalledWith(2, value);
+	expect(service.printerStatus().state).toBe(saving ? 'ready' : 'off');
+});
+
+it('shows a registration write failure instead of reporting the printer off', async () => {
+	const { state, service, apply } = fixture();
+	state.enabled = false;
+	apply.mockResolvedValueOnce({ state: 'failed', message: 'registration_not_saved' });
+	expect((await service.settingsChanged()).state).toBe('storage-error');
+});

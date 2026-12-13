@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "De printer verschijnt zodra je bent aangemeld bij een telefoonsysteem waarvan je faxen mag versturen.",
 	"desktop.fax_state_policy_off": "Je beheerder heeft de faxprinter uitgeschakeld.",
 	"desktop.fax_state_busy": "Printer wordt ingesteld",
+	"desktop.fax_state_storage_error": "NeoPBX kon de gewijzigde printerinstellingen niet opslaan. Stel de printer opnieuw in.",
 	"desktop.fax_state_failed": "De printer kon niet worden ingesteld: {reason}"
 }

@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "登录到可以发送传真的电话系统后，打印机就会出现。",
 	"desktop.fax_state_policy_off": "管理员已关闭传真打印机。",
 	"desktop.fax_state_busy": "正在设置打印机",
+	"desktop.fax_state_storage_error": "NeoPBX 无法保存打印机设置的更改。请重新设置打印机。",
 	"desktop.fax_state_failed": "无法设置打印机：{reason}"
 }

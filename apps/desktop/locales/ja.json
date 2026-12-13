@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "ファクスを送れる電話システムにサインインすると、プリンターが表示されます。",
 	"desktop.fax_state_policy_off": "管理者がファクスプリンターをオフにしました。",
 	"desktop.fax_state_busy": "プリンターを設定しています",
+	"desktop.fax_state_storage_error": "プリンター設定の変更を保存できませんでした。もう一度プリンターを設定してください。",
 	"desktop.fax_state_failed": "プリンターを設定できませんでした: {reason}"
 }

@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "登入可傳送傳真的電話系統後，印表機就會出現。",
 	"desktop.fax_state_policy_off": "管理員已關閉傳真印表機。",
 	"desktop.fax_state_busy": "正在設定印表機",
+	"desktop.fax_state_storage_error": "NeoPBX 無法儲存印表機設定的變更。請重新設定印表機。",
 	"desktop.fax_state_failed": "無法設定印表機：{reason}"
 }

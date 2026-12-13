@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "L'imprimante apparaît dès que vous êtes connecté à un système téléphonique où vous pouvez envoyer des fax.",
 	"desktop.fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
 	"desktop.fax_state_busy": "Installation de l'imprimante",
+	"desktop.fax_state_storage_error": "NeoPBX n’a pas pu enregistrer les modifications des paramètres de l’imprimante. Configurez-la de nouveau.",
 	"desktop.fax_state_failed": "L'imprimante n'a pas pu être installée : {reason}"
 }

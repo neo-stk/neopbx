@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "تظهر الطابعة بمجرد تسجيل دخولك إلى نظام هاتف يحق لك إرسال الفاكسات منه.",
 	"desktop.fax_state_policy_off": "أوقف المسؤول طابعة الفاكس.",
 	"desktop.fax_state_busy": "جارٍ إعداد الطابعة",
+	"desktop.fax_state_storage_error": "تعذّر حفظ التغييرات في إعدادات الطابعة. أعد إعداد الطابعة.",
 	"desktop.fax_state_failed": "تعذر إعداد الطابعة: {reason}"
 }

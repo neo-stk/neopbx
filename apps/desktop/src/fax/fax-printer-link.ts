@@ -19,13 +19,11 @@ export interface PrinterStatus {
 	/** A new secret for the printer's address ("" when it was dropped), to keep in the system's key store */
 	secret?: string;
 	secret_changed?: boolean;
+	waiting?: Waiting;
 }
 
 /** What waited in the system's print queue when the program started. */
-export interface Waiting {
-	count: number;
-	since: string;
-}
+export type Waiting = { count: number; since?: string };
 
 export interface PrintoutView {
 	id: string;
@@ -100,6 +98,7 @@ export class PrinterLink {
 		child.stderr?.on('data', (d: Buffer) => this.log('fax.program_says', d.toString('utf8').trim().slice(0, 2000)));
 		child.on('exit', (code) => {
 			this.log('fax.program_ended', `code=${code}`);
+			if (this.child !== child) return;
 			this.child = null;
 			this.base = '';
 			this.events?.abort();
@@ -115,7 +114,7 @@ export class PrinterLink {
 				try {
 					const v = JSON.parse(buf.slice(0, nl)) as { port?: unknown; token?: unknown; registered?: unknown; waiting?: { count?: unknown; since?: unknown } };
 					const w = v.waiting;
-					const waiting = w && typeof w.count === 'number' && w.count > 0 && typeof w.since === 'string' ? { count: w.count, since: w.since } : null;
+					const waiting = w?.count === 0 ? { count: 0 } : w && typeof w.count === 'number' && w.count > 0 && typeof w.since === 'string' ? { count: w.count, since: w.since } : null;
 					resolve(typeof v.port === 'number' && typeof v.token === 'string' ? { port: v.port, token: v.token, registered: v.registered === true, waiting } : null);
 				} catch {
 					resolve(null);

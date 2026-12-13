@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.",
 	"desktop.fax_state_policy_off": "Správce faxovou tiskárnu vypnul.",
 	"desktop.fax_state_busy": "Nastavuje se tiskárna",
+	"desktop.fax_state_storage_error": "Změny nastavení tiskárny se nepodařilo uložit. Nastav tiskárnu znovu.",
 	"desktop.fax_state_failed": "Tiskárnu se nepodařilo nastavit: {reason}"
 }

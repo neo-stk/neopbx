@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Tulostin tulee näkyviin, kun olet kirjautunut puhelinjärjestelmään, josta saat lähettää fakseja.",
 	"desktop.fax_state_policy_off": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",
 	"desktop.fax_state_busy": "Tulostinta otetaan käyttöön",
+	"desktop.fax_state_storage_error": "NeoPBX ei voinut tallentaa tulostimen asetusten muutoksia. Määritä tulostin uudelleen.",
 	"desktop.fax_state_failed": "Tulostinta ei voitu ottaa käyttöön: {reason}"
 }

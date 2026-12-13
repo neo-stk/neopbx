@@ -134,6 +134,7 @@ import {
 import { NoUpdater, type Updater } from './updater.ts';
 import { registerFaxBridge } from './fax/fax-bridge.ts';
 import { FaxService } from './fax/fax-service.ts';
+import { faxSecretStore } from './fax/fax-secret.ts';
 import { QuitQuestion } from './fax/fax-quit.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
@@ -953,40 +954,6 @@ const LETTER = new Set([
 	'BZ'
 ]);
 
-/**
- * The secret of the fax printer's address, sealed with the system's key
- * store (safeStorage: Keychain, DPAPI, Secret Service or KWallet), else in
- * a file of the account's only. It goes to the printer program on its
- * standard input, never into a log or an argument.
- */
-function faxSecretStore(file: string): { load: () => string; save: (secret: string) => void } {
-	return {
-		load: () => {
-			try {
-				const v = JSON.parse(fs.readFileSync(file, 'utf8')) as { sealed?: unknown; data?: unknown };
-				if (typeof v.data !== 'string') return '';
-				return v.sealed === true ? safeStorage.decryptString(Buffer.from(v.data, 'base64')) : v.data;
-			} catch {
-				return '';
-			}
-		},
-		save: (secret) => {
-			try {
-				if (!secret) {
-					fs.rmSync(file, { force: true });
-					return;
-				}
-				const sealed = safeStorage.isEncryptionAvailable();
-				fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-				const data = sealed ? safeStorage.encryptString(secret).toString('base64') : secret;
-				fs.writeFileSync(file, JSON.stringify({ sealed, data }), { mode: 0o600 });
-			} catch (e) {
-				diagnostics.warn('fax.secret_not_kept', String((e as Error).message).slice(0, 200));
-			}
-		}
-	};
-}
-
 function startFaxService(): void {
 	const resources = process.resourcesPath ?? '';
 	const args: string[] = [];
@@ -1024,7 +991,7 @@ function startFaxService(): void {
 		settingOn: () => settings.faxPrinter,
 		policyAllows: () => policy.faxPrinter !== false,
 		quiet: () => dndActive,
-		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json')),
+		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json'), safeStorage),
 		activeSystem: () => settings.activeSystemId ?? '',
 		bringUp: (id) => {
 			// From the tray too, and without loading the page again: a call may run in it

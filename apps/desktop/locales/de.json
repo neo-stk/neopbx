@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Der Drucker erscheint, sobald du bei einer Telefonanlage angemeldet bist, über die du Faxe senden darfst.",
 	"desktop.fax_state_policy_off": "Deine Administration hat den Faxdrucker ausgeschaltet.",
 	"desktop.fax_state_busy": "Der Drucker wird eingerichtet",
+	"desktop.fax_state_storage_error": "Die geänderten Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker erneut ein.",
 	"desktop.fax_state_failed": "Der Drucker ließ sich nicht einrichten: {reason}"
 }

@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.",
 	"desktop.fax_state_policy_off": "Din administratör har stängt av faxskrivaren.",
 	"desktop.fax_state_busy": "Konfigurerar skrivaren",
+	"desktop.fax_state_storage_error": "NeoPBX kunde inte spara ändringarna i skrivarinställningarna. Konfigurera skrivaren igen.",
 	"desktop.fax_state_failed": "Skrivaren kunde inte konfigureras: {reason}"
 }

@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Faks gönderebileceğin bir telefon sisteminde oturum açtığında yazıcı görünür.",
 	"desktop.fax_state_policy_off": "Yöneticin faks yazıcısını kapattı.",
 	"desktop.fax_state_busy": "Yazıcı kuruluyor",
+	"desktop.fax_state_storage_error": "NeoPBX yazıcı ayarlarındaki değişiklikleri kaydedemedi. Yazıcıyı yeniden kurun.",
 	"desktop.fax_state_failed": "Yazıcı kurulamadı: {reason}"
 }

@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Imprimanta apare de îndată ce te conectezi la un sistem telefonic din care poți trimite faxuri.",
 	"desktop.fax_state_policy_off": "Administratorul a dezactivat imprimanta de fax.",
 	"desktop.fax_state_busy": "Se configurează imprimanta",
+	"desktop.fax_state_storage_error": "NeoPBX nu a putut salva modificările setărilor imprimantei. Configurează din nou imprimanta.",
 	"desktop.fax_state_failed": "Imprimanta nu a putut fi configurată: {reason}"
 }

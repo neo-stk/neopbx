@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Printeren vises, så snart du er logget ind på et telefonsystem, hvor du må sende faxer.",
 	"desktop.fax_state_policy_off": "Din administrator har slået faxprinteren fra.",
 	"desktop.fax_state_busy": "Printeren sættes op",
+	"desktop.fax_state_storage_error": "Ændringerne af printerindstillingerne kunne ikke gemmes. Sæt printeren op igen.",
 	"desktop.fax_state_failed": "Printeren kunne ikke sættes op: {reason}"
 }

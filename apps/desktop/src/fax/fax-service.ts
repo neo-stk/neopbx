@@ -20,7 +20,7 @@ import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
-import { PrinterLink, type PrinterEvent, type PrinterStatus } from './fax-printer-link.ts';
+import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
 import type { FaxPrinterStatus, FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
@@ -104,6 +104,9 @@ export class FaxService {
 	private toldStuck = false;
 	/** Whether this run already looked for a printer left in the system from before */
 	private outChecked = false;
+	private pendingSecret: string | undefined;
+	private resuming = false;
+	private printoutsChanged = false;
 	private readonly notes = new Set<Notification>();
 	/** Printouts go to the web caller's sender where the page listens (fax-handoff.ts) */
 	readonly handoff: PrintoutHandoff;
@@ -126,7 +129,7 @@ export class FaxService {
 				if (count === 0 && this.status.state !== 'ready' && this.link.running) void this.refresh();
 			}
 		});
-		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => d.secret.load());
+		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
 	}
 
 	async start(): Promise<void> {
@@ -142,7 +145,7 @@ export class FaxService {
 	}
 
 	printerStatus(): FaxPrinterStatus {
-		return this.status;
+		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
 	/** Asks every system whether the person may send faxes there, then has the printer put in or taken out. */
@@ -194,8 +197,15 @@ export class FaxService {
 	}
 
 	/** Keeps the secret of the printer's address when the program made a new one or dropped it. */
-	private keepSecret(st: PrinterStatus): void {
-		if (st.secret_changed) this.d.secret.save(st.secret ?? '');
+	private keepSecret(st?: PrinterStatus): void {
+		if (st?.secret_changed) this.pendingSecret = st.secret ?? '';
+		if (this.pendingSecret === undefined) return;
+		try {
+			this.d.secret.save(this.pendingSecret);
+			this.pendingSecret = undefined;
+		} catch {
+			this.d.warn('fax.secret_not_kept');
+		}
 	}
 
 	/**
@@ -204,6 +214,7 @@ export class FaxService {
 	 * which asks for the admin prompt only when the account may not take it out.
 	 */
 	private async apply(admin: boolean, removeAsAdmin = false): Promise<void> {
+		this.keepSecret();
 		const v = [...this.eligible.values()];
 		const allNo = v.length === 0 || v.every((x) => x === 'no');
 		const any = v.includes('yes');
@@ -220,7 +231,12 @@ export class FaxService {
 			this.outChecked = true;
 			if (this.link.running) {
 				const st = await this.link.apply(false, admin || removeAsAdmin, signedOut).catch((e: Error): PrinterStatus => ({ state: 'stuck', message: e.message }));
-				this.keepSecret(st);
+				if (st.secret_changed) this.keepSecret(st);
+				if (st.state === 'failed') {
+					this.outChecked = false;
+					this.status = st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' };
+					return;
+				}
 				if (st.state === 'kept') {
 					this.toldStuck = false;
 					if (this.handoff.total === 0) this.link.stop();
@@ -248,8 +264,8 @@ export class FaxService {
 			return;
 		}
 		// Only systems that cannot be reached: keep what is there
-		if (!any && !this.link.running) {
-			this.status = { state: 'signed-out' };
+		if (!any) {
+			if (this.status.state === 'off') this.status = { state: 'signed-out' };
 			return;
 		}
 		const was = this.link.running;
@@ -258,15 +274,22 @@ export class FaxService {
 			return;
 		}
 		this.outChecked = false;
-		if (!was || this.status.state === 'kept') this.handoff.programStarted();
+		this.resuming = was && this.status.state === 'kept';
+		if (!was) this.handoff.programStarted(this.link.waiting);
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
-		this.keepSecret(st);
-		if (!was) this.offerWaiting();
+		if (st.secret_changed) this.keepSecret(st);
+		if (this.resuming) this.handoff.programStarted(st.waiting);
+		if (!was || this.resuming) this.offerWaiting(was ? st.waiting : this.link.waiting);
+		this.resuming = false;
+		if (this.printoutsChanged) {
+			this.printoutsChanged = false;
+			this.onEvent({ type: 'printouts' });
+		}
 		this.status =
 			st.state === 'ready'
 				? { state: 'ready', name: st.name ?? PRINTER_NAME }
 				: st.state === 'failed'
-					? { state: 'failed', message: st.message ?? '' }
+					? st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' }
 					: st.state === 'needs-admin' || st.state === 'no-spooler'
 						? { state: st.state }
 						: { state: 'missing' };
@@ -277,9 +300,8 @@ export class FaxService {
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}
 
-	private offerWaiting(): void {
-		const waiting = this.link.waiting;
-		if (!waiting) return;
+	private offerWaiting(waiting?: Waiting | null): void {
+		if (!waiting?.count || !waiting.since) return;
 		const date = new Date(waiting.since).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 		const tr = this.d.tr();
 		const text = waiting.count === 1 ? tr('desktop.fax_waited_one', { date }) : tr('desktop.fax_waited_other', { count: waiting.count, date });
@@ -290,13 +312,13 @@ export class FaxService {
 	/** The settings' one action: the system's admin prompt. */
 	async installAsAdmin(): Promise<FaxPrinterStatus> {
 		await this.apply(true);
-		return this.status;
+		return this.printerStatus();
 	}
 
 	/** The setting changed, or a system signed in or out; turned off, the printer goes, with the admin prompt if need be. */
 	async settingsChanged(): Promise<FaxPrinterStatus> {
 		await this.refresh(!this.d.settingOn());
-		return this.status;
+		return this.printerStatus();
 	}
 
 	// ---- printouts
@@ -313,6 +335,10 @@ export class FaxService {
 						? tr('desktop.fax_refused_full')
 						: tr('desktop.fax_unreadable')
 			);
+			return;
+		}
+		if (this.resuming) {
+			this.printoutsChanged = true;
 			return;
 		}
 		void this.link

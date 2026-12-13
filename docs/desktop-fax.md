@@ -29,9 +29,9 @@ the program ends when the app goes.
 The app starts `neopbx-fax-printer run --dir <the app's data>/fax-printer`, writes it one line on
 its standard input, `{"secret": <secret>}` (the secret of the printer's address, which the app keeps
 sealed with the system's key store, or "" when it has none), and reads its first line of output:
-`{"port": <port>, "token": <token>, "registered": <bool>}`, with `"waiting": {"count", "since"}`
-when printouts wait in CUPS for the printer (printed while the person was signed out or the app was
-closed). The token is new on every start and goes only through that pipe. The program ends when its standard input closes. The channel is HTTP on the same
+`{"port": <port>, "token": <token>, "registered": <bool>}` with an optional `waiting` object.
+Write and flush the first line on every system, including Windows. The token is new on every start
+and goes only through that pipe. Closing standard input stops the program. The channel is HTTP on the same
 loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 
 | Route | What it does |
@@ -43,6 +43,18 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `POST /app/printouts/{id}/join?max_pages=N` | Adds the next printout's pages to this one (409 `too_many_pages` past N) |
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
 | `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
+
+The first line and printer replies include `waiting` when the program knows the CUPS queue's
+contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
+unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
+When `want: true` resumes a `kept` queue, the reply counts the jobs **before** the program accepts
+printouts again. Offer that many deliveries, even if they arrive late, in addition to pages the
+program already holds. A phone system going offline does not undo `kept`.
+
+If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
+try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
+save the change. Report that the printer needs setting up again, also if the app cannot save or
+delete the queue secret.
 
 What a native app has to provide to take this over:
 
@@ -74,7 +86,9 @@ app passes it when it runs with `NEOPBX_FAX_PRINTER_DEBUG=1`.
 macOS with the secret on standard input) and `neopbx-fax-printer remove --dir <folder>` takes it out
 and deletes its spool (the Windows uninstaller runs it); both print the printer's state as JSON, and
 with `--admin` ask for the system's admin prompt. `neopbx-fax-printer cups-setup add|remove --dir
-<folder>` is the admin step on Linux and macOS, run as root by that prompt. On Windows an administrator can set the printer up for another account with
+<folder>` is the admin step on Linux and macOS, run as root by that prompt. Removal ignores the
+folder and takes out every NeoPBX fax queue that allows only the account at the prompt, including
+duplicates. On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
@@ -121,8 +135,9 @@ printouts waiting since 08:15", and the Fax tab offers them with **Open**. Print
 closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
 queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
 (#1081). The print system hands those printouts over only once the printer program runs again, so
-the app counts printouts that come in the first 45 seconds after the program started, and in the
-20 seconds after each of them, as waiting ones too.
+the app offers the number of jobs CUPS reported, however long delivery takes. Only when the count
+is unknown does the app treat printouts in the first 45 seconds after startup and in the 20 seconds
+after each of them as waiting ones.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its

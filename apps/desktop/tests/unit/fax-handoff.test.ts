@@ -63,6 +63,29 @@ function setup(active = 'sys-a') {
 }
 
 describe("a printout for the web caller's fax sender", () => {
+	it('offers known waiting jobs even after a slow retry, then opens a new printout', async () => {
+		const fixture = setup();
+		const since = '2026-12-14T08:15:00Z';
+		fixture.h.programStarted({ count: 2, since });
+		await fixture.h.listen('sys-a');
+		fixture.clock.now += BACKLOG_MS + 1_000;
+		await fixture.print(printout('first'));
+		fixture.clock.now += BACKLOG_MS + 1_000;
+		await fixture.print(printout('second'));
+		expect(fixture.opened()).toEqual([]);
+		expect(fixture.events.at(-1)?.e).toEqual({ open: null, waiting: 2, since });
+		await fixture.print(printout('new'));
+		expect(fixture.opened()).toEqual(['new']);
+	});
+
+	it('opens a new printout immediately when the queue was known empty', async () => {
+		const fixture = setup();
+		fixture.h.programStarted({ count: 0 });
+		await fixture.h.listen('sys-a');
+		await fixture.print(printout('new'));
+		expect(fixture.opened()).toEqual(['new']);
+	});
+
 	it('made while the page listens: the sender opens with its pages, the window comes up from the tray', async () => {
 		const t = setup();
 		expect(await t.h.listen('sys-a')).toEqual({ open: null, waiting: 0, since: '' });

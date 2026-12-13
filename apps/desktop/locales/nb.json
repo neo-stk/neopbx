@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "Skriveren dukker opp så snart du er logget inn på et telefonsystem der du kan sende fakser.",
 	"desktop.fax_state_policy_off": "Administratoren har slått av faksskriveren.",
 	"desktop.fax_state_busy": "Setter opp skriveren",
+	"desktop.fax_state_storage_error": "NeoPBX kunne ikke lagre endringene i skriverinnstillingene. Sett opp skriveren på nytt.",
 	"desktop.fax_state_failed": "Skriveren kunne ikke settes opp: {reason}"
 }

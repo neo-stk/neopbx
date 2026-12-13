@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "A impressora aparece assim que iniciar sessão num sistema telefónico onde pode enviar faxes.",
 	"desktop.fax_state_policy_off": "O seu administrador desativou a impressora de fax.",
 	"desktop.fax_state_busy": "A configurar a impressora",
+	"desktop.fax_state_storage_error": "O NeoPBX não conseguiu salvar as alterações nas configurações da impressora. Configure a impressora novamente.",
 	"desktop.fax_state_failed": "Não foi possível configurar a impressora: {reason}"
 }

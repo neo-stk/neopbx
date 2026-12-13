@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "प्रिंटर तब दिखता है जब आप ऐसे फ़ोन सिस्टम में साइन इन होते हैं जहाँ से आप फ़ैक्स भेज सकते हैं।",
 	"desktop.fax_state_policy_off": "आपके व्यवस्थापक ने फ़ैक्स प्रिंटर बंद कर दिया है।",
 	"desktop.fax_state_busy": "प्रिंटर सेट अप हो रहा है",
+	"desktop.fax_state_storage_error": "NeoPBX प्रिंटर की सेटिंग में बदलाव सहेज नहीं सका। प्रिंटर फिर से सेट अप करें।",
 	"desktop.fax_state_failed": "प्रिंटर सेट अप नहीं हो सका: {reason}"
 }

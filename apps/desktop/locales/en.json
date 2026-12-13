@@ -114,5 +114,6 @@
 	"desktop.fax_state_signed_out": "The printer appears once you are signed in to a phone system where you may send faxes.",
 	"desktop.fax_state_policy_off": "Your administrator turned the fax printer off.",
 	"desktop.fax_state_busy": "Setting up the printer",
+	"desktop.fax_state_storage_error": "NeoPBX couldn't save the change to your printer settings. Set up the printer again.",
 	"desktop.fax_state_failed": "The printer could not be set up: {reason}"
 }
