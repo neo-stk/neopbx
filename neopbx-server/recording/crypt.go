@@ -29,13 +29,14 @@ import (
 // between files or reordered, and a cut file fails at its last chunk.
 
 const (
-	cryptMagic   = "NPREC1\x00\x00"
-	headerSize   = 8 + 4 + 8 + 8
-	chunkSize    = 64 << 10
-	tagSize      = 16
-	keyPurpose   = "neopbx recordings v1"
-	encryptedEx  = ".enc"
-	SpeechPrefix = "nprec-speech-v1:"
+	cryptMagic    = "NPREC1\x00\x00"
+	headerSize    = 8 + 4 + 8 + 8
+	chunkSize     = 64 << 10
+	tagSize       = 16
+	keyPurpose    = "neopbx recordings v1"
+	speechPurpose = "neopbx recording speech v1"
+	encryptedEx   = ".enc"
+	SpeechPrefix  = "nprec-speech-v1:"
 )
 
 // ErrDecrypt is a file that does not open with this server's secret, or
@@ -43,35 +44,43 @@ const (
 var ErrDecrypt = errors.New("recording: the file does not open with this server's secret")
 
 // Key is the key encrypted recordings are sealed with.
-type Key struct{ aead cipher.AEAD }
+type Key struct{ aead, speech cipher.AEAD }
 
 // NewKey makes the recordings' key from the server secret.
 func NewKey(serverSecret string) (*Key, error) {
 	if len(serverSecret) < 16 {
 		return nil, errors.New("recording: the server secret is shorter than 16 characters")
 	}
+	audio, err := deriveKey(serverSecret, keyPurpose)
+	if err != nil {
+		return nil, err
+	}
+	speech, err := deriveKey(serverSecret, speechPurpose)
+	if err != nil {
+		return nil, err
+	}
+	return &Key{aead: audio, speech: speech}, nil
+}
+
+func deriveKey(serverSecret, purpose string) (cipher.AEAD, error) {
 	mac := hmac.New(sha256.New, []byte(serverSecret))
-	mac.Write([]byte(keyPurpose))
+	mac.Write([]byte(purpose))
 	block, err := aes.NewCipher(mac.Sum(nil))
 	if err != nil {
 		return nil, err
 	}
-	aead, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
-	return &Key{aead: aead}, nil
+	return cipher.NewGCM(block)
 }
 
 func (key *Key) SealSpeech(id, field, text string) (string, error) {
 	if text == "" || (field == "segments" && text == "[]") {
 		return text, nil
 	}
-	nonce := make([]byte, key.aead.NonceSize())
+	nonce := make([]byte, key.speech.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		return "", err
 	}
-	sealed := key.aead.Seal(nonce, nonce, []byte(text), []byte(SpeechPrefix+field+":"+id))
+	sealed := key.speech.Seal(nonce, nonce, []byte(text), []byte(SpeechPrefix+field+":"+id))
 	return SpeechPrefix + base64.RawStdEncoding.EncodeToString(sealed), nil
 }
 
@@ -84,11 +93,11 @@ func (key *Key) OpenSpeech(id, field, text string) (string, error) {
 		return "", ErrDecrypt
 	}
 	raw, err := base64.RawStdEncoding.DecodeString(encoded)
-	size := key.aead.NonceSize()
+	size := key.speech.NonceSize()
 	if err != nil || len(raw) < size {
 		return "", ErrDecrypt
 	}
-	plain, err := key.aead.Open(nil, raw[:size], raw[size:], []byte(SpeechPrefix+field+":"+id))
+	plain, err := key.speech.Open(nil, raw[:size], raw[size:], []byte(SpeechPrefix+field+":"+id))
 	if err != nil {
 		return "", ErrDecrypt
 	}

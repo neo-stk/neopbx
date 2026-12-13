@@ -151,6 +151,11 @@ of, and the departments their `voicemail.view` and `recording.view` grants reach
 mode a department is a company, so a search never crosses companies. Each hit has a snippet around
 the first match. The console page is **Transcripts** (`/supervisor/calls/transcripts` and `/phone/transcripts`).
 
+When a search includes recordings, the server opens the transcript and summary of every
+encrypted recording the person may hear to find matches and count them. A smaller page limits
+the results sent back, not the number of recordings checked. Searches share the account's
+read limit (`NEOPBX_RATE_LIMIT_READ`, 600 reads per minute by default).
+
 ### Text to speech
 
 The prompts of the phone system are spoken from the sound packs ([prompts.md](prompts.md)); they
@@ -179,7 +184,8 @@ service fills it; `POST /api/speech/speak` speaks a text as a WAV file for the s
   (`speech_results`, deleted with its row), so they follow its rights, its retention and its
   deletion. A deleted message or recording takes its transcript with it.
 - For an encrypted recording, the server encrypts the transcript, timed segments and summary
-  with the recording key. At startup it also protects existing text for encrypted recordings.
+  with a key separate from the audio key. Both come from the server secret. At startup it
+  also protects existing text for encrypted recordings.
   Search opens only recordings the person may hear. Without the original server secret, the
   server cannot read their text or include it in search results.
 - Reading a transcript checks the same rights as playing the audio, and writes

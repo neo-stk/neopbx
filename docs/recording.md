@@ -151,8 +151,8 @@ writes an audit entry: `recording.played`, `recording.downloaded`, `recording.de
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older
-  files stay as they are. The transcript, its timed segments and the summary use the same key
-  as the encrypted file, even if you later switch encryption off. On startup the server also
+  files stay as they are. The transcript, its timed segments and the summary use a separate key
+  made from the server secret, even if you later switch encryption off. On startup the server also
   encrypts existing text for encrypted files. This does not change backups already made.
 - **Backups.** `<media>/recordings` is the backup group `recordings`, which an admin may leave out.
   Encrypted recordings need the server secret, which is only in a backup with a passphrase.
