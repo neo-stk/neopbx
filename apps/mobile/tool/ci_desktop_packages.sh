@@ -74,7 +74,10 @@ case "$*" in
   *) printf '\tDescription: Archive\n\tUsers allowed:\n\t\tother\n' ;;
 esac
 EOF
-  printf '%s\n' '#!/bin/sh' 'echo "$*" >>"$removed"' >"$fixture/lpadmin"
+  cat >"$fixture/lpadmin" <<'EOF'
+#!/bin/sh
+echo "$*" >>"$removed"
+EOF
   chmod +x "$fixture/lpstat" "$fixture/lpadmin"
   for action in upgrade 1 remove 0; do
     : >"$removed"

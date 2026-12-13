@@ -551,11 +551,15 @@ cat >/dev/null
 
   test('the response deadline covers partial TIFFs, error drains and a missing event heartbeat', () async {
     final (folder, server, _) = await localHelper();
+    final finish = Completer<void>();
+    addTearDown(finish.complete);
     server.listen((request) async {
       final response = request.response;
       if (request.method == 'DELETE') response.statusCode = 500;
       response.write(request.uri.path.endsWith('events') ? ': hello\n\n' : 'x');
       await response.flush();
+      await finish.future;
+      await response.close();
     });
     await HttpOverrides.runWithHttpOverrides(() async {
       final link = await LocalPrinter.start(
