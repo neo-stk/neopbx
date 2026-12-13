@@ -73,7 +73,7 @@ and `resync` and take the calls from `trunk.calls`. They never ask on a timer.
 
 Asterisk 24 has no command that sends a registration without unregistering first
 (`res_pjsip_outbound_registration`: `pjsip send register` and the manager action `PJSIPRegister`
-both queue an unregister and then the registration, which goes out 1 to 11 seconds later; an
+both queue an unregister and schedule the registration 1 to 10 seconds later by default; an
 auth change re-registers only lines that were refused for good). So the test holds the line while
 it runs (`pbx.Service.HoldTrunk`): the engine keeps using it, its state reads `testing` (the live
 event `trunk.testing` says when a test starts and ends), and what Asterisk says meanwhile reaches neither the
@@ -88,12 +88,20 @@ are up stay up.
 
 The answer to the new sign-in is told from a stale state two ways: Asterisk first answers
 Unregistered (the unregister) and then Registered or Rejected, and each answer sets the time of the
-next registration (the provider's expiry, or the retry after a refusal) later than the 1 to 11
-seconds Asterisk waits before it sends the sign-in (`lines.freshness`).
+next registration (the provider's expiry, or the retry after a refusal) beyond the initial
+delay of the sign-in (`lines.freshness`).
 
-While the unregister still waits for the provider's answer (a slow provider, or a lossy link
-with retransmissions), Asterisk drops the sign-in it scheduled and schedules none: the line would
-stay unregistered with its registration overdue (#898). So after a test that got no answer, and
+Stock Asterisk 24.0.0 can lose the scheduled sign-in while the unregister is under way (#898,
+#1314): its timer sends the REGISTER as soon as pjsip's client is not busy, which is also the case
+between the provider's challenge to the unregister and Asterisk's authenticated resend, and the
+unregister then goes unanswered. NeoPBX's build (`docker/asterisk/defer-register.patch`) marks an
+unregister from the moment it is sent until its final answer is handled, and its timer looks again
+a second later while that mark is set or the client is busy. Meanwhile `pjsip show registrations`
+keeps showing the time the sign-in was due, so the test does not take the wait for an answer. It
+sends the sign-in once the unregister is done, without starting another one. After 64 seconds without a final answer it
+registers anyway. Stopping or replacing the registration cancels the pending work.
+
+The server also covers installations still running the older build. After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the

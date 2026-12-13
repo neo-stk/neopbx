@@ -1,0 +1,99 @@
+--- a/res/res_pjsip_outbound_registration.c
++++ b/res/res_pjsip_outbound_registration.c
+@@ -599,6 +599,10 @@
+ 	struct ast_sip_auth_vector outbound_auths;
+ 	/*! \brief Registration should be destroyed after completion of transaction */
+ 	unsigned int destroy:1;
++	/*! \brief An unregister was sent and its final answer is not handled yet (NeoPBX A2) */
++	unsigned int unregistering:1;
++	/*! \brief When that unregister was sent */
++	time_t unregister_started;
+ 	/*! \brief Non-zero if we have attempted sending a REGISTER with authentication */
+ 	unsigned int auth_attempted:1;
+ 	/*! \brief Status code of last response if we have tried to register before */
+@@ -1016,23 +1020,51 @@
+ }
+ 
+ /*! \brief Callback function for registering */
++static void schedule_registration(struct sip_outbound_registration_client_state *client_state, unsigned int seconds);
++
++/*! \brief How long a REGISTER waits for an unregister's final answer at most (two transactions with
++ * a challenge between them take about 64 seconds), so a lost answer cannot hold the line forever */
++#define UNREGISTER_WAIT_LIMIT 64
++
+ static int handle_client_registration(void *data)
+ {
+ 	RAII_VAR(struct sip_outbound_registration_client_state *, client_state, data, ao2_cleanup);
+ 	pjsip_tx_data *tdata;
++	pjsip_regc_info info;
++
++	if (client_state->destroy || client_state->status == SIP_REGISTRATION_STOPPING
++		|| client_state->status == SIP_REGISTRATION_STOPPED) {
++		return 0;
++	}
++
++	/* NeoPBX A2: an unregister is under way until its final answer is handled, also between the
++	 * registrar's challenge and the authenticated resend, when pjsip's client is not busy. A
++	 * REGISTER sent in that gap leaves the unregister unanswered and was lost. Wait for it. */
++	if (client_state->unregistering
++		&& time(NULL) - client_state->unregister_started > UNREGISTER_WAIT_LIMIT) {
++		ast_log(LOG_WARNING, "No final answer to the unregister after %d seconds; registering anyway\n",
++			UNREGISTER_WAIT_LIMIT);
++		client_state->unregistering = 0;
++	}
++	if (client_state->unregistering
++		|| (pjsip_regc_get_info(client_state->client, &info) == PJ_SUCCESS && info.is_busy)) {
++		/* Look again in a second; the time shown for the next REGISTER stays when it was due */
++		unsigned int due = client_state->registration_expires;
++
++		schedule_registration(client_state, 1);
++		client_state->registration_expires = due;
++		return 0;
++	}
+ 
+ 	if (set_outbound_initial_authentication_credentials(client_state->client, &client_state->outbound_auths)) {
+ 		ast_log(LOG_WARNING, "Failed to set initial authentication credentials\n");
+ 	}
+ 
+-	if (client_state->status == SIP_REGISTRATION_STOPPED
+-		|| pjsip_regc_register(client_state->client, PJ_FALSE, &tdata) != PJ_SUCCESS) {
++	if (pjsip_regc_register(client_state->client, PJ_FALSE, &tdata) != PJ_SUCCESS) {
+ 		return 0;
+ 	}
+ 
+ 	if (DEBUG_ATLEAST(1)) {
+-		pjsip_regc_info info;
+-
+ 		pjsip_regc_get_info(client_state->client, &info);
+ 		ast_log(LOG_DEBUG, "Outbound REGISTER attempt %u to '%.*s' with client '%.*s'\n",
+ 			client_state->retries + 1,
+@@ -1479,6 +1511,7 @@
+ 		}
+ 
+ 		if (response->code == 494) {
++			response->client_state->unregistering = 0;
+ 			update_client_state_status(response->client_state, SIP_REGISTRATION_REJECTED_TEMPORARY);
+ 			response->client_state->retries++;
+ 			schedule_registration(response->client_state, 0);
+@@ -1510,6 +1543,8 @@
+ 	}
+ 
+ 	response->client_state->auth_attempted = 0;
++	/* The final answer to the request in flight: an unregister, if one was under way, is done */
++	response->client_state->unregistering = 0;
+ 
+ 	if (PJSIP_IS_STATUS_IN_CLASS(response->code, 200)) {
+ 		/* Check if this is in regards to registering or unregistering */
+@@ -2316,8 +2351,10 @@
+ 	cancel_registration(state->client_state);
+ 
+ 	if (pjsip_regc_unregister(client, &tdata) == PJ_SUCCESS
+-		&& add_configured_supported_headers(state->client_state, tdata)) {
+-		registration_client_send(state->client_state, tdata);
++		&& add_configured_supported_headers(state->client_state, tdata)
++		&& registration_client_send(state->client_state, tdata) == PJ_SUCCESS) {
++		state->client_state->unregistering = 1;
++		state->client_state->unregister_started = time(NULL);
+ 	}
+ 
+ 	ao2_ref(state, -1);
