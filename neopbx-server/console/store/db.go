@@ -15,6 +15,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -285,9 +286,17 @@ func (d *DB) rebind(query string) string {
 
 // Tx is a transaction.
 type Tx struct {
-	tx      *sql.Tx
-	dialect Dialect
-	hook    *hookHolder
+	tx         *sql.Tx
+	dialect    Dialect
+	hook       *hookHolder
+	commitLock *sync.Mutex
+}
+
+func (tx *Tx) SerializeCommitWith(lock *sync.Mutex) {
+	if tx.commitLock != nil && tx.commitLock != lock {
+		panic("conflicting transaction commit locks")
+	}
+	tx.commitLock = lock
 }
 
 // InTx runs fn in a transaction: committed when fn returns nil, rolled back
@@ -298,6 +307,7 @@ func (d *DB) InTx(ctx context.Context, fn func(tx *Tx) error) (err error) {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
 	held := d.watchHold("a transaction")
+	tx := &Tx{tx: sqlTx, dialect: d.dialect, hook: d.hook}
 	defer func() {
 		defer held()
 		if p := recover(); p != nil {
@@ -310,11 +320,15 @@ func (d *DB) InTx(ctx context.Context, fn func(tx *Tx) error) (err error) {
 			}
 			return
 		}
+		if tx.commitLock != nil {
+			tx.commitLock.Lock()
+			defer tx.commitLock.Unlock()
+		}
 		if cErr := sqlTx.Commit(); cErr != nil {
 			err = fmt.Errorf("commit transaction: %w", cErr)
 		}
 	}()
-	return fn(&Tx{tx: sqlTx, dialect: d.dialect, hook: d.hook})
+	return fn(tx)
 }
 
 // InSnapshot runs fn in a read-only transaction that sees one state of the

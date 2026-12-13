@@ -771,8 +771,13 @@ login. Secondary bases and repeaters stay set up on the bases (#1224).
 
 During the change a new call may find no phone until the replacement registers. A phone still
 using the old password cannot place calls, including emergency calls, once Asterisk loads the new
-password. Keep another phone available. **Phone engine** shows unfinished changes and the server
-retries them automatically. The audit entry for a handset removed by an extension move says whether
+password. Keep another phone available. **Desk phones** shows the pending change. **Phone engine**
+counts changes for active devices and retries them automatically. Other configuration changes still
+apply. A disabled device or extension resumes the change when enabled. A device on an unavailable
+transport waits for the server to offer it again. Restoring a backup from before contact removal
+on the same server can clear newer registrations too. The phone must then register again.
+
+The audit entry for a handset removed by an extension move says whether
 the server sent the base a request to fetch its file. Only a later fetch confirms the base asked
 for it.
 

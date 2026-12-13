@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 const testSecret = "test-only-server-secret-of-some-length"
@@ -200,6 +201,55 @@ func TestAnAccountHasAtMostOneExtensionInItsDepartment(t *testing.T) {
 		got, found, err := ExtensionOfAccount(f.ctx, db, ben)
 		if err != nil || !found || got.Number != "201" || got.AccountID == nil || *got.AccountID != ben {
 			t.Fatalf("extension of ben: %+v %v %v", got, found, err)
+		}
+	})
+}
+
+func TestPasswordChangeWaitsForPublication(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		fixture := newFixture(t, db)
+		extension := fixture.extension("201", fixture.main)
+		var device int64
+		fixture.tx(func(tx *store.Tx) error {
+			var err error
+			device, _, err = fixture.s.CreateDevice(fixture.ctx, tx, Device{ExtensionID: extension, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
+			if err != nil {
+				return err
+			}
+			_, err = fixture.s.RegeneratePassword(fixture.ctx, tx, device)
+			return err
+		})
+		part := fixture.s.Part()
+		changes := []pbx.LoginChange{{DeviceID: idText(device), Generation: 1, Phase: "retire"}}
+		if err := part.advanceLogins(fixture.ctx, changes); err != nil {
+			t.Fatal("could not finish retirement")
+		}
+		changes[0].Phase = "publish"
+		written := make(chan struct{})
+		committed := make(chan error, 1)
+		if !part.publishLogins(fixture.ctx, changes, func() {
+			go func() {
+				committed <- fixture.try(func(tx *store.Tx) error {
+					_, err := fixture.s.RegeneratePassword(fixture.ctx, tx, device)
+					close(written)
+					return err
+				})
+			}()
+			select {
+			case <-written:
+			case <-time.After(5 * time.Second):
+				t.Fatal("the concurrent change could not reach commit")
+			}
+			select {
+			case <-committed:
+				t.Fatal("a password change completed during publication")
+			case <-time.After(100 * time.Millisecond):
+			}
+		}) {
+			t.Fatal("could not publish the current generation")
+		}
+		if err := <-committed; err != nil {
+			t.Fatal("password change did not commit after publication")
 		}
 	})
 }

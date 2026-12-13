@@ -19,13 +19,14 @@ type LoginChange struct {
 }
 
 var (
-	contactKey   = regexp.MustCompile(`^/registrar/contact/([a-z0-9][a-z0-9-]{0,62};@[0-9a-f]{1,64})\s*:`)
-	contactTotal = regexp.MustCompile(`^([0-9]+) results? found\.$`)
-	maxContacts  = regexp.MustCompile(`(?m)^\s*max_contacts\s*:\s*([0-9]+)\s*$`)
-	errListing   = errors.New("incomplete contact listing")
-	errDelete    = errors.New("contact deletion not confirmed")
-	errFence     = errors.New("registration setting not confirmed")
-	errControl   = errors.New("control unavailable")
+	contactKey    = regexp.MustCompile(`^/registrar/contact/([a-z0-9][a-z0-9-]{0,62};@[0-9a-f]{1,64})\s*:`)
+	contactTotal  = regexp.MustCompile(`^([0-9]+) results? found\.$`)
+	maxContacts   = regexp.MustCompile(`(?m)^\s*max_contacts\s*:\s*([0-9]+)\s*$`)
+	errListing    = errors.New("incomplete contact listing")
+	errDelete     = errors.New("contact deletion not confirmed")
+	errFence      = errors.New("registration setting not confirmed")
+	errControl    = errors.New("control unavailable")
+	errGeneration = errors.New("login generation not confirmed")
 )
 
 func contactKeys(out string, endpoints []string) ([]string, error) {
@@ -145,7 +146,7 @@ func (s *Service) advanceLogins(ctx context.Context, model Model) (bool, error) 
 		logging.Logf("pbx", "Removed %d contacts for %d retired logins", removed, len(paused))
 	}
 	if model.AdvanceLogins == nil || model.AdvanceLogins(ctx, model.LoginChanges) != nil {
-		return false, errors.New("login generation not confirmed")
+		return false, errGeneration
 	}
 	return len(paused) != 0, nil
 }

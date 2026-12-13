@@ -168,6 +168,7 @@ func (s *Store) UpdateDevice(ctx context.Context, tx *store.Tx, d Device) error 
 // sets has no end, so an expiry the web caller's credentials had goes
 // with them (decision P42).
 func (s *Store) RegeneratePassword(ctx context.Context, tx *store.Tx, id int64) (string, error) {
+	tx.SerializeCommitWith(&s.loginPublication)
 	password := newPassword()
 	sealed, err := s.sealer.Seal(password)
 	if err != nil {

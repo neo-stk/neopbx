@@ -71,6 +71,9 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		if change, ok := pm.logins[d.ID]; ok {
 			m.LoginChanges = append(m.LoginChanges, change)
 			m.AdvanceLogins = p.advanceLogins
+			if change.Phase == "publish" {
+				m.PublishLogins = p.publishLogins
+			}
 		}
 		m.Asterisk.Devices = append(m.Asterisk.Devices, d)
 	}
@@ -99,6 +102,46 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	m.Extensions = append(m.Extensions, pm.extensions...)
 	m.Devices = append(m.Devices, pm.engDevs...)
 	return nil
+}
+
+func (p Part) publishLogins(ctx context.Context, changes []pbx.LoginChange, publish func()) bool {
+	return p.s.db.InSnapshot(ctx, func(tx *store.Tx) error {
+		p.s.loginPublication.Lock()
+		defer p.s.loginPublication.Unlock()
+		if !currentPublications(ctx, tx, changes) {
+			p.s.Directory().Invalidate()
+			return errors.New("login generation not confirmed")
+		}
+		publish()
+		return nil
+	}) == nil
+}
+
+func currentPublications(ctx context.Context, tx *store.Tx, changes []pbx.LoginChange) bool {
+	rows, err := tx.Query(ctx, `SELECT id, login_generation FROM devices WHERE login_change = 'publish'`)
+	if err != nil {
+		return false
+	}
+	current := make(map[string]int64)
+	for rows.Next() {
+		var id, generation int64
+		if err := rows.Scan(&id, &generation); err != nil {
+			rows.Close()
+			return false
+		}
+		current[idText(id)] = generation
+	}
+	if rows.Close() != nil || rows.Err() != nil {
+		return false
+	}
+	for _, change := range changes {
+		if change.Phase == "publish" {
+			if generation, ok := current[change.DeviceID]; !ok || generation != change.Generation {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (p Part) advanceLogins(ctx context.Context, changes []pbx.LoginChange) error {

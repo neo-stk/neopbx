@@ -24,6 +24,7 @@ type Model struct {
 	Extensions    []engine.Extension
 	Devices       []engine.Device
 	LoginChanges  []LoginChange
+	PublishLogins func(context.Context, []LoginChange, func()) bool
 	AdvanceLogins func(context.Context, []LoginChange) error
 }
 

@@ -140,14 +140,22 @@ func TestLoginChangeWaitsForControlAndReconnect(t *testing.T) {
 		t.Fatal("apply reported success without control")
 	}
 	controller.check(1, 0)
+	controller.src.edit(func(model *Model) { model.Asterisk.System.RTPPortEnd = 11002 })
+	if _, err := controller.svc.Apply(t.Context()); err == nil {
+		t.Fatal("an unrelated change cleared the pending login")
+	}
+	if !strings.Contains(controller.file(astconf.FileRTP), "rtpend = 11002") {
+		t.Error("the pending login held back the port change")
+	}
+	controller.check(1, 0)
 	controller.control.mu.Lock()
 	controller.control.down = false
 	controller.control.mu.Unlock()
 	controller.partial.Store(true)
-	controller.retry(time.Second)
+	controller.retry(2 * time.Second)
 	controller.check(1, 0)
-	if strings.Contains(controller.file(astconf.FilePJSIPDevices), "max_contacts = 0") {
-		t.Error("paused registration without a working controller")
+	if !strings.Contains(controller.file(astconf.FilePJSIPDevices), "max_contacts = 0") {
+		t.Error("registration reopened without a complete listing")
 	}
 	controller.partial.Store(false)
 	controller.connect(time.Now())

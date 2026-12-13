@@ -769,18 +769,19 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 		model, sourceErr := s.o.Source.Model(ctx)
 		s.mu.Lock()
 		pending := s.st.loginPending
-		before := s.st.applied
 		s.mu.Unlock()
 		if sourceErr == nil {
 			pending = len(model.LoginChanges)
 			s.pendingLogins(pending)
 		}
-		if sourceErr == nil && before != nil && slices.ContainsFunc(model.LoginChanges, func(change LoginChange) bool { return change.Phase == "retire" }) {
-			if _, err := s.registeredKeys(ctx, nil); err != nil {
-				return s.loginFailure(err)
-			}
+		var result ApplyResult
+		var err error
+		apply := func() { result, err = s.applyModel(ctx, why, model, sourceErr) }
+		if sourceErr != nil || model.PublishLogins == nil {
+			apply()
+		} else if !model.PublishLogins(ctx, model.LoginChanges, apply) {
+			return s.loginFailure(errGeneration)
 		}
-		result, err := s.applyModel(ctx, why, model, sourceErr)
 		if err != nil {
 			if pending > 0 || sourceErr != nil {
 				s.retryLogins()
