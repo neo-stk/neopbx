@@ -3497,11 +3497,17 @@ class AppLocalizationsRo extends AppLocalizations {
   String get signInScanQr => 'Scanează codul QR';
 
   @override
+  String get signInSessionAfterCall => 'Sesiunea s-a încheiat. Autentifică-te din nou după acest apel.';
+
+  @override
   String get signInSessionEnded => 'Sesiunea ta s-a încheiat pe server, așa că trebuie să te conectezi din nou.';
 
   @override
   String get signInSessionMigrated =>
       'Aplicația a actualizat modul de conectare, așa că trebuie să te conectezi din nou.';
+
+  @override
+  String get signInSessionNotSaved => 'Sesiunea reînnoită nu a putut fi salvată. Conectează-te din nou.';
 
   @override
   String get signInSetupNewPassword => 'Parolă nouă';

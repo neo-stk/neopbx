@@ -962,7 +962,8 @@ A mail becomes a fax only when all of this holds, in this order:
      header into the mailbox.
 2. It is no automatic mail: `Auto-Submitted` other than `no`, `Precedence` bulk, list or junk,
    `List-Id`, `List-Unsubscribe`, an auto-reply header or an empty `Return-Path` (a bounce).
-3. The address belongs to exactly one active account (compared without case).
+3. The address belongs to exactly one active account (compared without case). If the sign-in
+   provider requires a recent sign-in, the person must be within that time limit.
 4. The account reads a fax box and has an extension, as for sending from the console; a person with
    an extension has their own box (the reading makes boxes that are missing first). The fax goes out
    from their own box, else from the first box by id they read. `fax.send` alone, without a box

@@ -3497,10 +3497,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get signInScanQr => 'QR-code scannen';
 
   @override
+  String get signInSessionAfterCall => 'Je sessie is beëindigd. Meld je na dit gesprek opnieuw aan.';
+
+  @override
   String get signInSessionEnded => 'Je sessie is op de server beëindigd, dus je moet je opnieuw aanmelden.';
 
   @override
   String get signInSessionMigrated => 'De app heeft het aanmelden vernieuwd, dus je moet je opnieuw aanmelden.';
+
+  @override
+  String get signInSessionNotSaved => 'Je vernieuwde sessie kon niet worden opgeslagen. Meld je opnieuw aan.';
 
   @override
   String get signInSetupNewPassword => 'Nieuw wachtwoord';

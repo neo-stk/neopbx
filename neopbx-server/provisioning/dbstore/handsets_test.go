@@ -19,7 +19,7 @@ import (
 // be another phone's or another handset's, a deleted device takes its
 // handset with it, and the list reads the handsets too.
 func TestHandsetsAreStoredAndADeviceIsOnOnePhoneOrHandset(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		base, _ := f.device("201", f.main, "")
 		h2, _ := f.device("202", f.main, "")
@@ -82,7 +82,7 @@ func TestHandsetsAreStoredAndADeviceIsOnOnePhoneOrHandset(t *testing.T) {
 // copy read before a handset's removal cannot write the handset back, and
 // every write moves updated_at, also within one clock tick.
 func TestAWriteOnAnOlderCopyOfAPhoneIsRefused(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		base, _ := f.device("201", f.main, "")
 		h2, _ := f.device("202", f.main, "")
@@ -126,7 +126,7 @@ func TestAWriteOnAnOlderCopyOfAPhoneIsRefused(t *testing.T) {
 // must still move it, or a copy read before that write passes the check
 // and brings a removed handset back.
 func TestAWriteWithinAMillisecondStillMovesThePhone(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		base, _ := f.device("201", f.main, "")
 		h2, _ := f.device("202", f.main, "")
@@ -160,7 +160,7 @@ func TestAWriteWithinAMillisecondStillMovesThePhone(t *testing.T) {
 // of them leaves the handsets that stay. The device is free in its new
 // department at once; handsets of the same department stay.
 func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		base, _ := f.device("201", f.main, "")
 		h2, _ := f.device("202", f.main, "")
@@ -255,7 +255,7 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 // TestTheMigrationDropsHandsetsLeftInAnotherDepartment: migration 0056
 // drops handset rows a move left behind before #1118 and keeps the rest.
 func TestTheMigrationDropsHandsetsLeftInAnotherDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		base, _ := f.device("201", f.main, "")
 		h2, _ := f.device("202", f.main, "")

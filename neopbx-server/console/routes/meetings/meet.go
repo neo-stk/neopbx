@@ -35,7 +35,7 @@ func registerMeet(h *handlers) {
 func (h *handlers) meetInfo(w http.ResponseWriter, r *http.Request) {
 	var account int64
 	name := ""
-	if p := authn.From(r); p != nil && p.Impersonator == nil {
+	if p := authn.From(r); p != nil && p.Impersonator == nil && p.Grants.ActsForSelf() {
 		account = p.Account.ID
 		name = strings.TrimSpace(p.Account.FirstName + " " + p.Account.LastName)
 		if name == "" {
@@ -84,7 +84,7 @@ func (h *handlers) meetJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req := meetings.JoinRequest{Name: in.Name, Passcode: in.Passcode, IP: kit.ClientIP(r)}
-	if p := authn.From(r); p != nil && p.Impersonator == nil {
+	if p := authn.From(r); p != nil && p.Impersonator == nil && p.Grants.ActsForSelf() {
 		req.AccountID, req.Grants = p.Account.ID, authn.Grants(r)
 	}
 	j, err := h.svc.Join(r.Context(), r.PathValue("link"), req)
@@ -157,7 +157,7 @@ func (h *handlers) state(r *http.Request, m *meetings.Meeting, p *meetings.Parti
 	}
 	set := h.svc.Settings()
 	if p.Organises() {
-		st.Features = MeetingFeatures{DialOut: set.DialIn && p.Account() != 0, Recording: set.Recording}
+		st.Features = MeetingFeatures{DialOut: set.DialIn && mayDialOut(r, p), Recording: set.Recording}
 	}
 	return st
 }
@@ -337,13 +337,16 @@ func (h *handlers) meetPost(w http.ResponseWriter, r *http.Request) {
 	kit.Created(w, r, msg)
 }
 
+func mayDialOut(r *http.Request, participant *meetings.Participant) bool {
+	return participant.Account() != 0 && (authn.From(r) == nil || authn.Grants(r).ActsForSelf())
+}
+
 func (h *handlers) meetDialOut(w http.ResponseWriter, r *http.Request) {
 	m, p, ok := h.organiser(w, r)
 	if !ok {
 		return
 	}
-	if p.Account() == 0 {
-		// Dial-out uses an extension's outbound rights; a guest has none.
+	if !mayDialOut(r, p) {
 		fail(w, r, "", meetings.ErrDialOutRefused)
 		return
 	}

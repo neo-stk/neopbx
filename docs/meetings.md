@@ -149,7 +149,8 @@ Joining a meeting makes a participant with a name, a role (`organiser`, `co_orga
 `participant`), a state (`waiting`, `admitted`, `denied`, `removed`, `left`) and a key of 256
 random bits. The meeting page sends the key as `X-Meeting-Key`; the server keeps only its SHA-256.
 Guests have no account and need nothing else. A signed-in person joins with their account, and the
-organiser and co-organisers need no passcode.
+organiser and co-organisers need no passcode. A scoped API token joins by link as a guest and
+cannot dial out. A full token follows the signed-in person's rights.
 
 Ten wrong passcodes for one meeting from one address in 15 minutes stop further tries from that
 address for the rest of the 15 minutes (`meeting_passcode_attempts`); an IPv6 network /64 counts as

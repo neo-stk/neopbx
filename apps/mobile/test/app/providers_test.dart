@@ -100,6 +100,32 @@ void main() {
     expect(await again.read(secretStoreProvider).read(fernhill().sessionKey), isNull);
   });
 
+  test('a sign-out held for a call, of a session a new sign-in replaced, leaves the new sign-in and no line after the call', () async {
+    final (c, keys) = containerWith([fernhill()]);
+    await keys.ensureKey('key-fernhill');
+    await keys.ensureKey('key-new');
+    final systems = c.read(phoneSystemsProvider.notifier);
+    await c.read(phoneSystemsProvider.future);
+    await systems.addAppSession(fernhill(), testAppSession(sessionId: 'sess-new', keyId: 'key-new'));
+    // During a call, the old connection reports its session ended.
+    c.read(systemsInCallProvider.notifier).set({'fernhill'});
+    await systems.markSignedOut(
+      'fernhill',
+      reason: AppSignOutReason.renewalNotSaved,
+      session: (sessionId: 'sess-1', keyId: 'key-fernhill'),
+    );
+    expect(c.read(systemReachabilityProvider)['fernhill']?.kind, AppReachabilityKind.signInAfterCall);
+    // The call ends: the held sign-out finds its session replaced.
+    c.read(systemsInCallProvider.notifier).set({});
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    final now = c.read(phoneSystemsProvider).value!.byId('fernhill')!;
+    expect(now.signedIn, isTrue);
+    expect(now.installKeyId, 'key-new');
+    expect(c.read(systemReachabilityProvider)['fernhill'], isNull, reason: 'no line from the session before');
+  });
+
   test('a revocation for the session before leaves the sign-in that replaced it', () async {
     final (c, keys) = containerWith([fernhill()]);
     await keys.ensureKey('key-fernhill');
@@ -492,11 +518,27 @@ void main() {
     );
     expect(container.read(activeReachabilityBlockProvider)?.kind, AppReachabilityKind.serverError);
     expect(await keys.hasKey('key-kanzlei'), isTrue);
+    // A 503 (the server restarting behind its proxy) did not arrive: no note.
+    bool noted() => prefs.values.keys.any((k) => k.startsWith('spent_notes.'));
+    expect(noted(), isFalse);
+
+    // A gateway that timed out waiting for the server (504) may have lost a
+    // renewal: on a phone the token's note is in the app's preferences
+    // (#1189).
+    refreshStatus = 504;
+    refreshCode = 'gateway_timeout';
+    refreshMessage = 'Gateway timeout.';
+    await expectLater(
+      conn.caller.json('GET', '/api/me'),
+      throwsA(isA<ApiException>().having((e) => e.status, 'status', 504)),
+    );
+    expect(noted(), isTrue);
 
     // 4. Returning to 200 rotates tokens and clears activeReachabilityBlockProvider.
     refreshStatus = 200;
     await conn.caller.json('GET', '/api/me');
     expect(container.read(activeReachabilityBlockProvider), isNull);
+    expect(noted(), isFalse, reason: 'the renewed pair is stored');
 
     // 5. 401 token_invalid wipes ONLY kanzlei and leaves fernhill's key, tokens and drafts intact!
     await secrets.write(

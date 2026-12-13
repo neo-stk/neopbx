@@ -17,7 +17,12 @@ class PhoneSystemsRepository {
     this.allowPlainHttp = false,
     this.deleteRetry = const Duration(seconds: 30),
     this.storeDeadline = const Duration(minutes: 3),
+    this.onEndedDeleted,
   });
+
+  /// Called when a delete of an ended session's pair that the store refused
+  /// went through on a later try, with the session's id.
+  final Future<void> Function(String systemId, String sessionId)? onEndedDeleted;
 
   /// The preference that holds the list.
   static const key = 'phone_systems';
@@ -359,6 +364,10 @@ class PhoneSystemsRepository {
   /// for one with no pair found). A read never hands out an ended pair.
   static const pendingDeletesKey = 'phone_systems.pending_deletes';
 
+  /// The session of [system] that ended here and whose pair may still be
+  /// in the store; `''` when the sign-out found none.
+  Future<String?> endedSessionOf(PhoneSystem system) async => (await _endedSessions())[system.sessionKey];
+
   /// The other secrets of ended sessions the store would not delete yet:
   /// `{secret key: phone system id}`.
   static const pendingSecretsKey = 'phone_systems.pending_secret_deletes';
@@ -444,6 +453,7 @@ class PhoneSystemsRepository {
             if (account.sessionId == null && account.staged == null) await secrets.delete(key);
           });
           await _editPending((p) => p.remove(key) != null);
+          if (sessionId.isNotEmpty) await onEndedDeleted?.call(id, sessionId);
         }
         if (!secretsLeft.containsValue(id)) _setFailed(id, false);
       } on Object {

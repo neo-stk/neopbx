@@ -347,7 +347,9 @@ func startWith(t *testing.T, s calls.Setup, rt *callflows.Runtime) *calls.PBX {
 	if err := pbx.Asterisk.Put(pbx.Context(), sandbox.Upload{Dir: "/var/lib", Files: files}); err != nil {
 		t.Fatal(err)
 	}
-	pbx.WaitRegistered()
+	if pbx.Carrier != nil {
+		pbx.WaitRegistered()
+	}
 	return pbx
 }
 

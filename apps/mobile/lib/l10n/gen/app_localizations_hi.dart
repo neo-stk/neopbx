@@ -3480,10 +3480,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get signInScanQr => 'QR कोड स्कैन करें';
 
   @override
+  String get signInSessionAfterCall => 'आपका सत्र समाप्त हो गया। इस कॉल के बाद फिर से साइन इन करें।';
+
+  @override
   String get signInSessionEnded => 'सर्वर पर आपका सत्र समाप्त हो गया है, इसलिए आपको फिर से साइन इन करना होगा.';
 
   @override
   String get signInSessionMigrated => 'इस ऐप में साइन-इन का तरीका अपडेट हुआ है, इसलिए आपको फिर से साइन इन करना होगा.';
+
+  @override
+  String get signInSessionNotSaved => 'आपका नवीनीकृत सत्र सहेजा नहीं जा सका। कृपया फिर से साइन इन करें।';
 
   @override
   String get signInSetupNewPassword => 'नया पासवर्ड';

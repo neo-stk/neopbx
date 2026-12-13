@@ -332,8 +332,21 @@ export function createPhone(input: PhoneInput): Promise<Phone> {
 	return api(wrapped(Phone), '/api/phones', { method: 'POST', body: input });
 }
 
-export function updatePhone(id: string, input: PhoneInput): Promise<Phone> {
-	return api(wrapped(Phone), `/api/phones/${enc(id)}`, { method: 'PATCH', body: input });
+function ifMatch(version: string) {
+	return { 'If-Match': `"${version}"` };
+}
+
+/**
+ * Changes a phone. With `version`, the updated_at of the copy the change was
+ * made on, the server refuses it with 412 changed_meanwhile when the phone
+ * changed since (#1383).
+ */
+export function updatePhone(id: string, input: PhoneInput, version: string): Promise<Phone> {
+	return api(wrapped(Phone), `/api/phones/${enc(id)}`, {
+		method: 'PATCH',
+		body: input,
+		headers: ifMatch(version)
+	});
 }
 
 export function deletePhone(id: string, keepRedirect = false): Promise<unknown> {
@@ -368,17 +381,26 @@ export function resyncPhone(id: string, reboot: boolean): Promise<Phone> {
  * Gives handset `slot` of a DECT base an extension: an existing device of
  * the base's department, or a new desk phone device on an extension. Its
  * SIP password goes into the base's files, so a browser session steps up.
+ * `version` as for updatePhone.
  */
 export function setHandset(
 	id: string,
 	slot: number,
-	input: { device_id: string } | { new_device: { extension_id: string; name?: string } }
+	input: { device_id: string } | { new_device: { extension_id: string; name?: string } },
+	version: string
 ): Promise<Phone> {
-	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, { method: 'PUT', body: input });
+	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, {
+		method: 'PUT',
+		body: input,
+		headers: ifMatch(version)
+	});
 }
 
-export function removeHandset(id: string, slot: number): Promise<Phone> {
-	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, { method: 'DELETE' });
+export function removeHandset(id: string, slot: number, version: string): Promise<Phone> {
+	return api(wrapped(Phone), `/api/phones/${enc(id)}/handsets/${slot}`, {
+		method: 'DELETE',
+		headers: ifMatch(version)
+	});
 }
 
 export function setRedirect(id: string, on: boolean): Promise<Phone> {

@@ -3510,10 +3510,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get signInScanQr => 'Scanner le code QR';
 
   @override
+  String get signInSessionAfterCall => 'Votre session est terminée. Reconnectez-vous après cet appel.';
+
+  @override
   String get signInSessionEnded => 'Votre session a pris fin sur le serveur, vous devez donc vous reconnecter.';
 
   @override
   String get signInSessionMigrated => 'L’application a mis à jour sa connexion, vous devez donc vous reconnecter.';
+
+  @override
+  String get signInSessionNotSaved => 'Votre session renouvelée n\'a pas pu être enregistrée. Reconnectez-vous.';
 
   @override
   String get signInSetupNewPassword => 'Nouveau mot de passe';

@@ -20,6 +20,8 @@ type Allowed = RegExp | RegExp[];
 export const SW_INTERCEPT_FAILED =
 	/Failed to load ‘([^’]+)’\. A ServiceWorker intercepted the request and encountered an unexpected error\./;
 
+const HTTP_RESOURCE_FAILED = /^Failed to load resource: the server responded with a status of (\d{3})\b/;
+
 export const test = base.extend<{ problems: Problems; role: Role | 'anonymous'; allowProblems: Allowed }>({
 	/** Whose kept session the page has; 'anonymous' for none (the public pages) */
 	role: ['owner', { option: true }],
@@ -52,13 +54,22 @@ export const test = base.extend<{ problems: Problems; role: Role | 'anonymous'; 
 			// one answered from the cache. Such a message counts only when no
 			// request for its address was aborted (checked at the end: the two
 			// events come in either order)
-			const swFailed: { url: string; text: string }[] = [];
-			const abortedURLs = new Map<string, number>();
+			const networkMessages: { key: string; text: string }[] = [];
+			const networkEvents = new Map<string, number>();
+			function recordEvent(key: string) {
+				networkEvents.set(key, (networkEvents.get(key) ?? 0) + 1);
+			}
 			page.on('console', (m) => {
 				if (m.type() !== 'error') return;
+				const failed = HTTP_RESOURCE_FAILED.exec(m.text());
+				const url = m.location().url;
+				if (failed && url) {
+					networkMessages.push({ key: `${failed[1]} ${url}`, text: `${m.text()} ${url}` });
+					return;
+				}
 				const sw = SW_INTERCEPT_FAILED.exec(m.text());
 				if (sw) {
-					swFailed.push({ url: sw[1]!, text: m.text() });
+					networkMessages.push({ key: `aborted ${sw[1]}`, text: m.text() });
 					return;
 				}
 				// Firefox also logs a font download that a navigation away aborted
@@ -79,18 +90,20 @@ export const test = base.extend<{ problems: Problems; role: Role | 'anonymous'; 
 				const err = r.failure()?.errorText ?? '';
 				// Navigations away and closed sockets abort requests; they are not failures
 				if (/ERR_ABORTED|NS_BINDING_ABORTED|aborted/i.test(err)) {
-					abortedURLs.set(r.url(), (abortedURLs.get(r.url()) ?? 0) + 1);
+					recordEvent(`aborted ${r.url()}`);
 					return;
 				}
 				problems.list.push(`failed: ${r.method()} ${r.url()} ${err}`);
 			});
 			page.on('response', (r) => {
-				if (r.status() >= 400) problems.list.push(`http ${r.status()}: ${r.request().method()} ${r.url()}`);
+				if (r.status() < 400) return;
+				problems.list.push(`http ${r.status()}: ${r.request().method()} ${r.url()}`);
+				recordEvent(`${r.status()} ${r.url()}`);
 			});
 			await use(problems);
-			for (const { url, text } of swFailed) {
-				const n = abortedURLs.get(url) ?? 0;
-				if (n > 0) abortedURLs.set(url, n - 1);
+			for (const { key, text } of networkMessages) {
+				const remaining = networkEvents.get(key) ?? 0;
+				if (remaining > 0) networkEvents.set(key, remaining - 1);
 				else problems.list.push('console: ' + text);
 			}
 			const left = problems.list.filter((p) => !problems.allow.some((re) => re.test(p)));

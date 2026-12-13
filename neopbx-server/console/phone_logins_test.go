@@ -2,6 +2,7 @@ package console
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -167,6 +168,59 @@ func TestAddingDevicesHasItsOwnLimit(t *testing.T) {
 		mia := s.login("mia", "mia-password", "192.0.2.61")
 		mia.stepUp("mia-password")
 		add(mia, salesExt).want(t, 201, "another account's device")
+	})
+}
+
+func TestPhoneRolloutCountsOnlyDevicesAnotherAccountCreated(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServerWith(t, db, nil, nil)
+		owner := server.setup()
+		sales := server.department(owner, "Sales")
+		server.addUser(owner, "mia", sales, "manager")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/provisioning/settings", map[string]any{"base_url": "https://pbx.example/"}).want(t, 200, "settings")
+		extension := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Rollout", "department_id": sales}).want(t, 201, "extension").data()["id"]
+		script := server.client("192.0.2.62")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "rollout", "permissions": []string{"device.edit", "device.view"}}).want(t, 201, "token").data()["token"].(string)
+		phone := func(actor *client, index int) (string, string) {
+			t.Helper()
+			device := actor.do("POST", "/api/devices", map[string]any{"extension_id": extension, "name": "Desk phone", "kind": "desk_phone"})
+			if device.status != 201 {
+				t.Fatalf("device %d: %d %s", index, device.status, device.code())
+			}
+			id := device.data()["id"].(string)
+			created := actor.do("POST", "/api/phones", map[string]any{"mac": fmt.Sprintf("00005e0053%02x", index), "model": "grandstream-dp752", "device_id": id})
+			if created.status != 201 {
+				t.Fatalf("phone %d: %d %s", index, created.status, created.code())
+			}
+			return "/api/phones/" + created.data()["id"].(string) + "/provisioning", id
+		}
+		var deviceID string
+		for index := 1; index <= 60; index++ {
+			path, id := phone(script, index)
+			deviceID = id
+			result := owner.do("GET", path, nil)
+			if url, _ := result.data()["url"].(string); result.status != 200 || url == "" {
+				t.Fatalf("URL %d: %d %s", index, result.status, result.code())
+			}
+			owner.do("POST", path+"/window", nil).want(t, 200, "open the window")
+		}
+		manager := server.login("mia", "mia-password", "192.0.2.61")
+		manager.stepUp("mia-password")
+		other, _ := phone(manager, 61)
+		reveal := "/api/devices/" + deviceID + "/password/reveal"
+		for range siplogins.LoginsPerHour - 1 {
+			owner.do("POST", reveal, nil).want(t, 200, "Show password after the rollout")
+		}
+		owner.do("GET", other, nil).want(t, 200, "another account's phone counts once")
+		script.do("GET", other, nil).want(t, 200, "the same phone again")
+		if result := owner.do("POST", reveal, nil); result.status != 429 || result.code() != siplogins.CodeLogins {
+			t.Fatalf("Show password after the last login: %d %s", result.status, result.code())
+		}
+		inline := owner.do("POST", "/api/phones", map[string]any{"mac": "00005e0053ff", "model": "grandstream-dp752", "new_device": map[string]any{"extension_id": extension}})
+		if inline.status != 429 || inline.code() != siplogins.CodeLogins {
+			t.Fatalf("a device added inside the phone request: %d %s", inline.status, inline.code())
+		}
 	})
 }
 

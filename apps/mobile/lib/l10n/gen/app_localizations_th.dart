@@ -3463,10 +3463,16 @@ class AppLocalizationsTh extends AppLocalizations {
   String get signInScanQr => 'สแกนคิวอาร์โค้ด';
 
   @override
+  String get signInSessionAfterCall => 'เซสชันของคุณสิ้นสุดแล้ว ลงชื่อเข้าใช้อีกครั้งหลังจากการโทรนี้';
+
+  @override
   String get signInSessionEnded => 'เซสชันของคุณสิ้นสุดบนเซิร์ฟเวอร์แล้ว จึงต้องเข้าสู่ระบบอีกครั้ง';
 
   @override
   String get signInSessionMigrated => 'แอปอัปเดตวิธีเข้าสู่ระบบแล้ว จึงต้องเข้าสู่ระบบอีกครั้ง';
+
+  @override
+  String get signInSessionNotSaved => 'ไม่สามารถบันทึกเซสชันที่ต่ออายุได้ โปรดลงชื่อเข้าใช้อีกครั้ง';
 
   @override
   String get signInSetupNewPassword => 'รหัสผ่านใหม่';

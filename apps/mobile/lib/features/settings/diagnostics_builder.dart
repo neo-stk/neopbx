@@ -20,6 +20,7 @@ String buildRedactedDiagnostics({
   required PermissionsSnapshot? permissions,
   List<String> recentEvents = const [],
   List<String> desktop = const [],
+  String? sessionNotes,
 }) {
   final sensitive = <String>[
     for (final s in systems.systems) ...[
@@ -69,7 +70,9 @@ String buildRedactedDiagnostics({
       'Permissions: microphone=${permissions?.microphone.name ?? 'unknown'}, '
       'notifications=${permissions?.notifications.name ?? 'unknown'}',
     )
-    ..writeln('App lock: enabled=${appLockSettings.enabled}, timeout_seconds=${appLockSettings.timeoutSeconds}');
+    ..writeln('App lock: enabled=${appLockSettings.enabled}, timeout_seconds=${appLockSettings.timeoutSeconds}')
+    // The notes of spent refresh tokens (#1189): what went wrong, in words.
+    ..writeln('Session notes: ${sessionNotes ?? 'ok'}');
 
   if (desktop.isNotEmpty) {
     buf.writeln('Desktop:');

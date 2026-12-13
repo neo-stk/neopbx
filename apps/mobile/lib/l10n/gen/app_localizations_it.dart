@@ -3498,10 +3498,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get signInScanQr => 'Scansiona codice QR';
 
   @override
+  String get signInSessionAfterCall => 'La sessione è terminata. Accedi di nuovo dopo questa chiamata.';
+
+  @override
   String get signInSessionEnded => 'La tua sessione è terminata sul server, quindi devi accedere di nuovo.';
 
   @override
   String get signInSessionMigrated => 'L’app ha aggiornato il metodo di accesso, quindi devi accedere di nuovo.';
+
+  @override
+  String get signInSessionNotSaved => 'Non è stato possibile salvare la sessione rinnovata. Accedi di nuovo.';
 
   @override
   String get signInSetupNewPassword => 'Nuova password';

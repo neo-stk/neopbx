@@ -16772,6 +16772,15 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The phone's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through."
           }
         ],
         "requestBody": {
@@ -16823,6 +16832,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -16889,7 +16899,8 @@
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The phone's id." },
-          { "name": "slot", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" }, "description": "The handset's number on the base, from 2." }
+          { "name": "slot", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" }, "description": "The handset's number on the base, from 2." },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "requestBody": {
           "required": true,
@@ -16933,6 +16944,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       },
@@ -16945,7 +16957,8 @@
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The phone's id." },
-          { "name": "slot", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" }, "description": "The handset's number on the base, from 2." }
+          { "name": "slot", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" }, "description": "The handset's number on the base, from 2." },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the copy the change was made on, as its answer had it. When the record changed since, the change is refused with 412 `changed_meanwhile`; without the header it goes through." }
         ],
         "responses": {
           "200": {
@@ -16964,6 +16977,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }

@@ -3497,11 +3497,17 @@ class AppLocalizationsHu extends AppLocalizations {
   String get signInScanQr => 'QR-kód beolvasása';
 
   @override
+  String get signInSessionAfterCall => 'A munkameneted véget ért. A hívás után jelentkezz be újra.';
+
+  @override
   String get signInSessionEnded => 'A munkameneted véget ért a szerveren, ezért újra be kell jelentkezned.';
 
   @override
   String get signInSessionMigrated =>
       'Az alkalmazás frissítette a bejelentkezés módját, ezért újra be kell jelentkezned.';
+
+  @override
+  String get signInSessionNotSaved => 'A megújított munkamenetedet nem sikerült menteni. Jelentkezz be újra.';
 
   @override
   String get signInSetupNewPassword => 'Új jelszó';
