@@ -790,7 +790,7 @@ func (r *retryingSpooler) retry(stop <-chan struct{}) {
 // back, and come out as two printouts.
 func TestJobsPrintedWhileTheAppWasClosedComeOutOneByOne(t *testing.T) {
 	dir := t.TempDir()
-	page := pngPage(t, framedPage(8.27, 11.69, SpoolDPI, 1))
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
 	jobs := NewJobs()
 	ev, done := jobs.Subscribe()
 	defer done()
@@ -799,8 +799,14 @@ func TestJobsPrintedWhileTheAppWasClosedComeOutOneByOne(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go q.retry(stop)
+	var drawn []string
 	sp := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: q, Tick: 5 * time.Millisecond,
 		Render: func(pdf, out string) ([]string, error) {
+			data, err := os.ReadFile(pdf)
+			if err != nil {
+				return nil, err
+			}
+			drawn = append(drawn, string(data))
 			f := filepath.Join(out, "page-0000.png")
 			return []string{f}, os.WriteFile(f, page, 0o600)
 		}}
@@ -811,6 +817,9 @@ func TestJobsPrintedWhileTheAppWasClosedComeOutOneByOne(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatalf("%d printouts of 2", len(jobs.List()))
 		}
+	}
+	if len(jobs.List()) != 2 || strings.Join(drawn, ",") != "%PDF one,%PDF two" {
+		t.Fatalf("%d printouts, drawn %q", len(jobs.List()), drawn)
 	}
 }
 
