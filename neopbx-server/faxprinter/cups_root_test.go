@@ -50,12 +50,17 @@ func TestAdminStepUsesTheAccountsQueueNotANameFromState(t *testing.T) {
 			t.Fatalf("%s with saved queue %q got %s, want %s", name, saved, out.String(), want)
 		}
 	}
-	add("clara", "", "NeoPBX_Fax")
+	office := "ipp://127.0.0.1:23456/printers/office"
+	cups.queues["NeoPBX_Fax_Archive"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": office}
+	add("clara", "NeoPBX_Fax_Archive", "NeoPBX_Fax")
+	if cups.queues["NeoPBX_Fax_Archive"]["device-uri"] != office {
+		t.Fatal("setup changed the office printer")
+	}
 	add("bob", "NeoPBX_Fax_lee", "NeoPBX_Fax_bob")
 	add("lee", "", "NeoPBX_Fax_lee")
 	delete(cups.queues, "NeoPBX_Fax")
 	add("bob", "NeoPBX_Fax_bob", "NeoPBX_Fax_bob")
-	if len(cups.queues) != 2 {
+	if len(cups.queues) != 3 {
 		t.Fatalf("setting up again added another queue: %d queues", len(cups.queues))
 	}
 }
