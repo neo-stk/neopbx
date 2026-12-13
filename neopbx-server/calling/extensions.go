@@ -217,33 +217,34 @@ func RegisterExtensionReassignment(fn ExtensionReassignment) {
 // bases (#1118); each device it takes off gets a new SIP password, since
 // the base still holds the old one until it fetches again, and one that
 // never does would go on registering with it (#1246). UpdateExtension
-// returns those devices.
-func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) ([]int64, error) {
+// returns those devices, and the phones to tell to fetch their files
+// again once the transaction is committed (#1382).
+func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) (MoveEffect, error) {
 	if err := checkExtension(ctx, tx, x); err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	var prevAccount *int64
 	if err := tx.QueryRow(ctx, `SELECT account_id FROM extensions WHERE id = ?`, x.ID).Scan(&prevAccount); err != nil && !isNoRows(err) {
-		return nil, err
+		return MoveEffect{}, err
 	}
-	left, err := move(ctx, tx, KindExtension, x.ID, x.Number, x.DepartmentID)
+	moved, err := move(ctx, tx, KindExtension, x.ID, x.Number, x.DepartmentID)
 	if err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	var ended []int64
-	for _, id := range left {
+	for _, id := range moved.Devices {
 		if _, err := s.RegeneratePassword(ctx, tx, id); err != nil {
 			if errors.Is(err, ErrDeviceNotFound) {
 				continue
 			}
-			return nil, err
+			return MoveEffect{}, err
 		}
 		ended = append(ended, id)
 	}
 	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
 	if prevAccount != nil && reassigned {
 		if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE extension_id = ? AND app_session_id IS NOT NULL`, x.ID); err != nil {
-			return nil, err
+			return MoveEffect{}, err
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
@@ -251,16 +252,16 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
 		x.OutboundCalls, x.RingSeconds, store.TimeValue(s.now()), x.ID)
 	if err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	if reassigned {
 		for _, reassign := range extensionReassignments {
 			if err := reassign(ctx, tx, x, s.now()); err != nil {
-				return nil, err
+				return MoveEffect{}, err
 			}
 		}
 	}
-	return ended, s.directoryWritten(ctx, tx)
+	return MoveEffect{Devices: ended, Phones: moved.Phones}, s.directoryWritten(ctx, tx)
 }
 
 // DeleteExtension removes an extension with its devices and frees its

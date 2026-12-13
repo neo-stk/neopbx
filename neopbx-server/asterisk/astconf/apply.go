@@ -195,6 +195,7 @@ type Result struct {
 type Options struct {
 	// DryRun compares and plans but writes and reloads nothing.
 	DryRun bool
+	Reload []string
 }
 
 // fileSystem is the part of the OS Apply uses. Tests swap it to make single
@@ -342,6 +343,9 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 	restart := map[string]bool{}
 	for _, m := range owed.Reload {
 		modules[m] = true
+	}
+	for _, module := range opts.Reload {
+		modules[module] = true
 	}
 	for _, f := range owed.RestartFiles {
 		restart[f] = true

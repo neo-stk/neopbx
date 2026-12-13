@@ -277,6 +277,7 @@ export const DeskPhone = v.object({
 	extension_name: v.string(),
 	department_id: v.nullable(v.string()),
 	registration: v.picklist(['online', 'offline', 'unknown']),
+	login_change_pending: v.optional(v.boolean()),
 	last_fetch_at: v.nullable(v.string())
 });
 export type DeskPhone = v.InferOutput<typeof DeskPhone>;

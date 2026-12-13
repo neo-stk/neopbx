@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 const testSecret = "test-only-server-secret-of-some-length"
@@ -200,6 +201,46 @@ func TestAnAccountHasAtMostOneExtensionInItsDepartment(t *testing.T) {
 		got, found, err := ExtensionOfAccount(f.ctx, db, ben)
 		if err != nil || !found || got.Number != "201" || got.AccountID == nil || *got.AccountID != ben {
 			t.Fatalf("extension of ben: %+v %v %v", got, found, err)
+		}
+	})
+}
+
+func TestPublicationAcknowledgesOnlyItsOwnGeneration(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		fixture := newFixture(t, db)
+		extension := fixture.extension("201", fixture.main)
+		var device int64
+		fixture.tx(func(tx *store.Tx) error {
+			var err error
+			device, _, err = fixture.s.CreateDevice(fixture.ctx, tx, Device{ExtensionID: extension, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
+			if err != nil {
+				return err
+			}
+			_, err = fixture.s.RegeneratePassword(fixture.ctx, tx, device)
+			return err
+		})
+		part := fixture.s.Part()
+		changes := []pbx.LoginChange{{DeviceID: idText(device), Generation: 1, Phase: "retire"}}
+		if err := part.advanceLogins(fixture.ctx, changes); err != nil {
+			t.Fatal("could not finish retirement")
+		}
+		changes[0].Phase = "publish"
+		if !part.publicationsCurrent(fixture.ctx, changes) {
+			t.Fatal("current publication refused")
+		}
+		fixture.tx(func(tx *store.Tx) error {
+			_, err := fixture.s.RegeneratePassword(fixture.ctx, tx, device)
+			return err
+		})
+		if err := part.advanceLogins(fixture.ctx, []pbx.LoginChange{{DeviceID: idText(device), Generation: 2, Phase: "retire"}}); err != nil {
+			t.Fatal("could not finish the next retirement")
+		}
+		if part.publicationsCurrent(fixture.ctx, changes) || part.advanceLogins(fixture.ctx, changes) == nil {
+			t.Fatal("the first publication could confirm the second")
+		}
+		changes[0].Generation = 2
+		if !part.publicationsCurrent(fixture.ctx, changes) || part.advanceLogins(fixture.ctx, changes) != nil {
+			t.Fatal("the second publication did not complete")
 		}
 	})
 }
