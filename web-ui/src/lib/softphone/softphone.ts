@@ -411,6 +411,7 @@ export class Softphone {
 			this.setRegistration('failed', creds);
 			return;
 		}
+		this.failures = 0;
 		this.creds = creds;
 		this.scheduleRefresh(creds);
 		const url =
@@ -486,7 +487,10 @@ export class Softphone {
 		// The library reconnects by itself. A socket that keeps failing may
 		// mean the session or the password ended: the server refuses the
 		// upgrade, which the browser only reports as a broken socket.
-		if (this.failures >= REFETCH_AFTER_FAILURES) void this.refreshCredentials(false);
+		if (this.failures >= REFETCH_AFTER_FAILURES) {
+			this.failures = 0;
+			void this.refreshCredentials(false);
+		}
 	}
 
 	private scheduleRefresh(c: Credentials) {
