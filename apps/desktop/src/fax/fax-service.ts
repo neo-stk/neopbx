@@ -301,6 +301,24 @@ export class FaxService {
 		}
 	}
 
+	private async switchWhenIdle(): Promise<void> {
+		if (this.link.background) {
+			if (await this.link.quitAgent()) await this.backgroundOff();
+			return;
+		}
+		const counts = await this.link.quit('pause').catch((err: Error) => {
+			this.d.warn('fax.quit_failed', err.message.slice(0, 200));
+			return null;
+		});
+		if (this.quitting) return;
+		if (counts && !counts.listed && !counts.pending) {
+			await this.link.stopAndWait();
+		} else {
+			this.resumeAttempt = this.resumeAfterQuit(500);
+			await this.resumeAttempt;
+		}
+	}
+
 	/** The app was opened by the printer program's link: printouts wait for it. */
 	async woken(): Promise<void> {
 		this.d.info('fax.woken');
@@ -384,7 +402,8 @@ export class FaxService {
 			return;
 		}
 		if (this.d.background && this.link.running && this.link.background !== this.d.background() && !this.handoff.total) {
-			await this.stopWhenEmpty();
+			await this.switchWhenIdle();
+			if (this.quitting) return;
 		}
 		const was = this.link.running;
 		this.draining = false;
