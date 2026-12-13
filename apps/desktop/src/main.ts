@@ -2462,7 +2462,7 @@ function start(): void {
 	app.on('web-contents-created', (_e, contents) => hardenContents(contents));
 	app.on('before-quit', (e) => {
 		// Printouts live only in the printer program: ask once before they are lost
-		if (!quitQuestion.allows(faxService?.handoff.total ?? 0)) {
+		if (!quitQuestion.allows(faxService)) {
 			e.preventDefault();
 			return;
 		}

@@ -202,6 +202,79 @@ it.each(['kept', 'off', 'read error'])('confirms emptiness after pausing before 
 	expect(state.running).toBe(false);
 });
 
+it.each([true, false])('keeps pending conversions until the last list after pausing (keep: %s)', async (keep) => {
+	vi.useFakeTimers();
+	const { state, pages, service, deps } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	await service.handoff.listen('office');
+	state.signedIn = false;
+	state.enabled = keep;
+	service['link'].pending = 1;
+	await service.refresh();
+	expect(state.running).toBe(true);
+	state.offline = true;
+	pages.push(page('converted'));
+	service['link'].pending = 0;
+	service['onEvent']({ type: 'printouts' });
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(service.handoff.total).toBe(1);
+	expect(deps.bringUp).not.toHaveBeenCalled();
+	expect(state.running).toBe(true);
+	pages.length = 0;
+	service['onEvent']({ type: 'printouts' });
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(state.running).toBe(false);
+});
+
+it.each([true, false])('retries failed list reads with backoff even offline (kept: %s)', async (kept) => {
+	vi.useFakeTimers();
+	const { state, pages, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	const reads = vi.mocked(PrinterLink.prototype.printouts).mockClear()
+		.mockRejectedValueOnce(new Error('503')).mockRejectedValueOnce(new Error('503'));
+	if (kept) {
+		state.signedIn = false;
+		await service.refresh();
+	} else {
+		pages.push({ ...page('missed'), offer_only: true });
+		service['onEvent']({ type: 'printouts' });
+	}
+	state.offline = true;
+	await vi.advanceTimersByTimeAsync(100);
+	expect(reads).toHaveBeenCalledTimes(1);
+	expect(state.running).toBe(true);
+	await vi.advanceTimersByTimeAsync(400);
+	expect(reads).toHaveBeenCalledTimes(2);
+	await vi.advanceTimersByTimeAsync(500);
+	expect(reads).toHaveBeenCalledTimes(2);
+	await vi.advanceTimersByTimeAsync(500);
+	expect(reads).toHaveBeenCalledTimes(3);
+	expect(state.running).toBe(!kept);
+	expect(service.handoff.total).toBe(kept ? 0 : 1);
+	expect(service.printerStatus().state).toBe(kept ? 'kept' : 'ready');
+});
+
+it('asks about listed and converting jobs from the paused program and resumes on cancel', async () => {
+	const { state, service, apply } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	const actions: string[] = [];
+	service['link'].quit = async (action) => {
+		actions.push(action);
+		return { listed: 1, pending: 2 };
+	};
+	const ask = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+	expect(await service.confirmQuit(ask)).toBe(false);
+	expect(ask).toHaveBeenCalledWith(3);
+	expect(actions).toEqual(['pause', 'resume']);
+	expect(state.running).toBe(true);
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(actions).toEqual(['pause', 'resume', 'pause', 'discard']);
+	expect(apply).toHaveBeenCalledExactlyOnceWith(true, false);
+});
+
 it('saves a replacement once, ignores unchanged replies and deletes only on confirmed removal', async () => {
 	const { state, service, apply, deps } = fixture();
 	state.signedIn = true;

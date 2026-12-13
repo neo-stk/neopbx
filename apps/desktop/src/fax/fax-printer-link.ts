@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export interface PrinterStatus {
+	pending?: number;
 	state: 'ready' | 'missing' | 'needs-admin' | 'no-spooler' | 'off' | 'failed' | 'cancelled' | 'stuck' | 'kept';
 	name?: string;
 	message?: string;
@@ -52,6 +53,7 @@ export function programPath(o: { packaged: boolean; resources: string; appDir: s
 }
 
 export class PrinterLink {
+	pending = 0;
 	private child: ChildProcess | null = null;
 	private base = '';
 	private token = '';
@@ -205,7 +207,19 @@ export class PrinterLink {
 	async printouts(): Promise<PrintoutView[]> {
 		const res = await this.call('/printouts');
 		if (!res.ok) throw new Error(`Could not read the printouts: HTTP ${res.status}`);
-		return (await res.json()) as PrintoutView[];
+		const pending = res.headers.get('X-NeoPBX-Pending');
+		const list = await res.json();
+		if (!Array.isArray(list) || !pending || !/^\d+$/.test(pending)) throw new Error('Invalid printer list');
+		this.pending = Number(pending);
+		return list as PrintoutView[];
+	}
+
+	async quit(action: 'pause' | 'resume' | 'discard'): Promise<{ pending: number; listed: number }> {
+		const res = await this.call('/quit', { method: 'POST', body: JSON.stringify({ action }), headers: { 'Content-Type': 'application/json' } });
+		if (!res.ok) throw new Error(`Could not pause the printer: HTTP ${res.status}`);
+		const counts = (await res.json()) as { pending: number; listed: number };
+		if (![counts.pending, counts.listed].every((count) => Number.isSafeInteger(count) && count >= 0)) throw new Error('Invalid printer counts');
+		return counts;
 	}
 
 	async tiff(id: string): Promise<Buffer | null> {

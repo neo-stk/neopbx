@@ -9,6 +9,7 @@ import { PrinterLink, type PrinterEvent } from '../../src/fax/fax-printer-link.t
 const FAKE = `
 const http = require('node:http');
 const readline = require('node:readline');
+let reads = 0;
 const srv = http.createServer((req, res) => {
 	if (req.headers.authorization !== 'Bearer tok') { res.writeHead(401); return res.end(); }
 	if (req.url === '/app/events') {
@@ -16,7 +17,23 @@ const srv = http.createServer((req, res) => {
 		res.write('data: {"type":"printouts"}\\n\\n');
 		return;
 	}
-	if (req.url === '/app/printouts') { res.writeHead(503); return res.end('[]'); }
+	if (req.url === '/app/printouts') {
+		if (reads++ === 0) res.writeHead(503);
+		else res.setHeader('X-NeoPBX-Pending', '2');
+		return res.end('[]');
+	}
+	if (req.url === '/app/quit' && req.method === 'POST') {
+		let body = '';
+		req.on('data', chunk => body += chunk);
+		req.on('end', () => {
+			const { action } = JSON.parse(body);
+			if (action === 'pause') return res.end('{"pending":2,"listed":1}');
+			if (action === 'resume') return res.end('{}');
+			res.writeHead(409);
+			res.end('{"pending":0,"listed":0}');
+		});
+		return;
+	}
 	res.writeHead(200, { 'Content-Type': 'application/json' });
 	if (req.url === '/app/printer' && req.method === 'POST') {
 		let body = '';
@@ -69,6 +86,11 @@ describe('the link to the printer program', () => {
 		expect(link.waiting).toEqual({ count: 2, since: '2026-12-10T09:00:00Z' });
 		expect(await link.apply(false, false, true)).toEqual({ state: 'kept' });
 		await expect(link.printouts()).rejects.toThrow();
+		expect(await link.printouts()).toEqual([]);
+		expect(link.pending).toBe(2);
+		expect(await link.quit('pause')).toEqual({ pending: 2, listed: 1 });
+		await expect(link.quit('resume')).rejects.toThrow();
+		await expect(link.quit('discard')).rejects.toThrow();
 		expect(await link.apply(true)).toEqual({ state: 'ready', secret_changed: true, secret: 'replacement', waiting: { count: 0 } });
 		expect(await link.apply(false, true)).toEqual({ state: 'off', secret_changed: true });
 		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(1);
