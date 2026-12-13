@@ -9,10 +9,8 @@ import (
 	"fmt"
 )
 
-// releaseKeyPEM is the public key releases are signed with. The file holds
-// only comments until the owner makes the release key (issue in
-// docs/updates.md); install/install.sh carries the same key, and
-// install/test/release.sh keeps the two in step.
+// releaseKeyPEM verifies release signatures. install/test/release.sh checks
+// that install/install.sh carries the same public key.
 //
 //go:embed release-key.pub
 var releaseKeyPEM []byte

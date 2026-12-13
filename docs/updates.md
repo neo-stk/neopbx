@@ -25,9 +25,8 @@ The public key is compiled into the server: `neopbx-server/updater/release-key.p
 `PUBLIC KEY` block read with `go:embed`. `install/install.sh` carries the same key in `RELEASE_KEY`,
 and `install/test/release.sh` fails when the two differ.
 
-**There is no release key yet** (#605). Until the owner makes it, `release-key.pub` holds only comments:
-the server finds releases but refuses to install one (`update_no_key`), the installer refuses
-`--release`, and the Release workflow stops before it builds anything.
+Servers built before the release key was added refuse to install a release (`update_no_key`).
+Use an installer that includes the public key to install the first signed release.
 
 ## How the server checks a release
 

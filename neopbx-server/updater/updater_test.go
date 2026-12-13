@@ -42,7 +42,9 @@ func TestTheEmbeddedKeyFileReads(t *testing.T) {
 	if _, err := updater.ParseKeys(data); err != nil {
 		t.Fatalf("release-key.pub: %v", err)
 	}
-	_ = updater.ReleaseKeys()
+	if len(updater.ReleaseKeys()) == 0 {
+		t.Fatal("the server has no release key")
+	}
 }
 
 func TestKeysRoundTripThroughPEM(t *testing.T) {

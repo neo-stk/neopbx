@@ -15,8 +15,7 @@
 #
 # A release (--release VERSION) is downloaded from GitHub and checked: the
 # signature of its SHA256SUMS with the public key below, then each file it
-# uses against SHA256SUMS (docs/updates.md). NeoPBX has no release key yet,
-# so until one is set below the script refuses to install a release.
+# uses against SHA256SUMS (docs/updates.md).
 
 if [ -z "${BASH_VERSION:-}" ]; then
 	echo "Run this script with bash: sudo bash $0" >&2
@@ -29,9 +28,10 @@ VERSION="0.0.300"
 # The script's folder; the current one when it comes through a pipe
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || SCRIPT_DIR=$PWD
 
-# The public key releases are signed with (ed25519, PEM), the same as
-# neopbx-server/updater/release-key.pub; empty until the owner makes it
-RELEASE_KEY=""
+# The same ed25519 public key as neopbx-server/updater/release-key.pub
+RELEASE_KEY="-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
+-----END PUBLIC KEY-----"
 RELEASES_URL=${RELEASES_URL:-https://github.com/neodeskapp/neopbx/releases/download}
 
 # The fingerprint of Docker's repository key (docs.docker.com/engine/install)
@@ -75,7 +75,7 @@ On Docker Compose, where the images come from:
   --images-from DIR   Load the server's and Asterisk's images from tarballs made by
                       docker save (*.tar, *.tar.gz) in DIR
   --pull              Pull them from ghcr.io/neodeskapp
-  --release VERSION   Install a release. There is none yet, so this is refused.
+  --release VERSION   Check and install a signed release (also with --native).
 
 Without Docker, two systemd units (--native), where the build comes from:
   --from DIR          The server binary (neopbx-server-*-linux-ARCH) and the Asterisk

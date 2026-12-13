@@ -32,9 +32,8 @@ Check a download before you import it:
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-Once the release key exists, `SHA256SUMS.sig` will sit next to it, signed with the same key as
-the releases ([updates.md](updates.md)), and `openssl pkeyutl -verify` checks it the way
-`install.sh` does.
+When images ship with a release, check `SHA256SUMS.sig` with the [release key](updates.md)
+before checking the files. The installer uses `openssl pkeyutl -verify` for this check.
 
 The virtual machine needs 2 CPUs, 4 GB of memory and the disk of the image (32 GB, thin: it takes
 about 2 GB on the host until NeoPBX stores more). Give it one network card in the network of the
@@ -208,7 +207,7 @@ already.
 ### Not there yet
 
 - The release itself: the Release workflow building, signing and attaching the images and the
-  update bundle (#821), which waits for the release key (#605).
+  update bundle (#821).
 - The console's page for the system's security updates and their window (#818), the appliance's
   items on the Admin home page (#819), and switching SSH on with a key from the console (#820).
 - Go back to the Asterisk build before (#823), and a call placed through the test tools in the
@@ -224,7 +223,7 @@ already.
 | What runs inside | The native install (`install/neopbx.sh`) | The Docker install: its updates and rollbacks are image swaps, but in a VM it adds an engine to patch, a second copy of every layer on the disk, and the console cannot update it today (the page only shows the command). The native install has the console's update path through a root unit, a rollback with the database copy, journald, the units' sandbox and the same server and Asterisk builds. |
 | Build | QEMU boots Debian's image once with a seed disk; cloud-init runs `appliance/provision.sh`, which runs the native installer and removes everything of one machine, then cloud-init itself; `qemu-img` converts | Packer: its licence is no longer open source, and it adds a plugin download. mkosi: builds from packages without booting, but its configuration changes between versions and the runners ship an old one. debootstrap by hand: we would own the partitions and the boot loader. |
 | Formats | qcow2, OVA (streamOptimized VMDK, LSI Logic, E1000, BIOS), VHDX (dynamic), raw.xz | VMDK alone (VirtualBox and VMware take the OVA), a Vagrant box (not for this audience). |
-| Checks of a download | `SHA256SUMS`, signed with the release key once it exists (P60, #605) | A second key for images: one key is easier to keep. |
+| Checks of a download | `SHA256SUMS`, signed with the release key (P60) | A second key for images: one key is easier to keep. |
 | First start | DHCP on every Ethernet port (systemd-networkd), the screen on tty1 with the address and a setup code, the first-run page in the browser asks for the code | An open first-run page (whoever comes first becomes owner), a default password (forbidden), cloud-init at every start (it would own the network and SSH keys; admins of Proxmox's cloud-init drive set the network on the screen instead). |
 | Root access | `root` locked, no user, SSH off and masked, keys only once switched on | A console login with a password shown on the screen. |
 | NeoPBX updates | The root unit installs a signed appliance bundle through the native manager, after a backup; rollback by the manager's health wait; progress in a file | The server updating itself (it may not write its binary), apt packages of NeoPBX (we would run a repository and sign it, and lose the manager's rollback). |
@@ -348,19 +347,17 @@ address of the host.
 
 ### What a release needs
 
-Before the first release with images, the owner provides:
+The server uses the [release key](updates.md#making-a-release) to check appliance bundles.
+The same key signs `SHA256SUMS` for the images. Two steps remain before images can ship.
 
-1. **The release key** (#605), as [updates.md](updates.md#making-a-release) describes. The
-   compiled-in key checks the appliance bundles too; the same key signs `SHA256SUMS` of the
-   images.
-2. **Where the images are downloaded from.** The four images of a release are about 2.5 GB
+1. **Where the images are downloaded from.** The four images of a release are about 2.5 GB
    together; a GitHub release takes files up to 2 GB each, so the release itself can carry them.
    A download page on neopbx.org then links to the release.
-3. **The release workflow's part**: build the images with `appliance/build.sh` from the
+2. **The release workflow's part**: build the images with `appliance/build.sh` from the
    release's own binary and Asterisk tarball, boot-test the qcow2, make and sign the appliance
-   bundle, and attach both. This waits for the key, as the rest of the Release workflow does.
+   bundle, and attach both.
 
-Nothing in the image or this repository holds a secret, a key or a default password, and the
+Neither the image nor this repository holds a private signing key or a default password. The
 image sends nothing but the update check and the downloads described above.
 
 ### What NeoDesk can take
