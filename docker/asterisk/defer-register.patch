@@ -1,0 +1,40 @@
+--- a/res/res_pjsip_outbound_registration.c
++++ b/res/res_pjsip_outbound_registration.c
+@@ -1016,4 +1016,6 @@
+ }
+ 
++static void schedule_registration(struct sip_outbound_registration_client_state *client_state, unsigned int seconds);
++
+ /*! \brief Callback function for registering */
+ static int handle_client_registration(void *data)
+@@ -1021,4 +1023,16 @@
+ 	RAII_VAR(struct sip_outbound_registration_client_state *, client_state, data, ao2_cleanup);
+ 	pjsip_tx_data *tdata;
++	pjsip_regc_info info;
++
++	if (client_state->destroy || client_state->status == SIP_REGISTRATION_STOPPING
++		|| client_state->status == SIP_REGISTRATION_STOPPED) {
++		return 0;
++	}
++
++	/* NeoPBX A2: a scheduled REGISTER must not be lost while the unregister is in flight. */
++	if (pjsip_regc_get_info(client_state->client, &info) == PJ_SUCCESS && info.is_busy) {
++		schedule_registration(client_state, 1);
++		return 0;
++	}
+ 
+ 	if (set_outbound_initial_authentication_credentials(client_state->client, &client_state->outbound_auths)) {
+@@ -1026,12 +1040,9 @@
+ 	}
+ 
+-	if (client_state->status == SIP_REGISTRATION_STOPPED
+-		|| pjsip_regc_register(client_state->client, PJ_FALSE, &tdata) != PJ_SUCCESS) {
++	if (pjsip_regc_register(client_state->client, PJ_FALSE, &tdata) != PJ_SUCCESS) {
+ 		return 0;
+ 	}
+ 
+ 	if (DEBUG_ATLEAST(1)) {
+-		pjsip_regc_info info;
+-
+ 		pjsip_regc_get_info(client_state->client, &info);
+ 		ast_log(LOG_DEBUG, "Outbound REGISTER attempt %u to '%.*s' with client '%.*s'\n",

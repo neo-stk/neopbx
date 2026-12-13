@@ -64,6 +64,7 @@ patch --fuzz=0 -p1 < "$recipe/sort-xml-docs.patch"
 
 # Name the bundled LGPL libraries wherever Asterisk prints its copyright.
 patch --fuzz=0 -p1 < "$recipe/lgpl-notices.patch"
+patch --fuzz=0 -p1 < "$recipe/defer-register.patch"
 
 # The open-source Opus codec builds as one more module of the codecs folder.
 cp /src/opus/codec_opus_open_source.c /src/opus/ex_opus.h codecs/

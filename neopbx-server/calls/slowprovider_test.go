@@ -31,11 +31,8 @@ type slowRelay struct {
 	unregisterDelay time.Duration
 	mu              sync.Mutex
 	peer            *net.UDPAddr
-	// held are the transactions whose answers wait unregisterDelay;
-	// unregisters counts them.
-	held        map[string]bool
-	unregisters int
-	wg          sync.WaitGroup
+	unregisters     map[string]bool
+	wg              sync.WaitGroup
 }
 
 func newSlowRelay(t *testing.T, ip, target string, delay, unregisterDelay time.Duration) *slowRelay {
@@ -52,7 +49,7 @@ func newSlowRelay(t *testing.T, ip, target string, delay, unregisterDelay time.D
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &slowRelay{front: front, back: back, delay: delay, unregisterDelay: unregisterDelay, held: map[string]bool{}}
+	r := &slowRelay{front: front, back: back, delay: delay, unregisterDelay: unregisterDelay, unregisters: map[string]bool{}}
 	r.wg.Add(2)
 	go r.forward()
 	go r.backward()
@@ -95,9 +92,9 @@ func (r *slowRelay) forward() {
 		r.mu.Lock()
 		r.peer = from
 		if strings.HasPrefix(msg, "REGISTER ") && sipHeader(msg, "Expires") == "0" {
-			if tx := transaction(msg); !r.held[tx] && r.unregisters < 2 {
-				r.held[tx] = true
-				r.unregisters++
+			tx := transaction(msg)
+			if _, seen := r.unregisters[tx]; !seen {
+				r.unregisters[tx] = len(r.unregisters) < 2
 			}
 		}
 		r.mu.Unlock()
@@ -116,7 +113,7 @@ func (r *slowRelay) backward() {
 		pkt := append([]byte(nil), buf[:n]...)
 		delay := r.delay
 		r.mu.Lock()
-		if strings.HasPrefix(string(pkt), "SIP/2.0 ") && r.held[transaction(string(pkt))] {
+		if strings.HasPrefix(string(pkt), "SIP/2.0 ") && r.unregisters[transaction(string(pkt))] {
 			delay = r.unregisterDelay
 		}
 		r.mu.Unlock()
@@ -131,19 +128,10 @@ func (r *slowRelay) backward() {
 	}
 }
 
-// A connection test of a line whose provider answers slowly can end
-// "still trying" with the line unregistered and nothing scheduled (#898):
-// "pjsip send register" sends an unregister first and the new sign-in 1 to
-// 11 seconds later, and while the unregister still waits for the
-// provider's answer Asterisk drops that sign-in. With every packet of the
-// simulator 1.5 seconds late this happens in about one test of eight;
-// here the answers to the first unregister also take 12 seconds, so it
-// happens in the first test. After such a test the server watches the
-// sign-in and sends it again, so the line is registered again soon, and
-// the live state hears it.
 func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T) {
 	t.Parallel()
 	sb := sandbox.Get(t)
+	var relay *slowRelay
 	p := calls.Start(t, calls.Setup{
 		Extensions:   outsideUsers(),
 		Carrier:      &carriersim.Options{},
@@ -153,7 +141,7 @@ func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T)
 			return calls.SimRouting(p, nil)
 		},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
-			relay := newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, 12*time.Second)
+			relay = newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, 16*time.Second)
 			for i := range cfg.Trunks {
 				if cfg.Trunks[i].ID == calls.TrunkRegistration {
 					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, relay.Port()
@@ -195,6 +183,12 @@ func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T)
 	}
 	reg := waitRegistered(90 * time.Second)
 	t.Logf("registered again: %+v", reg)
+	relay.mu.Lock()
+	unregisters := len(relay.unregisters)
+	relay.mu.Unlock()
+	if unregisters != 2 {
+		t.Errorf("got %d unregister transactions, want only the first request and its answer to the challenge", unregisters)
+	}
 	regs, _ := heard.heard(resource)
 	if len(regs) == 0 || regs[len(regs)-1] != "Registered" {
 		t.Errorf("the live listener heard %v", regs)

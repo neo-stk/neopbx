@@ -73,7 +73,7 @@ and `resync` and take the calls from `trunk.calls`. They never ask on a timer.
 
 Asterisk 24 has no command that sends a registration without unregistering first
 (`res_pjsip_outbound_registration`: `pjsip send register` and the manager action `PJSIPRegister`
-both queue an unregister and then the registration, which goes out 1 to 11 seconds later; an
+both queue an unregister and schedule the registration 1 to 10 seconds later by default; an
 auth change re-registers only lines that were refused for good). So the test holds the line while
 it runs (`pbx.Service.HoldTrunk`): the engine keeps using it, its state reads `testing` (the live
 event `trunk.testing` says when a test starts and ends), and what Asterisk says meanwhile reaches neither the
@@ -88,12 +88,15 @@ are up stay up.
 
 The answer to the new sign-in is told from a stale state two ways: Asterisk first answers
 Unregistered (the unregister) and then Registered or Rejected, and each answer sets the time of the
-next registration (the provider's expiry, or the retry after a refusal) later than the 1 to 11
-seconds Asterisk waits before it sends the sign-in (`lines.freshness`).
+next registration (the provider's expiry, or the retry after a refusal) beyond the initial
+delay of the sign-in (`lines.freshness`).
 
-While the unregister still waits for the provider's answer (a slow provider, or a lossy link
-with retransmissions), Asterisk drops the sign-in it scheduled and schedules none: the line would
-stay unregistered with its registration overdue (#898). So after a test that got no answer, and
+Stock Asterisk 24.0.0 drops the scheduled sign-in if the previous request is still in flight
+(#898, #1314). NeoPBX's build checks again a second later while the client is busy. It sends the
+sign-in once the client is free, without starting another unregister. Stopping or replacing the
+registration cancels the pending work.
+
+The server also covers installations still running the older build. After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the
