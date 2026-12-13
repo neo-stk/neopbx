@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,7 +12,6 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/csrf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -40,14 +40,10 @@ func newHarness(t *testing.T, env map[string]string, seams Seams) *harness {
 // newHarnessWith is newHarness with a last say over the options.
 func newHarnessWith(t *testing.T, env map[string]string, seams Seams, edit func(*Options)) *harness {
 	t.Helper()
-	if env == nil {
-		env = map[string]string{}
-	}
-	env["NEOPBX_DATA_DIR"] = t.TempDir()
-	cfg, err := config.Load(func(k string) string { return env[k] }, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	all := map[string]string{}
+	maps.Copy(all, env)
+	all["NEOPBX_DATA_DIR"] = t.TempDir()
+	cfg := testServerConfig(t, all)
 	bundle := i18n.New(os.DirFS("testdata/lang"))
 	if err := bundle.Load(); err != nil {
 		t.Fatal(err)

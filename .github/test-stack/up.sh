@@ -115,6 +115,9 @@ stop_idp() {
 
 stop() {
     stop_idp
+    if [ -f "$dir/releases.pid" ]; then
+        kill -TERM "$(cat "$dir/releases.pid")" 2>/dev/null || true
+    fi
     if running; then
         pid="$(cat "$dir/pid")"
         kill -TERM "$pid" 2>/dev/null || true
@@ -180,10 +183,15 @@ case "$cmd" in
             if grep -q '^#\? *NEOPBX_PUBLIC_URL=' <<<"$template"; then
                 echo "NEOPBX_PUBLIC_URL=http://127.0.0.1:$port"
             fi
-            # Updates: a release source on a closed port, so a check fails the
-            # same way every time and never leaves the machine; no daily look
             if grep -q '^#\? *NEOPBX_UPDATE_SOURCE=' <<<"$template"; then
-                echo "NEOPBX_UPDATE_SOURCE=http://127.0.0.1:9/repos/neodeskapp/neopbx"
+                release_port="$(free_port)"
+                mkdir -p "$dir/feed"
+                printf '[]\n' >"$dir/feed/releases"
+                nohup setsid python3 -m http.server "$release_port" --bind 127.0.0.1 --directory "$dir/feed" \
+                    >>"$dir/logs/releases.log" 2>&1 </dev/null &
+                echo $! >"$dir/releases.pid"
+                source_url="http://127.0.0.1:$release_port"
+                echo "NEOPBX_UPDATE_SOURCE=$source_url"
                 echo "NEOPBX_UPDATE_CHECK=off"
                 echo "NEOPBX_INSTALL_KIND=native"
             fi
@@ -278,6 +286,11 @@ case "$cmd" in
         url="http://127.0.0.1:$port"
         for _ in $(seq 1 120); do
             if curl -sf -o /dev/null "$url/api/health"; then
+                if [ -f "$dir/releases.pid" ] && ! curl -fs -o /dev/null "$source_url/releases"; then
+                    echo "up.sh: the local release list did not start" >&2
+                    stop
+                    exit 1
+                fi
                 echo "$url" >"$dir/url"
                 echo "$url"
                 exit 0

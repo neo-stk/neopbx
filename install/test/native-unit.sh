@@ -515,7 +515,11 @@ check "--from without --native is refused" yes \
 	"$(grep -q -- '--from and --download go with --native' <<<"$(inst --from "$work")" && echo yes || echo no)"
 check "--native with --dir is refused" yes \
 	"$(grep -q 'the native install has fixed folders' <<<"$(inst --native --download --dir /srv)" && echo yes || echo no)"
-out=$(inst --native)
+out=$( (
+	# shellcheck source=install/install.sh
+	. "$install/install.sh"
+	RELEASE_KEY="" main --native
+) 2>&1)
 check "--native without a source refuses a release without a release key and names --download" yes \
 	"$(grep -q 'has no release key yet' <<<"$out" && grep -q -- '--native --download' <<<"$out" && echo yes || echo no)"
 

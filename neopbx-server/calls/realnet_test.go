@@ -40,6 +40,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbxcli"
 	"github.com/neodeskapp/neopbx/neopbx-server/realnet"
+	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
 
 // The real-network smoke test (package realnet) against the carrier
@@ -253,6 +254,7 @@ func startRealnetServer(t *testing.T, password string, change ...func(*carriersi
 	env := map[string]string{
 		"NEOPBX_DATA_DIR": t.TempDir(), "NEOPBX_ASTERISK": "off", "NEOPBX_METRICS": "off", "NEOPBX_TIME_SYNC": "off",
 		"NEOPBX_RATE_LIMIT_API": "100000", "NEOPBX_RATE_LIMIT_READ": "100000", "NEOPBX_RATE_LIMIT_WRITE": "100000",
+		"NEOPBX_UPDATE_SOURCE": updatertest.New(t).Source().Base,
 	}
 	cfg, err := config.Load(func(k string) string { return env[k] }, nil)
 	if err != nil {
