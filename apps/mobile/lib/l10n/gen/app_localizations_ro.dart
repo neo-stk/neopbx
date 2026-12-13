@@ -1559,6 +1559,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopCallPageTitle => 'Pagină pentru apelurile primite';
 
   @override
+  String get desktopClearSearch => 'Șterge căutarea';
+
+  @override
+  String get desktopCloseToTray => 'Rulează și după închidere';
+
+  @override
   String get desktopDock => 'Ancorează';
 
   @override
@@ -1718,6 +1724,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Pe acest computer nu a fost găsită nicio cheie de acces pentru acest sistem telefonic.';
 
   @override
+  String get desktopPhoneLinks => 'Deschide linkurile telefonice cu NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Administratorul a setat unele dintre aceste setări pentru acest computer.';
 
   @override
@@ -1774,11 +1783,65 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopSameAsComputer => 'La fel ca computerul';
 
   @override
+  String get desktopSearchAccount => 'cont server adresă';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM site browser apelant';
+
+  @override
+  String get desktopSearchChat => 'chat previzualizare confidențialitate notificări';
+
+  @override
+  String get desktopSearchClipboard => 'clipboard lipire număr';
+
+  @override
+  String get desktopSearchDock => 'ecran monitor andocare poziție';
+
+  @override
+  String get desktopSearchLogout => 'deconectare ieșire închide sesiunea';
+
+  @override
+  String get desktopSearchPrinter => 'imprimantă imprimare fax coadă';
+
+  @override
+  String get desktopSearchShortcut => 'scurtătură combinație taste';
+
+  @override
+  String get desktopSearchSound => 'sonerie ton difuzor căști ieșire dispozitiv audio';
+
+  @override
+  String get desktopSearchStartup => 'pornire automată lansare autentificare';
+
+  @override
+  String get desktopSearchStatus => 'prezență disponibilitate nu deranja';
+
+  @override
+  String get desktopSearchSupport => 'asistență ajutor depanare jurnale';
+
+  @override
+  String get desktopSearchTheme => 'temă culoare afișare mod noapte';
+
+  @override
+  String get desktopSearchTray => 'tavă fundal închide fereastră';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Aceasta deconectează acest computer de la acest sistem telefonic. Te poți conecta din nou mai târziu.';
 
   @override
   String get desktopSessionsThisComputer => 'Acest computer';
+
+  @override
+  String get desktopSettingsKeyboard => 'Comenzi rapide';
+
+  @override
+  String get desktopSettingsNoMatch => 'Nicio setare nu se potrivește căutării.';
+
+  @override
+  String get desktopSettingsSearch => 'Caută setări';
+
+  @override
+  String get desktopSettingsSound => 'Sunet';
 
   @override
   String get desktopSetupPasskey => 'Folosește o cheie de acces pe acest computer';
@@ -1821,10 +1884,16 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Deconectează-te de la această centrală';
+
+  @override
   String get desktopStartAtSignIn => 'Pornește NeoPBX când te conectezi la acest calculator';
 
   @override
   String get desktopStartTitle => 'Pornire și linkuri de telefon';
+
+  @override
+  String get desktopStartup => 'Pornește la conectare';
 
   @override
   String get desktopStripAskBeforeCall => 'Întreabă înainte de a suna din bară';
