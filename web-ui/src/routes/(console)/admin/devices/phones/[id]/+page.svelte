@@ -355,8 +355,10 @@
 						>{t('phones.rotate_menu')}</Button
 					>
 					{#if phone.certificate_bound && canWrite('server.config')}
-						<Button size="sm" busy={busy === 'certificate'} onclick={() => phone && void resetCertificate(phone)}
-							>{t('phones.reset_certificate')}</Button
+						<Button
+							size="sm"
+							busy={busy === 'certificate'}
+							onclick={() => phone && void resetCertificate(phone)}>{t('phones.reset_certificate')}</Button
 						>
 					{/if}
 					{#if vendor?.redirect && !phone.redirect}

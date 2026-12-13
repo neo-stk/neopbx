@@ -370,7 +370,7 @@ export function rotateURL(id: string): Promise<PhoneProvisioning> {
 export function resetPhoneCertificate(phone: Phone): Promise<Phone> {
 	return api(wrapped(Phone), `/api/phones/${enc(phone.id)}/provisioning/reset-certificate`, {
 		method: 'POST',
-		headers: { 'If-Match': `"${phone.updated_at}"` }
+		headers: ifMatch(phone.updated_at)
 	});
 }
 
