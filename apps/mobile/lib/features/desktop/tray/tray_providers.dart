@@ -206,7 +206,22 @@ Future<TrayCloseChoice?> showTrayCloseSheet(BuildContext context) {
   );
 }
 
-Future<void> _quit(Ref ref, DesktopWindow window) async {
+final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
+  Future<bool>? decision;
+  Future<bool> decide() async {
+    var confirmed = false;
+    try {
+      confirmed = await _confirmQuit(ref, ref.read(desktopWindowProvider));
+      return confirmed;
+    } finally {
+      if (!confirmed) decision = null;
+    }
+  }
+
+  return () => decision ??= decide();
+});
+
+Future<bool> _confirmQuit(Ref ref, DesktopWindow window) async {
   final count = ref.read(faxPrinterProvider).count;
   if (count > 0) {
     await window.show();
@@ -215,7 +230,7 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
     final context = ref.read(trayDialogContextProvider)();
-    if (context == null || !context.mounted) return;
+    if (context == null || !context.mounted) return false;
     final l10n = AppLocalizations.of(context);
     final discard = await showNeoSheet<bool>(
       context: context,
@@ -233,9 +248,13 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
         ],
       ),
     );
-    if (discard != true) return;
+    return discard == true;
   }
-  await window.quit();
+  return true;
+}
+
+Future<void> _quit(Ref ref, DesktopWindow window) async {
+  if (await ref.read(desktopQuitProvider)()) await window.quit();
 }
 
 /// The window was closed while the tray is there. The first time the app
