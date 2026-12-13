@@ -53,3 +53,14 @@ func init() {
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/departments/{department}", As: "owner"},
 	)
 }
+
+func departmentScopeCases(prefix, team, language string, roles []contract.Role) []contract.Case {
+	path := "/api/departments/{" + team + "_department}"
+	return []contract.Case{
+		{Name: prefix + "read-department", Path: path, Roles: roles},
+		{
+			Name: prefix + "update-department", Method: "PATCH", Path: path, Roles: contract.Roles("group_admin"),
+			Body: map[string]any{"language": language},
+		},
+	}
+}
