@@ -32,6 +32,12 @@
       </Directory>
     </StandardDirectory>
 
+    <CustomAction Id="RemoveFaxPrinter" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; remove --dir &quot;[AppDataFolder]NeoPBX\fax-printer&quot;" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveFaxPrinter" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuEntry" Guid="*">
         <Shortcut Id="NeoPBX" Name="NeoPBX" Target="[INSTALLFOLDER]neopbx.exe" Arguments="[SHORTCUTARGS]"

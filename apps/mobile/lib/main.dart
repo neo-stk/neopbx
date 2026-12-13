@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,15 +34,6 @@ Future<void> main() async {
   }
   runApp(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
   if (isDesktopPlatform) {
-    AppLifecycleListener(
-      onStateChange: (state) => appLog?.log('lifecycle', {'state': state.name}),
-      // Quitting from the system (macOS Cmd-Q, the last window closed): what
-      // the log still holds goes to its file first.
-      onExitRequested: () async {
-        await appLog?.close();
-        return AppExitResponse.exit;
-      },
-    );
     // From the value there is already: the systems can load before this.
     container.listen(phoneSystemsProvider, (_, next) {
       final systems = next.value?.systems;
