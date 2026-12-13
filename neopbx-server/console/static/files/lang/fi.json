@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Tätä salaisuutta ei ole.",
     "call_flow_settings_invalid": "Anna osoitteita tai verkkoja kuten 10.20.0.0/16, enintään 50.",
     "call_flow_sms_not_allowed": "Tekstiviestivaihe vaatii oikeuden lähettää tekstiviestejä kulun osastolla.",
+    "call_flow_sms_publish_permission": "{step}: tarvitset oikeuden lähettää tekstiviestejä osastolla {department}, jotta voit julkaista puhelukulun, jossa on tekstiviestin lähetysvaihe.",
     "call_flow_template_not_found": "Tätä valmista kulkua ei ole.",
     "call_flow_test_script_invalid": "Testiajon asetukset eivät ole kelvollisia.",
     "call_flow_too_many_secrets": "Puhelunkulku säilyttää enintään 20 salaisuutta.",

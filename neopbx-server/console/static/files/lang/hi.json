@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "यह सीक्रेट मौजूद नहीं है।",
     "call_flow_settings_invalid": "10.20.0.0/16 जैसे पते या नेटवर्क दर्ज करें, अधिकतम 50।",
     "call_flow_sms_not_allowed": "SMS चरण के लिए फ़्लो के विभाग में SMS भेजने की अनुमति चाहिए।",
+    "call_flow_sms_publish_permission": "{step}: SMS भेजने वाले चरण के साथ कॉल फ़्लो प्रकाशित करने के लिए आपको {department} विभाग में SMS भेजने की अनुमति चाहिए।",
     "call_flow_template_not_found": "यह तैयार फ़्लो मौजूद नहीं है।",
     "call_flow_test_script_invalid": "परीक्षण रन की सेटिंग मान्य नहीं हैं।",
     "call_flow_too_many_secrets": "एक कॉल फ़्लो अधिकतम 20 सीक्रेट रखता है।",

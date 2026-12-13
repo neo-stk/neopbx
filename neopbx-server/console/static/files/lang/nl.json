@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Dit geheim bestaat niet.",
     "call_flow_settings_invalid": "Voer adressen of netwerken in zoals 10.20.0.0/16, hoogstens 50.",
     "call_flow_sms_not_allowed": "Een sms-stap vraagt de rechten om sms te sturen in de afdeling van de belstroom.",
+    "call_flow_sms_publish_permission": "{step}: om een belstroom met een sms-stap te publiceren, heb je toestemming nodig om sms’jes te versturen in de afdeling {department}.",
     "call_flow_template_not_found": "Deze kant-en-klare stroom bestaat niet.",
     "call_flow_test_script_invalid": "De instellingen van de testrun zijn niet geldig.",
     "call_flow_too_many_secrets": "Een belstroom bewaart hoogstens 20 geheimen.",

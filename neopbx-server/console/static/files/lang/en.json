@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "This secret does not exist.",
     "call_flow_settings_invalid": "Enter addresses or networks such as 10.20.0.0/16, at most 50.",
     "call_flow_sms_not_allowed": "A text message step needs the permission to send texts in the flow's department.",
+    "call_flow_sms_publish_permission": "{step}: you need the permission to send texts in {department} to publish a flow with a text message step.",
     "call_flow_template_not_found": "This ready-made flow does not exist.",
     "call_flow_test_script_invalid": "The test run's settings are not valid.",
     "call_flow_too_many_secrets": "A call flow keeps at most 20 secrets.",

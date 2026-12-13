@@ -110,7 +110,7 @@ func mayText(r *http.Request, departmentID int64) bool {
 	return authn.Grants(r).HasIn(chat.PermAgent, departmentID)
 }
 
-func mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
+func (h *handlers) mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64, doc callflows.Document) bool {
 	if mayText(r, departmentID) {
 		return true
 	}
@@ -118,12 +118,22 @@ func mayPublishTexts(w http.ResponseWriter, r *http.Request, departmentID int64,
 		if node.Type != callflows.TypeSendSMS {
 			continue
 		}
+		department, found, err := access.GetDepartment(r.Context(), h.d.Store, departmentID)
+		if err != nil {
+			routeutil.Internal(w, r, "flow department", err)
+			return false
+		}
+		if !found {
+			fail(w, r, "", callflows.ErrNotFound)
+			return false
+		}
 		name := strings.TrimSpace(node.Label)
 		if name == "" {
 			name = node.ID
 		}
 		problem := callflows.ErrTextNotAllowed
-		kit.FailCode(w, r, problem.Status, name+": "+kit.T(r, "api_errors."+problem.Code, nil), problem.Code)
+		message := kit.T(r, "api_errors.call_flow_sms_publish_permission", kit.Vars{"step": name, "department": department.Name})
+		kit.FailCode(w, r, problem.Status, message, problem.Code)
 		return false
 	}
 	return true
@@ -659,7 +669,7 @@ func (h *handlers) publish(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "draft", err)
 		return
 	}
-	if !mayPublishTexts(w, r, f.DepartmentID, draft) {
+	if !h.mayPublishTexts(w, r, f.DepartmentID, draft) {
 		return
 	}
 	if _, ok := h.publishable(w, r, f, draft); !ok {
@@ -705,7 +715,7 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "read", err)
 		return
 	}
-	if !mayPublishTexts(w, r, f.DepartmentID, doc) {
+	if !h.mayPublishTexts(w, r, f.DepartmentID, doc) {
 		return
 	}
 	// The old version must still fit today's store: a destination it

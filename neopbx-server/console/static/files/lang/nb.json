@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Denne hemmeligheten finnes ikke.",
     "call_flow_settings_invalid": "Skriv inn adresser eller nett som 10.20.0.0/16, høyst 50.",
     "call_flow_sms_not_allowed": "Et sms-steg krever tillatelse til å sende sms i flytens avdeling.",
+    "call_flow_sms_publish_permission": "{step}: du må ha tillatelse til å sende SMS i {department} for å publisere en samtaleflyt med et SMS-trinn.",
     "call_flow_template_not_found": "Denne ferdige flyten finnes ikke.",
     "call_flow_test_script_invalid": "Innstillingene for testkjøringen er ikke gyldige.",
     "call_flow_too_many_secrets": "En samtaleflyt lagrer høyst 20 hemmeligheter.",

@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Bu gizli değer yok.",
     "call_flow_settings_invalid": "10.20.0.0/16 gibi adresler veya ağlar gir, en fazla 50.",
     "call_flow_sms_not_allowed": "SMS adımı, akışın departmanında SMS gönderme izni gerektirir.",
+    "call_flow_sms_publish_permission": "{step}: SMS gönderme adımı içeren bir çağrı akışını yayımlamak için {department} bölümünde SMS gönderme izniniz olmalıdır.",
     "call_flow_template_not_found": "Bu hazır akış yok.",
     "call_flow_test_script_invalid": "Test çalıştırmasının ayarları geçerli değil.",
     "call_flow_too_many_secrets": "Bir çağrı akışı en fazla 20 gizli değer tutar.",

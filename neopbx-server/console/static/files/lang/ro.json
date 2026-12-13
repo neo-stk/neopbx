@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Acest secret nu există.",
     "call_flow_settings_invalid": "Introdu adrese sau rețele ca 10.20.0.0/16, cel mult 50.",
     "call_flow_sms_not_allowed": "Un pas SMS are nevoie de permisiunea de a trimite SMS în departamentul fluxului.",
+    "call_flow_sms_publish_permission": "{step}: pentru a publica un flux de apeluri cu un pas de trimitere a unui SMS, ai nevoie de permisiunea de a trimite SMS-uri în departamentul {department}.",
     "call_flow_template_not_found": "Acest flux gata făcut nu există.",
     "call_flow_test_script_invalid": "Setările testului nu sunt valide.",
     "call_flow_too_many_secrets": "Un flux de apeluri păstrează cel mult 20 de secrete.",

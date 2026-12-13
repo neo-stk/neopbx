@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Ten sekret nie istnieje.",
     "call_flow_settings_invalid": "Wpisz adresy lub sieci, np. 10.20.0.0/16, najwyżej 50.",
     "call_flow_sms_not_allowed": "Krok SMS wymaga uprawnienia do wysyłania SMS-ów w dziale przepływu.",
+    "call_flow_sms_publish_permission": "{step}: aby opublikować przepływ połączeń z krokiem wysyłania SMS-ów, potrzebujesz uprawnienia do wysyłania SMS-ów w dziale {department}.",
     "call_flow_template_not_found": "Ten gotowy przepływ nie istnieje.",
     "call_flow_test_script_invalid": "Ustawienia testu są nieprawidłowe.",
     "call_flow_too_many_secrets": "Przepływ połączeń przechowuje najwyżej 20 sekretów.",

@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Bí mật này không tồn tại.",
     "call_flow_settings_invalid": "Nhập địa chỉ hoặc mạng như 10.20.0.0/16, tối đa 50.",
     "call_flow_sms_not_allowed": "Bước SMS cần quyền gửi SMS trong phòng ban của luồng.",
+    "call_flow_sms_publish_permission": "{step}: để xuất bản luồng cuộc gọi có bước gửi tin nhắn, bạn cần có quyền gửi tin nhắn trong phòng ban {department}.",
     "call_flow_template_not_found": "Luồng dựng sẵn này không tồn tại.",
     "call_flow_test_script_invalid": "Cài đặt của lần chạy thử không hợp lệ.",
     "call_flow_too_many_secrets": "Một luồng cuộc gọi giữ tối đa 20 bí mật.",

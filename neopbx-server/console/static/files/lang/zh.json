@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "此密钥不存在。",
     "call_flow_settings_invalid": "输入地址或网络，例如 10.20.0.0/16，最多 50 个。",
     "call_flow_sms_not_allowed": "短信步骤需要在流程所在部门发送短信的权限。",
+    "call_flow_sms_publish_permission": "{step}：要发布包含发送短信步骤的通话流程，你需要在“{department}”部门发送短信的权限。",
     "call_flow_template_not_found": "此预设流程不存在。",
     "call_flow_test_script_invalid": "测试运行的设置无效。",
     "call_flow_too_many_secrets": "一个呼叫流程最多保存 20 个密钥。",

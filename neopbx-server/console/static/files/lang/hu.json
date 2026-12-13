@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Ez a titok nem létezik.",
     "call_flow_settings_invalid": "Adj meg címeket vagy hálózatokat, például 10.20.0.0/16, legfeljebb 50-et.",
     "call_flow_sms_not_allowed": "Az SMS-lépéshez jogosultság kell SMS küldésére a folyam részlegében.",
+    "call_flow_sms_publish_permission": "{step}: SMS-küldési lépést tartalmazó hívásfolyamat közzétételéhez SMS-küldési jogosultságra van szükséged a(z) {department} részlegen.",
     "call_flow_template_not_found": "Ez a kész folyam nem létezik.",
     "call_flow_test_script_invalid": "A tesztfuttatás beállításai nem érvényesek.",
     "call_flow_too_many_secrets": "Egy hívásfolyam legfeljebb 20 titkot tárol.",

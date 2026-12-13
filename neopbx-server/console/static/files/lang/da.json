@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Denne hemmelighed findes ikke.",
     "call_flow_settings_invalid": "Indtast adresser eller net som 10.20.0.0/16, højst 50.",
     "call_flow_sms_not_allowed": "Et sms-trin kræver tilladelse til at sende sms i flowets afdeling.",
+    "call_flow_sms_publish_permission": "{step}: du skal have tilladelse til at sende sms’er i {department} for at udgive et opkaldsflow med et sms-trin.",
     "call_flow_template_not_found": "Dette færdige flow findes ikke.",
     "call_flow_test_script_invalid": "Testkørslens indstillinger er ikke gyldige.",
     "call_flow_too_many_secrets": "Et opkaldsflow gemmer højst 20 hemmeligheder.",

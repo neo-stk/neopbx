@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Dieses Geheimnis gibt es nicht.",
     "call_flow_settings_invalid": "Gib Adressen oder Netze wie 10.20.0.0/16 ein, höchstens 50.",
     "call_flow_sms_not_allowed": "Ein SMS-Schritt braucht die Berechtigung, in der Abteilung des Call Flows SMS zu senden.",
+    "call_flow_sms_publish_permission": "{step}: Du brauchst in der Abteilung {department} die Berechtigung zum Senden von SMS, um einen Anrufablauf mit einem SMS-Schritt zu veröffentlichen.",
     "call_flow_template_not_found": "Diesen fertigen Ablauf gibt es nicht.",
     "call_flow_test_script_invalid": "Die Einstellungen des Testlaufs sind nicht gültig.",
     "call_flow_too_many_secrets": "Ein Call Flow hat höchstens 20 Geheimnisse.",

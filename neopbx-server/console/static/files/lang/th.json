@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "ไม่มีความลับนี้",
     "call_flow_settings_invalid": "ป้อนที่อยู่หรือเครือข่าย เช่น 10.20.0.0/16 ได้สูงสุด 50 รายการ",
     "call_flow_sms_not_allowed": "ขั้น SMS ต้องมีสิทธิ์ส่ง SMS ในแผนกของโฟลว์",
+    "call_flow_sms_publish_permission": "{step}: หากต้องการเผยแพร่ขั้นตอนการโทรที่มีขั้นตอนส่ง SMS คุณต้องมีสิทธิ์ส่ง SMS ในแผนก {department}",
     "call_flow_template_not_found": "ไม่มีโฟลว์สำเร็จรูปนี้",
     "call_flow_test_script_invalid": "การตั้งค่าของการทดสอบไม่ถูกต้อง",
     "call_flow_too_many_secrets": "โฟลว์การโทรหนึ่งเก็บความลับได้สูงสุด 20 รายการ",

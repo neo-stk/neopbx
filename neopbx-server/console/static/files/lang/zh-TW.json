@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "這個密鑰不存在。",
     "call_flow_settings_invalid": "輸入位址或網路，例如 10.20.0.0/16，最多 50 個。",
     "call_flow_sms_not_allowed": "簡訊步驟需要在流程所屬部門傳送簡訊的權限。",
+    "call_flow_sms_publish_permission": "{step}：若要發佈含有傳送簡訊步驟的通話流程，你需要在「{department}」部門傳送簡訊的權限。",
     "call_flow_template_not_found": "這個預設流程不存在。",
     "call_flow_test_script_invalid": "測試執行的設定無效。",
     "call_flow_too_many_secrets": "一個通話流程最多保存 20 個密鑰。",

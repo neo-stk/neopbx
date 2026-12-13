@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Toto tajemství neexistuje.",
     "call_flow_settings_invalid": "Zadej adresy nebo sítě jako 10.20.0.0/16, nejvýše 50.",
     "call_flow_sms_not_allowed": "Krok SMS vyžaduje oprávnění posílat SMS v oddělení toku.",
+    "call_flow_sms_publish_permission": "{step}: k publikování toku hovorů s krokem pro odeslání SMS potřebujete oprávnění odesílat SMS v oddělení {department}.",
     "call_flow_template_not_found": "Tento hotový tok neexistuje.",
     "call_flow_test_script_invalid": "Nastavení zkušebního běhu nejsou platná.",
     "call_flow_too_many_secrets": "Tok hovorů uchovává nejvýše 20 tajemství.",

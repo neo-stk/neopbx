@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "هذا السر غير موجود.",
     "call_flow_settings_invalid": "أدخل عناوين أو شبكات مثل 10.20.0.0/16، بحد أقصى 50.",
     "call_flow_sms_not_allowed": "تحتاج خطوة الرسائل النصية إلى إذن إرسال الرسائل النصية في قسم التدفق.",
+    "call_flow_sms_publish_permission": "{step}: لنشر مسار مكالمات يتضمن خطوة لإرسال رسالة نصية، تحتاج إلى إذن لإرسال الرسائل النصية في قسم {department}.",
     "call_flow_template_not_found": "هذا التدفق الجاهز غير موجود.",
     "call_flow_test_script_invalid": "إعدادات التشغيل التجريبي غير صالحة.",
     "call_flow_too_many_secrets": "يحتفظ تدفق المكالمات بـ 20 سرًا على الأكثر.",

@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "このシークレットは存在しません。",
     "call_flow_settings_invalid": "10.20.0.0/16 のようなアドレスまたはネットワークを最大50件入力してください。",
     "call_flow_sms_not_allowed": "SMS ステップには、フローの部署で SMS を送る権限が必要です。",
+    "call_flow_sms_publish_permission": "{step}：SMS 送信ステップを含む通話フローを公開するには、部門「{department}」で SMS を送信する権限が必要です。",
     "call_flow_template_not_found": "このテンプレートのフローは存在しません。",
     "call_flow_test_script_invalid": "テスト実行の設定が無効です。",
     "call_flow_too_many_secrets": "1つのコールフローが保持できるシークレットは最大20件です。",

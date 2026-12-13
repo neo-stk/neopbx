@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "이 비밀 값은 없습니다.",
     "call_flow_settings_invalid": "10.20.0.0/16 같은 주소나 네트워크를 최대 50개 입력하세요.",
     "call_flow_sms_not_allowed": "SMS 단계에는 플로 부서에서 SMS를 보낼 권한이 필요합니다.",
+    "call_flow_sms_publish_permission": "{step}: 문자 메시지 전송 단계가 있는 통화 흐름을 게시하려면 {department} 부서에서 문자 메시지를 보낼 권한이 필요합니다.",
     "call_flow_template_not_found": "이 기본 제공 플로는 없습니다.",
     "call_flow_test_script_invalid": "테스트 실행 설정이 올바르지 않습니다.",
     "call_flow_too_many_secrets": "콜 플로 하나에는 비밀 값을 최대 20개 둘 수 있습니다.",

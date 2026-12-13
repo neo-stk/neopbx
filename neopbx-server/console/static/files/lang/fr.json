@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Ce secret n'existe pas.",
     "call_flow_settings_invalid": "Saisissez des adresses ou des réseaux comme 10.20.0.0/16, au plus 50.",
     "call_flow_sms_not_allowed": "Une étape SMS demande l'autorisation d'envoyer des SMS dans le service du flux.",
+    "call_flow_sms_publish_permission": "{step} : pour publier un flux d’appels qui comprend une étape d’envoi de SMS, vous devez avoir le droit d’envoyer des SMS dans le service {department}.",
     "call_flow_template_not_found": "Ce flux prêt à l'emploi n'existe pas.",
     "call_flow_test_script_invalid": "Les réglages du test ne sont pas valides.",
     "call_flow_too_many_secrets": "Un flux d'appels garde au plus 20 secrets.",

@@ -277,6 +277,7 @@
     "call_flow_secret_not_found": "Такого секрету немає.",
     "call_flow_settings_invalid": "Введи адреси або мережі на кшталт 10.20.0.0/16, щонайбільше 50.",
     "call_flow_sms_not_allowed": "Крок SMS потребує дозволу надсилати SMS у відділі сценарію.",
+    "call_flow_sms_publish_permission": "{step}: щоб опублікувати сценарій дзвінка з кроком надсилання SMS, вам потрібен дозвіл на надсилання SMS у відділі {department}.",
     "call_flow_template_not_found": "Такого готового сценарію немає.",
     "call_flow_test_script_invalid": "Налаштування тестового запуску недійсні.",
     "call_flow_too_many_secrets": "Сценарій дзвінків зберігає щонайбільше 20 секретів.",
