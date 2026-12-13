@@ -96,7 +96,15 @@ func newHelpLineHarness(t *testing.T, country string, change ...func(*Routing)) 
 	s.harness = newHarness(t, func(c *Config) {
 		c.Routing = StaticRouting{R: r}
 		c.Journal = saved
-		c.Logger = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+		c.Logger = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{
+			Level: slog.LevelDebug,
+			ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {
+				if len(groups) == 0 && attr.Key == slog.TimeKey && attr.Value.Kind() == slog.KindTime {
+					return slog.Attr{}
+				}
+				return attr
+			},
+		}))
 		c.Companions = func(*Call) []Companion {
 			s.companions++
 			return []Companion{testCompanion{}}
