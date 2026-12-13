@@ -115,6 +115,15 @@ type Control struct {
 	attempted   bool
 	apply       sync.Mutex
 	activatedAt time.Time
+	offerIDs    map[int32]bool
+	clock       func() time.Time
+}
+
+func (c *Control) now() time.Time {
+	if c.clock != nil {
+		return c.clock()
+	}
+	return time.Now()
 }
 
 // Status is the last known state.
@@ -144,7 +153,21 @@ func (c *Control) waiting() *Waiting {
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil
 	}
-	count, since, err := cups.Waiting(c.Reg)
+	jobs, err := cups.waitingJobs(c.Reg)
+	if err != nil {
+		return nil
+	}
+	paused := c.Status().State != StateReady
+	now := c.now().Unix()
+	for id, job := range jobs {
+		if paused || job.created <= 0 || int64(job.created) > now {
+			if c.offerIDs == nil {
+				c.offerIDs = make(map[int32]bool)
+			}
+			c.offerIDs[id] = true
+		}
+	}
+	count, since, err := waitingSummary(jobs)
 	if err != nil {
 		return nil
 	}
@@ -183,7 +206,7 @@ func (c *Control) activate(name string) Status {
 		waiting = nil
 	}
 	if c.status.State != StateReady {
-		c.activatedAt = time.Now()
+		c.activatedAt = c.now()
 	}
 	c.status = Status{State: StateReady, Name: name, Waiting: waiting}
 	return c.status
@@ -199,11 +222,12 @@ func (c *Control) delivery() *Delivery {
 	if !ok {
 		return nil
 	}
-	created := cups.processingTime(c.Reg)
+	id, created := cups.processingJob(c.Reg)
 	if created.IsZero() || c.activatedAt.IsZero() {
 		return &Delivery{OfferOnly: true}
 	}
-	return &Delivery{OfferOnly: !created.After(c.activatedAt), QueuedAt: created.UTC().Format(time.RFC3339)}
+	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
+	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(time.RFC3339)}
 }
 
 func (c *Control) set(s Status) Status {

@@ -471,6 +471,10 @@ func (c *CUPS) Waiting(r Registration) (int, time.Time, error) {
 	if err != nil {
 		return 0, time.Time{}, err
 	}
+	return waitingSummary(jobs)
+}
+
+func waitingSummary(jobs map[int32]queuedJob) (int, time.Time, error) {
 	var oldest time.Time
 	for _, job := range jobs {
 		if job.created <= 0 {
@@ -522,22 +526,24 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 	return jobs, nil
 }
 
-func (c *CUPS) processingTime(reg Registration) time.Time {
+func (c *CUPS) processingJob(reg Registration) (int32, time.Time) {
 	jobs, err := c.waitingJobs(reg)
 	if err != nil {
-		return time.Time{}
+		return 0, time.Time{}
 	}
+	var processing int32
 	var created time.Time
-	for _, job := range jobs {
+	for id, job := range jobs {
 		if job.state == 0 {
-			return time.Time{}
+			return 0, time.Time{}
 		}
 		if job.state == jobProcessing {
 			if !created.IsZero() || job.created <= 0 {
-				return time.Time{}
+				return 0, time.Time{}
 			}
+			processing = id
 			created = time.Unix(int64(job.created), 0)
 		}
 	}
-	return created
+	return processing, created
 }

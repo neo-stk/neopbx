@@ -765,11 +765,58 @@ func TestJobQueuedAcrossActivationWithoutDeliveryAttempt(t *testing.T) {
 	}
 }
 
+func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
+	for _, snapshot := range []string{"hello", "activation", "later"} {
+		t.Run(snapshot, func(t *testing.T) {
+			queues, socket := startCUPSD(t)
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			now := time.Unix(1796800000, 0)
+			control := Control{Manage: true, Setup: adminsOf(queues, socket), clock: func() time.Time { return now },
+				Reg: Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}}
+			setJob := func(id, state int32) {
+				queues.mu.Lock()
+				defer queues.mu.Unlock()
+				queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800002}}
+				queues.states, queues.jobIDs = []int32{state}, []int32{id}
+			}
+			if snapshot != "later" {
+				setJob(71, 4)
+			}
+			if snapshot == "hello" {
+				if waiting := control.Waiting(); waiting == nil || waiting.Count != 1 {
+					t.Fatal(waiting)
+				}
+				queues.mu.Lock()
+				queues.jobs = nil
+				queues.mu.Unlock()
+			}
+			if status := control.Apply(true, false); status.State != StateReady {
+				t.Fatal(status)
+			}
+			if snapshot == "later" {
+				setJob(71, 4)
+				control.Waiting()
+			}
+			now = now.Add(3 * time.Second)
+			setJob(72, jobProcessing)
+			if got := control.delivery(); got.OfferOnly {
+				t.Fatalf("fresh job: %+v", got)
+			}
+			setJob(71, jobProcessing)
+			if got := control.delivery(); !got.OfferOnly || got.QueuedAt == "" {
+				t.Fatalf("held job: %+v", got)
+			}
+		})
+	}
+}
+
 func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
 	server, jobs := startServer(t, 10<<20)
+	now := time.Unix(1796800010, 0)
+	server.Control.clock = func() time.Time { return now }
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
 	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
@@ -778,7 +825,8 @@ func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	}
 	changes, done := jobs.Subscribe()
 	defer done()
-	fresh := int32(time.Now().Unix() + 1)
+	now = now.Add(5 * time.Second)
+	fresh := int32(now.Unix() - 1)
 	for index, delivery := range []struct {
 		times, states []int32
 		offer         bool
@@ -786,6 +834,7 @@ func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 		{[]int32{1796800000, fresh}, []int32{4, jobProcessing}, false},
 		{[]int32{1796800000}, []int32{jobProcessing}, true},
 		{[]int32{fresh}, []int32{jobProcessing}, false},
+		{[]int32{fresh + 10}, []int32{jobProcessing}, true},
 		{[]int32{0}, []int32{jobProcessing}, true},
 		{[]int32{fresh}, []int32{jobPending}, true},
 		{[]int32{fresh, fresh}, []int32{jobProcessing, jobProcessing}, true},
@@ -793,6 +842,10 @@ func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	} {
 		queues.mu.Lock()
 		queues.jobs["NeoPBX_Fax"] = delivery.times
+		queues.jobIDs = nil
+		if len(delivery.times) == 1 && delivery.times[0] != 1796800000 {
+			queues.jobIDs = []int32{int32(index + 2)}
+		}
 		queues.states = delivery.states
 		queues.mu.Unlock()
 		document := request(opPrintJob, nil, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))

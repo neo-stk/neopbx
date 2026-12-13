@@ -30,6 +30,7 @@ type fakeCUPSD struct {
 	// jobs are the times of the jobs waiting in each queue
 	jobs            map[string][]int32
 	states          []int32
+	jobIDs          []int32
 	before          func(uint16) int
 	afterCount      func()
 	failDeleteAfter int
@@ -78,7 +79,11 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").str(), "ipp://localhost/printers/")
 		var groups []Group
 		for i, at := range f.jobs[queue] {
-			attrs := []Attr{aInt("job-id", int32(i+1))}
+			id := int32(i + 1)
+			if i < len(f.jobIDs) {
+				id = f.jobIDs[i]
+			}
+			attrs := []Attr{aInt("job-id", id)}
 			if i < len(f.states) {
 				attrs = append(attrs, aEnum("job-state", f.states[i]))
 			}
