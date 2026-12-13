@@ -1598,6 +1598,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Ukončit a zahodit';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Na zpracování možná čekají výtisky. Vrať se a zkontroluj tiskárnu, nebo aplikaci ukonči a výtisky zahoď.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 výtisk čeká a bude zahozen.';
 
   @override

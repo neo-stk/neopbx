@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} 份列印文件等待中",
   "desktopFaxQuitBack": "返回",
   "desktopFaxQuitDiscard": "結束並捨棄",
+  "desktopFaxQuitUnknown": "可能有列印文件正在等候。請返回檢查印表機，或結束並捨棄這些文件。",
   "desktopFaxQuitWaitingOne": "1 份列印文件正在等待，將會捨棄。",
   "desktopFaxQuitWaitingOther": "{count} 份列印文件正在等待，將會捨棄。",
   "desktopFaxRefusedFull": "未接收列印件：等待的頁面太多。請先傳送或取消它們。",

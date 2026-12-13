@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} مطبوعات تنتظر",
   "desktopFaxQuitBack": "رجوع",
   "desktopFaxQuitDiscard": "إنهاء وتجاهل",
+  "desktopFaxQuitUnknown": "قد تكون هناك مطبوعات قيد الانتظار. ارجع للتحقق من الطابعة أو اخرج وتجاهل المطبوعات.",
   "desktopFaxQuitWaitingOne": "مطبوعة واحدة تنتظر وسيتم تجاهلها.",
   "desktopFaxQuitWaitingOther": "{count} مطبوعات تنتظر وسيتم تجاهلها.",
   "desktopFaxRefusedFull": "لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.",

@@ -2965,6 +2965,12 @@ abstract class AppLocalizations {
   /// **'Quit and discard'**
   String get desktopFaxQuitDiscard;
 
+  /// Product key mobile.desktop.fax_quit_unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Printouts may be waiting. Go back to check the printer or quit and discard them.'**
+  String get desktopFaxQuitUnknown;
+
   /// Product key mobile.desktop.fax_quit_waiting_one
   ///
   /// In en, this message translates to:

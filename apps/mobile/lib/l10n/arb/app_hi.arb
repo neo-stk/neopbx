@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} प्रिंटआउट इंतज़ार में",
   "desktopFaxQuitBack": "वापस जाएं",
   "desktopFaxQuitDiscard": "बंद करें और हटाएं",
+  "desktopFaxQuitUnknown": "हो सकता है कि कुछ प्रिंटआउट इंतज़ार में हों। प्रिंटर देखने के लिए वापस जाएँ या ऐप बंद करके उन्हें हटा दें।",
   "desktopFaxQuitWaitingOne": "1 प्रिंटआउट इंतज़ार में है और हटा दिया जाएगा।",
   "desktopFaxQuitWaitingOther": "{count} प्रिंटआउट इंतज़ार में हैं और हटा दिए जाएंगे।",
   "desktopFaxRefusedFull": "प्रिंट नहीं लिया गया: बहुत सारे पेज इंतज़ार कर रहे हैं। पहले उन्हें भेजें या रद्द करें।",

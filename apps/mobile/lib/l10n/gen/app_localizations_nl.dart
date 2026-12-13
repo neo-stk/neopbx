@@ -1605,6 +1605,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Afsluiten en verwijderen';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Er staan mogelijk afdrukken in de wachtrij. Ga terug om de printer te controleren of sluit af en verwijder de afdrukken.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 afdruk wacht en wordt verwijderd.';
 
   @override

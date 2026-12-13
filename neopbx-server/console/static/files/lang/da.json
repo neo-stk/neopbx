@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} udskrifter venter",
       "fax_quit_back": "Tilbage",
       "fax_quit_discard": "Afslut og kassér",
+      "fax_quit_unknown": "Der kan være udskrifter i kø. Gå tilbage og tjek printeren, eller afslut og kassér dem.",
       "fax_quit_waiting_one": "1 udskrift venter og bliver kasseret.",
       "fax_quit_waiting_other": "{count} udskrifter venter og bliver kasseret.",
       "fax_refused_full": "Udskriften blev ikke taget imod: For mange sider venter. Send eller annuller dem først.",

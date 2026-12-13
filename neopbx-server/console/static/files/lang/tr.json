@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} çıktı bekliyor",
       "fax_quit_back": "Geri dön",
       "fax_quit_discard": "Çık ve at",
+      "fax_quit_unknown": "Bekleyen çıktılar olabilir. Yazıcıyı kontrol etmek için geri dön veya çıktıları silip uygulamadan çık.",
       "fax_quit_waiting_one": "1 çıktı bekliyor ve atılacak.",
       "fax_quit_waiting_other": "{count} çıktı bekliyor ve atılacak.",
       "fax_refused_full": "Çıktı alınmadı: çok fazla sayfa bekliyor. Önce onları gönder veya iptal et.",

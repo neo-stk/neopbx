@@ -1607,6 +1607,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Beenden und verwerfen';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Es könnten noch Ausdrucke warten. Geh zurück und prüfe den Drucker oder beende die App und verwirf die Ausdrucke.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 Ausdruck wartet und wird verworfen.';
 
   @override

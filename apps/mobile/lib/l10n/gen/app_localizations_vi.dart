@@ -1598,6 +1598,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Thoát và bỏ';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Có thể có bản in đang chờ. Quay lại để kiểm tra máy in hoặc thoát và bỏ các bản in đó.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 bản in đang chờ và sẽ bị bỏ.';
 
   @override

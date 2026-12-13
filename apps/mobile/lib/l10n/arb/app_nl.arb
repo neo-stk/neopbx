@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} afdrukken wachten",
   "desktopFaxQuitBack": "Terug",
   "desktopFaxQuitDiscard": "Afsluiten en verwijderen",
+  "desktopFaxQuitUnknown": "Er staan mogelijk afdrukken in de wachtrij. Ga terug om de printer te controleren of sluit af en verwijder de afdrukken.",
   "desktopFaxQuitWaitingOne": "1 afdruk wacht en wordt verwijderd.",
   "desktopFaxQuitWaitingOther": "{count} afdrukken wachten en worden verwijderd.",
   "desktopFaxRefusedFull": "De afdruk is niet aangenomen: er wachten te veel pagina's. Verstuur of annuleer ze eerst.",

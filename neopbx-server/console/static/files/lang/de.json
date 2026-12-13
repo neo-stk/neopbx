@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} Ausdrucke warten",
       "fax_quit_back": "Zurück",
       "fax_quit_discard": "Beenden und verwerfen",
+      "fax_quit_unknown": "Es könnten noch Ausdrucke warten. Geh zurück und prüfe den Drucker oder beende die App und verwirf die Ausdrucke.",
       "fax_quit_waiting_one": "1 Ausdruck wartet und wird verworfen.",
       "fax_quit_waiting_other": "{count} Ausdrucke warten und werden verworfen.",
       "fax_refused_full": "Der Ausdruck wurde nicht angenommen: Es warten zu viele Seiten. Sende oder verwirf sie zuerst.",

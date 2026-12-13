@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} nyomat vár",
       "fax_quit_back": "Vissza",
       "fax_quit_discard": "Kilépés és elvetés",
+      "fax_quit_unknown": "Lehet, hogy nyomatok várakoznak. Lépj vissza a nyomtató ellenőrzéséhez, vagy lépj ki, és vesd el a nyomatokat.",
       "fax_quit_waiting_one": "1 nyomat vár, és el lesz vetve.",
       "fax_quit_waiting_other": "{count} nyomat vár, és el lesz vetve.",
       "fax_refused_full": "A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.",

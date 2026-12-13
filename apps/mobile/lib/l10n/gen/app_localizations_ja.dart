@@ -1589,6 +1589,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxQuitDiscard => '終了して破棄';
 
   @override
+  String get desktopFaxQuitUnknown => '待機中の印刷データがある可能性があります。戻ってプリンターを確認するか、印刷データを破棄して終了してください。';
+
+  @override
   String get desktopFaxQuitWaitingOne => '印刷物 1 件が待機中で、破棄されます。';
 
   @override

@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} afdrukken wachten",
       "fax_quit_back": "Terug",
       "fax_quit_discard": "Afsluiten en verwijderen",
+      "fax_quit_unknown": "Er staan mogelijk afdrukken in de wachtrij. Ga terug om de printer te controleren of sluit af en verwijder de afdrukken.",
       "fax_quit_waiting_one": "1 afdruk wacht en wordt verwijderd.",
       "fax_quit_waiting_other": "{count} afdrukken wachten en worden verwijderd.",
       "fax_refused_full": "De afdruk is niet aangenomen: er wachten te veel pagina's. Verstuur of annuleer ze eerst.",

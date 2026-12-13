@@ -1604,6 +1604,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Kilépés és elvetés';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Lehet, hogy nyomatok várakoznak. Lépj vissza a nyomtató ellenőrzéséhez, vagy lépj ki, és vesd el a nyomatokat.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 nyomat vár, és el lesz vetve.';
 
   @override

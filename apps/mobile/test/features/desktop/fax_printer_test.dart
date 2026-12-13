@@ -529,6 +529,20 @@ void main() {
     }
   }
 
+  testWidgets('Quit waits briefly for an empty initial list without asking to discard', (tester) async {
+    final printer = _Printer()..result = 'needs-admin';
+    await _desktop(tester, printer, FakeFaxRepository());
+    final pending = printer.listing = Completer<void>();
+    printer.changes.add((type: 'printouts', reason: null, max: null));
+    await tester.pump();
+    final quit = tester.binding.handleRequestAppExit();
+    await tester.pump(const Duration(milliseconds: 100));
+    pending.complete();
+    await _settle(tester);
+    expect(find.text('Quit and discard'), findsNothing);
+    expect(await quit, AppExitResponse.exit);
+  }, variant: linux);
+
   for (final state in ['ready', 'needs-admin']) {
     testWidgets('Quit asks about an unlisted printout while the printer is $state', (tester) async {
       final printer = _Printer()..result = state;
@@ -539,6 +553,7 @@ void main() {
       await _settle(tester);
       expect(container.read(faxPrinterProvider).waiting, isEmpty);
       final quit = tester.binding.handleRequestAppExit();
+      final again = container.read(desktopQuitProvider)();
       await tester.pump();
       expect(find.text('Quit and discard'), findsNothing);
       await tester.pump(const Duration(seconds: 1));
@@ -548,6 +563,7 @@ void main() {
       await tester.tap(find.text('Go back'));
       await _settle(tester);
       expect(await quit, AppExitResponse.cancel);
+      expect(await again, isFalse);
       pending.complete();
       await _settle(tester);
       if (state != 'ready') {

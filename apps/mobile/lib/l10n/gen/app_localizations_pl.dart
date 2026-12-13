@@ -1605,6 +1605,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Zakończ i odrzuć';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Mogą czekać wydruki. Wróć, by sprawdzić drukarkę, albo zamknij aplikację i odrzuć wydruki.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 wydruk czeka i zostanie odrzucony.';
 
   @override

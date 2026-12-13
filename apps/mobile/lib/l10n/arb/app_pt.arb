@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} impressões aguardando",
   "desktopFaxQuitBack": "Voltar",
   "desktopFaxQuitDiscard": "Sair e descartar",
+  "desktopFaxQuitUnknown": "Pode haver impressões pendentes. Volte para verificar a impressora ou saia e descarte as impressões.",
   "desktopFaxQuitWaitingOne": "1 impressão está aguardando e será descartada.",
   "desktopFaxQuitWaitingOther": "{count} impressões estão aguardando e serão descartadas.",
   "desktopFaxRefusedFull": "A impressão não foi aceite: há demasiadas páginas à espera. Envie-as ou cancele-as primeiro.",

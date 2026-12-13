@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} utskrifter väntar",
   "desktopFaxQuitBack": "Gå tillbaka",
   "desktopFaxQuitDiscard": "Avsluta och släng",
+  "desktopFaxQuitUnknown": "Det kan finnas utskrifter i kö. Gå tillbaka och kontrollera skrivaren eller avsluta och kasta utskrifterna.",
   "desktopFaxQuitWaitingOne": "1 utskrift väntar och slängs.",
   "desktopFaxQuitWaitingOther": "{count} utskrifter väntar och slängs.",
   "desktopFaxRefusedFull": "Utskriften togs inte emot: För många sidor väntar. Skicka eller avbryt dem först.",

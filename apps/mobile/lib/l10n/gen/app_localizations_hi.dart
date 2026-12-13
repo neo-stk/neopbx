@@ -1600,6 +1600,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'बंद करें और हटाएं';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'हो सकता है कि कुछ प्रिंटआउट इंतज़ार में हों। प्रिंटर देखने के लिए वापस जाएँ या ऐप बंद करके उन्हें हटा दें।';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 प्रिंटआउट इंतज़ार में है और हटा दिया जाएगा।';
 
   @override

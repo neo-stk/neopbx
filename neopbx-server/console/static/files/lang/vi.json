@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} bản in đang chờ",
       "fax_quit_back": "Quay lại",
       "fax_quit_discard": "Thoát và bỏ",
+      "fax_quit_unknown": "Có thể có bản in đang chờ. Quay lại để kiểm tra máy in hoặc thoát và bỏ các bản in đó.",
       "fax_quit_waiting_one": "1 bản in đang chờ và sẽ bị bỏ.",
       "fax_quit_waiting_other": "{count} bản in đang chờ và sẽ bị bỏ.",
       "fax_refused_full": "Bản in không được nhận: có quá nhiều trang đang chờ. Hãy gửi hoặc hủy chúng trước.",

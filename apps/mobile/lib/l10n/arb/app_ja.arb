@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "印刷物 {count} 件が待機中",
   "desktopFaxQuitBack": "戻る",
   "desktopFaxQuitDiscard": "終了して破棄",
+  "desktopFaxQuitUnknown": "待機中の印刷データがある可能性があります。戻ってプリンターを確認するか、印刷データを破棄して終了してください。",
   "desktopFaxQuitWaitingOne": "印刷物 1 件が待機中で、破棄されます。",
   "desktopFaxQuitWaitingOther": "印刷物 {count} 件が待機中で、破棄されます。",
   "desktopFaxRefusedFull": "印刷を受け付けませんでした。待っているページが多すぎます。先に送信するかキャンセルしてください。",

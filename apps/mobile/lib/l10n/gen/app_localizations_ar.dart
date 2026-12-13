@@ -1596,6 +1596,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'إنهاء وتجاهل';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'قد تكون هناك مطبوعات قيد الانتظار. ارجع للتحقق من الطابعة أو اخرج وتجاهل المطبوعات.';
+
+  @override
   String get desktopFaxQuitWaitingOne => 'مطبوعة واحدة تنتظر وسيتم تجاهلها.';
 
   @override

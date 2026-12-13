@@ -1594,6 +1594,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'ออกและทิ้ง';
 
   @override
+  String get desktopFaxQuitUnknown => 'อาจมีงานพิมพ์รออยู่ กลับไปตรวจสอบเครื่องพิมพ์ หรือออกและทิ้งงานพิมพ์เหล่านั้น';
+
+  @override
   String get desktopFaxQuitWaitingOne => 'งานพิมพ์ 1 รายการรออยู่และจะถูกทิ้ง';
 
   @override

@@ -1598,6 +1598,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Quit and discard';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Printouts may be waiting. Go back to check the printer or quit and discard them.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 printout is waiting and will be discarded.';
 
   @override

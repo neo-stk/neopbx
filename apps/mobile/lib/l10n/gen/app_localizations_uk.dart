@@ -1600,6 +1600,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Вийти й відкинути';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Можливо, є роздруківки в черзі. Повернися, щоб перевірити принтер, або вийди й відкинь їх.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 роздруківка чекає і буде відкинута.';
 
   @override

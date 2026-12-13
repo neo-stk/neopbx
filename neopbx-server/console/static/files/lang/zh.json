@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} 份打印件等待中",
       "fax_quit_back": "返回",
       "fax_quit_discard": "退出并丢弃",
+      "fax_quit_unknown": "可能有打印件正在等待。请返回检查打印机，或退出并丢弃这些打印件。",
       "fax_quit_waiting_one": "1 份打印件正在等待，将被丢弃。",
       "fax_quit_waiting_other": "{count} 份打印件正在等待，将被丢弃。",
       "fax_refused_full": "未接收打印件：等待的页面太多。请先发送或取消它们。",

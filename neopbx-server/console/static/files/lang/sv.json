@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} utskrifter väntar",
       "fax_quit_back": "Gå tillbaka",
       "fax_quit_discard": "Avsluta och släng",
+      "fax_quit_unknown": "Det kan finnas utskrifter i kö. Gå tillbaka och kontrollera skrivaren eller avsluta och kasta utskrifterna.",
       "fax_quit_waiting_one": "1 utskrift väntar och slängs.",
       "fax_quit_waiting_other": "{count} utskrifter väntar och slängs.",
       "fax_refused_full": "Utskriften togs inte emot: För många sidor väntar. Skicka eller avbryt dem först.",

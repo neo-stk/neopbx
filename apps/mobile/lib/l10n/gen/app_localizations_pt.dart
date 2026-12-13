@@ -1603,6 +1603,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Sair e descartar';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Pode haver impressões pendentes. Volte para verificar a impressora ou saia e descarte as impressões.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 impressão está aguardando e será descartada.';
 
   @override

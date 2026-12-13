@@ -1589,6 +1589,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxQuitDiscard => '退出并丢弃';
 
   @override
+  String get desktopFaxQuitUnknown => '可能有打印件正在等待。请返回检查打印机，或退出并丢弃这些打印件。';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 份打印件正在等待，将被丢弃。';
 
   @override
@@ -5846,6 +5849,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxQuitDiscard => '結束並捨棄';
+
+  @override
+  String get desktopFaxQuitUnknown => '可能有列印文件正在等候。請返回檢查印表機，或結束並捨棄這些文件。';
 
   @override
   String get desktopFaxQuitWaitingOne => '1 份列印文件正在等待，將會捨棄。';

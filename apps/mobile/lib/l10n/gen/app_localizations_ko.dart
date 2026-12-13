@@ -1589,6 +1589,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxQuitDiscard => '종료 후 삭제';
 
   @override
+  String get desktopFaxQuitUnknown => '대기 중인 인쇄물이 있을 수 있습니다. 돌아가서 프린터를 확인하거나 인쇄물을 버리고 종료하세요.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '인쇄물 1개가 대기 중이며 삭제됩니다.';
 
   @override

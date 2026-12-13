@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} impressões aguardando",
       "fax_quit_back": "Voltar",
       "fax_quit_discard": "Sair e descartar",
+      "fax_quit_unknown": "Pode haver impressões pendentes. Volte para verificar a impressora ou saia e descarte as impressões.",
       "fax_quit_waiting_one": "1 impressão está aguardando e será descartada.",
       "fax_quit_waiting_other": "{count} impressões estão aguardando e serão descartadas.",
       "fax_refused_full": "A impressão não foi aceite: há demasiadas páginas à espera. Envie-as ou cancele-as primeiro.",

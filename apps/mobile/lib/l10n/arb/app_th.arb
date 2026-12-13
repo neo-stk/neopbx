@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "งานพิมพ์ {count} รายการรออยู่",
   "desktopFaxQuitBack": "ย้อนกลับ",
   "desktopFaxQuitDiscard": "ออกและทิ้ง",
+  "desktopFaxQuitUnknown": "อาจมีงานพิมพ์รออยู่ กลับไปตรวจสอบเครื่องพิมพ์ หรือออกและทิ้งงานพิมพ์เหล่านั้น",
   "desktopFaxQuitWaitingOne": "งานพิมพ์ 1 รายการรออยู่และจะถูกทิ้ง",
   "desktopFaxQuitWaitingOther": "งานพิมพ์ {count} รายการรออยู่และจะถูกทิ้ง",
   "desktopFaxRefusedFull": "ไม่ได้รับงานพิมพ์: มีหน้ารออยู่มากเกินไป ส่งหรือยกเลิกก่อน",

@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} tulostetta odottaa",
       "fax_quit_back": "Takaisin",
       "fax_quit_discard": "Lopeta ja hylkää",
+      "fax_quit_unknown": "Tulosteita saattaa olla jonossa. Palaa tarkistamaan tulostin tai lopeta ja hylkää tulosteet.",
       "fax_quit_waiting_one": "1 tuloste odottaa ja hylätään.",
       "fax_quit_waiting_other": "{count} tulostetta odottaa ja hylätään.",
       "fax_refused_full": "Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.",

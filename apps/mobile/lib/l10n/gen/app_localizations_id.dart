@@ -1601,6 +1601,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Keluar dan buang';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Mungkin ada cetakan yang menunggu. Kembali untuk memeriksa printer atau keluar dan buang cetakan tersebut.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 cetakan menunggu dan akan dibuang.';
 
   @override

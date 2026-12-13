@@ -1604,6 +1604,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Esci e scarta';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Potrebbero esserci stampe in attesa. Torna indietro per controllare la stampante oppure esci e scartale.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 stampa è in attesa e verrà scartata.';
 
   @override

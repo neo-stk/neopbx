@@ -1598,6 +1598,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Avslutt og forkast';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Det kan være utskrifter i kø. Gå tilbake og sjekk skriveren, eller avslutt og forkast dem.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 utskrift venter og blir forkastet.';
 
   @override

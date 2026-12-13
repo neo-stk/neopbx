@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "印刷物 {count} 件が待機中",
       "fax_quit_back": "戻る",
       "fax_quit_discard": "終了して破棄",
+      "fax_quit_unknown": "待機中の印刷データがある可能性があります。戻ってプリンターを確認するか、印刷データを破棄して終了してください。",
       "fax_quit_waiting_one": "印刷物 1 件が待機中で、破棄されます。",
       "fax_quit_waiting_other": "印刷物 {count} 件が待機中で、破棄されます。",
       "fax_refused_full": "印刷を受け付けませんでした。待っているページが多すぎます。先に送信するかキャンセルしてください。",

@@ -470,6 +470,7 @@
   "desktopFaxPrintoutsWaitingOther": "mobile.desktop.fax_printouts_waiting_other",
   "desktopFaxQuitBack": "mobile.desktop.fax_quit_back",
   "desktopFaxQuitDiscard": "mobile.desktop.fax_quit_discard",
+  "desktopFaxQuitUnknown": "mobile.desktop.fax_quit_unknown",
   "desktopFaxQuitWaitingOne": "mobile.desktop.fax_quit_waiting_one",
   "desktopFaxQuitWaitingOther": "mobile.desktop.fax_quit_waiting_other",
   "desktopFaxRefusedFull": "mobile.desktop.fax_refused_full",

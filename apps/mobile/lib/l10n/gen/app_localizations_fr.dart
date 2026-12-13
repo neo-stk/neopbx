@@ -1607,6 +1607,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Quitter et supprimer';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Des impressions sont peut-être en attente. Revenez en arrière pour vérifier l’imprimante ou quittez pour les supprimer.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 impression est en attente et sera supprimée.';
 
   @override

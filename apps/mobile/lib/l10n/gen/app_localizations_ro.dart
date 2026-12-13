@@ -1603,6 +1603,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Închide și aruncă';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Este posibil să existe documente în așteptare. Întoarce-te pentru a verifica imprimanta sau închide aplicația și renunță la ele.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 imprimare așteaptă și va fi aruncată.';
 
   @override

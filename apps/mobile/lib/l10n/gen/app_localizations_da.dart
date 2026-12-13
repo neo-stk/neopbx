@@ -1599,6 +1599,10 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Afslut og kassér';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Der kan være udskrifter i kø. Gå tilbage og tjek printeren, eller afslut og kassér dem.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 udskrift venter og bliver kasseret.';
 
   @override

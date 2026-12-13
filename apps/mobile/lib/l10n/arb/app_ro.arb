@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "Imprimări în așteptare: {count}",
   "desktopFaxQuitBack": "Înapoi",
   "desktopFaxQuitDiscard": "Închide și aruncă",
+  "desktopFaxQuitUnknown": "Este posibil să existe documente în așteptare. Întoarce-te pentru a verifica imprimanta sau închide aplicația și renunță la ele.",
   "desktopFaxQuitWaitingOne": "1 imprimare așteaptă și va fi aruncată.",
   "desktopFaxQuitWaitingOther": "Imprimările în așteptare ({count}) vor fi aruncate.",
   "desktopFaxRefusedFull": "Imprimarea nu a fost preluată: așteaptă prea multe pagini. Trimite-le sau anulează-le mai întâi.",

@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} cetakan menunggu",
   "desktopFaxQuitBack": "Kembali",
   "desktopFaxQuitDiscard": "Keluar dan buang",
+  "desktopFaxQuitUnknown": "Mungkin ada cetakan yang menunggu. Kembali untuk memeriksa printer atau keluar dan buang cetakan tersebut.",
   "desktopFaxQuitWaitingOne": "1 cetakan menunggu dan akan dibuang.",
   "desktopFaxQuitWaitingOther": "{count} cetakan menunggu dan akan dibuang.",
   "desktopFaxRefusedFull": "Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.",

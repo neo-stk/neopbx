@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} tulostetta odottaa",
   "desktopFaxQuitBack": "Takaisin",
   "desktopFaxQuitDiscard": "Lopeta ja hylkää",
+  "desktopFaxQuitUnknown": "Tulosteita saattaa olla jonossa. Palaa tarkistamaan tulostin tai lopeta ja hylkää tulosteet.",
   "desktopFaxQuitWaitingOne": "1 tuloste odottaa ja hylätään.",
   "desktopFaxQuitWaitingOther": "{count} tulostetta odottaa ja hylätään.",
   "desktopFaxRefusedFull": "Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.",

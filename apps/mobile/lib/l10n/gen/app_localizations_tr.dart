@@ -1599,6 +1599,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Çık ve at';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Bekleyen çıktılar olabilir. Yazıcıyı kontrol etmek için geri dön veya çıktıları silip uygulamadan çık.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 çıktı bekliyor ve atılacak.';
 
   @override

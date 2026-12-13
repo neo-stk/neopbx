@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} impressions en attente",
       "fax_quit_back": "Revenir",
       "fax_quit_discard": "Quitter et supprimer",
+      "fax_quit_unknown": "Des impressions sont peut-être en attente. Revenez en arrière pour vérifier l’imprimante ou quittez pour les supprimer.",
       "fax_quit_waiting_one": "1 impression est en attente et sera supprimée.",
       "fax_quit_waiting_other": "{count} impressions sont en attente et seront supprimées.",
       "fax_refused_full": "L'impression n'a pas été prise : trop de pages attendent. Envoyez-les ou annulez-les d'abord.",

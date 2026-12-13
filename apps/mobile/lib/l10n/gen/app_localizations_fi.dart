@@ -1600,6 +1600,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Lopeta ja hylkää';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Tulosteita saattaa olla jonossa. Palaa tarkistamaan tulostin tai lopeta ja hylkää tulosteet.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 tuloste odottaa ja hylätään.';
 
   @override

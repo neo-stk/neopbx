@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} nyomat vár",
   "desktopFaxQuitBack": "Vissza",
   "desktopFaxQuitDiscard": "Kilépés és elvetés",
+  "desktopFaxQuitUnknown": "Lehet, hogy nyomatok várakoznak. Lépj vissza a nyomtató ellenőrzéséhez, vagy lépj ki, és vesd el a nyomatokat.",
   "desktopFaxQuitWaitingOne": "1 nyomat vár, és el lesz vetve.",
   "desktopFaxQuitWaitingOther": "{count} nyomat vár, és el lesz vetve.",
   "desktopFaxRefusedFull": "A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.",

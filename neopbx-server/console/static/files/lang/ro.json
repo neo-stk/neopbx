@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "Imprimări în așteptare: {count}",
       "fax_quit_back": "Înapoi",
       "fax_quit_discard": "Închide și aruncă",
+      "fax_quit_unknown": "Este posibil să existe documente în așteptare. Întoarce-te pentru a verifica imprimanta sau închide aplicația și renunță la ele.",
       "fax_quit_waiting_one": "1 imprimare așteaptă și va fi aruncată.",
       "fax_quit_waiting_other": "Imprimările în așteptare ({count}) vor fi aruncate.",
       "fax_refused_full": "Imprimarea nu a fost preluată: așteaptă prea multe pagini. Trimite-le sau anulează-le mai întâi.",

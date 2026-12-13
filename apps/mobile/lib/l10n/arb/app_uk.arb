@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "Роздруківок чекає: {count}",
   "desktopFaxQuitBack": "Повернутися",
   "desktopFaxQuitDiscard": "Вийти й відкинути",
+  "desktopFaxQuitUnknown": "Можливо, є роздруківки в черзі. Повернися, щоб перевірити принтер, або вийди й відкинь їх.",
   "desktopFaxQuitWaitingOne": "1 роздруківка чекає і буде відкинута.",
   "desktopFaxQuitWaitingOther": "Роздруківки, що чекають ({count}), буде відкинуто.",
   "desktopFaxRefusedFull": "Друк не прийнято: чекає забагато сторінок. Спершу надішліть або скасуйте їх.",

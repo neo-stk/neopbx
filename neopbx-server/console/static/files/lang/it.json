@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} stampe in attesa",
       "fax_quit_back": "Torna indietro",
       "fax_quit_discard": "Esci e scarta",
+      "fax_quit_unknown": "Potrebbero esserci stampe in attesa. Torna indietro per controllare la stampante oppure esci e scartale.",
       "fax_quit_waiting_one": "1 stampa è in attesa e verrà scartata.",
       "fax_quit_waiting_other": "{count} stampe sono in attesa e verranno scartate.",
       "fax_refused_full": "La stampa non è stata accettata: ci sono troppe pagine in attesa. Inviale o annullale prima.",

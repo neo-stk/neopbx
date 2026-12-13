@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "Czekające wydruki: {count}",
   "desktopFaxQuitBack": "Wróć",
   "desktopFaxQuitDiscard": "Zakończ i odrzuć",
+  "desktopFaxQuitUnknown": "Mogą czekać wydruki. Wróć, by sprawdzić drukarkę, albo zamknij aplikację i odrzuć wydruki.",
   "desktopFaxQuitWaitingOne": "1 wydruk czeka i zostanie odrzucony.",
   "desktopFaxQuitWaitingOther": "Czekające wydruki ({count}) zostaną odrzucone.",
   "desktopFaxRefusedFull": "Wydruk nie został przyjęty: czeka zbyt wiele stron. Najpierw je wyślij lub anuluj.",

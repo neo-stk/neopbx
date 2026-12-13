@@ -471,6 +471,7 @@
   "desktopFaxPrintoutsWaitingOther": "{count} udskrifter venter",
   "desktopFaxQuitBack": "Tilbage",
   "desktopFaxQuitDiscard": "Afslut og kassér",
+  "desktopFaxQuitUnknown": "Der kan være udskrifter i kø. Gå tilbage og tjek printeren, eller afslut og kassér dem.",
   "desktopFaxQuitWaitingOne": "1 udskrift venter og bliver kasseret.",
   "desktopFaxQuitWaitingOther": "{count} udskrifter venter og bliver kasseret.",
   "desktopFaxRefusedFull": "Udskriften blev ikke taget imod: For mange sider venter. Send eller annuller dem først.",

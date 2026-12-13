@@ -1602,6 +1602,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopFaxQuitDiscard => 'Avsluta och släng';
 
   @override
+  String get desktopFaxQuitUnknown =>
+      'Det kan finnas utskrifter i kö. Gå tillbaka och kontrollera skrivaren eller avsluta och kasta utskrifterna.';
+
+  @override
   String get desktopFaxQuitWaitingOne => '1 utskrift väntar och slängs.';
 
   @override

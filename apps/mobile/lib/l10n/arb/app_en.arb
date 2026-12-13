@@ -2344,6 +2344,10 @@
   "@desktopFaxQuitDiscard": {
     "description": "Product key mobile.desktop.fax_quit_discard"
   },
+  "desktopFaxQuitUnknown": "Printouts may be waiting. Go back to check the printer or quit and discard them.",
+  "@desktopFaxQuitUnknown": {
+    "description": "Product key mobile.desktop.fax_quit_unknown"
+  },
   "desktopFaxQuitWaitingOne": "1 printout is waiting and will be discarded.",
   "@desktopFaxQuitWaitingOne": {
     "description": "Product key mobile.desktop.fax_quit_waiting_one"

@@ -222,8 +222,8 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
 });
 
 Future<bool> _confirmQuit(Ref ref, DesktopWindow window) async {
-  final count = ref.read(faxPrinterProvider).count;
-  if (count > 0) {
+  final count = await ref.read(faxPrinterProvider.notifier).countForQuit();
+  if (count != 0) {
     await window.show();
     if (ref.read(stripDockedProvider) && !ref.read(stripProvider).expanded) {
       ref.read(stripProvider.notifier).dial();
@@ -237,7 +237,11 @@ Future<bool> _confirmQuit(Ref ref, DesktopWindow window) async {
       builder: (context, bottom) => NeoSheet(
         title: l10n.desktopTrayQuit,
         bottom: bottom,
-        body: Text(count == 1 ? l10n.desktopFaxQuitWaitingOne : l10n.desktopFaxQuitWaitingOther('$count')),
+        body: Text(switch (count) {
+          null => l10n.desktopFaxQuitUnknown,
+          1 => l10n.desktopFaxQuitWaitingOne,
+          _ => l10n.desktopFaxQuitWaitingOther('$count'),
+        }),
         actions: [
           NeoButton(
             label: l10n.desktopFaxQuitBack,
@@ -262,7 +266,7 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
 /// person's answer becomes the setting; after that the setting decides
 /// (P87: keep running, on by default).
 Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
-  if (!ref.read(trayShownProvider) && ref.read(faxPrinterProvider).count > 0) return _quit(ref, window);
+  if (!ref.read(trayShownProvider) && ref.read(faxPrinterProvider).mayHavePrintouts) return _quit(ref, window);
   final prefs = ref.read(preferencesProvider);
   final controller = ref.read(desktopSettingsProvider.notifier);
   if (await prefs.getString(trayCloseToldKey) != 'true') {
@@ -325,7 +329,7 @@ final trayProvider = Provider<void>((ref) {
     if (ok == shown) return;
     shown = ok;
     ref.read(trayShownProvider.notifier).set(ok);
-    await window.setCloseToTray(ok || ref.read(faxPrinterProvider).count > 0);
+    await window.setCloseToTray(ok || ref.read(faxPrinterProvider).mayHavePrintouts);
     if (ok && !startChecked) {
       startChecked = true;
       if (await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
@@ -355,7 +359,7 @@ final trayProvider = Provider<void>((ref) {
     schedule();
   }, fireImmediately: true);
 
-  ref.listen(faxPrinterProvider.select((view) => view.count > 0), (_, pending) {
+  ref.listen(faxPrinterProvider.select((view) => view.mayHavePrintouts), (_, pending) {
     if (!shown) unawaited(window.setCloseToTray(pending));
   });
 

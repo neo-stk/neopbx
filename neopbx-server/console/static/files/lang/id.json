@@ -6327,6 +6327,7 @@
       "fax_printouts_waiting_other": "{count} cetakan menunggu",
       "fax_quit_back": "Kembali",
       "fax_quit_discard": "Keluar dan buang",
+      "fax_quit_unknown": "Mungkin ada cetakan yang menunggu. Kembali untuk memeriksa printer atau keluar dan buang cetakan tersebut.",
       "fax_quit_waiting_one": "1 cetakan menunggu dan akan dibuang.",
       "fax_quit_waiting_other": "{count} cetakan menunggu dan akan dibuang.",
       "fax_refused_full": "Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.",
