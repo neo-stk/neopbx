@@ -178,6 +178,10 @@ service fills it; `POST /api/speech/speak` speaks a text as a WAV file for the s
 - Transcripts and summaries live next to the message or recording they were made of
   (`speech_results`, deleted with its row), so they follow its rights, its retention and its
   deletion. A deleted message or recording takes its transcript with it.
+- For an encrypted recording, the server encrypts the transcript, timed segments and summary
+  with the recording key. At startup it also protects existing text for encrypted recordings.
+  Search opens only recordings the person may hear. Without the original server secret, the
+  server cannot read their text or include it in search results.
 - Reading a transcript checks the same rights as playing the audio, and writes
   `speech.transcript_read`, as playing a recording does.
 - Nothing is sent anywhere by default: transcription is local, the other roles are off.

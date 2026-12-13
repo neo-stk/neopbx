@@ -12,6 +12,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 )
 
@@ -141,7 +142,7 @@ func ensureRow(ctx context.Context, q store.Querier, source, id string, now time
 var ErrGone = errors.New("transcripts: the message or recording is gone")
 
 // saveTranscript stores the segments and how they were made.
-func saveTranscript(ctx context.Context, q store.Querier, source, id string, t speech.Transcript, engine, model string,
+func saveTranscript(ctx context.Context, q store.Querier, key *recording.Key, source, id string, t speech.Transcript, engine, model string,
 	processing time.Duration, audioMS int64, now time.Time) error {
 	if err := ensureRow(ctx, q, source, id, now); err != nil {
 		return err
@@ -154,10 +155,17 @@ func saveTranscript(ctx context.Context, q store.Querier, source, id string, t s
 	if err != nil {
 		return err
 	}
+	segments := string(raw)
+	if key != nil {
+		segments, err = key.SealSpeech(id, "segments", segments)
+		if err != nil {
+			return err
+		}
+	}
 	col, _ := sourceColumn(source)
 	_, err = q.Exec(ctx, `UPDATE speech_results SET language = ?, segments = ?, transcript_engine = ?, transcript_model = ?,
 		transcript_error = '', transcribed_at = ?, processing_ms = ?, audio_ms = ?, updated_at = ? WHERE `+col+` = ?`,
-		t.Language, string(raw), engine, model, store.TimeValue(now), processing.Milliseconds(), audioMS, store.TimeValue(now),
+		t.Language, segments, engine, model, store.TimeValue(now), processing.Milliseconds(), audioMS, store.TimeValue(now),
 		sourceKey(source, id))
 	return err
 }

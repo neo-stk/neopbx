@@ -6,10 +6,12 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // Encrypted recordings: the file is cut into chunks of chunkSize bytes and
@@ -27,12 +29,13 @@ import (
 // between files or reordered, and a cut file fails at its last chunk.
 
 const (
-	cryptMagic  = "NPREC1\x00\x00"
-	headerSize  = 8 + 4 + 8 + 8
-	chunkSize   = 64 << 10
-	tagSize     = 16
-	keyPurpose  = "neopbx recordings v1"
-	encryptedEx = ".enc"
+	cryptMagic   = "NPREC1\x00\x00"
+	headerSize   = 8 + 4 + 8 + 8
+	chunkSize    = 64 << 10
+	tagSize      = 16
+	keyPurpose   = "neopbx recordings v1"
+	encryptedEx  = ".enc"
+	SpeechPrefix = "nprec-speech-v1:"
 )
 
 // ErrDecrypt is a file that does not open with this server's secret, or
@@ -58,6 +61,38 @@ func NewKey(serverSecret string) (*Key, error) {
 		return nil, err
 	}
 	return &Key{aead: aead}, nil
+}
+
+func (key *Key) SealSpeech(id, field, text string) (string, error) {
+	if text == "" || (field == "segments" && text == "[]") {
+		return text, nil
+	}
+	nonce := make([]byte, key.aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	sealed := key.aead.Seal(nonce, nonce, []byte(text), []byte(SpeechPrefix+field+":"+id))
+	return SpeechPrefix + base64.RawStdEncoding.EncodeToString(sealed), nil
+}
+
+func (key *Key) OpenSpeech(id, field, text string) (string, error) {
+	if text == "" || (field == "segments" && text == "[]") {
+		return text, nil
+	}
+	encoded, ok := strings.CutPrefix(text, SpeechPrefix)
+	if !ok {
+		return "", ErrDecrypt
+	}
+	raw, err := base64.RawStdEncoding.DecodeString(encoded)
+	size := key.aead.NonceSize()
+	if err != nil || len(raw) < size {
+		return "", ErrDecrypt
+	}
+	plain, err := key.aead.Open(nil, raw[:size], raw[size:], []byte(SpeechPrefix+field+":"+id))
+	if err != nil {
+		return "", ErrDecrypt
+	}
+	return string(plain), nil
 }
 
 func nonceFor(prefix []byte, i uint32) []byte {

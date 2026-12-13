@@ -444,7 +444,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	vc, va := g.Scope(vmroutes.PermView).SQL("b.department_id")
 	ec, ea := g.Scope(vmroutes.PermEdit).SQL("b.department_id")
 	sc.VoicemailCond, sc.VoicemailArgs = "("+vc+") OR ("+ec+")", append(va, ea...)
-	hits, total, err := transcripts.Search(r.Context(), h.d.Store, sc, transcripts.SearchQuery{Text: q.Get("q"), Source: source, Limit: limit, Offset: offset})
+	hits, total, err := h.svc.Search(r.Context(), sc, transcripts.SearchQuery{Text: q.Get("q"), Source: source, Limit: limit, Offset: offset})
 	if errors.Is(err, transcripts.ErrQuery) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.speech_query_invalid", "speech_query_invalid")
 		return

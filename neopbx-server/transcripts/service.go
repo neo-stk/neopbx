@@ -70,10 +70,11 @@ type Options struct {
 
 // Service runs the speech features.
 type Service struct {
-	o      Options
-	sealer *auth.Sealer
-	reg    *speech.Registry
-	log    *slog.Logger
+	o            Options
+	sealer       *auth.Sealer
+	recordingKey *recording.Key
+	reg          *speech.Registry
+	log          *slog.Logger
 
 	settings atomic.Pointer[speech.Settings]
 
@@ -139,7 +140,11 @@ func New(o Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{o: o, sealer: sealer, reg: o.Registry, log: o.Logger.With("part", "speech"),
+	key, err := recording.NewKey(o.Secret)
+	if err != nil {
+		return nil, err
+	}
+	s := &Service{o: o, sealer: sealer, recordingKey: key, reg: o.Registry, log: o.Logger.With("part", "speech"),
 		running: map[string]*job{}, wake: make(chan struct{}, 1)}
 	if s.reg == nil {
 		s.reg = speech.NewRegistry()
@@ -151,6 +156,9 @@ func New(o Options) (*Service, error) {
 		return nil, err
 	}
 	s.settings.Store(&set)
+	if err := s.protectExistingSpeech(context.Background()); err != nil {
+		return nil, err
+	}
 	if o.Voicemail != nil {
 		o.Voicemail.SetTranscriber(voicemailSeam{s})
 	}

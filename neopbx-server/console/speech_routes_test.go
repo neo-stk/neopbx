@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 )
@@ -235,6 +236,52 @@ func TestTranscriptsFollowTheRightsOfTheirRecording(t *testing.T) {
 			t.Fatalf("%d results left, %v", n, err)
 		}
 	})
+}
+
+func TestEncryptedTranscriptSearchFollowsTheRecording(t *testing.T) {
+	for name, multi := range map[string]bool{"departments": false, "companies": true} {
+		t.Run(name, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				srv := newServer(t, db, nil)
+				owner := srv.setup()
+				main, sales := defaultDepartment(t, owner), srv.department(owner, "Sales")
+				srv.addUser(owner, "mia", sales, "manager")
+				srv.addUser(owner, "uma", main, "manager")
+				if multi {
+					if err := db.SetConfig(t.Context(), access.MultiCompanyKey, "1"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				insert := func(id, department, text string) {
+					addRecording(t, srv, id, department)
+					value, err := srv.srv.deps.Recording.Key().SealSpeech(id, "transcript", text)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err := db.Exec(t.Context(), `UPDATE recordings SET encrypted = 1, transcript = ?, transcript_state = 'done' WHERE id = ?`, value, id); err != nil {
+						t.Fatal(err)
+					}
+				}
+				const first, second = "00000000000000d1", "00000000000000d2"
+				insert(first, sales, "Sales invoice")
+				insert(second, main, "Main invoice")
+				check := func(person *client, own, other, text string) {
+					t.Helper()
+					const path = "/api/speech/recordings/"
+					person.do("GET", path+other, nil).want(t, 404, "other recording")
+					if got := person.do("GET", path+own, nil).want(t, 200, "own recording").data()["text"]; got != text {
+						t.Errorf("recording text %v, want %s", got, text)
+					}
+					hits := person.do("GET", "/api/speech/search?q=invoice", nil).want(t, 200, "search").items()
+					if len(hits) != 1 || hits[0].(map[string]any)["source_id"] != own || hits[0].(map[string]any)["snippet"] != text {
+						t.Errorf("search for %s: %v", own, hits)
+					}
+				}
+				check(srv.login("mia", "mia-password", "192.0.2.31"), first, second, "Sales invoice")
+				check(srv.login("uma", "uma-password", "192.0.2.32"), second, first, "Main invoice")
+			})
+		})
+	}
 }
 
 func TestVoicemailTranscriptsFollowTheirBox(t *testing.T) {

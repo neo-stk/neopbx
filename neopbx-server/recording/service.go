@@ -68,10 +68,17 @@ func SaveTranscript(ctx context.Context, q store.Querier, id, state, text string
 }
 
 // Transcript reads a recording's transcript text.
-func Transcript(ctx context.Context, q store.Querier, id string) (string, error) {
+func Transcript(ctx context.Context, q store.Querier, id string, key *Key) (string, bool, error) {
 	var text string
-	err := q.QueryRow(ctx, `SELECT transcript FROM recordings WHERE id = ?`, id).Scan(&text)
-	return text, err
+	var encrypted int
+	if err := q.QueryRow(ctx, `SELECT transcript, encrypted FROM recordings WHERE id = ?`, id).Scan(&text, &encrypted); err != nil {
+		return "", false, err
+	}
+	if encrypted == 0 {
+		return text, false, nil
+	}
+	plain, err := key.OpenSpeech(id, "transcript", text)
+	return plain, true, err
 }
 
 // Options are what a Service is made of. Store and MediaDir are required.

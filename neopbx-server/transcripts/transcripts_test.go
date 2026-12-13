@@ -713,7 +713,7 @@ func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
 			t.Fatal(err)
 		}
 		find := func(sc Scope, q, source string) string {
-			hits, total, err := Search(e.ctx, db, sc, SearchQuery{Text: q, Source: source, Limit: 50})
+			hits, total, err := e.svc.Search(e.ctx, sc, SearchQuery{Text: q, Source: source, Limit: 50})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -751,7 +751,7 @@ func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
 		if got := find(Scope{}, "invoice", ""); got != "" {
 			t.Fatalf("someone without rights finds %v", got)
 		}
-		if _, _, err := Search(e.ctx, db, own, SearchQuery{Text: "a"}); err != ErrQuery {
+		if _, _, err := e.svc.Search(e.ctx, own, SearchQuery{Text: "a"}); err != ErrQuery {
 			t.Fatalf("a one-letter search: %v", err)
 		}
 	})
