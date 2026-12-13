@@ -56,7 +56,7 @@ describe('Admin Home API schema and fixtures', () => {
 	});
 });
 
-describe('attentionCopy covers all 13 conditions (17 kinds)', () => {
+describe('attentionCopy describes each condition', () => {
 	const cases: { item: HomeAttentionItem; title: string; detail: string; action: string }[] = [
 		{
 			item: {

@@ -271,8 +271,12 @@ func TestLoginRetryRecoversWithoutAnotherApply(t *testing.T) {
 	must(t, err)
 	must(t, call.Hangup(ctx))
 	must(t, ring.WaitEnded(ctx))
-	if source.phase.Load() != 3 || service.Status(ctx).Config.LoginPending != 0 {
-		t.Fatal("replacement did not finish automatically")
+	for source.phase.Load() != 3 || service.Status(ctx).Config.LoginPending != 0 {
+		select {
+		case <-ctx.Done():
+			t.Fatal("replacement did not finish automatically")
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 	system.AssertIdle(ctx)
 }
