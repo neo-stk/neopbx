@@ -108,6 +108,7 @@ export class PrintoutHandoff {
 	private waitingNow = 0;
 	/** Every printout the printer holds, as last seen */
 	private totalNow = 0;
+	private pending = Promise.resolve();
 
 	constructor(d: HandoffDeps) {
 		this.d = d;
@@ -115,6 +116,23 @@ export class PrintoutHandoff {
 
 	private now(): number {
 		return this.d.now?.() ?? Date.now();
+	}
+
+	private inOrder<Result>(operation: () => Promise<Result>): Promise<Result> {
+		const result = this.pending.then(operation);
+		this.pending = result.then(() => undefined, () => undefined);
+		return result;
+	}
+
+	refresh(offerAll = false): Promise<void> {
+		return this.inOrder(async () => {
+			const list = await this.list();
+			if (offerAll) {
+				this.remember(list);
+				this.next.length = 0;
+			}
+			await this.changed(list, !offerAll);
+		});
 	}
 
 	/** The printer program started: what the print system kept for it comes now, and waits to be offered */
@@ -145,8 +163,12 @@ export class PrintoutHandoff {
 	 * The page of a system listens (it loaded, or loaded again): it gets the
 	 * printout its sender held, and hears what waits. Nothing opens by itself.
 	 */
-	async listen(systemId: string): Promise<PrintoutsEvent> {
+	listen(systemId: string): Promise<PrintoutsEvent> {
 		this.listening.add(systemId);
+		return this.inOrder(() => this.listenNow(systemId));
+	}
+
+	private async listenNow(systemId: string): Promise<PrintoutsEvent> {
 		let list = await this.list();
 		this.remember(list);
 		if (this.handed) {
@@ -227,7 +249,11 @@ export class PrintoutHandoff {
 	 * the fax the sender holds ("Add its pages to this fax"). The oldest comes
 	 * first.
 	 */
-	async take(systemId: string): Promise<PrintoutForPage | null> {
+	take(systemId: string): Promise<PrintoutForPage | null> {
+		return this.inOrder(() => this.takeNow(systemId));
+	}
+
+	private async takeNow(systemId: string): Promise<PrintoutForPage | null> {
 		// Only the page on screen, where the person asks: a system in the background takes nothing
 		if (!this.listening.has(systemId) || systemId !== this.d.activeSystem()) return null;
 		if (this.handed && this.handed.systemId !== systemId) return null;
@@ -260,7 +286,11 @@ export class PrintoutHandoff {
 	 * for the person to open or discard. One it held but does not name (its
 	 * page loaded again and got only the first) waits again too.
 	 */
-	async done(systemId: string, ids: string[], sent: boolean, faxId: string): Promise<boolean> {
+	done(systemId: string, ids: string[], sent: boolean, faxId: string): Promise<boolean> {
+		return this.inOrder(() => this.doneNow(systemId, ids, sent, faxId));
+	}
+
+	private async doneNow(systemId: string, ids: string[], sent: boolean, faxId: string): Promise<boolean> {
 		const held = this.handed;
 		if (!held || held.systemId !== systemId || !ids.every((id) => held.ids.includes(id))) return false;
 		this.handed = null;
@@ -276,7 +306,11 @@ export class PrintoutHandoff {
 	}
 
 	/** Discard on the waiting row: the waiting printouts go, the sender's stay. Only the page on screen. */
-	async discard(systemId: string): Promise<number> {
+	discard(systemId: string): Promise<number> {
+		return this.inOrder(() => this.discardNow(systemId));
+	}
+
+	private async discardNow(systemId: string): Promise<number> {
 		if (!this.listening.has(systemId) || systemId !== this.d.activeSystem()) return 0;
 		const held = this.handed?.ids ?? [];
 		const gone = (await this.list()).filter((p) => !held.includes(p.id));

@@ -16,6 +16,7 @@ const srv = http.createServer((req, res) => {
 		res.write('data: {"type":"printouts"}\\n\\n');
 		return;
 	}
+	if (req.url === '/app/printouts') { res.writeHead(503); return res.end('[]'); }
 	res.writeHead(200, { 'Content-Type': 'application/json' });
 	if (req.url === '/app/printer' && req.method === 'POST') {
 		let body = '';
@@ -67,6 +68,7 @@ describe('the link to the printer program', () => {
 		expect(link.registered).toBe(true);
 		expect(link.waiting).toEqual({ count: 2, since: '2026-12-10T09:00:00Z' });
 		expect(await link.apply(false, false, true)).toEqual({ state: 'kept' });
+		await expect(link.printouts()).rejects.toThrow();
 		expect(await link.apply(true)).toEqual({ state: 'ready', secret_changed: true, secret: 'replacement', waiting: { count: 0 } });
 		expect(await link.apply(false, true)).toEqual({ state: 'off', secret_changed: true });
 		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(1);

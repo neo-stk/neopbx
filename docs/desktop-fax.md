@@ -64,6 +64,11 @@ on the same computer. CUPS records whole seconds, so the activation second itsel
 time and an ambiguous job are offers too. A routine check of a ready printer does not start a
 new activation. Windows does not yet supply these fields.
 
+Read `GET /app/printouts` one request at a time and finish applying each answer before the
+next read. If events arrive during a read, read again. After `kept` or `off`, confirm the list
+is empty with a fresh read before closing standard input. If that read fails or pages remain,
+keep the program running. Closing it discards all the pages it holds.
+
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
 save the change. Report that the printer needs setting up again, also if the app cannot save or

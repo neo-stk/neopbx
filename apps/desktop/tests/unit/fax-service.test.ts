@@ -71,7 +71,7 @@ it('offers a late delivery alongside the page held across sign-out', async () =>
 	apply.mockResolvedValueOnce({ state: 'ready', waiting: { count: 1, since } });
 	await service.refresh();
 	vi.advanceTimersByTime(60_000);
-	pages.push(page('late'));
+	pages.push({ ...page('late'), offer_only: true, queued_at: since });
 	await service.handoff.changed(pages);
 	expect(deps.bringUp).not.toHaveBeenCalled();
 	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 2, since });
@@ -101,10 +101,12 @@ it.each(['stuck', 'stuck with page', 'unknown hello', 'kept then no-spooler', 'e
 	}
 	state.signedIn = true;
 	const since = '2026-12-10T09:00:00Z';
+	const offered = vi.spyOn(service as unknown as { offerWaiting: (waiting: unknown) => void }, 'offerWaiting');
 	apply.mockResolvedValueOnce({ state: 'ready', waiting: { count: 1, since } });
 	await service.refresh();
+	expect(offered).toHaveBeenLastCalledWith({ count: 1, since });
 	vi.advanceTimersByTime(46_000);
-	pages.push(page('late'));
+	pages.push({ ...page('late'), offer_only: true, queued_at: since });
 	await service.handoff.changed(pages);
 	expect(deps.bringUp).not.toHaveBeenCalled();
 	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: held ? 2 : 1, since });
@@ -119,15 +121,85 @@ it('buffers an event during the first enable until the waiting count is installe
 	await service.handoff.listen('office');
 	vi.spyOn(PrinterLink.prototype, 'waiting', 'get').mockReturnValue({ count: 0 });
 	const since = '2026-12-10T09:00:00Z';
+	const reads = vi.mocked(PrinterLink.prototype.printouts).mockClear();
+	let readsDuringEnable = -1;
 	apply.mockImplementationOnce(async () => {
-		pages.push(page('late'));
+		pages.push({ ...page('late'), offer_only: true, queued_at: since });
 		service['onEvent']({ type: 'printouts' });
-		await Promise.resolve();
+		await new Promise((resolve) => setImmediate(resolve));
+		readsDuringEnable = reads.mock.calls.length;
 		return { state: 'ready', waiting: { count: 1, since } };
 	});
 	await service.refresh();
+	expect(readsDuringEnable).toBe(0);
+	await vi.waitFor(() => expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 1, since }));
 	expect(deps.bringUp).not.toHaveBeenCalled();
-	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 1, since });
+});
+
+it('serializes a buffered empty list and a delivery before sign-out', async () => {
+	const { state, pages, service, apply, deps } = fixture();
+	state.signedIn = true;
+	await service.handoff.listen('office');
+	let release!: (list: PrintoutView[]) => void;
+	const first = new Promise<PrintoutView[]>((resolve) => { release = resolve; });
+	const reads = vi.mocked(PrinterLink.prototype.printouts).mockClear().mockReturnValueOnce(first);
+	apply.mockImplementationOnce(async () => {
+		service['onEvent']({ type: 'printouts' });
+		return { state: 'ready', waiting: { count: 0 } };
+	});
+	await service.refresh();
+	await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(1));
+	pages.push({ ...page('waiting'), offer_only: true });
+	for (let index = 0; index < 5; index++) service['onEvent']({ type: 'printouts' });
+	await new Promise((resolve) => setImmediate(resolve));
+	expect.soft(reads).toHaveBeenCalledTimes(1);
+	release([]);
+	await new Promise((resolve) => setImmediate(resolve));
+	expect.soft(reads).toHaveBeenCalledTimes(2);
+	expect.soft(service.handoff.total).toBe(1);
+	state.signedIn = false;
+	await service.refresh();
+	expect(service.printerStatus().state).toBe('kept');
+	expect(state.running).toBe(true);
+	expect(deps.toPage).toHaveBeenLastCalledWith('office', { open: null, waiting: 1, since: pages[0]!.received_at });
+});
+
+it('rechecks when a delivery arrives during the final empty read', async () => {
+	const { state, pages, service, deps } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	await service.handoff.listen('office');
+	state.signedIn = false;
+	const reads = vi.mocked(PrinterLink.prototype.printouts).mockClear().mockImplementationOnce(async () => {
+		pages.push(page('last'));
+		service['onEvent']({ type: 'printouts' });
+		return [];
+	});
+	await service.refresh();
+	expect(state.running).toBe(true);
+	expect(reads).toHaveBeenCalledTimes(2);
+	expect(service.handoff.total).toBe(1);
+	expect(deps.bringUp).not.toHaveBeenCalled();
+});
+
+it.each(['kept', 'off', 'read error'])('confirms emptiness after pausing before stopping the helper: %s', async (mode) => {
+	const { state, pages, service, deps } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	await service.handoff.listen('office');
+	state.signedIn = false;
+	state.enabled = mode !== 'off';
+	const reads = vi.mocked(PrinterLink.prototype.printouts).mockClear();
+	if (mode === 'read error') reads.mockRejectedValueOnce(new Error('unavailable'));
+	else pages.push(page('not notified yet'));
+	await service.refresh();
+	expect(state.running).toBe(true);
+	expect(reads).toHaveBeenCalledTimes(1);
+	expect(deps.bringUp).not.toHaveBeenCalled();
+	if (mode !== 'read error') expect(service.handoff.total).toBe(1);
+	pages.length = 0;
+	await service.refresh();
+	expect(state.running).toBe(false);
 });
 
 it('saves a replacement once, ignores unchanged replies and deletes only on confirmed removal', async () => {

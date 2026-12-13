@@ -204,6 +204,7 @@ export class PrinterLink {
 
 	async printouts(): Promise<PrintoutView[]> {
 		const res = await this.call('/printouts');
+		if (!res.ok) throw new Error(`Could not read the printouts: HTTP ${res.status}`);
 		return (await res.json()) as PrintoutView[];
 	}
 
