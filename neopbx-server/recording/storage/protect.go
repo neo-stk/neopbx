@@ -10,16 +10,16 @@ import (
 )
 
 const (
-	ProgressKey = "recording.speech.v1"
-	complete    = "done"
-	batchSize   = 250
+	ProgressSetting = "recording.speech.v1"
+	complete        = "done"
+	batchSize       = 250
 )
 
 type Progress string
 
 func ReadProgress(ctx context.Context, db store.Querier) (Progress, error) {
 	var progress Progress
-	err := db.QueryRow(ctx, `SELECT COALESCE((SELECT value FROM server_config WHERE key = ?), '')`, ProgressKey).Scan(&progress)
+	err := db.QueryRow(ctx, `SELECT COALESCE((SELECT value FROM server_config WHERE key = ?), '')`, ProgressSetting).Scan(&progress)
 	return progress, err
 }
 
@@ -54,7 +54,7 @@ func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB) error {
 		err = db.InTx(ctx, func(tx *store.Tx) error {
 			if err := changedOne(tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
 				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-				WHERE server_config.value = ?`, ProgressKey, next, store.TimeValue(time.Now()), cursor)); err != nil {
+				WHERE server_config.value = ?`, ProgressSetting, next, store.TimeValue(time.Now()), cursor)); err != nil {
 				return err
 			}
 			for _, row := range batch {

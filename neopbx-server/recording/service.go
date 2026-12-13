@@ -74,7 +74,7 @@ func Transcript(ctx context.Context, q store.Querier, id string, key *Key) (stri
 	var encrypted int
 	var progress storage.Progress
 	if err := q.QueryRow(ctx, `SELECT transcript, encrypted, COALESCE((SELECT value FROM server_config WHERE key = ?), '')
-		FROM recordings WHERE id = ?`, storage.ProgressKey, id).Scan(&text, &encrypted, &progress); err != nil {
+		FROM recordings WHERE id = ?`, storage.ProgressSetting, id).Scan(&text, &encrypted, &progress); err != nil {
 		return "", false, err
 	}
 	if encrypted == 0 {
