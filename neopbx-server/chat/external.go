@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
@@ -15,6 +16,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neodeskapp/neopbx/neopbx-server/security"
+	"golang.org/x/text/width"
 )
 
 // MaxSMSRunes is the longest text an SMS conversation takes: ten parts.
@@ -55,6 +58,30 @@ func NormalizeAddress(s string) string {
 	return "+" + digits
 }
 
+func smsRecipient(raw string) string {
+	return strings.Map(func(char rune) rune {
+		if char > unicode.MaxASCII {
+			if narrow := width.LookupRune(char).Narrow(); narrow != 0 {
+				char = narrow
+			}
+		}
+		switch {
+		case char >= '0' && char <= '9':
+			return char
+		case unicode.IsDigit(char):
+			first := char
+			for unicode.IsDigit(first - 1) {
+				first--
+			}
+			return '0' + (char-first)%10
+		case unicode.IsSpace(char), unicode.In(char, unicode.Cc, unicode.Cf, unicode.Mn, unicode.Me, unicode.Other_Default_Ignorable_Code_Point),
+			unicode.Is(unicode.Pd, char), strings.ContainsRune("./()[]−⁄∕", char):
+			return -1
+		}
+		return char
+	}, raw)
+}
+
 const contactColumns = `id, department_id, channel, address, name, opted_out_at, created_at, updated_at`
 
 func scanContact(sc interface{ Scan(...any) error }) (Contact, error) {
@@ -88,7 +115,7 @@ func contactFor(ctx context.Context, tx *store.Tx, dept int64, channelName, addr
 }
 
 // checkOutbound refuses a message that cannot go out to the contact.
-func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversationRow) error {
+func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversationRow, account int64) error {
 	ch, ok := s.o.Channels.Get(c.Channel)
 	if !ok || !ch.Ready(ctx) {
 		return ErrChannelOff
@@ -107,9 +134,6 @@ func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversa
 		return ErrNotReachable
 	}
 	if c.Channel == ChannelSMS {
-		if !numbering.ValidE164(ct.Address) {
-			return ErrNotReachable
-		}
 		// The number the conversation runs on must still take SMS: one an
 		// admin turned off or removed sends nothing more.
 		n, err := smsNumberOf(ctx, q, c.ChannelAddress)
@@ -119,8 +143,61 @@ func (s *Service) checkOutbound(ctx context.Context, q store.Querier, c conversa
 		if err != nil {
 			return err
 		}
+		return checkTextNumber(ctx, q, account, c.DepartmentID.Int64, smsRecipient(ct.Address))
 	}
 	return nil
+}
+
+func checkTextNumber(ctx context.Context, q store.Querier, account, department int64, to string) error {
+	plan, err := calling.Plan(ctx, q)
+	if err != nil {
+		return err
+	}
+	if _, emergency := plan.Emergency(to); emergency {
+		return ErrSMSCallInstead
+	}
+	if !numbering.ValidE164(to) {
+		return ErrNotReachable
+	}
+	if account == 0 || department == 0 {
+		return ErrSMSNotAllowed
+	}
+	ext, found, err := calling.ExtensionOfAccount(ctx, q, account)
+	if err != nil {
+		return err
+	}
+	if found && (ext.OutboundCalls == calling.OutboundInternal || ext.OutboundCalls == calling.OutboundNational && !plan.Domestic(to)) {
+		return ErrSMSNotAllowed
+	}
+	if !plan.Domestic(to) {
+		limits, err := security.ServerLimits(ctx, q)
+		if err != nil {
+			return err
+		}
+		overrides, err := security.GetDepartmentLimits(ctx, q, department)
+		if err != nil {
+			return err
+		}
+		if !limits.Merge(overrides).CountryAllowed(plan, to) {
+			return ErrSMSNotAllowed
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT pattern FROM blocked_numbers WHERE (department_id IS NULL OR department_id = ?)
+		AND direction IN ('both', 'outbound') UNION ALL SELECT prefix || '*' FROM refused_ranges`, department)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pattern string
+		if err := rows.Scan(&pattern); err != nil {
+			return err
+		}
+		if numbering.Match(pattern, to) {
+			return ErrSMSNotAllowed
+		}
+	}
+	return rows.Err()
 }
 
 // assign gives an external conversation to the viewer and writes the
@@ -432,11 +509,15 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 	if err != nil {
 		return Conversation{}, err
 	}
+	recipient := smsRecipient(in.To)
+	if _, emergency := plan.Emergency(recipient); emergency {
+		return Conversation{}, ErrSMSCallInstead
+	}
 	e, err := calling.GetEmergency(ctx, s.o.DB)
 	if err != nil {
 		return Conversation{}, err
 	}
-	to, err := plan.Dialled(in.To, e.AreaCode)
+	to, err := plan.Dialled(recipient, e.AreaCode)
 	if err != nil {
 		return Conversation{}, ErrNumberInvalid
 	}
@@ -456,6 +537,9 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 		}
 		if !v.Grants.HasIn(PermAgent, dept) {
 			dept = n.DepartmentID
+		}
+		if err := checkTextNumber(ctx, tx, v.AccountID, dept, to); err != nil {
+			return err
 		}
 		now := s.now()
 		contact, err := contactFor(ctx, tx, dept, ChannelSMS, to, "", now)
@@ -735,21 +819,21 @@ func (s *Service) RunOutbox(ctx context.Context, interval time.Duration) {
 // SendQueued hands every queued message to its channel once and answers
 // how many went out.
 func (s *Service) SendQueued(ctx context.Context) (int, error) {
-	rows, err := s.o.DB.Query(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, '')
+	rows, err := s.o.DB.Query(ctx, `SELECT m.id, m.body, m.author_name, m.attempts, c.id, c.channel, c.channel_address, COALESCE(ct.address, ''), COALESCE(ct.name, ''), COALESCE(m.author_id, 0), COALESCE(c.department_id, 0)
 		FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id LEFT JOIN chat_contacts ct ON ct.id = c.contact_id
 		WHERE m.delivery = 'queued' AND m.direction = 'out' AND m.deleted_at IS NULL ORDER BY m.id LIMIT 50`)
 	if err != nil {
 		return 0, err
 	}
 	type job struct {
-		id, conv                         int64
+		id, conv, account, department    int64
 		body, author, ch, from, to, name string
 		attempts                         int
 	}
 	var jobs []job
 	for rows.Next() {
 		var j job
-		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name); err != nil {
+		if err := rows.Scan(&j.id, &j.body, &j.author, &j.attempts, &j.conv, &j.ch, &j.from, &j.to, &j.name, &j.account, &j.department); err != nil {
 			rows.Close()
 			return 0, err
 		}
@@ -764,10 +848,18 @@ func (s *Service) SendQueued(ctx context.Context) (int, error) {
 		ch, ok := s.o.Channels.Get(j.ch)
 		var pid string
 		var serr error
-		switch {
-		case !ok || !ch.Ready(ctx):
+		if !ok || !ch.Ready(ctx) {
 			serr = channel.Permanent(errors.New("channel_off"))
-		default:
+		} else if j.ch == ChannelSMS {
+			j.to = smsRecipient(j.to)
+			serr = checkTextNumber(ctx, s.o.DB, j.account, j.department, j.to)
+			if problem, refused := AsProblem(serr); refused {
+				serr = channel.Permanent(errors.New(problem.Code))
+			} else if serr != nil {
+				return sent, serr
+			}
+		}
+		if serr == nil {
 			pid, serr = ch.Send(ctx, channel.Outbound{MessageID: j.id, Channel: j.ch, ConversationID: j.conv, AuthorName: j.author, From: j.from,
 				To: channel.Identity{Channel: j.ch, Address: j.to, Name: j.name}, Text: j.body})
 		}

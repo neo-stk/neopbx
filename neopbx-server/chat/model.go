@@ -314,6 +314,8 @@ var (
 	ErrNotReachable        = problem(http.StatusConflict, "chat_contact_not_reachable")
 	ErrChannelOff          = problem(http.StatusConflict, "chat_channel_off")
 	ErrNumberInvalid       = problem(http.StatusBadRequest, "chat_number_invalid")
+	ErrSMSCallInstead      = problem(http.StatusBadRequest, "chat_sms_call_instead")
+	ErrSMSNotAllowed       = problem(http.StatusBadRequest, "chat_sms_not_allowed")
 	ErrSMSNumberNotFound   = problem(http.StatusNotFound, "chat_sms_number_not_found")
 	ErrSMSNumberTaken      = problem(http.StatusConflict, "chat_sms_number_taken")
 	ErrDIDNotFound         = problem(http.StatusBadRequest, "chat_did_invalid")

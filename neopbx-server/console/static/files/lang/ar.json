@@ -352,6 +352,8 @@
     "chat_self": "هذا أنت.",
     "chat_settings_invalid": "إحدى القيم خارج النطاق المسموح.",
     "chat_show_invalid": "خيار العرض يجب أن يكون team أو external أو waiting أو mine أو closed.",
+    "chat_sms_call_instead": "لا يمكنك إرسال رسالة نصية إلى هذا الرقم. اتصل برقم الطوارئ بدلاً من ذلك.",
+    "chat_sms_not_allowed": "لا يمكنك إرسال رسالة نصية إلى هذا الرقم.",
     "chat_sms_number_not_found": "لا يوجد رقم SMS بهذا المعرف.",
     "chat_sms_number_taken": "هذا الرقم يستقبل رسائل SMS بالفعل.",
     "chat_sms_settings_invalid": "المزوّد أو أحد المفاتيح غير صالح.",

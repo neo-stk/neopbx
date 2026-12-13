@@ -352,6 +352,8 @@
     "chat_self": "Se olet sinä itse.",
     "chat_settings_invalid": "Arvo on sallitun alueen ulkopuolella.",
     "chat_show_invalid": "Näkymän on oltava team, external, waiting, mine tai closed.",
+    "chat_sms_call_instead": "Et voi lähettää tekstiviestiä tähän numeroon. Soita sen sijaan hätänumeroon.",
+    "chat_sms_not_allowed": "Et voi lähettää tekstiviestiä tähän numeroon.",
     "chat_sms_number_not_found": "Tätä SMS-numeroa ei ole.",
     "chat_sms_number_taken": "Tämä numero ottaa jo vastaan tekstiviestejä.",
     "chat_sms_settings_invalid": "Palveluntarjoaja tai avain ei kelpaa.",

@@ -352,6 +352,8 @@
     "chat_self": "Det er deg selv.",
     "chat_settings_invalid": "En verdi er utenfor gyldig område.",
     "chat_show_invalid": "Visning er team, external, waiting, mine eller closed.",
+    "chat_sms_call_instead": "Du kan ikke sende SMS til dette nummeret. Ring nødnummeret i stedet.",
+    "chat_sms_not_allowed": "Du kan ikke sende SMS til dette nummeret.",
     "chat_sms_number_not_found": "Dette SMS-nummeret finnes ikke.",
     "chat_sms_number_taken": "Dette nummeret mottar allerede SMS.",
     "chat_sms_settings_invalid": "Leverandøren eller en nøkkel er ikke gyldig.",

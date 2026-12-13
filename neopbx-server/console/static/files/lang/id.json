@@ -352,6 +352,8 @@
     "chat_self": "Itu adalah Anda sendiri.",
     "chat_settings_invalid": "Ada nilai yang di luar rentang.",
     "chat_show_invalid": "Tampilan harus team, external, waiting, mine, atau closed.",
+    "chat_sms_call_instead": "Anda tidak dapat mengirim SMS ke nomor ini. Silakan telepon nomor darurat.",
+    "chat_sms_not_allowed": "Anda tidak dapat mengirim SMS ke nomor ini.",
     "chat_sms_number_not_found": "Nomor SMS tersebut tidak ditemukan.",
     "chat_sms_number_taken": "Nomor ini sudah menerima SMS.",
     "chat_sms_settings_invalid": "Penyedia atau kunci tidak valid.",

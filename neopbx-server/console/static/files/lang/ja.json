@@ -352,6 +352,8 @@
     "chat_self": "自分自身です。",
     "chat_settings_invalid": "範囲外の値があります。",
     "chat_show_invalid": "表示条件は team、external、waiting、mine、closed のいずれかです。",
+    "chat_sms_call_instead": "この番号にはSMSを送信できません。代わりに緊急通報番号に電話してください。",
+    "chat_sms_not_allowed": "この番号にはSMSを送信できません。",
     "chat_sms_number_not_found": "その SMS 番号は見つかりません。",
     "chat_sms_number_taken": "この番号はすでに SMS を受信しています。",
     "chat_sms_settings_invalid": "プロバイダーまたは鍵が正しくありません。",

@@ -243,10 +243,14 @@ func (c *CallLimits) limitsOf(s *limitsSnapshot, departmentID string) Limits {
 // CountryAllowed implements engine.CallGuard.
 func (c *CallLimits) CountryAllowed(u engine.Extension, e164 string) bool {
 	s := c.snap.Load()
-	if s.plan != nil && s.plan.Domestic(e164) {
+	return c.limitsOf(s, u.DepartmentID).CountryAllowed(s.plan, e164)
+}
+
+func (l Limits) CountryAllowed(plan *numbering.Plan, e164 string) bool {
+	if plan != nil && plan.Domestic(e164) {
 		return true
 	}
-	allowed := c.limitsOf(s, u.DepartmentID).AllowedCountries
+	allowed := l.AllowedCountries
 	if len(allowed) == 0 {
 		return true
 	}

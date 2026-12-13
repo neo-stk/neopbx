@@ -352,6 +352,8 @@
     "chat_self": "본인입니다.",
     "chat_settings_invalid": "허용 범위를 벗어난 값이 있습니다.",
     "chat_show_invalid": "보기 값은 team, external, waiting, mine 또는 closed여야 합니다.",
+    "chat_sms_call_instead": "이 번호로는 문자 메시지를 보낼 수 없습니다. 대신 긴급 전화번호로 전화하세요.",
+    "chat_sms_not_allowed": "이 번호로는 문자 메시지를 보낼 수 없습니다.",
     "chat_sms_number_not_found": "해당 SMS 번호가 없습니다.",
     "chat_sms_number_taken": "이 번호는 이미 SMS를 수신합니다.",
     "chat_sms_settings_invalid": "공급자 또는 키가 올바르지 않습니다.",
