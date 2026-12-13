@@ -10,6 +10,7 @@ import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
 import type { Phone, PhoneModel } from '../../../src/lib/api/phones.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
+import { confirm } from '#lib/ui/dialogs.svelte.ts';
 import HandsetList from '../../../src/lib/phones/HandsetList.svelte';
 import models from '../../fixtures/phones/models.json';
 import phoneFixture from '../../fixtures/phones/phone.json';
@@ -95,12 +96,14 @@ describe('HandsetList', () => {
 		expect(screen.queryAllByRole('button')).toHaveLength(0);
 	});
 
-	test('removing a handset sends DELETE for that handset and hands the new phone on', async () => {
+	test('removing a handset sends DELETE for that handset, on the copy it shows (#1383), and hands the new phone on', async () => {
 		const calls: string[] = [];
+		const versions: (string | null)[] = [];
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string, init?: RequestInit) => {
 				calls.push(`${init?.method} ${url}`);
+				versions.push(new Headers(init?.headers).get('If-Match'));
 				return new Response(JSON.stringify({ success: true, data: { ...base, handsets: [] } }), {
 					status: 200,
 					headers: { 'Content-Type': 'application/json' }
@@ -108,10 +111,20 @@ describe('HandsetList', () => {
 			})
 		);
 		const changed = vi.fn();
-		render(HandsetList, { phone: base, model: dp752, canEdit: true, onchanged: changed });
+		const { rerender } = render(HandsetList, {
+			phone: base,
+			model: dp752,
+			canEdit: true,
+			onchanged: changed
+		});
+		vi.mocked(confirm).mockImplementationOnce(async () => {
+			await rerender({ phone: { ...base, updated_at: '2026-12-10T00:00:00.000Z' } });
+			return true;
+		});
 		await fireEvent.click(screen.getByRole('button', { name: en.phones.handset_remove }));
 		await waitFor(() => expect(changed).toHaveBeenCalledOnce());
 		expect(calls).toEqual(['DELETE /api/phones/1/handsets/3']);
+		expect(versions).toEqual([`"${base.updated_at}"`]);
 		expect(changed.mock.calls[0]![0].handsets).toEqual([]);
 	});
 
@@ -175,7 +188,7 @@ describe('HandsetList', () => {
 			created_at: stamp,
 			updated_at: stamp
 		};
-		const sent: string[] = [];
+		const sent: { url: string; version: string | null }[] = [];
 		const json = (body: unknown) =>
 			new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 		const page = (items: unknown[]) =>
@@ -184,7 +197,7 @@ describe('HandsetList', () => {
 			'fetch',
 			vi.fn(async (url: string, init?: RequestInit) => {
 				if (init?.method === 'PUT') {
-					sent.push(url);
+					sent.push({ url, version: new Headers(init.headers).get('If-Match') });
 					return json({ success: true, data: busy });
 				}
 				if (url.includes('/api/extensions')) return page([extension]);
@@ -192,8 +205,14 @@ describe('HandsetList', () => {
 				return json({ success: false });
 			})
 		);
-		render(HandsetList, { phone: busy, model: m900, canEdit: true, onchanged: () => {} });
+		const { rerender } = render(HandsetList, {
+			phone: busy,
+			model: m900,
+			canEdit: true,
+			onchanged: () => {}
+		});
 		await fireEvent.click(screen.getByRole('button', { name: en.phones.handset_assign }));
+		await rerender({ phone: { ...busy, updated_at: '2026-12-10T00:00:00.000Z' } });
 		const slot = screen.getByRole('textbox', { name: new RegExp(en.phones.handset_number) });
 		expect(slot).toHaveValue('3');
 		await screen.findByRole('option', { name: '203 Lena Meyer' });
@@ -207,7 +226,9 @@ describe('HandsetList', () => {
 		expect(sent).toEqual([]);
 		await fireEvent.input(slot, { target: { value: '740' } });
 		await fireEvent.click(screen.getByRole('button', { name: en.phones.handset_save }));
-		await waitFor(() => expect(sent).toEqual(['/api/phones/1/handsets/740']));
+		await waitFor(() =>
+			expect(sent).toEqual([{ url: '/api/phones/1/handsets/740', version: `"${busy.updated_at}"` }])
+		);
 	});
 
 	test('a removal on an older copy loads the phone again instead of only saying so (#1247)', async () => {

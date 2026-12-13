@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setCsrfToken } from '../../../src/lib/api/client.ts';
-import type { PhoneModel, PhoneVendor } from '../../../src/lib/api/phones.ts';
+import type { Phone, PhoneModel, PhoneVendor } from '../../../src/lib/api/phones.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import FetchLog from '../../../src/lib/phones/FetchLog.svelte';
 import ModelCatalogue from '../../../src/lib/phones/ModelCatalogue.svelte';
@@ -105,6 +105,34 @@ describe('PhoneSheet', () => {
 			})
 		);
 	}
+
+	test('editing a phone sends the version the sheet opened on even after a refresh', async () => {
+		const original = { ...phone.data, device_id: null } as unknown as Phone;
+		const versions: (string | null)[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init?: RequestInit) => {
+				if (init?.method !== 'PATCH') return json(page([]));
+				versions.push(new Headers(init.headers).get('If-Match'));
+				return json({ success: false, code: 'changed_meanwhile', error: 'changed meanwhile' }, 412);
+			})
+		);
+		const onstale = vi.fn();
+		const onsaved = vi.fn();
+		const { rerender } = render(PhoneSheet, {
+			phone: original,
+			models: modelList,
+			vendors: vendorList,
+			onclose: () => {},
+			onsaved,
+			onstale
+		});
+		await rerender({ phone: { ...original, updated_at: '2026-12-10T00:00:00.000Z' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.phones.save }));
+		await waitFor(() => expect(onstale).toHaveBeenCalledOnce());
+		expect(versions).toEqual([`"${original.updated_at}"`]);
+		expect(onsaved).not.toHaveBeenCalled();
+	});
 
 	test("adds a phone with a scanned MAC address on the extension's desk phone", async () => {
 		const sent: { url: string; body: unknown }[] = [];

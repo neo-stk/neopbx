@@ -39,7 +39,8 @@
 		onsaved: (phone: Phone) => void;
 	}
 
-	let { phone, slot, pick, onclose, onsaved, onstale }: Props = $props();
+	let { phone: currentPhone, slot, pick, onclose, onsaved, onstale }: Props = $props();
+	const phone = untrack(() => currentPhone);
 
 	let extensions = $state.raw<Extension[]>([]);
 	let devices = $state.raw<Device[]>([]);
@@ -84,7 +85,7 @@
 					: { device_id: v.device };
 			let saved: Phone;
 			try {
-				saved = await withStepUp(() => setHandset(phone.id, slot, input));
+				saved = await withStepUp(() => setHandset(phone.id, slot, input, phone.updated_at));
 			} catch (err) {
 				if (err instanceof StepUpCancelled) return;
 				if (err instanceof ApiError && err.code === 'changed_meanwhile') {
