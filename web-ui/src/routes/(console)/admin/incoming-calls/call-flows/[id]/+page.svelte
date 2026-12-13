@@ -235,7 +235,7 @@
 	);
 	const flowOptions = $derived(
 		destinations
-			.filter((d) => d.kind === 'call_flow' && d.id !== flow?.id)
+			.filter((d) => d.kind === 'call_flow' && d.id !== flow?.id && d.department_id === flow?.department_id)
 			.map((d) => ({ value: d.id, label: d.name ? `${d.name} (${d.number})` : d.number }))
 	);
 	const wholeFindings = $derived(findings.filter((f) => !f.node_id));

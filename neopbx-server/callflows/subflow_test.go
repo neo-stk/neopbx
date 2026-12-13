@@ -39,6 +39,110 @@ type slowSubFlow struct {
 	advance func(time.Duration)
 }
 
+type delayedSecondRead struct {
+	Flows
+	flow    int64
+	reads   int
+	advance func(time.Duration)
+}
+
+func (slow *delayedSecondRead) Running(ctx context.Context, id int64) (*Running, error) {
+	if id == slow.flow {
+		slow.reads++
+		if slow.reads == 2 {
+			slow.advance(5 * time.Second)
+		}
+	}
+	return slow.Flows.Running(ctx, id)
+}
+
+func TestSubFlowResolvesOnceAndChecksTimeOnReturn(t *testing.T) {
+	for _, direction := range []string{"child", "parent"} {
+		t.Run(direction, func(t *testing.T) {
+			parent, child := orderLineWithCheck("2"), customerCheck()
+			parent.Limits.MaxSeconds = 5
+			flow := int64(2)
+			if direction == "parent" {
+				child.Limits.MaxSeconds = 5
+				flow = 1
+			}
+			harness := newHarness(t, parent, child)
+			delayed := &delayedSecondRead{Flows: harness.flows, flow: flow, advance: harness.clk.Advance}
+			harness.rt.Flows = delayed
+			harness.callIn()
+			harness.advance(4 * time.Second)
+			harness.advance(3 * time.Second)
+			if direction == "parent" {
+				checkEndedAtFlowLimit(t, harness, 2, 0)
+				return
+			}
+			if delayed.reads != 1 || !harness.bob.Ringing() {
+				t.Errorf("child read %d times, ports %s", delayed.reads, harness.ports())
+			}
+			harness.trunk.HangUp()
+			harness.settle()
+			harness.clean()
+		})
+	}
+}
+
+func TestASubFlowStaysInItsDepartmentEvenInOneCompany(t *testing.T) {
+	harness := newHarness(t, orderLineWithCheck("2"), customerCheck())
+	harness.flows[2].Flow.DepartmentID = 2
+	harness.callIn()
+	harness.advance(3 * time.Second)
+	if harness.ports() != "start.next check.error" {
+		t.Errorf("ports %s", harness.ports())
+	}
+	harness.trunk.HangUp()
+	harness.settle()
+	harness.clean()
+	parent := harness.flows[1]
+	run, err := (&Debugger{Flows: harness.flows}).Test(t.Context(), parent.Flow, parent.Program, SecretSet{}, Script{})
+	if err != nil || !slices.Equal(run.Path, []string{"start", "check", "bye"}) {
+		t.Errorf("debugger path %v: %v", run.Path, err)
+	}
+}
+
+func TestAPhoneDraftCannotReadAnotherCompanysHoursOrPresence(t *testing.T) {
+	for _, kind := range []string{TypeOfficeHours, TypeExtensionGet} {
+		t.Run(kind, func(t *testing.T) {
+			flow := newFlow().variable("state", "string", "").node("start", TypeStart, StartConfig{}).
+				node("end", TypeDisconnect, bye()).edge("start", "next", "read")
+			if kind == TypeOfficeHours {
+				flow.node("read", kind, OfficeHoursConfig{ScheduleID: "9"})
+				for _, port := range []string{"open", "closed", "break", "holiday"} {
+					flow.edge("read", port, "end")
+				}
+			} else {
+				flow.node("read", kind, ExtensionStatusConfig{ExtensionID: "carol", Variable: "state"}).edge("read", "next", "end")
+			}
+			harness := newHarness(t, flow.Document)
+			harness.companies()
+			harness.routing.DepartmentKinds[engine.DestinationSchedule] = true
+			harness.routing.Departments[engine.Ref{Kind: engine.DestinationSchedule, ID: "9"}] = "2"
+			harness.hours["9"] = engine.HoursHoliday
+			harness.rt.ExtensionState = func(string) string { t.Error("read foreign presence"); return "idle" }
+			harness.rt.Drafts = func(context.Context, int64) (*Running, error) { return harness.flows[1], nil }
+			if _, err := harness.eng.MakeCall(t.Context(), engine.CallRequest{ExtensionID: "alice", Then: harness.rt.Draft(1)}); err != nil {
+				t.Fatal(err)
+			}
+			harness.settle()
+			harness.alice.Answer()
+			harness.advance(4 * time.Second)
+			for _, segment := range harness.record("c1").Segments {
+				if segment.Kind == engine.SegmentHours {
+					t.Error("read foreign hours")
+				}
+			}
+			if harness.ports() != "start.next" {
+				t.Errorf("followed foreign state: %s", harness.ports())
+			}
+			harness.clean()
+		})
+	}
+}
+
 func (slow slowSubFlow) Running(ctx context.Context, id int64) (*Running, error) {
 	if id == 2 {
 		slow.advance(5 * time.Second)

@@ -411,6 +411,10 @@ func stackOf(c *engine.Call) []*frame {
 
 // Resolve makes the application of a flow.
 func (r *Runtime) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, error) {
+	return r.resolve(c, ref)
+}
+
+func (r *Runtime) resolve(c *engine.Call, ref engine.Ref) (*app, error) {
 	id, err := strconv.ParseInt(ref.ID, 10, 64)
 	if err != nil {
 		return nil, ErrNotFound

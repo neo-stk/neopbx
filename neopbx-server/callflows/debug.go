@@ -204,21 +204,10 @@ type flowOnly struct {
 }
 
 func (f flowOnly) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, error) {
-	if ref.ID == f.id || runsOrGoesBack(c, ref.ID) {
+	if ref.ID == f.id {
 		return f.rt.Resolve(c, ref)
 	}
 	return stopApp{}, nil
-}
-
-// runsOrGoesBack reports whether a sub-flow step runs the flow id, or a
-// flow goes back to it: a run follows those, and stops at a transfer to a
-// flow.
-func runsOrGoesBack(c *engine.Call, id string) bool {
-	if in, ok := c.Value(valueInputs).(*inputs); ok && in.flow == id {
-		return true
-	}
-	st := stackOf(c)
-	return len(st) > 0 && st[len(st)-1].flow == id && st[len(st)-1].back != nil
 }
 
 type namedSpeaker struct{}

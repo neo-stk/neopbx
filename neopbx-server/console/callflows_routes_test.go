@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -306,6 +307,20 @@ func TestCallFlowRoutesKeepDepartmentsApart(t *testing.T) {
 		gina.do("POST", "/api/call-flows/check", map[string]any{"document": doc, "department_id": sales}).want(t, 200, "check in own department")
 		own := gina.do("POST", "/api/call-flows", map[string]any{"number": "310", "name": "Sales line", "department_id": sales}).
 			want(t, 201, "own").data()["id"].(string)
+		child := map[string]any{"format": callflows.Format, "version": 1, "nodes": []any{
+			map[string]any{"id": "start", "type": "start", "config": map[string]any{}},
+			map[string]any{"id": "child", "type": "sub_flow", "config": map[string]any{"flow_id": other}},
+			map[string]any{"id": "end", "type": "disconnect", "config": map[string]any{}},
+		}, "edges": []any{
+			map[string]any{"from": "start", "port": "next", "to": "child"},
+			map[string]any{"from": "child", "port": "done", "to": "end"},
+			map[string]any{"from": "child", "port": "error", "to": "end"},
+		}}
+		checked := gina.do("POST", "/api/call-flows/check", map[string]any{"document": child, "flow_id": own}).want(t, 200, "check child")
+		if !strings.Contains(string(checked.raw), "flow_invalid") {
+			t.Errorf("foreign child accepted: %s", checked.raw)
+		}
+		gina.do("PUT", "/api/call-flows/"+own+"/draft", map[string]any{"document": child}).want(t, 422, "save foreign child")
 		if list := gina.do("GET", "/api/call-flows", nil).want(t, 200, "list").items(); len(list) != 1 {
 			t.Errorf("the group admin lists %v", list)
 		}
@@ -352,8 +367,29 @@ func TestCallFlowTryReadsOnlyItsOwnCompanysOfficeHours(t *testing.T) {
 			return owner.do("POST", "/api/call-flows/"+id+"/test", map[string]any{"script": map[string]any{}})
 		}
 		try(own).want(t, 200, "a try with the company's own office hours")
+		flows, err := callflows.New(db, "test-only-server-secret-of-some-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		flowID, _ := strconv.ParseInt(id, 10, 64)
+		if _, err := flows.DraftRunning(t.Context(), flowID); err != nil {
+			t.Fatal(err)
+		}
 		if a := try(foreign); a.status != 422 || a.code() != "call_flow_has_problems" {
 			t.Errorf("a try with another company's office hours: %d %s", a.status, a.raw)
+		}
+		if _, err := flows.DraftRunning(t.Context(), flowID); err != callflows.ErrDraftHasProblems {
+			t.Errorf("phone draft accepted foreign schedule: %v", err)
+		}
+		foreignExt := owner.do("POST", "/api/extensions", map[string]any{"department_id": beta, "number": "307", "name": "Reception"}).want(t, 201, "extension").data()["id"]
+		document := flowDoc(t, owner, id)
+		document["variables"] = []any{map[string]any{"name": "state", "type": "string"}}
+		step := document["nodes"].([]any)[1].(map[string]any)
+		step["type"], step["config"] = "extension_status", map[string]any{"extension_id": foreignExt, "variable": "state"}
+		document["edges"] = []any{map[string]any{"from": "start", "port": "next", "to": "hours"}, map[string]any{"from": "hours", "port": "next", "to": "bye"}}
+		owner.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": document}).want(t, 200, "save extension draft")
+		if _, err := flows.DraftRunning(t.Context(), flowID); err != callflows.ErrDraftHasProblems {
+			t.Errorf("phone draft accepted foreign extension: %v", err)
 		}
 	})
 }

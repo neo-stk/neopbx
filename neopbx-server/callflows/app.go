@@ -378,6 +378,10 @@ func (a *app) goTo(c *engine.Call, id string) {
 			a.leave(c, "no_match", now.Format("2006-01-02 15:04"))
 		}
 	case *OfficeHoursConfig:
+		if !a.allowed(c, engine.Ref{Kind: engine.DestinationSchedule, ID: cfg.ScheduleID}) {
+			a.fail(c, engine.ErrUnreachable)
+			return
+		}
 		st, _ := c.Hours(engine.Hours{Schedule: cfg.ScheduleID})
 		a.leave(c, string(st), "")
 	case *SetConfig:
@@ -473,6 +477,10 @@ func (a *app) goTo(c *engine.Call, id string) {
 		a.languages = a.chooseLanguages(c)
 		a.leave(c, "next", cfg.Language)
 	case *ExtensionStatusConfig:
+		if !a.allowed(c, engine.Ref{Kind: engine.DestinationExtension, ID: cfg.ExtensionID}) {
+			a.fail(c, engine.ErrUnreachable)
+			return
+		}
 		state := ""
 		if a.r.ExtensionState != nil {
 			state = a.r.ExtensionState(cfg.ExtensionID)
@@ -1820,6 +1828,10 @@ func (a *app) subFlow(c *engine.Call, cfg *SubFlowConfig) {
 		a.leave(c, "error", "not published")
 		return
 	}
+	if run.Flow.DepartmentID != a.run.Flow.DepartmentID {
+		a.leave(c, "error", "out of reach")
+		return
+	}
 	in := &inputs{flow: cfg.FlowID, vars: map[string]expr.Value{}}
 	for _, name := range cfg.Inputs {
 		if v, ok := a.vars[name]; ok {
@@ -1833,7 +1845,7 @@ func (a *app) subFlow(c *engine.Call, cfg *SubFlowConfig) {
 	a.st = stDone
 	a.trace(c, "end", "", ResultSubFlow+": "+cfg.FlowID)
 	a.closeSegment(c, ResultSubFlow)
-	c.SendTo(ref)
+	c.Enter(&app{r: a.r, run: run, ref: ref})
 }
 
 // goBack hands the call back to the flow that ran this one, with this
@@ -1846,6 +1858,19 @@ func (a *app) goBack(c *engine.Call) {
 		return
 	}
 	top := st[len(st)-1]
+	ref := engine.Ref{Kind: Kind, ID: top.flow}
+	if !a.allowed(c, ref) {
+		a.fail(c, engine.ErrUnreachable)
+		return
+	}
+	parent, err := a.r.resolve(c, ref)
+	if a.expire(c) {
+		return
+	}
+	if err != nil || parent.run == nil || parent.run.Flow.DepartmentID != a.run.Flow.DepartmentID {
+		a.fail(c, engine.ErrUnreachable)
+		return
+	}
 	back := map[string]expr.Value{}
 	for _, name := range top.outputs {
 		if v, ok := a.vars[name]; ok {
@@ -1858,7 +1883,7 @@ func (a *app) goBack(c *engine.Call) {
 	a.st = stDone
 	a.trace(c, "end", "", ResultWentBack+": "+top.flow)
 	a.closeSegment(c, ResultWentBack)
-	c.SendTo(engine.Ref{Kind: Kind, ID: top.flow})
+	c.Enter(parent)
 }
 
 func (a *app) makeCall(c *engine.Call, cfg *MakeCallConfig) {

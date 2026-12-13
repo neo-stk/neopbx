@@ -98,7 +98,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `set` | logic | `next` | Gives variables new values from expressions |
 | `loop` | logic | `repeat`, `done` | Goes round a number of times, then takes `done` |
 | `log` | logic | `next` | Writes a line into the server's log and the test trace |
-| `sub_flow` | logic | `done`, `error` | Runs another flow's published version. The other flow's variables named like the step's `inputs` start with their values; when it reaches `go_back`, the step's `outputs` take the values of its variables of the same name and the call goes on at `done` with this flow's variables as they were. A flow that does not exist, is not published, is out of reach, is the flow itself or would run more than 5 deep takes `error`. A try runs the other flow's published version too |
+| `sub_flow` | logic | `done`, `error` | Runs another flow's published version in the same department, even in a single company. The other flow's variables named like the step's `inputs` start with their values; when it reaches `go_back`, the step's `outputs` take the values of its variables of the same name and the call goes on at `done` with this flow's variables as they were. A flow that does not exist, is not published, is out of reach, is the flow itself or would run more than 5 deep takes `error`. A try runs the other flow's published version too |
 | `go_back` | logic | | Hands the call back to the flow that ran this one with `sub_flow`; a flow nobody ran fails here and its fallback takes the call |
 | `http_request` | tools | `ok`, `error` | Asks another system over HTTP and keeps values from its JSON answer |
 | `lookup` | tools | `found`, `not_found` | Finds the caller's name and company: `phonebook` in the company phonebook, `providers` with the server's lookup providers of the flow's department ([lookup.md](lookup.md)), the first in their order that knows the number, each with its own address guard and cache; they get only a number in E.164, other text takes `not_found` |
@@ -296,7 +296,8 @@ designer draws the path on the canvas and lists the trace.
 
 `POST /api/call-flows/{id}/call-me` rings the person's own extension. When they answer, the call
 runs the flow's saved draft through the phone system, as a call to the flow's number would, with
-real prompts, keys, transfers and HTTP requests. It sends no SMS, mail, team chat post or webhook
+real prompts, keys, transfers, outbound calls and HTTP requests. The draft must pass the same
+department checks as a published flow. It sends no SMS, mail, team chat post or webhook
 event. The call record lists each skipped message by kind, without its contents. The flow follows
 the success path and uses none of the limits across calls. Every other call to the number keeps running the
 published version. It needs `callflow.edit`, an extension of one's own with a device online

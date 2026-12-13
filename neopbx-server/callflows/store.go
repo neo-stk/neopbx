@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -22,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
 func init() {
@@ -161,6 +161,57 @@ func (s *Store) Running(ctx context.Context, id int64) (*Running, error) {
 	return r, nil
 }
 
+func ScopedEnv(ctx context.Context, q store.Querier, flowID, dept int64) (Env, error) {
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil {
+		return Env{}, err
+	}
+	names := []string{}
+	if flowID != 0 {
+		if names, err = SecretNames(ctx, q, flowID); err != nil {
+			return Env{}, err
+		}
+	}
+	env := Env{
+		Destination: func(d calling.Destination) error { return calling.CheckDestination(ctx, q, &d, dept) },
+		Schedule: func(id string) bool {
+			s, err := schedules.GetText(ctx, q, id)
+			return err == nil && (!multi || s.DepartmentID == dept)
+		},
+		Extension: func(id string) bool {
+			n, err := strconv.ParseInt(id, 10, 64)
+			if err != nil {
+				return false
+			}
+			x, err := calling.GetExtension(ctx, q, n)
+			return err == nil && (!multi || x.DepartmentID == dept)
+		},
+		Queue: func(id string) bool {
+			return calling.CheckDestination(ctx, q, &calling.Destination{Kind: "queue", ID: id}, dept) == nil
+		},
+		Flow: func(id string) bool {
+			n, err := strconv.ParseInt(id, 10, 64)
+			if err != nil || n == flowID {
+				return false
+			}
+			f, err := Get(ctx, q, n)
+			return err == nil && f.DepartmentID == dept
+		},
+		Self: func() string {
+			if flowID == 0 {
+				return ""
+			}
+			return strconv.FormatInt(flowID, 10)
+		}(),
+		SendsTo: func(d calling.Destination) []calling.Destination {
+			out, _ := calling.Onward(ctx, q, d)
+			return out
+		},
+		Secrets: names,
+	}
+	return env, nil
+}
+
 // ErrDraftHasProblems says a draft has errors, so no call can run it.
 var ErrDraftHasProblems = &Problem{Status: 422, Code: "call_flow_has_problems"}
 
@@ -180,8 +231,12 @@ func (s *Store) DraftRunning(ctx context.Context, id int64) (*Running, error) {
 	if err != nil {
 		return nil, err
 	}
-	prog, fs := Check(doc, Env{Secrets: slices.Collect(maps.Keys(secrets)), Providers: Providers, TextToSpeech: true,
-		SpeechToText: true})
+	env, err := ScopedEnv(ctx, s.db, id, f.DepartmentID)
+	if err != nil {
+		return nil, err
+	}
+	env.Providers, env.TextToSpeech, env.SpeechToText = Providers, true, true
+	prog, fs := Check(doc, env)
 	if HasErrors(fs) {
 		return nil, ErrDraftHasProblems
 	}
@@ -378,6 +433,9 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, f Flow, draft Document
 	if err := checkFlow(ctx, tx, &f); err != nil {
 		return 0, err
 	}
+	if err := checkChildren(ctx, tx, f.DepartmentID, draft); err != nil {
+		return 0, err
+	}
 	if _, taken, err := calling.Lookup(ctx, tx, f.Number); err != nil {
 		return 0, err
 	} else if taken {
@@ -413,6 +471,30 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, f Flow) error {
 	return err
 }
 
+func checkChildren(ctx context.Context, tx *store.Tx, department int64, doc Document) error {
+	for _, node := range doc.Nodes {
+		if node.Type != TypeSubFlow {
+			continue
+		}
+		var config SubFlowConfig
+		if json.Unmarshal(node.Config, &config) != nil || config.FlowID == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(config.FlowID, 10, 64)
+		if err != nil {
+			return ErrDraftHasProblems
+		}
+		child, err := Get(ctx, tx, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err != nil || child.DepartmentID != department {
+			return ErrDraftHasProblems
+		}
+	}
+	return nil
+}
+
 // SaveDraft replaces a flow's draft. A draft with problems is saved too;
 // only publishing needs a clean one. A request whose URL now goes to
 // another host loses the secrets it names, unless they are already bound
@@ -420,6 +502,9 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, f Flow) error {
 func (s *Store) SaveDraft(ctx context.Context, tx *store.Tx, id int64, d Document, by string) (cleared []string, err error) {
 	f, err := Get(ctx, tx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkChildren(ctx, tx, f.DepartmentID, d); err != nil {
 		return nil, err
 	}
 	before, err := Draft(ctx, tx, id)
@@ -491,6 +576,9 @@ func boolInt(b bool) int {
 func (s *Store) Publish(ctx context.Context, tx *store.Tx, id int64, d Document, note, by string) (int, error) {
 	f, err := Get(ctx, tx, id)
 	if err != nil {
+		return 0, err
+	}
+	if err := checkChildren(ctx, tx, f.DepartmentID, d); err != nil {
 		return 0, err
 	}
 	var last int

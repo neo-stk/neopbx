@@ -441,8 +441,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		return nil, err
 	}
 	schedDept := map[string]string{}
+	r.DepartmentKinds[engine.DestinationSchedule] = true
 	for _, x := range scheds {
 		schedDept[idText(x.ID)] = idText(x.DepartmentID)
+		r.Departments[engine.Ref{Kind: engine.DestinationSchedule, ID: idText(x.ID)}] = idText(x.DepartmentID)
 	}
 	for number, ref := range schedules.CodeNumbers(scheds) {
 		snap.others[number] = ref

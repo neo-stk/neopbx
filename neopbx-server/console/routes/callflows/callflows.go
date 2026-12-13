@@ -209,62 +209,18 @@ func (h *handlers) speechReady() (tts, stt bool) {
 
 // env is the check's view of the store for a flow of a department.
 func (h *handlers) env(ctx context.Context, flowID, dept int64) (callflows.Env, error) {
-	q := h.d.Store
-	multi, err := access.MultiCompany(ctx, q)
+	env, err := callflows.ScopedEnv(ctx, h.d.Store, flowID, dept)
 	if err != nil {
 		return callflows.Env{}, err
 	}
-	names := []string{}
-	if flowID != 0 {
-		if names, err = callflows.SecretNames(ctx, q, flowID); err != nil {
-			return callflows.Env{}, err
+	env.Language = func(code string) bool {
+		base, _, _ := strings.Cut(code, "-")
+		if base == "en" || h.d.Media == nil || h.d.Media.Library() == nil {
+			return true
 		}
+		return h.d.Media.Library().Pack(base) != nil
 	}
-	env := callflows.Env{
-		Destination: func(d calling.Destination) error { return calling.CheckDestination(ctx, q, &d, dept) },
-		Schedule: func(id string) bool {
-			s, err := schedules.GetText(ctx, q, id)
-			return err == nil && (!multi || s.DepartmentID == dept)
-		},
-		Extension: func(id string) bool {
-			n, err := strconv.ParseInt(id, 10, 64)
-			if err != nil {
-				return false
-			}
-			x, err := calling.GetExtension(ctx, q, n)
-			return err == nil && (!multi || x.DepartmentID == dept)
-		},
-		Queue: func(id string) bool {
-			return calling.CheckDestination(ctx, q, &calling.Destination{Kind: "queue", ID: id}, dept) == nil
-		},
-		Flow: func(id string) bool {
-			n, err := strconv.ParseInt(id, 10, 64)
-			if err != nil || n == flowID {
-				return false
-			}
-			f, err := callflows.Get(ctx, q, n)
-			return err == nil && (!multi || f.DepartmentID == dept)
-		},
-		Self: func() string {
-			if flowID == 0 {
-				return ""
-			}
-			return strconv.FormatInt(flowID, 10)
-		}(),
-		SendsTo: func(d calling.Destination) []calling.Destination {
-			out, _ := calling.Onward(ctx, q, d)
-			return out
-		},
-		Language: func(code string) bool {
-			base, _, _ := strings.Cut(code, "-")
-			if base == "en" || h.d.Media == nil || h.d.Media.Library() == nil {
-				return true
-			}
-			return h.d.Media.Library().Pack(base) != nil
-		},
-		Providers: Providers,
-		Secrets:   names,
-	}
+	env.Providers = Providers
 	env.TextToSpeech, env.SpeechToText = h.speechReady()
 	if cat := h.catalogue(); cat != nil {
 		env.Prompt = callflows.PromptsOf(cat)
