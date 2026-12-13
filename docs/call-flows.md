@@ -60,8 +60,9 @@ point's fallback, a voicemail box's operator, an extension's forwarding, and so 
 Each flow has its own `max_seconds` limit. The total time a call can spend in flows is the
 longest of those limits. Time outside flows, such as waiting in a queue or talking to a person,
 does not count. For example, after 60 seconds in a flow and two minutes in a queue, a fallback
-flow with a 90-second limit has 30 seconds left. At the total limit only a fallback that is not
-a call flow takes the call; otherwise the caller hears that the service is not available.
+flow with a 90-second limit has 30 seconds left. If the next flow has no time left or uses
+the last of that time, the caller hears that the service is not available and the call ends.
+This takes precedence over a step that times out at the same moment.
 
 ## Components
 

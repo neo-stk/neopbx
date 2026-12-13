@@ -42,6 +42,7 @@ type flowTime struct {
 // app is one call in one flow.
 type app struct {
 	entered     time.Time
+	duration    time.Duration
 	budget      flowTime
 	callLimited bool
 	r           *Runtime
@@ -100,12 +101,20 @@ func (a *app) Enter(c *engine.Call) {
 	c.SetValue(valueVisits, strconv.Itoa(visits))
 	c.OpenSegment(SegmentCallFlow, a.ref)
 	a.segment = c.SegmentIndex()
+	a.budget, _ = c.Value(valueFlowTime).(flowTime)
+	if a.run != nil && a.run.Program != nil {
+		own := time.Duration(a.run.Program.Limits.MaxSeconds) * time.Second
+		a.budget.limit = max(a.budget.limit, own)
+		left := a.budget.limit - a.budget.used
+		a.duration = min(own, left)
+		a.callLimited = a.budget.used > 0 && left <= own
+	}
 	if visits > MaxVisits {
 		c.CloseSegmentWith(ResultLoopLimit, "")
 		// Flows that send the call round end at the fallback (#1013), once
 		// per call and never in a call flow: two flows whose fallbacks are
 		// each other would send the call between them without end
-		if a.run != nil && a.run.Program != nil && c.StringValue(valueLimitFallback) == "" {
+		if a.duration > 0 && c.StringValue(valueLimitFallback) == "" {
 			if fb := a.run.Program.Doc.Fallback; fb != nil && fb.Kind != Kind {
 				c.SetValue(valueLimitFallback, "1")
 				c.SendTo(engine.Ref{Kind: engine.DestinationKind(fb.Kind), ID: fb.ID})
@@ -134,17 +143,12 @@ func (a *app) Enter(c *engine.Call) {
 	}
 	a.loops = map[string]int{}
 	a.languages = a.chooseLanguages(c)
-	own := time.Duration(a.p.Limits.MaxSeconds) * time.Second
 	a.entered = c.Now()
-	a.budget, _ = c.Value(valueFlowTime).(flowTime)
-	a.budget.limit = max(a.budget.limit, own)
-	left := a.budget.limit - a.budget.used
-	if left <= 0 {
+	if a.duration <= 0 {
 		a.limit(c, "call_seconds")
 		return
 	}
-	a.callLimited = left < own
-	c.After("limit", min(own, left))
+	c.After("limit", a.duration)
 	a.goTo(c, a.p.Start)
 }
 
@@ -807,13 +811,15 @@ func (a *app) Timer(c *engine.Call, name string) {
 	if a.st == stDone {
 		return
 	}
-	switch name {
-	case "limit":
+	if name == "limit" || c.Now().Sub(a.entered) >= a.duration {
 		if a.callLimited {
 			a.limit(c, "call_seconds")
 		} else {
 			a.limit(c, "max_seconds")
 		}
+		return
+	}
+	switch name {
 	case "input":
 		a.waited()
 		switch cfg := a.node.Config.(type) {
@@ -972,9 +978,7 @@ func (a *app) stop(c *engine.Call, result, detail string) {
 		// The caller is gone: nobody to send to the fallback or to tell
 		return
 	}
-	// At the call's time over all its flows another flow has no time left
-	// either: only a fallback that is not a call flow takes the call
-	if f := a.p.Doc.Fallback; f != nil && !(detail == "call_seconds" && f.Kind == Kind) {
+	if f := a.p.Doc.Fallback; f != nil && !(result == ResultLimit && detail == "call_seconds") {
 		c.SendTo(engine.Ref{Kind: engine.DestinationKind(f.Kind), ID: f.ID})
 		return
 	}
