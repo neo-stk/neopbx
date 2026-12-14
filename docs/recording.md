@@ -42,10 +42,32 @@ When the call is answered the recorder applies the rules (below). When they say 
    a channel in a bridge cannot be recorded by itself, so snooping each party is the way ARI offers
    to keep them apart. A call of three, or a snoop that fails, is recorded from the bridge, mixed:
    `npr-<id>-m`.
-4. The recording ends before a transfer, a merge or parking. When people start talking again,
-   the rules for those people decide whether a new recording starts. The recording file ends
-   with the conversation even if stopping takes longer. If the recorder still cannot be stopped
-   after a second attempt, the call ends before anyone else joins.
+4. The recording ends before anyone else joins the call: a blind transfer (from a phone, through
+   the API or the console), parking (on a park number or through the API), an attended transfer
+   and a merge. The engine asks every companion that implements `engine.PartyGuard` before the
+   bridge changes; the recorder stops its recording there. A transfer the engine refuses for
+   another reason (a number out of reach, an outside call not allowed) leaves the recording as
+   it is. When people talk again, the recorder decides afresh, the same way as at the start: the
+   rules for the new parties; a caller's yes in a call flow, as long as the rules let it record
+   them; a start on demand, while the person who started it may still control it. A manual stop
+   and an objection keep the recording off for the rest of the call.
+5. When Asterisk refuses a stop, the recorder asks once more. Either way the span ends in the
+   journal at that moment, and its file is cut there, measured from the moment Asterisk started
+   the file, so nothing it writes after the stop was asked for is kept. A track that never
+   reported its start has no place in the file and is left out. A stop that still fails ends
+   nothing:
+   - A party who leaves: the others go on talking, and no second recording starts next to the
+     one Asterisk may still be writing.
+   - A stop someone asked for (dial code or API): the API answers `recording_stop_failed` and
+     both sides hear `recording.not_stopped`.
+   - Before anyone else joins, the recorder asks once more. If the recording still runs, the
+     transfer, park, join or merge is refused (`recording_not_stopped` through the API, a
+     declined transfer on a phone), both sides hear `recording.not_stopped`, and the call goes
+     on with the parties it had; the rules then record them again in a file of their own. The
+     call's record names no outside number it did not dial.
+   - An emergency call, and a transfer to an emergency number, are never refused and never
+     ended because of a recording: the call goes on, and the server logs the recording that
+     could not be stopped as an error.
 
 Asterisk writes 16-bit PCM WAV files at 8 kHz (`format=wav`) into the spool folder's `recording/`.
 When a span ended and every track finished, the service fetches the tracks over ARI
@@ -74,7 +96,7 @@ where Asterisk would carry the digits past its core unseen). The same actions ar
 `POST /api/calls/{id}/recording` with `start`, `pause`, `resume` or `stop`; `GET` says how the call
 is recorded. A start on demand plays the announcement the rules ask for first, or
 `recording.started`; pause, resume and stop play `recording.paused`, `recording.resumed` and
-`recording.stopped` to both sides.
+`recording.stopped` to both sides, or `recording.not_stopped` when Asterisk refused the stop.
 
 ### Storage
 

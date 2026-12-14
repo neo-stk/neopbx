@@ -105,8 +105,13 @@ func TestTheOldMixEndsBeforeAdmittingAnotherParty(t *testing.T) {
 			}
 			harness.advance(4 * time.Second)
 			if operation == "stop unavailable" {
-				if err == nil || target.Calls() != 0 || caller.Calls() != 0 {
-					t.Error("call continued with the old recorder still active")
+				// The recorder still runs: nobody joins, the call goes on
+				// as it was and hears why
+				if !errors.Is(err, engine.ErrRecordingNotStopped) || target.Calls() != 0 || !caller.TalksTo(agent) {
+					t.Errorf("a party joined while the old recording still ran: %v, target calls %d", err, target.Calls())
+				}
+				if !played(harness, "recording.not_stopped") {
+					t.Error("the call did not hear that the recording could not be stopped")
 				}
 			} else if err != nil || !caller.TalksTo(target) {
 				t.Fatalf("new conversation not connected: %v", err)
@@ -117,12 +122,17 @@ func TestTheOldMixEndsBeforeAdmittingAnotherParty(t *testing.T) {
 			caller.HangUp()
 			agent.HangUp()
 			harness.advance(40 * time.Second)
-			rows := harness.recordings()
 			spans := harness.segments("c1", "recording")
-			if len(rows) != 1 || len(spans) != 1 || !spans[0].EndedAt.Equal(boundary) {
-				t.Fatalf("want one recording ending at %v, got %+v", boundary, spans)
+			// After a refused transfer the rules record the same two
+			// people again, in a file of its own
+			wantSpans := 1
+			if operation == "stop unavailable" {
+				wantSpans = 2
 			}
-			info, audio := harness.file(rows[0])
+			if len(spans) != wantSpans || !spans[0].EndedAt.Equal(boundary) {
+				t.Fatalf("want the first recording ending at %v, got %+v", boundary, spans)
+			}
+			info, audio := harness.file(harness.recording(spans[0].RecordingID))
 			if want := int(boundary.Sub(spans[0].StartedAt)/time.Second) * info.Rate; len(audio) != want {
 				t.Errorf("first recording has %d samples, want %d", len(audio), want)
 			}

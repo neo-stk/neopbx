@@ -48,13 +48,17 @@ import (
 
 // The errors of the call control requests.
 var (
-	ErrNotParty         = errors.New("engine: the extension has no part in this call")
-	ErrNotAnswered      = errors.New("engine: the call is not answered")
-	ErrNotTwoParties    = errors.New("engine: the call has more than two parties")
-	ErrHeldByOther      = errors.New("engine: another party holds the call")
-	ErrTransferRefused  = errors.New("engine: the number cannot be reached from this extension")
-	ErrNotJoinable      = errors.New("engine: these calls cannot be joined")
-	ErrAlreadyConnected = errors.New("engine: both calls are the same")
+	ErrNotParty        = errors.New("engine: the extension has no part in this call")
+	ErrNotAnswered     = errors.New("engine: the call is not answered")
+	ErrNotTwoParties   = errors.New("engine: the call has more than two parties")
+	ErrHeldByOther     = errors.New("engine: another party holds the call")
+	ErrTransferRefused = errors.New("engine: the number cannot be reached from this extension")
+	// ErrRecordingNotStopped refuses a transfer, a park, a join or a
+	// merge: the call's recording could not be stopped, and nobody else
+	// joins a call that is still being recorded for the parties before.
+	ErrRecordingNotStopped = errors.New("engine: the recording could not be stopped, so nobody else can join the call yet")
+	ErrNotJoinable         = errors.New("engine: these calls cannot be joined")
+	ErrAlreadyConnected    = errors.New("engine: both calls are the same")
 )
 
 // The leg results of transfers.
@@ -226,15 +230,28 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 			rg.SetRingTimeout(f.TransferRingTimeout)
 		}
 	case DecideOutbound:
-		if reason := c.AdmitOutside(u, d.Number); reason != "" {
+		// Asked without counting it yet: the record names the outside
+		// number only once the transfer is taken
+		if reason := c.outsideRefusal(u, d.Number, nil); reason != "" {
 			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}
 		app = newOutboundDial(d, false)
 	case DecideEmergency:
 		app = newOutboundDial(d, true)
 	}
-	if app == nil || !c.beforePartyChange() {
+	if app == nil {
 		return ErrTransferRefused
+	}
+	if err := c.beforePartyChange(d.Kind == DecideEmergency); err != nil {
+		// The parties stay as they are: the companions look at them again
+		c.partiesChanged()
+		return err
+	}
+	if d.Kind == DecideOutbound {
+		if reason := c.AdmitOutside(u, d.Number); reason != "" {
+			c.partiesChanged()
+			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
+		}
 	}
 
 	// The transfer is taken.
@@ -354,12 +371,16 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if merge {
 		result = LegMerged
 	}
-	if !c1.beforePartyChange() {
-		return ErrTransferRefused
-	}
-	if !c2.beforePartyChange() {
+	if err := c1.beforePartyChange(false); err != nil {
 		c1.partiesChanged()
-		return ErrTransferRefused
+		return err
+	}
+	if err := c2.beforePartyChange(false); err != nil {
+		// The first call's recording ended for nothing: its companions
+		// look at its parties again
+		c1.partiesChanged()
+		c2.partiesChanged()
+		return err
 	}
 	if phone {
 		c1.progress(x, asterisk.TransferAnswered)

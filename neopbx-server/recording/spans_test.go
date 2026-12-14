@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,8 +99,8 @@ func TestARecordingEndsWhenTheCallIsParked(t *testing.T) {
 	}
 }
 
-// A stop Asterisk refuses is tried again. When the recorder still runs the
-// call ends instead of going on to the survey, and the file holds the
+// A stop Asterisk refuses is tried again. When the recorder still runs,
+// the call goes on to the survey all the same, and the file holds the
 // conversation only.
 func TestAStopFailureDoesNotRecordTheSurvey(t *testing.T) {
 	for _, basis := range []string{"rule", "consent"} {
@@ -138,13 +139,11 @@ func TestAStopFailureDoesNotRecordTheSurvey(t *testing.T) {
 				if probe.stops != 2 {
 					t.Errorf("%d stop attempts, want 2", probe.stops)
 				}
-				// Nothing else plays on this call: no announcement, no notice.
-				surveyed := h.ast.Did("play ")
-				if failures == 1 && !surveyed {
-					t.Error("the survey did not start after the second stop worked")
-				}
-				if failures > 1 && (surveyed || caller.Calls() != 0) {
-					t.Errorf("the call went on with the recorder running: survey %v, calls %d", surveyed, caller.Calls())
+				// A party who leaves ends nothing: the survey runs also when
+				// the recorder could not be stopped, and the file still ends
+				// with the conversation
+				if !played(h, "sound:survey") || caller.Calls() != 1 {
+					t.Errorf("the survey did not run: calls %d, %v", caller.Calls(), h.ast.Actions())
 				}
 				caller.HangUp()
 				h.advance(40 * time.Second)
@@ -201,4 +200,26 @@ func TestARefusingCallerJoinedIntoARecordedCallIsNotInItsMix(t *testing.T) {
 		t.Errorf("the consultation's file lasts %d ms, the consultation %d ms", rows[0].DurationMS, want)
 	}
 	h.assertClean()
+}
+
+// played reports whether the call played a medium of that name.
+func played(h *harness, media string) bool {
+	for _, a := range h.ast.Actions() {
+		if strings.HasPrefix(a, "play ") && strings.Contains(a, media) {
+			return true
+		}
+	}
+	return false
+}
+
+// recording reads the row of a recording by its id.
+func (h *harness) recording(id string) Row {
+	h.t.Helper()
+	for _, r := range h.recordings() {
+		if r.ID == id {
+			return r
+		}
+	}
+	h.t.Fatalf("no recording %s", id)
+	return Row{}
 }

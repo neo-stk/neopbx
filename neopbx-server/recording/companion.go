@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -30,6 +31,11 @@ var (
 	ErrStorageFull    = errors.New("recording: the recording storage is full")
 	ErrAnnouncing     = errors.New("recording: the announcement is still playing")
 	ErrNoRecorder     = errors.New("recording: the call has no recorder")
+	// ErrStopFailed says Asterisk did not stop the recording. The span
+	// ends in the journal all the same and its file ends at the moment the
+	// stop was asked for; the recorder tries again before anyone else
+	// joins the call.
+	ErrStopFailed = errors.New("recording: the recording could not be stopped")
 )
 
 // Actions of the recording controls.
@@ -103,6 +109,10 @@ type recorder struct {
 	announced  bool
 	continuing bool
 	objected   bool
+	// stuck are the Asterisk recordings whose stop failed: their spans
+	// ended and their files are cut, but Asterisk may still be writing.
+	// They are tried again before anyone else joins (BeforePartyChange).
+	stuck []string
 	// stopped is set when someone stopped the recording, so a change of
 	// parties does not start it again.
 	stopped   bool
@@ -168,7 +178,15 @@ func (r *recorder) facts(c *engine.Call) Facts {
 	return f
 }
 
-func (r *recorder) BeforePartyChange(c *engine.Call) {
+var _ engine.PartyGuard = (*recorder)(nil)
+
+// BeforePartyChange ends the recording of the parties so far before anyone
+// else joins (engine.PartyGuard), and stops a notice that still plays for
+// them. Changed then decides about the new parties, who hear the notice
+// again. A recording whose stop failed, now or before, is tried once
+// more; when it still runs, the change is refused and the call hears why,
+// except for an emergency call, which the engine never refuses.
+func (r *recorder) BeforePartyChange(c *engine.Call, emergency bool) bool {
 	r.announced = false
 	if r.pending != nil {
 		playback := r.pending.playback
@@ -177,8 +195,35 @@ func (r *recorder) BeforePartyChange(c *engine.Call) {
 		r.continuing = true
 	}
 	if r.span != nil {
-		r.continuing = r.endSpan(c, "parties_changed") == nil
+		_ = r.endSpan(c, "parties_changed")
+		r.continuing = true
 	}
+	r.retryStuck(c)
+	if len(r.stuck) == 0 {
+		return true
+	}
+	c.Logger().Error("a recording could not be stopped before another party joins the call", "tracks", r.stuck, "emergency", emergency)
+	if !emergency {
+		r.play(c, "recording.not_stopped")
+	}
+	return false
+}
+
+// retryStuck asks Asterisk once more to stop the recordings whose stop
+// failed.
+func (r *recorder) retryStuck(c *engine.Call) {
+	left := r.stuck[:0]
+	for _, name := range r.stuck {
+		if err := c.StopRecordingFor(name); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			left = append(left, name)
+		}
+	}
+	r.stuck = left
+}
+
+// unstuck forgets a recording Asterisk reported finished.
+func (r *recorder) unstuck(name string) {
+	r.stuck = slices.DeleteFunc(r.stuck, func(n string) bool { return n == name })
 }
 
 func (r *recorder) Changed(c *engine.Call) {
@@ -429,11 +474,13 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			r.svc.mute(t.name, true)
 		}
 	case asterisk.RecordingFinished:
+		r.unstuck(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, e.Recording.State == asterisk.RecordingStateFailed)
 		if t := r.trackByName(e.Recording.Name); t != nil {
 			t.done = true
 		}
 	case asterisk.RecordingFailed:
+		r.unstuck(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, true)
 		if t := r.trackByName(e.Recording.Name); t != nil {
 			t.done = true
@@ -542,7 +589,8 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 	case ActionStop:
 		r.stopped = true
 		if err := r.endSpan(c, "stopped"); err != nil {
-			return err
+			r.play(c, "recording.not_stopped")
+			return fmt.Errorf("%w: %v", ErrStopFailed, err)
 		}
 		r.play(c, "recording.stopped")
 	case ActionPause:
@@ -591,6 +639,8 @@ func (r *recorder) play(c *engine.Call, key string) {
 	}
 }
 
+// stopTrack asks Asterisk to stop a recording, twice if the first answer
+// is an error. A recording Asterisk does not know any more has stopped.
 func stopTrack(c *engine.Call, name string) error {
 	var err error
 	for range 2 {
@@ -603,6 +653,12 @@ func stopTrack(c *engine.Call, name string) error {
 }
 
 // endSpan stops the span's recordings and hands the span to the service.
+// A recording whose stop fails goes on the stuck list, and the error says
+// so; the call itself goes on in any case. The span ends in the journal
+// now, and its file is cut at this moment, measured from when the file
+// started (the first RecordingStarted), so nothing Asterisk writes after
+// the stop was asked for is kept. A track that never reported its start
+// has no place in the file and is left out.
 func (r *recorder) endSpan(c *engine.Call, result string) error {
 	sp := r.span
 	if sp == nil {
@@ -630,7 +686,10 @@ func (r *recorder) endSpan(c *engine.Call, result string) error {
 	var stopErr error
 	for i, t := range sp.tracks {
 		if t.asked && !t.done {
-			stopErr = errors.Join(stopErr, stopTrack(c, t.name))
+			if err := stopTrack(c, t.name); err != nil {
+				stopErr = errors.Join(stopErr, err)
+				r.stuck = append(r.stuck, t.name)
+			}
 		}
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
@@ -653,14 +712,14 @@ func (r *recorder) endSpan(c *engine.Call, result string) error {
 		// Nothing of the fax goes into the file, also when Asterisk
 		// stops the tracks late (a slow or lost stop command).
 		e.LimitMS = (now.Sub(first) + faxCutSlack).Milliseconds()
-	} else if result == "parties_changed" || result == "stopped" || stopErr != nil {
-		e.LimitMS = max(1, now.Sub(sp.start).Milliseconds())
+	} else if (result == "parties_changed" || result == "stopped" || stopErr != nil) && !first.IsZero() {
+		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
-	if stopErr != nil && (result == "parties_changed" || result == "stopped") {
-		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
+	if stopErr != nil {
+		c.Logger().Error("a recording could not be stopped; its file ends now", "recording", sp.id, "result", result, "err", stopErr)
 	}
 	return stopErr
 }

@@ -29,6 +29,18 @@ type Companion interface {
 	End(c *Call)
 }
 
+// PartyGuard is an optional part of a Companion. The engine calls
+// BeforePartyChange before anyone else joins an answered call (a blind
+// transfer, parking, an attended transfer, a merge), before the bridge
+// changes, so the companion can finish what belongs to the parties who
+// talked so far: the recorder ends the recording there. An answer of false
+// refuses the change and the call goes on with the parties it has; the
+// engine never asks it to refuse for an emergency call or a transfer to an
+// emergency number (emergency is true then, and the answer is ignored).
+type PartyGuard interface {
+	BeforePartyChange(c *Call, emergency bool) bool
+}
+
 // Companions picks the companions of a call. The engine asks it once, when
 // the call is answered for the first time; nil or an empty list means
 // none.
@@ -87,16 +99,25 @@ func (c *Call) Bridge() asterisk.BridgeID {
 // current step.
 func (c *Call) partiesChanged() { c.companionsDue = true }
 
-func (c *Call) beforePartyChange() bool {
+// beforePartyChange asks the call's PartyGuards before another party
+// joins. It answers ErrRecordingNotStopped when one of them refuses; an
+// emergency call, or a transfer to an emergency number (emergency), is
+// never refused.
+func (c *Call) beforePartyChange(emergency bool) error {
+	emergency = emergency || c.rec.Emergency
+	ok := true
 	for _, companion := range c.companions {
-		if observer, ok := companion.(interface{ BeforePartyChange(*Call) }); ok {
-			observer.BeforePartyChange(c)
-			if c.ended {
-				return false
-			}
+		if guard, is := companion.(PartyGuard); is && !guard.BeforePartyChange(c, emergency) {
+			ok = false
 		}
 	}
-	return true
+	if c.ended {
+		return ErrCallNotFound
+	}
+	if !ok && !emergency {
+		return ErrRecordingNotStopped
+	}
+	return nil
 }
 
 // stepDone runs after every event, timer and request the loop handled: it
