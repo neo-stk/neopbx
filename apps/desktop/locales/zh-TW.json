@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "目前無法連線到 {system}。",
 	"desktop.fax_printouts_waiting_one": "1 份列印文件等待中",
 	"desktop.fax_printouts_waiting_other": "{count} 份列印文件等待中",
+	"desktop.fax_printouts_lost_one": "NeoPBX 關閉時遺失了 1 份列印文件。請重新列印。",
+	"desktop.fax_printouts_lost_other": "NeoPBX 關閉時遺失了 {count} 份列印文件。請重新列印。",
 	"desktop.fax_printouts_open": "開啟傳真分頁以傳送或捨棄。",
 	"desktop.fax_quit_waiting_one": "1 份列印文件正在等待，將會捨棄。",
 	"desktop.fax_quit_waiting_other": "{count} 份列印文件正在等待，將會捨棄。",

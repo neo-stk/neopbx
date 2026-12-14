@@ -151,7 +151,11 @@ After a quit pause or `want: false`, closing standard input ends the program onc
 remains or the app has confirmed discard. If the app crashes or is killed without pausing,
 the program exits within seconds to free the installed printer's port. Accepted work that
 has not reached the app is lost, including pages still converting. Jobs still in CUPS stay
-there and are offered on the next start.
+there and are offered on the next start. The program keeps how many accepted printouts it
+holds in the file `held` in its folder, a number and nothing else. When a program ends with
+printouts still held, the next start puts that number in its first line as `lost` (absent when
+nothing was lost). Tell the person once, by count only, to print them again. After a confirmed
+discard the number is zero.
 
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
@@ -254,6 +258,9 @@ Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts
 sign-in without asking or discarding. The native app stops the program only after a fresh list
 is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
 leaves a draft in place. Only sending or discarding releases the printout.
+If NeoPBX ended without that question, because it crashed, was killed or the computer went off,
+the printouts it held are gone. At the next start the Electron app says once how many ("2
+printouts were lost when NeoPBX closed. Print them again.").
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you
@@ -364,8 +371,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - The app's channel needs a token that is new on every start and goes only through the pipe
   between the app and the program, or `agent.json`, which only the account can read.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
-  sent or cancelled; nothing of them is written to disk. The printer's settings (port, UUID,
-  name) are in `fax-printer/state.json` in the app's data, readable by the account only.
+  sent or cancelled; nothing of them is written to disk. Only their number is, in
+  `fax-printer/held`. The printer's settings (port, UUID, name) are in
+  `fax-printer/state.json` in the app's data, readable by the account only.
 
 On Windows the printer writes into the account's own folder and has no address and no secret;
 its security descriptor is what keeps other accounts out.

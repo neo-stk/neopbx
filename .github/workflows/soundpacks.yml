@@ -65,10 +65,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: ShellCheck the fetch script
         run: |
@@ -186,10 +183,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install oras
         run: |

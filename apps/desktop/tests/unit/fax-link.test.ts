@@ -53,7 +53,9 @@ readline.createInterface({ input: process.stdin }).once('line', line => {
 	const { secret } = JSON.parse(line);
 	if (secret !== '' && secret !== 'saved') process.exit(1);
 	const waiting = secret ? { count: 2, since: '2026-12-10T09:00:00Z' } : { count: 0 };
-	srv.listen(0, '127.0.0.1', () => console.log(JSON.stringify({ port: srv.address().port, token: 'tok', registered: !!secret, waiting })));
+	// The program before this one ended with two printouts held
+	const lost = secret ? 2 : undefined;
+	srv.listen(0, '127.0.0.1', () => console.log(JSON.stringify({ port: srv.address().port, token: 'tok', registered: !!secret, waiting, lost })));
 });
 process.stdin.on('end', () => process.exit(0));
 process.stdin.resume();
@@ -81,6 +83,7 @@ describe('the link to the printer program', () => {
 		link.stop();
 		expect(await link.start()).toBe(true);
 		expect(link.waiting).toEqual({ count: 0 });
+		expect(link.takeLost()).toBe(0);
 		expect((await link.status()).state).toBe('ready');
 		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(0);
 		expect(events[0]).toEqual({ type: 'printouts' });
@@ -89,6 +92,9 @@ describe('the link to the printer program', () => {
 		expect(await link.start()).toBe(true);
 		expect(link.registered).toBe(true);
 		expect(link.waiting).toEqual({ count: 2, since: '2026-12-10T09:00:00Z' });
+		// Said once: the count is the app's to show, not again at the next read
+		expect(link.takeLost()).toBe(2);
+		expect(link.takeLost()).toBe(0);
 		expect(await link.apply(false, false, true)).toEqual({ state: 'kept' });
 		await expect(link.printouts()).rejects.toThrow();
 		expect(await link.printouts()).toEqual([]);

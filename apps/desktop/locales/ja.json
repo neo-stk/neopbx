@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} に今は接続できません。",
 	"desktop.fax_printouts_waiting_one": "印刷物 1 件が待機中",
 	"desktop.fax_printouts_waiting_other": "印刷物 {count} 件が待機中",
+	"desktop.fax_printouts_lost_one": "NeoPBX の終了時に印刷物 1 件が失われました。もう一度印刷してください。",
+	"desktop.fax_printouts_lost_other": "NeoPBX の終了時に印刷物 {count} 件が失われました。もう一度印刷してください。",
 	"desktop.fax_printouts_open": "ファクスタブを開いて送信するか破棄してください。",
 	"desktop.fax_quit_waiting_one": "印刷物 1 件が待機中で、破棄されます。",
 	"desktop.fax_quit_waiting_other": "印刷物 {count} 件が待機中で、破棄されます。",

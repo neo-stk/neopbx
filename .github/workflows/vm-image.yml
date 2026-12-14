@@ -63,10 +63,7 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: A release key for this run alone, and the next version's number
         id: key
@@ -169,7 +166,7 @@ jobs:
           ls -l /dev/kvm
 
       - name: Keep Debian's image between runs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache
         with:
           path: vm-cache
           key: vm-image-base-${{ steps.meta.outputs.debian }}

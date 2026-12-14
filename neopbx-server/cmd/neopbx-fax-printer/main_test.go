@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
@@ -12,7 +14,7 @@ import (
 func TestHelloDistinguishesEmptyWaitingAndUnknown(t *testing.T) {
 	for _, waiting := range []*faxprinter.Waiting{nil, {}, {Count: 2, Since: "2026-12-10T09:30:00Z"}} {
 		var decoded map[string]json.RawMessage
-		if err := json.Unmarshal([]byte(hello(23456, "", true, waiting)), &decoded); err != nil {
+		if err := json.Unmarshal([]byte(hello(23456, "", true, waiting, 0)), &decoded); err != nil {
 			t.Fatal(err)
 		}
 		raw, present := decoded["waiting"]
@@ -80,5 +82,45 @@ func TestRegistrationWriteFailureCanBeRetried(t *testing.T) {
 	saved, err := faxprinter.LoadState(dir)
 	if err != nil || !saved.Registered || saved.Queue != "NeoPBX_Fax" {
 		t.Fatalf("registration after retry: %+v, %v", saved, err)
+	}
+}
+
+// A program that ended while it held printouts leaves their number behind:
+// the next one says it in its first line, once.
+func TestTheFirstLineSaysHowManyPrintoutsWereLost(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the printer program's Windows spool needs the system's printer")
+	}
+	dir := t.TempDir()
+	if err := faxprinter.SaveHeld(dir, 2); err != nil {
+		t.Fatal(err)
+	}
+	first := func() map[string]any {
+		t.Helper()
+		inR, inW, _ := os.Pipe()
+		outR, outW, _ := os.Pipe()
+		stdin, stdout := os.Stdin, os.Stdout
+		os.Stdin, os.Stdout = inR, outW
+		defer func() { os.Stdin, os.Stdout = stdin, stdout }()
+		done := make(chan int, 1)
+		go func() { done <- runCmd([]string{"--dir", dir, "--manage=false"}) }()
+		_, _ = inW.WriteString("{\"secret\":\"\"}\n")
+		line, err := bufio.NewReader(outR).ReadString('\n')
+		inW.Close()
+		if code := <-done; code != 0 || err != nil {
+			t.Fatalf("exit %d, %v", code, err)
+		}
+		outW.Close()
+		var v map[string]any
+		if err := json.Unmarshal([]byte(line), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if v := first(); v["lost"] != float64(2) {
+		t.Fatalf("first start: %v", v)
+	}
+	if v := first(); v["lost"] != nil {
+		t.Fatalf("second start: %v", v)
 	}
 }

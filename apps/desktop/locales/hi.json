@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} से अभी संपर्क नहीं हो पा रहा है।",
 	"desktop.fax_printouts_waiting_one": "1 प्रिंटआउट इंतज़ार में",
 	"desktop.fax_printouts_waiting_other": "{count} प्रिंटआउट इंतज़ार में",
+	"desktop.fax_printouts_lost_one": "NeoPBX बंद होने पर 1 प्रिंटआउट खो गया। इसे फिर से प्रिंट करें।",
+	"desktop.fax_printouts_lost_other": "NeoPBX बंद होने पर {count} प्रिंटआउट खो गए। इन्हें फिर से प्रिंट करें।",
 	"desktop.fax_printouts_open": "उन्हें भेजने या हटाने के लिए फ़ैक्स टैब खोलें।",
 	"desktop.fax_quit_waiting_one": "1 प्रिंटआउट इंतज़ार में है और हटा दिया जाएगा।",
 	"desktop.fax_quit_waiting_other": "{count} प्रिंटआउट इंतज़ार में हैं और हटा दिए जाएंगे।",

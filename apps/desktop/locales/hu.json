@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} most nem érhető el.",
 	"desktop.fax_printouts_waiting_one": "1 nyomat vár",
 	"desktop.fax_printouts_waiting_other": "{count} nyomat vár",
+	"desktop.fax_printouts_lost_one": "1 nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki újra.",
+	"desktop.fax_printouts_lost_other": "{count} nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki őket újra.",
 	"desktop.fax_printouts_open": "Nyissa meg a Fax lapot a küldéshez vagy az elvetéshez.",
 	"desktop.fax_quit_waiting_one": "1 nyomat vár, és el lesz vetve.",
 	"desktop.fax_quit_waiting_other": "{count} nyomat vár, és el lesz vetve.",

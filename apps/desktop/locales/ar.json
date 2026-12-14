@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "لا يمكن الوصول إلى {system} الآن.",
 	"desktop.fax_printouts_waiting_one": "مطبوعة واحدة تنتظر",
 	"desktop.fax_printouts_waiting_other": "{count} مطبوعات تنتظر",
+	"desktop.fax_printouts_lost_one": "فُقدت مطبوعة واحدة عند إغلاق NeoPBX. اطبعها مرة أخرى.",
+	"desktop.fax_printouts_lost_other": "فُقدت {count} مطبوعات عند إغلاق NeoPBX. اطبعها مرة أخرى.",
 	"desktop.fax_printouts_open": "افتح علامة تبويب الفاكس لإرسالها أو تجاهلها.",
 	"desktop.fax_quit_waiting_one": "مطبوعة واحدة تنتظر وسيتم تجاهلها.",
 	"desktop.fax_quit_waiting_other": "{count} مطبوعات تنتظر وسيتم تجاهلها.",

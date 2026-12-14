@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} tidak dapat dihubungi saat ini.",
 	"desktop.fax_printouts_waiting_one": "1 cetakan menunggu",
 	"desktop.fax_printouts_waiting_other": "{count} cetakan menunggu",
+	"desktop.fax_printouts_lost_one": "1 cetakan hilang saat NeoPBX ditutup. Cetak lagi.",
+	"desktop.fax_printouts_lost_other": "{count} cetakan hilang saat NeoPBX ditutup. Cetak lagi.",
 	"desktop.fax_printouts_open": "Buka tab Faks untuk mengirim atau membuangnya.",
 	"desktop.fax_quit_waiting_one": "1 cetakan menunggu dan akan dibuang.",
 	"desktop.fax_quit_waiting_other": "{count} cetakan menunggu dan akan dibuang.",

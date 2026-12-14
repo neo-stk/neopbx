@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} şu anda erişilemiyor.",
 	"desktop.fax_printouts_waiting_one": "1 çıktı bekliyor",
 	"desktop.fax_printouts_waiting_other": "{count} çıktı bekliyor",
+	"desktop.fax_printouts_lost_one": "NeoPBX kapandığında 1 çıktı kayboldu. Yeniden yazdır.",
+	"desktop.fax_printouts_lost_other": "NeoPBX kapandığında {count} çıktı kayboldu. Yeniden yazdır.",
 	"desktop.fax_printouts_open": "Göndermek veya atmak için Faks sekmesini açın.",
 	"desktop.fax_quit_waiting_one": "1 çıktı bekliyor ve atılacak.",
 	"desktop.fax_quit_waiting_other": "{count} çıktı bekliyor ve atılacak.",
