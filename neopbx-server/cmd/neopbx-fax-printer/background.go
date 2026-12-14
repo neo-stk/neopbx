@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -58,6 +59,81 @@ func installedOnMac(program, home string) bool {
 func refuseElevatedStart() int {
 	fmt.Fprintln(os.Stderr, "start the background printer without administrator rights")
 	return 4
+}
+
+// lockAgent takes the printer folder's lock for this program's life:
+// false when another program holds it. The lock's computer is noted in
+// agent.host: a folder that roams with the account (a network home, a
+// redirected AppData) is shared by its computers, and only one of them
+// runs the printer at sign-in.
+func lockAgent(dir string) (bool, error) {
+	f, err := lockFolder(dir)
+	if f == nil {
+		return false, err
+	}
+	agentLock = f
+	if host, err := os.Hostname(); err == nil {
+		_ = faxprinter.WriteOwnFile(filepath.Join(dir, "agent.host"), []byte(host))
+	}
+	return true, nil
+}
+
+// lockHeldElsewhere reports whether a program holds the folder's lock
+// that does not answer here, and the computer it noted: another computer
+// of the account when the folder roams.
+func lockHeldElsewhere(dir string) (held bool, host string) {
+	f, err := lockFolder(dir)
+	if err != nil {
+		return false, ""
+	}
+	if f != nil {
+		f.Close()
+		return false, ""
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "agent.host"))
+	host = strings.TrimSpace(string(b))
+	if mine, err := os.Hostname(); err == nil && strings.EqualFold(host, mine) {
+		host = ""
+	}
+	return true, host
+}
+
+// inUseElsewhere is the answer when another computer of the account runs
+// the printer at sign-in with this folder: the app says where.
+func inUseElsewhere(host string) int {
+	out, _ := json.Marshal(map[string]string{"background": "elsewhere", "host": host})
+	fmt.Println(string(out))
+	return 6
+}
+
+// appFile notes where the app is whose program turned the printer at
+// sign-in on: when it is gone (moved to the bin, removed by hand), the
+// program at sign-in takes the printer out and goes too.
+func appFile(dir string) string { return filepath.Join(dir, "agent", "app") }
+
+// appPath is the app this program belongs to: the AppImage it runs from,
+// or the program itself inside the app.
+func appPath() string {
+	if p := os.Getenv("APPIMAGE"); p != "" {
+		return p
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return self
+}
+
+// appGone reports whether the app the printer at sign-in belongs to is no
+// longer where it was.
+func appGone(dir string) bool {
+	b, err := os.ReadFile(appFile(dir))
+	app := strings.TrimSpace(string(b))
+	if err != nil || app == "" {
+		return false
+	}
+	_, err = os.Stat(app)
+	return os.IsNotExist(err)
 }
 
 type agentInfo struct {
@@ -137,9 +213,21 @@ func proves(a agentInfo) bool {
 	return hmac.Equal([]byte(answer.Proof), []byte(faxprinter.TokenProof(a.Token, nonce)))
 }
 
+// errElsewhere is stopAgent's answer when another computer of the account runs the printer at sign-in.
+type errElsewhere struct{ host string }
+
+func (e errElsewhere) Error() string { return "the printer at sign-in runs on " + e.host }
+
 func stopAgent(dir string, discard bool) error {
 	a := liveAgent(dir)
 	if a == nil {
+		// Nothing answers: done, unless a program holds the folder and does not answer here
+		if held, host := lockHeldElsewhere(dir); held {
+			if host != "" {
+				return errElsewhere{host}
+			}
+			return errors.New("the printer at sign-in does not answer")
+		}
 		return nil
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/app/agent/quit", a.Port)
@@ -167,16 +255,13 @@ func stopAgent(dir string, discard bool) error {
 }
 
 // stableProgram is the program as the system starts it at sign-in: a copy
-// in the account's folder where the app's own files move under it (an
-// AppImage's mount, Windows' install folder that an update writes), so an
-// update never finds it in use; the app's own program elsewhere.
+// in the account's folder, so an update of the app never finds it in use,
+// an AppImage's mount moving does not lose it, and it is still there to
+// take the printer out when the app went without its uninstaller.
 func stableProgram(dir string) string {
 	self, err := os.Executable()
 	if err != nil {
 		return ""
-	}
-	if runtime.GOOS != "windows" && os.Getenv("APPIMAGE") == "" {
-		return self
 	}
 	name := "neopbx-fax-printer"
 	if runtime.GOOS == "windows" {
@@ -209,9 +294,65 @@ func stableProgram(dir string) string {
 
 func autostart(dir string, extra ...string) *faxprinter.Autostart {
 	home, _ := os.UserHomeDir()
-	return &faxprinter.Autostart{Dir: dir, Extra: extra, Home: home, GOOS: runtime.GOOS,
+	a := &faxprinter.Autostart{Dir: dir, Extra: extra, Home: home, GOOS: runtime.GOOS,
 		ConfigHome: os.Getenv("XDG_CONFIG_HOME"), RunKey: runKey(),
 		Launchctl: func(args ...string) error { return exec.Command("/bin/launchctl", args...).Run() }}
+	if runtime.GOOS == "linux" && userManagerReads(home, a.ConfigHome) {
+		a.Systemctl = systemctl
+	}
+	return a
+}
+
+// userManagerReads reports whether the account's systemd user manager
+// runs and reads its services from this home's configuration folder (not
+// so for a program started with another HOME, as tests and sudo do).
+func userManagerReads(home, configHome string) bool {
+	out, err := exec.Command("systemctl", "--user", "show-environment").Output()
+	if err != nil || home == "" {
+		return false
+	}
+	env := map[string]string{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok {
+			env[k] = v
+		}
+	}
+	if env["HOME"] != home {
+		return false
+	}
+	theirs := cmp.Or(env["XDG_CONFIG_HOME"], filepath.Join(home, ".config"))
+	return cmp.Or(configHome, filepath.Join(home, ".config")) == theirs
+}
+
+// systemctl runs systemctl for the account's user manager.
+func systemctl(args ...string) error {
+	out, err := exec.Command("systemctl", append([]string{"--user"}, args...)...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("systemctl --user %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// sessionEnv is what an opener needs to reach the person's screen, from
+// the user manager when systemd started this program before the desktop
+// session said where it is.
+func sessionEnv() []string {
+	if runtime.GOOS != "linux" || os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return nil
+	}
+	out, err := exec.Command("systemctl", "--user", "show-environment").Output()
+	if err != nil {
+		return nil
+	}
+	env := os.Environ()
+	for _, line := range strings.Split(string(out), "\n") {
+		key, _, _ := strings.Cut(line, "=")
+		switch key {
+		case "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "XDG_DATA_DIRS":
+			env = append(env, line)
+		}
+	}
+	return env
 }
 
 func keyStore(dir string) *faxprinter.KeyStore {
@@ -253,6 +394,9 @@ func wakeApp() {
 		cmd = exec.Command("xdg-open", wakeURL)
 	}
 	hideWindow(cmd)
+	if env := sessionEnv(); env != nil {
+		cmd.Env = env
+	}
 	stamp := time.Now().UTC().Format(time.RFC3339)
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, stamp, "the app did not open for a printout that waits:", err)
@@ -286,10 +430,52 @@ func logToFolder(dir string) {
 	if err != nil {
 		return
 	}
+	done := make(chan struct{})
 	go func() {
 		_, _ = io.Copy(log, r)
+		close(done)
 	}()
 	os.Stderr = w
+	// Every line is in the log before the program ends
+	flushLog = func() {
+		_ = w.Close()
+		<-done
+	}
+}
+
+// flushLog waits until what the program said is in agent.log.
+var flushLog = func() {}
+
+// leaveWithApp takes the printer out when the app it belongs to is gone:
+// its queue (when the account may), the secret's copy, this program's copy
+// and, last, the entry at sign-in. False when the queue stays because only
+// an administrator may take it out: the program then keeps its port, and
+// prints wait in the queue.
+func leaveWithApp(dir string) bool {
+	stamp := time.Now().UTC().Format(time.RFC3339)
+	st, err := faxprinter.LoadState(dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone, and the printer's state cannot be read:", err)
+		return false
+	}
+	// A printer that never went into the system has nothing there to take out
+	if st.Registered || st.Queue != "" {
+		out := control(dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Apply(false, false)
+		if out.State != faxprinter.StateOff {
+			fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone; its fax queue stays until an administrator removes it:", out.State)
+			return false
+		}
+	}
+	if runtime.GOOS != "windows" {
+		_ = keyStore(dir).Delete()
+	}
+	_ = faxprinter.Forget(dir)
+	_ = os.Remove(agentFile(dir))
+	_ = os.RemoveAll(filepath.Join(dir, "agent"))
+	fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone: its fax printer was taken out")
+	// launchd and systemd end this program here
+	_ = autostart(dir).Disable()
+	return true
 }
 
 // cappedLog is a log file that starts again past max bytes, keeping the
@@ -357,19 +543,31 @@ func stableIcons(dir, from string) string {
 	return to
 }
 
-// startAgent starts the program at sign-in's way now, apart from the caller.
+// startAgent starts the program at sign-in's way now, apart from the
+// caller: through launchd or systemd where they keep it running, else on
+// its own.
 func startAgent(a *faxprinter.Autostart, debug bool) error {
-	args := a.Args()
-	if debug {
-		args = append(args, "--debug")
-	}
 	dir := a.Dir
-	cmd := exec.Command(a.Program, args...)
-	detach(cmd)
-	if err := cmd.Start(); err != nil {
-		return err
+	byTheSystem := false
+	if !debug {
+		started, err := a.Start()
+		if err != nil {
+			return err
+		}
+		byTheSystem = started
 	}
-	_ = cmd.Process.Release()
+	if !byTheSystem {
+		args := a.Args()
+		if debug {
+			args = append(args, "--debug")
+		}
+		cmd := exec.Command(a.Program, args...)
+		detach(cmd)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		_ = cmd.Process.Release()
+	}
 	for range 50 {
 		if liveAgent(dir) != nil {
 			return nil
@@ -424,6 +622,9 @@ func backgroundCmd(args []string) int {
 	a := autostart(*dir, extra...)
 	if args[0] == "off" {
 		if err := stopAgent(*dir, false); err != nil {
+			if e, ok := err.(errElsewhere); ok {
+				return inUseElsewhere(e.host)
+			}
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -439,6 +640,16 @@ func backgroundCmd(args []string) int {
 		}
 		fmt.Println(`{"background":"off"}`)
 		return 0
+	}
+	if liveAgent(*dir) == nil {
+		if held, host := lockHeldElsewhere(*dir); held && host != "" {
+			return inUseElsewhere(host)
+		}
+	}
+	// Where the app is, so the program at sign-in knows when it went
+	if err := faxprinter.WriteOwnFile(appFile(*dir), []byte(appPath())); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
 	a.Program = stableProgram(*dir)
 	if err := a.Enable(); err != nil {
