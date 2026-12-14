@@ -125,12 +125,8 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		return nil, err
 	}
 	m.SecretFingerprint = Fingerprint(secret)
-	key, err := storage.NewSpeechKey(secret)
-	if err == nil {
-		err = key.ProtectExisting(ctx, env.Store, slog.Default())
-	}
-	if err != nil {
-		return nil, fmt.Errorf("transcripts of encrypted recordings are still being protected; try again shortly: %w", err)
+	if err := protectSpeech(ctx, env.Store, secret); err != nil {
+		return nil, err
 	}
 
 	// The database first: its copy is the moment the backup stands for.
@@ -170,7 +166,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 	}
 	contents[ContentDatabase] = true
 	if schema != "" {
-		// The dump names its schema; the restore needs it to rename it.
+		// The restore matches tables and sequences in the dump by schema.
 		if err := pw.addBytes("database/schema", []byte(schema), 0o600); err != nil {
 			return nil, err
 		}
@@ -280,4 +276,43 @@ func syncDir(dir string) {
 		_ = d.Sync()
 		_ = d.Close()
 	}
+}
+
+// errSpeechNeedsUpgrade refuses the backup of a database from before the
+// speech results table that holds plain transcripts of encrypted
+// recordings: this server protects them only on the current schema.
+var errSpeechNeedsUpgrade = errors.New("this database is from an older NeoPBX and holds transcripts of encrypted recordings in plain text; start the current server once so it protects them, then make the backup")
+
+// protectSpeech protects the transcripts, segments and summaries of
+// encrypted recordings before the database is copied. A database from
+// before recordings has none.
+func protectSpeech(ctx context.Context, db *store.DB, secret string) error {
+	recordings, err := db.TableExists(ctx, "recordings")
+	if err != nil || !recordings {
+		return err
+	}
+	results, err := db.TableExists(ctx, "speech_results")
+	if err != nil {
+		return err
+	}
+	if !results {
+		var plain int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM recordings
+			WHERE encrypted = 1 AND transcript <> '' AND substr(transcript, 1, ?) <> ?`,
+			len(storage.SpeechPrefix), storage.SpeechPrefix).Scan(&plain); err != nil {
+			return err
+		}
+		if plain > 0 {
+			return errSpeechNeedsUpgrade
+		}
+		return nil
+	}
+	key, err := storage.NewSpeechKey(secret)
+	if err == nil {
+		err = key.ProtectExisting(ctx, db, slog.Default())
+	}
+	if err != nil {
+		return fmt.Errorf("transcripts of encrypted recordings are still being protected; try again shortly: %w", err)
+	}
+	return nil
 }

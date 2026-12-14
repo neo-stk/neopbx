@@ -15,5 +15,6 @@ export interface FaxSystemView {
 export type FaxPrinterStatus =
 	| { state: 'ready'; name: string }
 	| { state: 'stuck'; name: string }
-	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'signed-out' | 'off' | 'policy-off' | 'busy' }
+	| { state: 'kept'; name: string }
+	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'signed-out' | 'off' | 'policy-off' | 'busy' | 'storage-error' }
 	| { state: 'failed'; message: string };

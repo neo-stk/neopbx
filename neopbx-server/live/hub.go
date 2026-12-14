@@ -239,7 +239,15 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), lookupTimeout)
 	defer cancel()
-	c := CallOf(*ev.Call, func(id string) string { return h.trunkName(ctx, id) })
+	c := CallOf(*ev.Call, nil)
+	var line TrunkAccess
+	if c.TrunkID != "" && h.look != nil {
+		if routing, err := h.look.Routing(ctx); err == nil && routing != nil {
+			trunk := routing.Trunks[c.TrunkID]
+			c.TrunkName = trunk.Name
+			line = AccessToTrunk(trunk, routing.MultiCompany)
+		}
+	}
 	h.fillAnswered(ctx, &c)
 	h.mu.Lock()
 	before, had := h.calls[c.ID]
@@ -255,7 +263,7 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 		// the supervisor, learn of it (docs/supervisor.md).
 		audience = Audience{Permission: "call.listen", Department: parseID(m.DepartmentID), Extensions: []string{c.From.ExtensionID}}
 	}
-	h.publish(&Message{Type: string(ev.Type), Call: &c, Audience: audience})
+	h.publish(&Message{Type: string(ev.Type), Call: &c, Audience: audience, CallLine: line})
 	if c.TrunkID != "" || (had && before.TrunkID != "") {
 		if had && before.TrunkID != c.TrunkID {
 			h.trunkCalls(ctx, before.TrunkID, c.TrunkID)
@@ -285,23 +293,6 @@ func (h *Hub) fillAnswered(ctx context.Context, c *Call) {
 	if u, err := h.look.Extension(ctx, c.AnsweredBy.ExtensionID); err == nil {
 		c.AnsweredBy.Extension, c.AnsweredBy.Name = u.Number, u.Name
 	}
-}
-
-func (h *Hub) trunkName(ctx context.Context, id string) string {
-	h.mu.Lock()
-	t, ok := h.trunks[id]
-	h.mu.Unlock()
-	if ok && t.Name != "" {
-		return t.Name
-	}
-	if h.look == nil {
-		return ""
-	}
-	r, err := h.look.Routing(ctx)
-	if err != nil || r == nil {
-		return ""
-	}
-	return r.Trunks[id].Name
 }
 
 func (h *Hub) device(resource string, online bool) {

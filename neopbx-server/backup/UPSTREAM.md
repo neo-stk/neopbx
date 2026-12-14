@@ -18,8 +18,8 @@ What changed:
 - The archive is a tar of `manifest.json` and one payload, with `files.json` checksums inside the
   payload. A passphrase encrypts the whole payload with age (scrypt) instead of leaving keys in the
   clear; without one the keys are left out.
-- The database is a consistent copy: `VACUUM INTO` on SQLite, `pg_dump` and `psql` in one
-  transaction on PostgreSQL, instead of NeoDesk's logical JSON dump of every table.
+- The database is a consistent copy: `VACUUM INTO` on SQLite and `pg_dump` on PostgreSQL.
+  PostgreSQL restores load rows and sequence positions into a fresh schema in one transaction.
 - A restore stages, prepares and swaps with renames under a plan file, at the server's start and
   under a lock on the data folder, so it never leaves a half-restored install; NeoDesk restores
   part by part into the running server and reports the parts that failed.

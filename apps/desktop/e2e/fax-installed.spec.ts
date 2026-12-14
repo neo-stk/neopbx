@@ -17,7 +17,7 @@
  *   FAX_INSTALLED_APP=<the app's executable> npx playwright test e2e/fax-installed.spec.ts
  */
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -420,20 +420,37 @@ test('a second, standard account gets its own printer from an administrator, pri
 				return String((e as { stdout?: string }).stdout ?? e);
 			}
 		})();
-		console.log(led);
+		console.log('Windows setup with a junction (expected refusal):', led);
 		expect(led).toContain('not a plain folder');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
 		expect(fs.existsSync(elsewhere)).toBe(false);
-		console.log(await asAccount('faxstd', pw, `cmd /c rmdir "${spoolDir}"; New-Item -ItemType Directory -Force '${spoolDir}' | Out-Null; 'back'`));
+		const restored = await asAccount('faxstd', pw, [
+			"$ErrorActionPreference = 'Stop'",
+			`cmd /c rmdir "${spoolDir}"`,
+			"if ($LASTEXITCODE -ne 0) { throw 'could not remove the junction' }",
+			`New-Item -ItemType Directory -Path '${spoolDir}' | Out-Null`,
+			`$folder = Get-Item -LiteralPath '${spoolDir}' -Force`,
+			"if (-not $folder.PSIsContainer -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'spool folder not restored' }",
+			"'plain directory restored'"
+		].join('\n'));
+		expect(restored).toBe('plain directory restored');
+		expect(fs.lstatSync(spoolDir).isDirectory()).toBe(true);
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
-		console.log(admin);
+		console.log('Windows setup after restoring the plain folder:', admin);
 		expect(admin).toContain('"state":"ready"');
 		// The first account's printer has the plain name: the administrator's step names this one after the account
 		expect(admin).toContain('"name":"NeoPBX Fax (faxstd)"');
 		expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
 		expect(printers()).toContain(path.join(dir, 'spool', 'printout.pdf'));
 		const name = printers().split('\n').find((l) => l.includes(path.join(dir, 'spool')))!.split(' | ')[0]!.trim();
+		for (const flags of [[], ['--admin']]) {
+			const result = spawnSync(program, ['remove', '--dir', dir, ...flags], { encoding: 'utf8' });
+			expect(result.status, result.stdout + result.stderr).toBe(3);
+			expect(JSON.parse(result.stdout)).toMatchObject({ state: 'stuck', name });
+			expect(printers()).toContain(name);
+			expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
+		}
 		// The account prints to it, and the spooler writes the printout into its folder as the account
 		// (its own app would take it from there; none runs for it here)
 		const printed = await asAccount('faxstd', pw, `'Standard account test page' | Out-Printer -Name '${name}'; 'printed'`);
@@ -459,19 +476,6 @@ test('a second, standard account gets its own printer from an administrator, pri
 		await expect(w.locator('#offer')).toBeHidden();
 		expect(fs.statSync(file).mtimeMs).toBe(before);
 		expect(fs.readdirSync(path.join(dir, 'spool'))).toEqual(['printout.pdf']);
-		// An administrator's own app aimed at this account's folder removes nothing: the elevated step acts
-		// only on the asking account's own printer
-		const aimed = (() => {
-			try {
-				return execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
-			} catch (e) {
-				return String((e as { stdout?: string }).stdout ?? e);
-			}
-		})();
-		console.log(aimed);
-		expect(aimed).toContain('"state":"stuck"');
-		expect(printers()).toContain(name);
-		expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);

@@ -11,8 +11,9 @@ PDF driver writing into the account's folder, and Windows' own PDF renderer draw
 
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
 package `neopbx-server/faxprinter`), written in Go without Electron or Node. Flutter hands its
-printouts directly to its own sender; only Electron needs a bridge to the web caller. Each app ships the program next to itself and starts it;
-the program ends when the app goes.
+printouts directly to its own sender; only Electron needs a bridge to the web caller. Each app
+ships the program next to itself and starts it. On a normal quit the program stops once the app
+has dealt with every printout it accepted.
 
 | Part | What it is |
 |---|---|
@@ -28,36 +29,92 @@ the program ends when the app goes.
 
 ### The channel between the program and the app
 
-The app starts `neopbx-fax-printer run --dir <the app's data>/fax-printer`. The native app writes
-one line of JSON to standard input, `{"secret":""}` or the computer account's saved printer secret,
-also on Windows, and flushes it without closing the pipe. Older programs ignore this line. The first
-line of output includes `port`, `token` and `registered`. The token is new on every start and goes only
-through that pipe. The program ends when its standard input closes. The channel is HTTP on the same
+The app starts `neopbx-fax-printer run --dir <the app's data>/fax-printer`. On every system,
+including Windows, write one line of JSON to standard input, `{"secret": <secret>}`, and flush
+it without closing the pipe. Use the computer account's saved printer secret, sealed with the
+system's key store, or `{"secret":""}` when there is none. Older programs ignore this line.
+The first line of output is `{"port": <port>, "token": <token>, "registered": <bool>}` with
+an optional `waiting` object. The token is new on every start and goes only through that pipe.
+The channel is HTTP on the same
 loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 
 | Route | What it does |
 |---|---|
 | `GET /app/events` | Server-sent events: `printouts` (the list changed) and `refused` with `reason` `unreadable`, `too_many_pages` or `full` |
-| `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF). The native app treats `offer_only: true` as waiting even after the initial count has been reached. |
+| `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF) and `received_at` (UTC with milliseconds, at acceptance, before conversion). The response header `X-NeoPBX-Pending` counts accepted work not yet in the list. The native app treats `offer_only: true` as waiting even after the initial count has been reached. |
 | `GET /app/printouts/{id}/pages/{n}.png` | A page as the receiver gets it (1728 pixels wide, the fax's own resolution), drawn when asked for |
 | `GET /app/printouts/{id}/fax.tif` | The pages as the TIFF `POST /api/faxes` takes |
 | `POST /app/printouts/{id}/join?max_pages=N` | Adds the next printout's pages to this one (409 `too_many_pages` past N) |
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
-| `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. The native app requests `keep` only for sign-out, not when turned off. |
+| `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. Use `keep` only for sign-out, not when turning the printer off. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
+| `POST /app/quit {"action":"pause"}` | Stop taking new jobs without removing the printer. The answer counts `listed` and `pending` together in one snapshot. The other actions are `resume` and `discard`. |
+
+The first line and printer replies include `waiting` when the program knows the CUPS queue's
+contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
+unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
+On startup and after a pause (`kept`, `stuck` or failed set-up), the program answers printer
+queries but accepts no CUPS jobs until it has checked the queue and counted the waiting jobs.
+If a delivery interrupts the count, the program counts once more before accepting jobs.
+If that count is interrupted too, the reply omits `waiting`.
+Buffer printout events until `want: true` returns `ready`, including across retries. Use that
+reply's `waiting` rather than adding it to the hello count. The count is for the notification
+only. A phone system going offline does not undo `kept`.
+
+For each managed CUPS printout, `GET /app/printouts` gives `offer_only` and, when known,
+`queued_at` (UTC, RFC 3339). Use that time for the waiting row, otherwise `received_at`.
+Always offer `offer_only: true`, even after a zero count. Never open or send it automatically.
+Only `false` identifies a fresh CUPS job. At delivery the program checks the single processing
+job in the local queue. Its creation time must be later than the last activation of the printer
+on the same computer. Any ID present at startup or activation stays an offer even if the clock
+moves back. CUPS records whole seconds, so the activation second itself, a missing or future
+time and an ambiguous job are offers too. A routine check of a ready printer does not start a
+new activation. On every system `want: false` marks all accepted work `offer_only: true`,
+including pages already listed and conversions that finish after sign-in. The app need not
+have read the list before signing out. Windows does not supply CUPS timestamps.
+
+Read `GET /app/printouts` one request at a time and finish applying each answer before the
+next read. If events arrive during a read, read again. Both printer routes report `pending`:
+incoming documents the program has admitted, documents in line and conversions in progress.
+`want: false` stops new admissions. After `kept` or `off`, close standard input only when a
+fresh list is empty and its own `X-NeoPBX-Pending` is zero. The list and header come from
+one snapshot. Retry failed reads with backoff even when the phone system is offline. An error
+or a missing header does not mean empty.
+
+Before quitting, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
+is positive, ask whether to discard that many printouts. On cancellation post `resume` to the
+same route. Retry a failed resume with backoff and do not show the printer as ready until it
+answers. A print submitted during the question and delivered after Go back is a fresh print.
+Only after confirmation post `discard`. None of the quit actions changes the installed queue.
+
+After a quit pause or `want: false`, closing standard input ends the program once nothing
+remains or the app has confirmed discard. If the app crashes or is killed without pausing,
+the program exits within seconds to free the installed printer's port. Accepted work that
+has not reached the app is lost, including pages still converting. Jobs still in CUPS stay
+there and are offered on the next start.
+
+If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
+try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
+save the change. Report that the printer needs setting up again, also if the app cannot save or
+delete the queue secret.
 
 What the native app does:
 
 - start the program with `run --dir`, `--media=letter` where people print on Letter and `--icons`,
-  read its first line, and close its standard input to stop it;
+  hand it the secret on its first line of input, read its first line, and close its standard input
+  to stop it;
+- keep the secret sealed in the system's key store (else a file of the account's only), replace it
+  when the answer of `POST /app/printer` has `secret_changed` (with `secret`, missing or empty to delete it), and
+  never write it into a log;
 - follow the events: hand a new printout to its fax sender, and tell the person why on `refused`;
 - give its fax sender the printout's pages as a document (`GET /app/printouts/{id}/fax.tif`), the
   next waiting one when the person asks (**Add its pages to this fax**), and offer printouts that
   waited with how many and since when, never opening or sending them by itself;
 - decide whether the printer should be there (the setting, the administrator's policy file, a phone
-  system with the person signed in and a box to send from) and say so with `POST /app/printer`;
+  system with the person signed in and a box to send from) and say so with `POST /app/printer`
+  (`keep` at a sign-out: a printer an administrator added for the account stays);
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
   (`POST /app/printer` with `admin`) on Windows where the account needs an administrator once;
-- delete the printout once its sender sent it or was closed (`DELETE /app/printouts/{id}`);
+- delete the printout once its sender sent it or was closed, or the person discarded it (`DELETE /app/printouts/{id}`);
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
@@ -77,10 +134,15 @@ The data folder is `%APPDATA%\NeoPBX\fax-printer` on Windows (Roaming, also for 
 `$XDG_STATE_HOME/neopbx/fax-printer` on Linux (`~/.local/state` by default).
 Only Electron passes `run --debug` when it runs with `NEOPBX_FAX_PRINTER_DEBUG=1`.
 
-`neopbx-fax-printer add --dir <folder>` puts the account's printer into the system and
-`neopbx-fax-printer remove --dir <folder>` takes it out and deletes its secret and spool (the
-Windows uninstaller runs it); both print the printer's state as JSON, and with `--admin` ask for the
-system's admin prompt. On Windows an administrator can set the printer up for another account with
+`neopbx-fax-printer add --dir <folder>` puts the account's printer into the system (on Linux and
+macOS with the secret on standard input) and `neopbx-fax-printer remove --dir <folder>` takes it out
+and deletes its spool (the Windows uninstaller runs it); both print the printer's state as JSON, and
+with `--admin` ask for the system's admin prompt. `neopbx-fax-printer cups-setup add|remove --dir
+<folder>` is the admin step on Linux and macOS, run as root by that prompt. With or without the
+prompt, removal ignores the folder. It takes out every NeoPBX fax queue that allows only the
+requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including duplicates on
+different ports. A matching name alone does not make an office printer a fax queue.
+On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
@@ -116,12 +178,14 @@ shows that system's Fax tab. The tray's menu names waiting printouts under its s
 printout whose pages cannot be read is reported ("The printout could not be read. Print it again.")
 and let go, so the ones after it are not stuck behind it.
 
-Printouts live in the printer program's memory. Quitting NeoPBX while some wait asks first ("2
+Printouts live in the printer program's memory. Quitting NeoPBX while some wait, even if they
+are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
-the last phone system tells the program to stop accepting new printouts. The native app keeps the
-program running even if the list is empty, so pages still being converted are offered at the next
-sign-in too. It does not ask or discard at sign-out. A call, Settings or a change of tab leaves a
-draft in place. Only sending, deliberately closing or discarding releases the printout.
+the last phone system stops new admissions and removes the printer when the account can do so.
+Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
+sign-in without asking or discarding. The native app keeps the program running even if the list
+is empty, so pages still being converted are offered too. A call, Settings or a change of tab
+leaves a draft in place. Only sending, deliberately closing or discarding releases the printout.
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you
@@ -129,13 +193,13 @@ signed in) and ones printed while NeoPBX was closed. When the page starts listen
 printouts waiting since 08:15", and the Fax tab offers them with **Open**. Printing while NeoPBX is
 closed leaves the printout in the computer's print queue, where it waits until the app runs (CUPS's
 queue keeps trying, `printer-error-policy retry-job`); the app does not start by itself for it
-(#1081). The native app takes `waiting.count` and `waiting.since` from the program at startup
-and on return from `kept`. It waits for `ready` before handing over pages. An activation count
-replaces the startup count rather than adding to it. It offers waiting jobs however late they arrive.
-If the program cannot
-say how many jobs were in an existing queue, the native app offers deliveries from that queue
-instead of opening them. A count of zero means the next printout is new. No timer turns a waiting
-printout into a new one.
+(#1081). Both apps offer waiting jobs however late they arrive, even if a new job overtakes one.
+The native app reads `waiting.count` and `waiting.since` at startup and on return from `kept`.
+It waits for `ready` before handing over pages. The activation count replaces the startup count.
+With no per-job marker, the native app offers deliveries from an existing queue of unknown size
+and treats a known zero as empty. No timer turns a waiting printout into a new one in the native
+app. Without a count or a marker, Electron treats printouts in the first 45 seconds after startup
+and in the 20 seconds after each of them as waiting ones.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
@@ -147,14 +211,17 @@ restarts it.
 ## What each system needs
 
 The native app sets up a CUPS queue only if the account can already do so. Otherwise Settings
-says an administrator is needed. It does not offer the older Electron administrator step described
-below on Linux or macOS: that step grants control over all printers on the computer.
+says an administrator is needed. On Linux and macOS only Electron currently offers the administrator
+step described below. That step changes the account's fax queue, not its group memberships.
 
 | System | How the printer gets there | Rights | What the installers do |
 |---|---|---|---|
-| Linux | A CUPS queue `NeoPBX_Fax` (Linux's print dialogs show the queue's name; a second account of the computer gets `NeoPBX_Fax_<account>`), described as "NeoPBX Fax", whose driver CUPS builds from the printer itself (`ppd-name everywhere`). The program adds it over cupsd's local socket. | An account in CUPS's admin group (`lpadmin` on Debian and Ubuntu, where the first account is a member) adds it without a password. Any other account sees "Your account may not add printers. An administrator can allow it once." and **Set up the printer**, which asks for an administrator's password (pkexec) once and adds the account to the group. The elevated step reads the group from CUPS's `SystemGroup` itself, since only root may read `cups-files.conf` on Fedora and RHEL; there it is `sys`, which owns nothing but CUPS's own certificates. Either group makes the account an administrator of every CUPS queue of the computer. Without CUPS the app says to install it. | Removing the deb or rpm takes every account's fax queue out of CUPS; an upgrade keeps them. The AppImage has no uninstall step: turn the printer off in the settings before deleting it. |
-| macOS | The same CUPS queue, shown as "NeoPBX Fax". macOS's cupsd does not build the driver itself: `lpadmin -m everywhere` builds it from the printer's address without the secret, and the address with the secret goes in over the socket. | Administrators add it without a password. A standard account gets **Set up the printer**, which shows macOS's password dialog once and adds the account to `_lpadmin`. | None: a macOS app is removed by moving it to the Bin, which runs nothing. Turn the printer off in the settings first, or remove it in System Settings, Printers. |
+| Linux | A CUPS queue `NeoPBX_Fax` (Linux's print dialogs show the queue's name; a second account of the computer gets `NeoPBX_Fax_<account>`), described as "NeoPBX Fax", whose driver CUPS builds from the printer itself (`ppd-name everywhere`). The program adds it over cupsd's local socket. | An account that administers the computer (in `sudo`, `wheel` or `admin`) adds it itself, without a password. Any other account sees "An administrator adds the fax printer for your account once." and **Set up the printer**: pkexec asks for an administrator's password (on a deb or rpm with the sentence "NeoPBX wants to add its fax printer for your account, or take it out again."), and `neopbx-fax-printer cups-setup` adds the queue of the account at the prompt as root, under a fax queue's name only; from pkexec the program runs that step and nothing else, since polkit cannot limit its arguments. The account never joins CUPS's admin group, which would let it change every queue of the computer, another account's fax queue among them. Such a queue stays while the person is signed out: what they print waits in CUPS, and at the next sign-in the window says how many waited and since when, and offers them. Turning the printer off asks an administrator once. | Removing the deb or rpm takes every account's fax queue out of CUPS; an upgrade keeps them. The AppImage has no uninstall step: turn the printer off in the settings before deleting it. |
+| macOS | The same CUPS queue, shown as "NeoPBX Fax". macOS's cupsd does not build the driver itself: `lpadmin -m everywhere` builds it from the printer's address without the secret, and the address with the secret goes in over the socket. | Administrators add it themselves. A standard account gets **Set up the printer**, which shows macOS's password dialog once ("NeoPBX wants to add its fax printer for your account to this Mac."); the admin step adds the account's queue as root. The queue stays while the person is signed out, as on Linux. | None: a macOS app is removed by moving it to the Bin, which runs nothing. Turn the printer off in the settings first, or remove it in System Settings, Printers. |
 | Windows 10 and 11 | A printer "NeoPBX Fax" on Windows' own Microsoft Print To PDF driver, whose port is a file in the account's folder (`fax-printer\spool\printout.pdf` in the app's data). The program takes each printout from there and draws its pages with Windows' own PDF renderer (`Windows.Data.Pdf`). Its security descriptor lets only this account print to it. Windows' IPP class driver against the IPP printer was the first choice: Windows adds that printer and renders a printout, but on the GitHub runners its IPP port never sent the job (#1112). | Windows adds local printers only for administrators: the app tries with the account's rights, and when Windows refuses, **Set up the printer** asks for elevation (UAC) once. The printer's security descriptor lets the account delete it, so turning the printer off, signing out and uninstalling need no administrator; its port stays behind (only administrators delete ports) and the next set-up takes it again. If a printer cannot be removed, Settings says so and **Remove the printer** asks for elevation once. The elevated step takes the account's spool file from the account's profile in the machine's registry (by the SID of the app's token), refuses a junction anywhere on the way and a folder other than the one the app writes to, makes no folder itself (the app makes it first, as the account), and removes only a printer whose port is that file and whose security descriptor is the account's. When another account's printer has the name "NeoPBX Fax", it names the account's "NeoPBX Fax (<account>)". | Uninstalling runs `neopbx-fax-printer remove`, which removes this account's printer. An update keeps it. |
+
+Setup and removal leave the account's existing group memberships alone, including any rights an
+administrator already gave it to manage printers.
 
 The builds are unsigned (P60). Nothing of the printer needs a signature: Microsoft Print To PDF
 and CUPS's driverless printing are the systems' own. Unsigned builds still bring the warnings of
@@ -182,8 +249,8 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - Every print job over IPP needs the account's secret (32 random bytes, written as lowercase
   letters and digits): in CUPS as the password of the printer's address, which CUPS shows to no
   other account (`lpstat -v` shows `ipp://127.0.0.1:<port>/ipp/print`). Without it the printer
-  answers what it is and takes nothing. The secret is new each time the queue goes into CUPS, and
-  taking the queue out (turning the printer off, signing out of every phone system) deletes it.
+  answers what it is and takes nothing. The secret is new each time the queue goes into CUPS (at
+  every admin set-up too), and taking the queue out deletes it.
 - On a computer with several signed-in accounts each has a printer of its own. Another account
   cannot print through it: CUPS takes jobs for the queue only from its account
   (`requesting-user-name-allowed`) and checks who is on its socket instead of the name a program
@@ -192,15 +259,18 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - On Windows the printouts go into the account's own folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the
-  folder. The account may delete its printer but not change it. The second one to set up gets the
-  name "NeoPBX Fax (<account>)".
-- The secret is never on a command line another account could read: CUPS gets it over its
-  socket.
+  folder. The account may delete its printer but not change it. Even when run by an administrator,
+  removal checks that the printer grants the requesting account both print and delete rights
+  directly. The second account to set up gets the name "NeoPBX Fax (<account>)".
+- The secret is never on a command line or in a log: the app keeps it sealed with the system's key
+  store and hands it to the program on its standard input, CUPS gets it over its socket, and the
+  admin step on its standard input (on macOS in a file of the account's that it reads once and
+  deletes).
 - The app's channel needs a token that is new on every start and goes only through the pipe
   between the app and the program.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
-  sent or cancelled; nothing of them is written to disk. The printer's settings (secret, port,
-  UUID) are in `fax-printer/state.json` in the app's data, readable by the account only.
+  sent or cancelled; nothing of them is written to disk. The printer's settings (port, UUID,
+  name) are in `fax-printer/state.json` in the app's data, readable by the account only.
 
 On Windows the printer writes into the account's own folder and has no address and no secret;
 its security descriptor is what keeps other accounts out.

@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Thiết lập máy in",
 	"desktop.fax_state_ready": "{name} đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.",
 	"desktop.fax_state_missing": "Máy in chưa được thiết lập.",
+	"desktop.fax_state_kept": "{name} vẫn nằm trong các máy in của máy tính này khi bạn đã đăng xuất. Những gì bạn in sẽ chờ đến khi bạn đăng nhập lại.",
+	"desktop.fax_waited_one": "Bản in này đã chờ trong hàng đợi in từ {date}. Hãy kiểm tra trước khi gửi.",
+	"desktop.fax_waited_other": "{count} bản in đã chờ trong hàng đợi in, bản cũ nhất từ {date}. Hãy kiểm tra từng bản trước khi gửi.",
 	"desktop.fax_state_stuck": "{name} vẫn còn trong các máy in của máy tính này: tài khoản của bạn không được gỡ nó.",
 	"desktop.fax_remove": "Gỡ máy in",
-	"desktop.fax_state_needs_admin": "Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.",
+	"desktop.fax_state_needs_admin": "Quản trị viên thêm máy in fax cho tài khoản của bạn một lần.",
 	"desktop.fax_state_no_spooler": "Máy tính này không có hệ thống in. Hãy cài CUPS để dùng máy in fax.",
 	"desktop.fax_state_signed_out": "Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.",
 	"desktop.fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",
 	"desktop.fax_state_busy": "Đang thiết lập máy in",
+	"desktop.fax_state_storage_error": "NeoPBX không thể lưu thay đổi trong cài đặt máy in. Hãy thiết lập lại máy in.",
 	"desktop.fax_state_failed": "Không thể thiết lập máy in: {reason}"
 }

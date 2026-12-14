@@ -225,6 +225,7 @@
     "backup_not_found": "Cadangan tersebut tidak ditemukan.",
     "backup_passphrase_short": "Frasa sandi minimal 12 karakter.",
     "backup_passphrase_wrong": "Frasa sandi tidak dapat membuka cadangan ini.",
+    "backup_postgres_extension": "Ekstensi PostgreSQL {extension} menggunakan skema ini. Sebelum memulihkan, pindahkan ekstensi dan objeknya ke skema lain atau berikan skema tersendiri untuk NeoPBX.",
     "backup_postgres_tools": "pg_dump atau psql tidak ada atau lebih lama daripada server basis data. Pasang alat klien PostgreSQL.",
     "backup_schedule_invalid": "Jadwal tidak valid. Periksa waktu dan jumlah cadangan yang disimpan.",
     "backup_secret_env": "NEOPBX_SECRET disetel ke rahasia yang berbeda dari cadangan. Ubah atau hapus, lalu pulihkan lagi.",

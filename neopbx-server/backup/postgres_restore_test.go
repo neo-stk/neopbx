@@ -1,0 +1,416 @@
+package backup
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+)
+
+type disconnectedCopy struct{ pgx.Tx }
+
+func (tx disconnectedCopy) Conn() *pgx.Conn {
+	conn := tx.Tx.Conn()
+	_ = conn.Close(context.Background())
+	return conn
+}
+
+func TestPostgresRestoreDistinguishesFailedCopyFromBadRows(t *testing.T) {
+	ctx := t.Context()
+	for _, disconnect := range []bool{false, true} {
+		conn, err := pgx.Connect(ctx, freshSchemaDSN(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close(ctx)
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		var schema string
+		if err := tx.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, `CREATE TABLE sample (id integer)`); err != nil {
+			t.Fatal(err)
+		}
+		file, err := os.CreateTemp(t.TempDir(), "rows")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer file.Close()
+		length, err := file.WriteString("invalid-value\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if disconnect {
+			tx = disconnectedCopy{tx}
+		}
+		data := postgresData{tables: map[string]copyBlock{"sample": {columns: "id", size: int64(length)}}}
+		err = data.load(ctx, tx, file, schema)
+		if err == nil || !strings.Contains(err.Error(), "sample") || strings.Contains(err.Error(), "invalid-value") {
+			t.Fatal("copy failure should identify the table without printing the row")
+		}
+		if errors.Is(err, ErrCorrupt) == disconnect || disconnect && !strings.Contains(err.Error(), "try again") {
+			t.Fatal("only invalid rows should be reported as a damaged backup")
+		}
+	}
+}
+
+func TestPostgresRestoreTakesDataButNotStatements(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	source.setConfig("timezone", "Europe/Berlin")
+	sample := strings.Repeat("first\tline\nsecond\\line", 7000)
+	source.setConfig("sample", sample)
+	if _, err := source.env.Store.Exec(ctx, `COMMENT ON TABLE server_config IS 'test marker'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.env.Store.Exec(ctx, `ALTER SEQUENCE departments_id_seq RESTART WITH 42`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.env.Store.Exec(ctx, `CREATE TABLE extra_data (id serial PRIMARY KEY); INSERT INTO extra_data DEFAULT VALUES`); err != nil {
+		t.Fatal(err)
+	}
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	options := StageOptions{Secret: source.read("data/secret")}
+	result, err := target.restore(info.Path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skipped := result.Backup.SkippedPostgresLines; skipped["COMMENT"] == 0 || skipped["CREATE"] == 0 {
+		t.Error("restore report omitted skipped comments or definitions")
+	}
+	if skipped := result.Backup.SkippedPostgresLines; skipped["COPY"] != 1 || skipped["sequence_positions"] != 1 || skipped["table_rows"] != 1 {
+		t.Error("restore report omitted data outside the product schema")
+	}
+	if exists, err := target.env.Store.TableExists(ctx, "extra_data"); err != nil || exists {
+		t.Fatal("an extra table must not be restored")
+	}
+	var copied bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT obj_description('server_config'::regclass) IS NOT NULL`).Scan(&copied); err != nil {
+		t.Fatal(err)
+	}
+	if copied {
+		t.Error("restore applied a table comment from the dump")
+	}
+	if target.config("timezone") != "Europe/Berlin" || target.config("sample") != sample {
+		t.Error("restored settings differ")
+	}
+	var next int64
+	if err := target.env.Store.QueryRow(ctx, `SELECT nextval('departments_id_seq')`).Scan(&next); err != nil || next != 42 {
+		t.Fatalf("next department: %d, %v", next, err)
+	}
+	broken := rewritePayload(t, info.Path, func(dir string) {
+		path := filepath.Join(dir, filepath.FromSlash(postgresFile))
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := strings.Index(string(raw), "COPY ")
+		if start < 0 {
+			t.Fatal("no data in the test backup")
+		}
+		writeFile(t, path, string(raw[:start])+"COPY ")
+	})
+	target.setConfig("timezone", "UTC")
+	if _, err := target.restore(broken, options); !errors.Is(err, ErrCorrupt) || target.config("timezone") != "UTC" {
+		t.Fatal("an incomplete restore must leave the installation unchanged")
+	}
+	if _, err := source.env.Store.Exec(ctx, `UPDATE schema_migrations SET name = 'unknown' WHERE version = 1`); err != nil {
+		t.Fatal(err)
+	}
+	wrongHistory, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.restore(wrongHistory.Path, options); !errors.Is(err, ErrCorrupt) || target.config("timezone") != "UTC" {
+		t.Fatal("inconsistent migration history must roll the restore back")
+	}
+}
+
+func TestPostgresRestoreLostCommitReply(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	source.setConfig("timezone", "Europe/Berlin")
+	writeFile(t, filepath.Join(source.dir, "etc/custom/extra.conf"), "from backup")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"reconnect", "restart"} {
+		t.Run(mode, func(t *testing.T) {
+			target := newInstall(t, "postgres")
+			before := target.read("data/secret")
+			writeFile(t, filepath.Join(target.dir, "etc/custom/extra.conf"), "original")
+			staged, err := Stage(ctx, target.env, info.Path, StageOptions{Secret: source.read("data/secret")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+				t.Fatal(err)
+			}
+			target.close()
+			dsn := target.cfg().Database.DSN
+			lost := false
+			failpoint = func(step string) error {
+				if step == "commit reply" {
+					lost = true
+					if mode == "restart" {
+						target.cfg().Database.DSN = "host=" + t.TempDir()
+					}
+					return errors.New("reply lost")
+				}
+				return nil
+			}
+			result, err := Apply(ctx, target.env)
+			failpoint = nil
+			if !lost {
+				t.Fatal("did not reach commit")
+			}
+			if mode == "restart" {
+				pending, readErr := Pending(target.cfg().DataDir)
+				if err == nil || result != nil || readErr != nil || pending == nil || pending.State != "swapping" ||
+					target.read("data/secret"+oldSuffix) != before || target.read("etc/custom"+oldSuffix+"/extra.conf") != "original" ||
+					target.read("data/secret") != source.read("data/secret") || target.read("etc/custom/extra.conf") != "from backup" {
+					t.Fatal("an unknown commit must keep the plan and both sets of files")
+				}
+				target.cfg().Database.DSN = dsn
+				result, err = Apply(ctx, target.env)
+			}
+			target.open()
+			if err != nil || result == nil || result.Backup.ID != info.Manifest.ID || target.config("timezone") != "Europe/Berlin" ||
+				target.read("data/secret") != source.read("data/secret") || target.read("etc/custom/extra.conf") != "from backup" {
+				t.Fatal("lost commit reply separated the files from the committed database")
+			}
+		})
+	}
+}
+
+func TestPostgresRestoreRepeatingAnInterruptedBackup(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	options := StageOptions{Secret: source.read("data/secret")}
+	if _, err := target.restore(info.Path, options); err != nil {
+		t.Fatal(err)
+	}
+	target.setConfig("timezone", "UTC")
+	writeFile(t, filepath.Join(target.dir, "etc/custom/after.conf"), "newer")
+	staged, err := Stage(ctx, target.env, info.Path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+		t.Fatal(err)
+	}
+	target.close()
+	failpoint = func(step string) error {
+		if step == "before database" {
+			panic("crash")
+		}
+		return nil
+	}
+	func() {
+		defer func() { _ = recover() }()
+		_, _ = Apply(ctx, target.env)
+	}()
+	failpoint = nil
+	if target.read("etc/custom"+oldSuffix+"/after.conf") != "newer" {
+		t.Fatal("test must stop after the file swap")
+	}
+	result, err := Apply(ctx, target.env)
+	target.open()
+	if result != nil || !errors.Is(err, ErrInterrupted) || target.config("timezone") != "UTC" || target.read("etc/custom/after.conf") != "newer" {
+		t.Fatal("an earlier commit of the same backup must not finish the interrupted attempt")
+	}
+}
+
+func TestPostgresRestoreSkipsLongMetadataOnce(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	if _, err := source.env.Store.Exec(ctx, `COMMENT ON TABLE server_config IS '`+strings.Repeat("a", 70000)+`'`); err != nil {
+		t.Fatal(err)
+	}
+	source.setConfig("timezone", "UTC")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	result, err := target.restore(info.Path, StageOptions{Secret: source.read("data/secret")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Backup.SkippedPostgresLines["COMMENT"] != 1 || target.config("timezone") != "UTC" {
+		t.Fatal("expected one skipped comment followed by intact rows")
+	}
+}
+
+func TestPostgresRestoreRaisesLowSequence(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	if _, err := source.env.Store.Exec(ctx, `INSERT INTO departments (name, created_at, updated_at) VALUES ('Second', now(), now());
+		SELECT setval('departments_id_seq', 1, true)`); err != nil {
+		t.Fatal(err)
+	}
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	result, err := target.restore(info.Path, StageOptions{Secret: source.read("data/secret")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var next int64
+	if err := target.env.Store.QueryRow(ctx, `SELECT nextval('departments_id_seq')`).Scan(&next); err != nil || next != 3 {
+		t.Fatal("next department ID would collide with a restored row")
+	}
+	if adjusted := result.Backup.AdjustedPostgresSequences; len(adjusted) != 1 || adjusted[0] != "departments_id_seq" {
+		t.Fatal("the restore report must name the adjusted sequence")
+	}
+}
+
+func TestPostgresRestoreKeepsInstalledExtensions(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	source.setConfig("timezone", "Europe/Berlin")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	var available bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions
+		WHERE name = 'hstore' AND installed_version IS NULL)`).Scan(&available); err != nil {
+		t.Fatal(err)
+	}
+	if !available {
+		t.Skip("the test needs hstore available and not already installed")
+	}
+	if _, err := target.env.Store.Exec(ctx, `CREATE EXTENSION hstore`); err != nil {
+		t.Fatal(err)
+	}
+	target.setConfig("timezone", "UTC")
+	before := target.read("data/secret")
+	options := StageOptions{Secret: source.read("data/secret")}
+	if _, err := target.restore(info.Path, options); err == nil || !strings.Contains(err.Error(), "hstore") ||
+		!strings.Contains(err.Error(), "another schema") || !strings.Contains(err.Error(), "a schema of its own") {
+		t.Error("restore must name the extension and explain how to keep it")
+	}
+	var kept bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'hstore'
+		AND extnamespace = current_schema()::regnamespace)`).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if !kept || target.config("timezone") != "UTC" || target.read("data/secret") != before {
+		t.Fatal("restore changed the extension, settings or files")
+	}
+	other := newInstall(t, "postgres")
+	if _, err := other.restore(info.Path, options); err != nil || other.config("timezone") != "Europe/Berlin" {
+		t.Fatal("an extension in another schema must not prevent a restore")
+	}
+}
+
+func TestPostgresRestoreKeepsExtensionMembers(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := newInstall(t, "postgres")
+	var available bool
+	if err := owner.env.Store.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_available_extensions
+		WHERE name = 'hstore' AND installed_version IS NULL)`).Scan(&available); err != nil {
+		t.Fatal(err)
+	}
+	if !available {
+		t.Skip("the test needs hstore available and not already installed")
+	}
+	if _, err := owner.env.Store.Exec(ctx, `CREATE EXTENSION hstore`); err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	before := target.read("data/secret")
+	options := StageOptions{Secret: source.read("data/secret")}
+	staged, err := Stage(ctx, target.env, info.Path, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prepare(ctx, target.env, staged, ""); err != nil {
+		t.Fatal(err)
+	}
+	failpoint = func(step string) error {
+		if step == "before database" {
+			if _, err := target.env.Store.Exec(ctx, `CREATE TABLE member (id int); ALTER EXTENSION hstore ADD TABLE member`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return nil
+	}
+	defer func() { failpoint = nil }()
+	_, err = Apply(ctx, target.env)
+	if err == nil || !strings.Contains(err.Error(), "hstore") || target.read("data/secret") != before {
+		t.Error("the swap must refuse a new extension member and keep the original files")
+	}
+	var kept bool
+	if err := target.env.Store.QueryRow(ctx, `SELECT to_regclass('member') IS NOT NULL AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'hstore')`).Scan(&kept); err != nil || !kept {
+		t.Fatal("the extension and its member must still exist")
+	}
+	if _, err := Stage(ctx, target.env, info.Path, options); err == nil || !strings.Contains(err.Error(), "hstore") {
+		t.Error("the initial check must also refuse a member of an extension in another schema")
+	}
+}
+
+func TestPostgresRestoreLoadsAtBackupVersionBeforeUpgrading(t *testing.T) {
+	ctx := t.Context()
+	source := newInstall(t, "postgres")
+	known, err := store.Migrations(store.Postgres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.close()
+	source.cfg().Database.DSN = freshSchemaDSN(t)
+	source.env.Store, err = store.OpenPostgres(ctx, source.cfg().Database.DSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.close()
+	if _, err := source.env.Store.Exec(ctx, known[0].SQL); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.env.Store.Exec(ctx, `INSERT INTO schema_migrations VALUES (1, ?, now())`, known[0].Name); err != nil {
+		t.Fatal(err)
+	}
+	source.setConfig("timezone", "Europe/Berlin")
+	info, err := Create(ctx, source.env, CreateOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := newInstall(t, "postgres")
+	result, err := target.restore(info.Path, StageOptions{Secret: source.read("data/secret")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := target.env.Store.AppliedMigrations(ctx)
+	if err != nil || result.Backup.SchemaVersion != 1 || len(applied) != len(known) || target.config("timezone") != "Europe/Berlin" {
+		t.Fatalf("restore from version %d reached %d: %v", result.Backup.SchemaVersion, len(applied), err)
+	}
+}

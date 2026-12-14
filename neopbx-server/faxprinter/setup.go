@@ -64,6 +64,10 @@ const (
 	// StateStuck is a printer that should be out of the system and could
 	// not be taken out: the app says so, with the admin prompt as the action.
 	StateStuck = "stuck"
+	// StateKept is a printer that stays in the system while the person is
+	// signed out, because the account may not take it out itself (an
+	// administrator added it): what they print waits there.
+	StateKept = "kept"
 )
 
 // The errors a Setup answers with.
@@ -76,9 +80,21 @@ var (
 // Status is the printer's state for the app: one of the states, its name
 // when it is there, the reason when it failed.
 type Status struct {
-	State   string `json:"state"`
-	Name    string `json:"name,omitempty"`
-	Message string `json:"message,omitempty"`
+	Pending int      `json:"pending"`
+	State   string   `json:"state"`
+	Name    string   `json:"name,omitempty"`
+	Message string   `json:"message,omitempty"`
+	Waiting *Waiting `json:"waiting,omitempty"`
+}
+
+type Waiting struct {
+	Count int    `json:"count"`
+	Since string `json:"since,omitempty"`
+}
+
+type Delivery struct {
+	OfferOnly bool   `json:"offer_only"`
+	QueuedAt  string `json:"queued_at,omitempty"`
 }
 
 // Control keeps the printer in the system as the app asks: in while the
@@ -90,17 +106,24 @@ type Control struct {
 	// (the conformance tests and runs with a profile of their own).
 	Manage bool
 	// OnRegistered is told whether the printer is now in the system, and its name there.
-	OnRegistered func(in bool, queue string)
-	// Fresh makes, keeps and serves a new secret for the printer's address,
-	// each time the printer goes into the system; nil where the system's
-	// printer takes no secret (Windows). Taking the printer out drops it.
-	Fresh func() string
-	// Forget drops the secret once the printer is out.
-	Forget func()
+	OnRegistered func(in bool, queue string) error
+	Fresh        func() string
+	SetSecret    func(string)
 
-	mu     sync.Mutex
-	status Status
-	apply  sync.Mutex
+	mu          sync.Mutex
+	status      Status
+	attempted   bool
+	apply       sync.Mutex
+	activatedAt time.Time
+	offerIDs    map[int32]bool
+	clock       func() time.Time
+}
+
+func (c *Control) now() time.Time {
+	if c.clock != nil {
+		return c.clock()
+	}
+	return time.Now()
 }
 
 // Status is the last known state.
@@ -114,6 +137,105 @@ func (c *Control) Status() Status {
 		return Status{State: StateOff}
 	}
 	return c.status
+}
+
+func (c *Control) Waiting() *Waiting {
+	if c == nil {
+		return nil
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	return c.waiting()
+}
+
+func (c *Control) waiting() *Waiting {
+	cups, ok := c.Setup.(*CUPS)
+	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
+		return nil
+	}
+	jobs := c.snapshot(cups)
+	if jobs == nil {
+		return nil
+	}
+	count, since, err := waitingSummary(jobs)
+	if err != nil {
+		return nil
+	}
+	waiting := &Waiting{Count: count}
+	if waiting.Count > 0 {
+		waiting.Since = since.UTC().Format(time.RFC3339)
+	}
+	return waiting
+}
+
+func (c *Control) snapshot(cups *CUPS) map[int32]queuedJob {
+	jobs, err := cups.waitingJobs(c.Reg)
+	if err != nil {
+		return nil
+	}
+	paused := c.Status().State != StateReady
+	now := c.now().Unix()
+	for id, job := range jobs {
+		if paused || job.created <= 0 || int64(job.created) > now {
+			if c.offerIDs == nil {
+				c.offerIDs = make(map[int32]bool)
+			}
+			c.offerIDs[id] = true
+		}
+	}
+	return jobs
+}
+
+func (c *Control) accepting() bool {
+	if c == nil || !c.Manage {
+		return true
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.status.State == StateReady {
+		return true
+	}
+	c.attempted = true
+	return false
+}
+
+func (c *Control) activate(name string) Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var waiting *Waiting
+	for attempt := 0; attempt < 2; attempt++ {
+		c.attempted = false
+		c.mu.Unlock()
+		waiting = c.waiting()
+		c.mu.Lock()
+		if !c.attempted || waiting == nil {
+			break
+		}
+		waiting = nil
+	}
+	if c.status.State != StateReady {
+		c.activatedAt = c.now()
+	}
+	c.status = Status{State: StateReady, Name: name, Waiting: waiting}
+	return c.status
+}
+
+func (c *Control) delivery() *Delivery {
+	if c == nil || !c.Manage {
+		return nil
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	cups, ok := c.Setup.(*CUPS)
+	if !ok {
+		return nil
+	}
+	id, created := processingJob(c.snapshot(cups))
+	if created.IsZero() || c.activatedAt.IsZero() {
+		return &Delivery{OfferOnly: true}
+	}
+	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
+	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(time.RFC3339)}
 }
 
 func (c *Control) set(s Status) Status {
@@ -154,26 +276,30 @@ func (c *Control) Apply(want, admin bool) Status {
 		}
 		return c.set(Status{State: StateOff})
 	}
+	if cups, ok := c.Setup.(*CUPS); ok && cups.Socket == "" && cups.Dir != "" {
+		cups.Socket = FindCUPSSocket()
+	}
 	// A name from an earlier time that another account's printer has since:
 	// that printer is not this account's to change or remove
 	if c.Reg.Queue != "" && c.Setup.Taken(c.Reg) {
 		c.Reg.Queue = ""
 	}
 	if !want {
-		remove := c.Setup.Remove
-		if admin {
-			remove = c.Setup.RemoveAsAdmin
+		// The account's own rights first; the admin prompt only when they are not enough
+		err := c.Setup.Remove(c.Reg)
+		if admin && errors.Is(err, ErrNeedsAdmin) {
+			err = c.Setup.RemoveAsAdmin(c.Reg)
 		}
-		if err := remove(c.Reg); err != nil {
+		if err != nil {
 			st := statusOf(err)
 			// Never quietly: the printer is still there and the app says so
 			return c.set(Status{State: StateStuck, Name: c.Setup.DisplayName(c.Reg), Message: st.Message})
 		}
-		if c.OnRegistered != nil {
-			c.OnRegistered(false, c.Reg.Queue)
+		if c.OnRegistered != nil && c.OnRegistered(false, c.Reg.Queue) != nil {
+			return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 		}
-		if c.Fresh != nil && c.Forget != nil {
-			c.Forget()
+		if c.SetSecret != nil {
+			c.SetSecret("")
 			c.Reg.Secret = ""
 		}
 		return c.set(Status{State: StateOff})
@@ -191,16 +317,23 @@ func (c *Control) Apply(want, admin bool) Status {
 	// The queue's address takes a new secret each time it goes in, and when
 	// the secret was lost the queue there gets the new one
 	if state != StateReady || c.Fresh != nil && c.Reg.Secret == "" {
+		candidate := c.Reg
 		if c.Fresh != nil {
-			c.Reg.Secret = c.Fresh()
+			candidate.Secret = c.Fresh()
 		}
 		if admin {
-			err = c.Setup.AddAsAdmin(c.Reg)
+			err = c.Setup.AddAsAdmin(candidate)
 		} else {
-			err = c.Setup.Add(c.Reg)
+			err = c.Setup.Add(candidate)
 		}
 		if err != nil {
-			return c.set(statusOf(err))
+			status := statusOf(err)
+			status.Message = redact(status.Message, candidate.Secret)
+			return c.set(status)
+		}
+		c.Reg = candidate
+		if c.SetSecret != nil {
+			c.SetSecret(candidate.Secret)
 		}
 	}
 	// Windows' elevated step may have named the printer itself
@@ -209,10 +342,30 @@ func (c *Control) Apply(want, admin bool) Status {
 			c.Reg.Queue = name
 		}
 	}
-	if c.OnRegistered != nil {
-		c.OnRegistered(true, c.Reg.Queue)
+	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
+		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
-	return c.set(Status{State: StateReady, Name: c.Setup.DisplayName(c.Reg)})
+	return c.activate(c.Setup.DisplayName(c.Reg))
+}
+
+// Leave is the person signing out of every phone system: the printer goes
+// when the account may take it out, and stays otherwise (an administrator
+// added it for the account), with what is printed waiting in the system.
+// Either way the program takes no printout until the person is back.
+func (c *Control) Leave(admin bool) Status {
+	if c == nil {
+		return Status{State: StateOff}
+	}
+	st := c.Apply(false, admin)
+	if st.State != StateStuck || admin {
+		return st
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	if s, _ := c.Setup.State(c.Reg); s != StateReady {
+		return st
+	}
+	return c.set(Status{State: StateKept, Name: c.Setup.DisplayName(c.Reg)})
 }
 
 // run starts a program with input on standard input, never in its arguments.

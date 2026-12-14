@@ -167,6 +167,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
   bool _busy = false;
   bool _disposed = false;
   bool _removed = false;
+  bool _exiting = false;
+  bool _resuming = false;
+  Timer? _resumeRetry;
   Timer? _retry;
   int _generation = 0;
   DateTime? _activeSince;
@@ -184,6 +187,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _disposed = true;
       timer.cancel();
       _retry?.cancel();
+      _resumeRetry?.cancel();
       unawaited(_events?.cancel());
       unawaited(_link?.stop());
     });
@@ -204,9 +208,51 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   void refresh() => ref.invalidate(printerAccessProvider);
 
-  Future<int?> countForQuit() async {
-    if (state.unlisted) await _tail.timeout(const Duration(milliseconds: 750), onTimeout: () {});
-    return state.unlisted ? null : state.count;
+  Future<bool> confirmQuit(Future<bool> Function(int? count) ask) async {
+    final link = _link;
+    if (link == null) return ask(state.unlisted ? null : state.count);
+    if (_resuming) return false;
+    _resumeRetry?.cancel();
+    try {
+      final count = await link.quit(PrinterQuit.pause);
+      if (count == null) {
+        if (state.unlisted) await _tail.timeout(const Duration(milliseconds: 750), onTimeout: () {});
+        return await ask(state.unlisted ? null : state.count);
+      }
+      if (count > 0) {
+        if (!await ask(count)) {
+          await _resume(link);
+          return false;
+        }
+        await link.quit(PrinterQuit.discard);
+      }
+      if (_link != link || _disposed) return false;
+      _exiting = true;
+      _link = null;
+      unawaited(_events?.cancel());
+      await link.stop();
+      return true;
+    } on Object {
+      _notice = (reason: 'failed', max: null);
+      await _resume(link);
+      return false;
+    }
+  }
+
+  Future<void> _resume(PrinterLink link, [int delay = 1]) async {
+    if (_disposed || _link != link) return;
+    _resuming = true;
+    try {
+      await link.quit(PrinterQuit.resume);
+      _resumeRetry = null;
+    } on Object {
+      if (_disposed || _link != link) return;
+      if (_resumeRetry == null) _notice = (reason: 'failed', max: null);
+      _resumeRetry = Timer(Duration(seconds: delay), () => unawaited(_resume(link, delay < 32 ? delay * 2 : 32)));
+    } finally {
+      _resuming = false;
+      _publish();
+    }
   }
 
   Future<void> _run(Future<void> Function() action) {
@@ -230,7 +276,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   void _publish() {
     if (_disposed) return;
     state = PrinterView(
-      status: _status,
+      status: _resumeRetry == null ? _status : const PrinterStatus('failed'),
       waiting: _queue.waiting,
       outstanding: _queue.outstanding,
       since: _queue.since,
@@ -250,6 +296,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   }
 
   Future<void> _apply({required bool admin}) async {
+    if (_exiting) return;
     final access = _access;
     final want = access.want;
     if (want == null) {
@@ -338,6 +385,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   Future<void> _lost(PrinterLink link) async {
     if (_link != link) return;
+    _resumeRetry?.cancel();
+    _resumeRetry = null;
     _link = null;
     _removed = false;
     _confirmedRevision = _listRevision;
