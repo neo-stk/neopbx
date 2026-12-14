@@ -377,11 +377,16 @@ func (h *handlers) dialOut(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) recordings(w http.ResponseWriter, r *http.Request) {
-	m, ok := h.meeting(w, r)
+	id, ok := routeutil.ID(w, r, "id", "api_errors.meeting_not_found", "meeting_not_found")
 	if !ok {
 		return
 	}
-	if !h.mayPlay(r, m) {
+	m, err := meetings.Get(r.Context(), h.d.Store, id)
+	if err != nil {
+		fail(w, r, "read meeting", err)
+		return
+	}
+	if !mayAccessRecording(r, m, "recording.view") {
 		fail(w, r, "", meetings.ErrNotFound)
 		return
 	}
@@ -393,11 +398,9 @@ func (h *handlers) recordings(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, kit.Page[*meetings.Recording]{Items: list, Total: len(list), Limit: len(list), Offset: 0})
 }
 
-// mayPlay reports whether the viewer may play a meeting's recordings: its
-// organiser, and recording.view in its department.
-func (h *handlers) mayPlay(r *http.Request, m *meetings.Meeting) bool {
+func mayAccessRecording(r *http.Request, m *meetings.Meeting, permission string) bool {
 	v := viewer(r)
-	return m.OrganiserID() == v.AccountID || v.Grants.HasIn("recording.view", m.Department())
+	return (v.Grants.ActsForSelf() && m.OrganiserID() == v.AccountID) || v.Grants.HasIn(permission, m.Department())
 }
 
 // recording reads {id} as a recording and its meeting.
@@ -416,7 +419,7 @@ func (h *handlers) recording(w http.ResponseWriter, r *http.Request) (*meetings.
 		fail(w, r, "read meeting", err)
 		return nil, nil, false
 	}
-	if !h.mayPlay(r, m) {
+	if !mayAccessRecording(r, m, "recording.view") {
 		fail(w, r, "", meetings.ErrRecordingNotFound)
 		return nil, nil, false
 	}
@@ -454,8 +457,7 @@ func (h *handlers) deleteRecording(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v := viewer(r)
-	if m.OrganiserID() != v.AccountID && !v.Grants.HasIn("recording.delete", m.Department()) {
+	if !mayAccessRecording(r, m, "recording.delete") {
 		routeutil.Forbidden(w, r)
 		return
 	}
