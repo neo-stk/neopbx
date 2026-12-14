@@ -1442,6 +1442,7 @@ jobs:
       - name: CUPS, its filters and ipptool for the fax printer
         if: runner.os == 'Linux' && contains(fromJSON(needs.changes.outputs.jobs), 'desktop-fax')
         run: |
+          bash .github/actions/apt/sources.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cups cups-client cups-filters cups-ipp-utils ghostscript
           # and in sudo, as a computer's administrator is (the runner's sudo comes from a sudoers file,
