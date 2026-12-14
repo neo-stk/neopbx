@@ -151,8 +151,8 @@ What the native app does:
   (`keep` at a sign-out: a printer an administrator added for the account stays);
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
   (`POST /app/printer` with `admin`) where the account needs an administrator once;
-- delete the printout after sending, **Discard** or deliberately closing the full sender
-  (`DELETE /app/printouts/{id}`), not when closing the preview;
+- delete the printout after sending or **Discard** (`DELETE /app/printouts/{id}`), not when
+  closing the preview or the full sender;
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
@@ -208,9 +208,8 @@ ask the administrator to keep AppData local for this account.
 A second printout waits. Choose **Add pages** in the preview, or **Add its pages to this fax** in
 the full sender, for a document printed in parts. Closing the preview or pressing Escape keeps
 the printout in **Fax**. **Open** there brings the preview back. **Send fax** or **Discard** releases
-the current printout, including joined pages. Deliberately closing the full native sender also
-releases its printout. In Electron, closing the web caller's sender
-puts its printouts back among the waiting ones. Both offer older printouts in Fax with **Open**
+the current printout, including joined pages. Closing the full native sender keeps it in **Fax**
+too, as closing the web caller's sender does in Electron. Both offer older printouts in Fax with **Open**
 and **Discard** (asked first).
 
 A printout that is not opened is never silent. The native app offers waiting printouts with their
@@ -228,7 +227,7 @@ the last phone system stops new admissions and removes the printer when the acco
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
 sign-in without asking or discarding. The native app stops the program only after a fresh list
 is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
-leaves a draft in place. Only sending, deliberately closing or discarding releases the printout.
+leaves a draft in place. Only sending or discarding releases the printout.
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you

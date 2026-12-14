@@ -144,7 +144,6 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   int _scans = 0;
   FaxSenderSeedValue? _seed;
   bool _sent = false;
-  bool _closed = false;
   late final _drafts = ref.read(openFaxDraftsProvider);
   FaxDocument? _printed;
   bool _joining = false;
@@ -181,7 +180,9 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     _to.dispose();
     _note.dispose();
     _drafts.remove(this);
-    if (!_sent && (_closed || _seed?.printoutId == null)) {
+    // Closing keeps a printout waiting in Fax: only Discard or a sent fax
+    // removes it.
+    if (!_sent && _seed?.printoutId == null) {
       _seed?.onDone?.call(false);
     } else {
       _seed?.onDetached?.call(_sent);
@@ -395,7 +396,6 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
   }
 
   void _close() {
-    _closed = true;
     if (context.canPop()) {
       context.pop();
     } else {

@@ -578,6 +578,24 @@ void main() {
     expect(popup.opened, 2);
   }, variant: linux);
 
+  testWidgets('popup More options, then closing New fax, keeps the printout in Fax', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup(more: true);
+    final repo = FakeFaxRepository();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    printer.printPage('invoice');
+    await _settle(tester);
+    expect(repo.previews.last.documents.single.name, 'invoice.tif');
+    expect(popup.visible, isFalse);
+    await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
+    await _settle(tester);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'invoice');
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 2);
+  }, variant: linux);
+
   testWidgets('popup leaves a second print waiting unless Add pages is chosen', (tester) async {
     final printer = _Printer();
     final popup = _Popup();
@@ -847,7 +865,7 @@ void main() {
     expect(printer.removed, isEmpty);
   }, variant: linux);
 
-  testWidgets('a call and Settings keep the printed draft until the person closes it', (tester) async {
+  testWidgets('a call and Settings keep the printed draft, and closing it keeps the printout in Fax', (tester) async {
     final calls = StreamController<CallViewState?>.broadcast();
     addTearDown(calls.close);
     final printer = _Printer();
@@ -873,7 +891,8 @@ void main() {
     expect(printer.removed, isEmpty);
     await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
     await _settle(tester);
-    expect(printer.removed, ['invoice']);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'invoice');
   }, variant: linux);
 
   testWidgets('a printout preserves a draft on a different tab', (tester) async {
@@ -1337,7 +1356,7 @@ void main() {
     }, variant: linux);
   }
 
-  testWidgets('a late send cannot delete twice or release a different draft', (tester) async {
+  testWidgets('a late send removes its printout closed back into Fax but never a different draft', (tester) async {
     final printer = _Printer()..onSignOut = 'off';
     final repo = _DelayedSend();
     final container = await _desktop(tester, printer, repo);
@@ -1345,7 +1364,8 @@ void main() {
     await _reopen(tester, container);
     await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
     await _settle(tester);
-    expect(printer.removed, ['outgoing']);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'outgoing');
     printer.printPage('other');
     await _settle(tester);
     expect(container.read(faxPrinterProvider).held, 'other');
@@ -1807,10 +1827,10 @@ cat >/dev/null
     expect(repo.previews.single.documents.single.name, 'fresh.tif');
   }, variant: linux);
 
-  testWidgets('a new TIFF opens Fax, joins only on request, and close releases the next printout', (tester) async {
+  testWidgets('a new TIFF opens Fax, joins only on request, and close keeps both printouts waiting', (tester) async {
     final printer = _Printer();
     final repo = FakeFaxRepository();
-    await _desktop(tester, printer, repo);
+    final container = await _desktop(tester, printer, repo);
     printer.printPage('invoice');
     await _settle(tester);
     expect(find.text('invoice.tif'), findsOneWidget);
@@ -1826,8 +1846,8 @@ cat >/dev/null
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
     await _settle(tester);
-    expect(printer.removed, ['invoice']);
-    expect(find.text('letter.tif'), findsOneWidget);
+    expect(printer.removed, isEmpty);
+    expect([for (final item in container.read(faxPrinterProvider).waiting) item.id], ['invoice', 'letter']);
     expect(repo.sent, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
