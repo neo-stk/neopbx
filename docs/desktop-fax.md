@@ -66,8 +66,8 @@ A cancelled, discarded, joined-away or sent job disappears from the next set. A 
 also names the ID at the top level: `{"type":"refused","id":"0123456789abcdef","reason":"unreadable","jobs":[]}`.
 The other reasons are `too_many_pages` and `full`. Reconcile the whole set even on a refusal.
 A slow reader can miss intermediate sets but never a refusal, and the last event always
-carries the current set. An event can repeat the previous set unchanged: reconcile by ID and
-never treat a repeat as a new job. A reader that stays far behind loses the stream. Reconnect
+carries the current set. The program sends a set only when it changed, but reconcile by ID
+anyway and never treat a known ID as a new job. A reader that stays far behind loses the stream. Reconnect
 for the current set, not a history.
 
 At a sign-in change, buffer events and read `GET /app/jobs`. Offer all IDs already present,
@@ -78,7 +78,7 @@ program ID until the program admits it.
 
 The first line and printer replies include `waiting` when the program knows the print queue's
 contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
-unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
+unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339 with milliseconds).
 On startup and after a pause (`kept`, `stuck` or failed set-up), the program answers printer
 queries but accepts no CUPS jobs until it has checked the queue and counted the waiting jobs.
 If a delivery interrupts the count, the program counts once more before accepting jobs.
@@ -88,7 +88,7 @@ reply's `waiting` rather than adding it to the hello count. The count is for the
 only. A phone system going offline does not undo `kept`.
 
 For each managed printout, the events, `GET /app/jobs` and `GET /app/printouts` give `offer_only` from acceptance and, when known,
-`queued_at` (UTC, RFC 3339). Use that time for the waiting row, otherwise `received_at`.
+`queued_at` (UTC, RFC 3339 with milliseconds, `.000` where the print system keeps whole seconds). Use that time for the waiting row, otherwise `received_at`.
 Always offer `offer_only: true`, even after a zero count. Never open or send it automatically.
 Only `false` identifies a fresh job. On CUPS the program checks the single processing
 job in the local queue. Its creation time must be later than the last activation of the printer
