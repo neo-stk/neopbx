@@ -211,7 +211,9 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   Future<bool> decide() async {
     var confirmed = false;
     try {
-      confirmed = await _confirmQuit(ref, ref.read(desktopWindowProvider));
+      confirmed = await ref
+          .read(faxPrinterProvider.notifier)
+          .confirmQuit((count) => _confirmQuit(ref, ref.read(desktopWindowProvider), count));
       return confirmed;
     } finally {
       if (!confirmed) decision = null;
@@ -221,8 +223,7 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   return () => decision ??= decide();
 });
 
-Future<bool> _confirmQuit(Ref ref, DesktopWindow window) async {
-  final count = await ref.read(faxPrinterProvider.notifier).countForQuit();
+Future<bool> _confirmQuit(Ref ref, DesktopWindow window, int? count) async {
   if (count != 0) {
     await window.show();
     if (ref.read(stripDockedProvider) && !ref.read(stripProvider).expanded) {
