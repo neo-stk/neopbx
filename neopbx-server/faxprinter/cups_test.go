@@ -985,6 +985,36 @@ func TestWindowsWakesTheAppIfItLeftWhileTheSpoolerWasWriting(t *testing.T) {
 	}
 }
 
+// A file that waits for the app at sign-in keeps every other job held, so
+// none writes over it.
+func TestWindowsHoldsNewPrintsWhileAFileWaitsForTheApp(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	if err := os.Mkdir(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("%PDF waits"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	queue := &fakeSpooler{file: file}
+	knocked := make(chan struct{})
+	spool := &Spool{Queue: queue, Jobs: NewJobs(), File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
+		Ready: func() bool { return false }, Knock: sync.OnceFunc(func() { close(knocked) }),
+		Render: func(string, string) ([]string, error) { return nil, ErrSpoolTooManyPages }}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	<-knocked
+	before := queue.held()
+	time.Sleep(200 * time.Millisecond)
+	if holds := queue.held() - before; holds < 10 {
+		t.Fatalf("%d holds in 200 ms while the file waited for the app", holds)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("the file went without an app: %v", err)
+	}
+}
+
 func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {0}}

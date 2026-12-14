@@ -245,6 +245,10 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				if s.Knock != nil {
 					s.Knock()
 				}
+				// The file waits for the app: every other job stays held, or it writes over it
+				if gate {
+					hold()
+				}
 				continue
 			}
 			if fi.Size() != lastSize || !fi.ModTime().Equal(lastMod) {
