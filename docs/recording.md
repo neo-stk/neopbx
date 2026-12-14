@@ -153,6 +153,8 @@ start again, and on-demand recording answers `call_is_fax`
   asking starts a recording, with the reason `rule`. The same holds when a call moves to a phone
   number ([own-devices.md](own-devices.md)): whoever answers there was not asked, also when the
   person who moved it gave the yes.
+- A supervisor who barges in is recorded only if a rule of their own records them without asking
+  ([supervisor.md](supervisor.md)).
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.

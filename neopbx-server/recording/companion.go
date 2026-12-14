@@ -147,6 +147,28 @@ func partyKey(c *engine.Call) string {
 	return strings.Join(ids, ",")
 }
 
+// bargeAllowed reports whether the call may be recorded with the
+// supervisors who barge into it (P139): only when each one's own rule
+// records them without asking. Neither the rules of the other parties nor
+// a caller's yes cover them.
+func (r *recorder) bargeAllowed(c *engine.Call) bool {
+	rec := c.Record()
+	for _, ext := range c.Barging() {
+		p := Party{ExtensionID: ext}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		if x, err := c.Directory().Extension(ctx, ext); err == nil {
+			p.DepartmentID = x.DepartmentID
+		}
+		cancel()
+		own := Decide(r.svc.rules(), Facts{Direction: string(rec.Direction), Emergency: rec.Emergency, TrunkID: rec.TrunkID,
+			DepartmentID: rec.DepartmentID, Parties: []Party{p}})
+		if !own.Auto {
+			return false
+		}
+	}
+	return true
+}
+
 // facts collects what the rules look at.
 func (r *recorder) facts(c *engine.Call) Facts {
 	rec := c.Record()
@@ -310,10 +332,15 @@ func (r *recorder) Changed(c *engine.Call) {
 }
 
 // begin plays the announcement the rules ask for, or starts the span at
-// once.
+// once. While a supervisor barges in whom no rule of their own records,
+// nothing starts; the recorder decides again when the barge ends.
 func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleID string) {
 	r.reason, r.by, r.account = reason, by, account
 	r.ruleID = ruleID
+	if !r.bargeAllowed(c) {
+		r.continuing = true
+		return
+	}
 	key := ""
 	switch {
 	case r.decision.Announcement == AnnounceNoticeKey && !r.announced:
@@ -575,7 +602,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if r.pending != nil {
 			return ErrAnnouncing
 		}
-		if !r.decision.MayStart(ext) || refused(c) {
+		if !r.decision.MayStart(ext) || refused(c) || !r.bargeAllowed(c) {
 			return ErrNotAllowed
 		}
 		if !r.svc.MayRecord() {

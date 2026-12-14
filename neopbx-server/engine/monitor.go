@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -12,9 +13,10 @@ import (
 // Helpers for a call that listens to another call: listen, whisper and
 // barge (package monitor, docs/supervisor.md). The monitoring call is a
 // call of its own, with the supervisor's device as its caller and a snoop
-// channel on one party of the other call as a second leg. The other call
-// never learns about it: its legs, parties, record and live events stay
-// as they are.
+// channel on one party of the other call as a second leg. The other call's
+// legs, parties, record and live events stay as they are; only a barge,
+// which puts the supervisor's voice into it, is told to its companions
+// (Barging), so its recording can end first.
 
 // RoleSnoop is a snoop channel that a monitoring call made on a party of
 // another call.
@@ -194,6 +196,19 @@ func (c *Call) Snoop(t Target, spy, whisper asterisk.Direction) (*Leg, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A barge puts the supervisor's voice into the call: what was
+	// recorded so far ends first, and the recorder decides about the call
+	// with the supervisor in it (Barging)
+	var into *Call
+	if whisper == asterisk.DirectionBoth {
+		into = c.e.calls[cur.CallID]
+	}
+	if into != nil {
+		if err := into.beforePartyChange(false); err != nil {
+			into.partiesChanged()
+			return nil, err
+		}
+	}
 	c.seq++
 	now := c.e.now()
 	l := &Leg{
@@ -215,9 +230,33 @@ func (c *Call) Snoop(t Target, spy, whisper asterisk.Direction) (*Leg, error) {
 		l.gone(now)
 		l.Destroyed = true
 		c.syncLeg(l)
+		if into != nil {
+			into.partiesChanged()
+		}
 		return l, err
 	}
+	if into != nil {
+		l.bargeInto = into.ID
+		into.partiesChanged()
+	}
 	return l, nil
+}
+
+// Barging lists the extensions of the supervisors who barge into the call
+// now: their voice goes into it through a snoop channel.
+func (c *Call) Barging() []string {
+	var out []string
+	for _, m := range c.e.calls {
+		for _, l := range m.legs {
+			if l.bargeInto == c.ID && !l.Gone {
+				if mon := m.MonitorOf(); mon != nil && m.caller != nil {
+					out = append(out, m.caller.Device.ExtensionID)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // PlayInto plays media into the bridge of another live call, such as the

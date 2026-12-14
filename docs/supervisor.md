@@ -48,6 +48,13 @@ of its own:
   call when someone starts to listen. The supervisor's call shows only to the supervisor and to
   call.listen in the department of the call listened to, in `GET /api/calls/live` and on the
   events socket (the engine's `CallSnapshot.Monitor`).
+- **A barge and the recording.** Barging puts the supervisor's voice into the call, so the
+  recorder treats it like someone joining: the recording of the call ends before the supervisor
+  is heard, and while they barge in the call is recorded only if a rule of the supervisor's own
+  records them without asking (neither the other parties' rules nor a caller's yes cover them).
+  When they leave or switch to listening or whispering, the rules decide again. While a recording
+  cannot be stopped, the barge is refused ([recording.md](recording.md)). Listening and whispering
+  put no voice into the call and change nothing.
 - **Never an emergency call**, and never a call the supervisor takes part in or another listen-in
   call. The engine refuses them in `Call.TargetOf` and again when it makes the snoop channel, so a
   call that became an emergency call in between is refused too.
