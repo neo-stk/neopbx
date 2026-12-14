@@ -2,11 +2,14 @@ package faxprinter
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -423,7 +426,28 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// TokenProof is what the program answers to a nonce at /app/proof: proof
+// that it knows the channel's token, without the token itself. The app and
+// a second program send the token only to a program that answered it, never
+// to whatever else listens on a port an old agent.json names.
+func TokenProof(token, nonce string) string {
+	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte("neopbx-fax-printer proof\n" + nonce))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+var nonceRE = regexp.MustCompile(`^[0-9a-f]{32,128}$`)
+
 func (s *Server) app(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimPrefix(r.URL.Path, "/app") == "/proof" && r.Method == http.MethodGet {
+		nonce := r.URL.Query().Get("nonce")
+		if !nonceRE.MatchString(nonce) {
+			plain(w, 400, "A nonce of 32 to 128 hex digits.")
+			return
+		}
+		writeJSON(w, 200, map[string]string{"proof": TokenProof(s.AppToken, nonce)})
+		return
+	}
 	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || !same(tok, s.AppToken) {
 		plain(w, 401, "Not the app.")

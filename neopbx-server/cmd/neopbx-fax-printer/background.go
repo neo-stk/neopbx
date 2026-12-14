@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -65,7 +67,10 @@ func selfVersion() string {
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
-// liveAgent is the program running at sign-in for a folder, nil when none answers.
+// liveAgent is the program running at sign-in for a folder, nil when none
+// answers. The token goes only to a program that first proved it knows it
+// (/app/proof): whatever else may listen on the port of an old agent.json
+// gets a nonce and nothing more.
 func liveAgent(dir string) *agentInfo {
 	b, err := os.ReadFile(agentFile(dir))
 	if err != nil {
@@ -75,18 +80,32 @@ func liveAgent(dir string) *agentInfo {
 	if json.Unmarshal(b, &a) != nil || a.Port < 1 || a.Port > 65535 || a.Token == "" {
 		return nil
 	}
-	req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/app/printouts", a.Port), nil)
-	req.Header.Set("Authorization", "Bearer "+a.Token)
-	c := &http.Client{Timeout: 3 * time.Second}
-	res, err := c.Do(req)
-	if err != nil {
-		return nil
-	}
-	res.Body.Close()
-	if res.StatusCode != 200 {
+	if !proves(a) {
 		return nil
 	}
 	return &a
+}
+
+// proves asks the program in agent.json to show it knows the token.
+func proves(a agentInfo) bool {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return false
+	}
+	nonce := hex.EncodeToString(raw)
+	c := &http.Client{Timeout: 3 * time.Second}
+	res, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/app/proof?nonce=%s", a.Port, nonce))
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	var answer struct {
+		Proof string `json:"proof"`
+	}
+	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&answer) != nil {
+		return false
+	}
+	return hmac.Equal([]byte(answer.Proof), []byte(faxprinter.TokenProof(a.Token, nonce)))
 }
 
 func stopAgent(dir string) error {

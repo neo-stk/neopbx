@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -117,6 +118,11 @@ describe('the link to the printer at sign-in', () => {
 		let enabled = false;
 		let held = true;
 		const srv = http.createServer((req, res) => {
+			const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
+			if (proof) {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				return res.end(JSON.stringify({ proof: crypto.createHmac('sha256', 'tok').update(`neopbx-fax-printer proof\n${proof[1]}`).digest('hex') }));
+			}
 			if (req.headers.authorization !== 'Bearer tok') {
 				res.writeHead(401);
 				return res.end();
@@ -166,6 +172,27 @@ describe('the link to the printer at sign-in', () => {
 		expect(await link.quitAgent()).toBe(true);
 		expect(fs.existsSync(path.join(dir, 'agent.json'))).toBe(false);
 		expect(quit).toBe(1);
+		srv.closeAllConnections();
+		srv.close();
+	});
+
+	it('sends the token from an old agent.json to nothing that cannot prove it knows it', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-agent-'));
+		const http = await import('node:http');
+		const seen: string[] = [];
+		// Another program on the port of an agent.json left behind: it says yes to everything
+		const srv = http.createServer((req, res) => {
+			seen.push(`${req.url} ${req.headers.authorization ?? ''}`);
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(req.url?.startsWith('/app/proof') ? '{"proof":"00"}' : req.url === '/app/printer' ? '{"state":"ready"}' : '[]');
+		});
+		await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+		const port = (srv.address() as { port: number }).port;
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port, token: 'left-behind', version: 'b1' }));
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], () => undefined, () => undefined);
+		expect(await link.attach()).toBe(false);
+		expect(seen.length).toBeGreaterThan(0);
+		expect(seen.filter((line) => line.includes('left-behind') || line.includes('Bearer'))).toEqual([]);
 		srv.closeAllConnections();
 		srv.close();
 	});

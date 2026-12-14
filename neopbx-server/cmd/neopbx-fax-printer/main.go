@@ -254,13 +254,9 @@ func runCmd(args []string) int {
 	if *background && !canStartAgent() {
 		return refuseElevatedStart()
 	}
-	// One printer program a folder: the app attaches to the one that runs
-	if *background && liveAgent(*dir) != nil {
-		return 0
-	}
 	if *background {
-		// Only one program at sign-in a folder: launchd's and the one the app starts can start at once,
-		// and the second would move the printer to another port
+		// One program at sign-in a folder, decided by the folder's lock alone: launchd's and the one the
+		// app starts can start at once, and whatever answers on a port says nothing about who runs
 		locked, err := lockAgent(*dir)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -269,6 +265,8 @@ func runCmd(args []string) int {
 		if !locked {
 			return 0
 		}
+		// No program of the account runs: an agent.json left behind (a crash, a sign-out) goes
+		_ = os.Remove(agentFile(*dir))
 		logToFolder(*dir)
 	}
 	st, err := faxprinter.LoadState(*dir)
@@ -312,15 +310,6 @@ func runCmd(args []string) int {
 		if attempt >= 5 || !errors.Is(err, syscall.EADDRINUSE) && !strings.Contains(err.Error(), "address already in use") && !strings.Contains(err.Error(), "Only one usage") {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
-		}
-		// Two programs at sign-in started at once (launchd's and the app's): the first one stays, at its port
-		if *background && attempt == 0 {
-			for range 30 {
-				if liveAgent(*dir) != nil {
-					return 0
-				}
-				time.Sleep(100 * time.Millisecond)
-			}
 		}
 		// Another program took the port: the printer moves, and the system learns the new address
 		st.Port = faxprinter.RandomPort()
