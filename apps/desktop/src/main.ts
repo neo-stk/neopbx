@@ -136,6 +136,7 @@ import { registerFaxBridge } from './fax/fax-bridge.ts';
 import { FaxService } from './fax/fax-service.ts';
 import { faxSecretStore } from './fax/fax-secret.ts';
 import { QuitQuestion } from './fax/fax-quit.ts';
+import { watchSessionEnd } from './session-end.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
 
@@ -2460,6 +2461,15 @@ function start(): void {
 	});
 
 	app.on('web-contents-created', (_e, contents) => hardenContents(contents));
+	// The computer's session ends: never held or delayed, nothing asked (P141)
+	watchSessionEnd({ powerMonitor, signals: process.platform === 'win32' ? null : process, app }, (source) => {
+		diagnostics.info('session.ending', `source=${source}`);
+		quitQuestion.sessionEnds();
+		// Windows ends the process without before-quit: the printer stops taking printouts now
+		if (source === 'session-end') faxService?.stop();
+		// The signal replaced Electron's own quit on it
+		if (source === 'SIGTERM' || source === 'SIGHUP') app.quit();
+	});
 	app.on('before-quit', (e) => {
 		// Printouts live only in the printer program: ask once before they are lost
 		if (!quitQuestion.allows(faxService)) {

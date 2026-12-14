@@ -75,6 +75,20 @@ describe('the question at quit in the app', () => {
 		expect(a.q.allows(a.printer)).toBe(true);
 	});
 
+	it('the session ends: the quit goes through unasked, also one held while asking', async () => {
+		const a = app(0);
+		expect(a.q.allows(a.printer)).toBe(false);
+		a.q.sessionEnds();
+		expect(a.q.allows(a.printer)).toBe(true);
+		await new Promise((r) => setTimeout(r));
+		expect(a.asked).toHaveLength(1);
+		const b = app(0);
+		b.q.sessionEnds();
+		expect(b.q.allows(b.printer)).toBe(true);
+		await new Promise((r) => setTimeout(r));
+		expect(b.asked).toEqual([]);
+	});
+
 	it('without a printer the quit goes through unasked', () => {
 		const a = app(0);
 		expect(a.q.allows(null)).toBe(true);

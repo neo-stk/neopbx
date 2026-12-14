@@ -33,11 +33,13 @@ export async function quitWithPrintouts(count: number, tr: T, ask: Ask): Promise
 /**
  * The question at quit as the app asks it (main.ts, before-quit): one
  * question at a time however often Quit is chosen meanwhile, and after
- * Quit and discard the quit goes through.
+ * Quit and discard the quit goes through. When the computer's session
+ * ends nothing is asked (P141, session-end.ts).
  */
 export class QuitQuestion {
 	private asking = false;
 	private discard = false;
+	private ending = false;
 
 	constructor(
 		private readonly tr: () => T,
@@ -45,9 +47,14 @@ export class QuitQuestion {
 		private readonly quit: () => void
 	) {}
 
+	/** The session ends: every quit from now on goes through, also one held while asking */
+	sessionEnds(): void {
+		this.ending = true;
+	}
+
 	/** At before-quit: true lets the quit go on, false holds it while the person is asked */
 	allows(printer: { confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> } | null): boolean {
-		if (!printer || this.discard) return true;
+		if (!printer || this.discard || this.ending) return true;
 		if (this.asking) return false;
 		this.asking = true;
 		void printer.confirmQuit((count) => quitWithPrintouts(count, this.tr(), this.ask)).then(
