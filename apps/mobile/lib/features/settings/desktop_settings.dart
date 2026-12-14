@@ -153,16 +153,14 @@ class _DesktopSettingsMenuState extends State<DesktopSettingsMenu> {
                   padding: const EdgeInsets.symmetric(horizontal: NeoSpace.s4),
                   child: Column(
                     children: [
-                      const SizedBox(height: NeoSpace.s3),
+                      // A topic has the app's back bar over its title, like
+                      // Forwarding and Sessions that open from it.
+                      if (home)
+                        const SizedBox(height: NeoSpace.s3)
+                      else
+                        PageBar(key: const ValueKey('topic-back'), backLabel: text.commonBack, onBack: _back),
                       Row(
                         children: [
-                          if (!home)
-                            NeoIconButton(
-                              key: const ValueKey('topic-back'),
-                              icon: NeoIcons.back,
-                              label: text.commonBack,
-                              onPressed: _back,
-                            ),
                           Expanded(child: PageTitle(topic.describe(text).$1)),
                           if (home)
                             NeoIconButton(

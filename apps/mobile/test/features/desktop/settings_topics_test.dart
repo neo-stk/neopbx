@@ -68,8 +68,30 @@ Future<void> _search(WidgetTester tester, String words) async {
 }
 
 Future<void> _back(WidgetTester tester) async {
-  await tester.tap(_topic('back'));
+  await tester.tap(find.descendant(of: _topic('back'), matching: find.byType(NeoIconButton)));
   await tester.pumpAndSettle();
+}
+
+/// The settings key of what has the keyboard focus: a topic, Back or the search field.
+String? _focused() {
+  String? key;
+  FocusManager.instance.primaryFocus?.context?.visitAncestorElements((element) {
+    if (element.widget.key case ValueKey<String>(:final value)
+        when value.startsWith('topic-') || value == 'settings-search') {
+      key = value;
+      return false;
+    }
+    return true;
+  });
+  return key;
+}
+
+Future<String?> _tab(WidgetTester tester, {bool shift = false}) async {
+  if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.pumpAndSettle();
+  return _focused();
 }
 
 void main() {
@@ -247,6 +269,51 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(_topic('keyboard'), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('the keyboard goes from the search field through the topics in order, then to Back', (tester) async {
+    await _show(tester, size: const Size(416, 1100));
+    expect(_focused(), 'settings-search', reason: 'typing searches at once');
+    final order = [for (var i = 0; i < 10; i++) await _tab(tester)];
+    expect(order, [
+      for (final name in [
+        'calls',
+        'sound',
+        'notifications',
+        'appearance',
+        'computer',
+        'keyboard',
+        'fax',
+        'systems',
+        'security',
+        'about',
+      ])
+        'topic-$name',
+    ]);
+    for (var i = 0; i < 9; i++) {
+      await _tab(tester, shift: true);
+    }
+    expect(_focused(), 'topic-calls');
+    final focusColor = tester.element(_topic('calls')).neo.focus;
+    final ring = find.descendant(
+      of: _topic('calls'),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).border == Border.all(color: focusColor, width: 2),
+      ),
+    );
+    expect(ring, findsOneWidget, reason: 'the focused topic shows its ring');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_label('Call waiting'), findsOneWidget);
+    expect(await _tab(tester), 'topic-back', reason: 'Back comes first on a topic');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_topic('calls'), findsOneWidget);
+    expect(_label('Call waiting'), findsNothing);
   }, variant: _desktop);
 
   testWidgets('localized synonyms find localized labels', (tester) async {
