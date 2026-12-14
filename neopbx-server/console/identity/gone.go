@@ -165,45 +165,33 @@ func goneState(st ldap.EntryState) (string, bool) {
 }
 
 // ownedElsewhere turns the answer for an account followed by its DN alone
-// into EntryReplaced when the entry at that DN carries an id another
-// account has: the account's own entry is gone, and another person's
+// into EntryReplaced when another account's entry, found by its id, now
+// sits at that DN: the account's own entry is gone, and another person's
 // entry moved into its place. It is then disabled like any account whose
-// entry is gone, and keeps no access through the other person's entry.
-func ownedElsewhere(ctx context.Context, db *store.DB, list []entryAccount, answers []ldap.EntryAnswer) error {
-	var ids []int
+// entry is gone, and keeps no access through the other person's entry. An
+// id attribute that several people share is no such move: the owner's
+// entry is still at its own DN.
+func ownedElsewhere(list []entryAccount, answers []ldap.EntryAnswer) {
+	owner := map[string]int{}
+	for i, a := range list {
+		if a.entryID != "" {
+			owner[a.entryID] = i
+		}
+	}
 	for i, a := range list {
 		ans := answers[i]
-		if a.entryID == "" && ans.ID != "" && (ans.State == ldap.EntryHere || ans.State == ldap.EntryDisabled) {
-			ids = append(ids, i)
+		if a.entryID != "" || ans.ID == "" || (ans.State != ldap.EntryHere && ans.State != ldap.EntryDisabled) {
+			continue
+		}
+		o, ok := owner[ans.ID]
+		if !ok || o == i {
+			continue
+		}
+		moved := answers[o]
+		if (moved.State == ldap.EntryHere || moved.State == ldap.EntryDisabled) && moved.DN != "" && ldap.SameDN(moved.DN, a.dn) {
+			answers[i] = ldap.EntryAnswer{State: ldap.EntryReplaced, ID: ans.ID}
 		}
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-	owners := map[string]int64{}
-	rows, err := db.Query(ctx, `SELECT id, directory_entry_id FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id <> ''`)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var id int64
-		var entry string
-		if err := rows.Scan(&id, &entry); err != nil {
-			rows.Close()
-			return err
-		}
-		owners[entry] = id
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, i := range ids {
-		if owner, ok := owners[answers[i].ID]; ok && owner != list[i].id {
-			answers[i] = ldap.EntryAnswer{State: ldap.EntryReplaced, ID: answers[i].ID}
-		}
-	}
-	return nil
 }
 
 // entryAccount is a directory account as the job reads it.
@@ -287,9 +275,7 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		}
 		return out, err
 	}
-	if err := ownedElsewhere(ctx, db, list, answers); err != nil {
-		return out, err
-	}
+	ownedElsewhere(list, answers)
 	gone := 0
 	for index, account := range list {
 		if !account.active {
