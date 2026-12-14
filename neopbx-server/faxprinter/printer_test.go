@@ -1173,3 +1173,27 @@ func TestWithoutTheAppThePrinterTakesNoPrintoutAndOpensTheApp(t *testing.T) {
 		t.Fatalf("after the app went: 0x%04x", st)
 	}
 }
+
+// Any local program can reach the printer's loopback port, another
+// account's too: without the queue's secret its print is refused and never
+// opens the app.
+func TestAPrintWithoutTheSecretNeverOpensTheApp(t *testing.T) {
+	s, jobs := startServer(t, 10<<20)
+	s.Background = true
+	s.Control.Manage = true
+	var mu sync.Mutex
+	woken := 0
+	s.Wake = func() { mu.Lock(); woken++; mu.Unlock() }
+	doc := request(opPrintJob, []Attr{aName("job-name", "Stranger")}, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+	for _, path := range []string{"/ipp/print", "/ipp/print/" + strings.Repeat("x", len(testSecret))} {
+		res := post(t, s, path, doc, nil)
+		_, _ = io.ReadAll(res.Body)
+		res.Body.Close()
+	}
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if woken != 0 || len(jobs.List()) != 0 {
+		t.Fatalf("without the secret: woken %d times, %d printouts", woken, len(jobs.List()))
+	}
+}
