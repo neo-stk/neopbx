@@ -270,11 +270,15 @@ and in the 20 seconds after each of them as waiting ones.
 In the native app, printing while the app is closed leaves the job in the system queue until
 the app starts. In Electron, printing while the app is closed opens it and offers the printout. The printer
 program runs from the account's sign-in for that, as the account and never elevated, and takes
-no printout while no app follows its channel: it answers the job "busy", so it waits in the
-computer's print queue (CUPS's queue tries again, `printer-error-policy retry-job`; on Windows the
-spooler holds it), and opens the app through its link `neopbx-fax://printouts` with the system's
+no printout while no app follows its channel, so the job waits in the computer's print queue,
+and it opens the app through its link `neopbx-fax://printouts` with the system's
 own opener (`xdg-open`, `open`, `rundll32 url.dll,FileProtocolHandler`). The link carries nothing
 from the printout, and nothing a printout or another account sends can change what is started.
+With CUPS the program answers the queue's Validate-Job "busy": CUPS's backend asks again every
+ten seconds and keeps the job meanwhile (an answer "busy" to the job itself makes it give up, and
+macOS then stops the queue). Only a request with the queue's secret is answered so and opens the
+app; one without is asked for it. Jobs that reach the job step anyway are answered "busy" and
+retried by CUPS (`printer-error-policy retry-job`). On Windows the spooler holds the jobs.
 Once the app is there, the queue's next try hands the printout over. The setting **Take printouts
 while NeoPBX is closed** (Settings, **Fax printer**, on by default) turns this off: then the
 program ends with the app and the printout waits until the app runs.
