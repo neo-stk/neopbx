@@ -527,7 +527,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		plain(w, 500, "No streaming.")
 		return
 	}
-	initial, ch, done := s.Jobs.subscribe(true)
+	initial, wake, take, done := s.Jobs.subscribe()
 	defer done()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
@@ -547,8 +547,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case e := <-ch:
-			if !send(e) {
+		case <-wake:
+			events, open := take()
+			for _, e := range events {
+				if !send(e) {
+					return
+				}
+			}
+			if !open {
 				return
 			}
 		case <-tick.C:
