@@ -802,7 +802,7 @@ check_tarball() {
 		true
 	tar -tzf "$1" >/dev/null 2>&1 || die "$1 is not a gzip tarball."
 	[ -z "$bad" ] || die "$1 holds files outside opt/neopbx/asterisk: $bad"
-	if tar -tzf "$1" | grep -q -E '(^|/)\.\.(/|$)'; then
+	if tar -tzf "$1" | grep -E '(^|/)\.\.(/|$)' >/dev/null; then
 		die "$1 holds paths with .."
 	fi
 }
