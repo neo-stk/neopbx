@@ -66,8 +66,8 @@ A cancelled, discarded, joined-away or sent job disappears from the next set. A 
 also names the ID at the top level: `{"type":"refused","id":"0123456789abcdef","reason":"unreadable","jobs":[]}`.
 The other reasons are `too_many_pages` and `full`. Reconcile the whole set even on a refusal.
 A slow reader can miss intermediate sets but never a refusal, and the last event always
-carries the current set. An event can repeat the previous set unchanged: reconcile by ID and
-never treat a repeat as a new job. A reader that stays far behind loses the stream. Reconnect
+carries the current set. The program sends a set only when it changed, but reconcile by ID
+anyway and never treat a known ID as a new job. A reader that stays far behind loses the stream. Reconnect
 for the current set, not a history.
 
 At a sign-in change, buffer events and read `GET /app/jobs`. Offer all IDs already present,
@@ -78,7 +78,7 @@ program ID until the program admits it.
 
 The first line and printer replies include `waiting` when the program knows the print queue's
 contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
-unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
+unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339 with milliseconds).
 On startup and after a pause (`kept`, `stuck` or failed set-up), the program answers printer
 queries but accepts no CUPS jobs until it has checked the queue and counted the waiting jobs.
 If a delivery interrupts the count, the program counts once more before accepting jobs.
@@ -88,7 +88,7 @@ reply's `waiting` rather than adding it to the hello count. The count is for the
 only. A phone system going offline does not undo `kept`.
 
 For each managed printout, the events, `GET /app/jobs` and `GET /app/printouts` give `offer_only` from acceptance and, when known,
-`queued_at` (UTC, RFC 3339). Use that time for the waiting row, otherwise `received_at`.
+`queued_at` (UTC, RFC 3339 with milliseconds, `.000` where the print system keeps whole seconds). Use that time for the waiting row, otherwise `received_at`.
 Always offer `offer_only: true`, even after a zero count. Never open or send it automatically.
 Only `false` identifies a fresh job. On CUPS the program checks the single processing
 job in the local queue. Its creation time must be later than the last activation of the printer
@@ -127,7 +127,11 @@ After a quit pause or `want: false`, closing standard input ends the program onc
 remains or the app has confirmed discard. If the app crashes or is killed without pausing,
 the program exits within seconds to free the installed printer's port. Accepted work that
 has not reached the app is lost, including pages still converting. Jobs still in CUPS stay
-there and are offered on the next start.
+there and are offered on the next start. The program keeps how many accepted printouts it
+holds in the file `held` in its folder, a number and nothing else. When a program ends with
+printouts still held, the next start puts that number in its first line as `lost` (absent when
+nothing was lost). Tell the person once, by count only, to print them again. After a confirmed
+discard the number is zero.
 
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
@@ -151,8 +155,8 @@ What the native app does:
   (`keep` at a sign-out: a printer an administrator added for the account stays);
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
   (`POST /app/printer` with `admin`) where the account needs an administrator once;
-- delete the printout after sending, **Discard** or deliberately closing the full sender
-  (`DELETE /app/printouts/{id}`), not when closing the preview;
+- delete the printout after sending or **Discard** (`DELETE /app/printouts/{id}`), not when
+  closing the preview or the full sender;
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
@@ -182,6 +186,10 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
+Windows setup returns `state: "failed"` with `message: "profile_mismatch"` if the app's data
+folder is outside the default profile path, and Settings says what to do. Start NeoPBX without
+`--profile`. A redirected AppData folder (folder redirection by group policy) is not supported:
+ask the administrator to keep AppData local for this account.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
 ## How to print to fax
@@ -204,9 +212,8 @@ On Windows an administrator can set the printer up for another account with
 A second printout waits. Choose **Add pages** in the preview, or **Add its pages to this fax** in
 the full sender, for a document printed in parts. Closing the preview or pressing Escape keeps
 the printout in **Fax**. **Open** there brings the preview back. **Send fax** or **Discard** releases
-the current printout, including joined pages. Deliberately closing the full native sender also
-releases its printout. In Electron, closing the web caller's sender
-puts its printouts back among the waiting ones. Both offer older printouts in Fax with **Open**
+the current printout, including joined pages. Closing the full native sender keeps it in **Fax**
+too, as closing the web caller's sender does in Electron. Both offer older printouts in Fax with **Open**
 and **Discard** (asked first).
 
 A printout that is not opened is never silent. The native app offers waiting printouts with their
@@ -224,7 +231,10 @@ the last phone system stops new admissions and removes the printer when the acco
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
 sign-in without asking or discarding. The native app stops the program only after a fresh list
 is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
-leaves a draft in place. Only sending, deliberately closing or discarding releases the printout.
+leaves a draft in place. Only sending or discarding releases the printout.
+If NeoPBX ended without that question, because it crashed, was killed or the computer went off,
+the printouts it held are gone. At the next start the Electron app says once how many ("2
+printouts were lost when NeoPBX closed. Print them again.").
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you
@@ -308,8 +318,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - The app's channel needs a token that is new on every start and goes only through the pipe
   between the app and the program.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
-  sent or cancelled; nothing of them is written to disk. The printer's settings (port, UUID,
-  name) are in `fax-printer/state.json` in the app's data, readable by the account only.
+  sent or cancelled; nothing of them is written to disk. Only their number is, in
+  `fax-printer/held`. The printer's settings (port, UUID, name) are in
+  `fax-printer/state.json` in the app's data, readable by the account only.
 
 On Windows the printer writes into the account's own folder and has no address and no secret;
 its security descriptor is what keeps other accounts out.

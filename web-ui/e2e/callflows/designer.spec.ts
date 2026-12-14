@@ -194,7 +194,11 @@ test.describe('call flows as the owner', () => {
 		await expect(node(page, 'Input')).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('heading', { level: 2, name: 'Input' })).toBeVisible();
+		// Opening a step puts the focus in its label a frame later: wait for it
+		// before taking the focus back to the map, or the move goes to the label (#1298)
+		await expect(page.getByRole('textbox', { name: 'Label' })).toBeFocused();
 		await node(page, 'Input').focus();
+		await expect(node(page, 'Input')).toBeFocused();
 		const save = page.getByRole('button', { name: 'Save draft' });
 		await expect(save).toBeDisabled();
 		await page.keyboard.press('Shift+ArrowRight');

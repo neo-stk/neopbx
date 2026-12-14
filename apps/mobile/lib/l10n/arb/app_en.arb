@@ -2355,6 +2355,19 @@
   "@desktopFaxPopupMore": {
     "description": "Product key mobile.desktop.fax_popup_more"
   },
+  "desktopFaxPrintoutsLostOne": "A printout was lost when NeoPBX closed. Print it again.",
+  "@desktopFaxPrintoutsLostOne": {
+    "description": "Product key mobile.desktop.fax_printouts_lost_one"
+  },
+  "desktopFaxPrintoutsLostOther": "{count} printouts were lost when NeoPBX closed. Print them again.",
+  "@desktopFaxPrintoutsLostOther": {
+    "description": "Product key mobile.desktop.fax_printouts_lost_other",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "desktopFaxPrintoutsWaitingOne": "1 printout waiting",
   "@desktopFaxPrintoutsWaitingOne": {
     "description": "Product key mobile.desktop.fax_printouts_waiting_one"
@@ -2424,6 +2437,10 @@
   "desktopFaxStatePolicyOff": "Your administrator turned the fax printer off.",
   "@desktopFaxStatePolicyOff": {
     "description": "Product key mobile.desktop.fax_state_policy_off"
+  },
+  "desktopFaxStateProfileMismatch": "The fax printer cannot use the folder where NeoPBX keeps its data. Ask your administrator.",
+  "@desktopFaxStateProfileMismatch": {
+    "description": "Product key mobile.desktop.fax_state_profile_mismatch"
   },
   "desktopFaxStateReady": "{name} is ready. Printouts wait in the print queue while NeoPBX is closed.",
   "@desktopFaxStateReady": {

@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -73,6 +74,17 @@ func Fail(w http.ResponseWriter, r *http.Request, status int, key, code string) 
 func Internal(w http.ResponseWriter, r *http.Request, where string, err error) {
 	logging.Logf("api", "ERROR: %s %s: %s: %v", r.Method, r.URL.Path, where, err)
 	kit.FailCode(w, r, http.StatusInternalServerError, kit.T(r, "api_errors.internal", nil), "internal")
+}
+
+// AuditAfter writes the audit entry of an action that already happened
+// outside the database (a call held, a webhook sent), in a transaction of
+// its own. The action stands, so a failed write does not change the
+// answer; it goes to the server's log with the action and its target, so
+// a missing entry can be found.
+func AuditAfter(r *http.Request, d *kit.Deps, action, target string, write func(tx *store.Tx) error) {
+	if err := d.Store.InTx(r.Context(), write); err != nil {
+		logging.Logf("api", "ERROR: %s %s: audit %s for %s: %v", r.Method, r.URL.Path, action, target, err)
+	}
 }
 
 // Forbidden answers 403 permission_denied for a record the permission

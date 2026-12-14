@@ -604,6 +604,9 @@ neopbx-server api-token revoke ID
   still holds it (a scoped token, as in the console). A token that follows the whole account
   cannot be made here.
 - **It always ends**: `--expires-in` is required (such as `720h` or `30d`, at most 366 days).
+- **Notice**: the server emails the account the token's name, never the token itself. This uses
+  the same mail settings and notification switch as creating a token in the console. If the
+  server is stopped, it sends the queued notice when it starts.
 - **It never reaches the terminal**: it goes into the file `--out` names, made with mode 0600 and
   owned by the user who ran the command. An existing file or link is refused unless `--replace`
   is given, which replaces it through a temporary file. If the file cannot be written, the token
