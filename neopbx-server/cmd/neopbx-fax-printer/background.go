@@ -238,30 +238,74 @@ func wakeApp() {
 	fmt.Fprintln(os.Stderr, stamp, "opened the app for a printout that waits")
 }
 
-// agentLogMax is how large the log of the program at sign-in grows before it starts again.
+// agentLogMax is how large the log of the program at sign-in grows before
+// it starts again (the earlier one kept as agent.log.1).
 const agentLogMax = 1 << 20
 
 // logToFolder writes what the program at sign-in says into agent.log in
 // the printer's folder (the account's only) when nothing reads its
 // standard error, as when the system starts it at sign-in or the app
 // detached it: a failure there is never silent. Like every line of the
-// program it holds no secret and nothing of a printout.
+// program it holds no secret and nothing of a printout. The size limit
+// holds while the program runs.
 func logToFolder(dir string) {
 	if fi, err := os.Stderr.Stat(); err == nil && (fi.Mode().IsRegular() || fi.Mode()&os.ModeNamedPipe != 0) {
 		return
 	}
-	path := filepath.Join(dir, "agent.log")
-	if fi, err := os.Stat(path); err == nil && fi.Size() > agentLogMax {
-		_ = os.Remove(path)
-	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	log, err := openCappedLog(filepath.Join(dir, "agent.log"), agentLogMax)
 	if err != nil {
 		return
 	}
-	os.Stderr = f
+	r, w, err := os.Pipe()
+	if err != nil {
+		return
+	}
+	go func() {
+		_, _ = io.Copy(log, r)
+	}()
+	os.Stderr = w
+}
+
+// cappedLog is a log file that starts again past max bytes, keeping the
+// one before as <path>.1.
+type cappedLog struct {
+	path string
+	max  int64
+	f    *os.File
+	size int64
+}
+
+func openCappedLog(path string, max int64) (*cappedLog, error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	l := &cappedLog{path: path, max: max, f: f}
+	if fi, err := f.Stat(); err == nil {
+		l.size = fi.Size()
+	}
+	return l, nil
+}
+
+func (l *cappedLog) Write(p []byte) (int, error) {
+	if l.size+int64(len(p)) > l.max {
+		l.f.Close()
+		_ = os.Rename(l.path, l.path+".1")
+		f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		if err != nil {
+			return 0, err
+		}
+		l.f, l.size = f, 0
+	}
+	if int64(len(p)) > l.max {
+		p = p[:l.max]
+	}
+	n, err := l.f.Write(p)
+	l.size += int64(n)
+	return n, err
 }
 
 // stableIcons copies the printer's icons next to the program at sign-in:

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -296,5 +297,66 @@ func TestTheCopyAtSignInIsReplacedByContentNotBySizeOrTime(t *testing.T) {
 	}
 	if got := stableProgram(dir); got != to || fileHash(got) != fileHash(self) {
 		t.Fatal("the other build stayed at sign-in")
+	}
+}
+
+// agent.log keeps its limit while the program runs, the earlier part kept once.
+func TestTheSignInLogKeepsItsLimitWhileRunning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent.log")
+	l, err := openCappedLog(path, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 30 {
+		if _, err := l.Write([]byte(strings.Repeat("y", 99) + "\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{path, path + ".1"} {
+		fi, err := os.Stat(p)
+		if err != nil || fi.Size() > 1000 {
+			t.Fatalf("%s: %v %v", p, fi, err)
+		}
+	}
+}
+
+// The channel's token goes into no log of the program at sign-in, also
+// with every request logged (--debug).
+func TestTheTokenNeverReachesTheSignInLog(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--debug", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	defer func() {
+		_ = cmd.Process.Kill()
+		<-done
+	}()
+	a := waitLive(t, dir)
+	for _, path := range []string{"/app/printer", "/app/printouts", "/app/jobs", "/ipp/print"} {
+		req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", a.Port, path), nil)
+		req.Header.Set("Authorization", "Bearer "+a.Token)
+		req.Header.Set("User-Agent", "agent "+a.Token)
+		if res, err := http.DefaultClient.Do(req); err == nil {
+			res.Body.Close()
+		}
+	}
+	// A request on another path with the token in it
+	if res, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/%s", a.Port, a.Token)); err == nil {
+		res.Body.Close()
+	}
+	time.Sleep(200 * time.Millisecond)
+	b, err := os.ReadFile(filepath.Join(dir, "agent.log"))
+	if err != nil || len(b) == 0 {
+		t.Fatalf("nothing logged: %v", err)
+	}
+	if strings.Contains(string(b), a.Token) {
+		t.Fatalf("the token is in agent.log: %s", b)
 	}
 }
