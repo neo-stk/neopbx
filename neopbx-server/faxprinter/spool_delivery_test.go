@@ -136,3 +136,50 @@ func TestWindowsOffersExistingAndLateJobsButNotTheNextPrint(t *testing.T) {
 		}
 	}
 }
+
+// A file the spooler finished after the program ended waits for sign-in,
+// and every print made meanwhile stays held, so none writes over it.
+func TestWindowsHoldsNewPrintsWhileAnOldFileWaitsForSignIn(t *testing.T) {
+	dir := t.TempDir()
+	jobs := NewJobs()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	if err := os.Mkdir(filepath.Dir(file), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("%PDF old file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	queue := &fakeSpooler{file: file, content: map[uint32]string{}, submitted: map[uint32]time.Time{}}
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: queue, Tick: time.Millisecond,
+		Render: func(pdf, out string) ([]string, error) {
+			path := filepath.Join(out, "page.png")
+			return []string{path}, os.WriteFile(path, page, 0600)
+		}}
+	control := &Control{Setup: &fakeSetup{in: true}, Manage: true}
+	control.AttachSpool(spool)
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	time.Sleep(300 * time.Millisecond)
+	if holds := queue.held(); holds < 10 {
+		t.Fatalf("%d holds in 300 ms while the old file waited", holds)
+	}
+	if listed, pending := jobs.snapshot(); len(listed) != 0 || pending != 0 {
+		t.Fatalf("took the file before sign-in: %d listed, %d pending", len(listed), pending)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("the old file went: %v", err)
+	}
+	if got := control.Apply(true, false); got.State != StateReady {
+		t.Fatal(got)
+	}
+	jobs.pause(false, false)
+	for deadline := time.Now().Add(5 * time.Second); len(jobs.List()) == 0 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	list := jobs.List()
+	if len(list) != 1 || list[0].Delivery == nil || !list[0].Delivery.OfferOnly {
+		t.Fatalf("old file after sign-in: %+v", list)
+	}
+}
