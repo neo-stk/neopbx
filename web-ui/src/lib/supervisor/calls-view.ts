@@ -355,7 +355,7 @@ const FLOW_MESSAGE_WHY_KEY: Readonly<Record<string, string>> = {
 	chat_sms_number_not_found: 'api_errors.chat_sms_number_not_found',
 	no_chat: 'api_errors.chat_channel_off',
 	invalid_recipient: 'api_errors.chat_number_invalid',
-	invalid_text: 'supervisor.path_flow_message_why_error',
+	invalid_text: 'supervisor.path_flow_message_why_invalid_text',
 	barred: 'supervisor.path_flow_message_why_barred',
 	flow_hour: 'supervisor.path_flow_message_why_flow_hour',
 	recipient_day: 'supervisor.path_flow_message_why_recipient_day',
@@ -531,7 +531,7 @@ export function buildCallPath(
 				steps.push({
 					at: s.started_at,
 					title,
-					detail: t(whyKey ?? 'supervisor.path_flow_message_why_error'),
+					detail: t(whyKey ?? 'supervisor.path_flow_message_why_unknown'),
 					kind: 'step'
 				});
 				break;

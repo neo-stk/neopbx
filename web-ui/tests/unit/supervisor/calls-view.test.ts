@@ -301,6 +301,19 @@ describe('buildCallPath', () => {
 		expect(buildCallPath(call, NAMES, T).map((step) => step.detail)).toContain(
 			'The person asked for no more messages (STOP).'
 		);
+		for (const [reason, key] of [
+			['invalid_text', 'invalid_text'],
+			['not_recognized', 'unknown'],
+			['error', 'error']
+		] as const) {
+			const failure = {
+				...call,
+				segments: call.segments?.map((segment) => ({ ...segment, detail: `sms:${reason}` }))
+			};
+			expect(buildCallPath(failure, NAMES, (name) => name).map((step) => step.detail)).toContain(
+				`supervisor.path_flow_message_why_${key}`
+			);
+		}
 	});
 
 	test('builds chronological journey steps folding redundant answered ring into talk', () => {
