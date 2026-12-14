@@ -93,7 +93,8 @@ async function setUp(baseURL: string): Promise<Made> {
 
 const numberRow = (page: Page, digits: string) => page.getByRole('link', { name: new RegExp(digits) });
 
-async function openNumber(page: Page, id: string, heading: string) {
+async function openNumber(page: Page, id: string | undefined, heading: string) {
+	if (!id) throw new Error(`no number made for ${heading}`);
 	const [number, path] = await Promise.all([
 		page.waitForResponse(`**/api/dids/${id}`),
 		page.waitForResponse(`**/api/incoming-paths/${id}`),
