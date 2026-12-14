@@ -225,6 +225,7 @@
     "backup_not_found": "Deze back-up bestaat niet.",
     "backup_passphrase_short": "Een wachtwoordzin moet minstens 12 tekens lang zijn.",
     "backup_passphrase_wrong": "De wachtwoordzin opent deze back-up niet.",
+    "backup_postgres_extension": "De PostgreSQL-extensie {extension} gebruikt dit schema. Verplaats de extensie en de bijbehorende objecten naar een ander schema of geef NeoPBX een eigen schema voordat je de back-up terugzet.",
     "backup_postgres_tools": "pg_dump of psql ontbreekt of is ouder dan de databaseserver. Installeer de PostgreSQL-clienttools.",
     "backup_schedule_invalid": "De planning is ongeldig. Controleer de tijd en hoeveel back-ups je wilt bewaren.",
     "backup_secret_env": "NEOPBX_SECRET staat op een ander geheim dan in de back-up. Wijzig of verwijder de variabele en herstel opnieuw.",

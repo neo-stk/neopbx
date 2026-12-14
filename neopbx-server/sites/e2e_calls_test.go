@@ -83,7 +83,7 @@ func serveGateways(t *testing.T, svc *Service) (url, pin string) {
 		if err != nil {
 			return
 		}
-		svc.Serve(ctx, sbc.NewWSLink(sbc.NewWebSocketConn(c, nil)))
+		svc.Serve(ctx, sbc.AcceptWSLink(sbc.NewWebSocketConn(c, nil)))
 	})
 	srv := httptest.NewUnstartedServer(mux)
 	srv.TLS = serverTLS

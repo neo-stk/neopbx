@@ -72,6 +72,7 @@ type sipcore struct {
 	mu     sync.Mutex
 	events []event
 	notify chan struct{}
+	stdout bytes.Buffer
 	stderr bytes.Buffer
 }
 
@@ -97,9 +98,8 @@ func startEngine(t *testing.T, args ...string) *sipcore {
 		for sc.Scan() {
 			line := sc.Text()
 			if !strings.HasPrefix(line, "{") {
-				// The SIP trace and libre's own messages.
 				s.mu.Lock()
-				s.stderr.WriteString(line + "\n")
+				s.stdout.WriteString(line + "\n")
 				s.mu.Unlock()
 				continue
 			}
@@ -126,6 +126,7 @@ func startEngine(t *testing.T, args ...string) *sipcore {
 		if t.Failed() {
 			s.mu.Lock()
 			t.Logf("sipcore events:\n%s", s.dump())
+			t.Logf("sipcore non-JSON output:\n%s", s.stdout.String())
 			t.Logf("sipcore log:\n%s", s.stderr.String())
 			s.mu.Unlock()
 		}
@@ -597,7 +598,11 @@ func TestEngineOverTLSWithSRTP(t *testing.T) {
 
 	s.mu.Lock()
 	log := s.stderr.String()
+	traceOnOutput := strings.Contains(s.stdout.String(), "SIP/2.0/")
 	s.mu.Unlock()
+	if traceOnOutput {
+		t.Error("the engine wrote a SIP trace among the CLI's JSON replies")
+	}
 	// The attended transfer named carol's number in Refer-To, as baresip
 	// does by itself, and the server joined the calls all the same (#1091).
 	for _, want := range []string{"SIP/2.0/TLS", "RTP/SAVP", "a=crypto:", "Refer-To: <sip:203@"} {

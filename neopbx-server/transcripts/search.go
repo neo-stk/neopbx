@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 // Scope is what a person may search: the conditions of their grants on a
@@ -60,12 +61,13 @@ var ErrQuery = errors.New("transcripts: the search needs 2 to 200 characters")
 
 // Search finds the messages and recordings the scope reaches whose
 // transcript or summary holds the text, newest first.
-func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]Hit, int, error) {
+func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, int, error) {
 	text := strings.TrimSpace(sq.Text)
 	if n := utf8.RuneCountInString(text); n < 2 || n > 200 {
 		return nil, 0, ErrQuery
 	}
-	like := "%" + strings.ToLower(strings.NewReplacer("%", "", "_", "", "\\", "").Replace(text)) + "%"
+	needle := strings.ToLower(strings.NewReplacer("%", "", "_", "", "\\", "").Replace(text))
+	like := "%" + needle + "%"
 	var parts []string
 	var args []any
 	if sq.Source == "" || sq.Source == SourceRecording {
@@ -76,9 +78,11 @@ func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]H
 			a = append(a, sc.OwnExtension)
 		}
 		parts = append(parts, `SELECT 'recording' AS source, r.id AS source_id, r.started_at AS at, r.from_number AS from_number,
-			r.from_name AS from_name, r.to_number AS to_number, r.to_name AS to_name, r.duration_ms AS duration_ms, r.transcript AS body, '' AS box_id, COALESCE(s.summary, '') AS summary
+			r.from_name AS from_name, r.to_number AS to_number, r.to_name AS to_name, r.duration_ms AS duration_ms, r.transcript AS body, '' AS box_id, COALESCE(s.summary, '') AS summary, r.encrypted AS encrypted,
+			CASE WHEN r.encrypted = 1 THEN COALESCE(s.segments, '[]') ELSE '[]' END AS segments
 			FROM recordings r LEFT JOIN speech_results s ON s.recording_id = r.id
-			WHERE `+vis+` AND (LOWER(r.transcript) LIKE ? OR LOWER(COALESCE(s.summary, '')) LIKE ?)`)
+			WHERE `+vis+` AND ((r.encrypted = 1 AND (r.transcript <> '' OR s.summary <> ''))
+			OR (r.encrypted = 0 AND (LOWER(r.transcript) LIKE ? OR LOWER(COALESCE(s.summary, '')) LIKE ?)))`)
 		args = append(args, a...)
 		args = append(args, like, like)
 	}
@@ -95,7 +99,7 @@ func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]H
 		}
 		parts = append(parts, `SELECT 'voicemail' AS source, CAST(m.id AS TEXT) AS source_id, m.received_at AS at, m.caller_number AS from_number,
 			m.caller_name AS from_name, COALESCE(e.number, n.number, '') AS to_number,
-			CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END AS to_name, m.duration_ms AS duration_ms, COALESCE(m.transcript, '') AS body, CAST(b.id AS TEXT) AS box_id, COALESCE(s.summary, '') AS summary
+			CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END AS to_name, m.duration_ms AS duration_ms, COALESCE(m.transcript, '') AS body, CAST(b.id AS TEXT) AS box_id, COALESCE(s.summary, '') AS summary, 0 AS encrypted, '[]' AS segments
 			FROM voicemail_messages m JOIN voicemail_boxes b ON b.id = m.box_id
 			LEFT JOIN extensions e ON e.id = b.extension_id
 			LEFT JOIN numbers n ON n.kind = 'voicemail' AND n.owner_id = b.id
@@ -109,34 +113,90 @@ func Search(ctx context.Context, q store.Querier, sc Scope, sq SearchQuery) ([]H
 		return []Hit{}, 0, nil
 	}
 	union := strings.Join(parts, " UNION ALL ")
-	var total int
-	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM (`+union+`) x`, args...).Scan(&total); err != nil {
+	var hits []Hit
+	var count int
+	err := s.o.Store.InSnapshot(ctx, func(tx *store.Tx) error {
+		var err error
+		hits, count, err = s.search(ctx, tx, sq, text, needle, union, args)
+		return err
+	})
+	return hits, count, err
+}
+
+func (s *Service) search(ctx context.Context, db store.Querier, sq SearchQuery, text, needle, union string, args []any) ([]Hit, int, error) {
+	var total, needsKey int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*), COALESCE(MAX(encrypted), 0) FROM (`+union+`) x`, args...).Scan(&total, &needsKey); err != nil {
 		return nil, 0, err
 	}
 	limit := sq.Limit
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := q.Query(ctx, `SELECT source, source_id, at, from_number, from_name, to_number, to_name, duration_ms, body, box_id, summary
-		FROM (`+union+`) x ORDER BY at DESC, source_id DESC LIMIT ? OFFSET ?`, append(args, limit, sq.Offset)...)
+	var progress storage.Progress
+	query := `SELECT source, source_id, at, from_number, from_name, to_number, to_name, duration_ms, body, box_id, summary, encrypted, segments
+		FROM (` + union + `) x ORDER BY at DESC, source_id DESC`
+	if needsKey == 0 {
+		query += ` LIMIT ? OFFSET ?`
+		args = append(args, limit, sq.Offset)
+	} else {
+		var err error
+		progress, err = storage.ReadProgress(ctx, db)
+		if err != nil {
+			return nil, 0, err
+		}
+		total = 0
+	}
+	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []Hit{}
+	skipped := 0
 	for rows.Next() {
 		var h Hit
-		var body, summary string
+		var body, summary, segments string
+		var encrypted int
 		if err := rows.Scan(&h.Source, &h.SourceID, &h.At, &h.FromNumber, &h.FromName, &h.ToNumber, &h.ToName, &h.DurationMS,
-			&body, &h.BoxID, &summary); err != nil {
+			&body, &h.BoxID, &summary, &encrypted, &segments); err != nil {
 			return nil, 0, err
 		}
-		if strings.Contains(strings.ToLower(body), strings.ToLower(text)) {
+		if encrypted != 0 {
+			if s.recordingKey == nil {
+				err = storage.ErrDecrypt
+			} else {
+				body, err = s.recordingKey.ReadSpeech(progress, h.SourceID, "transcript", body)
+			}
+			if err == nil {
+				summary, err = s.recordingKey.ReadSpeech(progress, h.SourceID, "summary", summary)
+			}
+			if err == nil {
+				_, err = s.recordingKey.ReadSpeech(progress, h.SourceID, "segments", segments)
+			}
+			if err != nil {
+				skipped++
+				continue
+			}
+		}
+		inBody := strings.Contains(strings.ToLower(body), needle)
+		if encrypted != 0 && !inBody && !strings.Contains(strings.ToLower(summary), needle) {
+			continue
+		}
+		if needsKey != 0 {
+			total++
+			if total <= sq.Offset || len(out) >= limit {
+				continue
+			}
+		}
+		if inBody {
 			h.Snippet = snippet(body, text)
 		} else {
 			h.Snippet = snippet(summary, text)
 		}
 		out = append(out, h)
+	}
+	if skipped != 0 && s.log != nil {
+		s.log.Warn("skipped unreadable recording transcripts during search", "count", skipped)
 	}
 	return out, total, rows.Err()
 }

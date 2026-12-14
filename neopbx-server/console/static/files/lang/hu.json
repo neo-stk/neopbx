@@ -225,6 +225,7 @@
     "backup_not_found": "Nincs ilyen biztonsági mentés.",
     "backup_passphrase_short": "A jelmondatnak legalább 12 karakterből kell állnia.",
     "backup_passphrase_wrong": "Ez a jelmondat nem nyitja meg ezt a mentést.",
+    "backup_postgres_extension": "A(z) {extension} PostgreSQL-bővítmény ezt a sémát használja. A visszaállítás előtt helyezze át a bővítményt és az objektumait egy másik sémába, vagy adjon külön sémát a NeoPBX-nek.",
     "backup_postgres_tools": "A pg_dump vagy a psql hiányzik, vagy régebbi az adatbázis-szervernél. Telepítsd a PostgreSQL klienseszközöket.",
     "backup_schedule_invalid": "Az ütemezés érvénytelen. Ellenőrizd az időpontot és a megőrzendő mentések számát.",
     "backup_secret_env": "A NEOPBX_SECRET másik titokra van állítva, mint a mentésé. Módosítsd vagy távolítsd el, majd állítsd vissza újra.",

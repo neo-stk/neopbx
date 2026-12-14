@@ -20,11 +20,13 @@ The code:
 - Every extension has a box (`kind` `extension`). The server makes it the first time it needs it:
   at its start, after a change of extensions, and when someone opens their voicemail. A personal
   box belongs to the account. Its owner can still open it without an extension and takes it to
-  their next extension. Direct numbers and menu options for the extension's voicemail follow
+  their next extension. Without an extension, the mailbox shows the person's name or, if they
+  have no name on file, their username. Direct numbers and menu options for the extension's voicemail follow
   the extension, even while nobody has it. Deleting the account removes the box and records
   its ID and the number of messages removed in the audit log. On upgrade, existing boxes go to
   the accounts linked to their extensions at that time. A box without an account stays with
-  its extension until it is assigned or deleted, then housekeeping removes that box and its files.
+  its extension until it is assigned or deleted, then housekeeping removes that box and its files
+  and records `orphaned` as the reason in the audit log.
 - A shared box (`kind` `shared`) has a number of its own in the number space and a name, for a
   group or a department. Its members are extensions: they listen to it in the console and in the
   menu, and their phones' message lamps count its messages.

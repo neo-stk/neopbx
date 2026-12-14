@@ -26,15 +26,15 @@ type QuotaWarner func(ctx context.Context, q store.Querier, usedBytes, quotaByte
 // HousekeepingResult says what one run did.
 type HousekeepingResult struct {
 	// Expired is the number of messages deleted for their age, Orphans
-	// the boxes removed whose extension was deleted, Strays the files no
+	// the abandoned extension boxes removed, Strays the files no
 	// row names.
 	Expired, Orphans, Strays int
 	// Warned is set when the quota warning went out.
 	Warned bool
 }
 
-// Housekeeping deletes messages older than the retention, the boxes of
-// deleted extensions with their files, and files no row names (left by a
+// Housekeeping deletes messages older than the retention, abandoned
+// extension boxes with their files, and files no row names (left by a
 // crash between writing a file and its row); and warns the admins once
 // when voicemail reaches the warning share of its quota.
 func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (HousekeepingResult, error) {
@@ -100,7 +100,7 @@ func (s *Service) Housekeeping(ctx context.Context, warn QuotaWarner) (Housekeep
 			}
 			deleted = b
 			files = append(files, f...)
-			return s.writeAudit(ctx, tx, "voicemail.box_deleted", b, map[string]any{"reason": "extension_deleted"})
+			return s.writeAudit(ctx, tx, "voicemail.box_deleted", b, map[string]any{"reason": "orphaned"})
 		})
 		if err != nil && !errors.Is(err, ErrBoxNotFound) {
 			return res, err

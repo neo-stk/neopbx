@@ -1,13 +1,37 @@
 package supervision
 
 import (
+	"fmt"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/monitor"
+	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 )
+
+func TestWrappedMonitorRefusalsKeepHiddenCallsPrivate(t *testing.T) {
+	handler := handlers{d: &kit.Deps{}}
+	request := httptest.NewRequest("POST", "/api/calls/hidden/monitor", nil)
+	request.SetPathValue("id", "hidden")
+	for _, refusal := range []error{supervisor.ErrNotAllowed, supervisor.ErrEmergency, engine.ErrMonitorRefused,
+		engine.ErrNotAnswered, engine.ErrNotParty, engine.ErrNotPossibleForThisCall, engine.ErrFaxCall} {
+		reply := httptest.NewRecorder()
+		handler.monitorTargetFailed(reply, request, "7", fmt.Errorf("monitor: %w", refusal))
+		if reply.Code != 404 || !strings.Contains(reply.Body.String(), `"code":"call_not_found"`) {
+			t.Errorf("wrapped %v: got %d %s", refusal, reply.Code, reply.Body.String())
+		}
+	}
+	reply := httptest.NewRecorder()
+	handler.monitorTargetFailed(reply, request, "7", fmt.Errorf("monitor: %w", engine.ErrStopped))
+	if reply.Code != 409 || !strings.Contains(reply.Body.String(), `"code":"asterisk_off"`) {
+		t.Errorf("stopped engine: got %d %s", reply.Code, reply.Body.String())
+	}
+}
 
 // Another supervisor with call.listen in the call's department sees a
 // listen-in session, but only the supervisor who started it may switch

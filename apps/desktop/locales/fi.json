@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Ota tulostin käyttöön",
 	"desktop.fax_state_ready": "{name} on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.",
 	"desktop.fax_state_missing": "Tulostinta ei ole vielä otettu käyttöön.",
+	"desktop.fax_state_kept": "{name} pysyy tämän tietokoneen tulostimissa, kun olet kirjautunut ulos. Tulostamasi odottaa, kunnes kirjaudut taas sisään.",
+	"desktop.fax_waited_one": "Tämä tuloste on odottanut tulostusjonossa {date} lähtien. Tarkista se ennen lähettämistä.",
+	"desktop.fax_waited_other": "{count} tulostetta on odottanut tulostusjonossa, vanhin {date} lähtien. Tarkista jokainen ennen lähettämistä.",
 	"desktop.fax_state_stuck": "{name} on yhä tämän tietokoneen tulostimissa: tilisi ei saa poistaa sitä.",
 	"desktop.fax_remove": "Poista tulostin",
-	"desktop.fax_state_needs_admin": "Tilisi ei saa lisätä tulostimia. Ylläpitäjä voi sallia sen kerran.",
+	"desktop.fax_state_needs_admin": "Järjestelmänvalvoja lisää faksitulostimen tilillesi kerran.",
 	"desktop.fax_state_no_spooler": "Tässä tietokoneessa ei ole tulostusjärjestelmää. Asenna CUPS käyttääksesi faksitulostinta.",
 	"desktop.fax_state_signed_out": "Tulostin tulee näkyviin, kun olet kirjautunut puhelinjärjestelmään, josta saat lähettää fakseja.",
 	"desktop.fax_state_policy_off": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",
 	"desktop.fax_state_busy": "Tulostinta otetaan käyttöön",
+	"desktop.fax_state_storage_error": "NeoPBX ei voinut tallentaa tulostimen asetusten muutoksia. Määritä tulostin uudelleen.",
 	"desktop.fax_state_failed": "Tulostinta ei voitu ottaa käyttöön: {reason}"
 }

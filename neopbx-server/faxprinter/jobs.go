@@ -19,6 +19,7 @@ type Printout struct {
 	Name     string
 	Pages    []*document.Page
 	Received time.Time
+	Delivery *Delivery
 	// tiff is the pages as the send route takes them, written once
 	tiff []byte
 }
@@ -40,10 +41,17 @@ type Event struct {
 // Jobs keeps the printouts in the order they came. The app shows the
 // first; the others wait behind it.
 type Jobs struct {
-	mu       sync.Mutex
-	list     []*Printout
-	subs     map[chan Event]bool
-	converts chan Document
+	mu        sync.Mutex
+	list      []*Printout
+	subs      map[chan Event]bool
+	converts  chan Document
+	pending   int
+	paused    bool
+	pausedAt  time.Time
+	holdOnEOF bool
+	quitting  bool
+	discard   bool
+	eof       bool
 	// drawn keeps the pages last drawn for the window
 	drawn      map[pageKey][]byte
 	drawnOrder []pageKey
@@ -91,45 +99,153 @@ func (j *Jobs) PagePNG(p *Printout, n int) []byte {
 // NewJobs starts the converter that turns documents into fax pages, one at
 // a time, so a long printout never holds up the printer.
 func NewJobs() *Jobs {
+	return newJobs(Convert)
+}
+
+func newJobs(convert func(Document) (*Printout, error)) *Jobs {
 	j := &Jobs{subs: map[chan Event]bool{}, converts: make(chan Document, 16)}
-	go j.convertLoop()
+	go j.convertLoop(convert)
 	return j
+}
+
+type admission struct {
+	received time.Time
+	queued   bool
+}
+
+func (j *Jobs) begin() *admission {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.paused || j.quitting || j.eof {
+		return nil
+	}
+	j.pending++
+	return &admission{received: time.Now()}
+}
+
+func (j *Jobs) pause(paused, explicit bool) {
+	j.mu.Lock()
+	if paused && !j.paused {
+		j.pausedAt = time.Now()
+	}
+	if explicit {
+		for index, printout := range j.list {
+			j.list[index] = printout.asOffer()
+		}
+	}
+	j.holdOnEOF = paused && (explicit || j.holdOnEOF)
+	j.paused = paused
+	j.mu.Unlock()
+}
+
+func (printout *Printout) asOffer() *Printout {
+	copy := *printout
+	delivery := Delivery{}
+	if printout.Delivery != nil {
+		delivery = *printout.Delivery
+	}
+	delivery.OfferOnly = true
+	copy.Delivery = &delivery
+	return &copy
+}
+
+func (j *Jobs) accepting() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return !j.paused && !j.quitting && !j.eof
+}
+
+func (j *Jobs) snapshot() ([]*Printout, int) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return slices.Clone(j.list), j.pending
+}
+
+func (j *Jobs) quit(action string) (listed, pending int, ok bool) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	switch action {
+	case "pause":
+		j.quitting = true
+	case "resume":
+		if j.discard {
+			return 0, 0, false
+		}
+		j.quitting = false
+	case "discard":
+		if !j.quitting {
+			return 0, 0, false
+		}
+		j.discard = true
+		j.notify(Event{Type: "printouts"})
+	default:
+		return 0, 0, false
+	}
+	return len(j.list), j.pending, true
+}
+
+func (j *Jobs) WaitForDecision() {
+	events, done := j.Subscribe()
+	defer done()
+	j.mu.Lock()
+	j.eof = true
+	for (j.holdOnEOF || j.quitting) && !j.discard && (j.pending != 0 || len(j.list) != 0) {
+		j.mu.Unlock()
+		<-events
+		j.mu.Lock()
+	}
+	j.mu.Unlock()
 }
 
 // Add takes a finished document; it is converted in the background.
 func (j *Jobs) Add(d Document) {
+	if d.work == nil {
+		d.work = j.begin()
+		if d.work == nil {
+			return
+		}
+	}
+	d.work.queued = true
 	select {
 	case j.converts <- d:
 	default:
+		j.finish(nil)
 		j.emit(Event{Type: "refused", Reason: "full", Name: d.Name})
 	}
 }
 
-func (j *Jobs) convertLoop() {
+func (j *Jobs) convertLoop(convert func(Document) (*Printout, error)) {
 	for d := range j.converts {
-		p, err := Convert(d)
+		p, err := convert(d)
+		j.finish(p)
 		switch {
 		case errors.Is(err, ErrTooManyPages):
 			j.emit(Event{Type: "refused", Reason: "too_many_pages", Name: d.Name, Max: MaxPages})
 		case err != nil:
 			j.emit(Event{Type: "refused", Reason: "unreadable", Name: d.Name})
-		default:
-			j.put(p)
 		}
 	}
 }
 
 // Convert turns a document into a printout of fax pages and previews.
 func Convert(d Document) (*Printout, error) {
-	return printoutOf(d.Name, func(each func(GrayPage) error) error {
+	received := time.Now()
+	if d.work != nil {
+		received = d.work.received
+	}
+	printout, err := printoutOf(d.Name, received, func(each func(GrayPage) error) error {
 		_, err := ReadDocument(d.Format, d.Data, MaxPages, each)
 		return err
 	})
+	if printout != nil {
+		printout.Delivery = d.Delivery
+	}
+	return printout, err
 }
 
 // printoutOf makes a printout of the pages a reader hands on.
-func printoutOf(name string, read func(each func(GrayPage) error) error) (*Printout, error) {
-	p := &Printout{ID: newID(), Name: name, Received: time.Now()}
+func printoutOf(name string, received time.Time, read func(each func(GrayPage) error) error) (*Printout, error) {
+	p := &Printout{ID: newID(), Name: name, Received: received}
 	err := read(func(g GrayPage) error {
 		if len(p.Pages) >= MaxPages {
 			return ErrTooManyPages
@@ -147,27 +263,39 @@ func printoutOf(name string, read func(each func(GrayPage) error) error) (*Print
 	return p, nil
 }
 
-func (j *Jobs) put(p *Printout) {
+func (j *Jobs) finish(p *Printout) {
 	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.pending--
+	if p == nil {
+		if j.paused || j.quitting || j.eof {
+			j.notify(Event{Type: "printouts"})
+		}
+		return
+	}
+	if !p.Received.After(j.pausedAt) {
+		p = p.asOffer()
+	}
+	j.putLocked(p)
+}
+
+func (j *Jobs) putLocked(p *Printout) {
 	n := len(p.Pages)
 	for _, q := range j.list {
 		n += len(q.Pages)
 	}
 	if n > MaxWaitingPages {
-		j.mu.Unlock()
-		j.emit(Event{Type: "refused", Reason: "full", Name: p.Name})
+		j.notify(Event{Type: "refused", Reason: "full", Name: p.Name})
 		return
 	}
 	j.list = append(j.list, p)
-	j.mu.Unlock()
-	j.emit(Event{Type: "printouts"})
+	j.notify(Event{Type: "printouts"})
 }
 
 // List returns the printouts in order.
 func (j *Jobs) List() []*Printout {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	return slices.Clone(j.list)
+	list, _ := j.snapshot()
+	return list
 }
 
 // Get returns a printout by its id.
@@ -249,6 +377,10 @@ func (j *Jobs) Subscribe() (chan Event, func()) {
 func (j *Jobs) emit(e Event) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	j.notify(e)
+}
+
+func (j *Jobs) notify(e Event) {
 	for ch := range j.subs {
 		select {
 		case ch <- e:

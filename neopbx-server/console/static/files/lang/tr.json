@@ -225,6 +225,7 @@
     "backup_not_found": "Böyle bir yedek yok.",
     "backup_passphrase_short": "Bir parola cümlesi en az 12 karakter olmalıdır.",
     "backup_passphrase_wrong": "Parola cümlesi bu yedeği açmıyor.",
+    "backup_postgres_extension": "PostgreSQL eklentisi {extension} bu şemayı kullanıyor. Geri yüklemeden önce eklentiyi ve nesnelerini başka bir şemaya taşıyın veya NeoPBX için ayrı bir şema ayırın.",
     "backup_postgres_tools": "pg_dump veya psql eksik ya da veritabanı sunucusundan daha eski. PostgreSQL istemci araçlarını kur.",
     "backup_schedule_invalid": "Zamanlama geçersiz. Saati ve saklanacak yedek sayısını kontrol et.",
     "backup_secret_env": "NEOPBX_SECRET, yedektekinden farklı bir sırra ayarlı. Değiştir veya kaldır, sonra yeniden geri yükle.",
