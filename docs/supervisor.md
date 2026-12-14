@@ -61,6 +61,9 @@ of its own:
 - **Journal.** The supervisor's call has a segment `listen`, `whisper` or `barge` with the target
   `{kind: "call", id}` and the party's extension id as its detail; a mode change closes it with
   `mode_changed` and opens the next. The snoop channel is a leg with the role `snoop`.
+  The call log, its details and the CSV export follow the live list. Only the supervisor
+  sees that entry without call.listen in the target call's department. If the target call
+  has left the log, only the supervisor sees the entry.
 
 ### Who may listen to whom
 

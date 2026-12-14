@@ -1,13 +1,63 @@
 package console
 
 import (
+	"context"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
+
+func TestRefusedEnrolmentsDoTheSameLookups(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, nil)
+		owner := server.setup()
+		owner.https = true
+		link := owner.do("POST", "/api/me/app-enrolments", nil).want(t, 201, "issue a code").data()["link"].(string)
+		_, fragment, _ := strings.Cut(link, "#")
+		params, err := url.ParseQuery(fragment)
+		if err != nil || params.Get("secret") == "" {
+			t.Fatal("missing setup code")
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"require_second_factor": true}).want(t, 200, "require a second factor")
+		app := newPhoneApp(server)
+		for _, route := range []struct {
+			path   string
+			status int
+			code   string
+		}{
+			{"/api/app/enrolment", 404, "enrolment_invalid"},
+			{"/api/app/sign-in/enrolment", 401, "invalid_credentials"},
+		} {
+			lookups := func(secret string) int32 {
+				t.Helper()
+				var reads atomic.Int32
+				defer db.SetQueryHook(func(_ context.Context, query string) {
+					if strings.Contains(query, "FROM app_grants") || strings.Contains(query, "FROM accounts WHERE id =") {
+						reads.Add(1)
+					}
+				})()
+				body := map[string]any{"secret": secret}
+				if route.status == 401 {
+					body["install"] = appInstall
+				}
+				answer := app.request("POST", route.path, "", "", body)
+				if answer.status != route.status || answer.code() != route.code {
+					t.Fatalf("%s: unexpected response %d", route.path, answer.status)
+				}
+				return reads.Load()
+			}
+			stored, unknown, short := lookups(params.Get("secret")), lookups(strings.Repeat("0", 64)), lookups("")
+			if stored == 0 || stored != unknown || stored != short {
+				t.Errorf("%s: refused setup lookups: stored %d, unknown %d, short %d", route.path, stored, unknown, short)
+			}
+		}
+	})
+}
 
 // The app asks whose account an enrolment code signs in before it uses
 // the code: the answer names the account that made it, uses nothing, and

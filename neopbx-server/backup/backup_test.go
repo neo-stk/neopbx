@@ -300,6 +300,39 @@ func TestBackupProtectsExistingRecordingSpeechBeforeCopying(t *testing.T) {
 	}
 }
 
+// A database from before the speech results table (a backup can be made
+// of one only by hand or in a test) has no pass to run: the backup goes
+// through while it holds no plain transcript of an encrypted recording,
+// and is refused, with nothing marked as done, while it does.
+func TestBackupOfADatabaseFromBeforeSpeechResults(t *testing.T) {
+	ctx := t.Context()
+	in := newInstall(t, "sqlite")
+	if _, err := in.env.Store.Exec(ctx, `DROP TABLE speech_results`); err != nil {
+		t.Fatal(err)
+	}
+	const now = "2026-12-05T08:00:00.000Z"
+	insert := func(id string, encrypted int, transcript string) {
+		t.Helper()
+		if _, err := in.env.Store.Exec(ctx, `INSERT INTO recordings
+			(id, call_id, reason, started_at, created_at, state, encrypted, transcript)
+			VALUES (?, 'call', 'rule', ?, ?, 'ready', ?, ?)`, id, now, now, encrypted, transcript); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert("plain", 0, "invoice requested")
+	insert("silent", 1, "")
+	if _, err := Create(ctx, in.env, CreateOptions{}); err != nil {
+		t.Fatalf("a database without transcripts of encrypted recordings: %v", err)
+	}
+	insert("legacy", 1, "invoice requested")
+	if _, err := Create(ctx, in.env, CreateOptions{}); !errors.Is(err, errSpeechNeedsUpgrade) {
+		t.Fatalf("a plain transcript of an encrypted recording went into the backup: %v", err)
+	}
+	if progress, err := storage.ReadProgress(ctx, in.env.Store); err != nil || progress != "" {
+		t.Errorf("the pass is marked %q on a schema it cannot run on: %v", progress, err)
+	}
+}
+
 func TestABackupWithoutPassphraseHoldsNoKeys(t *testing.T) {
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
