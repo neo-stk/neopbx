@@ -324,3 +324,26 @@ func TestAQueueWithWaitingPrintsStaysAtSignOutForAnyAccount(t *testing.T) {
 		t.Fatalf("sign-out with nothing waiting: %+v, queue %v", st, f.queues[queue])
 	}
 }
+
+// A queue whose waiting prints cannot be read is not kept for them: it
+// goes at sign-out as before (on Windows a printer still being deleted).
+func TestAQueueThatCannotBeReadGoesAtSignOut(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.admins["clara"] = true
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateReady {
+		t.Fatalf("in: %+v", st)
+	}
+	queue := c.Reg.Queue
+	f.mu.Lock()
+	f.before = func(operation uint16) int {
+		if operation == opGetJobs {
+			return 0x0500
+		}
+		return 0
+	}
+	f.mu.Unlock()
+	if st := c.Leave(false); st.State != StateOff || f.queues[queue] != nil {
+		t.Fatalf("sign-out with an unreadable queue: %+v, queue %v", st, f.queues[queue])
+	}
+}
