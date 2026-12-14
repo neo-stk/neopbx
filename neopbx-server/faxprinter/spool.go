@@ -191,6 +191,18 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			_ = os.Remove(folder)
 		}
 	}
+	// hold holds every job but the released one, and says an error once, not ten times a second
+	hold := func() bool {
+		if err := s.Queue.Hold(released); err != nil {
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: %v", err)
+			}
+			return false
+		}
+		lastErr = ""
+		return true
+	}
 	for {
 		select {
 		case <-stop:
@@ -212,6 +224,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			// The spooler holds the file while it writes; the move works once it is done
 			work := s.Jobs.begin()
 			if work == nil {
+				// The file waits until the person is signed in, and the folder
+				// stays for it: every other job is held meanwhile, or the next
+				// print would write over it
+				if gate {
+					hold()
+				}
 				continue
 			}
 			if err := os.Rename(s.File, to); err != nil {
@@ -243,15 +261,10 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			// The printer's set-up made the folder (Windows adds a port only where it is)
 			_ = os.Remove(folder)
 		}
-		if err := s.Queue.Hold(released); err != nil {
-			// The printer may be out of the system: said once, not ten times a second
-			if msg := err.Error(); msg != lastErr {
-				lastErr = msg
-				s.log("spool: %v", err)
-			}
+		// The printer may be out of the system
+		if !hold() {
 			continue
 		}
-		lastErr = ""
 		if released != 0 {
 			still, err := s.Queue.Has(released)
 			switch {

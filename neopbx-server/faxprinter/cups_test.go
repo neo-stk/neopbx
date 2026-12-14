@@ -598,6 +598,8 @@ type fakeSpooler struct {
 	// slow writes a job in two parts, as a restarted job is written
 	slow    bool
 	printed map[uint32]bool
+	// holds counts the calls that hold the queue
+	holds int
 }
 
 func (f *fakeSpooler) Printed(id uint32) (bool, error) {
@@ -624,7 +626,18 @@ func (f *fakeSpooler) Done(id uint32) error {
 	return nil
 }
 
-func (f *fakeSpooler) Hold(uint32) error { return nil }
+func (f *fakeSpooler) Hold(uint32) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holds++
+	return nil
+}
+
+func (f *fakeSpooler) held() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.holds
+}
 
 func (f *fakeSpooler) HoldAll() error { return nil }
 
