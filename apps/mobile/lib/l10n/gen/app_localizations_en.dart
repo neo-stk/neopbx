@@ -1555,6 +1555,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCallPageTitle => 'Page for incoming calls';
 
   @override
+  String get desktopClearSearch => 'Clear search';
+
+  @override
+  String get desktopCloseToTray => 'Keep running when closed';
+
+  @override
   String get desktopDock => 'Dock';
 
   @override
@@ -1709,6 +1715,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopPasskeyNone => 'No passkey for this phone system was found on this computer.';
 
   @override
+  String get desktopPhoneLinks => 'Open phone links with NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Your administrator set some of these settings for this computer.';
 
   @override
@@ -1765,11 +1774,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSameAsComputer => 'Same as the computer';
 
   @override
+  String get desktopSearchAccount => 'account server address';
+
+  @override
+  String get desktopSearchBrowser => 'url crm website browser caller';
+
+  @override
+  String get desktopSearchChat => 'chat preview privacy alerts';
+
+  @override
+  String get desktopSearchClipboard => 'clipboard paste phone number';
+
+  @override
+  String get desktopSearchDock => 'screen monitor dock position';
+
+  @override
+  String get desktopSearchLogout => 'sign out log out logout disconnect';
+
+  @override
+  String get desktopSearchPrinter => 'printer print fax queue';
+
+  @override
+  String get desktopSearchShortcut => 'hotkey key combination shortcut';
+
+  @override
+  String get desktopSearchSound => 'ring ringtone speaker headset output audio device';
+
+  @override
+  String get desktopSearchStartup => 'startup autostart launch login boot';
+
+  @override
+  String get desktopSearchStatus => 'presence availability dnd';
+
+  @override
+  String get desktopSearchSupport => 'support help troubleshooting logs';
+
+  @override
+  String get desktopSearchTheme => 'theme colour color display night mode';
+
+  @override
+  String get desktopSearchTray => 'tray background close window';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'This signs this computer out of this phone system. You can sign in again later.';
 
   @override
   String get desktopSessionsThisComputer => 'This computer';
+
+  @override
+  String get desktopSettingsKeyboard => 'Keyboard shortcuts';
+
+  @override
+  String get desktopSettingsNoMatch => 'No setting matches the search.';
+
+  @override
+  String get desktopSettingsSearch => 'Search settings';
+
+  @override
+  String get desktopSettingsSound => 'Sound';
 
   @override
   String get desktopSetupPasskey => 'Use a passkey on this computer';
@@ -1811,10 +1874,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Sign out of this phone system';
+
+  @override
   String get desktopStartAtSignIn => 'Start NeoPBX when you sign in to this computer';
 
   @override
   String get desktopStartTitle => 'Start and phone links';
+
+  @override
+  String get desktopStartup => 'Start at sign-in';
 
   @override
   String get desktopStripAskBeforeCall => 'Ask before calling from the strip';

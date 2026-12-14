@@ -45,7 +45,8 @@ func prompt(key string) []Item { return []Item{{Prompt: key}} }
 var testEnv = Env{
 	Prompt: func(key string) (map[string]string, bool) {
 		switch key {
-		case "ivr.welcome", "general.goodbye", "general.invalid_choice", "flow.enter_digits", "flow.not_available":
+		case "ivr.welcome", "general.goodbye", "general.invalid_choice", "flow.enter_digits", "flow.not_available",
+			"general.no_choice", "general.too_many_attempts":
 			return map[string]string{}, true
 		case "ivr.option_sales":
 			return map[string]string{"key": "key"}, true
@@ -408,6 +409,28 @@ func TestSetLanguageNeedsALanguageCode(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("%q: finding %q, want %q", lang, got, want)
+		}
+	}
+}
+
+func TestQueueCheckNeedsAQueueInReach(t *testing.T) {
+	doc := func(id string) Document {
+		return newFlow().node("start", TypeStart, StartConfig{}).
+			node("q", TypeQueueStatus, QueueStatusConfig{QueueID: id}).node("bye", TypeDisconnect, bye()).
+			edge("start", "next", "q").edge("q", "available", "bye").edge("q", "busy", "bye").edge("q", "nobody", "bye").
+			edge("q", "error", "bye").Document
+	}
+	env := Env{Queue: func(id string) bool { return id == "7" }}
+	for id, want := range map[string]string{"7": "", "": FindRequired, "8": FindQueue} {
+		_, fs := Check(doc(id), env)
+		got := ""
+		for _, f := range fs {
+			if f.NodeID == "q" && f.Severity == SeverityError {
+				got = f.Code
+			}
+		}
+		if got != want {
+			t.Errorf("queue %q: finding %q, want %q", id, got, want)
 		}
 	}
 }

@@ -479,7 +479,7 @@ func (s *Service) checkPhone(set Settings, req PhoneRequest, d Driver, m *Model,
 	case base.cert == CertNone && v.HasClientCA() && set.ClientCertificates == CertificatesRequire:
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true
 		return base
-	case base.cert == CertNone && ph.CertifiedMAC != "" && ph.CertifiedMAC == ph.MAC:
+	case base.cert == CertNone && ph.CertificateBound():
 		// The phone proved itself with its factory certificate before: a
 		// phone does not lose it, so a request without it is not the phone
 		base.status, base.reason, base.failure = http.StatusNotFound, ReasonCertRequired, true

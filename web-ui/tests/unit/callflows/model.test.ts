@@ -120,6 +120,8 @@ describe('edits', () => {
 			destination: null,
 			number: ''
 		});
+		expect(defaultsOf(comp('webhook_event'))).toEqual({ event: '', variables: [] });
+		expect(defaultsOf(comp('send_sms'))).toEqual({ to: '{{caller.number}}', text: '' });
 	});
 
 	test('removing a node takes its edges both ways', () => {

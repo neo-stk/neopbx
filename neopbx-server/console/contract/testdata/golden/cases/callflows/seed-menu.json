@@ -1,0 +1,467 @@
+{
+ "id": "callflows/seed-menu",
+ "request": {
+  "method": "GET",
+  "path": "/api/ivr-menus?q=Main+menu",
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out",
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "break_destination": null,
+        "closed_destination": {
+         "id": "<id>",
+         "kind": "ivr_menu"
+        },
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "direct_dial": true,
+        "greetings": [
+         {
+          "has_recording": false,
+          "language": "",
+          "prompt": "ivr.welcome"
+         },
+         {
+          "has_recording": false,
+          "language": "en",
+          "prompt": "ivr.welcome"
+         }
+        ],
+        "holiday_destination": null,
+        "id": "{mainmenu}",
+        "invalid_destination": null,
+        "language": "de",
+        "language_rules": [
+         {
+          "caller_pattern": "+44*",
+          "language": "en"
+         },
+         {
+          "caller_pattern": "+1*",
+          "language": "en"
+         }
+        ],
+        "max_invalid": 3,
+        "name": "Main menu",
+        "number": "800",
+        "options": [
+         {
+          "action": "destination",
+          "destination": {
+           "id": "<id>",
+           "kind": "extension"
+          },
+          "key": "1",
+          "language": "",
+          "prompt": "ivr.option_sales"
+         },
+         {
+          "action": "destination",
+          "destination": {
+           "id": "<id>",
+           "kind": "ivr_menu"
+          },
+          "key": "2",
+          "language": "",
+          "prompt": "ivr.option_support"
+         },
+         {
+          "action": "language",
+          "destination": null,
+          "key": "9",
+          "language": "en",
+          "prompt": "ivr.option_language_en"
+         },
+         {
+          "action": "destination",
+          "destination": {
+           "id": "{mainmenu}",
+           "kind": "extension"
+          },
+          "key": "0",
+          "language": "",
+          "prompt": "ivr.option_reception"
+         },
+         {
+          "action": "repeat",
+          "destination": null,
+          "key": "*",
+          "language": "",
+          "prompt": "ivr.option_repeat"
+         }
+        ],
+        "repeats": 0,
+        "schedule_id": "<id>",
+        "timeout_destination": {
+         "id": "{mainmenu}",
+         "kind": "extension"
+        },
+        "timeout_seconds": 5,
+        "updated_at": "<time>"
+       },
+       {
+        "break_destination": null,
+        "closed_destination": null,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "direct_dial": false,
+        "greetings": [
+         {
+          "has_recording": false,
+          "language": "",
+          "prompt": "general.thank_you_for_calling"
+         }
+        ],
+        "holiday_destination": null,
+        "id": "<id>",
+        "invalid_destination": null,
+        "language": "",
+        "language_rules": [],
+        "max_invalid": 3,
+        "name": "Support menu",
+        "number": "801",
+        "options": [
+         {
+          "action": "destination",
+          "destination": {
+           "id": "<id>",
+           "kind": "extension"
+          },
+          "key": "1",
+          "language": "",
+          "prompt": "ivr.option_support"
+         },
+         {
+          "action": "destination",
+          "destination": {
+           "id": "<id>",
+           "kind": "extension"
+          },
+          "key": "2",
+          "language": "",
+          "prompt": "ivr.option_accounts"
+         },
+         {
+          "action": "back",
+          "destination": null,
+          "key": "*",
+          "language": "",
+          "prompt": ""
+         }
+        ],
+        "repeats": 0,
+        "schedule_id": "",
+        "timeout_destination": null,
+        "timeout_seconds": 5,
+        "updated_at": "<time>"
+       },
+       {
+        "break_destination": null,
+        "closed_destination": null,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "direct_dial": false,
+        "greetings": [
+         {
+          "has_recording": false,
+          "language": "",
+          "prompt": "hours.closed"
+         }
+        ],
+        "holiday_destination": null,
+        "id": "<id>",
+        "invalid_destination": null,
+        "language": "de",
+        "language_rules": [],
+        "max_invalid": 3,
+        "name": "After hours",
+        "number": "802",
+        "options": [
+         {
+          "action": "destination",
+          "destination": {
+           "id": "{mainmenu}",
+           "kind": "extension"
+          },
+          "key": "0",
+          "language": "",
+          "prompt": "ivr.option_reception"
+         }
+        ],
+        "repeats": 0,
+        "schedule_id": "",
+        "timeout_destination": null,
+        "timeout_seconds": 5,
+        "updated_at": "<time>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 3
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "break_destination": null,
+        "closed_destination": {
+         "id": "<id>",
+         "kind": "ivr_menu"
+        },
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "direct_dial": true,
+        "greetings": [
+         {
+          "has_recording": false,
+          "language": "",
+          "prompt": "ivr.welcome"
+         },
+         {
+          "has_recording": false,
+          "language": "en",
+          "prompt": "ivr.welcome"
+         }
+        ],
+        "holiday_destination": null,
+        "id": "{mainmenu}",
+        "invalid_destination": null,
+        "language": "de",
+        "language_rules": [
+         {
+          "caller_pattern": "+44*",
+          "language": "en"
+         },
+         {
+          "caller_pattern": "+1*",
+          "language": "en"
+         }
+        ],
+        "max_invalid": 3,
+        "name": "Main menu",
+        "number": "800",
+        "options": [
+         {
+          "action": "destination",
+          "destination": {
+           "id": "<id>",
+           "kind": "extension"
+          },
+          "key": "1",
+          "language": "",
+          "prompt": "ivr.option_sales"
+         },
+         {
+          "action": "destination",
+          "destination": {
+           "id": "<id>",
+           "kind": "ivr_menu"
+          },
+          "key": "2",
+          "language": "",
+          "prompt": "ivr.option_support"
+         },
+         {
+          "action": "language",
+          "destination": null,
+          "key": "9",
+          "language": "en",
+          "prompt": "ivr.option_language_en"
+         },
+         {
+          "action": "destination",
+          "destination": {
+           "id": "{mainmenu}",
+           "kind": "extension"
+          },
+          "key": "0",
+          "language": "",
+          "prompt": "ivr.option_reception"
+         },
+         {
+          "action": "repeat",
+          "destination": null,
+          "key": "*",
+          "language": "",
+          "prompt": "ivr.option_repeat"
+         }
+        ],
+        "repeats": 0,
+        "schedule_id": "<id>",
+        "timeout_destination": {
+         "id": "{mainmenu}",
+         "kind": "extension"
+        },
+        "timeout_seconds": 5,
+        "updated_at": "<time>"
+       },
+       {
+        "break_destination": null,
+        "closed_destination": null,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "direct_dial": false,
+        "greetings": [
+         {
+          "has_recording": false,
+          "language": "",
+          "prompt": "general.thank_you_for_calling"
+         }
+        ],
+        "holiday_destination": null,
+        "id": "<id>",
+        "invalid_destination": null,
+        "language": "",
+        "language_rules": [],
+        "max_invalid": 3,
+        "name": "Support menu",
+        "number": "801",
+        "options": [
+         {
+          "action": "destination",
+          "destination": {
+           "id": "{flow}",
+           "kind": "extension"
+          },
+          "key": "1",
+          "language": "",
+          "prompt": "ivr.option_support"
+         },
+         {
+          "action": "destination",
+          "destination": {
+           "id": "{imported}",
+           "kind": "extension"
+          },
+          "key": "2",
+          "language": "",
+          "prompt": "ivr.option_accounts"
+         },
+         {
+          "action": "back",
+          "destination": null,
+          "key": "*",
+          "language": "",
+          "prompt": ""
+         }
+        ],
+        "repeats": 0,
+        "schedule_id": "",
+        "timeout_destination": null,
+        "timeout_seconds": 5,
+        "updated_at": "<time>"
+       },
+       {
+        "break_destination": null,
+        "closed_destination": null,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "direct_dial": false,
+        "greetings": [
+         {
+          "has_recording": false,
+          "language": "",
+          "prompt": "hours.closed"
+         }
+        ],
+        "holiday_destination": null,
+        "id": "<id>",
+        "invalid_destination": null,
+        "language": "de",
+        "language_rules": [],
+        "max_invalid": 3,
+        "name": "After hours",
+        "number": "802",
+        "options": [
+         {
+          "action": "destination",
+          "destination": {
+           "id": "{mainmenu}",
+           "kind": "extension"
+          },
+          "key": "0",
+          "language": "",
+          "prompt": "ivr.option_reception"
+         }
+        ],
+        "repeats": 0,
+        "schedule_id": "",
+        "timeout_destination": null,
+        "timeout_seconds": 5,
+        "updated_at": "<time>"
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 3
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

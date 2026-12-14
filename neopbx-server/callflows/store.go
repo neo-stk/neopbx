@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
 func init() {
@@ -73,10 +74,11 @@ type Flow struct {
 
 // Version is a published version of a flow.
 type Version struct {
-	Version     int        `json:"version"`
-	Note        string     `json:"note"`
-	PublishedAt httpx.Time `json:"published_at"`
-	PublishedBy string     `json:"published_by"`
+	Version        int        `json:"version"`
+	Note           string     `json:"note"`
+	PublishedAt    httpx.Time `json:"published_at"`
+	PublishedBy    string     `json:"published_by"`
+	SMSUnavailable string     `json:"sms_unavailable,omitempty"`
 }
 
 // SealPurpose is the purpose of the key the flows' secrets are sealed
@@ -95,6 +97,9 @@ type Store struct {
 	db     *store.DB
 	sealer *auth.Sealer
 	now    func() time.Time
+	// Runtime runs the flows in the engine; the routes give it the calls
+	// that try a draft.
+	Runtime *Runtime
 
 	mu    sync.Mutex
 	cache map[int64]*Running
@@ -156,6 +161,88 @@ func (s *Store) Running(ctx context.Context, id int64) (*Running, error) {
 	return r, nil
 }
 
+func ScopedEnv(ctx context.Context, q store.Querier, flowID, dept int64) (Env, error) {
+	multi, err := access.MultiCompany(ctx, q)
+	if err != nil {
+		return Env{}, err
+	}
+	names := []string{}
+	if flowID != 0 {
+		if names, err = SecretNames(ctx, q, flowID); err != nil {
+			return Env{}, err
+		}
+	}
+	env := Env{
+		Destination: func(d calling.Destination) error { return calling.CheckDestination(ctx, q, &d, dept) },
+		Schedule: func(id string) bool {
+			s, err := schedules.GetText(ctx, q, id)
+			return err == nil && (!multi || s.DepartmentID == dept)
+		},
+		Extension: func(id string) bool {
+			n, err := strconv.ParseInt(id, 10, 64)
+			if err != nil {
+				return false
+			}
+			x, err := calling.GetExtension(ctx, q, n)
+			return err == nil && (!multi || x.DepartmentID == dept)
+		},
+		Queue: func(id string) bool {
+			return calling.CheckDestination(ctx, q, &calling.Destination{Kind: "queue", ID: id}, dept) == nil
+		},
+		Flow: func(id string) bool {
+			n, err := strconv.ParseInt(id, 10, 64)
+			if err != nil || n == flowID {
+				return false
+			}
+			f, err := Get(ctx, q, n)
+			return err == nil && f.DepartmentID == dept
+		},
+		Self: func() string {
+			if flowID == 0 {
+				return ""
+			}
+			return strconv.FormatInt(flowID, 10)
+		}(),
+		SendsTo: func(d calling.Destination) []calling.Destination {
+			out, _ := calling.Onward(ctx, q, d)
+			return out
+		},
+		Secrets: names,
+	}
+	return env, nil
+}
+
+// ErrDraftHasProblems says a draft has errors, so no call can run it.
+var ErrDraftHasProblems = &Problem{Status: 422, Code: "call_flow_has_problems"}
+
+// DraftRunning is a flow's draft as the engine runs it, with the flow's
+// secrets, for a call the person who edits it places to try it. A draft
+// with errors answers ErrDraftHasProblems.
+func (s *Store) DraftRunning(ctx context.Context, id int64) (*Running, error) {
+	f, err := Get(ctx, s.db, id)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := Draft(ctx, s.db, id)
+	if err != nil {
+		return nil, err
+	}
+	secrets, hosts, err := s.secretValues(ctx, s.db, id)
+	if err != nil {
+		return nil, err
+	}
+	env, err := ScopedEnv(ctx, s.db, id, f.DepartmentID)
+	if err != nil {
+		return nil, err
+	}
+	env.Providers, env.TextToSpeech, env.SpeechToText = Providers, true, true
+	prog, fs := Check(doc, env)
+	if HasErrors(fs) {
+		return nil, ErrDraftHasProblems
+	}
+	return &Running{Flow: f, Program: prog, Secrets: secrets, Hosts: hosts}, nil
+}
+
 func (s *Store) load(ctx context.Context) (map[int64]*Running, error) {
 	flows, _, err := List(ctx, s.db, access.Scope{All: true}, 1000000, 0)
 	if err != nil {
@@ -180,7 +267,7 @@ func (s *Store) load(ctx context.Context) (map[int64]*Running, error) {
 		for n := range secrets {
 			names = append(names, n)
 		}
-		prog, _ := Check(doc, Env{Secrets: names, Providers: []string{"phonebook"}, TextToSpeech: true, SpeechToText: true})
+		prog, _ := Check(doc, Env{Secrets: names, Providers: Providers, TextToSpeech: true, SpeechToText: true})
 		r.Program, r.Secrets, r.Hosts = prog, secrets, hosts
 	}
 	return out, nil
@@ -262,12 +349,16 @@ func readStored(raw string) (Document, error) {
 }
 
 // Versions lists a flow's published versions, newest first.
-func Versions(ctx context.Context, q store.Querier, id int64, limit, offset int) ([]Version, int, error) {
+func Versions(ctx context.Context, q store.Querier, id int64, limit, offset int, restriction func(Document) string) ([]Version, int, error) {
 	var total int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM call_flow_versions WHERE flow_id = ?`, id).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.Query(ctx, `SELECT version, note, published_at, published_by FROM call_flow_versions WHERE flow_id = ?
+	document := "''"
+	if restriction != nil {
+		document = "document"
+	}
+	rows, err := q.Query(ctx, `SELECT version, note, published_at, published_by, `+document+` FROM call_flow_versions WHERE flow_id = ?
 		ORDER BY version DESC LIMIT ? OFFSET ?`, id, limit, offset)
 	if err != nil {
 		return nil, 0, err
@@ -276,8 +367,16 @@ func Versions(ctx context.Context, q store.Querier, id int64, limit, offset int)
 	out := []Version{}
 	for rows.Next() {
 		var v Version
-		if err := rows.Scan(&v.Version, &v.Note, &v.PublishedAt, &v.PublishedBy); err != nil {
+		var raw string
+		if err := rows.Scan(&v.Version, &v.Note, &v.PublishedAt, &v.PublishedBy, &raw); err != nil {
 			return nil, 0, err
+		}
+		if restriction != nil {
+			doc, err := readStored(raw)
+			if err != nil {
+				return nil, 0, err
+			}
+			v.SMSUnavailable = restriction(doc)
 		}
 		out = append(out, v)
 	}
@@ -334,6 +433,9 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, f Flow, draft Document
 	if err := checkFlow(ctx, tx, &f); err != nil {
 		return 0, err
 	}
+	if err := checkChildren(ctx, tx, f.DepartmentID, draft); err != nil {
+		return 0, err
+	}
 	if _, taken, err := calling.Lookup(ctx, tx, f.Number); err != nil {
 		return 0, err
 	} else if taken {
@@ -369,6 +471,30 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, f Flow) error {
 	return err
 }
 
+func checkChildren(ctx context.Context, tx *store.Tx, department int64, doc Document) error {
+	for _, node := range doc.Nodes {
+		if node.Type != TypeSubFlow {
+			continue
+		}
+		var config SubFlowConfig
+		if json.Unmarshal(node.Config, &config) != nil || config.FlowID == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(config.FlowID, 10, 64)
+		if err != nil {
+			return ErrDraftHasProblems
+		}
+		child, err := Get(ctx, tx, id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err != nil || child.DepartmentID != department {
+			return ErrDraftHasProblems
+		}
+	}
+	return nil
+}
+
 // SaveDraft replaces a flow's draft. A draft with problems is saved too;
 // only publishing needs a clean one. A request whose URL now goes to
 // another host loses the secrets it names, unless they are already bound
@@ -376,6 +502,9 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, f Flow) error {
 func (s *Store) SaveDraft(ctx context.Context, tx *store.Tx, id int64, d Document, by string) (cleared []string, err error) {
 	f, err := Get(ctx, tx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkChildren(ctx, tx, f.DepartmentID, d); err != nil {
 		return nil, err
 	}
 	before, err := Draft(ctx, tx, id)
@@ -447,6 +576,9 @@ func boolInt(b bool) int {
 func (s *Store) Publish(ctx context.Context, tx *store.Tx, id int64, d Document, note, by string) (int, error) {
 	f, err := Get(ctx, tx, id)
 	if err != nil {
+		return 0, err
+	}
+	if err := checkChildren(ctx, tx, f.DepartmentID, d); err != nil {
 		return 0, err
 	}
 	var last int

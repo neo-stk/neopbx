@@ -29,6 +29,7 @@ import 'package:neopbx/features/team/team_repository.dart';
 import 'package:neopbx/l10n/gen/app_localizations.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 /// Calls that come after the app is up, as they do.
 class _Calls implements CallStateSource {
@@ -374,11 +375,7 @@ void main() {
       final (container, _) = await _pump(tester, docked: false, window: window);
       container.read(stripProvider.notifier).show(StripSection.settings);
       await _settle(tester);
-      await tester.dragUntilVisible(
-        find.byKey(const ValueKey('desktop-dock')),
-        find.byType(SettingsScreen),
-        const Offset(0, -200),
-      );
+      await openSettingsTopic(tester, 'computer');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('desktop-dock')).first);
       await tester.pumpAndSettle();
@@ -416,11 +413,7 @@ void main() {
       final (container, _) = await _pump(tester, docked: false, window: window);
       container.read(stripProvider.notifier).show(StripSection.settings);
       await _settle(tester);
-      await tester.dragUntilVisible(
-        find.byKey(const ValueKey('desktop-dock')),
-        find.byType(SettingsScreen),
-        const Offset(0, -200),
-      );
+      await openSettingsTopic(tester, 'computer');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('desktop-dock')).first);
       await tester.pumpAndSettle();
@@ -447,6 +440,7 @@ void main() {
       final (container, _) = await _pump(tester, mode: DockMode.window, docked: false);
       container.read(stripProvider.notifier).show(StripSection.settings);
       await _settle(tester);
+      await openSettingsTopic(tester, 'computer');
       expect(find.byKey(const ValueKey('desktop-dock'), skipOffstage: false), findsNothing);
     }, variant: _desktop);
   });
@@ -717,6 +711,23 @@ void main() {
       ),
     };
     for (final dark in [false, true]) {
+      for (final topic in ['calls', 'sound', 'search']) {
+        testWidgets('strip settings $topic ${dark ? 'dark' : 'light'}', (tester) async {
+          final (container, _) = await _pump(tester, dark: dark);
+          container.read(stripProvider.notifier).show(StripSection.settings);
+          await _settle(tester);
+          if (topic == 'search') {
+            await tester.enterText(find.byKey(const ValueKey('settings-search')), 'ring');
+            await _settle(tester);
+          } else {
+            await openSettingsTopic(tester, topic);
+          }
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/strip/settings-$topic-${dark ? 'dark' : 'light'}.png'),
+          );
+        }, variant: _desktop);
+      }
       for (final MapEntry(key: name, value: (size, call, setUp)) in states.entries) {
         testWidgets('strip $name ${dark ? 'dark' : 'light'}', (tester) async {
           final (container, _) = await _pump(tester, call: call, dark: dark);

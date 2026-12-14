@@ -73,12 +73,24 @@ func TestRequestsGoThroughTheGuard(t *testing.T) {
 }
 
 func TestSettingsAreChecked(t *testing.T) {
-	s, err := CheckSettings(Settings{AllowedNetworks: []string{" 10.0.0.0/8 ", "192.168.1.5"}})
+	in := DefaultSettings()
+	in.AllowedNetworks = []string{" 10.0.0.0/8 ", "192.168.1.5"}
+	s, err := CheckSettings(in)
 	if err != nil || strings.Join(s.AllowedNetworks, ",") != "10.0.0.0/8,192.168.1.5" {
 		t.Fatalf("%v %v", s, err)
 	}
-	if _, err := CheckSettings(Settings{AllowedNetworks: []string{"not a network"}}); !errors.Is(err, ErrSettingsInvalid) {
+	in.AllowedNetworks = []string{"not a network"}
+	if _, err := CheckSettings(in); !errors.Is(err, ErrSettingsInvalid) {
 		t.Fatal(err)
+	}
+	// Each cap of the messages across calls is 1 to 10000
+	for _, bad := range []func(*Settings){func(s *Settings) { s.SMSPerFlowHour = 0 }, func(s *Settings) { s.SMSPerRecipientDay = MaxCap + 1 },
+		func(s *Settings) { s.MailsPerFlowHour = -1 }, func(s *Settings) { s.MailsPerRecipientDay = 0 }, func(s *Settings) { s.PostsPerFlowHour = 0 }} {
+		x := DefaultSettings()
+		bad(&x)
+		if _, err := CheckSettings(x); !errors.Is(err, ErrSettingsInvalid) {
+			t.Errorf("%+v: %v", x, err)
+		}
 	}
 }
 

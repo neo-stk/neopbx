@@ -946,14 +946,14 @@ jobs:
         run: npx playwright test e2e/people/people.spec.ts e2e/shell/rate-limited.spec.ts --project firefox
 
       # main: seeded, for every flow; fresh: no seed, for the first-run
-      # setup; idle: seeded, sessions end after 10 seconds without activity;
+      # setup; idle: seeded, sessions end after a minute without activity;
       # live: seeded, with the simulated Asterisk, for the live calls
       - name: Start the test stack
         run: |
           s=.github/test-stack/up.sh
           STACK_SESSION_LIMIT=off $s start main "$RUNNER_TEMP/bin"
           STACK_SEED=0 $s start fresh "$RUNNER_TEMP/bin"
-          $s start idle "$RUNNER_TEMP/bin" NEOPBX_SESSION_IDLE_SECONDS=10
+          $s start idle "$RUNNER_TEMP/bin" NEOPBX_SESSION_IDLE_SECONDS=60
           STACK_SESSION_LIMIT=off $s start live "$RUNNER_TEMP/bin" NEOPBX_ASTERISK=on NEOPBX_ASTERISK_SIMULATED=on
           {
             echo "NEOPBX_URL=$($s url main)"
@@ -1049,6 +1049,20 @@ jobs:
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     steps:
+      # Some hosted runners start with the image's outbound-proxy on
+      # 127.0.0.2:443 (actions/runner-images#15496), which keeps the
+      # installer from publishing 443 on every address. Such a runner can't
+      # run this test, so say so now instead of after building the images.
+      - name: Check that the runner left TCP 80 and 443 free
+        run: |
+          held=$(sudo ss -Hltnp '( sport = :80 or sport = :443 )' |
+            awk '{n = split($4, a, ":"); s = $0; sub(/.*users:\(\("/, "", s); sub(/".*/, "", s); print "TCP " a[n] " (" s ")"}' |
+            sort -u | paste -sd, - | sed 's/,/, /g')
+          if [ -n "$held" ]; then
+            echo "::error::This runner started with $held in use, so the install can't run here. Run the job again to get another runner (actions/runner-images#15496)."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true

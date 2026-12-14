@@ -87,8 +87,19 @@ for (const run of RUNS) {
 test('one filled action on the page: Save draft while there are changes, else Publish', async ({ page }) => {
 	await openFlow(page, 'Order line');
 	const filled = page.locator('main .btn-primary');
-	await expect(filled).toHaveCount(1);
-	await expect(filled).toHaveText(/Publish/);
+	// Publish is filled while the draft has something to publish; another
+	// spec may have published the order line already (#1018)
+	const id = /call-flows\/(\d+)/.exec(page.url())?.[1] ?? '';
+	const flow = (await (await page.request.get(`/api/call-flows/${id}`)).json()) as {
+		data: { draft_changed: boolean };
+	};
+	if (flow.data.draft_changed) {
+		await expect(filled).toHaveCount(1);
+		await expect(filled).toHaveText(/Publish/);
+	} else {
+		await expect(page.getByRole('button', { name: 'Publish…' })).toBeDisabled();
+		await expect(filled).toHaveCount(0);
+	}
 	await step(page, /^Ask for 4 to 10 digits/).click();
 	await page.getByRole('spinbutton', { name: 'Fewest digits' }).fill('5');
 	await expect(filled).toHaveCount(1);

@@ -1547,6 +1547,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopCallPageTitle => '수신 전화용 페이지';
 
   @override
+  String get desktopClearSearch => '검색 지우기';
+
+  @override
+  String get desktopCloseToTray => '닫아도 계속 실행';
+
+  @override
   String get desktopDock => '고정';
 
   @override
@@ -1696,6 +1702,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopPasskeyNone => '이 컴퓨터에서 이 전화 시스템의 패스키를 찾지 못했습니다.';
 
   @override
+  String get desktopPhoneLinks => 'NeoPBX로 전화 링크 열기';
+
+  @override
   String get desktopPolicyNote => '관리자가 이 컴퓨터의 일부 설정을 지정했습니다.';
 
   @override
@@ -1751,10 +1760,64 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopSameAsComputer => '컴퓨터와 동일';
 
   @override
+  String get desktopSearchAccount => '계정 서버 주소';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM 웹사이트 브라우저 발신자';
+
+  @override
+  String get desktopSearchChat => '채팅 미리보기 개인 정보 알림';
+
+  @override
+  String get desktopSearchClipboard => '클립보드 붙여넣기 번호';
+
+  @override
+  String get desktopSearchDock => '화면 모니터 고정 위치';
+
+  @override
+  String get desktopSearchLogout => '로그아웃 연결 해제';
+
+  @override
+  String get desktopSearchPrinter => '프린터 인쇄 팩스 대기열';
+
+  @override
+  String get desktopSearchShortcut => '단축키 바로 가기 키 조합';
+
+  @override
+  String get desktopSearchSound => '벨소리 수신음 스피커 헤드셋 출력 오디오 장치';
+
+  @override
+  String get desktopSearchStartup => '자동 시작 실행 로그인';
+
+  @override
+  String get desktopSearchStatus => '상태 접속 가능 방해 금지';
+
+  @override
+  String get desktopSearchSupport => '지원 도움말 문제 해결 로그';
+
+  @override
+  String get desktopSearchTheme => '테마 색상 화면 야간 모드';
+
+  @override
+  String get desktopSearchTray => '트레이 백그라운드 창 닫기';
+
+  @override
   String get desktopSessionsEndThisComputer => '이 컴퓨터를 이 전화 시스템에서 로그아웃합니다. 나중에 다시 로그인할 수 있습니다.';
 
   @override
   String get desktopSessionsThisComputer => '이 컴퓨터';
+
+  @override
+  String get desktopSettingsKeyboard => '키보드 단축키';
+
+  @override
+  String get desktopSettingsNoMatch => '검색과 일치하는 설정이 없습니다.';
+
+  @override
+  String get desktopSettingsSearch => '설정 검색';
+
+  @override
+  String get desktopSettingsSound => '소리';
 
   @override
   String get desktopSetupPasskey => '이 컴퓨터에서 패스키 사용';
@@ -1795,10 +1858,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => '이 전화 시스템에서 로그아웃';
+
+  @override
   String get desktopStartAtSignIn => '이 컴퓨터에 로그인하면 NeoPBX 시작';
 
   @override
   String get desktopStartTitle => '시작과 전화 링크';
+
+  @override
+  String get desktopStartup => '로그인 시 시작';
 
   @override
   String get desktopStripAskBeforeCall => '바에서 전화하기 전에 묻기';

@@ -57,6 +57,8 @@ func TestDecideFollowsTheRules(t *testing.T) {
 		{name: "an emergency rule leaves other calls", rules: []Rule{{ID: "s", Enabled: true, AppliesTo: AppliesServer, Direction: DirectionEmergency, Mode: ModeAlways}}, facts: inbound},
 		{name: "a protected party stops the other's always", rules: []Rule{ext("1", ModeAlways), ext("2", ModeOnDemand, func(r *Rule) { r.Protect = true })},
 			facts: internal, control: map[string]bool{"1": false, "2": true, "": false}},
+		{name: "protected never stops the other's always and grants no control", rules: []Rule{ext("1", ModeAlways), ext("2", ModeNever, func(rule *Rule) { rule.Protect, rule.AllowControl = true, true })},
+			facts: internal, control: map[string]bool{"1": false, "2": false, "": false}},
 		{name: "a protected party with always of its own is recorded", rules: []Rule{ext("2", ModeAlways, func(r *Rule) { r.Protect = true })}, facts: internal, auto: true, rule: "e2"},
 		{name: "on demand lets the party control", rules: []Rule{ext("1", ModeOnDemand)}, facts: internal, control: map[string]bool{"1": true, "2": false, "": true}},
 		{name: "always without control", rules: []Rule{ext("1", ModeAlways)}, facts: internal, auto: true, rule: "e1", control: map[string]bool{"1": false}},

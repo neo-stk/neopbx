@@ -12,6 +12,7 @@ import 'package:neopbx/features/desktop/phone_link_sheet.dart';
 import 'package:neopbx/features/dialpad/dial_controller.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 class _Starter implements CallStarter {
   final calls = <String>[];
@@ -136,8 +137,9 @@ void main() {
     final router = container.read(routerProvider);
     router.go('/settings');
     await tester.pumpAndSettle();
+    await openSettingsTopic(tester, 'computer');
     await tester.scrollUntilVisible(find.byType(DesktopSettingsSection), 300);
-    expect(find.text('Start NeoPBX when you sign in to this computer'), findsOneWidget);
+    expect(find.text('Start at sign-in'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('Settings show no computer settings on a phone', (tester) async {

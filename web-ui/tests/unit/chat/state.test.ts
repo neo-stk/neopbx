@@ -44,6 +44,23 @@ beforeEach(() => {
 });
 
 describe('ChatState', () => {
+	test('a flow post counts live just as on reload, but a system line does not', async () => {
+		const chat = state();
+		await chat.loadList('failed');
+		const author = { kind: 'system', id: '', name: 'Orders' } as const;
+		const post = msg('20', { author, body: 'Ready for collection' });
+		const line = msg('21', { author, system: { code: 'joined', vars: {} } });
+		for (const message of [post, line]) {
+			chat.onEvent({ type: 'chat.message', chat: { conversation_id: '7', message_id: message.id, message } });
+		}
+		const live = chat.conversations.find((row) => row.id === '7')?.unread_count;
+		api.listConversations.mockResolvedValueOnce(page([conv({ id: '7', unread_count: 1 })]));
+		await chat.loadList('failed');
+		expect(live).toBe(chat.conversations[0]?.unread_count);
+		expect(incoming).toHaveBeenCalledTimes(1);
+		expect(incoming.mock.calls[0]?.[0]).toEqual(post);
+	});
+
 	test('opening a conversation loads its messages and marks them read while the reader looks', async () => {
 		const s = state();
 		await s.loadList('failed');

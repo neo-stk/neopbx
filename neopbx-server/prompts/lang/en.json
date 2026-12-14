@@ -197,6 +197,7 @@
  "conference.not_open": "This conference is not open at this time.",
  "recording.notice": "This call will be recorded for quality and training purposes. If you do not agree, please tell the person you are speaking to, and the recording will be stopped.",
  "recording.notice_key": "This call will be recorded for quality and training purposes. If you do not agree, press {key} now, and the call will not be recorded.",
+ "recording.ask_key": "We only record this call for quality and training purposes if you agree. To agree, press {key}.",
  "recording.objected": "Thank you. This call will not be recorded.",
  "recording.started": "This call is now being recorded.",
  "recording.stopped": "The recording has stopped.",

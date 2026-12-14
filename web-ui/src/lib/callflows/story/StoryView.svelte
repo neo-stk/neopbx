@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import type { Catalogue, Finding, FlowNode } from '#lib/api/callflows.ts';
+	import type { Catalogue, Figures, Finding, FlowNode } from '#lib/api/callflows.ts';
 	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -24,8 +24,8 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import type { FlowEditor } from '../editor.svelte.ts';
-	import { componentOf, defaultsOf } from '../model.ts';
-	import { fieldLabel } from '../labels.ts';
+	import { componentOf, connect, defaultsOf, portsOf, targetOf } from '../model.ts';
+	import { fieldLabel, smsPermissionReason } from '../labels.ts';
 	import { saysLine, sentence, wayText, type Names } from '../sentence.ts';
 	import {
 		branchesAbove,
@@ -36,6 +36,7 @@
 		jumpTo,
 		NEW_VARIABLE,
 		onlyFrom,
+		optionalPorts,
 		pasteSteps,
 		removeStep,
 		storyRows,
@@ -65,16 +66,22 @@
 		extensions: readonly Option[];
 		schedules: readonly Option[];
 		promptOptions: Option[];
+		queues?: Option[];
+		/** The other flows a sub-flow step may run */
+		flows?: Option[];
 		departmentId: string;
 		/** The flow's id: steps cut from it paste back with their ways */
 		flowId?: string;
 		/** The office hours a new office hours step checks; '' leaves it to choose */
 		defaultSchedule?: string;
 		readonly?: boolean;
+		smsDepartment?: string;
 		/** The node ids a tried call passed, in order */
 		path?: readonly string[];
 		/** The step a step-by-step try stands at */
 		current?: string;
+		/** Real calls of the last days, shown at each step and way (#954) */
+		figures?: Figures | null;
 	}
 
 	let {
@@ -85,13 +92,29 @@
 		extensions,
 		schedules,
 		promptOptions,
+		queues = [],
+		flows = [],
 		departmentId,
 		flowId = '',
 		defaultSchedule = '',
 		readonly = false,
+		smsDepartment,
 		path = [],
-		current = ''
+		current = '',
+		figures = null
 	}: Props = $props();
+
+	/** Calls from one step straight to another, by "from>to" */
+	const wayCalls = $derived(new Map((figures?.ways ?? []).map((w) => [`${w.from}>${w.to}`, w.calls])));
+	/** The calls that took a branch: to the steps its ways lead to */
+	function branchCalls(node: FlowNode, ports: readonly string[]): number {
+		const to = new Set(ports.map((p) => targetOf(editor.doc, node.id, p)).filter(Boolean));
+		let n = 0;
+		for (const x of to) n += wayCalls.get(`${node.id}>${x}`) ?? 0;
+		return n;
+	}
+	const callsText = (n: number) =>
+		tn('callflows.story.figure_one', 'callflows.story.figure_other', n, { count: formatNumber(n) });
 
 	const folded = new SvelteSet<string>();
 	let focusKey = $state('');
@@ -214,6 +237,11 @@
 
 	function paste(at: Way | null, frag: ReturnType<typeof stepClipboard.take>) {
 		if (!at || !frag || readonly) return;
+		const sms = frag.nodes.find((node) => node.type === 'send_sms');
+		if (sms && smsDepartment) {
+			toast.error(smsPermissionReason(smsDepartment, sms));
+			return;
+		}
 		const res = pasteSteps(editor.doc, catalogue, at, frag, flowId);
 		editor.apply(res.doc);
 		announce(
@@ -479,6 +507,7 @@
 								<span class="story-way">{wayText(r.node, r.ports, t, names)}</span>
 								<!-- A screen reader hears whose way it is (#1016) -->
 								<span class="sr-only">{t('callflows.story.branch_of', { step: stepName(r.node.id) })}</span>
+								{#if figures}<span class="story-figure">{callsText(branchCalls(r.node, r.ports))}</span>{/if}
 							{:else if r.kind === 'step'}
 								{#if worst}
 									<span class={['story-mark', worst]} aria-hidden="true">{worst === 'error' ? '!' : '?'}</span
@@ -496,6 +525,7 @@
 										})}</span
 									>{/if}
 								{#if onPath.has(r.node.id)}<span class="sr-only">{t('callflows.story.on_path')}</span>{/if}
+								{#if figures}<span class="story-figure">{callsText(figures.steps[r.node.id] ?? 0)}</span>{/if}
 							{:else if r.kind === 'jump'}
 								<Icon name="arrow_forward" />
 								<span class="story-jump">{t('callflows.story.jump', { step: stepName(r.to) })}</span>
@@ -520,6 +550,9 @@
 								tabindex={-1}
 								onclick={() => (addAt = r.via)}
 							/>
+						{:else if figures && !readonly}
+							<!-- Keeps the counts in one column -->
+							<span class="story-add-gap" aria-hidden="true"></span>
 						{/if}
 					</div>
 					{#if r.kind === 'step' && problems.length && editor.selected !== r.node.id}
@@ -536,14 +569,26 @@
 					{#if r.kind === 'step' && editor.selected === r.node.id}
 						<StepEditor
 							node={r.node}
+							smsReason={r.node.type === 'send_sms' ? smsPermissionReason(smsDepartment, r.node) : ''}
 							{editor}
 							{catalogue}
 							{findings}
 							{extensions}
 							{schedules}
 							{promptOptions}
+							{queues}
+							{flows}
 							{departmentId}
 							{readonly}
+							ways={portsOf(r.node, catalogue).map((port) => ({
+								port,
+								label: wayText(r.node, [port], t, names),
+								to: targetOf(editor.doc, r.node.id, port),
+								optional: optionalPorts(r.node, catalogue).has(port)
+							}))}
+							targets={targets.filter((x) => x.value !== r.node.id)}
+							onaddat={(port) => (addAt = { from: r.node.id, port })}
+							onsend={(port, to) => editor.apply(connect(editor.doc, r.node.id, port, to))}
 							canAddAfter={!!wayAfter(editor.doc, catalogue, r.node)}
 							onaddafter={() => (addAt = wayAfter(editor.doc, catalogue, r.node))}
 							oncopy={() => void copy(r.node.id)}
@@ -561,8 +606,10 @@
 {#if addAt}
 	<AddStep
 		{catalogue}
+		smsReason={smsPermissionReason(smsDepartment)}
 		{targets}
-		canPaste={!!stepClipboard.fragment}
+		canPaste={!!stepClipboard.fragment &&
+			!(smsDepartment && stepClipboard.fragment.nodes.some((node) => node.type === 'send_sms'))}
 		onpick={pick}
 		onclose={() => (addAt = null)}
 	/>
@@ -649,6 +696,14 @@
 	.story-way {
 		overflow-wrap: anywhere;
 	}
+	.story-figure {
+		margin-inline-start: auto;
+		color: var(--np-ink-2);
+		font-size: var(--text-sm);
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
 	.story-jump,
 	.story-open {
 		color: var(--np-ink-2);
@@ -689,7 +744,8 @@
 		text-decoration-thickness: 2px;
 	}
 	/* Add step is pressed all the time: a full touch target, always there */
-	.story-line :global(.story-add) {
+	.story-line :global(.story-add),
+	.story-add-gap {
 		flex: none;
 		inline-size: 2.75rem;
 		block-size: 2.75rem;

@@ -771,6 +771,11 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		changed = append(changed, name)
 		return true
 	}
+	if (in.SessionIdleSeconds != nil && config.SessionLimit(*in.SessionIdleSeconds, config.MinIdleSeconds) != *in.SessionIdleSeconds) ||
+		(in.SessionMaxSeconds != nil && config.SessionLimit(*in.SessionMaxSeconds, config.MinSessionAgeSeconds) != *in.SessionMaxSeconds) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.setting_out_of_range", "setting_out_of_range")
+		return
+	}
 	if !num(in.SessionIdleSeconds, authn.KeySessionIdle, "session_idle_seconds", 0, 366*86400) ||
 		!num(in.SessionMaxSeconds, authn.KeySessionMaxAge, "session_max_age_seconds", 0, 366*86400) ||
 		!num(in.RememberMeSeconds, authn.KeySessionRemember, "remember_me_seconds", 60, 366*86400) ||

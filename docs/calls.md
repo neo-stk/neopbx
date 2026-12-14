@@ -33,6 +33,10 @@ the days from and to (whole days in the reader's time zone). The extension, depa
 filters show only when there is more than one to choose from; their names come from
 `GET /api/calls/filters`.
 
+A call flow's "Tag the call" step tags a call ([call-flows.md](call-flows.md)). The search finds
+calls by a part of a tag, the API's `tag` filter by the whole tag without case, and the call's path
+shows each tag as a step ("Tagged: order line").
+
 A click on a call opens its details in a sheet: start, answer and end, direction, outcome, who
 ended it, ring and talk time, department, trunk, the number called (DID), the caller ID as received
 and as sent, the hangup cause, and the call's id to copy. Below them the timeline: the call's

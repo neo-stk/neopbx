@@ -61,6 +61,7 @@ export function defaultsOf(comp: Component): Config {
 			case 'times':
 			case 'dates':
 			case 'numbers':
+			case 'variables':
 				cfg[f.name] = [];
 				break;
 			case 'destination':

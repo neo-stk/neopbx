@@ -123,6 +123,10 @@ type Phone struct {
 	Version time.Time
 }
 
+func (phone Phone) CertificateBound() bool {
+	return phone.CertifiedMAC != "" && phone.CertifiedMAC == phone.MAC
+}
+
 func NextPhoneVersion(previous, now time.Time) time.Time {
 	if !now.Truncate(time.Millisecond).After(previous) {
 		return previous.Add(time.Millisecond)

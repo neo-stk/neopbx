@@ -69,6 +69,23 @@ func TestNumberPlan(t *testing.T) {
 	}
 }
 
+func TestAnExtraNumberUsesOnlyTheRegistrationTrunk(t *testing.T) {
+	const number = "+493023125100"
+	sim := &Sim{data: templateData{RegistrationUser: RegistrationUser, ExtraRegistrationDID: number}}
+	files, err := sim.render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := "exten => " + number + ",1,Set(SIM_VIA=" + RegistrationUser + ")\n same => n,Goto(carrier-to-pbx,${EXTEN},1)"
+	if !strings.Contains(string(files["extensions.conf"]), route) {
+		t.Error("no registration route for the extra number")
+	}
+	sim.data.ExtraRegistrationDID = "not a number"
+	if _, err := sim.render(); err == nil {
+		t.Error("accepted an invalid number")
+	}
+}
+
 func TestRenderFillsInTheOptions(t *testing.T) {
 	s := &Sim{data: templateData{
 		RegistrationUser: RegistrationUser, RegistrationPassword: "test-only-r", ARIPassword: "test-only-a",

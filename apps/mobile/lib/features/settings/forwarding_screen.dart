@@ -9,6 +9,7 @@ import '../../l10n/l10n.dart';
 import '../status/status_repository.dart';
 import '../status/status_view.dart';
 import 'forwarding_repository.dart';
+import 'setting_target.dart';
 
 /// Mutable editing state of one [StatusProfile].
 class _EditableProfile {
@@ -104,13 +105,16 @@ bool _sameTarget(ForwardTarget? a, ForwardTarget? b) => a?.kind == b?.kind && a?
 /// The person's own forwarding rules, ring time, mobile number, custom status
 /// names and exceptions.
 class ForwardingScreen extends ConsumerStatefulWidget {
-  const ForwardingScreen({super.key});
+  const ForwardingScreen({super.key, this.reveal});
+
+  final String? reveal;
 
   @override
   ConsumerState<ForwardingScreen> createState() => _ForwardingScreenState();
 }
 
 class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
+  late final _target = SettingTarget(widget.reveal);
   final _mobileController = TextEditingController();
   final _custom1Controller = TextEditingController();
   final _custom2Controller = TextEditingController();
@@ -418,6 +422,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         GroupLabel(l10n.forwardingMobileTitle),
         NeoTextField(
           fieldKey: const Key('forwarding-mobile-field'),
+          key: _target.keyFor(l10n.forwardingMobileNumber),
           label: l10n.forwardingMobileNumber,
           hint: l10n.forwardingMobileNumberHint,
           controller: _mobileController,
@@ -437,6 +442,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         const SizedBox(height: NeoSpace.s2),
         LineRow(
           icon: NeoIcons.mobile,
+          key: _target.keyFor(l10n.forwardingMobileConfirm),
           label: l10n.forwardingMobileConfirm,
           switchValue: _mobileConfirm,
           onPressed: _saving
@@ -450,11 +456,12 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
           padding: const EdgeInsets.only(top: NeoSpace.s1),
           child: Text(l10n.forwardingMobileConfirmHint, style: NeoText.caption.copyWith(color: context.neo.ink2)),
         ),
-        GroupLabel(l10n.forwardingNamesTitle),
+        GroupLabel(l10n.forwardingNamesTitle, key: _target.keyFor(l10n.forwardingNamesTitle)),
         Text(l10n.forwardingNamesNote, style: NeoText.body.copyWith(color: context.neo.ink2)),
         const SizedBox(height: NeoSpace.s2),
         NeoTextField(
           fieldKey: const Key('forwarding-custom1-field'),
+          key: _target.keyFor(l10n.forwardingNameCustom1),
           label: l10n.forwardingNameCustom1,
           hint: snapshot.serverNames.custom1.isNotEmpty ? snapshot.serverNames.custom1 : l10n.forwardingStatusCustom1,
           controller: _custom1Controller,
@@ -468,6 +475,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         const SizedBox(height: NeoSpace.s3),
         NeoTextField(
           fieldKey: const Key('forwarding-custom2-field'),
+          key: _target.keyFor(l10n.forwardingNameCustom2),
           label: l10n.forwardingNameCustom2,
           hint: snapshot.serverNames.custom2.isNotEmpty ? snapshot.serverNames.custom2 : l10n.forwardingStatusCustom2,
           controller: _custom2Controller,
@@ -494,7 +502,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
           expand: true,
           onPressed: _saving ? null : () => _saveForwarding(snapshot),
         ),
-        GroupLabel(l10n.forwardingExceptionsTitle),
+        GroupLabel(l10n.forwardingExceptionsTitle, key: _target.keyFor(l10n.forwardingExceptionsTitle)),
         Text(l10n.forwardingExceptionsNote, style: NeoText.body.copyWith(color: context.neo.ink2)),
         const SizedBox(height: NeoSpace.s2),
         if (snapshot.exceptions.isEmpty)
@@ -581,6 +589,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         const Hairline(),
         LineRow(
           icon: NeoIcons.deskPhone,
+          key: _target.keyFor(l10n.forwardingRingDevices),
           label: l10n.forwardingRingDevices,
           switchValue: profile.ringDevices,
           onPressed: _saving
@@ -596,6 +605,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         ),
         NeoTextField(
           fieldKey: const Key('forwarding-ring-seconds-field'),
+          key: _target.keyFor(l10n.forwardingRingSeconds),
           label: l10n.forwardingRingSeconds,
           hint: l10n.forwardingRingSecondsHint,
           controller: _ringSecondsController,
@@ -617,6 +627,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         const Hairline(),
         LineRow(
           icon: NeoIcons.mobile,
+          key: _target.keyFor(l10n.forwardingRingMobile),
           label: l10n.forwardingRingMobile,
           switchValue: profile.ringMobile,
           onPressed: _saving
@@ -628,6 +639,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         ),
         LineRow(
           icon: NeoIcons.call,
+          key: _target.keyFor(l10n.forwardingMultipleCalls),
           label: l10n.forwardingMultipleCalls,
           switchValue: profile.acceptMultipleCalls,
           onPressed: _saving
@@ -639,6 +651,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         ),
         LineRow(
           icon: NeoIcons.notifications,
+          key: _target.keyFor(l10n.forwardingPush),
           label: l10n.forwardingPush,
           switchValue: profile.push,
           onPressed: _saving
@@ -650,6 +663,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
         ),
         LineRow(
           icon: NeoIcons.team,
+          key: _target.keyFor(l10n.forwardingIgnoreRingGroups),
           label: l10n.forwardingIgnoreRingGroups,
           switchValue: profile.ignoreRingGroupCalls,
           onPressed: _saving
@@ -659,7 +673,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
                   _saved = false;
                 }),
         ),
-        GroupLabel(l10n.forwardingQueues),
+        GroupLabel(l10n.forwardingQueues, key: _target.keyFor(l10n.forwardingQueues)),
         FilterChips<String>(
           values: const ['keep', 'log_in', 'log_out'],
           selected: profile.queues,
@@ -742,7 +756,7 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
   }) {
     final l10n = context.l10n;
     return [
-      GroupLabel(heading),
+      GroupLabel(heading, key: _target.keyFor(heading)),
       Text(hint, style: NeoText.caption.copyWith(color: context.neo.ink2)),
       const SizedBox(height: NeoSpace.s1),
       const Hairline(),

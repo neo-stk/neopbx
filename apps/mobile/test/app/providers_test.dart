@@ -27,6 +27,20 @@ import 'package:neopbx/features/voicemail/voicemail_providers.dart';
 import '../support/harness.dart';
 import '../support/memory_install_key.dart';
 
+class _SlowChatCleanup extends FakeChatPlatform {
+  final started = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<void> clearTemporaryFiles() async {
+    await super.clearTemporaryFiles();
+    if (clearedTempFilesCount == 2) {
+      started.complete();
+      await resume.future;
+    }
+  }
+}
+
 void main() {
   (ProviderContainer, MemoryInstallKeyStore) containerWith(List<PhoneSystem> systems) {
     final (prefs, secrets) = storesWith(systems);
@@ -173,6 +187,45 @@ void main() {
     expect(second!.appSessionId, 'sess-ada');
     expect(await keys.hasKey('key-fernhill'), isFalse);
     expect(await keys.hasKey('key-ada'), isTrue);
+  });
+
+  test('late chat cleanup leaves the new account connected on the same phone system', () async {
+    final (prefs, secrets) = storesWith([fernhill()]);
+    final keys = MemoryInstallKeyStore();
+    await keys.ensureKey('key-fernhill');
+    await keys.ensureKey('key-ada');
+    final cleanup = _SlowChatCleanup();
+    final notifier = FakeChatLocalNotifier();
+    addTearDown(notifier.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        preferencesProvider.overrideWithValue(prefs),
+        secretStoreProvider.overrideWithValue(secrets),
+        installKeyStoreProvider.overrideWithValue(keys),
+        sessionRefreshLockProvider.overrideWithValue(MemorySessionRefreshLock()),
+        chatCacheStoreProvider.overrideWithValue(MemoryChatCacheStore()),
+        chatLocalNotifierProvider.overrideWithValue(notifier),
+        chatPlatformProvider.overrideWithValue(cleanup),
+        chatSystemRepositoryProvider.overrideWith((ref, id) async => null),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(phoneSystemsProvider.future);
+    final first = await container.read(activeConnectionProvider.future);
+    expect(first!.appSessionId, 'sess-1');
+    container.listen(chatControllerProvider, (_, _) {});
+    await container
+        .read(phoneSystemsProvider.notifier)
+        .addAppSession(
+          fernhill().copyWith(username: 'ada'),
+          testAppSession(systemId: 'fernhill', sessionId: 'sess-ada', keyId: 'key-ada'),
+        );
+    await cleanup.started.future;
+    final next = await container.read(activeConnectionProvider.future);
+    expect(next!.appSessionId, 'sess-ada');
+    cleanup.resume.complete();
+    await container.pump();
+    expect(await container.read(activeConnectionProvider.future), same(next));
   });
 
   test('removing a phone system wipes chat cache, drafts, outbox, notifications, voicemail playback and prefs without touching other systems', () async {
