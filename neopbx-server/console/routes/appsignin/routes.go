@@ -19,10 +19,11 @@ import (
 const minimumAppVersion = 1
 
 type handlers struct {
-	d  *kit.Deps
-	a  *authn.Service
-	s  *appsession.Store
-	id *identity.Service
+	d            *kit.Deps
+	a            *authn.Service
+	s            *appsession.Store
+	id           *identity.Service
+	associations associationCache
 }
 
 func Register(d *kit.Deps, a *authn.Service, id *identity.Service) func(http.ResponseWriter, *http.Request, identity.Finished, error) {

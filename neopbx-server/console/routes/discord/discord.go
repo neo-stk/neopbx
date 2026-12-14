@@ -347,7 +347,7 @@ func (h *handlers) testBot(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	res := h.svc.Test(ctx, parseID(b.ID), in.GuildID, in.ChannelID)
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "discord_bot.tested", b.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "discord_bot.tested", TargetType: "discord_bot", TargetID: b.ID,
 			Details: map[string]any{"guild_id": in.GuildID, "channel_id": in.ChannelID, "ok": res.OK, "reason": res.Reason}})
 	})
@@ -688,7 +688,7 @@ func (h *handlers) endChannel(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "end", err)
 		return
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "discord_channel.ended", x.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "discord_channel.ended", TargetType: "discord_channel", TargetID: x.ID,
 			DepartmentID: parseID(x.DepartmentID), Details: map[string]any{"number": x.Number, "name": x.Name}})
 	})

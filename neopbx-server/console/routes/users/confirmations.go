@@ -121,7 +121,7 @@ func (h *handlers) confirmEmails(w http.ResponseWriter, r *http.Request) {
 			if err := authn.SetEmail(ctx, tx, id, a.Email, true, now); err != nil {
 				return err
 			}
-			if err := auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.updated", TargetType: "account",
+			if err := auditAccount(r, tx, id, auditlog.Entry{Action: "account.updated", TargetType: "account",
 				TargetID: routeutil.IDText(id), Details: map[string]any{"email_changed": false, "email_confirmed": true, "many": true}}); err != nil {
 				return err
 			}

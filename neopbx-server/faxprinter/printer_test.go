@@ -642,7 +642,7 @@ func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 		if err := json.NewDecoder(response.Body).Decode(&reply); err != nil || reply.State != StateReady || reply.Waiting == nil || reply.Waiting.Count == nil || *reply.Waiting.Count != count {
 			t.Fatalf("missing queue count %d on resume: %+v", count, reply)
 		}
-		if count > 0 && reply.Waiting.Since != time.Unix(1796800000, 0).UTC().Format(time.RFC3339) {
+		if count > 0 && reply.Waiting.Since != "2026-12-09T07:06:40.000Z" {
 			t.Fatalf("oldest job: %s", reply.Waiting.Since)
 		}
 	}
@@ -801,7 +801,7 @@ func TestJobQueuedAcrossActivationWithoutDeliveryAttempt(t *testing.T) {
 				OfferOnly bool   `json:"offer_only"`
 				QueuedAt  string `json:"queued_at"`
 			}
-			if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != 1 || !list[0].OfferOnly || list[0].QueuedAt != time.Unix(int64(created), 0).UTC().Format(time.RFC3339) {
+			if err := json.NewDecoder(app(t, server, http.MethodGet, "/printouts").Body).Decode(&list); err != nil || len(list) != 1 || !list[0].OfferOnly || list[0].QueuedAt != time.Unix(int64(created), 0).UTC().Format("2006-01-02T15:04:05.000Z") {
 				t.Errorf("job missed by the count: %+v, %v", list, err)
 			}
 		})

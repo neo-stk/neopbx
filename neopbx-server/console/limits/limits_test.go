@@ -273,6 +273,28 @@ func TestAppLevelCountsEachRequestAgainstOneLimiter(t *testing.T) {
 	}
 }
 
+func TestAppAssociationsCountAgainstTheAddressLimit(t *testing.T) {
+	limits := NewSet(Options{ClientIP: httpx.SocketIP, API: 2, Read: 5, UserKey: func(r *http.Request) string { return r.Header.Get("X-User") }})
+	handler := limits.AppLevel(http.HandlerFunc(ok))
+	apple, android := "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json"
+	for _, path := range []string{apple, android} {
+		req := request("GET", path, "192.0.2.1")
+		req.Header.Set("X-User", "7")
+		if hit(handler, req).Code != 200 {
+			t.Fatal("an app association was refused before the limit")
+		}
+	}
+	for _, path := range []string{apple, android, "/api/app/discovery"} {
+		if hit(handler, request("GET", path, "192.0.2.1")).Code != 429 {
+			t.Errorf("%s did not share the address limit", path)
+		}
+	}
+	if hit(handler, request("GET", apple, "192.0.2.2")).Code != 200 || hit(handler, request("GET", "/.well-known-other", "192.0.2.1")).Code != 200 ||
+		hit(handler, request("GET", "/.well-known/acme-challenge/token", "192.0.2.1")).Code != 200 {
+		t.Fatal("the address limit affected another client or a regular page")
+	}
+}
+
 func TestLimiterRefusedAllowAndCount(t *testing.T) {
 	c := &clock{}
 	l := New(Config{
@@ -331,15 +353,21 @@ func TestAddressLimitsCountIPv6PerSlash64(t *testing.T) {
 		if code("[2001:db8:1:3::1]") != 200 {
 			t.Errorf("%s: another /64 shares the count", l.name)
 		}
+		if code("[fe80::1%eth0]") != 200 || code("[fe80::2%eth0]") != 429 || code("[fe80::3%eth1]") != 429 || code("[fe80::4]") != 429 {
+			t.Errorf("%s: the zone changed a link-local address limit", l.name)
+		}
 		if code("198.51.100.1") != 200 || code("198.51.100.2") != 200 || code("[::ffff:198.51.100.1]") != 429 {
 			t.Errorf("%s: IPv4 does not count per address, or a mapped address apart from it", l.name)
 		}
 	}
 	for addr, want := range map[string]string{
-		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
-		"::ffff:192.0.2.1":     "192.0.2.1",
-		"192.0.2.1":            "192.0.2.1",
-		"unknown":              "unknown",
+		"2001:db8:1:2:3:4:5:6":  "2001:db8:1:2::/64",
+		"fe80::1%eth0":          "fe80::/64",
+		"::ffff:192.0.2.1%eth0": "192.0.2.1",
+		"unknown%eth0":          "unknown%eth0",
+		"::ffff:192.0.2.1":      "192.0.2.1",
+		"192.0.2.1":             "192.0.2.1",
+		"unknown":               "unknown",
 	} {
 		if got := AddressKey(addr); got != want {
 			t.Errorf("AddressKey(%q) = %q, want %q", addr, got, want)
