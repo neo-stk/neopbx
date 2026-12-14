@@ -535,6 +535,7 @@ func TestCallFlowRecordsTheCallByTheCallersAnswer(t *testing.T) {
 	}{
 		{"yes without a rule", "yes", nil, 1},
 		{"yes with protected never", "yes", []recording.RuleRow{{Name: "Bob", AppliesTo: recording.AppliesExtension, TargetID: "2", Mode: recording.ModeNever, Protect: true}}, 0},
+		{"yes with never unprotected", "yes", []recording.RuleRow{{Name: "Bob", AppliesTo: recording.AppliesExtension, TargetID: "2", Mode: recording.ModeNever}}, 1},
 		{"no under an always rule", "no", []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

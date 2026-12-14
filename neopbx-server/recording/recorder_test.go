@@ -271,6 +271,24 @@ func TestFlowConsentRespectsProtectedParties(t *testing.T) {
 	}
 }
 
+// Never without Protect only keeps that extension's own rule from
+// recording; a caller's yes still records the call with it.
+func TestFlowConsentRecordsAnUnprotectedNever(t *testing.T) {
+	h := newHarness(t, []Rule{{ID: "1", Enabled: true, AppliesTo: AppliesExtension, TargetID: "2",
+		Direction: DirectionAll, Mode: ModeNever}})
+	caller := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+	agent := h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+	caller.Dial("202")
+	h.flowAnswer("yes", engine.Ref{})
+	h.advance(5 * time.Second)
+	if !caller.TalksTo(agent) || !h.ast.Did("record") {
+		t.Fatal("a caller's yes did not record an extension set to never without protection")
+	}
+	caller.HangUp()
+	h.advance(40 * time.Second)
+	h.assertClean()
+}
+
 type survey struct{ engine.Talk }
 
 func (*survey) Name() string            { return "survey" }
