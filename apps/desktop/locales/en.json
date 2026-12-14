@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} cannot be reached right now.",
 	"desktop.fax_printouts_waiting_one": "1 printout waiting",
 	"desktop.fax_printouts_waiting_other": "{count} printouts waiting",
+	"desktop.fax_printouts_lost_one": "A printout was lost when NeoPBX closed. Print it again.",
+	"desktop.fax_printouts_lost_other": "{count} printouts were lost when NeoPBX closed. Print them again.",
 	"desktop.fax_printouts_open": "Open the Fax tab to send or discard them.",
 	"desktop.fax_quit_waiting_one": "1 printout is waiting and will be discarded.",
 	"desktop.fax_quit_waiting_other": "{count} printouts are waiting and will be discarded.",

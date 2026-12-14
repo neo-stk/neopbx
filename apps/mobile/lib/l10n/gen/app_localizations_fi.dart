@@ -1610,6 +1610,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Lisää vaihtoehtoja';
 
   @override
+  String get desktopFaxPrintoutsLostOne => '1 tuloste katosi, kun NeoPBX suljettiin. Tulosta se uudelleen.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count tulostetta katosi, kun NeoPBX suljettiin. Tulosta ne uudelleen.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 tuloste odottaa';
 
   @override
@@ -1660,6 +1668,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Ylläpitäjä on poistanut faksitulostimen käytöstä.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Faksitulostin ei voi käyttää kansiota, johon NeoPBX tallentaa tietonsa. Ota yhteyttä ylläpitäjään.';
 
   @override
   String desktopFaxStateReady(String name) {

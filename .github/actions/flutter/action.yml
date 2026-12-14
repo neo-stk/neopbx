@@ -3,6 +3,10 @@
 # script needs. Some Windows images come without unzip, and the setup then
 # fails at once ("unzip: command not found").
 #
+# The SDK (about 2 GB) and the pub cache come through ./.github/actions/cache,
+# so only runs on main save them and pull requests restore main's (#1687).
+# The action's own cache would save a copy in every pull request's scope.
+#
 #   - uses: ./.github/actions/flutter
 #     with:
 #       flutter-version-file: apps/mobile/pubspec.yaml
@@ -20,10 +24,10 @@ inputs:
     description: A pubspec.yaml whose environment names Flutter's version
     default: ''
   cache:
-    description: Keeps Flutter in the Actions cache when true
+    description: Restores Flutter from the Actions cache when true; runs on main save it
     default: 'false'
   pub-cache:
-    description: Keeps the pub cache too when true
+    description: Restores the pub cache too when true (with cache true and this empty, too)
     default: ''
 runs:
   using: composite
@@ -35,10 +39,33 @@ runs:
         RETRY: ${{ github.action_path }}/../../retry.sh
       run: command -v unzip >/dev/null || "$RETRY" 3 300 choco install unzip -y --no-progress
 
+    # Only the version, the paths and the keys; installs nothing
+    - id: flutter
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      with:
+        channel: ${{ inputs.channel }}
+        flutter-version: ${{ inputs.flutter-version }}
+        flutter-version-file: ${{ inputs.flutter-version-file }}
+        dry-run: 'true'
+
+    - name: Flutter from the cache
+      if: inputs.cache == 'true'
+      uses: ./.github/actions/cache
+      with:
+        path: ${{ steps.flutter.outputs.CACHE-PATH }}
+        key: ${{ steps.flutter.outputs.CACHE-KEY }}
+
+    # The action's rule: the pub cache goes with the SDK's unless set apart
+    - name: Dart's packages from the cache
+      if: (inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true'
+      uses: ./.github/actions/cache
+      with:
+        path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+        key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
+
+    # Downloads the SDK only when the cache did not bring it
     - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: ${{ inputs.channel }}
         flutter-version: ${{ inputs.flutter-version }}
         flutter-version-file: ${{ inputs.flutter-version-file }}
-        cache: ${{ inputs.cache }}
-        pub-cache: ${{ inputs.pub-cache }}

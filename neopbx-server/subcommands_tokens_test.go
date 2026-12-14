@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -12,8 +14,104 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
 )
+
+func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			isolate(t)
+			if dialect == "postgres" {
+				t.Setenv("NEOPBX_DATABASE_URL", postgresSchema(t))
+			}
+			ctx := t.Context()
+			db := account(t)
+			cfg, err := config.Load(os.Getenv, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			secret, err := cfg.LoadSecret()
+			if err != nil {
+				t.Fatal(err)
+			}
+			sealer, err := auth.NewSealer(secret)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const address = "https://pbx.fernhill-it.example"
+			if err := db.SetConfig(ctx, authn.KeyPublicURL, address); err != nil {
+				t.Fatal(err)
+			}
+			const recipient = "owner@fernhill-it.example"
+			const subject = "Neuer Zugang für Fernhill"
+			if _, err := mailtemplates.Save(ctx, db, nil, map[string]string{"server.mail.token_created.subject": subject}, "de", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(ctx, `UPDATE accounts SET email = ?, language = 'de'`, recipient); err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			worker := pbxmail.New(pbxmail.Options{Store: db, Sealer: sealer, Transport: &pbxmail.Sink{Dir: dir}})
+			settings := pbxmail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: pbxmail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}
+			if err := worker.Save(ctx, db, settings); err != nil {
+				t.Fatal(err)
+			}
+			create := func(permission string, want int) string {
+				t.Helper()
+				var stderr bytes.Buffer
+				code := run([]string{"api-token", "create", "olivia", "--name", "Wallboard", "--permission", permission,
+					"--expires-in", "1h", "--out", filepath.Join(t.TempDir(), "output")}, io.Discard, &stderr)
+				if code != want {
+					t.Fatalf("local command exit %d, want %d", code, want)
+				}
+				return stderr.String()
+			}
+			create("unknown.permission", exitFailed)
+			if create("trunk.view", exitOK) != "" {
+				t.Fatal("unexpected warning for a queued notice")
+			}
+			if count, err := worker.RunOnce(ctx); err != nil || count != 1 {
+				t.Fatalf("the server found %d notices for one successful creation, want one", count)
+			}
+			files, err := filepath.Glob(filepath.Join(dir, "*.json"))
+			if err != nil || len(files) != 1 {
+				t.Fatal("the server could not deliver the queued notice")
+			}
+			raw, err := os.ReadFile(files[0])
+			var notice pbxmail.SinkMail
+			if err != nil || json.Unmarshal(raw, &notice) != nil || notice.Kind != securitymail.KindTokenCreated ||
+				notice.To != recipient || notice.Language != "de" || !strings.Contains(notice.Text, "Wallboard") ||
+				!strings.Contains(notice.Text, address) || bytes.Contains(raw, []byte("npt_")) {
+				t.Fatal("expected the account's localized notice with the name and console address only")
+			}
+			if notice.Subject != subject {
+				t.Error("the local command ignored the changed template")
+			}
+			settings.Off = []string{pbxmail.NoticeTokenCreated}
+			if err := worker.Save(ctx, db, settings); err != nil {
+				t.Fatal(err)
+			}
+			if create("trunk.view", exitOK) != "" {
+				t.Fatal("a switched-off notice is not an error")
+			}
+			if count, err := worker.RunOnce(ctx); err != nil || count != 0 {
+				t.Fatal("a switched-off notice reached the queue")
+			}
+			if err := db.SetConfig(ctx, pbxmail.SettingsKey, "invalid"); err != nil {
+				t.Fatal(err)
+			}
+			if warning := create("trunk.view", exitOK); !strings.Contains(warning, "notify the account owner") || strings.Contains(warning, "npt_") {
+				t.Error("a queue failure must give the operator a safe next step")
+			}
+		})
+	}
+}
 
 var tokenShape = regexp.MustCompile(`^npt_[a-km-z2-9]{12}_[A-Za-z0-9]{40}$`)
 

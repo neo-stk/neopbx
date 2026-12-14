@@ -1599,6 +1599,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxPopupMore => 'その他のオプション';
 
   @override
+  String get desktopFaxPrintoutsLostOne => 'NeoPBX の終了時に印刷物 1 件が失われました。もう一度印刷してください。';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'NeoPBX の終了時に印刷物 $count 件が失われました。もう一度印刷してください。';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '印刷物 1 件が待機中';
 
   @override
@@ -1646,6 +1654,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => '管理者がファクスプリンターをオフにしました。';
+
+  @override
+  String get desktopFaxStateProfileMismatch => 'FAX プリンターは NeoPBX がデータを保存するフォルダーを使えません。管理者に問い合わせてください。';
 
   @override
   String desktopFaxStateReady(String name) {

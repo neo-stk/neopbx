@@ -2989,6 +2989,18 @@ abstract class AppLocalizations {
   /// **'More options'**
   String get desktopFaxPopupMore;
 
+  /// Product key mobile.desktop.fax_printouts_lost_one
+  ///
+  /// In en, this message translates to:
+  /// **'A printout was lost when NeoPBX closed. Print it again.'**
+  String get desktopFaxPrintoutsLostOne;
+
+  /// Product key mobile.desktop.fax_printouts_lost_other
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printouts were lost when NeoPBX closed. Print them again.'**
+  String desktopFaxPrintoutsLostOther(String count);
+
   /// Product key mobile.desktop.fax_printouts_waiting_one
   ///
   /// In en, this message translates to:
@@ -3078,6 +3090,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your administrator turned the fax printer off.'**
   String get desktopFaxStatePolicyOff;
+
+  /// Product key mobile.desktop.fax_state_profile_mismatch
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer cannot use the folder where NeoPBX keeps its data. Ask your administrator.'**
+  String get desktopFaxStateProfileMismatch;
 
   /// Product key mobile.desktop.fax_state_ready
   ///

@@ -143,6 +143,11 @@ get them (a message's department is its box's, a recording's is its own). `summa
 replaces the built-in instructions, up to 8000 characters; empty takes the built-in ones. A
 summary is kept up to 8000 characters.
 
+Each account can request five transcripts or summaries by hand in five minutes. Its sessions
+and API tokens share that limit across voicemail and recordings. Further requests return
+429 `speech_rate_limited` with the seconds to wait in `Retry-After`. Reading results and
+automatic jobs do not count.
+
 ### Search
 
 `GET /api/speech/search?q=&source=&limit=&offset=` searches the transcripts a person may listen

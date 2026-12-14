@@ -168,6 +168,10 @@ certificate fingerprints start empty, so a new server makes no claim to a releas
   for both iOS and Android is the custom scheme `org.neopbx.app:/sign-in`. HTTPS addresses
   claimed by a native app need association files from the host that serves them.
 
+The server keeps the association settings in memory for 3 seconds, and a change through
+`PATCH /api/settings/apps` takes effect at once. Requests for the two association files count
+against the address's limit for signed-out API calls (`NEOPBX_RATE_LIMIT_API`).
+
 ## Identity provider
 
 1. Make a random `state` (16 to 128 characters of `A-Z`, `a-z`, `0-9` and `._~-`) and PKCE

@@ -53,12 +53,13 @@ var (
 
 // WebCredential is what the web caller registers with.
 type WebCredential struct {
-	DeviceID    string
-	Username    string
-	Password    string
-	Extension   string
-	DisplayName string
-	ExpiresAt   time.Time
+	DeviceID     string
+	DepartmentID int64
+	Username     string
+	Password     string
+	Extension    string
+	DisplayName  string
+	ExpiresAt    time.Time
 	// DeviceName is the device's name, ClientKind the kind of its client
 	// ("" for a client without an id).
 	DeviceName string
@@ -156,7 +157,7 @@ func (s *Store) issueCredential(ctx context.Context, tx *store.Tx, x Extension, 
 		}
 	}
 	c := WebCredential{DeviceID: idText(d.ID), Username: d.Username, Extension: x.Number, DisplayName: x.Name,
-		DeviceName: d.Name, ClientKind: d.ClientKind, Created: created}
+		DepartmentID: x.DepartmentID, DeviceName: d.Name, ClientKind: d.ClientKind, Created: created}
 	if !created && d.CredentialExpiresAt != nil && d.CredentialExpiresAt.Sub(now) > ReuseAbove {
 		password, err := s.RevealPassword(d)
 		c.Password, c.ExpiresAt = password, d.CredentialExpiresAt.Time

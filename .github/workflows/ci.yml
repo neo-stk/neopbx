@@ -315,10 +315,7 @@ jobs:
           python3 -I .github/actions/gradle/check.py
           python3 -I -m unittest discover -s .github/actions/gradle -t .github/actions/gradle
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Every version file names the version in VERSION
         working-directory: neopbx-server
@@ -353,7 +350,7 @@ jobs:
       - name: ShellCheck of the install scripts
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x install/*.sh install/test/*.sh docker/entrypoint.sh docker/healthcheck.sh \
             appliance/*.sh appliance/test/*.sh appliance/rootfs/usr/lib/neopbx-appliance/*
 
@@ -418,10 +415,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: gofmt
         if: matrix.part == 'rest-1'
@@ -503,10 +497,7 @@ jobs:
           docker logs neopbx-test-pg
           exit 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: No JavaScript outside the allow list
         if: matrix.part == 'store'
@@ -606,11 +597,9 @@ jobs:
 
       # Read access to the layer cache the Asterisk build workflow keeps
       - if: steps.changed.outputs.build == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the tarball
         if: steps.changed.outputs.build == 'true'
@@ -673,11 +662,9 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
       # npm 10 (bundled with Node 22) fails to resolve this dependency tree
       - name: Install dependencies
@@ -711,16 +698,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       # The image of this checkout's recipe: pulled when the build workflow
       # published it, else built here with the registry's layer cache.
@@ -795,22 +777,15 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -854,12 +829,14 @@ jobs:
           npx -y npm@11.6.2 ci --no-audit --no-fund
           NEOPBX_KIT=1 npm run build
 
+      # Normally 16 s; two tries of 3 minutes fit the job's 25 minutes,
+      # three of 10 did not when the registry crawled (#1705)
       - name: Pull the Playwright image of the pinned version
-        run: .github/retry.sh 3 600 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('./web-ui/node_modules/@playwright/test/package.json').version")-noble"
+        run: .github/retry.sh 2 180 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('./web-ui/node_modules/@playwright/test/package.json').version")-noble"
 
       # The TURN relay of the relay run (coturnImage in calls/browsercalls/relay_test.go)
       - name: Pull the TURN relay's image
-        run: .github/retry.sh 3 300 docker pull --quiet coturn/coturn:4.7.0
+        run: .github/retry.sh 2 120 docker pull --quiet coturn/coturn:4.7.0
 
       - name: go vet with the browsercalls tag
         working-directory: neopbx-server
@@ -895,16 +872,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install dependencies
         working-directory: web-ui
@@ -1070,11 +1042,9 @@ jobs:
 
       # get.sh pulls the Asterisk image of this checkout's recipe, which
       # the package keeps private until the first release
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Get the Asterisk image
         id: asterisk
@@ -1119,10 +1089,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Build the server and devseed
         working-directory: neopbx-server
@@ -1181,11 +1148,9 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       # Read access to the layer caches the publish workflows keep
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the Asterisk tarball
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -1270,10 +1235,7 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install checked Helm, kubeconform, kind and kubectl
         run: |
@@ -1283,11 +1245,9 @@ jobs:
       - name: Lint, render and check the chart
         run: deploy/helm/test/render.sh "$RUNNER_TEMP/helm-tools/schemas"
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Get Asterisk and build the server for this checkout
         id: images
@@ -1319,16 +1279,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install dependencies
         working-directory: web-ui
@@ -1419,20 +1374,15 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: |
+          lockfiles: |
             apps/desktop/package-lock.json
             apps/browser-extension/package-lock.json
             web-ui/package-lock.json
 
       # Go builds the server and devseed on Linux, and the fax printer program on every system
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install the app's packages
         working-directory: apps/desktop
@@ -1480,6 +1430,7 @@ jobs:
       - name: CUPS, its filters and ipptool for the fax printer
         if: runner.os == 'Linux' && contains(fromJSON(needs.changes.outputs.jobs), 'desktop-fax')
         run: |
+          bash .github/actions/apt/sources.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cups cups-client cups-filters cups-ipp-utils ghostscript
           # and in sudo, as a computer's administrator is (the runner's sudo comes from a sudoers file,
@@ -1644,16 +1595,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          lockfiles: apps/desktop/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install the app's packages
         working-directory: apps/desktop
@@ -1740,10 +1686,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Build the gateway for amd64, arm64 and armv7
         id: build
@@ -1763,7 +1706,7 @@ jobs:
         if: matrix.arch == 'amd64'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x install/sbc/*.sh
 
       - name: Install, pair, run, uninstall
@@ -1798,10 +1741,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Analyze and run offline unit tests
         run: |
@@ -1822,14 +1762,12 @@ jobs:
       - name: ShellCheck integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/packages/call_engine/tool/asterisk_test/run.sh
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -1917,7 +1855,7 @@ jobs:
           channel: stable
           cache: true
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/cache
         with:
           path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ hashFiles('apps/mobile/packages/car/pubspec.yaml', 'apps/mobile/packages/car/example/pubspec.yaml') }}
@@ -1984,7 +1922,7 @@ jobs:
           channel: stable
           cache: true
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/cache
         with:
           path: |
             ~/.pub-cache
@@ -2156,24 +2094,17 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: |
+          lockfiles: |
             apps/desktop/package-lock.json
             web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -2374,7 +2305,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Cache Android AVD snapshot
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache
         id: avd-cache
         with:
           path: |
@@ -2418,7 +2349,7 @@ jobs:
           cache: true
 
       - name: Cache CocoaPods and SwiftPM packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache
         with:
           path: |
             ~/Library/Caches/CocoaPods
@@ -2590,10 +2521,7 @@ jobs:
           retention-days: 14
 
       - if: matrix.part == 'android'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+        uses: ./.github/actions/go
 
       # The app needs the API only, so the server is built without the web app
       - name: Build the server and devseed, and start a seeded server
@@ -2662,6 +2590,10 @@ jobs:
         if: failure() && matrix.part == 'android'
         run: .github/test-stack/up.sh logs mobile || true
 
+      - name: Build with a placeholder push project and check the debug and release manifests
+        if: matrix.part == 'android'
+        run: python3 -I apps/mobile/tool/ci_android_fcm.py
+
   # Phone app calling integration test on an Android emulator against a seeded
   # NeoPBX server, Asterisk 24 and phonefarm: checks two-way audio by frequency,
   # hold, resume, DTMF, hang up and an incoming call from a farm phone.
@@ -2682,7 +2614,7 @@ jobs:
       - name: ShellCheck calling integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_calling.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -2696,10 +2628,7 @@ jobs:
           cache: true
           pub-cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Packages
         working-directory: apps/mobile
@@ -2720,11 +2649,9 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0
             libxcb-xinerama0 libxcb-xkb1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -2961,7 +2888,7 @@ jobs:
         if: matrix.part == 'linux'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh \
             apps/mobile/tool/policy_probe_check.sh
 
@@ -2975,10 +2902,7 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Smoke test on Windows (no audio device on the runner)
         if: matrix.part == 'windows'
@@ -3003,11 +2927,9 @@ jobs:
           lpstat -r
 
       - if: matrix.part == 'linux'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         if: matrix.part == 'linux'
@@ -3228,14 +3150,11 @@ jobs:
         if: matrix.part == 'linux'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
             apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: ./.github/actions/flutter
         with:
@@ -3319,7 +3238,7 @@ jobs:
       - name: ShellCheck calling integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_car.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -3333,10 +3252,7 @@ jobs:
           cache: true
           pub-cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Packages
         working-directory: apps/mobile
@@ -3357,11 +3273,9 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0
             libxcb-xinerama0 libxcb-xkb1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -3572,7 +3486,7 @@ jobs:
       - name: ShellCheck push integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_push.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -3586,10 +3500,7 @@ jobs:
           cache: true
           pub-cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Packages
         working-directory: apps/mobile
@@ -3610,11 +3521,9 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0
             libxcb-xinerama0 libxcb-xkb1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -3914,10 +3823,7 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Smoke test on macOS
         working-directory: apps/mobile
@@ -3953,17 +3859,12 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          lockfiles: apps/desktop/package-lock.json
 
       # The fax printer program goes into the app (docs/desktop-fax.md)
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install the app's packages
         working-directory: apps/desktop
@@ -4018,16 +3919,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: The Asterisk image of this checkout
         run: docker/asterisk/get.sh

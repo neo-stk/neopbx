@@ -309,7 +309,7 @@ func (h *handlers) moderated(w http.ResponseWriter, r *http.Request) (conference
 }
 
 func (h *handlers) moderatorAudit(r *http.Request, x conferences.Room, action string, details map[string]any) {
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "conference "+action, x.ID, func(tx *store.Tx) error {
 		e := auditlog.Entry{TargetType: "conference_room", TargetID: x.ID, DepartmentID: parseID(x.DepartmentID), Details: details}
 		switch action {
 		case "invited":
