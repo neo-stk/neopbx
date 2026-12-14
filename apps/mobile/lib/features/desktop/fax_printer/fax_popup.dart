@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
-import 'dart:ui' show IsolateNameServer;
+import 'dart:ui' show AppExitResponse, IsolateNameServer;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +15,41 @@ const _portName = 'org.neopbx.app/fax-popup';
 // here, and one starting up looks for its parent under the second name.
 const _viewPort = '$_portName/view';
 const _viewStarting = '$_viewPort/starting';
+// The main isolate answers the system's quit requests that reach the fax
+// window's engine (macOS asks the engine started last) with its own.
+const _exitPort = '$_portName/exit';
+ReceivePort? _exits;
+
+void _answerExits() {
+  if (_exits != null) return;
+  final exits = _exits = ReceivePort();
+  IsolateNameServer.removePortNameMapping(_exitPort);
+  IsolateNameServer.registerPortWithName(exits.sendPort, _exitPort);
+  exits.listen((reply) async {
+    final answer = await WidgetsBinding.instance.handleRequestAppExit();
+    (reply as SendPort).send(answer.index);
+  });
+}
+
+Future<AppExitResponse> _askMain() async {
+  final main = IsolateNameServer.lookupPortByName(_exitPort);
+  if (main == null) return AppExitResponse.exit;
+  final reply = ReceivePort();
+  main.send(reply.sendPort);
+  try {
+    return AppExitResponse.values[await reply.first as int];
+  } finally {
+    reply.close();
+  }
+}
+
 typedef PopupMessage = Map<String, Object?>;
 
 bool runFaxPopup() {
   final parent = IsolateNameServer.lookupPortByName(_portName) ?? IsolateNameServer.lookupPortByName(_viewStarting);
   if (parent == null) return false;
   WidgetsFlutterBinding.ensureInitialized();
+  AppLifecycleListener(onExitRequested: _askMain);
   final incoming = ReceivePort();
   IsolateNameServer.registerPortWithName(incoming.sendPort, _viewPort);
   IsolateNameServer.removePortNameMapping(_viewStarting);
@@ -63,6 +92,7 @@ class FaxPopupWindow {
   bool _registered = false;
 
   Future<void> open(void Function(PopupMessage) action) async {
+    _answerExits();
     _registered = IsolateNameServer.registerPortWithName(_incoming.sendPort, _portName);
     if (!_registered) throw StateError('Fax popup is already open');
     _incoming.listen((message) {
