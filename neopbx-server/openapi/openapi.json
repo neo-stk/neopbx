@@ -76952,6 +76952,7 @@
             "enum": [
               "phone_engine_down",
               "phone_engine_off",
+              "phone_login_pending",
               "lines_down",
               "emergency",
               "people_unreachable",
@@ -76970,8 +76971,7 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
-              "call_flow_messages_capped",
-              "phone_login_pending"
+              "call_flow_messages_capped"
             ]
           },
           "severity": {
