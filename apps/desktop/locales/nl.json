@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} is nu niet bereikbaar.",
 	"desktop.fax_printouts_waiting_one": "1 afdruk wacht",
 	"desktop.fax_printouts_waiting_other": "{count} afdrukken wachten",
+	"desktop.fax_printouts_lost_one": "1 afdruk ging verloren toen NeoPBX sloot. Druk hem opnieuw af.",
+	"desktop.fax_printouts_lost_other": "{count} afdrukken gingen verloren toen NeoPBX sloot. Druk ze opnieuw af.",
 	"desktop.fax_printouts_open": "Open het tabblad Fax om ze te verzenden of te verwijderen.",
 	"desktop.fax_quit_waiting_one": "1 afdruk wacht en wordt verwijderd.",
 	"desktop.fax_quit_waiting_other": "{count} afdrukken wachten en worden verwijderd.",

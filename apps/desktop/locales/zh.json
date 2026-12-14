@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "目前无法连接 {system}。",
 	"desktop.fax_printouts_waiting_one": "1 份打印件等待中",
 	"desktop.fax_printouts_waiting_other": "{count} 份打印件等待中",
+	"desktop.fax_printouts_lost_one": "NeoPBX 关闭时丢失了 1 份打印件。请重新打印。",
+	"desktop.fax_printouts_lost_other": "NeoPBX 关闭时丢失了 {count} 份打印件。请重新打印。",
 	"desktop.fax_printouts_open": "打开传真标签页以发送或丢弃。",
 	"desktop.fax_quit_waiting_one": "1 份打印件正在等待，将被丢弃。",
 	"desktop.fax_quit_waiting_other": "{count} 份打印件正在等待，将被丢弃。",

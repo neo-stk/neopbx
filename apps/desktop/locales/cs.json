@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} teď není dostupný.",
 	"desktop.fax_printouts_waiting_one": "1 výtisk čeká",
 	"desktop.fax_printouts_waiting_other": "Čekající výtisky: {count}",
+	"desktop.fax_printouts_lost_one": "Při zavření NeoPBX se ztratil 1 výtisk. Vytiskněte ho znovu.",
+	"desktop.fax_printouts_lost_other": "Výtisky ztracené při zavření NeoPBX: {count}. Vytiskněte je znovu.",
 	"desktop.fax_printouts_open": "Otevřete kartu Fax a odešlete je nebo je zahoďte.",
 	"desktop.fax_quit_waiting_one": "1 výtisk čeká a bude zahozen.",
 	"desktop.fax_quit_waiting_other": "Čekající výtisky ({count}) budou zahozeny.",

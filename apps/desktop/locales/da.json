@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} kan ikke nås lige nu.",
 	"desktop.fax_printouts_waiting_one": "1 udskrift venter",
 	"desktop.fax_printouts_waiting_other": "{count} udskrifter venter",
+	"desktop.fax_printouts_lost_one": "1 udskrift gik tabt, da NeoPBX lukkede. Udskriv den igen.",
+	"desktop.fax_printouts_lost_other": "{count} udskrifter gik tabt, da NeoPBX lukkede. Udskriv dem igen.",
 	"desktop.fax_printouts_open": "Åbn fanen Fax for at sende eller kassere dem.",
 	"desktop.fax_quit_waiting_one": "1 udskrift venter og bliver kasseret.",
 	"desktop.fax_quit_waiting_other": "{count} udskrifter venter og bliver kasseret.",

@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "Järjestelmään {system} ei saada juuri nyt yhteyttä.",
 	"desktop.fax_printouts_waiting_one": "1 tuloste odottaa",
 	"desktop.fax_printouts_waiting_other": "{count} tulostetta odottaa",
+	"desktop.fax_printouts_lost_one": "1 tuloste katosi, kun NeoPBX suljettiin. Tulosta se uudelleen.",
+	"desktop.fax_printouts_lost_other": "{count} tulostetta katosi, kun NeoPBX suljettiin. Tulosta ne uudelleen.",
 	"desktop.fax_printouts_open": "Avaa Faksi-välilehti lähettääksesi tai hylätäksesi ne.",
 	"desktop.fax_quit_waiting_one": "1 tuloste odottaa ja hylätään.",
 	"desktop.fax_quit_waiting_other": "{count} tulostetta odottaa ja hylätään.",
