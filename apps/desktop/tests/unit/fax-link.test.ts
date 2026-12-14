@@ -68,6 +68,7 @@ afterEach(() => link?.stop());
 describe('the link to the printer program', () => {
 	it('distinguishes an elevated background start from a storage failure', async () => {
 		expect(await runProgram(process.execPath, ['-e', 'process.exit(4)'])).toBe('elevated');
+		expect(await runProgram(process.execPath, ['-e', 'process.exit(5)'])).toBe('not-installed');
 		expect(await runProgram(process.execPath, ['-e', 'process.exit(1)'])).toBe(false);
 	});
 

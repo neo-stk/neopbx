@@ -283,6 +283,12 @@ export class FaxService {
 				this.backgroundFailure = 'background-elevated';
 				return this.link.start();
 			}
+			// macOS: the app runs from its disk image or a temporary place; the entry comes at a start from
+			// Applications, and until then the printer ends with the app
+			if (started === 'not-installed') {
+				this.d.info('fax.background_not_installed');
+				return this.link.start();
+			}
 			if (started && await this.link.attach()) return true;
 			this.d.warn('fax.background_failed');
 			this.backgroundFailure = 'storage-error';
