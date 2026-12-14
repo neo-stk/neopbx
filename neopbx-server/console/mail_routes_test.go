@@ -206,10 +206,19 @@ func TestWelcomeMailCarriesThePasswordLinkInTheAccountsLanguage(t *testing.T) {
 			t.Fatalf("queued without mail settings: %s", a.raw)
 		}
 		configureMail(t, owner, fake)
-		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "set console address")
+		// With mail and without a console address the welcome mail is
+		// refused, not sent with a link to the address of the request
 		owner.headers["Host"] = "local.example"
-		a = owner.do("POST", "/api/users", map[string]any{"username": "jonas", "email": "jonas@fernhill-it.example", "language": "de"}).
-			want(t, 201, "add jonas")
+		jonas := map[string]any{"username": "jonas", "email": "jonas@fernhill-it.example", "language": "de"}
+		if a := owner.do("POST", "/api/users", jonas); a.status != 409 || a.code() != "public_url_required" {
+			t.Fatalf("welcome mail without a console address: %d %s", a.status, a.raw)
+		}
+		s.deliver()
+		if n := len(fake.Mails()); n != 0 {
+			t.Fatalf("%d mails without a console address", n)
+		}
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "set console address")
+		a = owner.do("POST", "/api/users", jonas).want(t, 201, "add jonas")
 		link := a.data()["password_link"].(map[string]any)
 		if link["mail_queued"] != true {
 			t.Fatalf("not queued: %s", a.raw)
