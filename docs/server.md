@@ -152,14 +152,15 @@ names the link's state.
 ## The request pipeline
 
 `console/pipeline.go`: body deadline, security headers, address list ([security.md](security.md)), CORS, sign-in (seam), CSRF token, access
-(seam), rate limits, request language, no-store, CSRF gate, JSON rule, bodies, routes, web app,
+(seam), rate limits, request language, no-store, CSRF gate, JSON rule, routes, web app,
 404. Websocket upgrades to a registered path skip it.
 
 A request body has 30 seconds to arrive, then the read fails and the connection closes; net/http
 lifts the deadline once the body is read, so a route may run longer. A route that takes large
 uploads sets a later deadline with `http.NewResponseController(w).SetReadDeadline`. A JSON body is
-read only after the rate limits, the CSRF gate and the JSON rule, and only when a route takes the
-request.
+read only when a route takes the request, after the general rate limits, CSRF gate, JSON rule
+and the route's sign-in and permission guards. On public routes the body is available to route
+limiters, so a passkey answer counts against the limit for the correct sign-in step.
 
 A rate limit that refuses a person or an address answers 429 with `Retry-After`, counts the refusal
 in `neopbx_rate_limit_refusals_total{limit}` and writes a line to the server's log at most once a
