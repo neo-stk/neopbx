@@ -66,6 +66,7 @@ port=$(jq -r .port <<<"$info")
 token=$(jq -r .token <<<"$info")
 [ "$(ps -o user= -p "$pid")" = "$u" ] || fail "the program does not run as the account"
 api() { curl -sf -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app$1"; }
+apipost() { curl -sf -H "Authorization: Bearer $token" -d "$2" "http://127.0.0.1:$port/app$1"; }
 # Printed while the app is closed
 echo "printed while NeoPBX was closed" >/tmp/neopbx-fax-background.txt
 chmod 644 /tmp/neopbx-fax-background.txt
@@ -85,6 +86,58 @@ api /printouts | jq -e '.[0].offer_only == true' >/dev/null || fail "the waiting
 kill "$follower"
 if as "$prog" background off --dir "$dir" >/dev/null 2>&1; then fail "the program stopped with a page still waiting"; fi
 sudo test -f "$entry" || fail "the entry went away with a page still waiting"
+page=$(api /printouts | jq -r '.[0].id')
+curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+# Signed out of every phone system with a print waiting, the app closed, the session ends (P145): the
+# program holds the print in CUPS before it goes, and another account on the free port gets nothing
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+for _ in $(seq 1 30); do [ "$(api /printer | jq .waiting.count)" = 1 ] && break; sleep 1; done
+apipost /printer '{"keep":true}' | jq -e '.state == "kept"' >/dev/null || fail "the queue did not stay at sign-out with a print in it"
+opened=$(sudo cat "$home/opened" | wc -l)
+sudo kill -TERM "$pid"
+for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+kill -0 "$pid" 2>/dev/null && fail "the program did not end at the session's end"
+sudo test -s "$dir/held-jobs.json" || fail "the waiting print was not held before the program ended"
+id faxsq >/dev/null 2>&1 || sudo useradd -m faxsq
+heard=$(mktemp)
+chmod 666 "$heard"
+sudo -u faxsq python3 -c '
+import socket, sys
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", int(sys.argv[1])))
+s.listen(8)
+while True:
+    c, _ = s.accept()
+    data = c.recv(65536)
+    open(sys.argv[2], "ab").write(data or b"a connection\n")
+    c.close()
+' "$port" "$heard" &
+listener=$!
+sleep 45
+sudo kill "$listener" 2>/dev/null || true
+pkill -u faxsq -f "socket.SOL_SOCKET" 2>/dev/null || true
+if [ -s "$heard" ]; then fail "another account's listener on the free port got: $(head -c 300 "$heard" | tr -cd '[:print:]\n')"; fi
+lpstat -o "$queue" | grep -q . || fail "the print left the queue while no program of the account was there"
+# The next sign-in: the program answers on the port again and lets CUPS send the print, which waits
+# for sign-in and opens nothing
+sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$home/bin:$PATH" sh -c 'exec "$0" run --background --dir "$1" 2>>"$2"' "$prog" "$dir" "$home/program.log" </dev/null >/dev/null &
+for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
+info=$(sudo cat "$dir/agent.json")
+pid=$(jq -r .pid <<<"$info")
+token=$(jq -r .token <<<"$info")
+[ "$(jq -r .port <<<"$info")" = "$port" ] || fail "the program moved off the queue's port"
+for _ in $(seq 1 30); do sudo test -e "$dir/held-jobs.json" || break; sleep 1; done
+sudo test -e "$dir/held-jobs.json" && fail "the held print was not released"
+sleep 15
+[ "$(sudo cat "$home/opened" | wc -l)" = "$opened" ] || fail "the app was opened while the person was signed out"
+apipost /printer '{"want":true}' >/dev/null
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+for _ in $(seq 1 120); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
+[ "$(api /printouts | jq length)" = 1 ] || fail "the held print did not come after sign-in"
+api /printouts | jq -e '.[0].offer_only == true' >/dev/null || fail "the held print could open by itself"
+kill "$follower"
 page=$(api /printouts | jq -r '.[0].id')
 curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
 # Off: the entry goes and the program ends
