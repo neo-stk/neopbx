@@ -52,7 +52,8 @@ for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" || break; sleep 0.2; don
 # The next sign-in: the program starts as the account, as its autostart entry starts it (here with
 # every request logged, to show none of them carries the secret or the printout)
 as touch "$home/program.log"
-sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$home/bin:$PATH" "$prog" run --background --debug --dir "$dir" </dev/null 2>>"$home/program.log" >/dev/null &
+# (the log is opened by the account: the runner may not write into its home)
+sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$home/bin:$PATH" sh -c 'exec "$0" run --background --debug --dir "$1" 2>>"$2"' "$prog" "$dir" "$home/program.log" </dev/null >/dev/null &
 for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
 # Turning it on, with the settings the app passes, keeps the one that runs and adds the entry
 as "$prog" background on --dir "$dir" --media=letter --icons="$(dirname "$prog")/icons" >/dev/null || fail "background on failed"
