@@ -2606,6 +2606,10 @@ jobs:
         if: failure() && matrix.part == 'android'
         run: .github/test-stack/up.sh logs mobile || true
 
+      - name: Build with a placeholder push project and check the debug and release manifests
+        if: matrix.part == 'android'
+        run: python3 -I apps/mobile/tool/ci_android_fcm.py
+
   # Phone app calling integration test on an Android emulator against a seeded
   # NeoPBX server, Asterisk 24 and phonefarm: checks two-way audio by frequency,
   # hold, resume, DTMF, hang up and an incoming call from a farm phone.
