@@ -60,6 +60,7 @@ export class PrinterLink {
 	private stopping = false;
 	private wasRegistered = false;
 	private waitingAtStart: Waiting | null = null;
+	private lostAtStart = 0;
 	private events: AbortController | null = null;
 
 	constructor(
@@ -77,6 +78,13 @@ export class PrinterLink {
 	}
 
 	/** What waited in the system's print queue for the printer when the program started. */
+	/** How many printouts the program before this one held when it ended, once: 0 after the first read. */
+	takeLost(): number {
+		const lost = this.lostAtStart;
+		this.lostAtStart = 0;
+		return lost;
+	}
+
 	get waiting(): Waiting | null {
 		return this.waitingAtStart;
 	}
@@ -107,7 +115,7 @@ export class PrinterLink {
 			this.base = '';
 			this.events?.abort();
 		});
-		const hello = await new Promise<{ port: number; token: string; registered: boolean; waiting: Waiting | null } | null>((resolve) => {
+		const hello = await new Promise<{ port: number; token: string; registered: boolean; waiting: Waiting | null; lost: number } | null>((resolve) => {
 			let buf = '';
 			const timer = setTimeout(() => resolve(null), 20_000);
 			child.stdout?.on('data', (d: Buffer) => {
@@ -116,10 +124,11 @@ export class PrinterLink {
 				if (nl < 0) return;
 				clearTimeout(timer);
 				try {
-					const v = JSON.parse(buf.slice(0, nl)) as { port?: unknown; token?: unknown; registered?: unknown; waiting?: { count?: unknown; since?: unknown } };
+					const v = JSON.parse(buf.slice(0, nl)) as { port?: unknown; token?: unknown; registered?: unknown; waiting?: { count?: unknown; since?: unknown }; lost?: unknown };
 					const w = v.waiting;
 					const waiting = w?.count === 0 ? { count: 0 } : w && typeof w.count === 'number' && w.count > 0 && typeof w.since === 'string' ? { count: w.count, since: w.since } : null;
-					resolve(typeof v.port === 'number' && typeof v.token === 'string' ? { port: v.port, token: v.token, registered: v.registered === true, waiting } : null);
+					const lost = typeof v.lost === 'number' && Number.isInteger(v.lost) && v.lost > 0 ? v.lost : 0;
+					resolve(typeof v.port === 'number' && typeof v.token === 'string' ? { port: v.port, token: v.token, registered: v.registered === true, waiting, lost } : null);
 				} catch {
 					resolve(null);
 				}
@@ -132,6 +141,7 @@ export class PrinterLink {
 		}
 		this.wasRegistered = hello.registered;
 		this.waitingAtStart = hello.waiting;
+		this.lostAtStart = hello.lost;
 		this.base = `http://127.0.0.1:${hello.port}/app`;
 		this.token = hello.token;
 		void this.listen();

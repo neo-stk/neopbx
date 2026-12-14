@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} est injoignable pour le moment.",
 	"desktop.fax_printouts_waiting_one": "1 impression en attente",
 	"desktop.fax_printouts_waiting_other": "{count} impressions en attente",
+	"desktop.fax_printouts_lost_one": "1 impression a été perdue à la fermeture de NeoPBX. Imprimez-la à nouveau.",
+	"desktop.fax_printouts_lost_other": "{count} impressions ont été perdues à la fermeture de NeoPBX. Imprimez-les à nouveau.",
 	"desktop.fax_printouts_open": "Ouvrez l'onglet Fax pour les envoyer ou les supprimer.",
 	"desktop.fax_quit_waiting_one": "1 impression est en attente et sera supprimée.",
 	"desktop.fax_quit_waiting_other": "{count} impressions sont en attente et seront supprimées.",
