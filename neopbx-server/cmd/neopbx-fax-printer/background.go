@@ -31,6 +31,9 @@ import (
 // registers it today, the native app later.
 const wakeURL = "neopbx-fax://printouts"
 
+// agentLock is the printer folder's lock while this program runs at sign-in.
+var agentLock *os.File
+
 func refuseElevatedStart() int {
 	fmt.Fprintln(os.Stderr, "start the background printer without administrator rights")
 	return 4
