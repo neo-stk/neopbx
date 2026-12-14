@@ -1592,6 +1592,24 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'प्रिंटर की सेटिंग सेव नहीं हो सकीं। प्रिंटर को फिर से सेट अप करें।';
+
+  @override
+  String get desktopFaxPopupAdd => 'पृष्ठ जोड़ें';
+
+  @override
+  String get desktopFaxPopupAnother => 'एक और प्रिंटआउट आया है';
+
+  @override
+  String get desktopFaxPopupCancelled => 'प्रिंट रद्द कर दिया गया।';
+
+  @override
+  String get desktopFaxPopupGetting => 'पृष्ठ लाए जा रहे हैं';
+
+  @override
+  String get desktopFaxPopupMore => 'और विकल्प';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 प्रिंटआउट इंतज़ार में';
 
   @override

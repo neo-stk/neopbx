@@ -1599,6 +1599,25 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved =>
+      'Die Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker noch einmal ein.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Seiten hinzufügen';
+
+  @override
+  String get desktopFaxPopupAnother => 'Ein weiterer Ausdruck ist da';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Der Druck wurde abgebrochen.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Seiten werden geladen';
+
+  @override
+  String get desktopFaxPopupMore => 'Weitere Optionen';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 Ausdruck wartet';
 
   @override

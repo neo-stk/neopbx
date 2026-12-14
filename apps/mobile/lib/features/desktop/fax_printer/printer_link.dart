@@ -21,8 +21,41 @@ String? printerDirectory({Map<String, String>? environment, TargetPlatform? plat
 
 const _letter = {'US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'CR', 'PA', 'DO', 'PR', 'SV', 'NI', 'HN', 'BZ'};
 
-typedef PrinterEvent = ({String type, String? reason, int? max});
+class PrinterJob {
+  const PrinterJob(this.id, this.state, {this.offerOnly});
+
+  final String id;
+  final String state;
+  final bool? offerOnly;
+
+  static List<PrinterJob> parse(List<Object?> values) => [
+    for (final job in values.cast<Map<String, Object?>>())
+      PrinterJob(job['id']! as String, job['state']! as String, offerOnly: job['offer_only'] as bool?),
+  ];
+}
+
+class PrinterEvent {
+  const PrinterEvent(this.type, {this.id, this.reason, this.max, this.jobs, this.replay = false});
+
+  factory PrinterEvent.fromJson(Map<String, Object?> event) => PrinterEvent(
+    event['type']! as String,
+    id: event['id'] as String?,
+    reason: event['reason'] as String?,
+    max: event['max'] as int?,
+    replay: event['replay'] == true,
+    jobs: event['jobs'] == null ? null : PrinterJob.parse(event['jobs']! as List<Object?>),
+  );
+
+  final String type;
+  final String? id;
+  final String? reason;
+  final int? max;
+  final bool replay;
+  final List<PrinterJob>? jobs;
+}
+
 typedef PrinterWaiting = ({int count, DateTime? since});
+typedef PrintoutList = ({List<Printout> items, int? pending});
 
 PrinterWaiting? printerWaiting(Object? value) {
   if (value is! Map<String, Object?>) return null;
@@ -33,12 +66,15 @@ PrinterWaiting? printerWaiting(Object? value) {
 }
 
 class PrinterStatus {
-  const PrinterStatus(this.state, {this.name, this.message, this.waiting});
+  const PrinterStatus(this.state, {this.name, this.message, this.waiting, this.pending});
 
   final String state;
   final String? name;
   final String? message;
   final PrinterWaiting? waiting;
+  final int? pending;
+  bool get supportsAdmin => defaultTargetPlatform == TargetPlatform.windows || pending != null;
+  bool get registrationNotSaved => state == 'failed' && message == 'registration_not_saved';
 }
 
 class PrinterStoreFailure implements Exception {
@@ -87,7 +123,7 @@ class PrinterHandshake {
 }
 
 class Printout {
-  const Printout(this.id, this.name, this.pages, this.received, {this.offerOnly = false});
+  const Printout(this.id, this.name, this.pages, this.received, {this.offerOnly, this.queued});
 
   factory Printout.fromJson(Map<String, Object?> value) {
     final id = value['id'] as String;
@@ -99,7 +135,8 @@ class Printout {
       '${name.isEmpty ? 'NeoPBX Fax' : name}.tif',
       value['pages'] as int,
       DateTime.tryParse(value['received_at'] as String? ?? '')?.toLocal(),
-      offerOnly: value['offer_only'] == true,
+      offerOnly: value['offer_only'] as bool?,
+      queued: DateTime.tryParse(value['queued_at'] as String? ?? '')?.toLocal(),
     );
   }
 
@@ -107,7 +144,8 @@ class Printout {
   final String name;
   final int pages;
   final DateTime? received;
-  final bool offerOnly;
+  final bool? offerOnly;
+  final DateTime? queued;
 }
 
 class PrinterFailure implements Exception {
@@ -127,8 +165,10 @@ abstract interface class PrinterLink {
   Future<PrinterStatus> status();
   Future<int?> quit(PrinterQuit action);
   Future<PrinterStatus> apply({required bool want, required bool admin, required bool keep});
-  Future<List<Printout>> printouts();
+  Future<PrintoutList> printouts();
+  Future<List<PrinterJob>> jobs();
   Future<Uint8List> pages(String id);
+  Future<Uint8List> preview(String id, int page);
   Future<void> join(String id, int maxPages);
   Future<void> delete(String id);
   void cancelPending();
@@ -214,7 +254,7 @@ class LocalPrinter implements PrinterLink {
   @override
   final PrinterWaiting? waiting;
   final Duration _timeout;
-  Completer<Never>? _pending;
+  final _pending = <Completer<Never>>{};
   HttpClient? _events;
   bool _ended = false;
   bool? _supportsQuit;
@@ -225,8 +265,10 @@ class LocalPrinter implements PrinterLink {
 
   @override
   void cancelPending() {
-    _pending?.completeError(const PrinterInterrupted());
-    _pending = null;
+    for (final operation in _pending) {
+      operation.completeError(const PrinterInterrupted());
+    }
+    _pending.clear();
   }
 
   static Future<void> _close(Process child) async {
@@ -278,7 +320,8 @@ class LocalPrinter implements PrinterLink {
   }) async {
     if (_ended) throw const PrinterFailure();
     final client = _client();
-    final pending = _pending = Completer<Never>();
+    final pending = Completer<Never>();
+    _pending.add(pending);
     final deadline = body?['admin'] == true ? const Duration(minutes: 6) : _timeout;
     try {
       return await Future.any<Result>([
@@ -287,7 +330,7 @@ class LocalPrinter implements PrinterLink {
       ]).timeout(deadline);
     } finally {
       client.close(force: true);
-      if (_pending == pending) _pending = null;
+      _pending.remove(pending);
     }
   }
 
@@ -308,7 +351,7 @@ class LocalPrinter implements PrinterLink {
         await for (final line in lines.timeout(_timeout)) {
           if (!line.startsWith('data:')) continue;
           final event = jsonDecode(line.substring(5)) as Map<String, Object?>;
-          yield (type: event['type'] as String, reason: event['reason'] as String?, max: event['max'] as int?);
+          yield PrinterEvent.fromJson(event);
         }
       } on Object {
         if (_ended) return;
@@ -317,7 +360,7 @@ class LocalPrinter implements PrinterLink {
         _events = null;
       }
       if (!_ended) {
-        yield (type: 'disconnected', reason: null, max: null);
+        yield const PrinterEvent('disconnected');
         await Future<void>.delayed(const Duration(seconds: 2));
       }
     }
@@ -333,6 +376,7 @@ class LocalPrinter implements PrinterLink {
       name: reply['name'] as String?,
       message: message?.replaceAll(_token, '…').replaceAll(RegExp(r'[A-Za-z0-9_-]{32,}'), '…'),
       waiting: printerWaiting(reply['waiting']),
+      pending: reply['pending'] as int?,
     );
   }
 
@@ -367,14 +411,25 @@ class LocalPrinter implements PrinterLink {
       _status({'want': want, 'admin': admin, 'keep': keep});
 
   @override
-  Future<List<Printout>> printouts() async => [
-    for (final value in await _json('printouts') as List<Object?>) Printout.fromJson(value! as Map<String, Object?>),
-  ];
+  Future<List<PrinterJob>> jobs() async => PrinterJob.parse(await _json('jobs') as List<Object?>);
 
   @override
-  Future<Uint8List> pages(String id) => _read('printouts/$id/fax.tif', (response) async {
+  Future<PrintoutList> printouts() => _read('printouts', (response) async {
+    final pending = int.tryParse(response.headers.value('X-NeoPBX-Pending') ?? '');
+    if (_supportsQuit == true && (pending == null || pending < 0)) throw const PrinterFailure();
+    final values = jsonDecode(await response.transform(utf8.decoder).join()) as List<Object?>;
+    return (items: [for (final value in values) Printout.fromJson(value! as Map<String, Object?>)], pending: pending);
+  });
+
+  @override
+  Future<Uint8List> pages(String id) => _image('printouts/$id/fax.tif', 'image/tiff');
+
+  @override
+  Future<Uint8List> preview(String id, int page) => _image('printouts/$id/pages/$page.png', 'image/png');
+
+  Future<Uint8List> _image(String path, String mime) => _read(path, (response) async {
     final bytes = await response.fold(BytesBuilder(copy: false), (buffer, chunk) => buffer..add(chunk));
-    if (bytes.isEmpty || response.headers.contentType?.mimeType != 'image/tiff') throw const PrinterFailure();
+    if (bytes.isEmpty || response.headers.contentType?.mimeType != mime) throw const PrinterFailure();
     return bytes.takeBytes();
   });
 

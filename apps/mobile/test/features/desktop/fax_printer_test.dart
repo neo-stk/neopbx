@@ -4,19 +4,26 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
+import 'package:neopbx/core/api/api_caller.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/design/design.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/calls/call_state.dart';
+import 'package:neopbx/features/contacts/contacts_models.dart';
+import 'package:neopbx/features/contacts/contacts_providers.dart';
+import 'package:neopbx/features/contacts/contacts_repository.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/fax_printer/fax_popup.dart';
+import 'package:neopbx/features/desktop/fax_printer/fax_popup_session.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_controller.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_link.dart';
 import 'package:neopbx/features/desktop/fax_printer/printout_queue.dart';
@@ -24,12 +31,14 @@ import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
 import 'package:neopbx/features/fax/fax_models.dart';
+import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/fax/fax_sender.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 
 import '../../support/harness.dart';
 import '../../support/settings.dart';
+import '../fax/fax_samples.dart';
 
 class _Keyring extends MemorySecretStore {
   bool locked = false;
@@ -61,6 +70,46 @@ class _DelayedSend extends FakeFaxRepository {
   }
 }
 
+class _Popup extends FaxPopupWindow {
+  _Popup({this.more = false}) : super(FixedDesktopWindow());
+
+  final bool more;
+  int opened = 0;
+  bool visible = false;
+  late void Function(PopupMessage) act;
+  final data = ValueNotifier<PopupMessage>({});
+
+  @override
+  Future<void> open(void Function(PopupMessage) action) async {
+    opened++;
+    visible = true;
+    act = action;
+  }
+
+  @override
+  void update(PopupMessage state) {
+    data.value = state;
+    if (more && state['ready'] == true) scheduleMicrotask(() => act({'action': 'more'}));
+  }
+
+  @override
+  void close() {
+    visible = false;
+    data.value = {};
+  }
+
+  void mount(WidgetTester tester) {
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    final entry = OverlayEntry(
+      builder: (_) => ValueListenableBuilder(
+        valueListenable: data,
+        builder: (context, state, _) => state.isEmpty ? const SizedBox.shrink() : FaxPopupApp(data: state, send: act),
+      ),
+    );
+    navigator.overlay!.insert(entry);
+  }
+}
+
 class _Printer implements PrinterLink {
   _Printer({this.registered = false, this.waiting});
 
@@ -75,6 +124,7 @@ class _Printer implements PrinterLink {
   final applied = <({bool want, bool admin, bool keep})>[];
   final joined = <(String, int)>[];
   String result = 'ready';
+  String? message;
   String removal = 'off';
   String onSignOut = 'kept';
   bool failListing = false;
@@ -98,12 +148,30 @@ class _Printer implements PrinterLink {
     return items.length + converting;
   }
 
+  final previews = <(String, int)>[];
+  final boundary = <PrinterJob>[];
+  Completer<void>? boundaryRead;
+  int boundaryReads = 0;
+
+  @override
+  Future<List<PrinterJob>> jobs() async {
+    boundaryReads++;
+    if (boundaryRead case final pending?) await pending.future;
+    return boundary.toList();
+  }
+
+  @override
+  Future<Uint8List> preview(String id, int page) async {
+    previews.add((id, page));
+    return base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+  }
+
   @override
   Stream<PrinterEvent> get events => changes.stream;
 
   void printPage(String id, {DateTime? received}) {
     items.add(Printout(id, '$id.tif', 1, received ?? DateTime.now()));
-    changes.add((type: 'printouts', reason: null, max: null));
+    changes.add(const PrinterEvent('printouts'));
   }
 
   @override
@@ -111,23 +179,23 @@ class _Printer implements PrinterLink {
     applied.add((want: want, admin: admin, keep: keep));
     stopped = false;
     return previous = want
-        ? PrinterStatus(result, name: 'NeoPBX Fax', waiting: resuming)
-        : PrinterStatus(keep ? onSignOut : removal);
+        ? PrinterStatus(result, name: 'NeoPBX Fax', message: message, waiting: resuming, pending: pending)
+        : PrinterStatus(keep ? onSignOut : removal, pending: pending);
   }
 
   @override
   Future<PrinterStatus> status() async => previous ?? const PrinterStatus('off');
 
   @override
-  Future<List<Printout>> printouts() async {
+  Future<PrintoutList> printouts() async {
     if (failListing) {
       failListing = false;
       throw const PrinterFailure();
     }
-    final pending = listing;
+    final read = listing;
     listing = null;
-    if (pending != null) await pending.future;
-    return items.toList();
+    if (read != null) await read.future;
+    return (items: items.toList(), pending: pending);
   }
 
   @override
@@ -141,7 +209,7 @@ class _Printer implements PrinterLink {
     final item = items[index];
     final next = items.removeAt(index + 1);
     items[index] = Printout(id, item.name, item.pages + next.pages, item.received);
-    changes.add((type: 'printouts', reason: null, max: null));
+    changes.add(const PrinterEvent('printouts'));
   }
 
   @override
@@ -149,7 +217,7 @@ class _Printer implements PrinterLink {
     removed.add(id);
     if (missingOnDelete || !items.any((item) => item.id == id)) throw const PrinterFailure();
     items.removeWhere((item) => item.id == id);
-    changes.add((type: 'printouts', reason: null, max: null));
+    changes.add(const PrinterEvent('printouts'));
   }
 
   @override
@@ -168,6 +236,8 @@ Future<ProviderContainer> _desktop(
   FakeFaxRepository repo, {
   Future<PolicyFile> Function()? policy,
   Stream<CallViewState?>? calls,
+  _Popup? popup,
+  ContactsRepository? contacts,
 }) async {
   addTearDown(printer.changes.close);
   return pumpApp(
@@ -176,6 +246,9 @@ Future<ProviderContainer> _desktop(
     faxRepository: repo,
     overrides: [
       desktopWindowProvider.overrideWithValue(FixedDesktopWindow()),
+      faxPopupFactoryProvider.overrideWithValue(() => popup ?? _Popup(more: true)),
+      if (contacts != null) contactsRepositoryProvider.overrideWithValue(contacts),
+      if (popup != null) emergencyNumberProvider.overrideWithValue((number) async => number == '112' ? number : null),
       desktopIntegrationProvider.overrideWithValue(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
@@ -224,7 +297,352 @@ Future<void> _reopen(WidgetTester tester, ProviderContainer container) async {
 void main() {
   const linux = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
 
-  testWidgets('a fax box enables the printer, but only Windows may ask for setup', (tester) async {
+  testWidgets('popup waits 300 ms and fills only the matching accepted job', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    await container.read(desktopWindowProvider).hide();
+    const pending = PrinterJob('new', 'pending', offerOnly: false);
+    const older = PrinterJob('old', 'pending', offerOnly: true);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [older, PrinterJob('new', 'receiving')]));
+    await _settle(tester);
+    expect(popup.opened, 0);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [pending, older]));
+    await tester.pump();
+    await tester.pump();
+    expect(popup.visible, isTrue);
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(find.text('Getting pages'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('Getting pages'), findsOneWidget);
+    expect(await container.read(desktopWindowProvider).visible(), isFalse);
+    printer.items.add(Printout('old', 'old.tif', 1, DateTime.now(), offerOnly: true));
+    printer.items.add(Printout('new', 'new.tif', 2, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('old', 'listed'), pending]));
+    await _settle(tester);
+    expect(printer.previews, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'old');
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('new', 'listed'), PrinterJob('old', 'listed')]),
+    );
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(printer.previews, [('new', 1)]);
+    expect(find.text('Getting pages'), findsNothing);
+    expect(find.text('Page 1 of 2'), findsOneWidget);
+    await tester.tap(find.byIcon(NeoIcons.next).last);
+    await _settle(tester);
+    expect(printer.previews.last, ('new', 2));
+    expect(find.text('Page 2 of 2'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('popup ignores replay, unknown freshness, waiting jobs and their listing', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    printer.changes.add(
+      PrinterEvent.fromJson(
+        jsonDecode('{"type":"printouts","replay":true,"jobs":[{"id":"prior","state":"pending","offer_only":false}]}')
+            as Map<String, Object?>,
+      ),
+    );
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [
+          PrinterJob('waiting', 'pending', offerOnly: true),
+          PrinterJob('unknown', 'pending'),
+          PrinterJob('prior', 'pending', offerOnly: false),
+        ],
+      ),
+    );
+    await _settle(tester);
+    expect(popup.opened, 0);
+    final queued = DateTime(2026, 12, 12);
+    printer.items.add(Printout('prior', 'prior.tif', 1, DateTime.now(), queued: queued, offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('prior', 'listed')]));
+    await _settle(tester);
+    expect(popup.opened, 0);
+    expect(container.read(faxPrinterProvider).since, queued);
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 1);
+  }, variant: linux);
+
+  testWidgets('popup buffers a sign-in snapshot and offers the earlier receiving ID even after clock rollback', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [], replay: true));
+    await _settle(tester);
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await _settle(tester);
+    printer.boundary.add(const PrinterJob('before', 'receiving'));
+    final boundary = printer.boundaryRead = Completer<void>();
+    await container.read(phoneSystemsProvider.notifier).addAppSession(fernhill(), testAppSession(sessionId: 'again'));
+    await _settle(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('before', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.opened, 0);
+    boundary.complete();
+    await _settle(tester);
+    printer.items.add(
+      Printout('before', 'old.tif', 1, DateTime.now().add(const Duration(minutes: 8)), offerOnly: false),
+    );
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('before', 'listed')]));
+    await _settle(tester);
+    expect(popup.opened, 0);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'before');
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('after', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.opened, 1);
+  }, variant: linux);
+
+  testWidgets('popup explains a refusal in place and closes when an accepted print is cancelled', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('one', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    printer.changes.add(const PrinterEvent('refused', id: 'one', jobs: [], reason: 'too_many_pages', max: 12));
+    await _settle(tester);
+    expect(popup.visible, isTrue);
+    expect(find.textContaining('at most 12 pages'), findsOneWidget);
+    expect(find.text('Getting pages'), findsNothing);
+    popup.act({'action': 'close'});
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('two', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.opened, 2);
+    printer.changes.add(const PrinterEvent('printouts', jobs: []));
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    expect(find.text('The print was cancelled.'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('popup retries an unreadable job boundary and never opens a job from an uncertain sign-in', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [], replay: true));
+    await _settle(tester);
+    final boundary = printer.boundaryRead = Completer<void>();
+    await _signInAgain(tester, container);
+    printer.boundaryRead = null;
+    boundary.completeError(const PrinterFailure());
+    await tester.pump();
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('previous', 'pending', offerOnly: false)]));
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+    expect(printer.boundaryReads, 2);
+    expect(container.read(faxPrinterProvider).status.state, 'ready');
+    expect(popup.opened, 0);
+  }, variant: linux);
+
+  testWidgets('popup closed while getting pages never reopens itself when they arrive', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    const pending = PrinterEvent('printouts', jobs: [PrinterJob('letter', 'pending', offerOnly: false)]);
+    printer.changes.add(pending);
+    await _settle(tester);
+    expect(popup.visible, isTrue);
+    popup.act({'action': 'close'});
+    printer.changes.add(pending);
+    printer.items.add(Printout('letter', 'letter.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('letter', 'listed', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(popup.visible, isFalse);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'letter');
+  }, variant: linux);
+
+  testWidgets('popup native close button reports close rather than discard', (tester) async {
+    final window = FixedDesktopWindow();
+    final popup = FaxPopupWindow(window);
+    final actions = <Object?>[];
+    await popup.open((message) => actions.add(message['action']));
+    addTearDown(popup.close);
+    window.closeFax();
+    await tester.pump();
+    expect(actions, ['close']);
+  }, variant: linux);
+
+  testWidgets('popup Escape keeps pages in Fax and only Discard removes them', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.printPage('invoice');
+    await _settle(tester);
+    expect(find.text('Getting pages'), findsNothing);
+    expect(find.text('From'), findsNothing);
+    expect(tester.widget<EditableText>(find.byType(EditableText).last).focusNode.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'invoice');
+    expect(printer.removed, isEmpty);
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    await tester.tap(find.text('Discard').last);
+    await _settle(tester);
+    expect(printer.removed, ['invoice']);
+    expect(container.read(faxPrinterProvider).count, 0);
+  }, variant: linux);
+
+  testWidgets('popup validates Enter, keeps refusals and releases only after the send is queued', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _DelayedSend();
+    await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    Future<void> enter(String number) async {
+      await tester.enterText(find.byKey(const ValueKey('fax-popup-to')), number);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await _settle(tester);
+    }
+
+    await enter('');
+    expect(find.textContaining('Type a fax number'), findsOneWidget);
+    await enter('letter');
+    expect(find.textContaining('not a fax number'), findsOneWidget);
+    await enter('112');
+    expect(find.textContaining('emergency numbers'), findsOneWidget);
+    expect(repo.sent, isEmpty);
+    repo.refusal = const ApiException(ApiFailure.refused, code: 'fax_recipient_invalid');
+    await enter('030 23125999');
+    expect(find.textContaining('not a fax number'), findsOneWidget);
+    expect(popup.visible, isTrue);
+    repo.refusal = null;
+    await enter('030 23125999');
+    expect(find.text('Sending'), findsOneWidget);
+    expect(printer.removed, isEmpty);
+    expect(repo.sent.last.documents.single.name, 'letter.tif');
+    repo.reply.complete();
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    expect(printer.removed, ['letter']);
+  }, variant: linux);
+
+  testWidgets('popup leaves a second print waiting unless Add pages is chosen', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = FakeFaxRepository();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('invoice');
+    await _settle(tester);
+    printer.printPage('terms');
+    await _settle(tester);
+    expect(find.text('Another printout arrived'), findsOneWidget);
+    expect(printer.joined, isEmpty);
+    await tester.tap(find.text('Add pages'));
+    await _settle(tester);
+    expect(printer.joined, [('invoice', 50)]);
+    expect(find.text('Page 1 of 2'), findsOneWidget);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    expect(repo.sent.single.documents.single.bytes.last, 2);
+    expect(popup.opened, 1);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'letter');
+  }, variant: linux);
+
+  testWidgets('popup stays on the first print when the program accepts a second one', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('invoice', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    printer.items.add(Printout('invoice', 'invoice.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [PrinterJob('invoice', 'listed'), PrinterJob('terms', 'pending', offerOnly: false)],
+      ),
+    );
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(container.read(faxPrinterProvider).held, 'invoice');
+    printer.items.add(Printout('terms', 'terms.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('invoice', 'listed'), PrinterJob('terms', 'listed')]),
+    );
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(popup.visible, isTrue);
+    expect(container.read(faxPrinterProvider).held, 'invoice');
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'terms');
+    expect(find.text('Another printout arrived'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('popup suggests only fax contacts and recent recipients and passes the chosen line to More options', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = FakeFaxRepository(
+      boxes: const [
+        FaxBoxInfo(id: '1', name: 'Clara'),
+        FaxBoxInfo(id: '2', name: 'Office'),
+      ],
+      faxes: [
+        sampleFax('1', direction: FaxDirection.outgoing, name: 'Fernhill IT'),
+        sampleFax('2', name: 'Fernhill incoming', number: '030222222'),
+      ],
+    );
+    final contacts = FakeContactsRepository(
+      snapshot: const PhonebookSnapshot(
+        company: [
+          ContactRecord(
+            id: 'contact',
+            name: 'Fernhill Bakery',
+            origin: ContactOrigin.company,
+            numbers: [
+              ContactNumber(number: '030 12345', kind: 'fax'),
+              ContactNumber(number: '030 99999', kind: 'mobile'),
+            ],
+          ),
+        ],
+        personal: [],
+      ),
+    );
+    await _desktop(tester, printer, repo, popup: popup, contacts: contacts);
+    popup.mount(tester);
+    printer.printPage('invoice');
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('fax-popup-to')), 'Fernhill');
+    await _settle(tester);
+    expect(find.text('Fernhill IT'), findsOneWidget);
+    expect(find.text('Fernhill incoming'), findsNothing);
+    expect(find.text('Fernhill Bakery'), findsOneWidget);
+    await tester.tap(find.text('Fernhill Bakery'));
+    await _settle(tester);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await _settle(tester);
+    await tester.tap(find.text('Office').last);
+    await _settle(tester);
+    await tester.tap(find.text('More options'));
+    await _settle(tester);
+    expect(repo.previews.last.boxId, '2');
+    expect(repo.previews.last.number, '030 12345');
+    expect(repo.previews.last.recipientName, 'Fernhill Bakery');
+    expect(repo.previews.last.documents.single.name, 'invoice.tif');
+    expect(popup.visible, isFalse);
+    expect(printer.removed, isEmpty);
+  }, variant: linux);
+
+  testWidgets('a fax box enables an older printer, but only Windows may ask for its setup', (tester) async {
     final printer = _Printer()..result = 'needs-admin';
     final container = await _desktop(tester, printer, FakeFaxRepository());
     expect(printer.applied.last, (want: true, admin: false, keep: false));
@@ -269,6 +687,66 @@ void main() {
     );
     expect(setup, defaultTargetPlatform == TargetPlatform.windows ? findsOneWidget : findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets('CUPS setup and removal ask an administrator only on the explicit Settings actions', (tester) async {
+    final printer = _Printer()
+      ..result = 'needs-admin'
+      ..pending = 0;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    expect(printer.applied.last, (want: true, admin: false, keep: false));
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final action = find.byKey(const ValueKey('desktop-fax-setup'));
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    Future<void> press(Finder button) async {
+      await Scrollable.ensureVisible(tester.element(button), alignment: 0.5);
+      await _settle(tester);
+      await tester.tap(button);
+      await _settle(tester);
+    }
+
+    expect(find.descendant(of: action, matching: find.text('Set up the printer')), findsOneWidget);
+    printer.result = 'cancelled';
+    await press(action);
+    expect(printer.applied.last, (want: true, admin: true, keep: false));
+    printer.result = 'ready';
+    await press(action);
+    expect(action, findsNothing);
+    printer.removal = 'stuck';
+    await press(row);
+    expect(printer.applied.last, (want: false, admin: false, keep: false));
+    expect(find.descendant(of: action, matching: find.text('Remove the printer')), findsOneWidget);
+    printer.removal = 'off';
+    await press(action);
+    expect(printer.applied.last, (want: false, admin: true, keep: false));
+    expect(printer.stopped, isTrue);
+    expect(action, findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}));
+
+  testWidgets('printer settings explain a failed registration and let the person try again', (tester) async {
+    final printer = _Printer()
+      ..result = 'failed'
+      ..message = 'registration_not_saved';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(find.descendant(of: row, matching: find.textContaining('Set up the printer again.')), findsOneWidget);
+    expect(find.textContaining('registration_not_saved'), findsNothing);
+    final retry = find.text('Retry').last;
+    await Scrollable.ensureVisible(tester.element(retry), alignment: 0.5);
+    await _settle(tester);
+    printer.result = 'ready';
+    await tester.tap(retry);
+    await _settle(tester);
+    expect(find.descendant(of: row, matching: find.textContaining('NeoPBX Fax is ready')), findsOneWidget);
+  }, variant: linux);
 
   testWidgets('wait for policy and keep a fixed printer off without overwriting the personal choice', (tester) async {
     final file = Completer<PolicyFile>();
@@ -387,6 +865,8 @@ void main() {
         startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
         printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
         canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
         openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add('$account:$id')),
       ],
     );
@@ -413,6 +893,7 @@ void main() {
     }
     expect(container.read(faxPrinterProvider).waitingCount, 2);
     await controller.take();
+    await Future<void>.delayed(Duration.zero);
     expect(opened, ['second:for-first']);
   });
 
@@ -426,6 +907,8 @@ void main() {
         startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
         printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
         canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
         openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add('$account:$id')),
       ],
     );
@@ -442,7 +925,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(opened, isEmpty);
     printer.items.add(Printout.fromJson({'id': '0000000000000001', 'pages': 1, 'name': 'undated'}));
-    printer.changes.add((type: 'printouts', reason: null, max: null));
+    printer.changes.add(const PrinterEvent('printouts'));
     await Future<void>.delayed(Duration.zero);
     expect(opened, isEmpty);
     expect(container.read(faxPrinterProvider).waitingCount, 2);
@@ -595,7 +1078,7 @@ void main() {
         final repo = FakeFaxRepository();
         final container = await _desktop(tester, printer, repo);
         if (pages == 1) printer.items.add(Printout('incoming', 'incoming.tif', 1, DateTime.now()));
-        printer.changes.add((type: 'printouts', reason: null, max: null));
+        printer.changes.add(const PrinterEvent('printouts'));
         await _settle(tester);
         final quit = tester.binding.handleRequestAppExit();
         await _settle(tester);
@@ -620,7 +1103,7 @@ void main() {
     final printer = _Printer()..result = 'needs-admin';
     await _desktop(tester, printer, FakeFaxRepository());
     final pending = printer.listing = Completer<void>();
-    printer.changes.add((type: 'printouts', reason: null, max: null));
+    printer.changes.add(const PrinterEvent('printouts'));
     await tester.pump();
     final quit = tester.binding.handleRequestAppExit();
     await tester.pump(const Duration(milliseconds: 100));
@@ -679,7 +1162,7 @@ void main() {
         await _settle(tester);
       }
       if (recovery == 'reconnect') {
-        printer.changes.add((type: 'disconnected', reason: null, max: null));
+        printer.changes.add(const PrinterEvent('disconnected'));
         await _settle(tester);
         await controller.checkStatus();
         printer.printPage('missed');
@@ -881,6 +1364,58 @@ void main() {
     expect(repo.sent, isEmpty);
   }, variant: linux);
 
+  for (final reply in ['off', 'kept']) {
+    testWidgets('sign-out waits for an empty list with zero pending after $reply', (tester) async {
+      final printer = _Printer()
+        ..onSignOut = reply
+        ..pending = 1;
+      final container = await _desktop(tester, printer, FakeFaxRepository());
+      await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+      await _settle(tester);
+      expect(printer.stopped, isFalse);
+      printer.pending = 0;
+      printer.printPage('late');
+      await _settle(tester);
+      expect(printer.stopped, isFalse);
+      expect(container.read(faxPrinterProvider).waiting.single.id, 'late');
+      printer.items.clear();
+      printer.changes.add(const PrinterEvent('printouts', jobs: []));
+      await _settle(tester);
+      expect(printer.decisions, ['eof']);
+      expect(container.read(faxPrinterProvider).status.state, reply);
+    }, variant: linux);
+  }
+
+  testWidgets('an unreadable list after sign-out retries even offline before closing input', (tester) async {
+    final printer = _Printer()..pending = 0;
+    PrinterAccess access = (want: true, keep: false, active: 'first');
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => access),
+      ],
+    );
+    addTearDown(printer.changes.close);
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await tester.pump();
+    printer.failListing = true;
+    access = (want: false, keep: true, active: null);
+    controller.refresh();
+    await container.read(printerAccessProvider.future);
+    await tester.pump();
+    expect(container.read(faxPrinterProvider).status.state, 'failed');
+    access = (want: null, keep: false, active: null);
+    controller.refresh();
+    await container.read(printerAccessProvider.future);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 999));
+    expect(printer.stopped, isFalse);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(printer.decisions, ['eof']);
+    expect(container.read(faxPrinterProvider).status.state, 'kept');
+  }, variant: linux);
+
   testWidgets('refused printouts explain the page limit, full queue and unreadable document', (tester) async {
     final printer = _Printer();
     await _desktop(tester, printer, FakeFaxRepository());
@@ -889,7 +1424,7 @@ void main() {
       ('full', 'too many pages are waiting'),
       ('unreadable', 'Print it again'),
     ]) {
-      printer.changes.add((type: 'refused', reason: reason, max: 17));
+      printer.changes.add(PrinterEvent('refused', reason: reason, max: 17));
       await _settle(tester);
       expect(find.textContaining(words), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
@@ -1054,6 +1589,41 @@ cat >/dev/null
     }, _Loopback());
   }, skip: Platform.isWindows);
 
+  test('the list takes pending from its own response and rejects a missing count on a new printer', () async {
+    final (folder, server, sample) = await localHelper();
+    var listed = false;
+    server.listen((request) async {
+      final response = request.response;
+      if (request.headers.value(HttpHeaders.authorizationHeader) != 'Bearer $sample') {
+        response.statusCode = 401;
+      } else if (request.uri.path == '/app/printer') {
+        response.write('{"state":"off","pending":0}');
+      } else if (request.uri.path == '/app/printouts') {
+        if (!listed) response.headers.set('X-NeoPBX-Pending', '2');
+        listed = true;
+        response.write('[]');
+      } else {
+        response.statusCode = 404;
+      }
+      await response.close();
+    });
+    await HttpOverrides.runWithHttpOverrides(() async {
+      final link = await LocalPrinter.start(
+        folder: folder.path,
+        directory: folder.path,
+        country: 'US',
+        handshake: PrinterHandshake(MemorySecretStore()),
+      );
+      try {
+        await link.status();
+        expect((await link.printouts()).pending, 2);
+        await expectLater(link.printouts(), throwsA(isA<PrinterFailure>()));
+      } finally {
+        await link.stop();
+      }
+    }, _Loopback());
+  }, skip: Platform.isWindows);
+
   test('the local Quit channel sends each decision and counts listed and pending together', () async {
     final (folder, server, sample) = await localHelper();
     final decisions = <Object?>[];
@@ -1182,7 +1752,7 @@ cat >/dev/null
         'offer_only': true,
       }),
     );
-    printer.changes.add((type: 'printouts', reason: null, max: null));
+    printer.changes.add(const PrinterEvent('printouts'));
     await _settle(tester);
     expect(container.read(faxPrinterProvider).waitingCount, 2);
     expect(repo.previews, isEmpty);
@@ -1270,6 +1840,8 @@ cat >/dev/null
           (ref) async => (want: signedIn, keep: !signedIn, active: signedIn ? 'fernhill' : null),
         ),
         canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
         openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add(id)),
       ],
     );
@@ -1295,6 +1867,7 @@ cat >/dev/null
     expect(opened, isEmpty);
     expect(container.read(faxPrinterProvider).waitingCount, 2);
     await controller.take();
+    await Future<void>.delayed(Duration.zero);
     expect(opened, ['waiting']);
   });
 
