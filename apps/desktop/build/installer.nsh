@@ -7,7 +7,7 @@
 ; (the phone system sends it, not the app).
 !macro customUnInstall
   ${ifNot} ${isUpdated}
-    ExecWait '"$INSTDIR\resources\fax-printer\neopbx-fax-printer.exe" remove --dir "$APPDATA\NeoPBX\fax-printer"'
+    ExecWait '"$INSTDIR\resources\fax-printer\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"'
     ; The fax printer's link, which the app registered for the account
     DeleteRegKey HKCU "Software\Classes\neopbx-fax"
   ${endIf}

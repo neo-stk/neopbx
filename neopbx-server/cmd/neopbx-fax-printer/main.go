@@ -60,7 +60,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
 	os.Exit(2)
 }
 
@@ -418,6 +418,7 @@ func removeCmd(args []string) int {
 	fs := flag.NewFlagSet("remove", flag.ExitOnError)
 	dir := fs.String("dir", "", "the printer's folder in the app's data")
 	admin := fs.Bool("admin", false, "ask for the system's admin prompt")
+	discard := fs.Bool("discard", false, "also end the printer at sign-in when it holds printouts (the uninstaller)")
 	_ = fs.Parse(args)
 	if *dir == "" {
 		usage()
@@ -432,7 +433,7 @@ func removeCmd(args []string) int {
 		return 1
 	}
 	// The printer at sign-in goes with the printer
-	if err := stopAgent(*dir); err != nil {
+	if err := stopAgent(*dir, *discard); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
