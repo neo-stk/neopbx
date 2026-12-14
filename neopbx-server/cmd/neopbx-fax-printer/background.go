@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
@@ -35,6 +36,24 @@ const wakeURL = "neopbx-fax://printouts"
 
 // agentLock is the printer folder's lock while this program runs at sign-in.
 var agentLock *os.File
+
+// installedOnMac reports whether a program is in an installed app: under
+// /Applications or ~/Applications, not translocated (macOS runs a
+// downloaded app from a random read-only path until it is moved).
+func installedOnMac(program, home string) bool {
+	if strings.Contains(program, "/AppTranslocation/") {
+		return false
+	}
+	for _, root := range []string{"/Applications/", filepath.Join(home, "Applications") + "/"} {
+		if home == "" && root != "/Applications/" {
+			continue
+		}
+		if strings.HasPrefix(filepath.Clean(program), root) {
+			return true
+		}
+	}
+	return false
+}
 
 func refuseElevatedStart() int {
 	fmt.Fprintln(os.Stderr, "start the background printer without administrator rights")
@@ -379,6 +398,12 @@ func backgroundCmd(args []string) int {
 	if args[0] == "on" {
 		if !canStartAgent() {
 			return refuseElevatedStart()
+		}
+		// macOS: the sign-in entry names the program where it is; one on a disk image, translocated or in a
+		// temporary folder is gone or someone else's later. The entry comes at a start from Applications
+		if self, err := os.Executable(); err == nil && runtime.GOOS == "darwin" && !installedOnMac(self, os.Getenv("HOME")) {
+			fmt.Fprintln(os.Stderr, "the printer at sign-in waits for NeoPBX in Applications")
+			return 5
 		}
 		if *seed {
 			secret := readSecretLine(bufio.NewReader(os.Stdin))

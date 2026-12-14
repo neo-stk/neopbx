@@ -64,10 +64,12 @@ export async function provesToken(port: number, token: string): Promise<boolean>
 }
 
 /** Runs one of the program's commands (background on|off) and answers whether it went well. */
-export function runProgram(program: string, args: string[], secret?: string): Promise<boolean | 'elevated'> {
+export function runProgram(program: string, args: string[], secret?: string): Promise<boolean | 'elevated' | 'not-installed'> {
 	return new Promise((resolve) => {
 		let writeFailed = false;
-		const child = execFile(program, args, { timeout: 75_000, windowsHide: true }, (err) => resolve(err?.code === 4 ? 'elevated' : !err && !writeFailed));
+		const child = execFile(program, args, { timeout: 75_000, windowsHide: true }, (err) =>
+			resolve(err?.code === 4 ? 'elevated' : err?.code === 5 ? 'not-installed' : !err && !writeFailed)
+		);
 		child.stdin?.on('error', () => { writeFailed = true; });
 		child.stdin?.end(secret === undefined ? '' : `${JSON.stringify({ secret })}\n`);
 	});

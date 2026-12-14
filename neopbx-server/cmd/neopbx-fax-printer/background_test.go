@@ -28,7 +28,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-
 func TestSignInStoreRetriesAfterRegistrationAndStoreFailures(t *testing.T) {
 	dir := t.TempDir()
 	store := &faxprinter.KeyStore{Dir: dir, LookPath: func(string) (string, error) { return "", os.ErrNotExist }}
@@ -63,7 +62,6 @@ func TestSignInStoreRetriesAfterRegistrationAndStoreFailures(t *testing.T) {
 		t.Fatal("kept the removed queue")
 	}
 }
-
 
 // Removing the printer (the uninstaller's step) also takes away its start at sign-in.
 func TestRemovingThePrinterTakesItsSignInEntry(t *testing.T) {
@@ -270,7 +268,6 @@ func TestASecondProgramForTheFolderLeavesTheFirstAlone(t *testing.T) {
 	}
 }
 
-
 // The copy of the program that runs at sign-in (Windows, AppImage) is
 // replaced by another build even when that build has the same size and an
 // older time, as two Windows builds often do.
@@ -426,5 +423,22 @@ func TestRemovingThePrinterEndsTheProgramAtSignIn(t *testing.T) {
 	}
 	if liveAgent(dir) != nil {
 		t.Fatal("a program still answers")
+	}
+}
+
+// macOS: only a program in an installed app gets a sign-in entry.
+func TestOnlyAnInstalledMacAppGetsTheSignInEntry(t *testing.T) {
+	home := "/Users/clara"
+	for program, want := range map[string]bool{
+		"/Applications/NeoPBX.app/Contents/Resources/fax-printer/neopbx-fax-printer":                                     true,
+		"/Users/clara/Applications/NeoPBX.app/Contents/Resources/fax-printer/neopbx-fax-printer":                         true,
+		"/Volumes/NeoPBX/NeoPBX.app/Contents/Resources/fax-printer/neopbx-fax-printer":                                   false,
+		"/private/var/folders/x1/T/AppTranslocation/1234/d/NeoPBX.app/Contents/Resources/fax-printer/neopbx-fax-printer": false,
+		"/Applications/../tmp/NeoPBX.app/Contents/Resources/fax-printer/neopbx-fax-printer":                              false,
+		"/Users/clara/Downloads/NeoPBX.app/Contents/Resources/fax-printer/neopbx-fax-printer":                            false,
+	} {
+		if got := installedOnMac(program, home); got != want {
+			t.Errorf("%s: %v, want %v", program, got, want)
+		}
 	}
 }

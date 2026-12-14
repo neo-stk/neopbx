@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('electron', () => ({ Notification: { isSupported: () => false } }));
 const ran: string[][] = [];
 let elevated = false;
+let notInstalled = false;
 vi.mock('../../src/fax/fax-printer-link.ts', async (original) => ({
 	...(await original<typeof import('../../src/fax/fax-printer-link.ts')>()),
 	runProgram: async (_program: string, args: string[]) => {
 		ran.push(args);
 		if (elevated && args[1] === 'on') return 'elevated';
+		if (notInstalled && args[1] === 'on') return 'not-installed';
 		return true;
 	}
 }));
@@ -21,6 +23,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 	ran.length = 0;
 	elevated = false;
+	notInstalled = false;
 });
 
 function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
@@ -60,6 +63,19 @@ describe('the printer at sign-in', () => {
 		await app.refresh();
 		expect(start).toHaveBeenCalledOnce();
 		expect(app.printerStatus().state).toBe('background-elevated');
+		expect(ran.map((args) => args[1])).toEqual(['on']);
+	});
+
+	it('prints in the foreground without a sign-in entry while the Mac app runs from outside Applications', async () => {
+		notInstalled = true;
+		const app = service(true);
+		vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(false);
+		const start = vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		await app.refresh();
+		expect(start).toHaveBeenCalledOnce();
+		expect(app.printerStatus().state).toBe('ready');
+		// Neither turned off nor reported: the entry comes at a start from Applications
 		expect(ran.map((args) => args[1])).toEqual(['on']);
 	});
 
