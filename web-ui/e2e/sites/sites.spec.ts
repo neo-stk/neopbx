@@ -124,7 +124,9 @@ test.describe('Remote sites', () => {
 		await expectNoAxeViolations(page);
 		const sent = nextRequest(page, 'PUT', /^\/api\/sites\/\d+\/devices$/);
 		await s.getByRole('button', { name: 'Save devices' }).click();
-		expect(bodyOf(await sent)).toMatchObject({ device_ids: [expect.any(String)] });
+		const request = await sent;
+		expect(bodyOf(request)).toMatchObject({ device_ids: [expect.any(String)] });
+		expect((await request.response())?.ok(), 'save site devices').toBe(true);
 		await expect(page.getByText('The devices are saved.')).toBeVisible();
 		await expect(
 			page.getByRole('table', { name: 'Devices' }).getByRole('row', { name: /210/ })
