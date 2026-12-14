@@ -228,6 +228,21 @@ export async function accountsAnswer(
 		});
 		return true;
 	}
+	if (method === 'GET' && p === '/api/call-flows/settings') {
+		send(res, 200, {
+			success: true,
+			data: {
+				allowed_networks: [],
+				allow_http: false,
+				sms_per_flow_hour: 20,
+				sms_per_recipient_day: 3,
+				mails_per_flow_hour: 60,
+				mails_per_recipient_day: 100,
+				posts_per_flow_hour: 120
+			}
+		});
+		return true;
+	}
 	if (method === 'GET' && p === '/api/settings/monitor') {
 		send(res, 200, { success: true, data: { tone: true } });
 		return true;
