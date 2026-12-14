@@ -17,6 +17,7 @@ func TestAChangedMailTextGoesOutInItsLanguageOnly(t *testing.T) {
 			t.Fatalf("save without a step-up: %d %s", a.status, a.raw)
 		}
 		configureMail(t, owner, fake)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
 		list := owner.do("GET", "/api/mail-templates?lang=de", nil).want(t, 200, "list").data()
 		items := list["items"].([]any)
 		if items[0].(map[string]any)["name"] != "common" || list["total"].(float64) < 10 {
