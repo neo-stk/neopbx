@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "Hiện không thể kết nối tới {system}.",
 	"desktop.fax_printouts_waiting_one": "1 bản in đang chờ",
 	"desktop.fax_printouts_waiting_other": "{count} bản in đang chờ",
+	"desktop.fax_printouts_lost_one": "1 bản in bị mất khi NeoPBX đóng. Hãy in lại.",
+	"desktop.fax_printouts_lost_other": "{count} bản in bị mất khi NeoPBX đóng. Hãy in lại.",
 	"desktop.fax_printouts_open": "Mở thẻ Fax để gửi hoặc bỏ chúng.",
 	"desktop.fax_quit_waiting_one": "1 bản in đang chờ và sẽ bị bỏ.",
 	"desktop.fax_quit_waiting_other": "{count} bản in đang chờ và sẽ bị bỏ.",

@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} nu poate fi contactat acum.",
 	"desktop.fax_printouts_waiting_one": "1 imprimare așteaptă",
 	"desktop.fax_printouts_waiting_other": "Imprimări în așteptare: {count}",
+	"desktop.fax_printouts_lost_one": "1 imprimare s-a pierdut la închiderea NeoPBX. Imprim-o din nou.",
+	"desktop.fax_printouts_lost_other": "Imprimări pierdute la închiderea NeoPBX: {count}. Imprimă-le din nou.",
 	"desktop.fax_printouts_open": "Deschide fila Fax pentru a le trimite sau a le renunța.",
 	"desktop.fax_quit_waiting_one": "1 imprimare așteaptă și va fi aruncată.",
 	"desktop.fax_quit_waiting_other": "Imprimările în așteptare ({count}) vor fi aruncate.",

@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} зараз недоступна.",
 	"desktop.fax_printouts_waiting_one": "1 роздруківка чекає",
 	"desktop.fax_printouts_waiting_other": "Роздруківок чекає: {count}",
+	"desktop.fax_printouts_lost_one": "Під час закриття NeoPBX втрачено 1 роздруківку. Надрукуйте її ще раз.",
+	"desktop.fax_printouts_lost_other": "Роздруківок втрачено під час закриття NeoPBX: {count}. Надрукуйте їх ще раз.",
 	"desktop.fax_printouts_open": "Відкрийте вкладку Факс, щоб надіслати їх або відкинути.",
 	"desktop.fax_quit_waiting_one": "1 роздруківка чекає і буде відкинута.",
 	"desktop.fax_quit_waiting_other": "Роздруківки, що чекають ({count}), буде відкинуто.",

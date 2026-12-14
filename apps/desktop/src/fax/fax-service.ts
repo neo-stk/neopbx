@@ -364,6 +364,7 @@ export class FaxService {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
 					return;
 				}
+				this.noteLost();
 				checkPrinter = this.link.registered;
 			}
 			this.outChecked = true;
@@ -416,6 +417,7 @@ export class FaxService {
 			this.status = { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
+		this.noteLost();
 		this.outChecked = false;
 		if (!was && this.link.held.length) await this.handoff.refresh(true);
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
@@ -647,6 +649,19 @@ export class FaxService {
 		}
 		this.d.info('fax.printouts_waiting', `count=${count}`);
 		this.notify(title, body, sys ? () => this.d.showSystem(sys.id, '/phone/fax') : undefined);
+	}
+
+	/**
+	 * Printouts the printer held when the app went away without a decision
+	 * (a crash, a kill, the computer going off) are gone: said once, by count
+	 * only, so the person prints them again.
+	 */
+	private noteLost(): void {
+		const count = this.link.takeLost();
+		if (count <= 0) return;
+		const tr = this.d.tr();
+		this.d.warn('fax.printouts_lost', `count=${count}`);
+		this.notify(PRINTER_NAME, count === 1 ? tr('desktop.fax_printouts_lost_one') : tr('desktop.fax_printouts_lost_other', { count }));
 	}
 
 	private notify(title: string, body: string, onClick?: () => void): void {

@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "ไม่สามารถติดต่อ {system} ได้ในขณะนี้",
 	"desktop.fax_printouts_waiting_one": "งานพิมพ์ 1 รายการรออยู่",
 	"desktop.fax_printouts_waiting_other": "งานพิมพ์ {count} รายการรออยู่",
+	"desktop.fax_printouts_lost_one": "งานพิมพ์ 1 รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง",
+	"desktop.fax_printouts_lost_other": "งานพิมพ์ {count} รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง",
 	"desktop.fax_printouts_open": "เปิดแท็บแฟกซ์เพื่อส่งหรือทิ้งงานพิมพ์",
 	"desktop.fax_quit_waiting_one": "งานพิมพ์ 1 รายการรออยู่และจะถูกทิ้ง",
 	"desktop.fax_quit_waiting_other": "งานพิมพ์ {count} รายการรออยู่และจะถูกทิ้ง",

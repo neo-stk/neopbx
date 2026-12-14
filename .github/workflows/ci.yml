@@ -315,10 +315,7 @@ jobs:
           python3 -I .github/actions/gradle/check.py
           python3 -I -m unittest discover -s .github/actions/gradle -t .github/actions/gradle
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Every version file names the version in VERSION
         working-directory: neopbx-server
@@ -418,10 +415,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: gofmt
         if: matrix.part == 'rest-1'
@@ -503,10 +497,7 @@ jobs:
           docker logs neopbx-test-pg
           exit 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: No JavaScript outside the allow list
         if: matrix.part == 'store'
@@ -673,11 +664,9 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
       # npm 10 (bundled with Node 22) fails to resolve this dependency tree
       - name: Install dependencies
@@ -711,10 +700,7 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -795,16 +781,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -895,16 +876,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install dependencies
         working-directory: web-ui
@@ -1119,10 +1095,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Build the server and devseed
         working-directory: neopbx-server
@@ -1270,10 +1243,7 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install checked Helm, kubeconform, kind and kubectl
         run: |
@@ -1319,16 +1289,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: web-ui/package-lock.json
+          lockfiles: web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install dependencies
         working-directory: web-ui
@@ -1419,20 +1384,15 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: |
+          lockfiles: |
             apps/desktop/package-lock.json
             apps/browser-extension/package-lock.json
             web-ui/package-lock.json
 
       # Go builds the server and devseed on Linux, and the fax printer program on every system
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install the app's packages
         working-directory: apps/desktop
@@ -1651,16 +1611,11 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          lockfiles: apps/desktop/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install the app's packages
         working-directory: apps/desktop
@@ -1757,10 +1712,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Build the gateway for amd64, arm64 and armv7
         id: build
@@ -1815,10 +1767,7 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Analyze and run offline unit tests
         run: |
@@ -1934,7 +1883,7 @@ jobs:
           channel: stable
           cache: true
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/cache
         with:
           path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ hashFiles('apps/mobile/packages/car/pubspec.yaml', 'apps/mobile/packages/car/example/pubspec.yaml') }}
@@ -2001,7 +1950,7 @@ jobs:
           channel: stable
           cache: true
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/cache
         with:
           path: |
             ~/.pub-cache
@@ -2173,18 +2122,13 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: |
+          lockfiles: |
             apps/desktop/package-lock.json
             web-ui/package-lock.json
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -2391,7 +2335,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Cache Android AVD snapshot
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache
         id: avd-cache
         with:
           path: |
@@ -2435,7 +2379,7 @@ jobs:
           cache: true
 
       - name: Cache CocoaPods and SwiftPM packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/cache
         with:
           path: |
             ~/Library/Caches/CocoaPods
@@ -2607,10 +2551,7 @@ jobs:
           retention-days: 14
 
       - if: matrix.part == 'android'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+        uses: ./.github/actions/go
 
       # The app needs the API only, so the server is built without the web app
       - name: Build the server and devseed, and start a seeded server
@@ -2713,10 +2654,7 @@ jobs:
           cache: true
           pub-cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Packages
         working-directory: apps/mobile
@@ -2992,10 +2930,7 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Smoke test on Windows (no audio device on the runner)
         if: matrix.part == 'windows'
@@ -3249,10 +3184,7 @@ jobs:
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
             apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: ./.github/actions/flutter
         with:
@@ -3350,10 +3282,7 @@ jobs:
           cache: true
           pub-cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Packages
         working-directory: apps/mobile
@@ -3603,10 +3532,7 @@ jobs:
           cache: true
           pub-cache: true
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Packages
         working-directory: apps/mobile
@@ -3931,10 +3857,7 @@ jobs:
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Smoke test on macOS
         working-directory: apps/mobile
@@ -3970,17 +3893,12 @@ jobs:
           submodules: true
           fetch-depth: 1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: ./.github/actions/node
         with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          lockfiles: apps/desktop/package-lock.json
 
       # The fax printer program goes into the app (docs/desktop-fax.md)
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Install the app's packages
         working-directory: apps/desktop
@@ -4035,10 +3953,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:

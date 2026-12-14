@@ -75,6 +75,9 @@ describe('registration', () => {
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(r.uas).toHaveLength(1);
 		expect(phone.snapshot().registration).toBe('connecting');
+		r.ua().emit('disconnected', 1006);
+		await settle();
+		expect(r.credentialCalls).toBe(2);
 	});
 
 	test.each([
@@ -122,6 +125,15 @@ describe('registration', () => {
 		expect(r.credentialCalls).toBe(2);
 		ua.up();
 		expect(phone.snapshot().registration).toBe('registered');
+	});
+
+	test('a line that stays offline asks for credentials once per pair of failed connects', async () => {
+		await started();
+		for (const requests of [1, 2, 2, 3, 3, 4]) {
+			r.ua().emit('disconnected', 1006);
+			await settle();
+			expect(r.credentialCalls).toBe(requests);
+		}
 	});
 
 	test('a session that ended while the socket was down stops the softphone', async () => {

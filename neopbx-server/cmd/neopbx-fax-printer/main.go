@@ -288,6 +288,8 @@ func runCmd(args []string) int {
 	}
 	quit := make(chan struct{})
 	jobs := faxprinter.NewJobs()
+	// Printouts an earlier program held when it ended are lost: the app says how many
+	lost := jobs.KeepHeld(*dir, func(err error) { fmt.Fprintln(os.Stderr, err) })
 	var s *faxprinter.Server
 	var port int
 	for attempt := 0; ; attempt++ {
@@ -374,7 +376,7 @@ func runCmd(args []string) int {
 		_ = os.Remove(agentFile(*dir))
 		return 0
 	}
-	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting()))
+	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting(), lost))
 	_, _ = io.Copy(io.Discard, stdin)
 	jobs.WaitForDecision()
 	stopSpool()
@@ -382,10 +384,13 @@ func runCmd(args []string) int {
 	return 0
 }
 
-func hello(port int, token string, registered bool, waiting *faxprinter.Waiting) string {
+func hello(port int, token string, registered bool, waiting *faxprinter.Waiting, lost int) string {
 	response := map[string]any{"port": port, "token": token, "registered": registered}
 	if registered && waiting != nil {
 		response["waiting"] = waiting
+	}
+	if lost > 0 {
+		response["lost"] = lost
 	}
 	raw, _ := json.Marshal(response)
 	return string(raw)

@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "No se puede contactar con {system} en este momento.",
 	"desktop.fax_printouts_waiting_one": "1 impresión en espera",
 	"desktop.fax_printouts_waiting_other": "{count} impresiones en espera",
+	"desktop.fax_printouts_lost_one": "Se perdió 1 impresión al cerrarse NeoPBX. Vuelve a imprimirla.",
+	"desktop.fax_printouts_lost_other": "Se perdieron {count} impresiones al cerrarse NeoPBX. Vuelve a imprimirlas.",
 	"desktop.fax_printouts_open": "Abre la pestaña Fax para enviarlas o descartarlas.",
 	"desktop.fax_quit_waiting_one": "1 impresión está en espera y se descartará.",
 	"desktop.fax_quit_waiting_other": "{count} impresiones están en espera y se descartarán.",

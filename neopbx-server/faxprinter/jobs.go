@@ -58,6 +58,11 @@ type Jobs struct {
 	// drawn keeps the pages last drawn for the window
 	drawn      map[pageKey][]byte
 	drawnOrder []pageKey
+	// OnHeld is told how many accepted printouts the program holds that the
+	// app has not sent or let go, whenever that number changes; 0 once the
+	// person chose to discard them
+	OnHeld func(int)
+	held   int
 }
 
 type pageKey struct {
@@ -471,7 +476,28 @@ func (j *Jobs) notify(e Event) {
 	j.publish(e, false)
 }
 
+// heldLocked is how many accepted printouts wait for the app: listed and
+// accepted ones still converting, none after a confirmed discard.
+func (j *Jobs) heldLocked() int {
+	if j.discard {
+		return 0
+	}
+	n := len(j.list)
+	for _, work := range j.pending {
+		if work.queued {
+			n++
+		}
+	}
+	return n
+}
+
 func (j *Jobs) publish(event Event, streamOnly bool) {
+	if held := j.heldLocked(); held != j.held {
+		j.held = held
+		if j.OnHeld != nil {
+			j.OnHeld(held)
+		}
+	}
 	for ch := range j.subs {
 		if streamOnly {
 			break

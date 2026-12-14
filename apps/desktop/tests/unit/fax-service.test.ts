@@ -369,3 +369,14 @@ it('shows a registration write failure instead of reporting the printer off', as
 	apply.mockResolvedValueOnce({ state: 'failed', message: 'registration_not_saved' });
 	expect((await service.settingsChanged()).state).toBe('storage-error');
 });
+
+it('says once how many printouts were lost when the program before ended without a decision', async () => {
+	const { state, service, deps } = fixture();
+	vi.spyOn(PrinterLink.prototype, 'takeLost').mockReturnValueOnce(3).mockReturnValue(0);
+	state.signedIn = true;
+	await service.refresh();
+	expect(deps.warn).toHaveBeenCalledWith('fax.printouts_lost', 'count=3');
+	state.running = false;
+	await service.refresh();
+	expect(vi.mocked(deps.warn).mock.calls.filter(([event]) => event === 'fax.printouts_lost')).toHaveLength(1);
+});

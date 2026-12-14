@@ -83,6 +83,8 @@
 	"desktop.fax_offline": "{system} ist gerade nicht erreichbar.",
 	"desktop.fax_printouts_waiting_one": "1 Ausdruck wartet",
 	"desktop.fax_printouts_waiting_other": "{count} Ausdrucke warten",
+	"desktop.fax_printouts_lost_one": "1 Ausdruck ging verloren, als NeoPBX beendet wurde. Drucke ihn noch einmal.",
+	"desktop.fax_printouts_lost_other": "{count} Ausdrucke gingen verloren, als NeoPBX beendet wurde. Drucke sie noch einmal.",
 	"desktop.fax_printouts_open": "Öffne den Tab Fax, um sie zu senden oder zu verwerfen.",
 	"desktop.fax_quit_waiting_one": "1 Ausdruck wartet und wird verworfen.",
 	"desktop.fax_quit_waiting_other": "{count} Ausdrucke warten und werden verworfen.",
