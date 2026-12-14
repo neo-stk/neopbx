@@ -241,6 +241,12 @@ func (c *client) queue(m *live.Message) {
 	} else if !full {
 		return
 	}
+	if m.Call != nil && m.Call.TrunkName != "" && !m.CallLine.MayNameInCall(g) {
+		message, call := *m, *m.Call
+		call.TrunkName = ""
+		message.Call = &call
+		m = &message
+	}
 	key := m.Key()
 	c.mu.Lock()
 	defer c.mu.Unlock()

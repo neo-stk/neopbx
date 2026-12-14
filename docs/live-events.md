@@ -88,6 +88,8 @@ A call in which a supervisor listens to another call goes, instead of the call a
 `call.listen` in the department of the call listened to and to the supervisor.
 
 A call's department is its caller's extension's, or the DID's for a call from outside.
+The live list and both events sockets show `trunk_name` only when `call.view` or `trunk.view`
+reaches a department that can use the line. Otherwise the name is empty, even for a caller.
 
 ### call
 

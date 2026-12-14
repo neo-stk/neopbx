@@ -134,18 +134,18 @@ func (h *handlers) peekEnrolment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	g, err := h.s.Peek(ctx, in.Secret, appsession.Enrolment)
+	set, err := h.a.Settings(ctx)
+	if err != nil {
+		routeutil.Internal(w, r, "sign-in settings", err)
+		return
+	}
+	g, err := h.s.PeekEnrolment(ctx, in.Secret, set.RequireSecondFactor)
 	if errors.Is(err, appsession.ErrInvalid) {
 		fail(w, r, http.StatusNotFound, "enrolment_invalid")
 		return
 	}
 	if err != nil {
 		routeutil.Internal(w, r, "enrolment", err)
-		return
-	}
-	set, err := h.a.Settings(ctx)
-	if err != nil {
-		routeutil.Internal(w, r, "sign-in settings", err)
 		return
 	}
 	a, found, err := authn.GetAccount(ctx, h.d.Store, g.AccountID)
@@ -195,20 +195,12 @@ func (h *handlers) enrol(w http.ResponseWriter, r *http.Request) {
 	}
 	var accountID int64
 	pair, savedName, err := h.s.Redeem(ctx, in.Secret, appsession.Enrolment,
-		appsession.SignIn{Install: install, Thumbprint: key, Method: "enrolment", IP: kit.ClientIP(r)},
-		func(q store.Querier, g appsession.Grant, signIn *appsession.SignIn) error {
+		appsession.SignIn{Install: install, Thumbprint: key, Method: "enrolment", IP: kit.ClientIP(r),
+			EnrolmentRequiresSecondFactor: set.RequireSecondFactor},
+		func(_ store.Querier, g appsession.Grant, signIn *appsession.SignIn) error {
 			var data enrolmentData
 			if err := json.Unmarshal(g.Data, &data); err != nil {
 				return err
-			}
-			if set.RequireSecondFactor {
-				a, found, err := authn.GetAccount(ctx, q, g.AccountID)
-				if err != nil {
-					return err
-				}
-				if !found || a.IdentitySource != authn.SourceOIDC && a.SecondFactor == "" {
-					return appsession.ErrInvalid
-				}
 			}
 			if data.Name != "" {
 				signIn.Install.Name = data.Name

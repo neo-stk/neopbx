@@ -30,18 +30,30 @@ type monitorStarted struct {
 	CallID string `json:"call_id"`
 }
 
-// visible reports whether the person may see a live call: call.view in
-// its department, or their own extension takes part.
-func visible(g interface{ HasIn(string, int64) bool }, dept string, own string, c engine.Target) bool {
-	if id, ok := routeutil.ParseID(dept); ok && g.HasIn("call.view", id) {
-		return true
+func (h *handlers) visibleMonitorTarget(r *http.Request, own string) bool {
+	calls, err := h.d.PBX.Calls(r.Context())
+	if err != nil {
+		return false
 	}
-	for _, p := range c.Parties {
-		if own != "" && p.ExtensionID == own {
-			return true
+	for _, call := range calls {
+		if call.ID == r.PathValue("id") {
+			return callVisible(authn.Grants(r), own, call)
 		}
 	}
 	return false
+}
+
+func (h *handlers) monitorTargetFailed(w http.ResponseWriter, r *http.Request, own string, err error) {
+	switch {
+	case errors.Is(err, supervisor.ErrNotAllowed), errors.Is(err, supervisor.ErrEmergency),
+		errors.Is(err, engine.ErrMonitorRefused), errors.Is(err, engine.ErrNotAnswered), errors.Is(err, engine.ErrNotParty),
+		errors.Is(err, engine.ErrNotPossibleForThisCall), errors.Is(err, engine.ErrFaxCall):
+		if !h.visibleMonitorTarget(r, own) {
+			callNotFound(w, r)
+			return
+		}
+	}
+	engineFailed(w, r, err)
 }
 
 // startMonitor rings the person's device; once it answers it listens,
@@ -75,11 +87,7 @@ func (h *handlers) startMonitor(w http.ResponseWriter, r *http.Request) {
 		err = supervisor.MayListen(r.Context(), h.d.Store, g, x.ID, t)
 	}
 	if err != nil {
-		if (errors.Is(err, supervisor.ErrNotAllowed) || errors.Is(err, engine.ErrMonitorRefused)) && !visible(g, t.DepartmentID, own, t) {
-			callNotFound(w, r)
-			return
-		}
-		engineFailed(w, r, err)
+		h.monitorTargetFailed(w, r, own, err)
 		return
 	}
 	id, err := h.s.Monitor.Start(r.Context(), monitor.StartRequest{SupervisorExtensionID: own, DeviceID: in.DeviceID, Mode: mode,

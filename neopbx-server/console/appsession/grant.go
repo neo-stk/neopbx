@@ -64,20 +64,28 @@ func (s *Store) Issue(ctx context.Context, grant Grant, actor auditlog.Actor) (s
 	return secret, err
 }
 
-func (s *Store) Peek(ctx context.Context, secret, purpose string) (Grant, error) {
-	return s.peek(ctx, s.db, secret, purpose)
+func (s *Store) PeekEnrolment(ctx context.Context, secret string, requireSecondFactor bool) (Grant, error) {
+	return s.peek(ctx, s.db, secret, Enrolment, requireSecondFactor)
 }
 
-func (s *Store) peek(ctx context.Context, q store.Querier, secret, purpose string) (Grant, error) {
-	if len(secret) != 64 {
+func (s *Store) peek(ctx context.Context, q store.Querier, secret, purpose string, requireSecondFactor bool) (Grant, error) {
+	query := `SELECT account_id, auth_version, data, expires_at FROM app_grants
+		WHERE hash = ? AND purpose = ? AND expires_at > ?`
+	if purpose == Enrolment {
+		query += ` AND EXISTS (SELECT 1 FROM accounts WHERE id = app_grants.account_id
+			AND status = 'active' AND app_auth_version = app_grants.auth_version`
+		if requireSecondFactor {
+			query += ` AND (identity_source = 'oidc' OR second_factor <> '')`
+		}
+		query += `)`
+	} else if len(secret) != 64 {
 		return Grant{}, ErrInvalid
 	}
 	g := Grant{Purpose: purpose}
 	var account sql.NullInt64
 	var end httpx.Time
 	var data string
-	err := q.QueryRow(ctx, `SELECT account_id, auth_version, data, expires_at FROM app_grants
-		WHERE hash = ? AND purpose = ? AND expires_at > ?`, digest(secret), purpose, store.TimeValue(s.now())).
+	err := q.QueryRow(ctx, query, digest(secret), purpose, store.TimeValue(s.now())).
 		Scan(&account, &g.AuthVersion, &data, &end)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrInvalid
@@ -90,7 +98,7 @@ func (s *Store) Take(ctx context.Context, secret, purpose string) (Grant, error)
 	var g Grant
 	err := s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		g, err = s.peek(ctx, tx, secret, purpose)
+		g, err = s.peek(ctx, tx, secret, purpose, false)
 		if err != nil {
 			return err
 		}
@@ -148,7 +156,7 @@ func (s *Store) Redeem(ctx context.Context, secret, purpose string, in SignIn, c
 	var savedName string
 	var evicted bool
 	err := s.db.InTx(ctx, func(tx *store.Tx) error {
-		g, err := s.peek(ctx, tx, secret, purpose)
+		g, err := s.peek(ctx, tx, secret, purpose, in.EnrolmentRequiresSecondFactor)
 		if err != nil {
 			return err
 		}

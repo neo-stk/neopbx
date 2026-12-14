@@ -34,7 +34,11 @@ func newLiveServer(t *testing.T, db *store.DB, env ...map[string]string) *liveSe
 	if len(env) > 0 {
 		settings = env[0]
 	}
-	s := newServer(t, db, settings)
+	return serveLive(t, newServer(t, db, settings))
+}
+
+func serveLive(t *testing.T, s *server) *liveServer {
+	t.Helper()
 	ts := httptest.NewServer(s.srv)
 	ctx, cancel := context.WithCancel(context.Background())
 	s.srv.Deps().Jobs.Start(ctx)
