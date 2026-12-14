@@ -9,7 +9,7 @@
  */
 
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import crypto, { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -42,6 +42,23 @@ export interface PrinterEvent {
 	reason?: 'unreadable' | 'too_many_pages' | 'full';
 	name?: string;
 	max?: number;
+}
+
+/**
+ * Asks the program at a port to prove it knows the channel's token
+ * (/app/proof, HMAC of a fresh nonce) before anything is sent with it.
+ */
+export async function provesToken(port: number, token: string): Promise<boolean> {
+	const nonce = crypto.randomBytes(16).toString('hex');
+	try {
+		const response = await fetch(`http://127.0.0.1:${port}/app/proof?nonce=${nonce}`, { signal: AbortSignal.timeout(3000), redirect: 'error' });
+		if (!response.ok) return false;
+		const answer = (await response.json()) as { proof?: unknown };
+		const want = crypto.createHmac('sha256', token).update(`neopbx-fax-printer proof\n${nonce}`).digest('hex');
+		return typeof answer.proof === 'string' && answer.proof.length === want.length && crypto.timingSafeEqual(Buffer.from(answer.proof), Buffer.from(want));
+	} catch {
+		return false;
+	}
 }
 
 /** Runs one of the program's commands (background on|off) and answers whether it went well. */
@@ -108,6 +125,9 @@ export class PrinterLink {
 			return false;
 		}
 		if (typeof info.port !== 'number' || !Number.isInteger(info.port) || info.port < 1 || info.port > 65535 || typeof info.token !== 'string' || !info.token) return false;
+		// The token goes only to a program that proves it knows it: an agent.json left behind names a port
+		// anything may listen on
+		if (!(await provesToken(info.port, info.token))) return false;
 		this.base = `http://127.0.0.1:${info.port}/app`;
 		this.token = info.token;
 		this.agentVersion = typeof info.version === 'string' ? info.version : '';

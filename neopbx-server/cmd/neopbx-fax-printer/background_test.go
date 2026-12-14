@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,65 +27,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// Two programs at sign-in that start at once (launchd's agent and the one
-// "background on" starts, on macOS) find the port taken by the other before
-// it says it runs: the second one ends, and the printer stays at its port,
-// which CUPS's queue has in its address.
-func TestASecondProgramAtSignInLeavesThePrinterAtItsPort(t *testing.T) {
-	if !canStartAgent() {
-		t.Skip("the background printer requires an unelevated account")
-	}
-	dir := t.TempDir()
-	// The first copy holds the printer's port and has not written agent.json yet
-	hold, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer hold.Close()
-	port := hold.Addr().(*net.TCPAddr).Port
-	if err := faxprinter.SaveState(dir, faxprinter.State{Port: port}); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--dir", dir)
-	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	// ... and says so a moment later
-	time.Sleep(300 * time.Millisecond)
-	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer first" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		_, _ = w.Write([]byte(`{"state":"ready"}`))
-	}))
-	defer first.Close()
-	fp, _ := strconv.Atoi(first.URL[len("http://127.0.0.1:"):])
-	info, _ := json.Marshal(agentInfo{PID: 1, Port: fp, Token: "first"})
-	if err := faxprinter.WriteOwnFile(filepath.Join(dir, "agent.json"), info); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("the second program: %v", err)
-		}
-	case <-time.After(20 * time.Second):
-		_ = cmd.Process.Kill()
-		t.Fatal("the second program still runs")
-	}
-	st, err := faxprinter.LoadState(dir)
-	if err != nil || st.Port != port {
-		t.Fatalf("the printer moved from %d to %d (%v)", port, st.Port, err)
-	}
-	b, _ := os.ReadFile(filepath.Join(dir, "agent.json"))
-	if string(b) != string(info) {
-		t.Fatalf("agent.json was replaced: %s", b)
-	}
-}
 
 func TestSignInStoreRetriesAfterRegistrationAndStoreFailures(t *testing.T) {
 	dir := t.TempDir()
@@ -122,46 +63,6 @@ func TestSignInStoreRetriesAfterRegistrationAndStoreFailures(t *testing.T) {
 	}
 }
 
-// A program at sign-in that finds another one answering for its folder
-// ends at once and leaves the running one alone.
-func TestTheProgramAtSignInLeavesARunningOneAlone(t *testing.T) {
-	if !canStartAgent() {
-		t.Skip("the background printer requires an unelevated account")
-	}
-	dir := t.TempDir()
-	running := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer running" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		_, _ = w.Write([]byte(`[]`))
-	}))
-	defer running.Close()
-	port, _ := strconv.Atoi(running.URL[len("http://127.0.0.1:"):])
-	info, _ := json.Marshal(agentInfo{PID: 1, Port: port, Token: "running"})
-	if err := faxprinter.WriteOwnFile(filepath.Join(dir, "agent.json"), info); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--dir", dir)
-	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("the second program: %v", err)
-		}
-	case <-time.After(10 * time.Second):
-		_ = cmd.Process.Kill()
-		t.Fatal("a second program runs for the folder")
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "agent.json")); string(b) != string(info) {
-		t.Fatalf("agent.json was replaced: %s", b)
-	}
-}
 
 // Removing the printer (the uninstaller's step) also takes away its start at sign-in.
 func TestRemovingThePrinterTakesItsSignInEntry(t *testing.T) {
@@ -260,3 +161,111 @@ func TestOnlyOneProgramAtSignInRunsForAFolder(t *testing.T) {
 		t.Fatalf("the printer moved to %d (%v)", st.Port, err)
 	}
 }
+
+// startProgram starts the program at sign-in for a folder, as the sign-in
+// entry does, and stops it when the test ends.
+func startProgram(t *testing.T, dir string) (*exec.Cmd, chan error) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+		}
+	})
+	return cmd, done
+}
+
+func waitLive(t *testing.T, dir string) *agentInfo {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if a := liveAgent(dir); a != nil {
+			return a
+		}
+	}
+	t.Fatal("no program at sign-in answers")
+	return nil
+}
+
+// An agent.json left behind (the program ended without its cleanup) names
+// a port another program may listen on. Neither the next program nor a
+// look for the running one gives that listener the token: the next program
+// starts, since no program holds the folder's lock, and moves the printer
+// off the taken port.
+func TestAStaleAgentFileAndAStrangerOnItsPortGetNoToken(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	var mu sync.Mutex
+	var seen []string
+	stranger := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen = append(seen, r.URL.String()+" "+r.Header.Get("Authorization"))
+		mu.Unlock()
+		// Says yes to everything, as a listener that wants the token would
+		_, _ = w.Write([]byte(`{"proof":"00","state":"ready"}`))
+	}))
+	defer stranger.Close()
+	port, _ := strconv.Atoi(stranger.URL[len("http://127.0.0.1:"):])
+	dir := t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: port}); err != nil {
+		t.Fatal(err)
+	}
+	stale, _ := json.Marshal(agentInfo{PID: 1, Port: port, Token: "left-behind-token"})
+	if err := faxprinter.WriteOwnFile(filepath.Join(dir, "agent.json"), stale); err != nil {
+		t.Fatal(err)
+	}
+	if liveAgent(dir) != nil {
+		t.Fatal("the stranger passed as the program at sign-in")
+	}
+	startProgram(t, dir)
+	a := waitLive(t, dir)
+	if a.Port == port {
+		t.Fatal("the program answers on the stranger's port")
+	}
+	if st, err := faxprinter.LoadState(dir); err != nil || st.Port == port {
+		t.Fatalf("the printer stayed on the taken port %d (%v)", st.Port, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, line := range seen {
+		if strings.Contains(line, "left-behind-token") || strings.Contains(line, a.Token) || strings.Contains(line, "Bearer") {
+			t.Fatalf("the stranger got a token: %q", line)
+		}
+	}
+}
+
+// A second program for a folder whose program runs ends at once and
+// leaves the first and its agent.json alone.
+func TestASecondProgramForTheFolderLeavesTheFirstAlone(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	startProgram(t, dir)
+	first := waitLive(t, dir)
+	info, _ := os.ReadFile(filepath.Join(dir, "agent.json"))
+	_, done := startProgram(t, dir)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the second program: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a second program runs for the folder")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "agent.json")); string(b) != string(info) {
+		t.Fatalf("agent.json was replaced: %s", b)
+	}
+	if a := liveAgent(dir); a == nil || a.Port != first.Port {
+		t.Fatal("the first program no longer answers")
+	}
+}
+
