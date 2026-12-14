@@ -398,7 +398,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if ph.DeviceID != before.DeviceID && before.DeviceID != "" {
 		ph.TokenGeneration++
 	}
-	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
+	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model,
+		"device_id": ph.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID}
+	if err := h.changeAssignment(r, before, &ph, "phone.updated", details, nil); err != nil {
 		engineError(w, r, "update phone", err)
 		return
 	}
@@ -409,14 +411,6 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if added != "" {
 		h.logins.Added(r, added)
-	}
-	h.audit(r, "phone.updated", updated, map[string]any{"mac": prov.FormatMAC(updated.MAC), "model": updated.Model,
-		"device_id": updated.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID})
-	// The phone still holds the old device's password (#1246); Asterisk
-	// takes the new one at once
-	if before.DeviceID != "" && before.DeviceID != updated.DeviceID &&
-		h.endLogin(r, before, before.DeviceID, "phone_device_changed", nil) && h.d.Calling != nil {
-		h.d.Calling.Changed()
 	}
 	code := h.syncRedirect(r, before, updated)
 	if again, err := h.svc.Store.Phone(r.Context(), ph.ID); err == nil {
@@ -429,7 +423,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
 		return
 	}
 	// A deleted phone must not stay at its vendor's redirect service,
@@ -447,25 +441,10 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			h.audit(r, "phone.redirect_removed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": ph.Redirect, "why": "deleted"})
 		}
 	}
-	if err := h.svc.Store.DeletePhone(r.Context(), ph.ID); err != nil {
+	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model, "redirect_kept": kept}
+	if err := h.changeAssignment(r, ph, nil, "phone.deleted", details, nil); err != nil {
 		engineError(w, r, "delete phone", err)
 		return
-	}
-	h.audit(r, "phone.deleted", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model, "redirect_kept": kept})
-	// A deleted phone can no longer fetch a file without its logins, and
-	// keeps working with them: its own device and each handset's get new
-	// passwords (#1246)
-	ended := false
-	if ph.DeviceID != "" && h.endLogin(r, ph, ph.DeviceID, "phone_deleted", nil) {
-		ended = true
-	}
-	for _, hs := range ph.Handsets {
-		if h.endLogin(r, ph, hs.DeviceID, "phone_deleted", map[string]any{"slot": hs.Slot}) {
-			ended = true
-		}
-	}
-	if ended && h.d.Calling != nil {
-		h.d.Calling.Changed()
 	}
 	kit.OK(w, r, nil)
 }
@@ -535,8 +514,7 @@ func (h *handlers) syncRedirect(r *http.Request, before, after prov.Phone) *stri
 	return nil
 }
 
-// audit writes a change of a phone. Every caller passes its action as a
-// literal string.
+// audit writes a change of a phone.
 func (h *handlers) audit(r *http.Request, action string, ph prov.Phone, details map[string]any) {
 	if h.d.Store == nil {
 		return
@@ -733,7 +711,7 @@ func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.svc.OpenWindow(set, &ph)
-	ph.UpdatedAt = h.now().UTC()
+	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
 		engineError(w, r, "window", err)
 		return
@@ -816,7 +794,7 @@ func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.svc.OpenWindow(set, &ph)
-	ph.UpdatedAt = h.now().UTC()
+	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(ctx, ph); err != nil {
 		engineError(w, r, "redirect", err)
 		return
@@ -836,7 +814,7 @@ func (h *handlers) unredirect(w http.ResponseWriter, r *http.Request) {
 	}
 	service := ph.Redirect
 	ph.Redirect = ""
-	ph.UpdatedAt = h.now().UTC()
+	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
 		engineError(w, r, "redirect", err)
 		return
@@ -988,15 +966,29 @@ func (h *handlers) makeDevice(r *http.Request, x calling.Extension, name string)
 	var id int64
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		var err error
-		if id, _, err = h.d.Calling.CreateDevice(r.Context(), tx, calling.Device{ExtensionID: x.ID, Name: name, Enabled: true,
-			Kind: calling.DeviceDeskPhone, Transport: "udp"}); err != nil {
-			return err
-		}
-		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.created", TargetType: "device",
-			TargetID: strconv.FormatInt(id, 10), DepartmentID: x.DepartmentID,
-			Details: map[string]any{"extension": x.Number, "name": name, "kind": calling.DeviceDeskPhone, "for_phone": true}})
+		id, err = h.makeDeviceInTx(r, tx, x, name)
+		return err
 	})
 	return id, err
+}
+
+func (h *handlers) makeDeviceInTx(r *http.Request, tx *store.Tx, ext calling.Extension, name string) (int64, error) {
+	var department int64
+	err := tx.QueryRow(r.Context(), `SELECT department_id FROM extensions WHERE id = ?`+tx.Pick("", " FOR UPDATE"), ext.ID).Scan(&department)
+	if err != nil {
+		return 0, err
+	}
+	if department != ext.DepartmentID {
+		return 0, prov.ErrPhoneChanged
+	}
+	id, _, err := h.d.Calling.CreateDevice(r.Context(), tx, calling.Device{ExtensionID: ext.ID, Name: name, Enabled: true,
+		Kind: calling.DeviceDeskPhone, Transport: "udp"})
+	if err != nil {
+		return 0, err
+	}
+	return id, auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.created", TargetType: "device",
+		TargetID: strconv.FormatInt(id, 10), DepartmentID: department,
+		Details: map[string]any{"extension": ext.Number, "name": name, "kind": calling.DeviceDeskPhone, "for_phone": true}})
 }
 
 // dropDevice removes the device a refused phone was to use.

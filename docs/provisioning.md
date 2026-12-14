@@ -781,10 +781,16 @@ The audit entry for a handset removed by an extension move says whether
 the server sent the base a request to fetch its file. Only a later fetch confirms the base asked
 for it.
 
+NeoPBX saves the assignment, any new handset device, the new passwords and pending login changes
+for released devices, and their audit entries together. If any write fails, the phone keeps its
+assignments and passwords. Deleting a phone also checks its version before writing. If a handset
+changed during the request, reload the phone and check its assignments before trying again.
+
 `PUT` takes an existing device (`device_id`) or makes a new desk phone device on an extension
-(`new_device`), like `POST /api/phones`; a refused handset takes the new device with it. `DELETE`
-takes a handset off its extension. The audit log has `phone.handset_set` and
-`phone.handset_removed`; the command line `neopbx phones handset` and `neopbx phones handset-remove`.
+(`new_device`), like `POST /api/phones`. `DELETE` takes a handset off its extension. The audit log
+records `phone.handset_set` or `phone.handset_removed` with the change, then `phone.handset_resync`
+with the outcome of asking the base to fetch its file. The commands are `neopbx phones handset`
+and `neopbx phones handset-remove`.
 On the base's page in the console, the Handsets section lists every handset the model pairs: handset
 1 with the base's extension, the others with theirs or none. "Give an extension" opens a sheet that
 offers the extensions of the base's department, then one of their desk phone devices or a new one. A
@@ -1058,10 +1064,11 @@ hand. No new permission names were needed.
 | `GET /api/phones/{id}/fetches`, `GET /api/provisioning/fetches` | The fetch log |
 | `GET /api/provisioning/discovered` | Phones that asked over SIP PnP (system roles) |
 
-When editing a phone (`PATCH`) or assigning or removing a handset (`PUT`, `DELETE`), send the
+When editing or deleting a phone (`PATCH`, `DELETE`) or assigning or removing a handset (`PUT`, `DELETE`), send the
 phone's `updated_at` from the form you opened in `If-Match`. If the phone has changed, the server
 returns 412 `changed_meanwhile` without saving. Load the phone again before retrying. The console
-sends this header. API clients that omit it keep their previous behavior.
+sends this header. A delete checks it before contacting the vendor. API clients that omit it
+keep their previous behavior.
 
 A phone uses a device of the kind desk phone, adapter or SIP; a web caller or app device is
 refused (`device_kind`, #468), because its credentials end after 12 hours and a second endpoint

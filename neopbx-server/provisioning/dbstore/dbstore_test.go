@@ -173,6 +173,10 @@ func TestPhoneMACAndDeviceAreUniqueAndTheDeviceMustExist(t *testing.T) {
 			t.Fatalf("update to a taken MAC: %v", err)
 		}
 		b.ID = "999"
+		if err := f.s.UpdatePhone(f.ctx, b); !errors.Is(err, prov.ErrPhoneChanged) {
+			t.Fatalf("a versioned copy that disappeared: %v", err)
+		}
+		b.Version = time.Time{}
 		if err := f.s.UpdatePhone(f.ctx, b); !errors.Is(err, prov.ErrNotFound) {
 			t.Fatalf("update of a missing phone: %v", err)
 		}
