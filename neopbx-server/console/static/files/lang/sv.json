@@ -2424,6 +2424,7 @@
     "secrets_failed": "Hemligheterna kunde inte läsas in.",
     "secrets_loading": "Läser in hemligheter…",
     "secrets_title": "Hemligheter",
+    "sms_permission": "Du behöver behörighet att skicka sms på avdelningen {department}.",
     "start_blank": "En kort hälsning",
     "start_blank_about": "Spelar hälsningen och säger hej då. Bygg vidare därifrån.",
     "start_from": "Börja med",

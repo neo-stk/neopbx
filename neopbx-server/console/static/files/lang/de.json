@@ -2424,6 +2424,7 @@
     "secrets_failed": "Die Geheimnisse konnten nicht geladen werden.",
     "secrets_loading": "Geheimnisse werden geladen…",
     "secrets_title": "Geheimnisse",
+    "sms_permission": "Du brauchst in der Abteilung {department} die Berechtigung zum Senden von SMS.",
     "start_blank": "Eine kurze Begrüßung",
     "start_blank_about": "Spielt die Begrüßung und verabschiedet sich. Baue von dort aus weiter.",
     "start_from": "Beginnen mit",

@@ -2424,6 +2424,7 @@
     "secrets_failed": "The secrets could not be loaded.",
     "secrets_loading": "Loading secrets…",
     "secrets_title": "Secrets",
+    "sms_permission": "You need permission to send texts in {department}.",
     "start_blank": "A short welcome",
     "start_blank_about": "Plays the welcome and says goodbye. Build from there.",
     "start_from": "Start from",

@@ -124,8 +124,9 @@ export function textOf(table: Readonly<Record<string, string>>, word: string, fa
 
 export const typeName = (type: string) => textOf(TYPE_KEY, type);
 
-export function smsPermissionReason(department?: string, node?: FlowNode): string {
+export function smsPermissionReason(department?: string, node?: FlowNode, publishing = false): string {
 	if (!department) return '';
+	if (!publishing) return t('callflows.sms_permission', { department });
 	const step = node?.label?.trim() || node?.id || typeName('send_sms');
 	return t('api_errors.call_flow_sms_publish_permission', { step, department });
 }

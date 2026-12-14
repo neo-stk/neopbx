@@ -2424,6 +2424,7 @@
     "secrets_failed": "تعذر تحميل الأسرار.",
     "secrets_loading": "جارٍ تحميل الأسرار…",
     "secrets_title": "الأسرار",
+    "sms_permission": "تحتاج إلى إذن لإرسال الرسائل النصية في {department}.",
     "start_blank": "ترحيب قصير",
     "start_blank_about": "يشغّل الترحيب ويودّع. ابنِ من هناك.",
     "start_from": "البدء من",

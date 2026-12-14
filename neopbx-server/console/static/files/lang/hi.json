@@ -2424,6 +2424,7 @@
     "secrets_failed": "सीक्रेट लोड नहीं हो सके।",
     "secrets_loading": "सीक्रेट लोड हो रहे हैं…",
     "secrets_title": "सीक्रेट",
+    "sms_permission": "आपको {department} में एसएमएस भेजने की अनुमति चाहिए।",
     "start_blank": "छोटा स्वागत",
     "start_blank_about": "स्वागत संदेश चलाता है और अलविदा कहता है। वहाँ से बनाएँ।",
     "start_from": "यहाँ से शुरू करें",

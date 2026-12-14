@@ -41,7 +41,7 @@
 	import Canvas from '#lib/callflows/Canvas.svelte';
 	import DetailsSheet from '#lib/callflows/DetailsSheet.svelte';
 	import DocumentSheet from '#lib/callflows/DocumentSheet.svelte';
-	import { FlowEditor } from '#lib/callflows/editor.svelte.ts';
+	import { changedText, FlowEditor } from '#lib/callflows/editor.svelte.ts';
 	import NodePanel from '#lib/callflows/NodePanel.svelte';
 	import { loadPrompts, makeNames, promptText, type Prompt } from '#lib/callflows/names.ts';
 	import { sentence } from '#lib/callflows/sentence.ts';
@@ -89,14 +89,15 @@
 	const canEdit = canWrite('callflow.edit');
 	const id = $derived(page.params.id ?? '');
 
-	const editor = new FlowEditor();
 	let flow = $state.raw<CallFlowDetail | null>(null);
 	const smsDepartment = $derived(canEdit ? flow?.sms_permission_required_in : undefined);
+	const editor = new FlowEditor(() => !!smsDepartment);
+	const unsavableText = $derived(smsDepartment && changedText(editor.saved, editor.doc));
 	const firstSMS = $derived(editor.doc.nodes.find((node) => node.type === 'send_sms'));
 	const selectedSMS = $derived(
 		editor.doc.nodes.find((node) => node.id === editor.selected && node.type === 'send_sms')
 	);
-	const publishReason = $derived(firstSMS ? smsPermissionReason(smsDepartment, firstSMS) : '');
+	const publishReason = $derived(firstSMS ? smsPermissionReason(smsDepartment, firstSMS, true) : '');
 	const addReason = $derived(smsPermissionReason(smsDepartment));
 	let catalogue = $state.raw<Catalogue | null>(null);
 	let findings = $state.raw<Finding[]>([]);
@@ -326,7 +327,7 @@
 	}
 
 	async function save(): Promise<boolean> {
-		if (!flow) return false;
+		if (!flow || unsavableText) return false;
 		saving = true;
 		// A change made while the save is under way stays unsaved
 		const sent = editor.doc;
@@ -437,11 +438,7 @@
 			return;
 		}
 		if (smsDepartment) {
-			const changed = doc.nodes.find((node) => {
-				if (node?.type !== 'send_sms') return false;
-				const saved = editor.saved.nodes.find((old) => old.type === 'send_sms' && old.id === node.id);
-				return !saved || saved.config.to !== node.config?.to || saved.config.text !== node.config?.text;
-			});
+			const changed = changedText(editor.saved, doc);
 			if (changed) {
 				say(smsPermissionReason(smsDepartment, changed), false);
 				return;
@@ -554,7 +551,7 @@
 						class="save-draft"
 						icon={ICONS.save}
 						busy={saving}
-						disabled={!editor.dirty}
+						disabled={!editor.dirty || !!unsavableText}
 						onclick={() => void save()}>{t('callflows.save_draft')}</Button
 					>
 					<!-- One filled action: saving while there are changes, else publishing; none with nothing to publish -->
@@ -608,6 +605,7 @@
 				{statusLine.join(' ')}
 			</p>
 		</div>
+		{#if unsavableText}<p role="alert">{smsPermissionReason(smsDepartment, unsavableText)}</p>{/if}
 		{#if publishReason}<p id="publish-reason">{publishReason}</p>{/if}
 		{#if destinationsFailed}<p role="alert">{t('callrules.dest_load_failed')}</p>{/if}
 		<div class="designer-tools">
@@ -631,11 +629,20 @@
 				onchange={(v) => (view = v as 'story' | 'map')}
 			/>
 			{#if canEdit}
-				<Button size="sm" variant="ghost" icon="undo" disabled={!editor.canUndo} onclick={() => editor.undo()}
-					>{t('callflows.undo')}</Button
+				<Button
+					size="sm"
+					variant="ghost"
+					icon="undo"
+					disabled={!editor.canUndo}
+					title={editor.undoBlocked ? addReason : undefined}
+					onclick={() => editor.undo()}>{t('callflows.undo')}</Button
 				>
-				<Button size="sm" variant="ghost" disabled={!editor.canRedo} onclick={() => editor.redo()}
-					>{t('callflows.redo')}</Button
+				<Button
+					size="sm"
+					variant="ghost"
+					disabled={!editor.canRedo}
+					title={editor.redoBlocked ? addReason : undefined}
+					onclick={() => editor.redo()}>{t('callflows.redo')}</Button
 				>
 			{/if}
 			{#if view === 'story' && flow.published_version > 0}

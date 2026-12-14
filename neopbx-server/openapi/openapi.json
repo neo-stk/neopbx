@@ -29195,7 +29195,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department whose destinations count; empty is the default one. A department callflow.view does not reach answers department_invalid."
+                    "description": "The department for a new flow, or the default if empty. With flow_id, a target department for checking permission to move the saved flow. The document is still checked in its own department."
                   },
                   "flow_id": {
                     "type": "string",
@@ -78993,6 +78993,10 @@
           "findings"
         ],
         "properties": {
+          "sms_permission_required_in": {
+            "type": "string",
+            "description": "The department where the editor needs permission to send texts to import this document or move the saved draft and published flow. Absent when allowed."
+          },
           "findings": {
             "type": "array",
             "items": {

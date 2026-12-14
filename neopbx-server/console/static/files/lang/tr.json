@@ -2424,6 +2424,7 @@
     "secrets_failed": "Gizli değerler yüklenemedi.",
     "secrets_loading": "Gizli değerler yükleniyor…",
     "secrets_title": "Gizli değerler",
+    "sms_permission": "{department} bölümünde SMS göndermek için iznin olmalı.",
     "start_blank": "Kısa bir karşılama",
     "start_blank_about": "Karşılamayı çalar ve vedalaşır. Oradan devam et.",
     "start_from": "Başlangıç",

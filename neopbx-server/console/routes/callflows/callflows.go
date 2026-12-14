@@ -940,7 +940,8 @@ type checkBody struct {
 
 // CheckResult is the findings of a document.
 type CheckResult struct {
-	Findings []Finding `json:"findings"`
+	Findings                []Finding `json:"findings"`
+	SMSPermissionRequiredIn string    `json:"sms_permission_required_in,omitempty"`
 }
 
 func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
@@ -958,6 +959,7 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, flowID := int64(0), int64(0)
+	var restricted int64
 	if in.FlowID != "" {
 		id, ok := routeutil.ParseID(in.FlowID)
 		if !ok {
@@ -973,6 +975,23 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		dept, flowID = f.DepartmentID, f.ID
+		if in.DepartmentID != "" {
+			target, valid := routeutil.ParseID(in.DepartmentID)
+			if !valid || !authn.Grants(r).HasIn("callflow.edit", target) {
+				fail(w, r, "", calling.ErrDepartmentInvalid)
+				return
+			}
+			if target != dept && !mayText(r, target) {
+				texts, err := h.hasTexts(r.Context(), f)
+				if err != nil {
+					routeutil.Internal(w, r, "draft", err)
+					return
+				}
+				if texts {
+					restricted = target
+				}
+			}
+		}
 	} else if in.DepartmentID != "" {
 		id, ok := routeutil.ParseID(in.DepartmentID)
 		if !ok || !authn.Grants(r).HasIn("callflow.view", id) {
@@ -1002,7 +1021,18 @@ func (h *handlers) check(w http.ResponseWriter, r *http.Request) {
 	// A document from elsewhere names secrets its new flow does not have
 	// yet; those findings stay, so the person sees what to add.
 	_, fs := callflows.Check(d, env)
-	kit.OK(w, r, CheckResult{Findings: findings(r, fs)})
+	out := CheckResult{Findings: findings(r, fs)}
+	if flowID == 0 && !mayText(r, dept) && callflows.HasTexts(d) {
+		restricted = dept
+	}
+	if restricted != 0 {
+		department, ok := h.smsRestriction(w, r, restricted)
+		if !ok {
+			return
+		}
+		out.SMSPermissionRequiredIn = department
+	}
+	kit.OK(w, r, out)
 }
 
 // Catalogue is what the designer needs to know: the components, the

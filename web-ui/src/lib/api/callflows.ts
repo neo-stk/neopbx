@@ -160,7 +160,10 @@ export const Template = v.object({ id: v.string(), document: FlowDocument });
 export type Template = v.InferOutput<typeof Template>;
 export const TemplatePage = pageOf(Template);
 
-export const CheckResult = v.object({ findings: v.array(Finding) });
+export const CheckResult = v.object({
+	findings: v.array(Finding),
+	sms_permission_required_in: v.optional(v.string())
+});
 
 export const TraceEvent = v.object({
 	at: v.string(),
@@ -355,11 +358,19 @@ export function checkDocument(
 	where: { flowId?: string; departmentId?: string } = {},
 	signal?: AbortSignal
 ): Promise<Finding[]> {
+	return checkFlow(document, where, signal).then((result) => result.findings);
+}
+
+export function checkFlow(
+	document: unknown,
+	where: { flowId?: string; departmentId?: string },
+	signal?: AbortSignal
+): Promise<v.InferOutput<typeof CheckResult>> {
 	return api(wrapped(CheckResult), '/api/call-flows/check', {
 		method: 'POST',
 		body: { document, flow_id: where.flowId || undefined, department_id: where.departmentId || undefined },
 		signal
-	}).then((r) => r.findings);
+	});
 }
 
 export function getCatalogue(signal?: AbortSignal): Promise<Catalogue> {

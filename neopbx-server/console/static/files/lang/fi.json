@@ -2424,6 +2424,7 @@
     "secrets_failed": "Salaisuuksia ei voitu ladata.",
     "secrets_loading": "Ladataan salaisuuksia…",
     "secrets_title": "Salaisuudet",
+    "sms_permission": "Tarvitset luvan lähettää tekstiviestejä osastolla {department}.",
     "start_blank": "Lyhyt tervehdys",
     "start_blank_about": "Soittaa tervehdyksen ja hyvästelee. Rakenna siitä eteenpäin.",
     "start_from": "Aloita",

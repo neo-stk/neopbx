@@ -2424,6 +2424,7 @@
     "secrets_failed": "Tajemství se nepodařilo načíst.",
     "secrets_loading": "Načítání tajemství…",
     "secrets_title": "Tajemství",
+    "sms_permission": "V oddělení {department} potřebujete oprávnění k odesílání SMS.",
     "start_blank": "Krátké přivítání",
     "start_blank_about": "Přehraje přivítání a rozloučí se. Stav odtud dál.",
     "start_from": "Začít od",

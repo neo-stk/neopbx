@@ -2424,6 +2424,7 @@
     "secrets_failed": "A titkokat nem sikerült betölteni.",
     "secrets_loading": "Titkok betöltése…",
     "secrets_title": "Titkok",
+    "sms_permission": "Az SMS-küldéshez engedélyre van szükséged a(z) {department} részlegen.",
     "start_blank": "Rövid üdvözlés",
     "start_blank_about": "Lejátssza az üdvözlést és elköszön. Innen építkezz.",
     "start_from": "Kiindulás",

@@ -2424,6 +2424,7 @@
     "secrets_failed": "シークレットを読み込めませんでした。",
     "secrets_loading": "シークレットを読み込み中…",
     "secrets_title": "シークレット",
+    "sms_permission": "{department} で SMS を送信する権限が必要です。",
     "start_blank": "短いあいさつ",
     "start_blank_about": "あいさつを再生して終了します。ここから組み立てます。",
     "start_from": "開始元",

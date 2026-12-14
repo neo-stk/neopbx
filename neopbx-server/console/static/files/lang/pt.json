@@ -2424,6 +2424,7 @@
     "secrets_failed": "Não foi possível carregar os segredos.",
     "secrets_loading": "A carregar segredos…",
     "secrets_title": "Segredos",
+    "sms_permission": "Você precisa de permissão para enviar SMS em {department}.",
     "start_blank": "Uma saudação curta",
     "start_blank_about": "Toca a saudação e despede-se. Construa a partir daí.",
     "start_from": "Começar com",

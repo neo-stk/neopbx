@@ -2424,6 +2424,7 @@
     "secrets_failed": "Không thể tải các bí mật.",
     "secrets_loading": "Đang tải bí mật…",
     "secrets_title": "Bí mật",
+    "sms_permission": "Bạn cần quyền gửi tin nhắn trong bộ phận {department}.",
     "start_blank": "Lời chào ngắn",
     "start_blank_about": "Phát lời chào và tạm biệt. Xây tiếp từ đó.",
     "start_from": "Bắt đầu từ",

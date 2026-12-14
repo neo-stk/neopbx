@@ -2424,6 +2424,7 @@
     "secrets_failed": "Nie udało się wczytać sekretów.",
     "secrets_loading": "Wczytywanie sekretów…",
     "secrets_title": "Sekrety",
+    "sms_permission": "Potrzebujesz uprawnienia do wysyłania SMS-ów w dziale {department}.",
     "start_blank": "Krótkie powitanie",
     "start_blank_about": "Odtwarza powitanie i się żegna. Buduj dalej od tego miejsca.",
     "start_from": "Zacznij od",

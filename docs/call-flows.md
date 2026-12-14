@@ -269,7 +269,10 @@ and moving such a flow to another department need the permission to send texts t
 `call_flow_sms_not_allowed`. On publish, the error names the first SMS step by its label or ID.
 The designer disables the SMS fields and the actions for a version with a text step. It names
 the department in `sms_permission_required_in` on the flow and shows `sms_unavailable` from
-each restricted version. You can still remove a text step or edit the rest of the flow with
+each restricted version. Before you import a file or move a flow, the designer checks the target
+department. A move checks both the saved draft and the published version. You can undo removal
+of a text step until you save. After that, putting it back needs permission to send texts.
+You can still remove a text step or edit the rest of the flow with
 `callflow.edit`. Like saving a draft, restoring one through the API needs `chat.view` only if
 it introduces a text step or changes an existing step's recipient or text. Restoring a draft
 does not publish it.

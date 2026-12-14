@@ -2424,6 +2424,7 @@
     "secrets_failed": "비밀 값을 불러오지 못했습니다.",
     "secrets_loading": "비밀 값을 불러오는 중…",
     "secrets_title": "비밀 값",
+    "sms_permission": "{department}에서 문자 메시지를 전송할 권한이 필요합니다.",
     "start_blank": "짧은 환영 인사",
     "start_blank_about": "환영 인사를 재생하고 작별 인사를 합니다. 여기서부터 만들어 가세요.",
     "start_from": "시작점",

@@ -2424,6 +2424,7 @@
     "secrets_failed": "โหลดความลับไม่ได้",
     "secrets_loading": "กำลังโหลดความลับ…",
     "secrets_title": "ความลับ",
+    "sms_permission": "คุณต้องมีสิทธิ์ส่งข้อความในแผนก {department}",
     "start_blank": "คำต้อนรับสั้นๆ",
     "start_blank_about": "เล่นคำต้อนรับแล้วกล่าวลา สร้างต่อจากตรงนั้น",
     "start_from": "เริ่มจาก",

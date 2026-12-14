@@ -2424,6 +2424,7 @@
     "secrets_failed": "Rahasia tidak dapat dimuat.",
     "secrets_loading": "Memuat rahasia…",
     "secrets_title": "Rahasia",
+    "sms_permission": "Anda memerlukan izin untuk mengirim SMS di {department}.",
     "start_blank": "Sambutan singkat",
     "start_blank_about": "Memutar sambutan dan mengucapkan selamat tinggal. Bangun dari situ.",
     "start_from": "Mulai dari",

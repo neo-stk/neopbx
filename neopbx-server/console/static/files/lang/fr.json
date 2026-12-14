@@ -2424,6 +2424,7 @@
     "secrets_failed": "Les secrets n'ont pas pu être chargés.",
     "secrets_loading": "Chargement des secrets…",
     "secrets_title": "Secrets",
+    "sms_permission": "Vous devez avoir l’autorisation d’envoyer des SMS dans le service {department}.",
     "start_blank": "Un court accueil",
     "start_blank_about": "Joue l'accueil et dit au revoir. Construisez à partir de là.",
     "start_from": "Partir de",

@@ -2424,6 +2424,7 @@
     "secrets_failed": "De geheimen konden niet worden geladen.",
     "secrets_loading": "Geheimen laden…",
     "secrets_title": "Geheimen",
+    "sms_permission": "Je hebt toestemming nodig om sms-berichten te versturen in {department}.",
     "start_blank": "Een korte begroeting",
     "start_blank_about": "Speelt de begroeting en neemt afscheid. Bouw van daaruit verder.",
     "start_from": "Beginnen met",

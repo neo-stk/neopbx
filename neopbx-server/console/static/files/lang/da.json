@@ -2424,6 +2424,7 @@
     "secrets_failed": "Hemmelighederne kunne ikke indlæses.",
     "secrets_loading": "Indlæser hemmeligheder…",
     "secrets_title": "Hemmeligheder",
+    "sms_permission": "Du skal have tilladelse til at sende sms'er i {department}.",
     "start_blank": "En kort velkomst",
     "start_blank_about": "Afspiller velkomsten og siger farvel. Byg videre derfra.",
     "start_from": "Start med",

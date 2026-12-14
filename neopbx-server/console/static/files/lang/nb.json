@@ -2424,6 +2424,7 @@
     "secrets_failed": "Hemmelighetene kunne ikke lastes.",
     "secrets_loading": "Laster hemmeligheter…",
     "secrets_title": "Hemmeligheter",
+    "sms_permission": "Du må ha tillatelse til å sende SMS i {department}.",
     "start_blank": "En kort velkomst",
     "start_blank_about": "Spiller velkomsten og sier ha det. Bygg videre derfra.",
     "start_from": "Start med",

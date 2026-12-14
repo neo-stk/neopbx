@@ -2424,6 +2424,7 @@
     "secrets_failed": "Secretele nu au putut fi încărcate.",
     "secrets_loading": "Se încarcă secretele…",
     "secrets_title": "Secrete",
+    "sms_permission": "Ai nevoie de permisiunea de a trimite SMS-uri în departamentul {department}.",
     "start_blank": "O scurtă salutare",
     "start_blank_about": "Redă salutarea și își ia rămas bun. Construiește de acolo.",
     "start_from": "Pornește de la",

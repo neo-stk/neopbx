@@ -2424,6 +2424,7 @@
     "secrets_failed": "无法加载密钥。",
     "secrets_loading": "正在加载密钥…",
     "secrets_title": "密钥",
+    "sms_permission": "你需要在 {department} 发送短信的权限。",
     "start_blank": "简短欢迎",
     "start_blank_about": "播放欢迎语并道别。从这里开始搭建。",
     "start_from": "起点",

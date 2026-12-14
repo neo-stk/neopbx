@@ -2424,6 +2424,7 @@
     "secrets_failed": "無法載入密鑰。",
     "secrets_loading": "正在載入密鑰…",
     "secrets_title": "密鑰",
+    "sms_permission": "你需要在 {department} 傳送簡訊的權限。",
     "start_blank": "簡短歡迎",
     "start_blank_about": "播放歡迎詞並道別。從這裡開始建立。",
     "start_from": "起點",

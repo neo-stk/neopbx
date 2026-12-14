@@ -4,7 +4,7 @@
  * for screen readers, the keyboard's way between them, moving a node,
  * delete and open by key and connecting in the panel.
  */
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import * as v from 'valibot';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
@@ -17,6 +17,10 @@ import NodePanel from '../../../src/lib/callflows/NodePanel.svelte';
 import AddStep from '../../../src/lib/callflows/story/AddStep.svelte';
 import VersionsSheet from '../../../src/lib/callflows/VersionsSheet.svelte';
 import * as flows from '../../../src/lib/api/callflows.ts';
+import * as ivr from '../../../src/lib/api/ivr.ts';
+import DetailsSheet from '../../../src/lib/callflows/DetailsSheet.svelte';
+import FlowSheet from '../../../src/routes/(console)/admin/incoming-calls/call-flows/FlowSheet.svelte';
+import { smsPermissionReason } from '../../../src/lib/callflows/labels.ts';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 
 type Strings = Parameters<typeof setStrings>[2];
@@ -43,8 +47,100 @@ const canvas = () => screen.getByRole('group', { name: 'Canvas' });
 const nodeButton = (name: string) => within(canvas()).getByRole('button', { name });
 
 describe('SMS permission', () => {
+	const departments = ['Sales', 'Support'].map((name, index) => ({
+		id: String(index + 1),
+		name,
+		is_default: !index,
+		language: 'en',
+		time_zone: '',
+		published: false,
+		number_range_start: '',
+		number_range_end: '',
+		members: 0,
+		created_at: '',
+		updated_at: ''
+	}));
+	const sheetProps = { departments, onclose: vi.fn(), onsaved: vi.fn() };
+	test('a move waits for the saved and live text check in the target department', async () => {
+		const check = vi
+			.spyOn(flows, 'checkFlow')
+			.mockResolvedValue({ findings: [], sms_permission_required_in: 'Support' });
+		const save = vi.spyOn(flows, 'updateFlow').mockResolvedValue(detail);
+		try {
+			render(DetailsSheet, { ...sheetProps, flow: detail });
+			const target = screen.getByRole('combobox', { name: 'Department' });
+			const submit = screen.getByRole('button', { name: 'Save' });
+			await fireEvent.change(target, { target: { value: '2' } });
+			expect(await screen.findByText(/permission to send texts in Support/)).toBeTruthy();
+			expect(check).toHaveBeenCalledWith(
+				detail.draft,
+				{ flowId: detail.id, departmentId: '2' },
+				expect.any(AbortSignal)
+			);
+			expect(submit.hasAttribute('disabled')).toBe(true);
+			await fireEvent.submit(target.closest('form')!);
+			expect(save).not.toHaveBeenCalled();
+			await fireEvent.change(target, { target: { value: '1' } });
+			expect(submit.hasAttribute('disabled')).toBe(false);
+		} finally {
+			check.mockRestore();
+			save.mockRestore();
+		}
+	});
+
+	test('an imported text step needs permission before Add, including the default department', async () => {
+		const check = vi
+			.spyOn(flows, 'checkFlow')
+			.mockResolvedValueOnce({ findings: [], sms_permission_required_in: 'Sales' })
+			.mockResolvedValue({ findings: [] });
+		const create = vi.spyOn(flows, 'createFlow').mockResolvedValue(detail);
+		const templates = vi.spyOn(flows, 'listTemplates').mockResolvedValue([]);
+		const numbers = vi.spyOn(ivr, 'freeNumbers').mockResolvedValue([]);
+		try {
+			render(FlowSheet, sheetProps);
+			await fireEvent.input(screen.getByLabelText(/^Name/), { target: { value: 'Order line' } });
+			await fireEvent.input(screen.getByLabelText(/^Number/), { target: { value: '870' } });
+			await fireEvent.click(screen.getByRole('radio', { name: 'A file' }));
+			const draft = {
+				...detail.draft,
+				nodes: [
+					{ id: 'notice', type: 'send_sms', label: 'Pickup notice', x: 0, y: 0, config: { text: 'Ready' } }
+				]
+			};
+			const file = new File([JSON.stringify(draft)], 'flow.json');
+			Object.defineProperty(file, 'text', { value: async () => JSON.stringify(draft) });
+			const picker = screen.getByLabelText('File');
+			await fireEvent.change(picker, { target: { files: [file] } });
+			const submit = screen.getByRole('button', { name: 'Add call flow' });
+			expect(await screen.findByText(/permission to send texts in Sales/)).toBeTruthy();
+			expect(submit.hasAttribute('disabled')).toBe(true);
+			await fireEvent.submit(picker.closest('form')!);
+			expect(create).not.toHaveBeenCalled();
+			await fireEvent.change(screen.getByRole('combobox', { name: 'Department' }), {
+				target: { value: '2' }
+			});
+			await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false));
+			await fireEvent.click(submit);
+			await waitFor(() =>
+				expect(create).toHaveBeenCalledWith(expect.objectContaining({ department_id: '2', document: draft }))
+			);
+		} finally {
+			check.mockRestore();
+			create.mockRestore();
+			templates.mockRestore();
+			numbers.mockRestore();
+		}
+	});
+
 	const reason =
 		'Pickup notice: you need the permission to send texts in Sales to publish a flow with a text message step.';
+	test('the reason names the action: publishing names the step, other actions only the department', () => {
+		const step = { id: 'notice', type: 'send_sms', label: 'Pickup notice', x: 0, y: 0, config: {} };
+		expect(smsPermissionReason('Sales', step, true)).toBe(reason);
+		expect(smsPermissionReason('Sales', step)).toBe('You need permission to send texts in Sales.');
+		expect(smsPermissionReason(undefined, step, true)).toBe('');
+	});
+
 	test('the add list explains why only SMS is unavailable', () => {
 		render(AddStep, {
 			catalogue,

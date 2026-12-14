@@ -66,6 +66,13 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 					"document": smsDoc("We call you back")}), "a new flow with an SMS step")
 				document := smsDoc("We call you back")
 				document["nodes"].([]any)[1].(map[string]any)["label"] = "Callback notice"
+				importBody := map[string]any{"department_id": sales, "document": document}
+				if result := flo.do("POST", "/api/call-flows/check", importBody).want(t, 200, "check import").data(); result["sms_permission_required_in"] != "Sales" {
+					t.Error("no warning before importing a text step in Sales")
+				}
+				if result := tex.do("POST", "/api/call-flows/check", importBody).want(t, 200, "allowed import").data(); result["sms_permission_required_in"] != nil {
+					t.Error("text step blocked for an editor with chat.view")
+				}
 				id := tex.do("POST", "/api/call-flows", map[string]any{"number": "310", "name": "Texts", "department_id": sales,
 					"document": document}).want(t, 201, "tex makes it").data()["id"].(string)
 				refusedPublish := func(response answer, step, department string) {
@@ -100,7 +107,20 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 					"config": map[string]any{"prompts": []any{map[string]any{"prompt": "general.goodbye"}}}})
 				none["edges"] = []any{map[string]any{"from": "start", "port": "next", "to": "bye"}}
 				flo.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": none}).want(t, 200, "removing the step")
+				checkMove := func(want any) {
+					t.Helper()
+					if multi {
+						return
+					}
+					move := map[string]any{"flow_id": id, "department_id": support, "document": none}
+					result := tex.do("POST", "/api/call-flows/check", move).want(t, 200, "check move").data()
+					if got := result["sms_permission_required_in"]; got != want {
+						t.Errorf("moving to Support: got %v, want %v", got, want)
+					}
+				}
+				checkMove("Support")
 				flo.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{}).want(t, 200, "publishing without it")
+				checkMove(nil)
 				versions := flo.do("GET", "/api/call-flows/"+id+"/versions", nil).want(t, 200, "versions").items()
 				wantReason := "Callback notice: you need the permission to send texts in Sales to publish a flow with a text message step."
 				if len(versions) != 2 || versions[0].(map[string]any)["sms_unavailable"] != nil || versions[1].(map[string]any)["sms_unavailable"] != wantReason {
@@ -111,6 +131,7 @@ func TestAnSMSStepNeedsThePermissionToSendTexts(t *testing.T) {
 				}
 				refused(flo.do("POST", "/api/call-flows/"+id+"/versions/1/restore", nil), "restoring the version with it")
 				tex.do("POST", "/api/call-flows/"+id+"/versions/1/restore", nil).want(t, 200, "tex restores it")
+				checkMove("Support")
 				// A flow of flo's own without texts, then the step added
 				own := flo.do("POST", "/api/call-flows", map[string]any{"number": "311", "name": "Plain", "department_id": sales}).
 					want(t, 201, "a flow without texts").data()["id"].(string)

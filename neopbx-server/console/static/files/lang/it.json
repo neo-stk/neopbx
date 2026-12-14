@@ -2424,6 +2424,7 @@
     "secrets_failed": "Impossibile caricare i segreti.",
     "secrets_loading": "Caricamento dei segreti…",
     "secrets_title": "Segreti",
+    "sms_permission": "Ti serve il permesso di inviare SMS nel reparto {department}.",
     "start_blank": "Un breve benvenuto",
     "start_blank_about": "Riproduce il benvenuto e saluta. Costruisci da lì.",
     "start_from": "Parti da",
