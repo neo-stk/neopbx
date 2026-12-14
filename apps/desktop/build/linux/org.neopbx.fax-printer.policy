@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The admin prompt of the fax printer (docs/desktop-fax.md): an administrator adds
+     or takes out the queue of the account that asks, which never joins CUPS's admin group -->
+<policyconfig>
+  <vendor>NeoPBX</vendor>
+  <action id="org.neopbx.fax-printer.setup">
+    <description>Add or take out the NeoPBX fax printer of an account</description>
+    <message>NeoPBX wants to add its fax printer for your account, or take it out again.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/NeoPBX/resources/fax-printer/neopbx-fax-printer</annotate>
+  </action>
+</policyconfig>

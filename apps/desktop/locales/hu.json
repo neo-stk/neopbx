@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Nyomtató beállítása",
 	"desktop.fax_state_ready": "{name} kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.",
 	"desktop.fax_state_missing": "A nyomtató még nincs beállítva.",
+	"desktop.fax_state_kept": "{name} a számítógép nyomtatói között marad, amíg ki vagy jelentkezve. Amit nyomtatsz, megvárja, amíg újra bejelentkezel.",
+	"desktop.fax_waited_one": "Ez a nyomat {date} óta várt a nyomtatási sorban. Küldés előtt ellenőrizd.",
+	"desktop.fax_waited_other": "{count} nyomat várt a nyomtatási sorban, a legrégebbi {date} óta. Küldés előtt ellenőrizd mindegyiket.",
 	"desktop.fax_state_stuck": "{name} még mindig a számítógép nyomtatói között van: a fiókod nem távolíthatja el.",
 	"desktop.fax_remove": "Nyomtató eltávolítása",
-	"desktop.fax_state_needs_admin": "A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.",
+	"desktop.fax_state_needs_admin": "Egy rendszergazda egyszer hozzáadja a faxnyomtatót a fiókodhoz.",
 	"desktop.fax_state_no_spooler": "Ezen a számítógépen nincs nyomtatási rendszer. A faxnyomtatóhoz telepítsd a CUPS-ot.",
 	"desktop.fax_state_signed_out": "A nyomtató akkor jelenik meg, ha bejelentkeztél egy telefonrendszerbe, ahonnan küldhetsz faxot.",
 	"desktop.fax_state_policy_off": "A rendszergazda kikapcsolta a faxnyomtatót.",
 	"desktop.fax_state_busy": "A nyomtató beállítása folyamatban",
+	"desktop.fax_state_storage_error": "A NeoPBX nem tudta menteni a nyomtató beállításainak módosítását. Állítsd be újra a nyomtatót.",
 	"desktop.fax_state_failed": "A nyomtatót nem sikerült beállítani: {reason}"
 }

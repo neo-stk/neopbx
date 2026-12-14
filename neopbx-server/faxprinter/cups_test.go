@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -28,6 +27,13 @@ type fakeCUPSD struct {
 	admins   map[string]bool
 	auths    []string
 	everyone bool
+	// jobs are the times of the jobs waiting in each queue
+	jobs            map[string][]int32
+	states          []int32
+	jobIDs          []int32
+	before          func(uint16) int
+	afterCount      func()
+	failDeleteAfter int
 }
 
 func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +45,12 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.before != nil {
+		if code := f.before(m.Code); code != 0 {
+			w.WriteHeader(code)
+			return
+		}
+	}
 	user := m.Find(tagOperation, "requesting-user-name").str()
 	answer := func(status uint16, groups ...Group) {
 		w.Header().Set("Content-Type", "application/ipp")
@@ -59,6 +71,29 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			groups = append(groups, Group{Tag: tagPrinter, Attrs: []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
 				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}})
+		}
+		answer(statusOK, groups...)
+		return
+	}
+	if m.Code == opGetJobs {
+		queue := strings.TrimPrefix(m.Find(tagOperation, "printer-uri").str(), "ipp://localhost/printers/")
+		var groups []Group
+		for i, at := range f.jobs[queue] {
+			id := int32(i + 1)
+			if i < len(f.jobIDs) {
+				id = f.jobIDs[i]
+			}
+			attrs := []Attr{aInt("job-id", id)}
+			if i < len(f.states) {
+				attrs = append(attrs, aEnum("job-state", f.states[i]))
+			}
+			if at > 0 {
+				attrs = append(attrs, aInt("time-at-creation", at))
+			}
+			groups = append(groups, Group{Tag: tagJob, Attrs: attrs})
+		}
+		if f.afterCount != nil {
+			f.afterCount()
 		}
 		answer(statusOK, groups...)
 		return
@@ -91,6 +126,10 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.queues[queue] = q
 		answer(statusOK)
 	case cupsDeletePrinter:
+		if f.failDeleteAfter > 0 && len(f.queues) <= f.failDeleteAfter {
+			answer(statusBadRequest)
+			return
+		}
 		if _, ok := f.queues[queue]; !ok {
 			answer(statusNotFound)
 			return
@@ -109,6 +148,11 @@ func (m *Message) jobGroupOf(tag byte) []Attr {
 	return nil
 }
 
+// adminsOf is a CUPS client for which the fake's administrators administer the computer.
+func adminsOf(f *fakeCUPSD, sock string) *CUPS {
+	return &CUPS{Socket: sock, IsAdmin: func(u string) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.admins[u] }}
+}
+
 func startCUPSD(t *testing.T) (*fakeCUPSD, string) {
 	t.Helper()
 	sock := filepath.Join(t.TempDir(), "cups.sock")
@@ -125,7 +169,7 @@ func startCUPSD(t *testing.T) (*fakeCUPSD, string) {
 
 func TestCUPSGetsTheQueueOverItsSocketWithTheSecretAsThePasswordForItsAccountOnly(t *testing.T) {
 	f, sock := startCUPSD(t)
-	c := &CUPS{Socket: sock}
+	c := adminsOf(f, sock)
 	reg := Registration{User: "clara", Port: 23456, Secret: testSecret}
 	if st, _ := c.State(reg); st != StateMissing {
 		t.Fatalf("before: %s", st)
@@ -187,7 +231,7 @@ func TestCUPSGetsTheQueueOverItsSocketWithTheSecretAsThePasswordForItsAccountOnl
 func TestAQueueNameAnotherAccountTookIsNeverChangedOrRemoved(t *testing.T) {
 	f, sock := startCUPSD(t)
 	f.admins["bob"] = true
-	c := &CUPS{Socket: sock}
+	c := adminsOf(f, sock)
 	clara := &Control{Setup: c, Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true}
 	if st := clara.Apply(true, false); st.State != StateReady || clara.Reg.Queue != "NeoPBX_Fax" {
 		t.Fatalf("clara in: %+v %q", st, clara.Reg.Queue)
@@ -229,17 +273,9 @@ func TestAQueueNameAnotherAccountTookIsNeverChangedOrRemoved(t *testing.T) {
 	}
 }
 
-func TestCUPSNamesAndGroups(t *testing.T) {
+func TestCUPSQueueNames(t *testing.T) {
 	if QueueName("jonas.weber@fernhill") != "NeoPBX_Fax_jonas_weber_fernhill" {
 		t.Error(QueueName("jonas.weber@fernhill"))
-	}
-	for conf, want := range map[string]string{"SystemGroup lpadmin\n": "lpadmin", "SystemGroup sys root wheel\n": "sys", "SystemGroup root wheel\n": "lpadmin", "": "lpadmin"} {
-		if got := AdminGroup(conf, false); got != want {
-			t.Errorf("%q: %s, want %s", conf, got, want)
-		}
-	}
-	if AdminGroup("", true) != "_lpadmin" {
-		t.Error("macOS")
 	}
 }
 
@@ -294,14 +330,15 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 }
 
 func TestTheAppDecidesWhetherThePrinterIsInTheSystem(t *testing.T) {
-	_, sock := startCUPSD(t)
+	f, sock := startCUPSD(t)
 	var told []bool
-	c := &Control{Setup: &CUPS{Socket: sock}, Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true,
-		OnRegistered: func(in bool, queue string) {
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true,
+		OnRegistered: func(in bool, queue string) error {
 			told = append(told, in)
 			if queue != "NeoPBX_Fax" {
 				t.Errorf("told the queue %q", queue)
 			}
+			return nil
 		}}
 	if st := c.Apply(true, false); st.State != StateReady || st.Name != PrinterName {
 		t.Fatalf("in: %+v", st)
@@ -322,6 +359,68 @@ func TestPowerShellGetsItsScriptAsUTF16Base64(t *testing.T) {
 	// "$a" in UTF-16LE is 24 00 61 00
 	if got := encodedCommand("$a"); got != "JABhAA==" {
 		t.Fatal(got)
+	}
+}
+
+func TestSpooledPrintoutKeepsAcceptanceTimeBeforeRendering(t *testing.T) {
+	dir := t.TempDir()
+	jobs := NewJobs()
+	events, done := jobs.Subscribe()
+	defer done()
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	started := make(chan struct{})
+	resume := make(chan struct{})
+	first := true
+	spool := &Spool{File: filepath.Join(dir, "printout.pdf"), Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond,
+		Render: func(pdf, out string) ([]string, error) {
+			if first {
+				first = false
+				close(started)
+				<-resume
+			}
+			file := filepath.Join(out, "page-0000.png")
+			return []string{file}, os.WriteFile(file, page, 0o600)
+		}}
+	stop := make(chan struct{})
+	defer close(stop)
+	release := sync.OnceFunc(func() { close(resume) })
+	defer release()
+	go spool.Run(stop)
+	write := func() {
+		t.Helper()
+		if err := os.WriteFile(spool.File, []byte("%PDF"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first document not taken")
+	}
+	before := time.Now()
+	write()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(spool.File); os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("second document not taken")
+		}
+	}
+	time.Sleep(10 * time.Millisecond)
+	signedIn := time.Now()
+	release()
+	for range 2 {
+		select {
+		case <-events:
+		case <-time.After(10 * time.Second):
+			t.Fatal("missing printout")
+		}
+	}
+	list := jobs.List()
+	if len(list) != 2 || list[1].Received.Before(before) || !list[1].Received.Before(signedIn) {
+		t.Fatalf("expected two printouts accepted before sign-in, got %+v", list)
 	}
 }
 
@@ -386,36 +485,6 @@ func pngPage(t *testing.T, p testPage) []byte {
 	return b.Bytes()
 }
 
-func TestTheAdminPromptReadsCUPSsGroupAsRoot(t *testing.T) {
-	if _, err := exec.LookPath("sh"); err != nil {
-		t.Skip("no sh")
-	}
-	dir := t.TempDir()
-	said := filepath.Join(dir, "said")
-	usermod := filepath.Join(dir, "usermod")
-	if err := os.WriteFile(usermod, []byte("#!/bin/sh\necho \"$@\" > "+said+"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for conf, want := range map[string]string{
-		"# Fedora and RHEL\nSystemGroup sys root wheel\n": "-aG sys alice",
-		"SystemGroup root lpadmin\n":                      "-aG lpadmin alice",
-		"  SystemGroup wheel admin\n":                     "-aG lpadmin alice",
-		"SystemGroup sys lpadmin root\n":                  "-aG lpadmin alice",
-	} {
-		f := filepath.Join(dir, "cups-files.conf")
-		if err := os.WriteFile(f, []byte(conf), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if out, err := exec.Command("sh", "-c", LinuxJoinScript(f, usermod), "sh", "alice").CombinedOutput(); err != nil {
-			t.Fatalf("%v: %s", err, out)
-		}
-		got, _ := os.ReadFile(said)
-		if strings.TrimSpace(string(got)) != want || AdminGroup(conf, false) != strings.Fields(want)[1] {
-			t.Errorf("%q: %q, AdminGroup %q", conf, got, AdminGroup(conf, false))
-		}
-	}
-}
-
 // The queue's address gets a new secret each time it goes into CUPS; at
 // sign-out the secret is gone from the printer, its state and its server.
 func TestTheSecretIsNewEachTimeTheQueueGoesInAndGoneWhenItIsOut(t *testing.T) {
@@ -424,14 +493,13 @@ func TestTheSecretIsNewEachTimeTheQueueGoesInAndGoneWhenItIsOut(t *testing.T) {
 	s.SetSecret("")
 	kept := testSecret
 	var made []string
-	c := &Control{Setup: &CUPS{Socket: sock}, Reg: Registration{User: "clara", Port: 23456}, Manage: true,
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456}, Manage: true,
 		Fresh: func() string {
-			kept = NewSecret()
-			made = append(made, kept)
-			s.SetSecret(kept)
-			return kept
+			secret := NewSecret()
+			made = append(made, secret)
+			return secret
 		},
-		Forget: func() { kept = ""; s.SetSecret("") }}
+		SetSecret: func(secret string) { kept = secret; s.SetSecret(secret) }}
 	doc := request(opPrintJob, []Attr{aName("job-name", "Offer")}, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
 	basic := func(secret string) map[string]string {
 		return map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("fax:"+secret))}
@@ -500,7 +568,7 @@ func (f *fakeSetup) RemoveAsAdmin(Registration) error { f.asAdmin++; f.in = fals
 func TestAPrinterThatCannotBeRemovedIsSaidToBeStuck(t *testing.T) {
 	f := &fakeSetup{}
 	var told []bool
-	c := &Control{Setup: f, Manage: true, OnRegistered: func(in bool, _ string) { told = append(told, in) }}
+	c := &Control{Setup: f, Manage: true, OnRegistered: func(in bool, _ string) error { told = append(told, in); return nil }}
 	c.Apply(true, false)
 	st := c.Apply(false, false)
 	if st.State != StateStuck || st.Name != PrinterName || !f.in || len(told) != 1 {
@@ -766,5 +834,58 @@ func TestAPrintoutIsTakenOnceEvenIfTheSpoolerKeepsItsJob(t *testing.T) {
 	defer mu.Unlock()
 	if strings.Join(drawn, ",") != "%PDF one,%PDF two" {
 		t.Fatalf("drawn %q", drawn)
+	}
+}
+
+// What waits in the account's queue at the program's start: the app
+// offers it with how many and since when.
+func TestTheProgramKnowsWhatWaitsInItsQueue(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.jobs = map[string][]int32{"NeoPBX_Fax": {1796900000, 1796800000}, "NeoPBX_Fax_bob": {1796700000}}
+	c := &CUPS{Socket: sock}
+	n, since, err := c.Waiting(Registration{User: "clara", Queue: "NeoPBX_Fax"})
+	if err != nil || n != 2 || since.Unix() != 1796800000 {
+		t.Fatalf("%d since %v: %v", n, since, err)
+	}
+	if n, _, _ := c.Waiting(Registration{User: "clara"}); n != 0 {
+		t.Fatalf("no queue: %d", n)
+	}
+}
+
+func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.jobs = map[string][]int32{"NeoPBX_Fax": {0}}
+	control := Control{Setup: adminsOf(queues, socket), Reg: Registration{User: "clara", Queue: "NeoPBX_Fax"}}
+	if got := control.Waiting(); got != nil {
+		t.Fatalf("reported a known queue without an oldest time: %+v", got)
+	}
+}
+
+func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
+	for _, saved := range []string{"NeoPBX_Fax", "NeoPBX_Fax_missing", ""} {
+		queues, socket := startCUPSD(t)
+		for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
+			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
+		}
+		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print"}
+		registered := true
+		secret := testSecret
+		cups := adminsOf(queues, socket)
+		control := Control{Setup: cups, Manage: true, Reg: Registration{User: "clara", Queue: saved, Secret: secret},
+			OnRegistered: func(in bool, _ string) error { registered = in; return nil }, SetSecret: func(value string) { secret = value }}
+		queues.failDeleteAfter = 2
+		if got := control.Apply(false, true); got.State != StateStuck || !registered || secret != testSecret {
+			t.Errorf("saved %q: partial removal reported %s, registered %t, retained %t", saved, got.State, registered, secret == testSecret)
+		}
+		queues.mu.Lock()
+		queues.failDeleteAfter = 0
+		queues.mu.Unlock()
+		if got := control.Apply(false, true); got.State != StateOff || registered || secret != "" {
+			t.Errorf("saved %q: retry reported %s, registered %t", saved, got.State, registered)
+		}
+		remaining, err := cups.Queues("clara")
+		if err != nil || len(remaining) != 1 || !remaining[0].For("bob") {
+			t.Errorf("saved %q: wrong queues left: %v, %v", saved, remaining, err)
+		}
 	}
 }

@@ -199,9 +199,9 @@
 //	NEOPBX_BACKUP_DIR            DATA_DIR/backups    Folder of the server's backups: the ones made in the console, by
 //	                                                 the schedule and by "neopbx-server backup", and uploads. An
 //	                                                 absolute path.
-//	NEOPBX_POSTGRES_BIN_DIR      (PATH)              Folder with pg_dump and psql, which back up and restore a
-//	                                                 PostgreSQL database. Their major version must be at least the
-//	                                                 server's. The Docker image has them; natively install the
+//	NEOPBX_POSTGRES_BIN_DIR      (PATH)              Folder with pg_dump, which backs up a PostgreSQL database.
+//	                                                 Its major version must be at least the server's.
+//	                                                 The Docker image has it; natively install the
 //	                                                 PostgreSQL client package.
 //	NEOPBX_BACKUP_UPLOAD_MAX_BYTES 21474836480       Largest backup file the console takes as an upload (20 GiB).
 //	NEOPBX_UPDATE_SOURCE         https://api.gi...   The GitHub API address of the repository releases come from,

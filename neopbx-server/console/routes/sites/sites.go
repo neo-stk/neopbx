@@ -620,7 +620,7 @@ func (h *handlers) socket(u *ws.Upgrade) {
 		return
 	}
 	defer c.Wait()
-	h.svc.Serve(context.Background(), sbc.NewWSLink(&socketConn{c: c, remote: h.clientAddress(u.R)}))
+	h.svc.Serve(context.Background(), sbc.AcceptWSLink(&socketConn{c: c, remote: h.clientAddress(u.R)}))
 }
 
 // clientAddress is the gateway's address behind a trusted proxy, so the
@@ -640,9 +640,9 @@ type socketConn struct {
 	remote string
 }
 
-func (s *socketConn) ReadMessage() ([]byte, error) {
+func (s *socketConn) ReadMessage(limit int64) ([]byte, error) {
 	for {
-		binary, b, err := s.c.Read()
+		binary, b, err := s.c.ReadLimit(limit)
 		if err != nil {
 			return nil, err
 		}

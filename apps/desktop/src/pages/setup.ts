@@ -203,6 +203,7 @@ async function main(): Promise<void> {
 		'no-spooler': 'desktop.fax_state_no_spooler',
 		'signed-out': 'desktop.fax_state_signed_out',
 		'policy-off': 'desktop.fax_state_policy_off',
+		'storage-error': 'desktop.fax_state_storage_error',
 		busy: 'desktop.fax_state_busy'
 	} as const;
 	const renderFax = (st: FaxPrinterStatus) => {
@@ -214,13 +215,15 @@ async function main(): Promise<void> {
 				? tr('desktop.fax_state_ready', { name: st.name })
 				: st.state === 'stuck'
 					? tr('desktop.fax_state_stuck', { name: st.name })
-					: st.state === 'failed'
-						? tr('desktop.fax_state_failed', { reason: st.message || '-' })
-						: st.state === 'off'
-							? ''
-							: tr(FAX_STATE_KEY[st.state]);
+					: st.state === 'kept'
+						? tr('desktop.fax_state_kept', { name: st.name })
+						: st.state === 'failed'
+							? tr('desktop.fax_state_failed', { reason: st.message || '-' })
+							: st.state === 'off'
+								? ''
+								: tr(FAX_STATE_KEY[st.state]);
 		$('fax-state').textContent = text;
-		$('fax-setup').hidden = !(st.state === 'missing' || st.state === 'needs-admin' || st.state === 'failed' || st.state === 'stuck');
+		$('fax-setup').hidden = !(st.state === 'missing' || st.state === 'needs-admin' || st.state === 'failed' || st.state === 'stuck' || st.state === 'storage-error');
 		$('fax-setup').textContent = st.state === 'stuck' ? tr('desktop.fax_remove') : tr('desktop.fax_setup');
 	};
 

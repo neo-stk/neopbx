@@ -77,8 +77,10 @@ once it reserves numbers.
   where it went. `PUT /api/outbound-rules/order` takes the ids of every rule the person sees; an
   order made from an old list is refused (`rule_order_stale`) and the list loads again. **Try a
   number** runs the engine's dry run for an extension and a number and shows the decision, the
-  rule, and each trunk with the number and caller ID it would send or why it is skipped. The
-  number goes without spaces and dashes, as a keypad sends it.
+  rule, and each trunk with the number and caller ID it would send or why it is skipped.
+  In both dry runs, lines outside your `trunk.view` departments keep their place in the list.
+  You see why a line is skipped or used as a last resort, but not its name, ID or numbers.
+  The number goes without spaces and dashes, as a keypad sends it.
 - **Inbound** (a section of the same page; `?tab=inbound` opens it there): rules per DID by caller pattern (`anonymous`, `*`, or digits with a `*` at the
   start or the end), each sending those callers to a destination.
 - **Blocked numbers** (below; `?tab=blocked`): numbers and patterns that never ring or that nobody may call, for the server

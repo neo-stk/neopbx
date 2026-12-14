@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "إعداد الطابعة",
 	"desktop.fax_state_ready": "{name} جاهزة. تنتظر المطبوعات في قائمة انتظار الطباعة ما دام NeoPBX مغلقًا.",
 	"desktop.fax_state_missing": "لم يتم إعداد الطابعة بعد.",
+	"desktop.fax_state_kept": "يبقى {name} ضمن طابعات هذا الكمبيوتر أثناء تسجيل خروجك. ما تطبعه ينتظر حتى تسجّل الدخول مرة أخرى.",
+	"desktop.fax_waited_one": "انتظرت هذه المطبوعة في قائمة الطباعة منذ {date}. تحقق منها قبل إرسالها.",
+	"desktop.fax_waited_other": "انتظرت {count} مطبوعات في قائمة الطباعة، أقدمها منذ {date}. تحقق من كل منها قبل إرسالها.",
 	"desktop.fax_state_stuck": "لا يزال {name} ضمن طابعات هذا الكمبيوتر: لا يمكن لحسابك إزالته.",
 	"desktop.fax_remove": "إزالة الطابعة",
-	"desktop.fax_state_needs_admin": "لا يحق لحسابك إضافة طابعات. يمكن للمسؤول السماح بذلك مرة واحدة.",
+	"desktop.fax_state_needs_admin": "يضيف أحد المسؤولين طابعة الفاكس لحسابك مرة واحدة.",
 	"desktop.fax_state_no_spooler": "لا يوجد نظام طباعة على هذا الحاسوب. ثبّت CUPS لاستخدام طابعة الفاكس.",
 	"desktop.fax_state_signed_out": "تظهر الطابعة بمجرد تسجيل دخولك إلى نظام هاتف يحق لك إرسال الفاكسات منه.",
 	"desktop.fax_state_policy_off": "أوقف المسؤول طابعة الفاكس.",
 	"desktop.fax_state_busy": "جارٍ إعداد الطابعة",
+	"desktop.fax_state_storage_error": "تعذّر حفظ التغييرات في إعدادات الطابعة. أعد إعداد الطابعة.",
 	"desktop.fax_state_failed": "تعذر إعداد الطابعة: {reason}"
 }

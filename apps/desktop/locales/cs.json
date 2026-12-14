@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Nastavit tiskárnu",
 	"desktop.fax_state_ready": "{name} je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.",
 	"desktop.fax_state_missing": "Tiskárna ještě není nastavená.",
+	"desktop.fax_state_kept": "{name} zůstává mezi tiskárnami tohoto počítače, dokud jsi odhlášen. Co vytiskneš, počká, dokud se znovu nepřihlásíš.",
+	"desktop.fax_waited_one": "Tento výtisk čekal v tiskové frontě od {date}. Než ho odešleš, zkontroluj ho.",
+	"desktop.fax_waited_other": "{count} výtisků čekalo v tiskové frontě, nejstarší od {date}. Než je odešleš, zkontroluj každý.",
 	"desktop.fax_state_stuck": "{name} je stále mezi tiskárnami tohoto počítače: tvůj účet ji nesmí odebrat.",
 	"desktop.fax_remove": "Odebrat tiskárnu",
-	"desktop.fax_state_needs_admin": "Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.",
+	"desktop.fax_state_needs_admin": "Správce přidá faxovou tiskárnu pro tvůj účet jednou.",
 	"desktop.fax_state_no_spooler": "Tento počítač nemá tiskový systém. Nainstalujte CUPS, abyste mohli používat faxovou tiskárnu.",
 	"desktop.fax_state_signed_out": "Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.",
 	"desktop.fax_state_policy_off": "Správce faxovou tiskárnu vypnul.",
 	"desktop.fax_state_busy": "Nastavuje se tiskárna",
+	"desktop.fax_state_storage_error": "Změny nastavení tiskárny se nepodařilo uložit. Nastav tiskárnu znovu.",
 	"desktop.fax_state_failed": "Tiskárnu se nepodařilo nastavit: {reason}"
 }

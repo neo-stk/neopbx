@@ -225,6 +225,7 @@
     "backup_not_found": "Cette sauvegarde n'existe pas.",
     "backup_passphrase_short": "Une phrase secrète doit compter au moins 12 caractères.",
     "backup_passphrase_wrong": "Cette phrase secrète n'ouvre pas cette sauvegarde.",
+    "backup_postgres_extension": "L’extension PostgreSQL {extension} utilise ce schéma. Avant la restauration, déplacez l’extension et ses objets dans un autre schéma ou attribuez un schéma distinct à NeoPBX.",
     "backup_postgres_tools": "pg_dump ou psql est absent ou plus ancien que le serveur de base de données. Installez les outils clients PostgreSQL.",
     "backup_schedule_invalid": "La planification n'est pas valide. Vérifiez l'heure et le nombre de sauvegardes à conserver.",
     "backup_secret_env": "NEOPBX_SECRET contient un autre secret que celui de la sauvegarde. Modifiez-le ou supprimez-le, puis restaurez de nouveau.",

@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "設定印表機",
 	"desktop.fax_state_ready": "{name} 已就緒。NeoPBX 關閉時，列印件會在列印佇列中等待。",
 	"desktop.fax_state_missing": "印表機尚未設定。",
+	"desktop.fax_state_kept": "在你登出期間，{name} 仍保留在這台電腦的印表機中。你列印的內容會等到你再次登入。",
+	"desktop.fax_waited_one": "這份列印自 {date} 起就在列印佇列中等待。傳送前請先檢查。",
+	"desktop.fax_waited_other": "{count} 份列印在列印佇列中等待，最早的自 {date} 起。傳送前請逐一檢查。",
 	"desktop.fax_state_stuck": "{name} 仍在這台電腦的印表機中：你的帳號無權移除它。",
 	"desktop.fax_remove": "移除印表機",
-	"desktop.fax_state_needs_admin": "你的帳戶不能新增印表機。管理員可以允許一次。",
+	"desktop.fax_state_needs_admin": "管理員會為你的帳號新增一次傳真印表機。",
 	"desktop.fax_state_no_spooler": "這台電腦沒有列印系統。請安裝 CUPS 以使用傳真印表機。",
 	"desktop.fax_state_signed_out": "登入可傳送傳真的電話系統後，印表機就會出現。",
 	"desktop.fax_state_policy_off": "管理員已關閉傳真印表機。",
 	"desktop.fax_state_busy": "正在設定印表機",
+	"desktop.fax_state_storage_error": "NeoPBX 無法儲存印表機設定的變更。請重新設定印表機。",
 	"desktop.fax_state_failed": "無法設定印表機：{reason}"
 }

@@ -118,11 +118,14 @@ class PrinterInterrupted implements Exception {
   const PrinterInterrupted();
 }
 
+enum PrinterQuit { pause, resume, discard }
+
 abstract interface class PrinterLink {
   bool get registered;
   PrinterWaiting? get waiting;
   Stream<PrinterEvent> get events;
   Future<PrinterStatus> status();
+  Future<int?> quit(PrinterQuit action);
   Future<PrinterStatus> apply({required bool want, required bool admin, required bool keep});
   Future<List<Printout>> printouts();
   Future<Uint8List> pages(String id);
@@ -214,6 +217,7 @@ class LocalPrinter implements PrinterLink {
   Completer<Never>? _pending;
   HttpClient? _events;
   bool _ended = false;
+  bool? _supportsQuit;
 
   HttpClient _client() => HttpClient()
     ..connectionTimeout = const Duration(seconds: 5)
@@ -247,9 +251,9 @@ class LocalPrinter implements PrinterLink {
     HttpClient client,
     String path, {
     String method = 'GET',
-    Map<String, bool>? body,
+    Map<String, Object>? body,
   }) async {
-    if (path != 'events') await _handshake.save();
+    if (path != 'events' && path != 'quit') await _handshake.save();
     final request = await client.openUrl(method, Uri.parse('http://127.0.0.1:$_port/app/$path'));
     request.followRedirects = false;
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
@@ -258,6 +262,7 @@ class LocalPrinter implements PrinterLink {
       request.write(jsonEncode(body));
     }
     final response = await request.close();
+    if (path == 'quit' && _supportsQuit == null && response.statusCode == HttpStatus.notFound) return response;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       await response.drain<void>();
       throw const PrinterFailure();
@@ -320,6 +325,7 @@ class LocalPrinter implements PrinterLink {
 
   Future<PrinterStatus> _status([Map<String, bool>? body]) async {
     final reply = await _json('printer', body: body) as Map<String, Object?>;
+    _supportsQuit = reply['pending'] is int;
     if (body != null) await _handshake.accept(reply);
     final message = reply['message'] as String?;
     return PrinterStatus(
@@ -328,6 +334,29 @@ class LocalPrinter implements PrinterLink {
       message: message?.replaceAll(_token, '…').replaceAll(RegExp(r'[A-Za-z0-9_-]{32,}'), '…'),
       waiting: printerWaiting(reply['waiting']),
     );
+  }
+
+  @override
+  Future<int?> quit(PrinterQuit action) async {
+    if (_supportsQuit == false) return null;
+    if (_ended) throw const PrinterFailure();
+    final client = _client();
+    try {
+      final response = _request(client, 'quit', method: 'POST', body: {'action': action.name});
+      return await response
+          .then((reply) async {
+            if (reply.statusCode == HttpStatus.notFound) return null;
+            final counts = jsonDecode(await reply.transform(utf8.decoder).join()) as Map<String, Object?>;
+            final listed = counts['listed'];
+            final pending = counts['pending'];
+            if (listed is! int || listed < 0 || pending is! int || pending < 0) throw const PrinterFailure();
+            _supportsQuit = true;
+            return listed + pending;
+          })
+          .timeout(const Duration(seconds: 3));
+    } finally {
+      client.close(force: true);
+    }
   }
 
   @override

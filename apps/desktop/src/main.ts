@@ -134,6 +134,7 @@ import {
 import { NoUpdater, type Updater } from './updater.ts';
 import { registerFaxBridge } from './fax/fax-bridge.ts';
 import { FaxService } from './fax/fax-service.ts';
+import { faxSecretStore } from './fax/fax-secret.ts';
 import { QuitQuestion } from './fax/fax-quit.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
@@ -990,6 +991,7 @@ function startFaxService(): void {
 		settingOn: () => settings.faxPrinter,
 		policyAllows: () => policy.faxPrinter !== false,
 		quiet: () => dndActive,
+		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json'), safeStorage),
 		activeSystem: () => settings.activeSystemId ?? '',
 		bringUp: (id) => {
 			// From the tray too, and without loading the page again: a call may run in it
@@ -2460,7 +2462,7 @@ function start(): void {
 	app.on('web-contents-created', (_e, contents) => hardenContents(contents));
 	app.on('before-quit', (e) => {
 		// Printouts live only in the printer program: ask once before they are lost
-		if (!quitQuestion.allows(faxService?.handoff.total ?? 0)) {
+		if (!quitQuestion.allows(faxService)) {
 			e.preventDefault();
 			return;
 		}

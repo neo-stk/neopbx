@@ -115,10 +115,14 @@ func EnsureBoxes(ctx context.Context, q store.Querier, delivery string, now time
 	return detached+attached+made+moved > 0, nil
 }
 
+const boxName = `CASE WHEN b.kind = 'extension' THEN COALESCE(e.name,
+	(SELECT COALESCE(NULLIF(TRIM(TRIM(a.first_name) || ' ' || TRIM(a.last_name)), ''), a.username)
+		FROM accounts a WHERE a.id = b.account_id), '') ELSE b.name END`
+
 // boxColumns are the columns scanBox reads; the counts come from the
 // messages and the number from the extension or the number space.
 const boxColumns = `b.id, b.kind, b.department_id, COALESCE(b.account_id, 0), b.extension_id,
-	COALESCE(e.number, n.number, ''), CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END,
+	COALESCE(e.number, n.number, ''), ` + boxName + `,
 	b.enabled, b.take_unanswered, b.pin_hash, b.pin_failures, b.locked_until, b.skip_pin_own_device, b.play_caller_id, b.play_received_at,
 	b.language, b.temporary_greeting, b.temporary_until, b.delivery, b.mail_address,
 	b.operator_kind, b.operator_id, b.max_messages, b.created_at, b.updated_at,
@@ -238,7 +242,7 @@ func ListBoxes(ctx context.Context, q store.Querier, scope access.Scope, f BoxFi
 	}
 	if f.Search != "" {
 		like := "%" + store.EscapeLike(strings.ToLower(f.Search)) + "%"
-		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(CASE WHEN b.kind = 'extension' THEN COALESCE(e.name, '') ELSE b.name END) LIKE ? ESCAPE '\')`
+		cond += ` AND (COALESCE(e.number, n.number, '') LIKE ? ESCAPE '\' OR lower(` + boxName + `) LIKE ? ESCAPE '\')`
 		args = append(args, like, like)
 	}
 	var total int
@@ -650,7 +654,7 @@ func deleteBox(ctx context.Context, tx *store.Tx, id int64) ([]string, calling.R
 	return files, rel, nil
 }
 
-// orphanBoxes lists the boxes whose extension was deleted.
+// orphanBoxes lists extension boxes with neither an extension nor an account.
 func orphanBoxes(ctx context.Context, q store.Querier) ([]int64, error) {
 	rows, err := q.Query(ctx, `SELECT id FROM voicemail_boxes WHERE kind = 'extension' AND extension_id IS NULL AND account_id IS NULL`)
 	if err != nil {

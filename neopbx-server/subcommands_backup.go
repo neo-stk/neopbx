@@ -213,6 +213,12 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+	defer cancel()
+	if err := backup.CheckRestoreTarget(ctx, backup.Env{Config: cfg}); err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
 	lock, err := backup.LockDataDir(cfg.DataDir, true)
 	switch {
 	case errors.Is(err, backup.ErrLocked) && !*later:
@@ -226,8 +232,6 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	defer lock.Release()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
-	defer cancel()
 	cfg, db, ok := backupStore(ctx, stderr)
 	if !ok {
 		return exitFailed
@@ -281,7 +285,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	res, err := backup.Apply(ctx, backup.Env{Config: cfg, Version: version()})
 	if err != nil {
-		fmt.Fprintf(stderr, "neopbx-server: the restore failed and was rolled back: %v\n", err)
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
 	fmt.Fprintf(stdout, "Restored %s from %s. Start the server: it updates the database, ends every session and writes Asterisk's configuration.\n",
@@ -305,8 +309,7 @@ func restoreHint(err error) error {
 
 // startWithRestore takes the data folder's lock and swaps in a restore
 // that waits for this start. It returns the lock, which the server holds
-// shared while it runs. A failed restore was rolled back and the server
-// starts on its data from before.
+// shared while it runs.
 func startWithRestore(ctx context.Context, cfg *config.Config) (*backup.Lock, error) {
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("make the data folder: %w", err)
@@ -323,6 +326,10 @@ func startWithRestore(ctx context.Context, cfg *config.Config) (*backup.Lock, er
 	case errors.Is(err, backup.ErrInterrupted):
 		log.Printf("WARN: %v", err)
 	case err != nil:
+		if pending, readErr := backup.Pending(cfg.DataDir); readErr != nil || pending != nil {
+			lock.Release()
+			return nil, err
+		}
 		log.Printf("ERROR: the restore failed and was rolled back; the server starts on its data from before: %v", err)
 	case res != nil:
 		log.Printf("Restored the backup %s from %s", res.Backup.ID, res.Backup.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
@@ -364,8 +371,15 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 		}
 	}
 	actor := auditlog.Actor{ID: res.RequestedByID, Name: res.RequestedBy, Via: auditlog.ViaSystem}
+	details := map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}
+	if skipped := res.Backup.SkippedPostgresLines; len(skipped) > 0 {
+		details["skipped_postgres_lines"] = skipped
+	}
+	if adjusted := res.Backup.AdjustedPostgresSequences; len(adjusted) > 0 {
+		details["adjusted_postgres_sequences"] = adjusted
+	}
 	if err := auditlog.Write(ctx, db, actor, auditlog.Entry{Action: "backup.restored", TargetType: "backup", TargetID: res.Backup.ID,
-		Details: map[string]any{"safety_backup_id": res.SafetyBackup, "product_version": res.Backup.ProductVersion}}); err != nil {
+		Details: details}); err != nil {
 		log.Printf("WARN: audit entry of the restore: %v", err)
 	}
 	return res

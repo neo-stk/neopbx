@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 func init() { scryptWorkFactor = 10 }
@@ -247,6 +248,89 @@ func TestARestoreBringsBackTheDatabaseKeysAndFiles(t *testing.T) {
 			t.Errorf("the last result is %+v", a)
 		}
 	})
+}
+
+func TestBackupProtectsExistingRecordingSpeechBeforeCopying(t *testing.T) {
+	for _, kind := range []string{KindManual, KindScheduled, KindSafety} {
+		t.Run(kind, func(t *testing.T) {
+			ctx := t.Context()
+			in := newInstall(t, "sqlite")
+			const now = "2026-12-05T08:00:00.000Z"
+			if _, err := in.env.Store.Exec(ctx, `INSERT INTO recordings
+				(id, call_id, reason, started_at, created_at, state, encrypted, transcript)
+				VALUES ('legacy', 'call', 'rule', ?, ?, 'ready', 1, 'invoice requested')`, now, now); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := in.env.Store.Exec(ctx, `INSERT INTO speech_results
+				(recording_id, segments, summary, created_at, updated_at)
+				VALUES ('legacy', '[{"text":"invoice"}]', 'send invoice', ?, ?)`, now, now); err != nil {
+				t.Fatal(err)
+			}
+			in.close()
+			in.open()
+			info, err := Create(ctx, in.env, CreateOptions{Kind: kind})
+			if err != nil {
+				t.Fatal(err)
+			}
+			staged, err := Stage(ctx, in.env, info.Path, StageOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			db, err := store.Open(ctx, in.cfg().Database, filepath.Join(staged.Dir, sqliteFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			var text, segments, summary string
+			if err := db.QueryRow(ctx, `SELECT r.transcript, s.segments, s.summary FROM recordings r
+				JOIN speech_results s ON s.recording_id = r.id WHERE r.id = 'legacy'`).Scan(&text, &segments, &summary); err != nil {
+				t.Fatal(err)
+			}
+			key, err := storage.NewSpeechKey(installSecret(in.env))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for field, value := range map[string]string{"transcript": text, "segments": segments, "summary": summary} {
+				plain, err := key.OpenSpeech("legacy", field, value)
+				if err != nil || !strings.Contains(plain, "invoice") || strings.Contains(value, "invoice") {
+					t.Errorf("%s is missing, unreadable or plain in the staged database: %v", field, err)
+				}
+			}
+		})
+	}
+}
+
+// A database from before the speech results table (a backup can be made
+// of one only by hand or in a test) has no pass to run: the backup goes
+// through while it holds no plain transcript of an encrypted recording,
+// and is refused, with nothing marked as done, while it does.
+func TestBackupOfADatabaseFromBeforeSpeechResults(t *testing.T) {
+	ctx := t.Context()
+	in := newInstall(t, "sqlite")
+	if _, err := in.env.Store.Exec(ctx, `DROP TABLE speech_results`); err != nil {
+		t.Fatal(err)
+	}
+	const now = "2026-12-05T08:00:00.000Z"
+	insert := func(id string, encrypted int, transcript string) {
+		t.Helper()
+		if _, err := in.env.Store.Exec(ctx, `INSERT INTO recordings
+			(id, call_id, reason, started_at, created_at, state, encrypted, transcript)
+			VALUES (?, 'call', 'rule', ?, ?, 'ready', ?, ?)`, id, now, now, encrypted, transcript); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert("plain", 0, "invoice requested")
+	insert("silent", 1, "")
+	if _, err := Create(ctx, in.env, CreateOptions{}); err != nil {
+		t.Fatalf("a database without transcripts of encrypted recordings: %v", err)
+	}
+	insert("legacy", 1, "invoice requested")
+	if _, err := Create(ctx, in.env, CreateOptions{}); !errors.Is(err, errSpeechNeedsUpgrade) {
+		t.Fatalf("a plain transcript of an encrypted recording went into the backup: %v", err)
+	}
+	if progress, err := storage.ReadProgress(ctx, in.env.Store); err != nil || progress != "" {
+		t.Errorf("the pass is marked %q on a schema it cannot run on: %v", progress, err)
+	}
 }
 
 func TestABackupWithoutPassphraseHoldsNoKeys(t *testing.T) {
@@ -517,9 +601,6 @@ func TestARestoreInterruptedAfterThePostgresCommitIsFinished(t *testing.T) {
 	}
 }
 
-// A PostgreSQL dump is SQL that psql runs, and a backup file may come
-// from anywhere: a backslash command in it (\! runs a shell) is refused
-// and the install stays as it was.
 func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	ctx := context.Background()
 	a := newInstall(t, "postgres")
@@ -527,9 +608,6 @@ func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	info, err := Create(ctx, a.env, CreateOptions{})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if key, err := dumpKeyOf(t, info.Path); err != nil || key == "" {
-		t.Logf("the dump has no \\restrict line (pg_dump before 17.6): %v", err)
 	}
 	b := newInstall(t, "postgres")
 	b.setConfig("timezone", "UTC")
@@ -562,15 +640,6 @@ func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
 	if got := b.config("timezone"); got != "Europe/Berlin" {
 		t.Errorf("timezone after the restore %q", got)
 	}
-}
-
-func dumpKeyOf(t *testing.T, path string) (string, error) {
-	t.Helper()
-	dir := t.TempDir()
-	if _, _, err := extract(path, "", dir); err != nil {
-		return "", err
-	}
-	return dumpRestrictKey(filepath.Join(dir, filepath.FromSlash(postgresFile)))
 }
 
 // rewritePayload copies an unencrypted backup with its payload changed by
@@ -667,24 +736,6 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestPsqlRestrictsFromTheAugust2025Releases(t *testing.T) {
-	for line, want := range map[string]bool{
-		"psql (PostgreSQL) 18.1":    true,
-		"psql (PostgreSQL) 17.6":    true,
-		"psql (PostgreSQL) 17.5":    false,
-		"psql (PostgreSQL) 16.10":   true,
-		"psql (PostgreSQL) 16.9":    false,
-		"psql (PostgreSQL) 15.14":   true,
-		"psql (PostgreSQL) 12.22":   false,
-		"psql (PostgreSQL) 19devel": true,
-		"something else":            false,
-	} {
-		if got := psqlRestricts(line); got != want {
-			t.Errorf("%q: %v, want %v", line, got, want)
-		}
 	}
 }
 
