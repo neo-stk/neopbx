@@ -195,4 +195,3 @@ func TestTheStreamSendsNoUnchangedSet(t *testing.T) {
 		t.Fatalf("a changed set: %+v", events)
 	}
 }
-
