@@ -15575,7 +15575,10 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "A backup or restore is pending, or a PostgreSQL extension uses the target schema (`backup_postgres_extension`). The message names the extension and explains where to move it."
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -72942,6 +72945,7 @@
       },
       "DryRunTrunk": {
         "type": "object",
+        "description": "A line in the order the engine tries it. Outside trunk.view, only skipped and last_resort are shown. The other strings are empty and carries_caller_id is false.",
         "required": ["trunk_id", "trunk_name", "number", "caller_id", "caller_id_e164", "skipped", "carries_caller_id", "last_resort"],
         "additionalProperties": false,
         "properties": {
@@ -74101,6 +74105,7 @@
       },
       "LiveCall": {
         "type": "object",
+        "description": "The live list and both events sockets show trunk_name only when call.view or trunk.view reaches the line. Otherwise the name is empty.",
         "required": [
           "id",
           "state",

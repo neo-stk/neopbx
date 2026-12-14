@@ -151,6 +151,12 @@ of, and the departments their `voicemail.view` and `recording.view` grants reach
 mode a department is a company, so a search never crosses companies. Each hit has a snippet around
 the first match. The console page is **Transcripts** (`/supervisor/calls/transcripts` and `/phone/transcripts`).
 
+When a search includes recordings, the server opens the transcript, timed segments and summary
+of every encrypted recording with text that the person may hear. It skips unreadable recordings
+and logs how many it skipped. A smaller page limits the results sent back, not the number
+of recordings checked to count the matches. Searches share the account's
+read limit (`NEOPBX_RATE_LIMIT_READ`, 600 reads per minute by default).
+
 ### Text to speech
 
 The prompts of the phone system are spoken from the sound packs ([prompts.md](prompts.md)); they
@@ -178,6 +184,19 @@ service fills it; `POST /api/speech/speak` speaks a text as a WAV file for the s
 - Transcripts and summaries live next to the message or recording they were made of
   (`speech_results`, deleted with its row), so they follow its rights, its retention and its
   deletion. A deleted message or recording takes its transcript with it.
+- For an encrypted recording, the server encrypts the transcript, timed segments and summary
+  with a key separate from the audio key. Both come from the server secret. Without the original
+  server secret, the server cannot read their text or include it in search results. Text for
+  voicemail and unencrypted recordings stays in plain text.
+- On the first start after an update or a restore from an older backup, the server protects
+  existing text for encrypted recordings in the background. It reads and rewrites up to 250
+  recordings per transaction. Large collections take longer and add database and disk work.
+  You can read and search transcripts during the conversion. If the server stops, it resumes
+  from the last committed batch. A new backup finishes the conversion before copying the database.
+  Stop all servers running an older version before upgrading so they cannot write more plain text.
+- The conversion leaves unreadable protected fields unchanged and logs how many recordings it affected.
+  A legacy transcript starting with the literal encryption marker is also unreadable. You can transcribe the audio again.
+  A summary request for an unreadable result leaves the previous summary and the queue alone.
 - Reading a transcript checks the same rights as playing the audio, and writes
   `speech.transcript_read`, as playing a recording does.
 - Nothing is sent anywhere by default: transcription is local, the other roles are off.

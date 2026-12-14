@@ -225,6 +225,7 @@
     "backup_not_found": "لا توجد نسخة احتياطية بهذا الاسم.",
     "backup_passphrase_short": "تحتاج عبارة المرور إلى 12 حرفًا على الأقل.",
     "backup_passphrase_wrong": "عبارة المرور لا تفتح هذه النسخة الاحتياطية.",
+    "backup_postgres_extension": "تستخدم إضافة PostgreSQL ‏{extension} هذا المخطط. انقل الإضافة وكائناتها إلى مخطط آخر أو خصّص مخططًا منفصلًا لـ NeoPBX قبل الاستعادة.",
     "backup_postgres_tools": "أداة pg_dump أو psql غير موجودة أو أقدم من خادم قاعدة البيانات. ثبّت أدوات عميل PostgreSQL.",
     "backup_schedule_invalid": "الجدول غير صالح. تحقّق من الوقت وعدد النسخ الاحتياطية المحتفظ بها.",
     "backup_secret_env": "تم ضبط NEOPBX_SECRET على سر مختلف عن سر النسخة الاحتياطية. غيّره أو أزله ثم أعد الاستعادة.",

@@ -225,6 +225,7 @@
     "backup_not_found": "Diese Sicherung gibt es nicht.",
     "backup_passphrase_short": "Eine Passphrase braucht mindestens 12 Zeichen.",
     "backup_passphrase_wrong": "Die Passphrase öffnet diese Sicherung nicht.",
+    "backup_postgres_extension": "Die PostgreSQL-Erweiterung {extension} verwendet dieses Schema. Verschiebe sie und ihre Objekte in ein anderes Schema oder gib NeoPBX ein eigenes Schema, bevor du die Sicherung wiederherstellst.",
     "backup_postgres_tools": "pg_dump oder psql fehlt oder ist älter als der Datenbankserver. Installiere die PostgreSQL-Clientprogramme.",
     "backup_schedule_invalid": "Der Zeitplan ist ungültig. Prüfe die Uhrzeit und wie viele Sicherungen bleiben.",
     "backup_secret_env": "NEOPBX_SECRET ist auf ein anderes Geheimnis gesetzt als das der Sicherung. Ändere oder entferne es und stelle dann noch einmal wieder her.",

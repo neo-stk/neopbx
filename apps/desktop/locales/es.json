@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Configurar la impresora",
 	"desktop.fax_state_ready": "{name} está lista. Las impresiones esperan en la cola de impresión mientras NeoPBX está cerrado.",
 	"desktop.fax_state_missing": "La impresora aún no está configurada.",
+	"desktop.fax_state_kept": "{name} sigue entre las impresoras de este ordenador mientras tienes la sesión cerrada. Lo que imprimas espera hasta que vuelvas a iniciar sesión.",
+	"desktop.fax_waited_one": "Esta impresión esperó en la cola de impresión desde {date}. Revísala antes de enviarla.",
+	"desktop.fax_waited_other": "{count} impresiones esperaron en la cola de impresión, la más antigua desde {date}. Revisa cada una antes de enviarla.",
 	"desktop.fax_state_stuck": "{name} sigue entre las impresoras de este ordenador: tu cuenta no puede quitarla.",
 	"desktop.fax_remove": "Quitar la impresora",
-	"desktop.fax_state_needs_admin": "Tu cuenta no puede añadir impresoras. Un administrador puede permitirlo una vez.",
+	"desktop.fax_state_needs_admin": "Un administrador añade una vez la impresora de fax para tu cuenta.",
 	"desktop.fax_state_no_spooler": "Este ordenador no tiene sistema de impresión. Instala CUPS para usar la impresora de fax.",
 	"desktop.fax_state_signed_out": "La impresora aparece en cuanto inicias sesión en una centralita desde la que puedes enviar faxes.",
 	"desktop.fax_state_policy_off": "Tu administrador ha desactivado la impresora de fax.",
 	"desktop.fax_state_busy": "Configurando la impresora",
+	"desktop.fax_state_storage_error": "NeoPBX no pudo guardar los cambios en la configuración de la impresora. Vuelve a configurarla.",
 	"desktop.fax_state_failed": "No se ha podido configurar la impresora: {reason}"
 }

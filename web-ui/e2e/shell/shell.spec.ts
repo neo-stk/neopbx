@@ -141,6 +141,7 @@ test.describe('owner shell, tabs, Settings, search, redirects and themes', () =>
 
 		// Dark mode Settings passes axe
 		await page.emulateMedia({ colorScheme: 'dark' });
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 		await expectNoAxeViolations(page);
 	});
 
@@ -467,6 +468,7 @@ test.describe('phone width (390x844)', () => {
 
 		// Dark mode on phone width passes axe
 		await page.emulateMedia({ colorScheme: 'dark' });
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 		await expectNoAxeViolations(page);
 	});
 });

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -12,12 +13,42 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
+
+func TestSpeechUsesASeparateKeyFromAudio(t *testing.T) {
+	key, err := NewKey(testSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id, field, text = "recording-one", "transcript", "Please call me back."
+	sealed, err := key.SealSpeech(id, field, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimPrefix(sealed, SpeechPrefix))
+	if err != nil || len(raw) < key.aead.NonceSize() {
+		t.Fatal("missing sealed speech")
+	}
+	nonce := raw[:key.aead.NonceSize()]
+	binding := []byte(SpeechPrefix + field + ":" + id)
+	if _, err := key.aead.Open(nil, nonce, raw[len(nonce):], binding); err == nil {
+		t.Error("the audio key opened the transcript")
+	}
+	usingAudioKey := key.aead.Seal(nil, nonce, []byte(text), binding)
+	other := SpeechPrefix + base64.RawStdEncoding.EncodeToString(append(nonce, usingAudioKey...))
+	if _, err := key.OpenSpeech(id, field, other); !errors.Is(err, ErrDecrypt) {
+		t.Errorf("the speech reader accepted the audio key: %v", err)
+	}
+	if got, err := key.OpenSpeech(id, field, sealed); err != nil || got != text {
+		t.Errorf("speech round trip: %q, %v", got, err)
+	}
+}
 
 func TestEncryptedFilesAnswerRanges(t *testing.T) {
 	k, err := NewKey(testSecret)

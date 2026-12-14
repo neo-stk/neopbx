@@ -225,6 +225,7 @@
     "backup_not_found": "Această copie de siguranță nu există.",
     "backup_passphrase_short": "O frază de acces trebuie să aibă cel puțin 12 caractere.",
     "backup_passphrase_wrong": "Fraza de acces nu deschide această copie de siguranță.",
+    "backup_postgres_extension": "Extensia PostgreSQL {extension} folosește această schemă. Înainte de restaurare, mută extensia și obiectele sale în altă schemă sau alocă o schemă separată pentru NeoPBX.",
     "backup_postgres_tools": "pg_dump sau psql lipsește ori este mai vechi decât serverul bazei de date. Instalează instrumentele client PostgreSQL.",
     "backup_schedule_invalid": "Programarea nu este validă. Verifică ora și câte copii de siguranță se păstrează.",
     "backup_secret_env": "NEOPBX_SECRET este setat la alt secret decât cel din copia de siguranță. Modifică-l sau elimină-l, apoi restaurează din nou.",

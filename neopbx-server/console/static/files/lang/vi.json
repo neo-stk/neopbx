@@ -225,6 +225,7 @@
     "backup_not_found": "Không tìm thấy bản sao lưu này.",
     "backup_passphrase_short": "Cụm mật khẩu cần ít nhất 12 ký tự.",
     "backup_passphrase_wrong": "Cụm mật khẩu không mở được bản sao lưu này.",
+    "backup_postgres_extension": "Tiện ích mở rộng PostgreSQL {extension} đang dùng lược đồ này. Trước khi khôi phục, hãy chuyển tiện ích và các đối tượng của nó sang lược đồ khác hoặc dành một lược đồ riêng cho NeoPBX.",
     "backup_postgres_tools": "Thiếu pg_dump hoặc psql, hoặc cũ hơn máy chủ cơ sở dữ liệu. Hãy cài công cụ máy khách PostgreSQL.",
     "backup_schedule_invalid": "Lịch không hợp lệ. Kiểm tra lại thời gian và số bản sao lưu cần giữ.",
     "backup_secret_env": "NEOPBX_SECRET đang đặt giá trị bí mật khác với bản sao lưu. Hãy đổi hoặc bỏ biến này rồi khôi phục lại.",

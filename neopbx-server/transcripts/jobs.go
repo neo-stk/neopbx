@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
 )
@@ -150,11 +152,11 @@ func (s *Service) RequestSummary(ctx context.Context, source, id, department str
 	if !s.Settings().SummarizesDepartment(department) {
 		return ErrDepartment
 	}
-	text, err := s.sourceText(ctx, source, id)
+	result, err := s.Result(ctx, source, id)
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(text) == "" {
+	if strings.TrimSpace(result.Text) == "" {
 		return ErrNoTranscript
 	}
 	return s.queueSummary(ctx, source, id)
@@ -174,16 +176,16 @@ func (s *Service) queueSummary(ctx context.Context, source, id string) error {
 }
 
 // sourceText is the transcript text of a message or a recording.
-func (s *Service) sourceText(ctx context.Context, source, id string) (string, error) {
+func (s *Service) sourceText(ctx context.Context, source, id string) (string, bool, error) {
 	switch source {
 	case SourceVoicemail:
 		n, _ := strconv.ParseInt(id, 10, 64)
 		m, err := voicemail.GetMessage(ctx, s.o.Store, n)
-		return m.Transcript, err
+		return m.Transcript, false, err
 	case SourceRecording:
-		return recording.Transcript(ctx, s.o.Store, id)
+		return recording.Transcript(ctx, s.o.Store, id, s.recordingKey)
 	}
-	return "", errors.New("transcripts: unknown source")
+	return "", false, errors.New("transcripts: unknown source")
 }
 
 // run runs one job.
@@ -257,7 +259,7 @@ func (s *Service) transcribeVoicemail(ctx context.Context, j *job) (string, erro
 			return fail(eng.Name, err)
 		}
 	}
-	if err := saveTranscript(ctx, s.o.Store, SourceVoicemail, j.SourceID, t, eng.Name, eng.Model, time.Since(start), ch.DurationMS, s.o.Now()); err != nil {
+	if err := saveTranscript(ctx, s.o.Store, nil, SourceVoicemail, j.SourceID, t, eng.Name, eng.Model, time.Since(start), ch.DurationMS, s.o.Now()); err != nil {
 		return eng.Name, err
 	}
 	if err := s.o.Voicemail.FinishTranscript(ctx, n, t.Text, voicemail.TranscriptDone); err != nil {
@@ -337,11 +339,36 @@ func (s *Service) transcribeRecording(ctx context.Context, j *job) (string, erro
 		}
 		return label(row.To, strconv.Itoa(ch))
 	})
-	if err := saveTranscript(ctx, s.o.Store, SourceRecording, j.SourceID, merged, eng.Name, eng.Model, time.Since(start), audioMS, s.o.Now()); err != nil {
-		return eng.Name, err
+	var key *recording.Key
+	if row.Encrypted {
+		key = s.recordingKey
+		text, err = key.SealSpeech(j.SourceID, "transcript", text)
+		if err != nil {
+			return fail(eng.Name, err)
+		}
 	}
-	if err := recording.SaveTranscript(ctx, s.o.Store, j.SourceID, recording.TranscriptDone, text); err != nil {
-		return eng.Name, err
+	save := func(tx *store.Tx) error {
+		if err := recording.SaveTranscript(ctx, tx, j.SourceID, recording.TranscriptDone, text); err != nil {
+			return err
+		}
+		if err := saveTranscript(ctx, tx, key, SourceRecording, j.SourceID, merged, eng.Name, eng.Model, time.Since(start), audioMS, s.o.Now()); err != nil {
+			return err
+		}
+		if key != nil {
+			return clearUnreadableSummary(ctx, tx, key, j.SourceID)
+		}
+		return nil
+	}
+	for attempt := 0; attempt < 3; attempt++ {
+		err = s.o.Store.InTx(ctx, save)
+		if !abortedSave(err) || ctx.Err() != nil {
+			break
+		}
+	}
+	if err != nil {
+		_, markErr := s.o.Store.Exec(ctx, `UPDATE recordings SET transcript_state = ? WHERE id = ? AND transcript_state = ?`,
+			recording.TranscriptFailed, j.SourceID, recording.TranscriptPending)
+		return eng.Name, errors.Join(err, markErr)
 	}
 	if text != "" && s.Settings().SummarizeRecordings && s.Settings().SummarizesDepartment(row.DepartmentID) {
 		_ = s.queueSummary(ctx, SourceRecording, j.SourceID)
@@ -360,13 +387,16 @@ Use only what the transcript says. Do not add greetings or comments of your own.
 const MaxSummary = 8000
 
 func (s *Service) summarize(ctx context.Context, j *job) (string, error) {
-	text, err := s.sourceText(ctx, j.Source, j.SourceID)
-	if err != nil {
-		return "", ErrGone
-	}
 	fail := func(engine string, err error) (string, error) {
 		_ = setSummary(ctx, s.o.Store, j.Source, j.SourceID, SummaryFailed, "", engine, "", errReason(err), s.o.Now())
 		return engine, err
+	}
+	text, encrypted, err := s.sourceText(ctx, j.Source, j.SourceID)
+	if errors.Is(err, recording.ErrDecrypt) {
+		return fail("", err)
+	}
+	if err != nil {
+		return "", ErrGone
 	}
 	if strings.TrimSpace(text) == "" {
 		return fail("", ErrNoTranscript)
@@ -391,6 +421,12 @@ func (s *Service) summarize(ctx context.Context, j *job) (string, error) {
 	if r := []rune(out); len(r) > MaxSummary {
 		out = string(r[:MaxSummary])
 	}
+	if encrypted {
+		out, err = s.recordingKey.SealSpeech(j.SourceID, "summary", out)
+		if err != nil {
+			return fail(eng.Name, err)
+		}
+	}
 	if err := setSummary(ctx, s.o.Store, j.Source, j.SourceID, SummaryDone, out, eng.Name, eng.Model, "", s.o.Now()); err != nil {
 		return eng.Name, err
 	}
@@ -410,33 +446,54 @@ func (s *Service) Speak(ctx context.Context, text, language string) ([]byte, err
 // Result reads what the engines made of a message or a recording. The
 // caller checks that the person may see it.
 func (s *Service) Result(ctx context.Context, source, id string) (Result, error) {
+	var result Result
+	err := s.o.Store.InSnapshot(ctx, func(tx *store.Tx) error {
+		var err error
+		result, err = s.result(ctx, tx, source, id)
+		return err
+	})
+	return result, err
+}
+
+func (s *Service) result(ctx context.Context, db store.Querier, source, id string) (Result, error) {
 	out := Result{Source: source, SourceID: id, Speakers: []Speaker{}}
-	r, err := readRow(ctx, s.o.Store, source, id)
+	r, err := readRow(ctx, db, source, id)
 	if err != nil {
 		return out, err
 	}
-	r.fill(&out)
 	switch source {
 	case SourceVoicemail:
 		n, _ := strconv.ParseInt(id, 10, 64)
-		m, err := voicemail.GetMessage(ctx, s.o.Store, n)
+		m, err := voicemail.GetMessage(ctx, db, n)
 		if err != nil {
 			return out, err
 		}
-		b, err := voicemail.GetBox(ctx, s.o.Store, m.BoxID)
+		b, err := voicemail.GetBox(ctx, db, m.BoxID)
 		if err != nil {
 			return out, err
 		}
 		out.Text, out.TranscriptState = m.Transcript, m.TranscriptStatus
 		out.DepartmentID = strconv.FormatInt(b.DepartmentID, 10)
 	case SourceRecording:
-		row, err := recording.Get(ctx, s.o.Store, id)
+		row, err := recording.Get(ctx, db, id)
 		if err != nil {
 			return out, err
 		}
-		text, err := recording.Transcript(ctx, s.o.Store, id)
+		text, encrypted, err := recording.Transcript(ctx, db, id, s.recordingKey)
 		if err != nil {
 			return out, err
+		}
+		if encrypted {
+			progress, err := storage.ReadProgress(ctx, db)
+			if err != nil {
+				return out, err
+			}
+			if r.segments, err = s.recordingKey.ReadSpeech(progress, id, "segments", r.segments); err != nil {
+				return out, err
+			}
+			if r.summary, err = s.recordingKey.ReadSpeech(progress, id, "summary", r.summary); err != nil {
+				return out, err
+			}
 		}
 		out.Text, out.TranscriptState, out.DepartmentID = text, row.TranscriptState, row.DepartmentID
 		if row.Stereo {
@@ -444,6 +501,7 @@ func (s *Service) Result(ctx context.Context, source, id string) (Result, error)
 				{Channel: 2, Name: row.To.Name, Number: row.To.Number}}
 		}
 	}
+	r.fill(&out)
 	set := s.Settings()
 	out.SummaryAvailable = set.TextGeneration != speech.EngineOff && set.SummarizesDepartment(out.DepartmentID)
 	return out, nil

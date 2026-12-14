@@ -125,12 +125,13 @@ func saveRefresh(ctx context.Context, tx *store.Tx, pair Pair) error {
 }
 
 type SignIn struct {
-	AccountID   int64
-	AuthVersion int64
-	Install     Install
-	Thumbprint  string
-	Method      string
-	IP          string
+	EnrolmentRequiresSecondFactor bool
+	AccountID                     int64
+	AuthVersion                   int64
+	Install                       Install
+	Thumbprint                    string
+	Method                        string
+	IP                            string
 	// Setup makes a session that may only set the person's own sign-in:
 	// it lasts SetupLifetime and does not count as the account's sign-in
 	// until FinishSetup.

@@ -225,6 +225,7 @@
     "backup_not_found": "Taková záloha neexistuje.",
     "backup_passphrase_short": "Heslová fráze musí mít alespoň 12 znaků.",
     "backup_passphrase_wrong": "Tato heslová fráze zálohu neotevře.",
+    "backup_postgres_extension": "Rozšíření PostgreSQL {extension} používá toto schéma. Před obnovením přesuňte rozšíření i jeho objekty do jiného schématu nebo pro NeoPBX vytvořte vlastní schéma.",
     "backup_postgres_tools": "Nástroj pg_dump nebo psql chybí, nebo je starší než databázový server. Nainstalujte klientské nástroje PostgreSQL.",
     "backup_schedule_invalid": "Plán není platný. Zkontrolujte čas a počet uchovávaných záloh.",
     "backup_secret_env": "NEOPBX_SECRET je nastaveno na jiný klíč než v záloze. Změňte ho nebo odeberte a pak obnovu zopakujte.",

@@ -101,6 +101,27 @@ describe('DestinationPicker', () => {
 });
 
 describe('TryNumber', () => {
+	test('keeps two hidden lines in order without inventing a caller ID', async () => {
+		const visible = dryRun.data.trunks[0]!;
+		const hidden = { ...visible, trunk_id: '', trunk_name: '', carries_caller_id: false };
+		const trunks = [hidden, visible, { ...hidden, skipped: '', last_resort: true }];
+		serve(
+			at('GET', '/api/destinations', () => destinations),
+			at('POST', '/api/outbound-rules/dry-run', () => ({ ...dryRun, data: { ...dryRun.data, trunks } }))
+		);
+		render(TryNumber, { number: '03023125999' });
+		await screen.findByRole('option', { name: /200/ });
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		const rows = await screen.findAllByRole('listitem');
+		expect(rows).toHaveLength(3);
+		expect(rows[0]).toHaveTextContent('Line you cannot see');
+		expect(rows[0]).toHaveTextContent('not tried: the trunk is off');
+		expect(rows[1]).toHaveTextContent(visible.trunk_name);
+		expect(rows[2]).toHaveTextContent('Line you cannot see');
+		expect(rows[2]).toHaveTextContent(en.callrules.try_last_resort);
+		expect(rows[2]).not.toHaveTextContent(en.callrules.try_no_caller_id);
+	});
+
 	test('sends the number from the extension and shows each trunk, with why one is not tried', async () => {
 		const calls = serve(
 			at('GET', '/api/destinations', () => destinations),

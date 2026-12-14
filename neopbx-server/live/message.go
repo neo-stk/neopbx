@@ -90,6 +90,7 @@ type Message struct {
 	MissedCalls *MissedCalls     `json:"missed_calls,omitempty"`
 	Status      *ExtensionStatus `json:"status,omitempty"`
 	Audience    Audience         `json:"-"`
+	CallLine    TrunkAccess      `json:"-"`
 	// For, when set, shapes the message for one socket: full is true when
 	// the socket matched Audience, and extension is its own extension id.
 	// Returning nil skips the socket.
@@ -175,6 +176,39 @@ type Audience struct {
 // (*access.Grants).
 type Granter interface {
 	HasIn(permission string, department int64) bool
+}
+
+type TrunkViewer interface {
+	Granter
+	Has(permission string) bool
+}
+
+type TrunkAccess struct {
+	shared      bool
+	departments map[string]int
+}
+
+func AccessToTrunk(trunk engine.Trunk, multiCompany bool) TrunkAccess {
+	return TrunkAccess{shared: !multiCompany && len(trunk.Departments) == 0, departments: trunk.Departments}
+}
+
+func (line TrunkAccess) VisibleTo(viewer TrunkViewer, permission string) bool {
+	if line.shared {
+		return viewer.Has(permission)
+	}
+	if viewer.HasIn(permission, 0) {
+		return true
+	}
+	for department := range line.departments {
+		if viewer.HasIn(permission, parseID(department)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (line TrunkAccess) MayNameInCall(viewer TrunkViewer) bool {
+	return line.VisibleTo(viewer, "call.view") || line.VisibleTo(viewer, "trunk.view")
 }
 
 // ExtensionStatus is a change to an extension's user-selected status
