@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.344"
+VERSION="0.0.350"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.344"
-PIN_COMMIT="b35739ddc378e03a859e4b90d3d3a669594713ad"
-PIN_SERVER_AMD64="sha256:0d3e02dac6f2e430f159ea6d65c0f41be3569286f93d24d0537557f11c97bd67"
-PIN_SERVER_ARM64="sha256:804e57f3e95629a26d2ff4da24da58257e7b4972c762338a39c61790c2666cd5"
+PIN_VERSION="0.0.350"
+PIN_COMMIT="839631c5adbf74fcdf99088e20b8344f034512e0"
+PIN_SERVER_AMD64="sha256:37e43ecf28bc5dd107b6cbe46718587c40e8d831de3df0e50672df085b7439ae"
+PIN_SERVER_ARM64="sha256:e82e8dc344c34e9be35378a27ebbb1ba6b87d945f64bf4de745d4bce64184767"
 PIN_ASTERISK_REF="24.0.0-c934711dd5b0"
 PIN_ASTERISK_AMD64="sha256:ca28d51444fa50c7fa189ef98a22b44068b20a637552927a1c9ddfeacc27eae5"
 PIN_ASTERISK_ARM64="sha256:6197df15d9e494ce1cde01842ebba077d6ff10d584333c3cfeb29d01e99014b4"
@@ -802,7 +802,7 @@ check_tarball() {
 		true
 	tar -tzf "$1" >/dev/null 2>&1 || die "$1 is not a gzip tarball."
 	[ -z "$bad" ] || die "$1 holds files outside opt/neopbx/asterisk: $bad"
-	if tar -tzf "$1" | grep -q -E '(^|/)\.\.(/|$)'; then
+	if tar -tzf "$1" | grep -E '(^|/)\.\.(/|$)' >/dev/null; then
 		die "$1 holds paths with .."
 	fi
 }

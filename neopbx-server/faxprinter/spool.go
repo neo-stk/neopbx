@@ -87,7 +87,7 @@ func (c *Control) spoolWaiting() *Waiting {
 	}
 	waiting := &Waiting{Count: count}
 	if count > 0 {
-		waiting.Since = oldest.UTC().Format(time.RFC3339)
+		waiting.Since = oldest.UTC().Format(StampLayout)
 	}
 	return waiting
 }
@@ -103,7 +103,7 @@ func (c *Control) spoolDelivery(id uint32, submitted time.Time) *Delivery {
 	}
 	old, seen := c.spoolOffers[id]
 	offer := seen && (old.IsZero() || old.Equal(submitted)) || !submitted.After(c.activatedAt) || submitted.After(c.now())
-	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format("2006-01-02T15:04:05.000Z")}
+	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format(StampLayout)}
 }
 
 // spoolSeen takes the spooler's jobs when the activation could not read

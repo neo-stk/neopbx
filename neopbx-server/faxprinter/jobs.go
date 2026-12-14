@@ -442,6 +442,8 @@ type stream struct {
 	wake  chan struct{}
 	queue []Event
 	ended bool
+	// last is the set the reader has or will have: an unchanged set is not sent again (#1678)
+	last []jobView
 }
 
 // subscribe opens a stream: its first event, a wake-up whenever events
@@ -451,6 +453,7 @@ func (j *Jobs) subscribe() (Event, <-chan struct{}, func() ([]Event, bool), func
 	j.mu.Lock()
 	j.streams[st] = true
 	initial := Event{Type: "printouts", Replay: true, Jobs: j.viewsLocked()}
+	st.last = initial.Jobs
 	j.mu.Unlock()
 	take := func() ([]Event, bool) {
 		j.mu.Lock()
@@ -522,6 +525,11 @@ func (st *stream) add(event Event) {
 	if st.ended {
 		return
 	}
+	// A refusal always goes; a set only when it changed
+	if event.Type == "printouts" && sameViews(event.Jobs, st.last) {
+		return
+	}
+	st.last = event.Jobs
 	st.queue = append(st.queue, event)
 	if len(st.queue) > streamBehind {
 		// The oldest set goes: a later event carries a newer one
@@ -545,4 +553,14 @@ func newID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// sameViews reports whether two sets name the same jobs in the same states.
+func sameViews(a, b []jobView) bool {
+	return slices.EqualFunc(a, b, func(x, y jobView) bool {
+		if x.ID != y.ID || x.State != y.State || x.Received != y.Received || (x.Delivery == nil) != (y.Delivery == nil) {
+			return false
+		}
+		return x.Delivery == nil || *x.Delivery == *y.Delivery
+	})
 }

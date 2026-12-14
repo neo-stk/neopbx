@@ -344,8 +344,8 @@ check "the server unit asks for nothing of Asterisk" "" \
 	"$(server_unit | grep -E '^(Requires|BindsTo|PartOf|Requisite|Wants|After)=.*asterisk')"
 check "the Asterisk unit asks for nothing of the server" "" \
 	"$(asterisk_unit | grep -E '^(Requires|BindsTo|PartOf|Requisite|Wants|After)=.*neopbx-server')"
-check "the server is in Asterisk's group" yes "$(server_unit | grep -qx 'SupplementaryGroups=asterisk' && echo yes || echo no)"
-check "the server reads its settings file" yes "$(server_unit | grep -qx 'Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env' && echo yes || echo no)"
+check "the server is in Asterisk's group" yes "$(server_unit | grep -x 'SupplementaryGroups=asterisk' >/dev/null && echo yes || echo no)"
+check "the server reads its settings file" yes "$(server_unit | grep -x 'Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env' >/dev/null && echo yes || echo no)"
 check "the server writes only its data, the media folder, Asterisk's configuration and the received faxes" \
 	"ReadWritePaths=/var/lib/neopbx /var/lib/neopbx-media /etc/asterisk -/var/spool/asterisk/fax" \
 	"$(server_unit | grep '^ReadWritePaths=')"
@@ -355,7 +355,7 @@ check "Asterisk does not start without its configuration" "AssertPathExists=/etc
 	"$(asterisk_unit | grep '^AssertPathExists=')"
 for unit in server_unit asterisk_unit; do
 	for want in NoNewPrivileges=yes ProtectSystem=strict Restart=always; do
-		check "$unit: $want" yes "$($unit | grep -qx "$want" && echo yes || echo no)"
+		check "$unit: $want" yes "$($unit | grep -x "$want" >/dev/null && echo yes || echo no)"
 	done
 done
 check "Asterisk holds no capability" "CapabilityBoundingSet=" "$(asterisk_unit | grep '^CapabilityBoundingSet=')"
@@ -375,9 +375,9 @@ check "the server with HTTPS on high ports holds no capability" "CapabilityBound
 	"$(server_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
 echo 'NEOPBX_HTTPS=off' >>"$env_file"
 check "the command line runs local commands as the server's user" yes \
-	"$(cli_wrapper | grep -q 'setpriv --reuid=neopbx --regid=neopbx --init-groups -- /opt/neopbx/bin/neopbx' && echo yes || echo no)"
-check "the rotation reopens Asterisk's log files" yes "$(logrotate_conf | grep -q "rx 'logger reload'" && echo yes || echo no)"
-check "the rotation caps each log file" yes "$(logrotate_conf | grep -qx $'\tmaxsize 50M' && echo yes || echo no)"
+	"$(cli_wrapper | grep 'setpriv --reuid=neopbx --regid=neopbx --init-groups -- /opt/neopbx/bin/neopbx' >/dev/null && echo yes || echo no)"
+check "the rotation reopens Asterisk's log files" yes "$(logrotate_conf | grep "rx 'logger reload'" >/dev/null && echo yes || echo no)"
+check "the rotation caps each log file" yes "$(logrotate_conf | grep -x $'\tmaxsize 50M' >/dev/null && echo yes || echo no)"
 check "Asterisk's output goes to the journal with a rate limit" \
 	"StandardOutput=journal StandardError=journal LogRateLimitIntervalSec=60s LogRateLimitBurst=1000" \
 	"$(asterisk_unit | grep -E '^(Standard(Output|Error)|LogRateLimit)' | xargs)"
