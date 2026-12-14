@@ -1,6 +1,7 @@
 package callflows
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -26,7 +27,9 @@ type CallMe struct {
 // flow's draft: a real call through the phone system that tries the draft
 // before it is published (#954). Everyone else's calls keep running the
 // published version. Needs callflow.edit for the flow and an extension of
-// one's own with a device online.
+// one's own with a device online. A person has one trial at a time
+// (P137): while it rings or runs, another one is refused with
+// call_flow_trial_running.
 func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 	f, ok := h.flow(w, r, "callflow.edit")
 	if !ok {
@@ -54,8 +57,18 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "draft", err)
 		return
 	}
+	account := p.Account.ID
+	if !h.trials.reserve(account, func(callID string) bool { return h.callLive(r.Context(), callID) }) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_flow_trial_running", "call_flow_trial_running")
+		return
+	}
 	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number,
 		Then: h.s.Runtime.Draft(f.ID)})
+	if err != nil {
+		h.trials.failed(account)
+	} else {
+		h.trials.placed(account, id)
+	}
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
@@ -70,6 +83,22 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, CallMe{CallID: id})
+}
+
+// callLive reports whether a call still rings or runs. When the engine
+// cannot say, the call counts as live, so no second trial starts beside
+// one that may still run.
+func (h *handlers) callLive(ctx context.Context, id string) bool {
+	calls, err := h.d.PBX.Calls(ctx)
+	if err != nil {
+		return true
+	}
+	for _, c := range calls {
+		if c.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // figures answers how a flow's real calls went in the last 7 or 30 days

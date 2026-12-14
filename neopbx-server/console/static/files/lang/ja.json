@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "このテンプレートのフローは存在しません。",
     "call_flow_test_script_invalid": "テスト実行の設定が無効です。",
     "call_flow_too_many_secrets": "1つのコールフローが保持できるシークレットは最大20件です。",
+    "call_flow_trial_running": "お使いの電話でまだテストが進行中です。先に電話を切ってください。",
     "call_flow_version_not_found": "このバージョンのコールフローは存在しません。",
     "call_has_three_parties": "3者通話ではこの操作はできません。",
     "call_held_by_other": "別の参加者がこの通話を保留しています。",

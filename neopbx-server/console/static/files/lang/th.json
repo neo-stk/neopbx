@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "ไม่มีโฟลว์สำเร็จรูปนี้",
     "call_flow_test_script_invalid": "การตั้งค่าของการทดสอบไม่ถูกต้อง",
     "call_flow_too_many_secrets": "โฟลว์การโทรหนึ่งเก็บความลับได้สูงสุด 20 รายการ",
+    "call_flow_trial_running": "ยังมีการทดลองทำงานอยู่บนโทรศัพท์ของคุณ วางสายก่อน",
     "call_flow_version_not_found": "ไม่มีเวอร์ชันนี้ของโฟลว์การโทร",
     "call_has_three_parties": "ใช้ไม่ได้ในการโทรสามสาย",
     "call_held_by_other": "อีกฝ่ายพักสายนี้อยู่",

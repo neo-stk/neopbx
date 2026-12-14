@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Ce flux prêt à l'emploi n'existe pas.",
     "call_flow_test_script_invalid": "Les réglages du test ne sont pas valides.",
     "call_flow_too_many_secrets": "Un flux d'appels garde au plus 20 secrets.",
+    "call_flow_trial_running": "Un essai est encore en cours sur votre téléphone. Raccrochez d'abord.",
     "call_flow_version_not_found": "Cette version du flux d'appels n'existe pas.",
     "call_has_three_parties": "Cela ne fonctionne pas dans un appel à trois.",
     "call_held_by_other": "Un autre participant a mis cet appel en attente.",

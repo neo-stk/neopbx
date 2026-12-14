@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "यह तैयार फ़्लो मौजूद नहीं है।",
     "call_flow_test_script_invalid": "परीक्षण रन की सेटिंग मान्य नहीं हैं।",
     "call_flow_too_many_secrets": "एक कॉल फ़्लो अधिकतम 20 सीक्रेट रखता है।",
+    "call_flow_trial_running": "आपके फ़ोन पर अभी भी एक परीक्षण चल रहा है। पहले कॉल काटें।",
     "call_flow_version_not_found": "कॉल फ़्लो का यह संस्करण मौजूद नहीं है।",
     "call_has_three_parties": "यह तीन लोगों की कॉल में काम नहीं करता।",
     "call_held_by_other": "किसी दूसरे पक्ष ने इस कॉल को होल्ड पर रखा है।",

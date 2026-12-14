@@ -35,12 +35,14 @@ import (
 )
 
 type handlers struct {
-	d     *kit.Deps
-	s     *callflows.Store
-	dbg   *callflows.Debugger
-	mu    sync.Mutex
-	cat   *prompts.Catalogue
-	kinds func() []string
+	d   *kit.Deps
+	s   *callflows.Store
+	dbg *callflows.Debugger
+	mu  sync.Mutex
+	// trials keeps one "call my phone" per person at a time
+	trials trials
+	cat    *prompts.Catalogue
+	kinds  func() []string
 }
 
 // Providers are the lookup providers the server has.

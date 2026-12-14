@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "This ready-made flow does not exist.",
     "call_flow_test_script_invalid": "The test run's settings are not valid.",
     "call_flow_too_many_secrets": "A call flow keeps at most 20 secrets.",
+    "call_flow_trial_running": "A trial is still running on your phone. Hang up first.",
     "call_flow_version_not_found": "This version of the call flow does not exist.",
     "call_has_three_parties": "This does not work in a call of three.",
     "call_held_by_other": "Another party holds this call.",

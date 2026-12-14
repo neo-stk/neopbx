@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "這個預設流程不存在。",
     "call_flow_test_script_invalid": "測試執行的設定無效。",
     "call_flow_too_many_secrets": "一個通話流程最多保存 20 個密鑰。",
+    "call_flow_trial_running": "你的電話上仍有一個試用通話在進行。請先掛斷。",
     "call_flow_version_not_found": "這個通話流程的此版本不存在。",
     "call_has_three_parties": "三方通話中無法這樣做。",
     "call_held_by_other": "另一方保留了這通通話。",

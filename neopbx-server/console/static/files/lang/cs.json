@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Tento hotový tok neexistuje.",
     "call_flow_test_script_invalid": "Nastavení zkušebního běhu nejsou platná.",
     "call_flow_too_many_secrets": "Tok hovorů uchovává nejvýše 20 tajemství.",
+    "call_flow_trial_running": "Na vašem telefonu stále probíhá zkouška. Nejdřív zavěste.",
     "call_flow_version_not_found": "Tato verze toku hovorů neexistuje.",
     "call_has_three_parties": "Toto nejde v hovoru tří účastníků.",
     "call_held_by_other": "Tento hovor drží jiný účastník.",

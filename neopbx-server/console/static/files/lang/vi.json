@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Luồng dựng sẵn này không tồn tại.",
     "call_flow_test_script_invalid": "Cài đặt của lần chạy thử không hợp lệ.",
     "call_flow_too_many_secrets": "Một luồng cuộc gọi giữ tối đa 20 bí mật.",
+    "call_flow_trial_running": "Một cuộc thử vẫn đang chạy trên điện thoại của bạn. Hãy gác máy trước.",
     "call_flow_version_not_found": "Phiên bản này của luồng cuộc gọi không tồn tại.",
     "call_has_three_parties": "Không dùng được trong cuộc gọi ba người.",
     "call_held_by_other": "Một bên khác đang giữ cuộc gọi này.",

@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Dette færdige flow findes ikke.",
     "call_flow_test_script_invalid": "Testkørslens indstillinger er ikke gyldige.",
     "call_flow_too_many_secrets": "Et opkaldsflow gemmer højst 20 hemmeligheder.",
+    "call_flow_trial_running": "Der kører stadig en test på din telefon. Læg på først.",
     "call_flow_version_not_found": "Denne version af opkaldsflowet findes ikke.",
     "call_has_three_parties": "Det virker ikke i et opkald med tre.",
     "call_held_by_other": "En anden part har sat opkaldet på hold.",

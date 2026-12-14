@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Diesen fertigen Ablauf gibt es nicht.",
     "call_flow_test_script_invalid": "Die Einstellungen des Testlaufs sind nicht gültig.",
     "call_flow_too_many_secrets": "Ein Call Flow hat höchstens 20 Geheimnisse.",
+    "call_flow_trial_running": "Auf deinem Telefon läuft noch ein Test. Leg zuerst auf.",
     "call_flow_version_not_found": "Diese Version des Call Flows gibt es nicht.",
     "call_has_three_parties": "Das geht nicht in einem Gespräch zu dritt.",
     "call_held_by_other": "Ein anderer Teilnehmer hält diesen Anruf.",
