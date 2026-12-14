@@ -127,6 +127,13 @@ func (phone Phone) CertificateBound() bool {
 	return phone.CertifiedMAC != "" && phone.CertifiedMAC == phone.MAC
 }
 
+func NextPhoneVersion(previous, now time.Time) time.Time {
+	if !now.Truncate(time.Millisecond).After(previous) {
+		return previous.Add(time.Millisecond)
+	}
+	return now
+}
+
 // Handset is a DECT handset of a base and the device whose SIP identity
 // it uses.
 type Handset struct {
@@ -439,6 +446,9 @@ func (s *MemoryStore) UpdatePhone(_ context.Context, p Phone) error {
 	defer s.mu.Unlock()
 	cur, ok := s.phones[p.ID]
 	if !ok {
+		if !p.Version.IsZero() {
+			return ErrPhoneChanged
+		}
 		return ErrNotFound
 	}
 	if !p.Version.IsZero() && !cur.UpdatedAt.Equal(p.Version) {
@@ -454,13 +464,24 @@ func (s *MemoryStore) UpdatePhone(_ context.Context, p Phone) error {
 	return nil
 }
 
-func (s *MemoryStore) DeletePhone(_ context.Context, id string) error {
+func (s *MemoryStore) DeletePhone(ctx context.Context, id string) error {
+	return s.DeletePhoneVersion(ctx, Phone{ID: id})
+}
+
+func (s *MemoryStore) DeletePhoneVersion(_ context.Context, phone Phone) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.phones[id]; !ok {
+	current, ok := s.phones[phone.ID]
+	if !ok {
+		if !phone.Version.IsZero() {
+			return ErrPhoneChanged
+		}
 		return ErrNotFound
 	}
-	delete(s.phones, id)
+	if !phone.Version.IsZero() && !current.UpdatedAt.Equal(phone.Version) {
+		return ErrPhoneChanged
+	}
+	delete(s.phones, phone.ID)
 	return nil
 }
 

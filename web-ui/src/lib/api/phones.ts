@@ -353,9 +353,10 @@ export function updatePhone(id: string, input: PhoneInput, version: string): Pro
 	});
 }
 
-export function deletePhone(id: string, keepRedirect = false): Promise<unknown> {
+export function deletePhone(id: string, version: string, keepRedirect = false): Promise<unknown> {
 	return api(Ok, `/api/phones/${enc(id)}`, {
 		method: 'DELETE',
+		headers: ifMatch(version),
 		query: keepRedirect ? { keep_redirect: 'true' } : undefined
 	});
 }

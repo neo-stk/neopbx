@@ -225,9 +225,10 @@
 
 	async function remove() {
 		if (!phone) return;
+		const current = phone;
 		const ok = await confirm({
 			title: t('phones.delete_title'),
-			message: t('phones.delete_confirm', { mac: phone.mac }),
+			message: t('phones.delete_confirm', { mac: current.mac }),
 			confirmLabel: t('phones.delete'),
 			confirmIcon: ICONS.delete,
 			danger: true
@@ -236,7 +237,7 @@
 		await act(
 			'delete',
 			async () => {
-				await deletePhone(id);
+				await deletePhone(current.id, current.updated_at);
 				toast.success(t('phones.deleted_done'));
 				// eslint-disable-next-line svelte/no-navigation-without-resolve
 				void goto(link('/admin/devices'));
