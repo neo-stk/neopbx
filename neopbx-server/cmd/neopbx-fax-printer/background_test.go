@@ -219,3 +219,44 @@ func TestTheProgramAtSignInLogsIntoItsFolder(t *testing.T) {
 		t.Fatalf("agent.log is %v", fi.Mode().Perm())
 	}
 }
+
+// Two programs at sign-in for one folder (launchd's and the one the app
+// starts): the one that comes second while the first holds the folder ends
+// at once and touches nothing.
+func TestOnlyOneProgramAtSignInRunsForAFolder(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: 23456}); err != nil {
+		t.Fatal(err)
+	}
+	// The first program holds the folder and has not answered yet
+	if locked, err := lockAgent(dir); err != nil || !locked {
+		t.Fatalf("lock: %v %v", locked, err)
+	}
+	defer func() { agentLock.Close(); agentLock = nil }()
+	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the second program: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		<-done
+		t.Fatal("a second program runs for the folder")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "agent.json")); !os.IsNotExist(err) {
+		t.Fatalf("the second program wrote agent.json: %v", err)
+	}
+	if st, err := faxprinter.LoadState(dir); err != nil || st.Port != 23456 {
+		t.Fatalf("the printer moved to %d (%v)", st.Port, err)
+	}
+}

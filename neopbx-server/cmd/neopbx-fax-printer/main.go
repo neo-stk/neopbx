@@ -259,6 +259,16 @@ func runCmd(args []string) int {
 		return 0
 	}
 	if *background {
+		// Only one program at sign-in a folder: launchd's and the one the app starts can start at once,
+		// and the second would move the printer to another port
+		locked, err := lockAgent(*dir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if !locked {
+			return 0
+		}
 		logToFolder(*dir)
 	}
 	st, err := faxprinter.LoadState(*dir)
