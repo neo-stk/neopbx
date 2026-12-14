@@ -23,7 +23,9 @@ for (const t of targets) {
 	const [os, arch] = t.split('-') as [string, string];
 	if (!GOOS[os] || !GOARCH[arch]) throw new Error(`unknown target ${t}: <mac|win|linux>-<x64|arm64>`);
 	const out = path.join(here, 'build', 'fax-printer', t, os === 'win' ? 'neopbx-fax-printer.exe' : 'neopbx-fax-printer');
-	execFileSync(process.env.GO ?? 'go', ['build', '-trimpath', '-ldflags=-s -w', '-o', out, './cmd/neopbx-fax-printer'], {
+	// Windows: a program without a console, so the printer at sign-in opens no window (and none a person could close)
+	const ldflags = os === 'win' ? '-ldflags=-s -w -H windowsgui' : '-ldflags=-s -w';
+	execFileSync(process.env.GO ?? 'go', ['build', '-trimpath', ldflags, '-o', out, './cmd/neopbx-fax-printer'], {
 		cwd: server,
 		stdio: 'inherit',
 		env: { ...process.env, GOOS: GOOS[os], GOARCH: GOARCH[arch], CGO_ENABLED: '0' }

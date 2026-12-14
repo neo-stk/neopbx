@@ -10,8 +10,10 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 
 build() {
-  local goos="$1" goarch="$2" file="$3"
-  (cd "$server" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" "$go" build -trimpath -ldflags='-s -w' \
+  local goos="$1" goarch="$2" file="$3" ldflags='-s -w'
+  # Windows: a program without a console, so starting it opens no window
+  [ "$goos" = windows ] && ldflags='-s -w -H windowsgui'
+  (cd "$server" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" "$go" build -trimpath -ldflags="$ldflags" \
     -o "$file" ./cmd/neopbx-fax-printer)
 }
 
