@@ -115,3 +115,52 @@ func init() {
 		},
 	)
 }
+
+func init() {
+	roles := contract.Roles("group_admin", "manager")
+	cases := []contract.Case{
+		{
+			Name: "step-up", Method: "POST", Path: "/api/auth/step-up", Roles: roles,
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
+		{
+			Name: "owner-step-up", Method: "POST", Path: "/api/auth/step-up", Roles: roles, As: "owner",
+			Body: map[string]any{"password": "{secret:e2e_password}"},
+		},
+	}
+	members := []struct{ team, username string }{{"sales", "d.fischer"}, {"support", "s.yilmaz"}}
+	for _, member := range members {
+		cases = append(cases, contract.Case{
+			Name: member.team + "-member", Path: "/api/users", Roles: roles, As: "owner",
+			Query: url.Values{"q": {member.username}},
+			Capture: map[string]string{
+				member.team + "_user":       "data.items[0].id",
+				member.team + "_department": "data.items[0].memberships[0].department_id",
+			},
+		})
+	}
+	for _, mode := range []struct{ name, clock, language string }{{"department", "24h", "de"}, {"company", "", ""}} {
+		if mode.name == "company" {
+			cases = append(cases, contract.Case{
+				Name: "enable-companies", Method: "PATCH", Path: "/api/settings/accounts", Roles: roles, As: "owner",
+				Body: map[string]any{"multi_company": true},
+			})
+		}
+		for _, member := range members {
+			prefix := mode.name + "-" + member.team + "-"
+			path := "/api/users/{" + member.team + "_user}"
+			cases = append(cases,
+				contract.Case{Name: prefix + "read-user", Path: path, Roles: roles},
+				contract.Case{Name: prefix + "update-user", Method: "PATCH", Path: path, Roles: roles, Body: map[string]any{"clock": mode.clock}},
+				contract.Case{Name: prefix + "sessions", Path: path + "/sessions", Roles: roles},
+				contract.Case{Name: prefix + "password-link", Method: "POST", Path: path + "/password-link", Roles: roles, CaptureSecret: map[string]string{"password_link": "data.url"}},
+			)
+			cases = append(cases, departmentScopeCases(prefix, member.team, mode.language, roles)...)
+		}
+	}
+	cases = append(cases, contract.Case{
+		Name: "restore-departments", Method: "PATCH", Path: "/api/settings/accounts", Roles: roles, As: "owner",
+		Body: map[string]any{"multi_company": false},
+	})
+	contract.Group("who-can-manage", cases...)
+}

@@ -33,8 +33,8 @@ package limits
 
 import (
 	"context"
-	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -152,13 +152,17 @@ func isRead(method string) bool { return method == http.MethodGet || method == h
 // or Write, anyone else's against API.
 func (s *Set) AppLevel(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api" && !strings.HasPrefix(r.URL.Path, "/api/") {
+		// The phone apps' association files are public and read the
+		// database, so they count against the address like signed-out API
+		// calls; other files under /.well-known (ACME) do not
+		association := r.URL.Path == "/.well-known/apple-app-site-association" || r.URL.Path == "/.well-known/assetlinks.json"
+		if !association && r.URL.Path != "/api" && !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}
 		var l *Limiter
 		switch {
-		case s.userKey(r) == "":
+		case association || s.userKey(r) == "":
 			l = s.API
 		case isRead(r.Method):
 			l = s.Read
@@ -177,12 +181,13 @@ func (s *Set) AppLevel(next http.Handler) http.Handler {
 // address), an IPv6 address as its /64, written "2001:db8:1:2::/64". Text
 // that is no address is its own key.
 func AddressKey(addr string) string {
-	ip := net.ParseIP(addr)
-	if ip == nil {
+	ip, err := netip.ParseAddr(addr)
+	if err != nil {
 		return addr
 	}
-	if v4 := ip.To4(); v4 != nil {
-		return v4.String()
+	ip = ip.WithZone("").Unmap()
+	if ip.Is4() {
+		return ip.String()
 	}
-	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	return netip.PrefixFrom(ip, 64).Masked().String()
 }

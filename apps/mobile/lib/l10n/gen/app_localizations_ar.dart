@@ -1606,6 +1606,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxPopupMore => 'خيارات إضافية';
 
   @override
+  String get desktopFaxPrintoutsLostOne => 'فُقدت مطبوعة واحدة عند إغلاق NeoPBX. اطبعها مرة أخرى.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'فُقدت $count مطبوعات عند إغلاق NeoPBX. اطبعها مرة أخرى.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => 'مطبوعة واحدة تنتظر';
 
   @override
@@ -1654,6 +1662,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'أوقف المسؤول طابعة الفاكس.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'لا يمكن لطابعة الفاكس استخدام المجلد الذي يحفظ فيه NeoPBX بياناته. تواصل مع المسؤول.';
 
   @override
   String desktopFaxStateReady(String name) {

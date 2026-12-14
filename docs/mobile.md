@@ -1565,6 +1565,8 @@ The repository holds no keys. A build with push needs:
   the Google services plugin and compiles in Firebase Messaging (`packages/telecom`,
   `TelecomFirebaseMessagingService`); without the file both stay out. The relay needs a service
   account of the same project with permission to send FCM messages.
+  CI builds a second debug APK with placeholder project data and checks the merged debug and
+  release manifests. It never installs or publishes that APK. The saved APK has no push project.
 - iOS: an App ID with Push Notifications, an APNs key (`.p8`) with its key id and team id for the
   relay, the `aps-environment` entitlement and your signing team, set in Xcode or an untracked
   xcconfig. `Info.plist` already has the `voip` and `audio` background modes.

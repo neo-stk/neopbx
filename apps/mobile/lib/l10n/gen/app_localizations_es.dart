@@ -1614,6 +1614,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopFaxPopupMore => 'Más opciones';
 
   @override
+  String get desktopFaxPrintoutsLostOne => 'Se perdió 1 impresión al cerrarse NeoPBX. Vuelve a imprimirla.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'Se perdieron $count impresiones al cerrarse NeoPBX. Vuelve a imprimirlas.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 impresión en espera';
 
   @override
@@ -1665,6 +1673,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Tu administrador ha desactivado la impresora de fax.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'La impresora de fax no puede usar la carpeta donde NeoPBX guarda sus datos. Consulta a tu administrador.';
 
   @override
   String desktopFaxStateReady(String name) {

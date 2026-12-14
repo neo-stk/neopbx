@@ -320,7 +320,7 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "test webhook", err)
 		return
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "webhook.tested", d.WebhookID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "webhook.tested", TargetType: "webhook", TargetID: d.WebhookID,
 			Details: map[string]any{"delivery_id": d.ID, "status": d.Status}})
 	})
@@ -390,7 +390,7 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "redeliver", err)
 		return
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "webhook.redelivered", d.WebhookID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "webhook.redelivered", TargetType: "webhook", TargetID: d.WebhookID,
 			Details: map[string]any{"delivery_id": d.ID, "event_type": d.EventType}})
 	})

@@ -416,8 +416,11 @@ func TestARunningFaxIsSentToTheSocketAtMostOnceASecond(t *testing.T) {
 		w.mu.Lock()
 		before := len(w.live)
 		w.mu.Unlock()
-		// A change every 100 ms for 1.5 s makes at most two or three
-		// messages, and the last change still arrives.
+		// A change every 100 ms for 1.5 s makes at most one message a
+		// second, and the last change still arrives. The bound follows the
+		// time the changes really took: on a slow runner the loop runs
+		// longer than 1.5 s, and a fourth message is then right (#1682).
+		start := time.Now()
 		for i := 1; i <= 15; i++ {
 			snd.reqs[0].Progress(engine.FaxProgress{FaxCall: engine.FaxCall{Direction: engine.FaxOut, Stage: engine.FaxTransferring, Page: 1, RateBPS: 9600 + i}})
 			time.Sleep(100 * time.Millisecond)
@@ -426,8 +429,9 @@ func TestARunningFaxIsSentToTheSocketAtMostOnceASecond(t *testing.T) {
 		w.mu.Lock()
 		n := len(w.live) - before
 		w.mu.Unlock()
-		if n < 1 || n > 3 {
-			t.Fatalf("%d messages for one fax within 1.5 s", n)
+		took := time.Since(start)
+		if most := int(took/time.Second) + 1; n < 1 || n > most {
+			t.Fatalf("%d messages for one fax within %v, at most %d", n, took.Round(time.Millisecond), most)
 		}
 		if got, _ := w.lastLive(t); got.RateBPS != 9615 || got.ID != idText(x.ID) || got.Stage != StageSending || got.Event != "progress" {
 			t.Fatalf("the last change did not arrive: %+v", got)

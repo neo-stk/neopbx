@@ -350,7 +350,7 @@ jobs:
       - name: ShellCheck of the install scripts
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x install/*.sh install/test/*.sh docker/entrypoint.sh docker/healthcheck.sh \
             appliance/*.sh appliance/test/*.sh appliance/rootfs/usr/lib/neopbx-appliance/*
 
@@ -597,11 +597,9 @@ jobs:
 
       # Read access to the layer cache the Asterisk build workflow keeps
       - if: steps.changed.outputs.build == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the tarball
         if: steps.changed.outputs.build == 'true'
@@ -702,11 +700,9 @@ jobs:
 
       - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       # The image of this checkout's recipe: pulled when the build workflow
       # published it, else built here with the registry's layer cache.
@@ -787,11 +783,9 @@ jobs:
 
       - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -835,12 +829,14 @@ jobs:
           npx -y npm@11.6.2 ci --no-audit --no-fund
           NEOPBX_KIT=1 npm run build
 
+      # Normally 16 s; two tries of 3 minutes fit the job's 25 minutes,
+      # three of 10 did not when the registry crawled (#1705)
       - name: Pull the Playwright image of the pinned version
-        run: .github/retry.sh 3 600 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('./web-ui/node_modules/@playwright/test/package.json').version")-noble"
+        run: .github/retry.sh 2 180 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('./web-ui/node_modules/@playwright/test/package.json').version")-noble"
 
       # The TURN relay of the relay run (coturnImage in calls/browsercalls/relay_test.go)
       - name: Pull the TURN relay's image
-        run: .github/retry.sh 3 300 docker pull --quiet coturn/coturn:4.7.0
+        run: .github/retry.sh 2 120 docker pull --quiet coturn/coturn:4.7.0
 
       - name: go vet with the browsercalls tag
         working-directory: neopbx-server
@@ -1046,11 +1042,9 @@ jobs:
 
       # get.sh pulls the Asterisk image of this checkout's recipe, which
       # the package keeps private until the first release
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Get the Asterisk image
         id: asterisk
@@ -1154,11 +1148,9 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       # Read access to the layer caches the publish workflows keep
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the Asterisk tarball
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -1253,11 +1245,9 @@ jobs:
       - name: Lint, render and check the chart
         run: deploy/helm/test/render.sh "$RUNNER_TEMP/helm-tools/schemas"
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Get Asterisk and build the server for this checkout
         id: images
@@ -1440,6 +1430,7 @@ jobs:
       - name: CUPS, its filters and ipptool for the fax printer
         if: runner.os == 'Linux' && contains(fromJSON(needs.changes.outputs.jobs), 'desktop-fax')
         run: |
+          bash .github/actions/apt/sources.sh
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cups cups-client cups-filters cups-ipp-utils ghostscript
           # and in sudo, as a computer's administrator is (the runner's sudo comes from a sudoers file,
@@ -1715,7 +1706,7 @@ jobs:
         if: matrix.arch == 'amd64'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x install/sbc/*.sh
 
       - name: Install, pair, run, uninstall
@@ -1771,14 +1762,12 @@ jobs:
       - name: ShellCheck integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/packages/call_engine/tool/asterisk_test/run.sh
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -2113,11 +2102,9 @@ jobs:
 
       - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -2603,6 +2590,10 @@ jobs:
         if: failure() && matrix.part == 'android'
         run: .github/test-stack/up.sh logs mobile || true
 
+      - name: Build with a placeholder push project and check the debug and release manifests
+        if: matrix.part == 'android'
+        run: python3 -I apps/mobile/tool/ci_android_fcm.py
+
   # Phone app calling integration test on an Android emulator against a seeded
   # NeoPBX server, Asterisk 24 and phonefarm: checks two-way audio by frequency,
   # hold, resume, DTMF, hang up and an incoming call from a farm phone.
@@ -2623,7 +2614,7 @@ jobs:
       - name: ShellCheck calling integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_calling.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -2658,11 +2649,9 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0
             libxcb-xinerama0 libxcb-xkb1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -2899,7 +2888,7 @@ jobs:
         if: matrix.part == 'linux'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh \
             apps/mobile/tool/policy_probe_check.sh
 
@@ -2938,11 +2927,9 @@ jobs:
           lpstat -r
 
       - if: matrix.part == 'linux'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         if: matrix.part == 'linux'
@@ -3163,7 +3150,7 @@ jobs:
         if: matrix.part == 'linux'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
             apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
 
@@ -3251,7 +3238,7 @@ jobs:
       - name: ShellCheck calling integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_car.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -3286,11 +3273,9 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0
             libxcb-xinerama0 libxcb-xkb1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -3501,7 +3486,7 @@ jobs:
       - name: ShellCheck push integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_push.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -3536,11 +3521,9 @@ jobs:
             libxcb-randr0 libxcb-render-util0 libxcb-shape0
             libxcb-xinerama0 libxcb-xkb1
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull the Asterisk image
         id: pull
@@ -3938,11 +3921,9 @@ jobs:
 
       - uses: ./.github/actions/go
 
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: The Asterisk image of this checkout
         run: docker/asterisk/get.sh
