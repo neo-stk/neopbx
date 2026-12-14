@@ -1592,6 +1592,24 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Не вдалося зберегти налаштування принтера. Налаштуйте принтер ще раз.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Додати сторінки';
+
+  @override
+  String get desktopFaxPopupAnother => 'Надійшов ще один документ';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Друк скасовано.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Завантаження сторінок';
+
+  @override
+  String get desktopFaxPopupMore => 'Інші параметри';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 роздруківка чекає';
 
   @override

@@ -66,7 +66,8 @@ flutter test integration_test/desktop_smoke_test.dart -d "$device" \
 printer="$PWD/build/test-printer"
 bash tool/fax_printer.sh "$printer" "$device"
 if [ "$device" = windows ]; then printer="$(cygpath -w "$printer")"; fi
-flutter test integration_test/desktop_fax_printer_test.dart -d "$device" \
+flutter drive -d "$device" --driver=test_driver/integration_test.dart \
+  --target=integration_test/desktop_fax_printer_test.dart \
   --dart-define="NEOPBX_TEST_PRINTER=$printer"
 
 # The runner hands --server= of the start to the app.
