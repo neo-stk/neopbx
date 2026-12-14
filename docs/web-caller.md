@@ -112,7 +112,9 @@ stops working. The softphone asks again when 40 % of the time is left.
 
 The audit log shows `webcaller.credentials_issued` under the extension's department. A new
 device with a client id also gets a `device.client_added` entry there. The server saves the
-change and its audit entries together. Reusing the same login adds no entries.
+change and its audit entries together. Reusing the same login adds no entries. The phone app's
+`POST /api/app/sip-credentials` writes `app_session.sip_credentials_issued` and, for a new device,
+`device.client_added` under the extension's department too.
 
 The login works only through the server's socket. The endpoints of web and app devices take SIP
 requests only from the addresses the server connects to Asterisk from (the loopback addresses), so

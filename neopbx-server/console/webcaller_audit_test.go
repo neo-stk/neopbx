@@ -1,6 +1,7 @@
 package console
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -16,7 +17,7 @@ func TestWebCallerAuditFollowsTheExtension(t *testing.T) {
 					owner.stepUp(ownerPassword)
 					owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "companies")
 				}
-				type group struct{ name, number, department, account, device string }
+				type group struct{ name, number, department, account, device, app string }
 				groups := []group{{name: "sales", number: "201"}, {name: "support", number: "301"}}
 				for index := range groups {
 					team := &groups[index]
@@ -34,18 +35,29 @@ func TestWebCallerAuditFollowsTheExtension(t *testing.T) {
 						}
 						team.device = reply.data()["device_id"].(string)
 					}
+					app := newPhoneApp(server)
+					pair := passwordTokens(t, app.request("POST", "/api/app/sign-in/password", "", "", map[string]any{
+						"username": username, "password": username + "-password", "install": map[string]string{"name": "Phone", "kind": "mobile"},
+					}))
+					team.app = app.request("POST", "/api/app/sip-credentials", pair.AccessToken, "", nil).want(t, 200, "app").data()["device_id"].(string)
 				}
 				for _, team := range groups {
 					manager := server.login(team.name, team.name+"-password", "192.0.2.62")
-					for _, action := range []string{"device.client_added", "webcaller.credentials_issued"} {
+					for action, devices := range map[string][]string{
+						"device.client_added":                {team.device, team.app},
+						"webcaller.credentials_issued":       {team.device},
+						"app_session.sip_credentials_issued": {team.app},
+					} {
 						rows := manager.do("GET", "/api/audit-log?action="+action, nil).want(t, 200, "audit").items()
-						if len(rows) != 1 {
-							t.Errorf("%s saw %d entries for %s, want one", team.name, len(rows), action)
+						if len(rows) != len(devices) {
+							t.Errorf("%s saw %d entries for %s, want %d", team.name, len(rows), action, len(devices))
 							continue
 						}
-						row := rows[0].(map[string]any)
-						if row["department_id"] != team.department || row["actor_id"] != team.account || row["target_id"] != team.device || row["target_type"] != "device" {
-							t.Errorf("%s saw %s for device %v of %v in %v", team.name, action, row["target_id"], row["actor_id"], row["department_id"])
+						for _, raw := range rows {
+							row := raw.(map[string]any)
+							if row["department_id"] != team.department || row["actor_id"] != team.account || !slices.Contains(devices, row["target_id"].(string)) || row["target_type"] != "device" {
+								t.Errorf("%s saw %s for device %v of %v in %v", team.name, action, row["target_id"], row["actor_id"], row["department_id"])
+							}
 						}
 					}
 				}

@@ -351,14 +351,14 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 		c, err = apps.IssueApp(r.Context(), *pr.App, func(tx *store.Tx, c Credential) error {
 			if c.Created {
 				if err := auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{
-					Action: "device.client_added", TargetType: "device", TargetID: c.DeviceID,
+					Action: "device.client_added", TargetType: "device", TargetID: c.DeviceID, DepartmentID: c.DepartmentID,
 					Details: map[string]any{"name": c.DeviceName, "client_kind": c.ClientKind},
 				}); err != nil {
 					return err
 				}
 			}
 			return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{
-				Action: "app_session.sip_credentials_issued", TargetType: "device", TargetID: c.DeviceID,
+				Action: "app_session.sip_credentials_issued", TargetType: "device", TargetID: c.DeviceID, DepartmentID: c.DepartmentID,
 				Details: map[string]any{"expires_at": httpx.TimeOf(c.ExpiresAt)}})
 		})
 	} else {
