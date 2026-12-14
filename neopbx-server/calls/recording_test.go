@@ -142,6 +142,12 @@ func TestMixedRecordingEndsBeforeTheNextConversation(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			t.Parallel()
 			parking := parkSetup(time.Minute)
+			// The recording store keeps extensions by number ids.
+			parking.Extensions = []calls.Extension{
+				{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+				{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+				{ID: "3", Number: "203", Name: "Carol", Devices: []calls.Device{{ID: "c1"}}},
+			}
 			pbx, service := recordingPBXWith(t, parking.Extensions, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}},
 				func(settings *recording.Settings) { settings.Stereo = false }, func(setup *calls.Setup) {
 					setup.Resolve = parking.Resolve
@@ -179,10 +185,10 @@ func TestMixedRecordingEndsBeforeTheNextConversation(t *testing.T) {
 				must(t, target.Answer(ctx))
 				must(t, consult.HearsOnly(ctx, carol.Tone()))
 				if operation == "merge" {
-					must(t, pbx.Engine().Merge(ctx, "c1", "c2", "bob"))
+					must(t, pbx.Engine().Merge(ctx, "c1", "c2", "2"))
 					must(t, agent.Resume(ctx))
 				} else {
-					must(t, pbx.Engine().JoinCalls(ctx, "c1", "c2", "bob"))
+					must(t, pbx.Engine().JoinCalls(ctx, "c1", "c2", "2"))
 				}
 			}
 			must(t, caller.Hears(ctx, carol.Tone()))

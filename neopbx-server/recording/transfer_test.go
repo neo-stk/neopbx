@@ -58,20 +58,32 @@ func (probe *recordingProbe) install(cfg *engine.Config) {
 }
 
 func TestTheOldMixEndsBeforeAdmittingAnotherParty(t *testing.T) {
-	for _, operation := range []string{"transfer", "join", "merge", "retry", "stop unavailable"} {
-		t.Run(operation, func(t *testing.T) {
+	for _, test := range []struct{ basis, operation string }{
+		{"rule", "transfer"}, {"rule", "join"}, {"rule", "merge"}, {"rule", "retry"}, {"rule", "stop unavailable"},
+		{"consent", "transfer"}, {"consent", "join"}, {"consent", "merge"}, {"consent", "stop unavailable"},
+	} {
+		operation := test.operation
+		t.Run(test.basis+"/"+operation, func(t *testing.T) {
 			probe := &recordingProbe{}
 			if operation == "retry" {
 				probe.failures = 1
 			} else if operation == "stop unavailable" {
 				probe.failures = 100
 			}
-			rules := []Rule{serverRule(ModeAlways), {ID: "2", Enabled: true, AppliesTo: AppliesExtension, TargetID: "3", Direction: DirectionAll, Mode: ModeOnDemand, Protect: true}}
+			// The party who joins is protected; the first conversation is
+			// recorded by a rule or because the caller said yes in a flow.
+			rules := []Rule{{ID: "2", Enabled: true, AppliesTo: AppliesExtension, TargetID: "3", Direction: DirectionAll, Mode: ModeOnDemand, Protect: true}}
+			if test.basis == "rule" {
+				rules = append(rules, serverRule(ModeAlways))
+			}
 			harness := newEngineHarness(t, rules, probe.install, func(settings *Settings) { settings.Stereo = false })
 			caller := harness.phone(harness.ext("1", "201", "10"), "a1", fake.Behaviour{})
 			agent := harness.phone(harness.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
 			target := harness.phone(harness.ext("3", "203", "10"), "c1", fake.Behaviour{AnswerAfter: time.Second})
 			caller.Dial("202")
+			if test.basis == "consent" {
+				harness.flowAnswer("yes", engine.Ref{})
+			}
 			harness.advance(5 * time.Second)
 			if !caller.TalksTo(agent) || !probe.live {
 				t.Fatal("first conversation not recorded")

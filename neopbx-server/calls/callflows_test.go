@@ -603,9 +603,23 @@ func TestCallFlowRecordsTheCallByTheCallersAnswer(t *testing.T) {
 // A yes is for the call (P100, #1390): Alice says yes in the flow, talks
 // with Bob, Bob hangs up first, the flow's way after the call plays her a
 // prompt alone and puts her through to Bob again, and that second
-// conversation is recorded too.
+// conversation is recorded too. With mixed recording and a first stop that
+// Asterisk refuses after a delay, the first file still ends with the first
+// conversation: the prompt after it is not in it.
 func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
-	t.Parallel()
+	for _, failedStop := range []bool{false, true} {
+		name := "stereo"
+		if failedStop {
+			name = "mixed with a failed stop"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			secondConversationAfterAYes(t, failedStop)
+		})
+	}
+}
+
+func secondConversationAfterAYes(t *testing.T, failedStop bool) {
 	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	toBob := &calling.Destination{Kind: calling.KindExtension, ID: "2"}
 	d := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
@@ -634,7 +648,12 @@ func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
 	pbx, svc := recordingPBXWith(t, []calls.Extension{
 		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
 		{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
-	}, nil, nil, func(s *calls.Setup) {
+	}, nil, func(settings *recording.Settings) { settings.Stereo = !failedStop }, func(s *calls.Setup) {
+		if failedStop {
+			s.Engine = func(_ *calls.PBX, config *engine.Config) {
+				config.Asterisk = &slowBridgeReply{Port: config.Asterisk, failStop: true}
+			}
+		}
 		s.Uploads = append(s.Uploads, sandbox.Upload{Dir: "/var/lib", Files: map[string][]byte{
 			fmt.Sprintf("neopbx/flow-test/%d.wav", int(flowMenuTone)): sandbox.ToneWAV([]float64{flowMenuTone}, 2*time.Second)}})
 		s.Resolve = func(number string) (engine.Destination, bool) {
@@ -690,6 +709,12 @@ func TestCallFlowRecordsTheSecondConversationAfterAYes(t *testing.T) {
 		for _, r := range rows {
 			if r.State == recording.StateReady && r.Reason == recording.ReasonFlow {
 				ready++
+			}
+			if len(recordings) == 0 || r.State != recording.StateReady || r.ID != recordings[0].RecordingID {
+				continue
+			}
+			if first := recordings[0]; r.DurationMS > first.EndedAt.Sub(first.StartedAt).Milliseconds()+1 {
+				t.Fatalf("the first file lasts %d ms, the first conversation %v", r.DurationMS, first.EndedAt.Sub(first.StartedAt))
 			}
 		}
 		if ready == 2 {
