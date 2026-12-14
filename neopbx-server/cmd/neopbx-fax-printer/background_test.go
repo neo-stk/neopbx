@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -440,5 +441,156 @@ func TestOnlyAnInstalledMacAppGetsTheSignInEntry(t *testing.T) {
 		if got := installedOnMac(program, home); got != want {
 			t.Errorf("%s: %v, want %v", program, got, want)
 		}
+	}
+}
+
+// The queue sends to the port in the printer's state, and the program at
+// sign-in cannot point the queue elsewhere: when another program holds that
+// port it never moves off it (P145). It ends with a failure, for the system
+// to start it again, and the stranger gets nothing of the account's.
+func TestAProgramAtSignInNeverLeavesTheQueuesPort(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	var mu sync.Mutex
+	var seen []string
+	stranger := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		seen = append(seen, r.URL.String()+" "+r.Header.Get("Authorization"))
+		mu.Unlock()
+	}))
+	defer stranger.Close()
+	port, _ := strconv.Atoi(stranger.URL[len("http://127.0.0.1:"):])
+	dir := t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: port, Registered: true, Queue: "NeoPBX_Fax"}); err != nil {
+		t.Fatal(err)
+	}
+	_, done := startProgram(t, dir)
+	select {
+	case err := <-done:
+		if code := exitCode(err); code != 1 {
+			t.Fatalf("the program ended with %d", code)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the program runs beside the stranger's port")
+	}
+	if st, err := faxprinter.LoadState(dir); err != nil || st.Port != port {
+		t.Fatalf("the printer moved to %d (%v)", st.Port, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "agent.json")); !os.IsNotExist(err) {
+		t.Fatalf("agent.json names the stranger's port: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) != 0 {
+		t.Fatalf("the stranger got %q", seen)
+	}
+}
+
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	if e, ok := err.(*exec.ExitError); ok {
+		return e.ExitCode()
+	}
+	return -1
+}
+
+// A folder that roams (a network home, a redirected AppData) is shared by
+// the account's computers, and one of them runs the printer at sign-in:
+// turning it on or off on another computer says which one, and does not
+// report success.
+func TestAnotherComputerRunningThePrinterIsNamed(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	if held, _ := lockHeldElsewhere(dir); held {
+		t.Fatal("a free folder counts as held")
+	}
+	// The other computer's program: its lock, its name, and no program that answers here
+	if locked, err := lockAgent(dir); err != nil || !locked {
+		t.Fatalf("lock: %v %v", locked, err)
+	}
+	defer func() { agentLock.Close(); agentLock = nil }()
+	if held, host := lockHeldElsewhere(dir); !held || host != "" {
+		t.Fatalf("this computer's own lock: %v %q", held, host)
+	}
+	if err := stopAgent(dir, false); err == nil || errors.As(err, new(errElsewhere)) {
+		t.Fatalf("off with a program that does not answer: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "agent.host"), []byte("frontdesk-02\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var e errElsewhere
+	if err := stopAgent(dir, false); !errors.As(err, &e) || e.host != "frontdesk-02" {
+		t.Fatalf("off: %v", err)
+	}
+	home := t.TempDir()
+	for _, verb := range []string{"on", "off"} {
+		cmd := exec.Command(os.Args[0], "background", verb, "--dir", dir)
+		cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "HOME="+home, "XDG_CONFIG_HOME="+filepath.Join(home, ".config"))
+		cmd.Stdin = strings.NewReader("")
+		out, err := cmd.Output()
+		if code := exitCode(err); code != 6 || strings.TrimSpace(string(out)) != `{"background":"elsewhere","host":"frontdesk-02"}` {
+			t.Fatalf("%s: %d %s", verb, code, out)
+		}
+	}
+	if entries, _ := os.ReadDir(filepath.Join(home, ".config")); len(entries) != 0 {
+		t.Fatalf("an entry at sign-in was written beside the other computer's: %v", entries)
+	}
+}
+
+// The app went without its uninstaller (moved to the bin on a Mac, deleted
+// by hand): at its next start the program at sign-in takes the printer
+// out, its entry at sign-in and its own copy too, and ends.
+func TestTheProgramAtSignInGoesWithItsApp(t *testing.T) {
+	if !canStartAgent() || runtime.GOOS == "windows" {
+		t.Skip("the background printer on Linux and macOS, unelevated")
+	}
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "NeoPBX", "fax-printer")
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(home, "Applications", "NeoPBX.app", "Contents", "MacOS", "NeoPBX")
+	if err := faxprinter.WriteOwnFile(appFile(dir), []byte(app)); err != nil {
+		t.Fatal(err)
+	}
+	a := &faxprinter.Autostart{Program: os.Args[0], Dir: dir, Home: home, GOOS: runtime.GOOS}
+	if err := a.Enable(); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "run", "--background", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "HOME="+home, "XDG_CONFIG_HOME=")
+	done := make(chan error, 1)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the program: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatal("the program runs on without its app")
+	}
+	if a.Enabled() {
+		t.Fatal("the entry at sign-in stayed")
+	}
+	for _, gone := range []string{"agent", "state.json", "agent.json"} {
+		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
+			t.Fatalf("%s stayed: %v", gone, err)
+		}
+	}
+	log, _ := os.ReadFile(filepath.Join(dir, "agent.log"))
+	if !strings.Contains(string(log), "NeoPBX is gone: its fax printer was taken out") {
+		t.Fatalf("agent.log: %s", log)
 	}
 }

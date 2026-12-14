@@ -63,6 +63,7 @@ const (
 // Job states of RFC 8011.
 const (
 	jobPending    = 3
+	jobHeld       = 4
 	jobProcessing = 5
 	jobCanceled   = 7
 	jobAborted    = 8

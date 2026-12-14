@@ -9,11 +9,14 @@ import (
 	"strings"
 )
 
-// Autostart starts the printer program at the account's sign-in (P94), so
-// a printout while the app is closed opens the app: an XDG autostart entry
-// on Linux, a launchd agent on macOS, a value of the account's Run key on
-// Windows. It runs as the account, never elevated, and goes with the
-// printer (turning it off, signing out of every phone system, uninstalling).
+// Autostart starts the printer program at the account's sign-in (P94,
+// P145) and, on Linux and macOS, again when it dies, so the queue's port
+// is the account's for the whole session: a launchd agent that is kept
+// alive on macOS; a systemd user service that restarts on Linux, or an XDG
+// autostart entry where there is no systemd for the account; a value of
+// the account's Run key on Windows. It runs as the account, never
+// elevated, and goes with the printer (turning it off, signing out of
+// every phone system, uninstalling).
 type Autostart struct {
 	// Program is the program to start; Dir the printer's folder.
 	Program, Dir string
@@ -26,6 +29,8 @@ type Autostart struct {
 	// RunKey writes the Windows Run value; Launchctl loads a macOS agent.
 	RunKey    RunKey
 	Launchctl func(args ...string) error
+	// Systemctl runs systemctl --user; nil where the account has no systemd user manager.
+	Systemctl func(args ...string) error
 }
 
 // RunKey is the account's Run key on Windows.
@@ -49,6 +54,47 @@ func (a *Autostart) desktopFile() string {
 	}
 	return filepath.Join(base, "autostart", AutostartName+".desktop")
 }
+
+func (a *Autostart) unitFile() string {
+	base := a.ConfigHome
+	if base == "" {
+		base = filepath.Join(a.Home, ".config")
+	}
+	return filepath.Join(base, "systemd", "user", AutostartName+".service")
+}
+
+// unitQuote quotes an argument of a unit's ExecStart: C-style escapes in
+// double quotes, with systemd's own specifiers (%) and variables ($)
+// doubled.
+func unitQuote(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`, `$`, `$$`, "\n", `\n`).Replace(s) + `"`
+}
+
+// Unit is the systemd user service: started with the account's user
+// manager and again whenever it fails or is killed. It ends on its own
+// only when the printer goes (exit 0), and at sign-out.
+func (a *Autostart) Unit() string {
+	exec := []string{unitQuote(a.Program)}
+	for _, arg := range a.Args() {
+		exec = append(exec, unitQuote(arg))
+	}
+	return strings.Join([]string{
+		"[Unit]",
+		"Description=NeoPBX Fax",
+		"",
+		"[Service]",
+		"ExecStart=" + strings.Join(exec, " "),
+		"Restart=on-failure",
+		"RestartSec=5",
+		"",
+		"[Install]",
+		"WantedBy=default.target",
+		"",
+	}, "\n")
+}
+
+// UnitName is the systemd user service's name.
+const UnitName = AutostartName + ".service"
 
 func (a *Autostart) plistFile() string {
 	return filepath.Join(a.Home, "Library", "LaunchAgents", AutostartName+".plist")
@@ -99,6 +145,11 @@ func (a *Autostart) Plist() string {
 ` + args.String() + `	</array>
 	<key>RunAtLoad</key>
 	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
 	<key>ProcessType</key>
 	<string>Background</string>
 </dict>
@@ -130,17 +181,43 @@ func (a *Autostart) Enable() error {
 		}
 		return a.RunKey.Set("NeoPBX Fax", a.RunValue())
 	case "darwin":
-		if err := writeOwn(a.plistFile(), a.Plist()); err != nil {
+		// launchd loads it at the next sign-in, or now through Start
+		return writeOwn(a.plistFile(), a.Plist())
+	default:
+		if a.Systemctl == nil {
+			return writeOwn(a.desktopFile(), a.DesktopEntry())
+		}
+		if err := writeOwn(a.unitFile(), a.Unit()); err != nil {
 			return err
 		}
-		if a.Launchctl != nil {
-			// Loaded for this session too; an agent loaded already stays as it is
-			_ = a.Launchctl("bootstrap", fmt.Sprintf("gui/%d", os.Getuid()), a.plistFile())
+		if err := a.Systemctl("daemon-reload"); err != nil {
+			return err
+		}
+		if err := a.Systemctl("enable", UnitName); err != nil {
+			return err
+		}
+		// One way to start it: an entry from before systemd took over goes
+		if err := os.Remove(a.desktopFile()); err != nil && !os.IsNotExist(err) {
+			return err
 		}
 		return nil
-	default:
-		return writeOwn(a.desktopFile(), a.DesktopEntry())
 	}
+}
+
+// Start starts the program now the way the system starts it, so the
+// system starts it again when it dies; false where nothing does that (the
+// XDG entry, Windows' Run key), and the caller starts it.
+func (a *Autostart) Start() (bool, error) {
+	switch {
+	case a.GOOS == "darwin" && a.Launchctl != nil:
+		// Loaded afresh, so launchd runs the program the agent names now (RunAtLoad starts it)
+		domain := fmt.Sprintf("gui/%d", os.Getuid())
+		_ = a.Launchctl("bootout", domain+"/"+AutostartName)
+		return true, a.Launchctl("bootstrap", domain, a.plistFile())
+	case a.GOOS == "linux" && a.Systemctl != nil:
+		return true, a.Systemctl("restart", UnitName)
+	}
+	return false, nil
 }
 
 // Disable stops starting the program at sign-in.
@@ -160,8 +237,16 @@ func (a *Autostart) Disable() error {
 		}
 		return nil
 	default:
-		if err := os.Remove(a.desktopFile()); err != nil && !os.IsNotExist(err) {
-			return err
+		if a.Systemctl != nil {
+			_ = a.Systemctl("disable", "--now", UnitName)
+		}
+		for _, f := range []string{a.desktopFile(), a.unitFile()} {
+			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+		if a.Systemctl != nil {
+			_ = a.Systemctl("daemon-reload")
 		}
 		return nil
 	}
@@ -176,8 +261,12 @@ func (a *Autostart) Enabled() bool {
 		_, err := os.Stat(a.plistFile())
 		return err == nil
 	default:
-		_, err := os.Stat(a.desktopFile())
-		return err == nil
+		for _, f := range []string{a.desktopFile(), a.unitFile()} {
+			if _, err := os.Stat(f); err == nil {
+				return true
+			}
+		}
+		return false
 	}
 }
 

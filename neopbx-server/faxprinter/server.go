@@ -59,6 +59,9 @@ type Server struct {
 	WakeEvery time.Duration
 	// Quit ends the program at sign-in (POST /app/agent/quit); nil where the app's end ends it.
 	Quit func()
+	// Dir is the printer's folder: where the program at sign-in keeps its
+	// AgentMode, and where jobs held in CUPS are noted (P145).
+	Dir string
 
 	port          int
 	srv           *http.Server
@@ -77,6 +80,37 @@ type Server struct {
 	refusedLogged  int
 	refusedSkipped int
 	lastWake       atomic.Int64
+	modeMu         sync.Mutex
+	mode           *AgentMode
+}
+
+// Mode is what the program at sign-in does with a print while no app follows it.
+func (s *Server) Mode() AgentMode {
+	s.modeMu.Lock()
+	defer s.modeMu.Unlock()
+	if s.mode == nil {
+		m := AgentMode{OpenApp: true}
+		if s.Background && s.Dir != "" {
+			m = LoadAgentMode(s.Dir)
+		}
+		s.mode = &m
+	}
+	return *s.mode
+}
+
+func (s *Server) setMode(change func(*AgentMode)) error {
+	m := s.Mode()
+	change(&m)
+	s.modeMu.Lock()
+	defer s.modeMu.Unlock()
+	if *s.mode == m {
+		return nil
+	}
+	s.mode = &m
+	if !s.Background || s.Dir == "" {
+		return nil
+	}
+	return SaveAgentMode(s.Dir, m)
 }
 
 // AppConnected reports whether an app follows the channel's events.
@@ -84,7 +118,7 @@ func (s *Server) AppConnected() bool { return s.appClients.Load() > 0 }
 
 // Knock opens the app when none is connected, at most once in WakeEvery.
 func (s *Server) Knock() {
-	if s.Wake == nil || s.AppConnected() {
+	if m := s.Mode(); s.Wake == nil || s.AppConnected() || !m.OpenApp || m.SignedOut {
 		return
 	}
 	every := s.WakeEvery
@@ -362,7 +396,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	operation := binary.BigEndian.Uint16(head[2:])
 	delivery := operation == opPrintJob || operation == opCreateJob || operation == opSendDocument
 	detached := s.Background && !s.AppConnected()
-	if delivery && !s.Control.accepting() && !detached {
+	// Signed in with "Take printouts while NeoPBX is closed" off: the program
+	// takes the print itself, and the app offers it at its next start (P145)
+	alone := false
+	if m := s.Mode(); detached && !m.OpenApp && !m.SignedOut {
+		alone, detached = true, false
+	}
+	if delivery && !alone && !s.Control.accepting() && !detached {
 		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
 		return
 	}
@@ -405,7 +445,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
 	}
-	if held || s.Background && delivery && (detached || !s.AppConnected()) {
+	if held || s.Background && delivery && !s.AppConnected() && !alone {
 		s.Knock()
 		w.Header().Set("Content-Type", "application/ipp")
 		_, _ = w.Write(s.Printer.Busy(append(head, rest...)))
@@ -414,6 +454,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized, work: work}
 	if operation == opPrintJob || operation == opSendDocument {
 		ctx.Delivery = s.Control.delivery()
+		if alone {
+			// Never opened by itself: no one asked for it on screen
+			if ctx.Delivery == nil {
+				ctx.Delivery = &Delivery{}
+			}
+			ctx.Delivery.OfferOnly = true
+		}
 	}
 	answer := s.Printer.Handle(append(head, rest...), ctx)
 	if s.Debug && s.Log != nil {
@@ -551,6 +598,20 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
+	case path == "/agent/mode" && r.Method == http.MethodPost && s.Quit != nil:
+		// The app's setting "Take printouts while NeoPBX is closed": open the app for a print, or take it
+		var in struct {
+			OpenApp *bool `json:"open_app"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil || in.OpenApp == nil {
+			plain(w, 400, "Bad request.")
+			return
+		}
+		if err := s.setMode(func(m *AgentMode) { m.OpenApp = *in.OpenApp }); err != nil {
+			plain(w, 500, "The mode was not saved.")
+			return
+		}
+		w.WriteHeader(204)
 	case path == "/agent/quit" && r.Method == http.MethodPost && s.Quit != nil:
 		// ?discard=1: the person removes the app (the uninstaller), and the printouts go with it
 		if r.URL.Query().Get("discard") == "1" {
@@ -587,6 +648,16 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 			st = s.Control.Leave(in.Admin)
 		default:
 			st = s.Control.Apply(false, in.Admin)
+		}
+		// Signed out with prints that wait in the queue: they stay there, and nothing opens the app for them
+		if err := s.setMode(func(m *AgentMode) { m.SignedOut = in.Keep && st.State == StateKept }); err != nil && s.Log != nil {
+			s.Log("the printer's mode was not saved: " + err.Error())
+		}
+		// The queue sends here again: what an earlier program held in it goes on
+		if st.State == StateReady && s.Dir != "" {
+			if err := s.Control.ReleaseHeld(s.Dir, s.port); err != nil && s.Log != nil {
+				s.Log(redact("held prints not released: "+err.Error(), s.secret()))
+			}
 		}
 		if st.State != StateReady && st.State != StateOff {
 			st.Waiting = s.Control.Waiting()

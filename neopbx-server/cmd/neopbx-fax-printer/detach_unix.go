@@ -20,24 +20,23 @@ func runKey() faxprinter.RunKey { return nil }
 
 func canStartAgent() bool { return os.Geteuid() != 0 }
 
-// lockAgent takes the printer folder's lock for the program at sign-in:
-// false when another program holds it. The system lets go of it when the
+// lockFolder takes the printer folder's lock for the program at sign-in:
+// nil when another program holds it. The system lets go of it when the
 // program ends, however it ends.
-func lockAgent(dir string) (bool, error) {
+func lockFolder(dir string) (*os.File, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return false, err
+		return nil, err
 	}
 	f, err := os.OpenFile(filepath.Join(dir, "agent.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		f.Close()
 		if err == syscall.EWOULDBLOCK {
-			return false, nil
+			return nil, nil
 		}
-		return false, err
+		return nil, err
 	}
-	agentLock = f
-	return true, nil
+	return f, nil
 }

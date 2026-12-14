@@ -546,3 +546,61 @@ func processingJob(jobs map[int32]queuedJob) (int32, time.Time) {
 	}
 	return processing, created
 }
+
+// The job operations the account may do on its own jobs.
+const (
+	cupsHoldJob    = 0x000c
+	cupsReleaseJob = 0x000d
+)
+
+// HoldWaiting holds the account's jobs that wait in its queue, also one
+// CUPS is sending right now, so CUPS sends none of them while the printer
+// program is not there to answer on its port (P145). It returns the jobs
+// it held; a job that ended meanwhile is left out.
+func (c *CUPS) HoldWaiting(r Registration) ([]int32, error) {
+	jobs, err := c.waitingJobs(r)
+	if err != nil {
+		return nil, err
+	}
+	var held []int32
+	var first error
+	for id, job := range jobs {
+		if job.state == jobHeld {
+			continue
+		}
+		a, err := c.request("/jobs/", cupsHoldJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
+			aInt("job-id", id), aKw("job-hold-until", "indefinite")}, nil)
+		if err == nil {
+			err = c.refusal(a)
+		}
+		if err != nil {
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		held = append(held, id)
+	}
+	slices.Sort(held)
+	return held, first
+}
+
+// Release lets CUPS send the jobs HoldWaiting held, once the printer
+// program answers on the queue's port again. A job that is gone or no
+// longer held is left alone.
+func (c *CUPS) Release(r Registration, ids []int32) error {
+	if c.Socket == "" || r.Queue == "" {
+		return ErrNoSpooler
+	}
+	var first error
+	for _, id := range ids {
+		a, err := c.request("/jobs/", cupsReleaseJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue), aInt("job-id", id)}, nil)
+		if err == nil && a.status != statusNotFound && a.status != statusNotPossible {
+			err = c.refusal(a)
+		}
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
