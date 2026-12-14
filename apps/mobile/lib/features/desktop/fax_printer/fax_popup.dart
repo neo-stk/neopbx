@@ -332,6 +332,8 @@ class _FaxPopupState extends State<_FaxPopup> {
                                 ),
                               if (boxes.length > 1)
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
                                   children: [
                                     Text(l10n.faxFrom, style: NeoText.body.copyWith(color: colors.ink2)),
                                     const SizedBox(width: NeoSpace.s4),
