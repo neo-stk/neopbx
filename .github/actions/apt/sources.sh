@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Adds Ubuntu's own archive to apt's sources when the runner's image lacks
-# it. Some ubuntu-26.04 images (20261207) list only packages.microsoft.com,
-# so "apt-get install" finds none of Ubuntu's packages ("Unable to locate
-# package").
+# Leaves the runner image's Microsoft feeds out of apt's sources: no job
+# installs from them, and packages.microsoft.com answered 403 for 26.04,
+# which failed "apt-get update" and the job with it (#1464). Then adds
+# Ubuntu's own archive when the image lacks it. Some ubuntu-26.04 images
+# (20261207) list only packages.microsoft.com, so "apt-get install" finds
+# none of Ubuntu's packages ("Unable to locate package").
 #
 #   sources.sh            (needs sudo)
 set -euo pipefail
