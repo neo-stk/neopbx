@@ -275,10 +275,15 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "settings", err)
 		return
 	}
+	nav, policy, err := access.AccountNav(ctx, h.d.Store, p.Grants, func(key string) string { return kit.T(r, key, nil) })
+	if err != nil {
+		routeutil.Internal(w, r, "navigation", err)
+		return
+	}
 	st := h.brand.State()
 	out := bootstrap{
 		User: user, Permissions: p.Grants.Permissions(), IsOwner: !p.Grants.Restricted && p.Grants.Owner,
-		Nav:  h.builtPages(access.Nav(p.Grants, func(key string) string { return kit.T(r, key, nil) })),
+		Nav: h.builtPages(nav), Access: policy,
 		Lang: langInfo{Code: lang, Dir: dir(lang), StringsURL: h.stringsURL(lang), Available: available},
 		Branding: brandingInfo{
 			AppName: st.Settings.ShownAppName(), AppDescription: st.Settings.AppDescription, ThemeMode: st.Settings.ShownThemeMode(),
@@ -297,10 +302,6 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 		if _, ready, err := h.d.Mail.Ready(ctx, nil); err == nil {
 			out.MailReady = ready
 		}
-	}
-	if !p.Grants.Owner {
-		policy := access.Panel(p.Grants)
-		out.Access = &policy
 	}
 	if p.Impersonator != nil && p.Session != nil {
 		out.Impersonation = &impersonationBanner{
