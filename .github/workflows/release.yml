@@ -152,10 +152,7 @@ jobs:
           ref: ${{ needs.check.outputs.tag }}
           fetch-depth: 1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
