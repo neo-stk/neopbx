@@ -385,9 +385,17 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
   }
 
   private var right = true
+  /// The fax window (lib/features/desktop/fax_printer/fax_popup.dart) keeps
+  /// its engine between printouts: closing only hides it.
   private var faxWindow: NSWindow?
 
   private func faxPopup(width: CGFloat, height: CGFloat) {
+    if let window = faxWindow {
+      window.level = .floating
+      NSApp.activate(ignoringOtherApps: true)
+      window.makeKeyAndOrderFront(nil)
+      return
+    }
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                           styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
@@ -516,8 +524,7 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
                height: CGFloat((args["height"] as? NSNumber)?.doubleValue ?? 720))
       result(nil)
     case "closeFaxPopup":
-      faxWindow?.close()
-      faxWindow = nil
+      faxWindow?.orderOut(nil)
       result(nil)
     case "popup":
       let args = call.arguments as? [String: Any] ?? [:]

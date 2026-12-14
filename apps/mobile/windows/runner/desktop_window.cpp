@@ -252,8 +252,18 @@ int IntArg(const EncodableMap* args, const char* name, int fallback) {
   return fallback;
 }
 
+// The fax window (lib/features/desktop/fax_printer/fax_popup.dart) keeps its
+// engine between printouts: closing only hides it, and the next printout
+// shows it again. Its engine goes with the main window.
 class FaxWindow : public Win32Window {
  public:
+  void Present() {
+    HWND window = GetHandle();
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+    SetForegroundWindow(window);
+    SetFocus(controller_->view()->GetNativeWindow());
+  }
+
   bool Open(int width, int height) {
     if (!Create(L"NeoPBX Fax", Point(0, 0), Size(width, height))) return false;
     HWND window = GetHandle();
@@ -273,9 +283,7 @@ class FaxWindow : public Win32Window {
     if (!controller_->engine() || !controller_->view()) return false;
     SetChildContent(controller_->view()->GetNativeWindow());
     controller_->engine()->SetNextFrameCallback([this]() {
-      ShowWindow(GetHandle(), SW_SHOW);
-      SetForegroundWindow(GetHandle());
-      SetFocus(controller_->view()->GetNativeWindow());
+      if (shown_) Present();
     });
     controller_->ForceRedraw();
     return true;
@@ -301,11 +309,17 @@ class FaxWindow : public Win32Window {
 
  private:
   std::unique_ptr<flutter::FlutterViewController> controller_;
+
+ public:
+  // Whether the app wants the window on screen; the first frame shows it.
+  bool shown_ = true;
 };
 
 std::unique_ptr<FaxWindow> fax_window;
 
 }  // namespace
+
+void CloseDesktopFaxWindow() { fax_window.reset(); }
 
 void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND window) {
   g_state.window = window;
@@ -353,6 +367,12 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       Undock();
       result->Success();
     } else if (method == "faxPopup") {
+      if (fax_window) {
+        fax_window->shown_ = true;
+        fax_window->Present();
+        result->Success();
+        return;
+      }
       fax_window = std::make_unique<FaxWindow>();
       if (!fax_window->Open(IntArg(args, "width", 392), IntArg(args, "height", 720))) {
         fax_window.reset();
@@ -361,7 +381,10 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       }
       result->Success();
     } else if (method == "closeFaxPopup") {
-      fax_window.reset();
+      if (fax_window) {
+        fax_window->shown_ = false;
+        ShowWindow(fax_window->GetHandle(), SW_HIDE);
+      }
       result->Success();
     } else if (method == "popup") {
       const auto* width = Arg(args, "width");
