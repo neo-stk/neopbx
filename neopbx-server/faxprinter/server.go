@@ -60,15 +60,18 @@ type Server struct {
 	// Quit ends the program at sign-in (POST /app/agent/quit); nil where the app's end ends it.
 	Quit func()
 
-	port           int
-	srv            *http.Server
-	ln             net.Listener
-	mu             sync.Mutex
-	closed         bool
-	secretMu       sync.RWMutex
-	secretChanged  bool
-	printerMu      sync.Mutex
-	appClients     atomic.Int32
+	port          int
+	srv           *http.Server
+	ln            net.Listener
+	mu            sync.Mutex
+	closed        bool
+	secretMu      sync.RWMutex
+	secretChanged bool
+	printerMu     sync.Mutex
+	appClients    atomic.Int32
+	// Lost is the program at sign-in's count of printouts the program before it held when it ended
+	// (#1566): it has no first line, so GET /app/printer says it until the app took it (POST /app/lost)
+	Lost           atomic.Int64
 	refusedMu      sync.Mutex
 	refusedSince   time.Time
 	refusedLogged  int
@@ -528,7 +531,12 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		status := s.Control.Status()
 		status.Waiting = s.Control.Waiting()
 		_, status.Pending = s.Jobs.snapshot()
+		status.Lost = int(s.Lost.Load())
 		writeJSON(w, 200, status)
+	case path == "/lost" && r.Method == http.MethodPost:
+		// The app said how many were lost
+		s.Lost.Store(0)
+		w.WriteHeader(204)
 	case path == "/quit" && r.Method == http.MethodPost:
 		var in struct {
 			Action string `json:"action"`

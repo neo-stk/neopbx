@@ -360,3 +360,46 @@ func TestTheTokenNeverReachesTheSignInLog(t *testing.T) {
 		t.Fatalf("the token is in agent.log: %s", b)
 	}
 }
+
+// The program at sign-in prints no first line: it says how many printouts
+// the program before it held when it ended (a shutdown, a sign-out, a
+// crash) in GET /app/printer until the app took the count.
+func TestTheProgramAtSignInSaysHowManyPrintoutsWereLost(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	if err := faxprinter.SaveHeld(dir, 3); err != nil {
+		t.Fatal(err)
+	}
+	startProgram(t, dir)
+	a := waitLive(t, dir)
+	lost := func() int {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/app/printer", a.Port), nil)
+		req.Header.Set("Authorization", "Bearer "+a.Token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var st struct{ Lost int }
+		if err := json.NewDecoder(res.Body).Decode(&st); err != nil {
+			t.Fatal(err)
+		}
+		return st.Lost
+	}
+	if n := lost(); n != 3 {
+		t.Fatalf("lost %d, want 3", n)
+	}
+	req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/app/lost", a.Port), nil)
+	req.Header.Set("Authorization", "Bearer "+a.Token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode != 204 {
+		t.Fatalf("taking the count: %v %v", res, err)
+	}
+	res.Body.Close()
+	if n := lost(); n != 0 {
+		t.Fatalf("lost %d after the app took it", n)
+	}
+}

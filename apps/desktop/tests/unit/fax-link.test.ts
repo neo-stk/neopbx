@@ -117,6 +117,7 @@ describe('the link to the printer at sign-in', () => {
 		let early = false;
 		let enabled = false;
 		let held = true;
+		let lostTaken = 0;
 		const srv = http.createServer((req, res) => {
 			const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
 			if (proof) {
@@ -142,9 +143,14 @@ describe('the link to the printer at sign-in', () => {
 				setTimeout(() => fs.unlinkSync(path.join(dir, 'agent.json')), 100);
 			}
 			if (req.url === '/app/printer' && req.method === 'POST') enabled = true;
+			if (req.url === '/app/lost' && req.method === 'POST') {
+				lostTaken++;
+				res.writeHead(204);
+				return res.end();
+			}
 			if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
 			res.writeHead(200, { 'Content-Type': 'application/json' });
-			res.end(req.url === '/app/printer' ? '{"state":"ready","name":"NeoPBX Fax","waiting":{"count":2,"since":"2026-12-01T08:00:00Z"}}' : '[]');
+			res.end(req.url === '/app/printer' ? `{"state":"ready","name":"NeoPBX Fax","waiting":{"count":2,"since":"2026-12-01T08:00:00Z"}${lostTaken ? '' : ',"lost":2'}}` : '[]');
 		});
 		await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
 		const port = (srv.address() as { port: number }).port;
@@ -158,6 +164,10 @@ describe('the link to the printer at sign-in', () => {
 		expect(await link.attach()).toBe(true);
 		expect(link.agentVersion).toBe('b1');
 		expect(link.waiting).toEqual({ count: 2, since: '2026-12-01T08:00:00Z' });
+		// The program at sign-in says how many the one before lost, until the app takes it
+		expect(link.takeLost()).toBe(2);
+		expect(link.takeLost()).toBe(0);
+		await expect.poll(() => lostTaken).toBe(1);
 		await link.status();
 		await link.apply(true);
 		await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(0);
