@@ -1592,6 +1592,24 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Tulostimen asetuksia ei voitu tallentaa. Määritä tulostin uudelleen.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Lisää sivut';
+
+  @override
+  String get desktopFaxPopupAnother => 'Uusi tuloste saapui';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Tulostus peruttiin.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Haetaan sivuja';
+
+  @override
+  String get desktopFaxPopupMore => 'Lisää vaihtoehtoja';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 tuloste odottaa';
 
   @override

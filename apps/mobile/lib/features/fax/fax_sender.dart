@@ -31,11 +31,21 @@ final faxSenderSeedProvider = NotifierProvider<FaxSenderSeed, FaxSenderSeedValue
 final openFaxDraftsProvider = Provider((ref) => <Object>{});
 
 class FaxSenderSeedValue {
-  const FaxSenderSeedValue({required this.documents, this.onDone, this.onDetached, this.printoutId, this.systemId});
+  const FaxSenderSeedValue({
+    required this.documents,
+    this.onDone,
+    this.onDetached,
+    this.printoutId,
+    this.systemId,
+    this.recipient,
+    this.boxId,
+  });
 
   final List<FaxDocument> documents;
   final String? printoutId;
   final String? systemId;
+  final FaxContact? recipient;
+  final String? boxId;
   final void Function(bool sent)? onDetached;
 
   /// Called once the sender sent them (true) or was closed (false), so the
@@ -92,6 +102,15 @@ class FaxContact {
   final String number;
 }
 
+Future<bool> faxEmergency(Future<String?> Function(String) check, String number) async {
+  if (number.isEmpty) return false;
+  try {
+    return await check(number).timeout(const Duration(seconds: 2)) != null;
+  } on Object {
+    return false;
+  }
+}
+
 /// "Send fax": the number or a contact, the box, the documents in an order
 /// the person can change (PDFs, pictures and scans become one fax), an
 /// optional cover page with a note, and the pages as the recipient gets
@@ -136,6 +155,15 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
     _drafts.add(this);
     if (widget.name.isNotEmpty && widget.number.isNotEmpty) _contact = FaxContact(widget.name, widget.number);
     _seed = ref.read(faxSenderSeedProvider);
+    _boxId = _seed?.boxId;
+    final recipient = _seed?.recipient;
+    if (recipient != null) {
+      if (recipient.name.isEmpty) {
+        _to.text = recipient.number;
+      } else {
+        _contact = recipient;
+      }
+    }
     if (_seed != null) _docs.addAll(_seed!.documents);
     if (_seed?.printoutId != null) _printed = _docs.first;
     // Taken once, after the first frame (no provider changes while building).
@@ -182,14 +210,7 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
 
   /// The person's emergency numbers stay calls: refused here, before the
   /// server is asked and never handed to the dialer (as in the web caller).
-  Future<bool> _emergency(String number) async {
-    if (number.isEmpty) return false;
-    try {
-      return await ref.read(emergencyNumberProvider)(number).timeout(const Duration(seconds: 2)) != null;
-    } on Object {
-      return false;
-    }
-  }
+  Future<bool> _emergency(String number) => faxEmergency(ref.read(emergencyNumberProvider), number);
 
   Future<void> _runPreview() async {
     if (!_canUseSeed(ref.read(activeSystemProvider))) return;
@@ -230,7 +251,7 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
       setState(() {
         _previewing = false;
         // Refusals of the number keep the pages: the documents are fine.
-        if (!_numberRefusal(e.code)) _preview = null;
+        if (!faxNumberRefusal(e.code)) _preview = null;
         _problem = faxRefusalText(context.l10n, e, ref.read(faxLimitsProvider).value);
       });
     } on Object {
@@ -691,7 +712,7 @@ String faxRefusalText(AppLocalizations l10n, ApiException e, FaxUploadLimits? li
   };
 }
 
-bool _numberRefusal(String code) =>
+bool faxNumberRefusal(String code) =>
     code.startsWith('fax_recipient_') || code == 'fax_number_not_allowed' || code == 'fax_number_unreachable';
 
 String _megabytes(int bytes) => '${(bytes / 1000000).round()} MB';
@@ -818,6 +839,8 @@ void openFaxSenderWithDocuments(
   void Function(bool sent)? onDetached,
   String? printoutId,
   String? systemId,
+  FaxContact? recipient,
+  String? boxId,
 }) {
   read(faxSenderSeedProvider.notifier).set(
     FaxSenderSeedValue(
@@ -826,6 +849,8 @@ void openFaxSenderWithDocuments(
       onDetached: onDetached,
       printoutId: printoutId,
       systemId: systemId,
+      recipient: recipient,
+      boxId: boxId,
     ),
   );
   if (isDesktopPlatform) {

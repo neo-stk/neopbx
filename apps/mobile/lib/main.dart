@@ -12,11 +12,13 @@ import 'core/platform/desktop_platform.dart';
 import 'core/storage/stores.dart';
 import 'features/car/car_wiring.dart';
 import 'features/desktop/desktop_providers.dart';
+import 'features/desktop/fax_printer/fax_popup.dart';
 import 'features/desktop/strip/strip_state.dart';
 import 'features/desktop/window/window_place.dart';
 import 'features/push/push_providers.dart';
 
 Future<void> main() async {
+  if (isDesktopPlatform && runFaxPopup()) return;
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicences();
   final container = createAppContainer();
