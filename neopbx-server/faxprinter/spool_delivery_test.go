@@ -183,3 +183,57 @@ func TestWindowsHoldsNewPrintsWhileAnOldFileWaitsForSignIn(t *testing.T) {
 		t.Fatalf("old file after sign-in: %+v", list)
 	}
 }
+
+// When the spooler cannot be read at sign-in, a job that waited from before
+// can carry a later time (the clock went back): every job the program first
+// sees after that is an offer, and only a print made after it opens.
+func TestWindowsOffersEveryJobUntilTheSpoolerWasRead(t *testing.T) {
+	dir := t.TempDir()
+	jobs := NewJobs()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	before := time.Now().UTC().Truncate(time.Millisecond)
+	now := before
+	queue := &fakeSpooler{file: file, content: map[uint32]string{}, submitted: map[uint32]time.Time{}, snapshotErr: errors.New("spooler unavailable")}
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: queue, Tick: time.Millisecond,
+		Render: func(pdf, out string) ([]string, error) {
+			path := filepath.Join(out, "page.png")
+			return []string{path}, os.WriteFile(path, page, 0600)
+		}}
+	control := &Control{Setup: &fakeSetup{in: true}, Manage: true, clock: func() time.Time { return now }}
+	control.AttachSpool(spool)
+	if got := control.Apply(true, false); got.State != StateReady || got.Waiting != nil {
+		t.Fatalf("activation without the spooler: %+v", got)
+	}
+	jobs.pause(false, false)
+	queue.mu.Lock()
+	queue.snapshotErr = nil
+	queue.content[7], queue.submitted[7] = "waited, clock went back", before.Add(time.Second)
+	queue.jobs = []uint32{7}
+	queue.mu.Unlock()
+	now = before.Add(5 * time.Second)
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	wait := func(n int) []*Printout {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); len(jobs.List()) < n && time.Now().Before(deadline); {
+			time.Sleep(5 * time.Millisecond)
+		}
+		list := jobs.List()
+		if len(list) != n {
+			t.Fatalf("got %d printouts, want %d", len(list), n)
+		}
+		return list
+	}
+	if list := wait(1); list[0].Delivery == nil || !list[0].Delivery.OfferOnly {
+		t.Fatalf("job from before the read: %+v", list[0].Delivery)
+	}
+	queue.mu.Lock()
+	queue.content[8], queue.submitted[8] = "new", before.Add(2*time.Second)
+	queue.jobs = []uint32{8}
+	queue.mu.Unlock()
+	if list := wait(2); list[1].Delivery == nil || list[1].Delivery.OfferOnly {
+		t.Fatalf("print after the read: %+v", list[1].Delivery)
+	}
+}

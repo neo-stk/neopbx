@@ -118,7 +118,9 @@ type Control struct {
 	offerIDs    map[int32]bool
 	spool       *Spool
 	spoolOffers map[uint32]time.Time
-	clock       func() time.Time
+	// spoolKnown: the spooler's jobs at the last activation are known
+	spoolKnown bool
+	clock      func() time.Time
 }
 
 func (c *Control) AttachSpool(spool *Spool) {
