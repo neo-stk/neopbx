@@ -230,7 +230,20 @@ class _Menu {
     SettingsTopic.fax => [
       if (rows.faxAlert case final alert?) ...[
         const PrinterSettings(),
-        if (rows.printerManaged) Text(text.desktopPolicySet, style: NeoText.caption),
+        // Under the printer's words: a row's edge, its icon and the gap.
+        if (rows.printerManaged)
+          Builder(
+            builder: (context) => Padding(
+              key: const ValueKey('desktop-fax-printer-managed'),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                NeoSpace.s1 + 24 + NeoSpace.s3,
+                NeoSpace.s2,
+                0,
+                NeoSpace.s2,
+              ),
+              child: Text(text.desktopPolicySet, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+            ),
+          ),
         ...rows.permission,
         alert,
       ],

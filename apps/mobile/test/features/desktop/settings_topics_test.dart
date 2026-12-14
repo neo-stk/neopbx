@@ -316,6 +316,16 @@ void main() {
     expect(_label('Call waiting'), findsNothing);
   }, variant: _desktop);
 
+  testWidgets('a printer the administrator turned on says so and cannot be switched', (tester) async {
+    await _show(tester, policy: const PolicyFile.text('{"fax_printer":true}'));
+    await openSettingsTopic(tester, 'fax');
+    expect(tester.widget<LineRow>(find.byKey(const ValueKey('desktop-fax-printer'))).onPressed, isNull);
+    final note = find.byKey(const ValueKey('desktop-fax-printer-managed'));
+    expect(find.descendant(of: note, matching: find.text('Set by your administrator')), findsOneWidget);
+    final label = tester.getTopLeft(find.text('Fax printer')).dx;
+    expect(tester.getTopLeft(find.text('Set by your administrator')).dx, label, reason: 'under the printer\'s label');
+  }, variant: _desktop);
+
   testWidgets('localized synonyms find localized labels', (tester) async {
     await _show(tester, locale: const Locale('de'));
     await _search(tester, 'AUTOSTART');
