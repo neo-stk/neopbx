@@ -2461,15 +2461,6 @@ function start(): void {
 	});
 
 	app.on('web-contents-created', (_e, contents) => hardenContents(contents));
-	// The computer's session ends: never held or delayed, nothing asked (P141)
-	watchSessionEnd({ powerMonitor, signals: process.platform === 'win32' ? null : process, app }, (source) => {
-		diagnostics.info('session.ending', `source=${source}`);
-		quitQuestion.sessionEnds();
-		// Windows ends the process without before-quit: the printer stops taking printouts now
-		if (source === 'session-end') faxService?.stop();
-		// The signal replaced Electron's own quit on it
-		if (source === 'SIGTERM' || source === 'SIGHUP') app.quit();
-	});
 	app.on('before-quit', (e) => {
 		// Printouts live only in the printer program: ask once before they are lost
 		if (!quitQuestion.allows(faxService)) {
@@ -2528,6 +2519,15 @@ function start(): void {
 
 		applyAllHotkeys(settings.hotkeys);
 		startSystemMonitors();
+		// The computer's session ends: never held or delayed, nothing asked (P141). Once ready: a signal
+		// handler set before that is replaced by Electron's own, which quits through the question
+		watchSessionEnd({ powerMonitor, signals: process.platform === 'win32' ? null : process, app }, (source) => {
+			diagnostics.info('session.ending', `source=${source}`);
+			quitQuestion.sessionEnds();
+			// Windows ends the process without before-quit: the printer stops taking printouts now
+			if (source === 'session-end') faxService?.stop();
+			if (source === 'SIGTERM' || source === 'SIGHUP') app.quit();
+		});
 
 		const startHidden = argv.includes('--hidden');
 		const preset = serverOrigin(arg('server') ?? '');
