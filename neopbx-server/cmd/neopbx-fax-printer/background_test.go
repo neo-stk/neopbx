@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -117,5 +118,68 @@ func TestSignInStoreRetriesAfterRegistrationAndStoreFailures(t *testing.T) {
 	}
 	if control.OnRegistered(false, "queue") != nil || store.Load() != "" {
 		t.Fatal("kept the removed queue")
+	}
+}
+
+// A program at sign-in that finds another one answering for its folder
+// ends at once and leaves the running one alone.
+func TestTheProgramAtSignInLeavesARunningOneAlone(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	running := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer running" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer running.Close()
+	port, _ := strconv.Atoi(running.URL[len("http://127.0.0.1:"):])
+	info, _ := json.Marshal(agentInfo{PID: 1, Port: port, Token: "running"})
+	if err := faxprinter.WriteOwnFile(filepath.Join(dir, "agent.json"), info); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("the second program: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatal("a second program runs for the folder")
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "agent.json")); string(b) != string(info) {
+		t.Fatalf("agent.json was replaced: %s", b)
+	}
+}
+
+// Removing the printer (the uninstaller's step) also takes away its start at sign-in.
+func TestRemovingThePrinterTakesItsSignInEntry(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the sign-in entry of another system is the system's own (Run key, launchd)")
+	}
+	home, dir := t.TempDir(), t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: 23456}); err != nil {
+		t.Fatal(err)
+	}
+	a := &faxprinter.Autostart{Program: os.Args[0], Dir: dir, Home: home, GOOS: "linux"}
+	if err := a.Enable(); err != nil || !a.Enabled() {
+		t.Fatalf("entry: %v", err)
+	}
+	cmd := exec.Command(os.Args[0], "remove", "--dir", dir)
+	// No print system: the test leaves the computer's own queues alone
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "HOME="+home, "XDG_CONFIG_HOME=", "CUPS_SERVER="+filepath.Join(home, "no-cups"))
+	out, _ := cmd.CombinedOutput()
+	if a.Enabled() {
+		t.Fatalf("the sign-in entry stayed: %s", out)
 	}
 }

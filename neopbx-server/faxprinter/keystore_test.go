@@ -49,6 +49,10 @@ func TestTheSecretIsKeptInTheKeyStoreAndNeverInAnArgument(t *testing.T) {
 		tools, log := fakeTool(t, name)
 		k := &KeyStore{Dir: t.TempDir(), Account: "clara", Darwin: name == "security",
 			LookPath: func(n string) (string, error) { return filepath.Join(tools, n), nil }}
+		// A copy from a time without a key store goes once the store has it
+		if err := WriteOwnFile(filepath.Join(k.Dir, "secret"), []byte(NewSecret()+"\n")); err != nil {
+			t.Fatal(err)
+		}
 		if err := k.Save(testSecret); err != nil {
 			t.Fatal(err)
 		}
