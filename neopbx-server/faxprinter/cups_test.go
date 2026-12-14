@@ -167,6 +167,46 @@ func startCUPSD(t *testing.T) (*fakeCUPSD, string) {
 	return f, sock
 }
 
+// A printer whose state the app asks for often (the program at sign-in)
+// leaves no connection to cupsd open: cupsd takes only so many clients, and
+// then no one on the computer can print.
+func TestCUPSRequestsLeaveNoConnectionOpen(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "cups.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Skip("no Unix sockets here:", err)
+	}
+	var mu sync.Mutex
+	open := map[net.Conn]bool{}
+	f := &fakeCUPSD{queues: map[string]map[string]string{}, admins: map[string]bool{"clara": true}}
+	srv := &http.Server{Handler: f, ConnState: func(c net.Conn, state http.ConnState) {
+		mu.Lock()
+		defer mu.Unlock()
+		if state == http.StateClosed || state == http.StateHijacked {
+			delete(open, c)
+		} else {
+			open[c] = true
+		}
+	}}
+	go func() { _ = srv.Serve(ln) }()
+	defer srv.Close()
+	c := adminsOf(f, sock)
+	reg := Registration{User: "clara", Port: 23456, Secret: testSecret, Queue: "NeoPBX_Fax"}
+	for range 20 {
+		_, _ = c.State(reg)
+	}
+	left := 0
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		mu.Lock()
+		left = len(open)
+		mu.Unlock()
+		if left == 0 {
+			return
+		}
+	}
+	t.Fatalf("%d connections to cupsd still open after 20 looks", left)
+}
+
 func TestCUPSGetsTheQueueOverItsSocketWithTheSecretAsThePasswordForItsAccountOnly(t *testing.T) {
 	f, sock := startCUPSD(t)
 	c := adminsOf(f, sock)
