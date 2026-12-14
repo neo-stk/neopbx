@@ -382,8 +382,8 @@ func (c *Control) Leave(admin bool) Status {
 		return Status{State: StateOff}
 	}
 	// A queue with prints waiting in it stays, whoever may take it out: they are offered at the next
-	// sign-in. Only the person's own Discard or removing the printer in Settings drops them. When what
-	// waits cannot be read, it stays too.
+	// sign-in. Only the person's own Discard or removing the printer in Settings drops them. A queue
+	// that cannot be read (a printer Windows is still deleting) goes as before.
 	if c.Manage {
 		c.apply.Lock()
 		in, err := c.Setup.State(c.Reg)
@@ -392,7 +392,7 @@ func (c *Control) Leave(admin bool) Status {
 			waiting = c.waiting()
 		}
 		c.apply.Unlock()
-		if err == nil && in == StateReady && (waiting == nil || waiting.Count > 0) {
+		if err == nil && in == StateReady && waiting != nil && waiting.Count > 0 {
 			return c.set(Status{State: StateKept, Name: c.Setup.DisplayName(c.Reg)})
 		}
 	}
