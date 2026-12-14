@@ -172,10 +172,10 @@ step "HTTPS and SIP over TLS with the server's certificate"
 	fail "Asterisk's copy of the certificate is $(mode $DIR/data/asterisk/etc/keys/neopbx-tls.pem)"
 docker exec "$SERVER" grep -Eq '^CapAmb:[[:space:]]*0000000000000400$' /proc/1/status ||
 	fail "the server does not hold NET_BIND_SERVICE alone: $(docker exec "$SERVER" grep '^Cap' /proc/1/status)"
-curl -fsSk https://127.0.0.1/api/health | grep -q '"status":"ok"' || fail "HTTPS on port 443 does not answer"
+curl -fsSk https://127.0.0.1/api/health | grep '"status":"ok"' >/dev/null || fail "HTTPS on port 443 does not answer"
 redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: pbx.example.com' http://127.0.0.1/users)
 [ "$redirect" = "301 https://pbx.example.com/users" ] || fail "port 80 answers $redirect"
-ast "pjsip show transports" | grep -q 'transport-tls' || fail "Asterisk has no TLS transport"
+ast "pjsip show transports" | grep 'transport-tls' >/dev/null || fail "Asterisk has no TLS transport"
 pass "HTTPS on 443 and the redirect on 80; Asterisk's TLS transport with the certificate the server wrote"
 
 step "update with a new server image: the server is recreated, Asterisk keeps running"

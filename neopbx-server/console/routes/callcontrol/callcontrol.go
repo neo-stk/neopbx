@@ -352,7 +352,7 @@ func (h *handlers) route(w http.ResponseWriter, r *http.Request) {
 	if in.Destination != nil {
 		target = in.Destination.Kind + ":" + in.Destination.ID
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "route_point.call_routed", callID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "route_point.call_routed", TargetType: "call", TargetID: callID,
 			DepartmentID: p.Department(), Details: map[string]any{"route_point": p.Number, "target": target}})
 	})
@@ -369,7 +369,7 @@ func (h *handlers) reject(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "reject", err)
 		return
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "route_point.call_rejected", callID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "route_point.call_rejected", TargetType: "call", TargetID: callID,
 			DepartmentID: p.Department(), Details: map[string]any{"route_point": p.Number}})
 	})
@@ -423,7 +423,7 @@ func (h *handlers) dtmf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := strconv.ParseInt(call.DepartmentID, 10, 64)
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.dtmf_sent", call.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.dtmf_sent", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
 			Details: map[string]any{"extension": x.Number, "digits": len(in.Digits)}})
 	})

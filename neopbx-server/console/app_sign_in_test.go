@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -683,6 +684,42 @@ func TestAppLiveEventsRequiresInstallProof(t *testing.T) {
 		_, res, err = websocket.Dial(ctx, upgrade, &websocket.DialOptions{HTTPHeader: h})
 		if err == nil || res == nil || res.StatusCode != 401 {
 			t.Fatal("removed app could still open a live socket")
+		}
+	})
+}
+
+func TestAppAssociationsShareSettingsUntilAChange(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, nil)
+		owner := server.setup()
+		owner.https = true
+		owner.stepUp(ownerPassword)
+		visitor := secureClient(server, "192.0.2.24")
+		var reads atomic.Int32
+		defer db.SetQueryHook(func(_ context.Context, query string) {
+			if strings.Contains(query, "SELECT value FROM server_config WHERE key =") {
+				reads.Add(1)
+			}
+		})()
+		apple := func() string {
+			return string(visitor.do("GET", "/.well-known/apple-app-site-association", nil).want(t, 200, "Apple association").raw)
+		}
+		apple()
+		visitor.do("GET", "/.well-known/assetlinks.json", nil).want(t, 200, "Android association")
+		apple()
+		if count := reads.Load(); count != 1 {
+			t.Errorf("expected one settings read for both apps, got %d", count)
+		}
+		owner.do("PATCH", "/api/settings/apps", map[string]any{"ios_team_id": "AB12CD34EF"}).want(t, 200, "change app settings")
+		if !strings.Contains(apple(), "AB12CD34EF.org.neopbx.app") {
+			t.Error("the Apple association missed the saved change")
+		}
+		if err := db.SetConfig(t.Context(), "apps.associations", `{"ios_team_id":"CD34EF56GH"}`); err != nil {
+			t.Fatal(err)
+		}
+		server.clock.Add(4 * time.Second)
+		if !strings.Contains(apple(), "CD34EF56GH.org.neopbx.app") {
+			t.Error("the Apple association stayed stale beyond the cache lifetime")
 		}
 	})
 }

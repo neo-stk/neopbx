@@ -1,9 +1,12 @@
 package access
 
 import (
+	"context"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // section is a console section of panel access: the permission its read
@@ -122,6 +125,7 @@ type navTabDef struct {
 type navEntryDef struct {
 	id, href, textKey, keywords string
 	permission, panel           string
+	queueSupervisor             bool
 	// anyOf grants visibility for a flat entry when any candidate passes.
 	anyOf []navCheck
 	// areaHome is prepended to an area only when at least one other entry
@@ -158,7 +162,7 @@ var navigation = []navAreaDef{
 		entries: []navEntryDef{
 			{
 				id: "live", href: "/supervisor/live", textKey: "server.nav.entry_live",
-				keywords: "live calls queues agents switchboard parking statuses",
+				keywords: "live calls queues agents switchboard parking statuses", queueSupervisor: true,
 				anyOf: []navCheck{
 					{permission: "call.view", panel: "live_calls"},
 					{permission: "queue.view", panel: "queues"},
@@ -166,7 +170,7 @@ var navigation = []navAreaDef{
 					{permission: "presence.view", supervisorOnly: true},
 				},
 			},
-			{id: "wallboard", href: "/supervisor/wallboard", textKey: "server.nav.wallboard", keywords: "kiosk screen display queue", permission: "queue.view", panel: "queues"},
+			{id: "wallboard", href: "/supervisor/wallboard", textKey: "server.nav.wallboard", keywords: "kiosk screen display queue", permission: "queue.view", panel: "queues", queueSupervisor: true},
 			{
 				id: "calls", textKey: "server.nav.entry_calls", keywords: "call log history cdr recordings transcripts faxes fax boxes",
 				tabs: []navTabDef{
@@ -410,7 +414,10 @@ func tabVisible(g *Grants, td navTabDef) (string, bool) {
 	return td.href, true
 }
 
-func entryVisible(g *Grants, e navEntryDef) bool {
+func entryVisible(g *Grants, e navEntryDef, supervisesQueue bool) bool {
+	if e.queueSupervisor && supervisesQueue {
+		return true
+	}
 	if len(e.anyOf) > 0 {
 		for _, c := range e.anyOf {
 			if checkMatch(g, c) {
@@ -422,9 +429,38 @@ func entryVisible(g *Grants, e navEntryDef) bool {
 	return checkAllowed(g, e.permission, e.panel)
 }
 
+// AccountNav is the navigation and panel policy of the console's first
+// load. A person whose extension supervises a queue also gets Live and
+// Wallboard and may open the wallboard pages, unless their panel access
+// hides queues. The owner gets no panel policy.
+func AccountNav(ctx context.Context, db store.Querier, grants *Grants, translate Translate) ([]NavArea, *PanelPolicy, error) {
+	if grants.Owner {
+		return Nav(grants, translate), nil, nil
+	}
+	policy := Panel(grants)
+	var supervisesQueue bool
+	if grants.ActsForSelf() && grants.allowed("queue.view") && !grants.Has("queue.view") {
+		err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM extensions e
+			JOIN queue_supervisors s ON s.extension_id = e.id WHERE e.account_id = ?)`, grants.AccountID).Scan(&supervisesQueue)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	if supervisesQueue {
+		policy.Pages = slices.DeleteFunc(policy.Pages, func(page PanelPage) bool {
+			return page.Prefix == "/supervisor/wallboard"
+		})
+	}
+	return nav(grants, translate, supervisesQueue), &policy, nil
+}
+
 // Nav builds the navigation the account sees: each area with at least one
 // visible entry, each entry with its visible tabs. Texts come from t.
 func Nav(g *Grants, t Translate) []NavArea {
+	return nav(g, t, false)
+}
+
+func nav(g *Grants, t Translate, supervisesQueue bool) []NavArea {
 	out := []NavArea{}
 	for _, a := range navigation {
 		var home *navEntryDef
@@ -462,7 +498,7 @@ func Nav(g *Grants, t Translate) []NavArea {
 				})
 				continue
 			}
-			if !entryVisible(g, e) {
+			if !entryVisible(g, e, supervisesQueue) {
 				continue
 			}
 			entries = append(entries, NavEntry{

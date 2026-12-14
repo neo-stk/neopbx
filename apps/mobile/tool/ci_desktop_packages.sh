@@ -192,7 +192,7 @@ windows() {
   for _ in $(seq 1 60); do [ -f "$dir/neopbx.exe" ] && [ -f "$dir/uninstall.exe" ] && break; sleep 1; done
   [ -f "$dir/neopbx.exe" ] || fail "the installer put no neopbx.exe in $dir"
   [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
-  reg query "$uninstall_key" //v DisplayVersion | grep -q "$version" || fail "Apps & features does not list $version"
+  reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "Apps & features does not list $version"
   start "$dir/neopbx.exe" installer
   add_printer "$dir"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S

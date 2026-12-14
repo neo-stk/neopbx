@@ -21,7 +21,7 @@ import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
 import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
-import type { FaxPrinterStatus, FaxSystemView } from './fax-view.ts';
+import { faxSetupFailure, type FaxPrinterStatus, type FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
 
@@ -286,6 +286,7 @@ export class FaxService {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
 					return;
 				}
+				this.noteLost();
 				checkPrinter = this.link.registered;
 			}
 			this.outChecked = true;
@@ -294,7 +295,7 @@ export class FaxService {
 				if (st.secret_changed) this.keepSecret(st);
 				if (st.state === 'failed') {
 					this.outChecked = false;
-					this.status = st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' };
+					this.status = faxSetupFailure(st.message ?? '');
 					return;
 				}
 				if (st.state === 'kept') {
@@ -334,6 +335,7 @@ export class FaxService {
 			this.status = { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
+		this.noteLost();
 		this.outChecked = false;
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
 		if (st.secret_changed) this.keepSecret(st);
@@ -348,7 +350,7 @@ export class FaxService {
 			st.state === 'ready'
 				? { state: 'ready', name: st.name ?? PRINTER_NAME }
 				: st.state === 'failed'
-					? st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' }
+					? faxSetupFailure(st.message ?? '')
 					: st.state === 'needs-admin' || st.state === 'no-spooler'
 						? { state: st.state }
 						: { state: 'missing' };
@@ -556,6 +558,19 @@ export class FaxService {
 		}
 		this.d.info('fax.printouts_waiting', `count=${count}`);
 		this.notify(title, body, sys ? () => this.d.showSystem(sys.id, '/phone/fax') : undefined);
+	}
+
+	/**
+	 * Printouts the printer held when the app went away without a decision
+	 * (a crash, a kill, the computer going off) are gone: said once, by count
+	 * only, so the person prints them again.
+	 */
+	private noteLost(): void {
+		const count = this.link.takeLost();
+		if (count <= 0) return;
+		const tr = this.d.tr();
+		this.d.warn('fax.printouts_lost', `count=${count}`);
+		this.notify(PRINTER_NAME, count === 1 ? tr('desktop.fax_printouts_lost_one') : tr('desktop.fax_printouts_lost_other', { count }));
 	}
 
 	private notify(title: string, body: string, onClick?: () => void): void {

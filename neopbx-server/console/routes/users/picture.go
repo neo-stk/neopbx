@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
@@ -39,7 +38,7 @@ func (h *handlers) setPicture(w http.ResponseWriter, r *http.Request) {
 		if row, _, err = pictures.Get(ctx, tx, a.ID); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.picture_set", TargetType: "account",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.picture_set", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"source": pictures.SourceAdmin, "username": a.Username}})
 	})
 	if err != nil {
@@ -61,7 +60,7 @@ func (h *handlers) removePicture(w http.ResponseWriter, r *http.Request) {
 		if err != nil || !removed {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.picture_removed", TargetType: "account",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.picture_removed", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"username": a.Username}})
 	})
 	if err != nil {

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -25,6 +27,28 @@ import (
 const settingsKey = "apps.associations"
 const defaultAppID = "org.neopbx.app"
 const returnPath = "/app/return"
+
+type associationCache struct {
+	mu    sync.Mutex
+	value settings
+	until time.Time
+}
+
+func (h *handlers) associationSettings(ctx context.Context) (settings, error) {
+	cache := &h.associations
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	now := h.a.Now()
+	if now.Before(cache.until) {
+		return cache.value, nil
+	}
+	value, err := h.settings(ctx)
+	if err == nil {
+		cache.value = value
+		cache.until = now.Add(3 * time.Second)
+	}
+	return value, err
+}
 
 type settings struct {
 	IOSBundleID  string   `json:"ios_bundle_id"`
@@ -167,6 +191,9 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "save app settings", err)
 		return
 	}
+	h.associations.mu.Lock()
+	h.associations.until = time.Time{}
+	h.associations.mu.Unlock()
 	kit.OK(w, r, s)
 }
 
@@ -259,7 +286,7 @@ func (s settings) claimsReturn(r *http.Request) bool {
 }
 
 func (h *handlers) appleAssociation(w http.ResponseWriter, r *http.Request) {
-	s, err := h.settings(r.Context())
+	s, err := h.associationSettings(r.Context())
 	if err != nil {
 		routeutil.Internal(w, r, "app settings", err)
 		return
@@ -280,7 +307,7 @@ func (h *handlers) appleAssociation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) androidAssociation(w http.ResponseWriter, r *http.Request) {
-	s, err := h.settings(r.Context())
+	s, err := h.associationSettings(r.Context())
 	if err != nil {
 		routeutil.Internal(w, r, "app settings", err)
 		return
