@@ -79,8 +79,9 @@ type Frame struct {
 
 // Item is an event with who may get it.
 type Item struct {
-	frame    []byte
-	audience live.Audience
+	frame, unnamed []byte
+	audience       live.Audience
+	line           live.TrunkAccess
 }
 
 // Service holds the open sockets.
@@ -120,6 +121,9 @@ func (c *client) offer(it Item) {
 	g, ext := c.who()
 	if !livepush.Sees(it.audience, g, ext) {
 		return
+	}
+	if it.unnamed != nil && !it.line.MayNameInCall(g) {
+		it.frame = it.unnamed
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -338,7 +342,14 @@ func FromLive(m *live.Message) Item {
 	default:
 		return Item{}
 	}
-	return Item{frame: frameOf(m.Type, m.At, dept, data), audience: m.Audience}
+	item := Item{frame: frameOf(m.Type, m.At, dept, data), audience: m.Audience}
+	if m.Call != nil && m.Call.TrunkName != "" {
+		call := *m.Call
+		call.TrunkName = ""
+		item.unnamed = frameOf(m.Type, m.At, dept, call)
+		item.line = m.CallLine
+	}
+	return item
 }
 
 // FromOffer is a call at a route point as the socket sends it: to

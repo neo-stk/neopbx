@@ -46,11 +46,11 @@ export class QuitQuestion {
 	) {}
 
 	/** At before-quit: true lets the quit go on, false holds it while the person is asked */
-	allows(count: number): boolean {
-		if (count <= 0 || this.discard) return true;
+	allows(printer: { confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> } | null): boolean {
+		if (!printer || this.discard) return true;
 		if (this.asking) return false;
 		this.asking = true;
-		void quitWithPrintouts(count, this.tr(), this.ask).then(
+		void printer.confirmQuit((count) => quitWithPrintouts(count, this.tr(), this.ask)).then(
 			(yes) => {
 				this.asking = false;
 				if (!yes) return;

@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Sett opp skriveren",
 	"desktop.fax_state_ready": "{name} er klar. Utskrifter venter i utskriftskøen mens NeoPBX er lukket.",
 	"desktop.fax_state_missing": "Skriveren er ikke satt opp ennå.",
+	"desktop.fax_state_kept": "{name} blir værende blant datamaskinens skrivere mens du er logget ut. Det du skriver ut, venter til du logger inn igjen.",
+	"desktop.fax_waited_one": "Denne utskriften har ventet i utskriftskøen siden {date}. Sjekk den før du sender den.",
+	"desktop.fax_waited_other": "{count} utskrifter har ventet i utskriftskøen, den eldste siden {date}. Sjekk hver av dem før du sender.",
 	"desktop.fax_state_stuck": "{name} er fortsatt blant datamaskinens skrivere: kontoen din kan ikke fjerne den.",
 	"desktop.fax_remove": "Fjern skriveren",
-	"desktop.fax_state_needs_admin": "Kontoen din har ikke lov til å legge til skrivere. En administrator kan tillate det én gang.",
+	"desktop.fax_state_needs_admin": "En administrator legger til faksskriveren for kontoen din én gang.",
 	"desktop.fax_state_no_spooler": "Denne datamaskinen har ikke noe utskriftssystem. Installer CUPS for å bruke faksskriveren.",
 	"desktop.fax_state_signed_out": "Skriveren dukker opp så snart du er logget inn på et telefonsystem der du kan sende fakser.",
 	"desktop.fax_state_policy_off": "Administratoren har slått av faksskriveren.",
 	"desktop.fax_state_busy": "Setter opp skriveren",
+	"desktop.fax_state_storage_error": "NeoPBX kunne ikke lagre endringene i skriverinnstillingene. Sett opp skriveren på nytt.",
 	"desktop.fax_state_failed": "Skriveren kunne ikke settes opp: {reason}"
 }

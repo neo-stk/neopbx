@@ -510,16 +510,21 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 		out.Destination = &dryRunDestination{Kind: string(d.Destination.Kind), ID: d.Destination.ID,
 			Number: d.Destination.Number, Name: d.Destination.Extension.Name}
 	}
-	for _, c := range d.Trunks {
-		out.Trunks = append(out.Trunks, dryRunTrunk{TrunkID: c.TrunkID, TrunkName: routing.Trunks[c.TrunkID].Name, Number: c.Number,
-			CallerID: c.CallerID, CallerIDE164: c.CallerIDE164, Skipped: c.Skipped, CarriesCallerID: !routing.Trunks[c.TrunkID].HidesCallerID,
-			LastResort: c.LastResort})
-	}
-	for _, t := range out.Trunks {
-		if t.Skipped == "" {
-			out.CallerIDWarning = out.Emergency && !t.CarriesCallerID
+	for _, candidate := range d.Trunks {
+		if candidate.Skipped == "" {
+			out.CallerIDWarning = out.Emergency && routing.Trunks[candidate.TrunkID].HidesCallerID
 			break
 		}
+	}
+	grants := authn.Grants(r)
+	for _, candidate := range d.Trunks {
+		row := dryRunTrunk{Skipped: candidate.Skipped, LastResort: candidate.LastResort}
+		if trunk, found := routing.Trunks[candidate.TrunkID]; found && live.AccessToTrunk(trunk, routing.MultiCompany).VisibleTo(grants, "trunk.view") {
+			row.TrunkID, row.TrunkName, row.Number = candidate.TrunkID, trunk.Name, candidate.Number
+			row.CallerID, row.CallerIDE164 = candidate.CallerID, candidate.CallerIDE164
+			row.CarriesCallerID = !trunk.HidesCallerID
+		}
+		out.Trunks = append(out.Trunks, row)
 	}
 	kit.OK(w, r, out)
 }

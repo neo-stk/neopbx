@@ -118,6 +118,8 @@ On QUIC a `media` frame is a datagram with the same body (session id, RTCP flag,
 dropped when it does not fit, as a router drops a packet that is too big. A provisioning
 connection is its own QUIC stream on QUIC, and `prov-*` frames on the WebSocket.
 
+On both transports the server accepts at most 4 KiB for the `hello` body. It reads the next
+frame only after it has verified the gateway and checked that the site is enabled.
 A `hello` with a wrong secret ends the connection with `site_auth_failed`; the server counts the
 failure against the address like a failed sign-in.
 

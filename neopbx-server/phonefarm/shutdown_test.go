@@ -2,13 +2,25 @@ package phonefarm
 
 import (
 	"context"
+	"errors"
 	"net"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+func TestWaitCallIdentifiesThePhoneWithoutItsLogin(t *testing.T) {
+	phone := New(t, WithFailureLogs(false)).Phone("wait-timeout")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := phone.WaitCall(ctx)
+	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), strconv.Itoa(phone.port)) || strings.Contains(err.Error(), phone.User()) {
+		t.Fatal("timeout must identify the local port without the login")
+	}
+}
 
 // calledFrom tells whether a function whose name contains name is on the
 // calling goroutine's stack.

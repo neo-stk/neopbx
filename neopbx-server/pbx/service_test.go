@@ -108,6 +108,8 @@ type testControl struct {
 	// gets a value as a command starts to wait.
 	hang    chan struct{}
 	entered chan struct{}
+	// reply, when set, is what a command prints
+	reply func(command string) string
 }
 
 func (c *testControl) Command(ctx context.Context, command string) (string, error) {
@@ -127,6 +129,9 @@ func (c *testControl) Command(ctx context.Context, command string) (string, erro
 		return "", fmt.Errorf("%w: test", ErrNotRunning)
 	}
 	c.commands = append(c.commands, command)
+	if c.reply != nil {
+		return c.reply(command), nil
+	}
 	return "", nil
 }
 

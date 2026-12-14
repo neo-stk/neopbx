@@ -12856,7 +12856,7 @@
             }
           },
           "503": {
-            "description": "The server's data could not be read (`source_failed`), or the request ended first (`busy`).",
+            "description": "The server's data could not be read (`source_failed`), a device login change is still waiting for Asterisk (`login_change_pending`), or the request ended first (`busy`).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
@@ -15575,7 +15575,10 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "A backup or restore is pending, or a PostgreSQL extension uses the target schema (`backup_postgres_extension`). The message names the extension and explains where to move it."
+          },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -66319,6 +66322,10 @@
           "is_default": { "type": "boolean" },
           "language": { "type": "string" },
           "time_zone": { "type": "string" },
+          "can_edit_company_settings": {
+            "type": "boolean",
+            "description": "On reading or updating one department, whether you may change its number range and publication."
+          },
           "published": { "type": "boolean" },
           "number_range_start": { "type": "string" },
           "number_range_end": { "type": "string" },
@@ -67730,6 +67737,11 @@
                       }
                     ],
                     "description": "The last failed apply; null when the last apply worked."
+                  },
+                  "login_changes_pending": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Number of device login changes waiting for Asterisk. Omitted when none are pending."
                   },
                   "nat_media_warning": {
                     "type": ["string", "null"],
@@ -69334,6 +69346,10 @@
           "registration": {
             "enum": ["online", "offline", "unknown"],
             "description": "Whether the device is registered now; unknown without a link to Asterisk or a device."
+          },
+          "login_change_pending": {
+            "type": "boolean",
+            "description": "Present and true while the phone or one of its handsets is waiting for a login change."
           },
           "last_fetch_at": { "type": ["string", "null"], "format": "date-time" }
         }
@@ -72594,6 +72610,7 @@
       },
       "DryRunTrunk": {
         "type": "object",
+        "description": "A line in the order the engine tries it. Outside trunk.view, only skipped and last_resort are shown. The other strings are empty and carries_caller_id is false.",
         "required": ["trunk_id", "trunk_name", "number", "caller_id", "caller_id_e164", "skipped", "carries_caller_id", "last_resort"],
         "additionalProperties": false,
         "properties": {
@@ -73753,6 +73770,7 @@
       },
       "LiveCall": {
         "type": "object",
+        "description": "The live list and both events sockets show trunk_name only when call.view or trunk.view reaches the line. Otherwise the name is empty.",
         "required": [
           "id",
           "state",
@@ -76604,6 +76622,7 @@
             "enum": [
               "phone_engine_down",
               "phone_engine_off",
+              "phone_login_pending",
               "lines_down",
               "emergency",
               "people_unreachable",

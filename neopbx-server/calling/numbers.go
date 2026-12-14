@@ -113,32 +113,31 @@ func Move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number 
 	return err
 }
 
-// move is Move, and returns the devices whose SIP login the MoveHooks
-// took off a phone. Only an extension's move takes any, and
-// UpdateExtension ends them.
-func move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number string, departmentID int64) ([]int64, error) {
+// move is Move, and returns what the MoveHooks did to phones. Only an
+// extension's move does anything there, and UpdateExtension handles it.
+func move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number string, departmentID int64) (MoveEffect, error) {
 	if err := checkNumber(ctx, tx, number); err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM numbers WHERE number = ? AND NOT (kind = ? AND owner_id = ?)`, number, kind, ownerID)
 	if err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	if n > 0 {
-		return nil, ErrNumberTaken
+		return MoveEffect{}, ErrNumberTaken
 	}
 	if err := checkNumberMove(ctx, tx, kind, ownerID, departmentID); err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	var old int64
 	if err := tx.QueryRow(ctx, `SELECT department_id FROM numbers WHERE kind = ? AND owner_id = ?`, kind, ownerID).Scan(&old); err != nil && !isNoRows(err) {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE numbers SET number = ?, department_id = ? WHERE kind = ? AND owner_id = ?`, number, departmentID, kind, ownerID); err != nil {
-		return nil, err
+		return MoveEffect{}, err
 	}
 	if old == departmentID {
-		return nil, nil
+		return MoveEffect{}, nil
 	}
 	return moved(ctx, tx, Destination{Kind: kind, ID: strconv.FormatInt(ownerID, 10)}, departmentID)
 }

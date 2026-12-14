@@ -72,7 +72,8 @@ request once, downloads and checks the release itself next to the binary (it nev
 the server wrote, and never lets the server's account reach the download between its check and
 the swap), swaps the binary the same way, restarts the unit and waits two minutes for `/api/health` to name
 the new version. When it does not, it puts the old binary back and restarts again. A request for
-a version that is not newer is refused.
+a version that is not newer is refused. The request must be a regular file in the updates
+folder. Neither the file nor that folder can be a symbolic link.
 
 The outcome of the last install is `DATA_DIR/updates/result.json`; the root unit writes it
 through a new file that never follows a link and gives it the data folder's owner, so the
@@ -101,7 +102,9 @@ after its start and then once a day. A new version goes to the event log once
 
 The command line has `neopbx updates status|check|install|cancel|go-back|settings|set-settings`. On the
 server machine: `neopbx-server update check`, `neopbx-server update status` and
-`sudo neopbx-server update install [VERSION]`. Every install and request is in the audit log
+`neopbx-server update install [VERSION]` for standalone binaries. For a native install use the console
+or `sudo neopbx-server update install --systemd-unit neopbx-server.service [VERSION]` so the service
+can roll back an unsuccessful start. Every install and request is in the audit log
 (`update.installed`, `update.requested`, `update.request_cancelled`, `settings.updates_changed`,
 and on the VM image `update.uploaded` and `update.go_back_requested`).
 

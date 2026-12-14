@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ApiError } from '#lib/api/client.ts';
 	import { createDepartment, updateDepartment, type Department } from '#lib/api/departments.ts';
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
@@ -19,7 +20,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
-	import { createForm } from '#lib/ui/form.svelte.ts';
+	import { createForm, FormError } from '#lib/ui/form.svelte.ts';
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 
 	interface Props {
@@ -34,6 +35,7 @@
 	let { department, multiCompany = false, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => department === null);
+	const locked = $derived(!adding && !department?.can_edit_company_settings);
 
 	const languageOptions = $derived([
 		{ value: '', label: t('departments.language_default') },
@@ -73,9 +75,23 @@
 				number_range_start: v.number_range_start.trim(),
 				number_range_end: v.number_range_end.trim()
 			};
-			const saved = department
-				? await updateDepartment(department.id, changedOnly(department, body))
-				: await createDepartment(body);
+			let saved: Department;
+			if (department) {
+				const changes = changedOnly(department, body);
+				try {
+					saved = await updateDepartment(department.id, changes);
+				} catch (error) {
+					if (error instanceof ApiError && error.code === 'company_settings_admin_only') {
+						const field = ['published', 'number_range_start', 'number_range_end'].find(
+							(key) => key in changes
+						);
+						throw new FormError(error.message, field);
+					}
+					throw error;
+				}
+			} else {
+				saved = await createDepartment(body);
+			}
 			toast.success(t(adding ? 'departments.added_done' : 'departments.saved_done', { name: saved.name }));
 			onsaved(saved);
 			onclose();
@@ -111,16 +127,25 @@
 		</Field>
 		<Checkbox
 			label={t('departments.published')}
-			hint={multiCompany ? t('departments.published_hint_companies') : t('departments.published_hint')}
+			hint={locked
+				? t('api_errors.company_settings_admin_only')
+				: multiCompany
+					? t('departments.published_hint_companies')
+					: t('departments.published_hint')}
+			disabled={locked}
+			error={form.errors.published}
 			bind:checked={form.values.published}
 		/>
 		<FormSection title={t('departments.range_title')}>
-			<p class="note">{multiCompany ? t('departments.range_note_companies') : t('departments.range_note')}</p>
+			<p class="note">
+				{multiCompany || locked ? t('departments.range_note_companies') : t('departments.range_note')}
+			</p>
 			<div class="range">
-				<Field label={t('departments.range_start')} width="short">
+				<Field label={t('departments.range_start')} width="short" error={form.errors.number_range_start}>
 					{#snippet children(f)}<Input
 							{...f}
 							inputmode="numeric"
+							disabled={locked}
 							bind:value={form.values.number_range_start}
 						/>{/snippet}
 				</Field>
@@ -128,6 +153,7 @@
 					{#snippet children(f)}<Input
 							{...f}
 							inputmode="numeric"
+							disabled={locked}
 							bind:value={form.values.number_range_end}
 						/>{/snippet}
 				</Field>

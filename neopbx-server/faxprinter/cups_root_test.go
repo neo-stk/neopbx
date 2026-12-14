@@ -1,0 +1,268 @@
+//go:build !windows
+
+package faxprinter
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/user"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// rootAt is the admin step for an account at the prompt, against the fake
+// cupsd as root.
+func rootAt(t *testing.T, sock string, name string) (*RootSetup, string) {
+	t.Helper()
+	me, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "NeoPBX", "fax-printer")
+	if err := SaveState(dir, State{Port: 23456 + len(name)}); err != nil {
+		t.Fatal(err)
+	}
+	u := &user.User{Uid: me.Uid, Gid: me.Gid, Username: name, HomeDir: home}
+	return &RootSetup{
+		Requester: func() (*user.User, error) { return u, nil },
+		CUPS:      &CUPS{Socket: sock, AuthUser: "root"},
+	}, dir
+}
+
+func TestTheAdminStepAddsTheQueueOfTheAccountAtThePromptAndNothingElse(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.admins["root"] = true
+	clara, claraDir := rootAt(t, sock, "clara")
+	var out bytes.Buffer
+	if err := clara.Add(claraDir, strings.NewReader(testSecret+"\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	var said struct{ Queue string }
+	_ = json.Unmarshal(out.Bytes(), &said)
+	q := f.queues["NeoPBX_Fax"]
+	if said.Queue != "NeoPBX_Fax" || q["requesting-user-name-allowed"] != "clara" || q["device-uri"] != "ipp://fax:"+testSecret+"@127.0.0.1:23461/ipp/print" || q["printer-op-policy"] != "authenticated" {
+		t.Fatalf("said %q, queue %v", said.Queue, q)
+	}
+	if !strings.Contains(strings.Join(f.auths, ","), "PeerCred root") {
+		t.Fatalf("not as root: %v", f.auths)
+	}
+	// Bob gets his own queue
+	bob, bobDir := rootAt(t, sock, "bob")
+	if err := bob.Add(bobDir, strings.NewReader(testSecret+"\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if f.queues["NeoPBX_Fax_bob"]["requesting-user-name-allowed"] != "bob" || f.queues["NeoPBX_Fax"]["requesting-user-name-allowed"] != "clara" {
+		t.Fatalf("bob: %v, clara: %v", f.queues["NeoPBX_Fax_bob"], f.queues["NeoPBX_Fax"])
+	}
+	// What the step refuses: no secret, a folder outside the account's home, a link for the state file
+	before := len(f.queues)
+	if err := clara.Add(claraDir, strings.NewReader("\n"), &out); err == nil {
+		t.Error("an empty secret")
+	}
+	if err := clara.Add(bobDir, strings.NewReader(testSecret+"\n"), &out); err == nil {
+		t.Error("another account's folder")
+	}
+	linked := filepath.Join(filepath.Dir(claraDir), "linked")
+	if err := os.MkdirAll(linked, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(bobDir, "state.json"), filepath.Join(linked, "state.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := clara.Add(linked, strings.NewReader(testSecret+"\n"), &out); err == nil {
+		t.Error("a state file that is a link")
+	}
+	if len(f.queues) != before {
+		t.Fatalf("a refused step changed the queues: %v", f.queues)
+	}
+	// A queue name in the account's state file that is not a fax queue's does not lead the step to another
+	// queue of the computer: the office printer stays as it is, and the account gets a fax queue of its own
+	f.queues["Office"] = map[string]string{"device-uri": "ipp://192.0.2.10/ipp/print", "printer-info": "Office"}
+	if err := SaveState(bobDir, State{Port: 23459, Queue: "Office"}); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	if err := bob.Add(bobDir, strings.NewReader(testSecret+"\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if f.queues["Office"]["device-uri"] != "ipp://192.0.2.10/ipp/print" || f.queues["Office"]["requesting-user-name-allowed"] != "" || !strings.Contains(out.String(), `"NeoPBX_Fax_bob"`) {
+		t.Fatalf("office %v, said %s", f.queues["Office"], out.String())
+	}
+	delete(f.queues, "Office")
+	f.queues["NeoPBX_Fax_bob_2"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23460/ipp/print"}
+	// Bob's removal takes out his queue and leaves Clara's
+	if err := bob.Remove(); err != nil {
+		t.Fatal(err)
+	}
+	if f.queues["NeoPBX_Fax_bob"] != nil || f.queues["NeoPBX_Fax_bob_2"] != nil || f.queues["NeoPBX_Fax"] == nil {
+		t.Fatalf("after bob's removal: %v", f.queues)
+	}
+}
+
+func TestRemovalLeavesOfficeQueuesAlone(t *testing.T) {
+	for _, mode := range []string{"ordinary", "administrator"} {
+		t.Run(mode, func(t *testing.T) {
+			queues, socket := startCUPSD(t)
+			queues.admins["root"] = true
+			office := map[string]string{
+				"Office":             "ipp://127.0.0.1:23456/printers/office",
+				"NeoPBX_Fax_Archive": "ipp://127.0.0.1:23456/printers/office",
+				"NeoPBX_Fax_Laser":   "ipp://192.0.2.10:23456/ipp/print",
+				"NeoPBX_Fax_Other":   "socket://127.0.0.1:23456/ipp/print",
+			}
+			for name, uri := range office {
+				queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": uri, "printer-info": "Office laser"}
+			}
+			for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
+				queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
+			}
+			if mode == "ordinary" {
+				control := Control{Setup: adminsOf(queues, socket), Manage: true, Reg: Registration{User: "clara", Queue: "NeoPBX_Fax_Archive"}}
+				if status := control.Apply(false, false); status.State != StateOff {
+					t.Fatal(status.State)
+				}
+			} else {
+				step, _ := rootAt(t, socket, "clara")
+				if err := step.Remove(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			queues.mu.Lock()
+			defer queues.mu.Unlock()
+			for name, uri := range office {
+				if queues.queues[name]["device-uri"] != uri {
+					t.Errorf("removed or changed %s", name)
+				}
+			}
+			if queues.queues["NeoPBX_Fax"] != nil || queues.queues["NeoPBX_Fax_clara"] != nil {
+				t.Fatal("left a fax queue behind")
+			}
+		})
+	}
+}
+
+// macOS's admin prompt has no standard input: the secret comes in a file
+// of the account's, read once and gone.
+func TestTheAdminStepOnMacOSTakesTheSecretFromTheHandoffFileOnce(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.admins["root"] = true
+	rs, dir := rootAt(t, sock, "clara")
+	rs.Darwin = true
+	handoff := filepath.Join(dir, SecretHandoff)
+	if err := os.WriteFile(handoff, []byte(testSecret+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := rs.Add(dir, strings.NewReader(""), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(handoff); !os.IsNotExist(err) || !strings.Contains(f.queues["NeoPBX_Fax"]["device-uri"], testSecret) {
+		t.Fatalf("handoff %v, queue %v", err, f.queues["NeoPBX_Fax"])
+	}
+}
+
+// The step runs as root and reads files the account wrote. A link the
+// account puts in their place, also between a check and the read, must
+// not have root read another file: the content of a file that looks like
+// a secret would go into the queue's address, where the account's own
+// listener receives it.
+func TestTheAdminStepReadsNoFileThroughALink(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.admins["root"] = true
+	rs, dir := rootAt(t, sock, "clara")
+	rs.Darwin = true
+	// Another file with something that passes for a secret
+	other := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(other, []byte(strings.Repeat("k", 40)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, filepath.Join(dir, SecretHandoff)); err != nil {
+		t.Fatal(err)
+	}
+	u, _ := rs.Requester()
+	if b, err := readOwn(filepath.Join(dir, SecretHandoff), u); err == nil {
+		t.Fatalf("read through a link: %q", b)
+	}
+	if err := rs.Add(dir, strings.NewReader(""), &bytes.Buffer{}); err == nil || len(f.queues) != 0 {
+		t.Fatalf("a hand-off file that is a link: %v, queues %v", err, f.queues)
+	}
+	// The same for the state file, read without a check on the path before it
+	state := filepath.Join(dir, "state.json")
+	raw, err := os.ReadFile(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(kept, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(state); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(kept, state); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := readOwn(state, u); err == nil {
+		t.Fatalf("read the state through a link: %q", b)
+	}
+	// A plain file of the account is read; a folder, and a file of another account, are not
+	if err := os.Remove(state); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := readOwn(state, u); err != nil || string(b) != string(raw) {
+		t.Fatalf("the account's own file: %q, %v", b, err)
+	}
+	if _, err := readOwn(dir, u); err == nil {
+		t.Error("a folder")
+	}
+	stranger := &user.User{Uid: "1", Username: "daemon"}
+	if _, err := readOwn(state, stranger); err == nil {
+		t.Error("a file of another account")
+	}
+}
+
+// Root itself is no account the step sets a queue up for.
+func TestTheAdminStepRefusesRoot(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.admins["root"] = true
+	rs, dir := rootAt(t, sock, "clara")
+	u, _ := rs.Requester()
+	root := *u
+	root.Uid = "0"
+	rs.Requester = func() (*user.User, error) { return &root, nil }
+	if err := rs.Add(dir, strings.NewReader(testSecret+"\n"), &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "not an account") || len(f.queues) != 0 {
+		t.Fatalf("root: %v, queues %v", err, f.queues)
+	}
+}
+
+// A standard account's queue, added by an administrator, stays at its
+// sign-out (what it prints waits in CUPS), and turning the printer off
+// needs the admin prompt.
+func TestAStandardAccountsQueueStaysAtSignOut(t *testing.T) {
+	f, sock := startCUPSD(t)
+	// Clara is a standard account: cupsd lets her change no queue
+	delete(f.admins, "clara")
+	f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara"}
+	c := &Control{Setup: &CUPS{Socket: sock, IsAdmin: func(string) bool { return false }},
+		Reg: Registration{User: "clara", Port: 23456, Secret: testSecret, Queue: "NeoPBX_Fax"}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateReady {
+		t.Fatalf("in: %+v", st)
+	}
+	if st := c.Leave(false); st.State != StateKept || f.queues["NeoPBX_Fax"] == nil {
+		t.Fatalf("sign-out: %+v, queue %v", st, f.queues["NeoPBX_Fax"])
+	}
+	if st := c.Apply(false, false); st.State != StateStuck {
+		t.Fatalf("turned off without the prompt: %+v", st)
+	}
+	// Adding again without the prompt is the admin step's alone
+	c.Reg.Queue = ""
+	f.queues = map[string]map[string]string{}
+	if st := c.Apply(true, false); st.State != StateNeedsAdmin {
+		t.Fatalf("a standard account added a queue itself: %+v", st)
+	}
+}

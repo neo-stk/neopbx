@@ -82,6 +82,21 @@ class _Printer implements PrinterLink {
   PrinterStatus? previous;
   bool stopped = false;
   Completer<void>? listing;
+  int? pending;
+  PrinterQuit? failQuit;
+  final decisions = <String>[];
+
+  @override
+  Future<int?> quit(PrinterQuit action) async {
+    final converting = pending;
+    if (converting == null) return null;
+    decisions.add(action.name);
+    if (failQuit == action) {
+      failQuit = null;
+      throw const PrinterFailure();
+    }
+    return items.length + converting;
+  }
 
   @override
   Stream<PrinterEvent> get events => changes.stream;
@@ -141,7 +156,10 @@ class _Printer implements PrinterLink {
   void cancelPending() {}
 
   @override
-  Future<void> stop() async => stopped = true;
+  Future<void> stop() async {
+    decisions.add('eof');
+    stopped = true;
+  }
 }
 
 Future<ProviderContainer> _desktop(
@@ -507,6 +525,67 @@ void main() {
     await tester.tap(find.text('Quit and discard'));
     await _settle(tester);
     expect(await again, AppExitResponse.exit);
+  }, variant: linux);
+
+  testWidgets('Quit after sign-out counts conversions and discards retained pages before closing stdin', (
+    tester,
+  ) async {
+    final printer = _Printer()
+      ..pending = 1
+      ..onSignOut = 'off';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    printer.printPage('invoice');
+    await _settle(tester);
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await _settle(tester);
+    expect(printer.applied.last, (want: false, admin: false, keep: true));
+    expect(printer.decisions, isEmpty);
+    final quit = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    expect(find.text('2 printouts are waiting and will be discarded.'), findsOneWidget);
+    expect(printer.decisions, ['pause']);
+    await tester.tap(find.text('Quit and discard'));
+    await _settle(tester);
+    expect(await quit, AppExitResponse.exit);
+    expect(printer.decisions, ['pause', 'discard', 'eof']);
+  }, variant: linux);
+
+  testWidgets('Go back retries resume and does not report ready until it succeeds', (tester) async {
+    final printer = _Printer()
+      ..pending = 1
+      ..failQuit = PrinterQuit.resume;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    final quit = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    await tester.tap(find.text('Go back'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(await quit, AppExitResponse.cancel);
+    expect(printer.decisions, ['pause', 'resume']);
+    expect(container.read(faxPrinterProvider).status.state, 'failed');
+    await tester.pump(const Duration(seconds: 1));
+    await _settle(tester);
+    expect(printer.decisions, ['pause', 'resume', 'resume']);
+    expect(container.read(faxPrinterProvider).status.state, 'ready');
+    printer.printPage('next');
+    await _settle(tester);
+    expect(find.text('next.tif'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('Quit needs an acknowledged pause but no discard when the printer is empty', (tester) async {
+    final printer = _Printer()
+      ..pending = 0
+      ..failQuit = PrinterQuit.pause;
+    await _desktop(tester, printer, FakeFaxRepository());
+    final failed = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    expect(await failed, AppExitResponse.cancel);
+    expect(printer.decisions, ['pause', 'resume']);
+    final quit = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    expect(await quit, AppExitResponse.exit);
+    expect(printer.decisions, ['pause', 'resume', 'pause', 'eof']);
   }, variant: linux);
 
   for (final state in ['needs-admin', 'failed', 'no-spooler']) {
@@ -975,6 +1054,48 @@ cat >/dev/null
     }, _Loopback());
   }, skip: Platform.isWindows);
 
+  test('the local Quit channel sends each decision and counts listed and pending together', () async {
+    final (folder, server, sample) = await localHelper();
+    final decisions = <Object?>[];
+    server.listen((request) async {
+      final response = request.response;
+      if (request.headers.value(HttpHeaders.authorizationHeader) != 'Bearer $sample') {
+        response.statusCode = 401;
+      } else if (request.uri.path == '/app/printer') {
+        response.write('{"state":"off","pending":0}');
+      } else if (request.uri.path == '/app/quit' && request.method == 'POST') {
+        decisions.add(jsonDecode(await utf8.decoder.bind(request).join()));
+        response.write('{"listed":1,"pending":2}');
+      } else {
+        response.statusCode = 404;
+      }
+      await response.close();
+    });
+    await HttpOverrides.runWithHttpOverrides(() async {
+      final link = await LocalPrinter.start(
+        folder: folder.path,
+        directory: folder.path,
+        country: 'US',
+        handshake: PrinterHandshake(MemorySecretStore()),
+      );
+      try {
+        await link.apply(want: false, keep: true, admin: false);
+        expect(await link.quit(PrinterQuit.pause), 3);
+        await link.quit(PrinterQuit.resume);
+        await link.quit(PrinterQuit.pause);
+        await link.quit(PrinterQuit.discard);
+        expect(decisions, [
+          {'action': 'pause'},
+          {'action': 'resume'},
+          {'action': 'pause'},
+          {'action': 'discard'},
+        ]);
+      } finally {
+        await link.stop();
+      }
+    }, _Loopback());
+  }, skip: Platform.isWindows);
+
   test('the local channel authenticates, applies keep and saves the reply before returning', () async {
     final (folder, server, sample) = await localHelper();
     final requests = <Object?>[];
@@ -1004,6 +1125,7 @@ cat >/dev/null
         expect(link.waiting?.count, 0);
         expect((await link.status()).message, 'diagnostic: …');
         expect((await link.apply(want: false, admin: false, keep: true)).state, 'kept');
+        expect(await link.quit(PrinterQuit.pause), isNull);
         expect(requests, [
           {'want': false, 'admin': false, 'keep': true},
         ]);

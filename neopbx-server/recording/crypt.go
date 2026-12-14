@@ -1,15 +1,14 @@
 package recording
 
 import (
-	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 // Encrypted recordings: the file is cut into chunks of chunkSize bytes and
@@ -27,37 +26,35 @@ import (
 // between files or reordered, and a cut file fails at its last chunk.
 
 const (
-	cryptMagic  = "NPREC1\x00\x00"
-	headerSize  = 8 + 4 + 8 + 8
-	chunkSize   = 64 << 10
-	tagSize     = 16
-	keyPurpose  = "neopbx recordings v1"
-	encryptedEx = ".enc"
+	cryptMagic   = "NPREC1\x00\x00"
+	headerSize   = 8 + 4 + 8 + 8
+	chunkSize    = 64 << 10
+	tagSize      = 16
+	encryptedEx  = ".enc"
+	SpeechPrefix = storage.SpeechPrefix
 )
 
 // ErrDecrypt is a file that does not open with this server's secret, or
 // was changed.
-var ErrDecrypt = errors.New("recording: the file does not open with this server's secret")
+var ErrDecrypt = storage.ErrDecrypt
 
 // Key is the key encrypted recordings are sealed with.
-type Key struct{ aead cipher.AEAD }
+type Key struct {
+	aead cipher.AEAD
+	*storage.SpeechKey
+}
 
 // NewKey makes the recordings' key from the server secret.
 func NewKey(serverSecret string) (*Key, error) {
-	if len(serverSecret) < 16 {
-		return nil, errors.New("recording: the server secret is shorter than 16 characters")
-	}
-	mac := hmac.New(sha256.New, []byte(serverSecret))
-	mac.Write([]byte(keyPurpose))
-	block, err := aes.NewCipher(mac.Sum(nil))
+	audio, err := storage.NewAudioKey(serverSecret)
 	if err != nil {
 		return nil, err
 	}
-	aead, err := cipher.NewGCM(block)
+	speech, err := storage.NewSpeechKey(serverSecret)
 	if err != nil {
 		return nil, err
 	}
-	return &Key{aead: aead}, nil
+	return &Key{aead: audio, SpeechKey: speech}, nil
 }
 
 func nonceFor(prefix []byte, i uint32) []byte {

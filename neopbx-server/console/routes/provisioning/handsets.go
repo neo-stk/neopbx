@@ -195,7 +195,7 @@ func (h *handlers) tellBase(r *http.Request, ph prov.Phone) (prov.Phone, *string
 		case errors.Is(err, link.ErrNotRunning):
 			code = "asterisk_not_running"
 		default:
-			logging.Logf("provisioning", "WARN: tell %s of its handsets: %v", ph, err)
+			logging.Logf("provisioning", "WARN: phone %s: resync_failed", ph.ID)
 		}
 		return ph, &code
 	}
@@ -238,7 +238,7 @@ func (h *handlers) endLogin(r *http.Request, ph prov.Phone, deviceID, reason str
 	})
 	if err != nil {
 		if !errors.Is(err, calling.ErrDeviceNotFound) {
-			logging.Logf("provisioning", "ERROR: the device %s that left %s (%s) keeps its SIP password: %v", deviceID, ph, reason, err)
+			logging.Logf("provisioning", "ERROR: device %s, phone %s: password_change_failed", deviceID, ph.ID)
 		}
 		return false
 	}
@@ -319,4 +319,20 @@ func (h *handlers) removeHandset(w http.ResponseWriter, r *http.Request) {
 	v := h.viewOf(told)
 	v.ResyncError = code
 	kit.OK(w, r, v)
+}
+
+// tellPhones sends each phone the check-sync NOTIFY, for a change made
+// outside the phone routes (kit.Deps.TellPhones): an extension move that
+// took handsets off a base (#1382). A phone that cannot be told takes the
+// change at its next own fetch.
+func (h *handlers) tellPhones(r *http.Request, phones []calling.MovedPhone) {
+	for _, phone := range phones {
+		ph, err := h.svc.Store.Phone(r.Context(), phone.ID)
+		if err != nil || ph.DeviceID != phone.DeviceID || !ph.Version.Equal(phone.Version) {
+			logging.Logf("provisioning", "WARN: phone %s: resync skipped, assignment not confirmed", phone.ID)
+			continue
+		}
+		told, code := h.tellBase(r, ph)
+		h.audit(r, "phone.handset_removed", told, map[string]any{"reason": "extension_moved", "resync": resyncResult(code)})
+	}
 }

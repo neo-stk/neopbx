@@ -16,6 +16,7 @@ export const Department = v.object({
 	is_default: v.boolean(),
 	language: v.string(),
 	time_zone: v.string(),
+	can_edit_company_settings: v.optional(v.boolean()),
 	/** Shown in other departments' directories (phonebook, presence) */
 	published: v.boolean(),
 	/** '' when the department has no range */

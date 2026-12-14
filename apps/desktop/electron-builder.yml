@@ -53,9 +53,13 @@ linux:
 deb:
   packageName: neopbx-desktop
   afterRemove: build/linux/after-remove.tpl
+  # The admin prompt's one sentence for the fax printer's admin step (pkexec)
+  fpm: ["build/linux/org.neopbx.fax-printer.policy=/usr/share/polkit-1/actions/org.neopbx.fax-printer.policy"]
 rpm:
   packageName: neopbx-desktop
   afterRemove: build/linux/after-remove.tpl
+  # The admin prompt's one sentence for the fax printer's admin step (pkexec)
+  fpm: ["build/linux/org.neopbx.fax-printer.policy=/usr/share/polkit-1/actions/org.neopbx.fax-printer.policy"]
 artifactName: neopbx-desktop-${version}-${os}-${arch}.${ext}
 win:
   target: [nsis]

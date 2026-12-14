@@ -1,6 +1,8 @@
 package console
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"os"
@@ -8,6 +10,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -126,6 +131,56 @@ func TestSitePairsAGatewayThroughTheAPI(t *testing.T) {
 		audit = string(owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit").raw)
 		if !strings.Contains(audit, `"site.unpaired"`) || !strings.Contains(audit, `"site.deleted"`) {
 			t.Error("no audit entries for unpair and delete")
+		}
+	})
+}
+
+func TestSiteSocketLimitsOnlyTheGatewayHello(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		srv := newServer(t, db, nil)
+		owner := srv.setup()
+		id := owner.do("POST", "/api/sites", map[string]any{"name": "Branch"}).want(t, 201, "site").data()["id"].(string)
+		owner.stepUp(ownerPassword)
+		code := owner.do("POST", "/api/sites/"+id+"/code", nil).want(t, 200, "code").data()["code"].(string)
+		state := srv.client("192.0.2.80").do("POST", sbc.PairPath, map[string]any{"code": code}).want(t, 200, "pair").data()
+		hello, err := json.Marshal(sbc.Hello{Secret: state["secret"].(string), Host: "gateway"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		front := httptest.NewServer(srv.srv)
+		defer front.Close()
+		for _, size := range []int{4097, 4096} {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(front.URL, "http")+sbc.SocketPath, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.CloseNow()
+			write := func(kind byte, body []byte) {
+				t.Helper()
+				if err := conn.Write(ctx, websocket.MessageBinary, sbc.EncodeFrame(sbc.Frame{Type: kind, Body: body})); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(sbc.FrameHello, append(hello, bytes.Repeat([]byte(" "), size-len(hello))...))
+			_, msg, err := conn.Read(ctx)
+			if size == 4097 {
+				if websocket.CloseStatus(err) != websocket.StatusMessageTooBig {
+					t.Errorf("oversized hello: got %d bytes and %v, want a size refusal", len(msg), err)
+				}
+				conn.CloseNow()
+				continue
+			}
+			if frame, decodeErr := sbc.DecodeFrame(msg); err != nil || decodeErr != nil || frame.Type != sbc.FrameWelcome {
+				t.Fatalf("hello at the limit: %d, %v, %v", frame.Type, err, decodeErr)
+			}
+			write(sbc.FrameStats, append([]byte("{}"), bytes.Repeat([]byte(" "), 4096)...))
+			write(sbc.FramePing, []byte("12345678"))
+			_, msg, err = conn.Read(ctx)
+			if frame, decodeErr := sbc.DecodeFrame(msg); err != nil || decodeErr != nil || frame.Type != sbc.FramePong || string(frame.Body) != "12345678" {
+				t.Fatalf("after a larger stats frame: %d, %v, %v", frame.Type, err, decodeErr)
+			}
 		}
 	})
 }

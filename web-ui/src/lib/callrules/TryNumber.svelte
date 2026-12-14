@@ -120,20 +120,24 @@
 			{/if}
 			{#if result.trunks.length}
 				<ol class="trunks">
-					{#each result.trunks as tr (tr.trunk_id)}
+					{#each result.trunks as tr, position (position)}
 						<li class:skipped={!!tr.skipped}>
-							<span class="trunk">{tr.trunk_name || tr.trunk_id}</span>
+							<span class="trunk"
+								>{tr.trunk_name ||
+									tr.trunk_id ||
+									t('incoming.step_hidden', { kind: t('numbers.trunk') })}</span
+							>
 							{#if tr.skipped}
 								<span class="muted">{t(skippedKey(tr.skipped))}</span>
-							{:else}
+							{:else if tr.trunk_id}
 								<span>{t('callrules.try_dials', { number: tr.number })}</span>
 								<span
 									>{t('callrules.try_caller_id', {
 										number: tr.caller_id || t('callrules.try_no_caller_id')
 									})}</span
 								>
-								{#if tr.last_resort}<span class="muted">{t('callrules.try_last_resort')}</span>{/if}
 							{/if}
+							{#if tr.last_resort}<span class="muted">{t('callrules.try_last_resort')}</span>{/if}
 						</li>
 					{/each}
 				</ol>

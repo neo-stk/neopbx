@@ -20,7 +20,7 @@ import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
-import { PrinterLink, type PrinterEvent, type PrinterStatus } from './fax-printer-link.ts';
+import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
 import type { FaxPrinterStatus, FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
@@ -50,6 +50,7 @@ export interface FaxDeps {
 	settingOn: () => boolean;
 	policyAllows: () => boolean;
 	quiet: () => boolean;
+	secret: { load: () => string; save: (secret: string) => void };
 	/** The phone system whose window is on screen, '' for none */
 	activeSystem: () => string;
 	/** Shows a system's window, also from the tray, without loading it again */
@@ -103,6 +104,16 @@ export class FaxService {
 	private toldStuck = false;
 	/** Whether this run already looked for a printer left in the system from before */
 	private outChecked = false;
+	private pendingSecret: string | undefined;
+	private resuming = false;
+	private printoutsChanged = false;
+	private readingPrintouts = false;
+	private readRetry: ReturnType<typeof setTimeout> | null = null;
+	private retryDelay = 500;
+	private draining = false;
+	private quitting = false;
+	private resumeRetry: ReturnType<typeof setTimeout> | null = null;
+	private resumeAttempt: Promise<void> | null = null;
 	private readonly notes = new Set<Notification>();
 	/** Printouts go to the web caller's sender where the page listens (fax-handoff.ts) */
 	readonly handoff: PrintoutHandoff;
@@ -110,7 +121,10 @@ export class FaxService {
 	constructor(d: FaxDeps) {
 		this.d = d;
 		this.handoff = new PrintoutHandoff({
-			printouts: () => this.link.printouts(),
+			printouts: () => this.link.printouts().catch((err) => {
+				this.retryRead();
+				throw err;
+			}),
 			tiff: async (id) => (await this.link.tiff(id)) ?? Buffer.alloc(0),
 			drop: (id) => this.link.drop(id),
 			activeSystem: d.activeSystem,
@@ -122,10 +136,10 @@ export class FaxService {
 			total: (count) => {
 				this.d.printoutsChanged?.(count);
 				// Signed out of every system, the program stayed for its printouts: they are gone now
-				if (count === 0 && this.status.state !== 'ready' && this.link.running) void this.refresh();
+				if (count === 0 && this.draining && this.link.running) this.retryRead();
 			}
 		});
-		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info);
+		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
 	}
 
 	async start(): Promise<void> {
@@ -135,17 +149,64 @@ export class FaxService {
 	}
 
 	stop(): void {
+		this.clearRetry();
+		this.clearResumeRetry();
 		if (this.refreshTimer) clearInterval(this.refreshTimer);
 		if (this.trackTimer) clearInterval(this.trackTimer);
 		this.link.stop();
 	}
 
+	async confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> {
+		this.quitting = true;
+		this.clearResumeRetry();
+		if (this.resumeAttempt) await this.resumeAttempt;
+		if (!this.link.running) return true;
+		try {
+			const { listed, pending } = await this.link.quit('pause');
+			if (listed + pending === 0) return true;
+			if (await ask(listed + pending)) {
+				await this.link.quit('discard');
+				return true;
+			}
+		} catch (err) {
+			this.d.warn('fax.quit_failed', (err as Error).message.slice(0, 200));
+		}
+		this.quitting = false;
+		await this.resumeAfterQuit(500);
+		if (this.link.running) this.retryRead();
+		return false;
+	}
+
+	private clearResumeRetry(): void {
+		if (this.resumeRetry) clearTimeout(this.resumeRetry);
+		this.resumeRetry = null;
+	}
+
+	private async resumeAfterQuit(delay: number): Promise<void> {
+		if (!this.link.running || this.quitting) {
+			this.clearResumeRetry();
+			return;
+		}
+		try {
+			await this.link.quit('resume');
+			this.clearResumeRetry();
+		} catch (err) {
+			this.d.warn('fax.resume_failed', (err as Error).message.slice(0, 200));
+			if (this.quitting || !this.link.running) return;
+			this.resumeRetry = setTimeout(() => {
+				this.resumeAttempt = this.resumeAfterQuit(Math.min(delay * 2, 15_000));
+			}, delay);
+			this.resumeRetry.unref();
+		}
+	}
+
 	printerStatus(): FaxPrinterStatus {
-		return this.status;
+		if (this.resumeRetry && this.status.state === 'ready') return { state: 'busy' };
+		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
 	/** Asks every system whether the person may send faxes there, then has the printer put in or taken out. */
-	async refresh(): Promise<void> {
+	async refresh(removeAsAdmin = false): Promise<void> {
 		if (this.busy) return;
 		this.busy = true;
 		try {
@@ -160,7 +221,7 @@ export class FaxService {
 			);
 			this.eligible = next;
 			this.states = states;
-			await this.apply(false);
+			await this.apply(false, removeAsAdmin);
 		} catch (e) {
 			this.d.warn('fax.refresh_failed', String((e as Error).message).slice(0, 200));
 		} finally {
@@ -192,17 +253,56 @@ export class FaxService {
 		return view;
 	}
 
-	/** Brings the printer to what the settings and the systems say; admin is the settings' one action. */
-	private async apply(admin: boolean): Promise<void> {
+	/** Keeps the secret of the printer's address when the program made a new one or dropped it. */
+	private keepSecret(st?: PrinterStatus): void {
+		if (st?.secret_changed) this.pendingSecret = st.secret ?? '';
+		if (this.pendingSecret === undefined) return;
+		try {
+			this.d.secret.save(this.pendingSecret);
+			this.pendingSecret = undefined;
+		} catch {
+			this.d.warn('fax.secret_not_kept');
+		}
+	}
+
+	/**
+	 * Brings the printer to what the settings and the systems say; admin is
+	 * the settings' one action, and removeAsAdmin turning the printer off,
+	 * which asks for the admin prompt only when the account may not take it out.
+	 */
+	private async apply(admin: boolean, removeAsAdmin = false): Promise<void> {
+		if (this.quitting) return;
+		this.keepSecret();
 		const v = [...this.eligible.values()];
 		const allNo = v.length === 0 || v.every((x) => x === 'no');
 		const any = v.includes('yes');
 		if (!this.d.policyAllows() || !this.d.settingOn() || (!any && allNo)) {
-			// A printer left in the system from an earlier run goes too
-			if (!this.link.running && !this.outChecked && (await this.link.start()) && !this.link.registered) this.link.stop();
+			const signedOut = this.d.policyAllows() && this.d.settingOn();
+			if (!this.link.running && this.status.state === 'kept' && signedOut && !admin) return;
+			this.resuming = true;
+			let checkPrinter = this.link.running;
+			if (!this.link.running && (!this.outChecked || this.status.state === 'kept')) {
+				if (!(await this.link.start())) {
+					this.status = { state: 'failed', message: 'the printer program did not start' };
+					return;
+				}
+				checkPrinter = this.link.registered;
+			}
 			this.outChecked = true;
-			if (this.link.running) {
-				const st = await this.link.apply(false, admin).catch((e: Error): PrinterStatus => ({ state: 'stuck', message: e.message }));
+			if (checkPrinter) {
+				const st = await this.link.apply(false, admin || removeAsAdmin, signedOut).catch((e: Error): PrinterStatus => ({ state: 'stuck', message: e.message }));
+				if (st.secret_changed) this.keepSecret(st);
+				if (st.state === 'failed') {
+					this.outChecked = false;
+					this.status = st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' };
+					return;
+				}
+				if (st.state === 'kept') {
+					this.toldStuck = false;
+					this.status = { state: 'kept', name: st.name ?? PRINTER_NAME };
+					await this.stopWhenEmpty();
+					return;
+				}
 				if (st.state === 'stuck') {
 					// Never quietly: the printer is still there, and Settings has the one action that removes it
 					const name = st.name ?? PRINTER_NAME;
@@ -218,28 +318,37 @@ export class FaxService {
 			this.toldStuck = false;
 			// The printer is out of the system; printouts it holds stay until they are sent or discarded
 			// (offered again at the next sign-in), and only then does the program stop
-			if (this.handoff.total === 0) this.link.stop();
-			else this.d.info('fax.printouts_kept', `count=${this.handoff.total}`);
 			this.status = { state: !this.d.policyAllows() ? 'policy-off' : !this.d.settingOn() ? 'off' : 'signed-out' };
+			if (this.link.running) await this.stopWhenEmpty();
 			return;
 		}
 		// Only systems that cannot be reached: keep what is there
-		if (!any && !this.link.running) {
-			this.status = { state: 'signed-out' };
+		if (!any) {
+			if (this.status.state === 'off') this.status = { state: 'signed-out' };
 			return;
 		}
 		const was = this.link.running;
+		this.draining = false;
+		this.resuming = !was || this.status.state !== 'ready';
 		if (!(await this.link.start())) {
 			this.status = { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
-		if (!was) this.handoff.programStarted();
-		const st = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
+		this.outChecked = false;
+		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
+		if (st.secret_changed) this.keepSecret(st);
+		if (this.resuming && st.state === 'ready') {
+			const waiting = st.waiting ?? (!was && this.link.waiting?.count ? this.link.waiting : null);
+			this.handoff.programStarted(waiting);
+			this.offerWaiting(waiting);
+			this.resuming = false;
+		}
+		if (this.printoutsChanged) void this.readPrintouts();
 		this.status =
 			st.state === 'ready'
 				? { state: 'ready', name: st.name ?? PRINTER_NAME }
 				: st.state === 'failed'
-					? { state: 'failed', message: st.message ?? '' }
+					? st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' }
 					: st.state === 'needs-admin' || st.state === 'no-spooler'
 						? { state: st.state }
 						: { state: 'missing' };
@@ -250,16 +359,25 @@ export class FaxService {
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}
 
+	private offerWaiting(waiting?: Waiting | null): void {
+		if (!waiting?.count || !waiting.since) return;
+		const date = new Date(waiting.since).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+		const tr = this.d.tr();
+		const text = waiting.count === 1 ? tr('desktop.fax_waited_one', { date }) : tr('desktop.fax_waited_other', { count: waiting.count, date });
+		const systemId = this.d.activeSystem();
+		this.notify(PRINTER_NAME, text, systemId ? () => this.d.showSystem(systemId, '/phone/fax') : undefined);
+	}
+
 	/** The settings' one action: the system's admin prompt. */
 	async installAsAdmin(): Promise<FaxPrinterStatus> {
 		await this.apply(true);
-		return this.status;
+		return this.printerStatus();
 	}
 
-	/** The setting changed, or a system signed in or out. */
+	/** The setting changed, or a system signed in or out; turned off, the printer goes, with the admin prompt if need be. */
 	async settingsChanged(): Promise<FaxPrinterStatus> {
-		await this.refresh();
-		return this.status;
+		await this.refresh(!this.d.settingOn());
+		return this.printerStatus();
 	}
 
 	// ---- printouts
@@ -278,10 +396,69 @@ export class FaxService {
 			);
 			return;
 		}
-		void this.link
-			.printouts()
-			.then((list) => this.handoff.changed(list))
-			.catch((err: Error) => this.d.warn('fax.printouts_failed', err.message.slice(0, 200)));
+		this.printoutsChanged = true;
+		if (this.draining) this.retryRead();
+		else void this.readPrintouts();
+	}
+
+	private clearRetry(): void {
+		if (this.readRetry) clearTimeout(this.readRetry);
+		this.readRetry = null;
+		this.retryDelay = 500;
+	}
+
+	private retryRead(): void {
+		if (this.readRetry || this.quitting || !this.link.running) return;
+		this.readRetry = setTimeout(() => {
+			this.readRetry = null;
+			if (!this.link.running || this.quitting) return;
+			if (this.draining) void this.stopWhenEmpty();
+			else {
+				this.printoutsChanged = true;
+				void this.readPrintouts();
+			}
+		}, this.retryDelay);
+		this.readRetry.unref();
+		this.retryDelay = Math.min(this.retryDelay * 2, 15_000);
+	}
+
+	private async readPrintouts(): Promise<void> {
+		if (this.readingPrintouts || this.resuming || this.quitting || this.readRetry) return;
+		this.readingPrintouts = true;
+		try {
+			while (this.printoutsChanged && !this.resuming) {
+				this.printoutsChanged = false;
+				await this.handoff.refresh();
+				if (!this.draining) this.clearRetry();
+			}
+		} catch (err) {
+			this.d.warn('fax.printouts_failed', (err as Error).message.slice(0, 200));
+			this.retryRead();
+		} finally {
+			this.readingPrintouts = false;
+		}
+	}
+
+	private async stopWhenEmpty(): Promise<void> {
+		this.draining = true;
+		do {
+			this.printoutsChanged = false;
+			try {
+				await this.handoff.refresh(true);
+			} catch (err) {
+				this.d.warn('fax.printouts_failed', (err as Error).message.slice(0, 200));
+				this.retryRead();
+				return;
+			}
+			if (!this.draining || this.quitting) return;
+		} while (this.printoutsChanged);
+		if (this.link.pending) {
+			this.retryRead();
+			return;
+		}
+		this.clearRetry();
+		if (this.handoff.total === 0) this.link.stop();
+		else this.d.info('fax.printouts_kept', `count=${this.handoff.total}`);
 	}
 
 	/** The page's faxPrintoutDone, checked; true when it named what it held */

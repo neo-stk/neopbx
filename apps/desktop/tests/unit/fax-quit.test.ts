@@ -49,34 +49,35 @@ describe('the question at quit in the app', () => {
 			a.ask,
 			() => quits++
 		);
-		return { q, asked: a.asked, quits: () => quits };
+		const printer = { confirmQuit: (ask: (count: number) => Promise<boolean>) => ask(2) };
+		return { q, printer, asked: a.asked, quits: () => quits };
 	}
 
 	it('holds the quit while asking, one question however often Quit is chosen meanwhile', async () => {
 		const a = app(0);
-		expect(a.q.allows(2)).toBe(false);
-		expect(a.q.allows(2)).toBe(false);
+		expect(a.q.allows(a.printer)).toBe(false);
+		expect(a.q.allows(a.printer)).toBe(false);
 		await Promise.resolve();
 		expect(a.asked).toHaveLength(1);
 		await new Promise((r) => setTimeout(r));
 		// Go back: the app runs on, and the next Quit asks again
 		expect(a.quits()).toBe(0);
-		expect(a.q.allows(2)).toBe(false);
+		expect(a.q.allows(a.printer)).toBe(false);
 		await new Promise((r) => setTimeout(r));
 		expect(a.asked).toHaveLength(2);
 	});
 
 	it('Quit and discard quits, and that quit goes through', async () => {
 		const a = app(1);
-		expect(a.q.allows(1)).toBe(false);
+		expect(a.q.allows(a.printer)).toBe(false);
 		await new Promise((r) => setTimeout(r));
 		expect(a.quits()).toBe(1);
-		expect(a.q.allows(1)).toBe(true);
+		expect(a.q.allows(a.printer)).toBe(true);
 	});
 
-	it('nothing waits: the quit goes through unasked', () => {
+	it('without a printer the quit goes through unasked', () => {
 		const a = app(0);
-		expect(a.q.allows(0)).toBe(true);
+		expect(a.q.allows(null)).toBe(true);
 		expect(a.asked).toEqual([]);
 	});
 });

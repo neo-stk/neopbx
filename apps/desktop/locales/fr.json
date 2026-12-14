@@ -104,12 +104,16 @@
 	"desktop.fax_setup": "Installer l'imprimante",
 	"desktop.fax_state_ready": "{name} est prête. Les impressions attendent dans la file d'impression tant que NeoPBX est fermé.",
 	"desktop.fax_state_missing": "L'imprimante n'est pas encore installée.",
+	"desktop.fax_state_kept": "{name} reste parmi les imprimantes de cet ordinateur pendant que tu es déconnecté. Ce que tu imprimes attend que tu te reconnectes.",
+	"desktop.fax_waited_one": "Cette impression attend dans la file d'impression depuis {date}. Vérifie-la avant de l'envoyer.",
+	"desktop.fax_waited_other": "{count} impressions attendaient dans la file d'impression, la plus ancienne depuis {date}. Vérifie chacune avant de l'envoyer.",
 	"desktop.fax_state_stuck": "{name} figure toujours parmi les imprimantes de cet ordinateur : ton compte ne peut pas la supprimer.",
 	"desktop.fax_remove": "Supprimer l'imprimante",
-	"desktop.fax_state_needs_admin": "Votre compte ne peut pas ajouter d'imprimantes. Un administrateur peut l'autoriser une fois.",
+	"desktop.fax_state_needs_admin": "Un administrateur ajoute une fois l'imprimante fax pour ton compte.",
 	"desktop.fax_state_no_spooler": "Cet ordinateur n'a pas de système d'impression. Installez CUPS pour utiliser l'imprimante fax.",
 	"desktop.fax_state_signed_out": "L'imprimante apparaît dès que vous êtes connecté à un système téléphonique où vous pouvez envoyer des fax.",
 	"desktop.fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
 	"desktop.fax_state_busy": "Installation de l'imprimante",
+	"desktop.fax_state_storage_error": "NeoPBX n’a pas pu enregistrer les modifications des paramètres de l’imprimante. Configurez-la de nouveau.",
 	"desktop.fax_state_failed": "L'imprimante n'a pas pu être installée : {reason}"
 }

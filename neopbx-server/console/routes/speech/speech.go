@@ -444,7 +444,7 @@ func (h *handlers) search(w http.ResponseWriter, r *http.Request) {
 	vc, va := g.Scope(vmroutes.PermView).SQL("b.department_id")
 	ec, ea := g.Scope(vmroutes.PermEdit).SQL("b.department_id")
 	sc.VoicemailCond, sc.VoicemailArgs = "("+vc+") OR ("+ec+")", append(va, ea...)
-	hits, total, err := transcripts.Search(r.Context(), h.d.Store, sc, transcripts.SearchQuery{Text: q.Get("q"), Source: source, Limit: limit, Offset: offset})
+	hits, total, err := h.svc.Search(r.Context(), sc, transcripts.SearchQuery{Text: q.Get("q"), Source: source, Limit: limit, Offset: offset})
 	if errors.Is(err, transcripts.ErrQuery) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.speech_query_invalid", "speech_query_invalid")
 		return
@@ -489,7 +489,7 @@ func (h *handlers) recording(w http.ResponseWriter, r *http.Request) (recording.
 func (h *handlers) answer(w http.ResponseWriter, r *http.Request, source, id string, dept int64, audit bool, status int) {
 	res, err := h.svc.Result(r.Context(), source, id)
 	if err != nil {
-		routeutil.Internal(w, r, "read transcript", err)
+		failRequest(w, r, err)
 		return
 	}
 	// Reading a transcript is listening to the call: it is written down
@@ -524,6 +524,8 @@ func (h *handlers) recordingResult(w http.ResponseWriter, r *http.Request) {
 // failRequest answers a refused request for a transcript or summary.
 func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, recording.ErrDecrypt):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_unreadable", "recording_unreadable")
 	case errors.Is(err, transcripts.ErrNotReady):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.speech_engine_not_ready", "speech_engine_not_ready")
 	case errors.Is(err, transcripts.ErrQueueFull):
@@ -551,6 +553,15 @@ func (h *handlers) requested(w http.ResponseWriter, r *http.Request, action, sou
 	}
 	if err != nil {
 		routeutil.Internal(w, r, "audit", err)
+		return
+	}
+	if source == transcripts.SourceRecording && action == "speech.transcript_requested" {
+		result := transcripts.Result{
+			Source: source, SourceID: id, DepartmentID: strconv.FormatInt(dept, 10),
+			TranscriptState: recording.TranscriptPending, SummaryState: transcripts.SummaryNone,
+			Segments: []sp.Segment{}, Speakers: []transcripts.Speaker{},
+		}
+		httpx.WriteJSON(w, r, http.StatusAccepted, map[string]any{"success": true, "data": result})
 		return
 	}
 	h.answer(w, r, source, id, dept, false, http.StatusAccepted)

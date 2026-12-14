@@ -42,6 +42,7 @@ const AsteriskUser = 5060
 
 // AsteriskSpec says how to start an Asterisk container.
 type AsteriskSpec struct {
+	OmitFailureLogs bool
 	// Role names the container ("pbx", "carrier").
 	Role string
 	// Uploads are in place before Asterisk starts. One of them must hold
@@ -77,13 +78,16 @@ func StartAsterisk(t testing.TB, spec AsteriskSpec) *Asterisk {
 	a, err := s.StartAsterisk(ctx, spec)
 	if a != nil {
 		t.Cleanup(func() {
-			if t.Failed() {
+			if t.Failed() && !spec.OmitFailureLogs {
 				t.Logf("%s", a.Report(context.Background()))
 			}
 			_ = a.Remove(context.Background())
 		})
 	}
 	if err != nil {
+		if spec.OmitFailureLogs {
+			t.Fatalf("could not start Asterisk (%s)", spec.Role)
+		}
 		t.Fatalf("start Asterisk (%s): %v", spec.Role, err)
 	}
 	return a

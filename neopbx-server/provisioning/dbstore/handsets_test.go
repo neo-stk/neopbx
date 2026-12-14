@@ -180,7 +180,9 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 			}
 			return v
 		}
-		// move moves a device's extension and says whose SIP login it ended
+		// move moves a device's extension and says whose SIP login it ended,
+		// keeping the bases it changed in bases
+		var bases []calling.MovedPhone
 		move := func(device string, dept int64, number string) (ended []int64) {
 			t.Helper()
 			f.tx(func(tx *store.Tx) error {
@@ -193,7 +195,8 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 					return err
 				}
 				x.DepartmentID, x.Number = dept, number
-				ended, err = f.calls.UpdateExtension(f.ctx, tx, x)
+				moved, err := f.calls.UpdateExtension(f.ctx, tx, x)
+				ended, bases = moved.Devices, moved.Phones
 				return err
 			})
 			return ended
@@ -211,6 +214,10 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 		was2, was3, wasBase := sealed(h2), sealed(h3), sealed(base)
 		if ended := move(h2, f.sales, "302"); !slices.Equal(ended, ids(h2)) {
 			t.Errorf("the move ended the logins of %v, want handset 2's device %s", ended, h2)
+		}
+		// The base is told to fetch again, which drops the account (#1382)
+		if len(bases) != 1 || bases[0].ID != p.ID || bases[0].DeviceID != base || bases[0].Version.IsZero() {
+			t.Error("the move must name the affected base and its current assignment")
 		}
 		if sealed(h2) == was2 || sealed(h3) != was3 || sealed(base) != wasBase {
 			t.Errorf("after handset 2's move: its password changed %v, handset 3's %v, the base's %v",
@@ -243,7 +250,7 @@ func TestAHandsetLeavesItsBaseWithItsExtension(t *testing.T) {
 			t.Fatal(err)
 		}
 		was5 := sealed(h5)
-		if ended := move(h5, f.sales, "306"); len(ended) != 0 || sealed(h5) != was5 {
+		if ended := move(h5, f.sales, "306"); len(ended) != 0 || len(bases) != 0 || sealed(h5) != was5 {
 			t.Errorf("a number change inside Sales ended the logins of %v", ended)
 		}
 		if got, _ := f.s.Phone(f.ctx, q.ID); len(got.Handsets) != 1 {

@@ -166,6 +166,18 @@ func TestControlRunsOneCommand(t *testing.T) {
 	}
 }
 
+func TestControlRefusesATruncatedAnswer(t *testing.T) {
+	answer := strings.Repeat("x", 1<<20) + "\n0 results found.\n"
+	path, _ := consoleServer(t, answer)
+	control := Control{Path: path}
+	if text, err := control.Command(t.Context(), "core show version"); err == nil || text != "" {
+		t.Error("an oversized answer must not be returned as complete")
+	}
+	if text, err := control.Command(t.Context(), "database show registrar/contact"); err != nil || text != answer {
+		t.Error("lost the end of a large contact listing")
+	}
+}
+
 func TestControlWithoutAsterisk(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "asterisk.ctl")
 	if _, err := (Control{Path: missing}).Command(context.Background(), "core show version"); !errors.Is(err, ErrNotRunning) || !errors.Is(err, fs.ErrNotExist) {

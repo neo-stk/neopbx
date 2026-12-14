@@ -336,13 +336,13 @@ func (s *Service) failed(addr string, record bool) bool {
 
 // Serve runs one link until it ends: the hello, then frames, media and
 // provisioning streams.
-func (s *Service) Serve(ctx context.Context, l sbc.Link) {
+func (s *Service) Serve(ctx context.Context, pending sbc.PendingLink) {
 	remote := ""
-	if a := l.RemoteAddr(); a != nil {
+	if a := pending.RemoteAddr(); a != nil {
 		remote = a.String()
 	}
 	if s.failed(remote, false) {
-		l.Close("site_auth_failed")
+		pending.Close("site_auth_failed")
 		return
 	}
 	type first struct {
@@ -351,21 +351,21 @@ func (s *Service) Serve(ctx context.Context, l sbc.Link) {
 	}
 	got := make(chan first, 1)
 	go func() {
-		f, err := l.ReadFrame()
+		f, err := pending.ReadHello()
 		got <- first{f, err}
 	}()
 	var hello sbc.Hello
 	select {
 	case r := <-got:
 		if r.err != nil || r.f.Type != sbc.FrameHello || json.Unmarshal(r.f.Body, &hello) != nil {
-			l.Close("hello_expected")
+			pending.Close("hello_expected")
 			return
 		}
 	case <-time.After(10 * time.Second):
-		l.Close("hello_expected")
+		pending.Close("hello_expected")
 		return
 	case <-ctx.Done():
-		l.Close("server_stopping")
+		pending.Close("server_stopping")
 		return
 	}
 	site, err := BySecret(ctx, s.o.DB, hello.Secret)
@@ -374,27 +374,28 @@ func (s *Service) Serve(ctx context.Context, l sbc.Link) {
 			s.failed(remote, true)
 			log.Printf("WARN: sites: a gateway from %s sent an unknown secret", remote)
 		}
-		l.Close("site_auth_failed")
+		pending.Close("site_auth_failed")
 		return
 	}
 	if !site.Enabled {
-		l.Close("site_off")
+		pending.Close("site_off")
 		return
 	}
 	g := Gateway{Host: hello.Host, Version: hello.Version, Arch: hello.Arch, Address: remote}
 	if err := Seen(ctx, s.o.DB, site.ID, g, s.o.Now()); err != nil {
 		log.Printf("WARN: sites: note the gateway of site %d: %v", site.ID, err)
 	}
-	if err := l.WriteFrame(jsonFrame(sbc.FrameWelcome, s.welcome(site))); err != nil {
-		l.Close("")
+	link := pending.Activate()
+	if err := link.WriteFrame(jsonFrame(sbc.FrameWelcome, s.welcome(site))); err != nil {
+		link.Close("")
 		return
 	}
-	sc := s.attach(site, l, remote)
-	log.Printf("sites: the gateway of %q connected over %s from %s (version %s)", site.Name, l.Transport(), remote, clip(hello.Version))
-	go sc.mediaLoop(l)
-	go sc.streamLoop(l)
-	sc.frameLoop(l)
-	sc.detach(l)
+	sc := s.attach(site, link, remote)
+	log.Printf("sites: the gateway of %q connected over %s from %s (version %s)", site.Name, link.Transport(), remote, clip(hello.Version))
+	go sc.mediaLoop(link)
+	go sc.streamLoop(link)
+	sc.frameLoop(link)
+	sc.detach(link)
 	log.Printf("sites: the gateway of %q disconnected", site.Name)
 }
 

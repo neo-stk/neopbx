@@ -10,12 +10,7 @@
  *   the window brought up from the tray.
  * - Printouts that waited (printed while the app was closed or the person
  *   signed out, P93 and P94) are offered: the page says how many and since
- *   when, and opens them only when the person asks (takeFaxPrintout). The
- *   print system hands those over only once the printer program runs again
- *   (CUPS retries the job within half a minute, the program restarts
- *   Windows' spooler jobs at once), so printouts that come in the first 45
- *   seconds after the program started, and in the 20 seconds after each of
- *   them, count as waiting too.
+ *   when, and opens them only when the person asks (takeFaxPrintout).
  * - A printout that is not opened is never silent: when the waiting count
  *   goes up from none, the app says so outside the page (waiting), once
  *   per burst.
@@ -29,7 +24,7 @@
  *   sender was open comes next.
  */
 
-import type { PrintoutView } from './fax-printer-link.ts';
+import type { PrintoutView, Waiting } from './fax-printer-link.ts';
 
 /** What the page gets: the printout's pages as the receiver gets them */
 export interface PrintoutForPage {
@@ -113,6 +108,7 @@ export class PrintoutHandoff {
 	private waitingNow = 0;
 	/** Every printout the printer holds, as last seen */
 	private totalNow = 0;
+	private pending = Promise.resolve();
 
 	constructor(d: HandoffDeps) {
 		this.d = d;
@@ -122,9 +118,36 @@ export class PrintoutHandoff {
 		return this.d.now?.() ?? Date.now();
 	}
 
+	private inOrder<Result>(operation: () => Promise<Result>): Promise<Result> {
+		const result = this.pending.then(operation);
+		this.pending = result.then(() => undefined, () => undefined);
+		return result;
+	}
+
+	refresh(offerAll = false): Promise<void> {
+		return this.inOrder(async () => {
+			const list = await this.list();
+			if (offerAll) {
+				this.remember(list);
+				this.next.length = 0;
+			}
+			await this.changed(list, !offerAll);
+		});
+	}
+
 	/** The printer program started: what the print system kept for it comes now, and waits to be offered */
-	programStarted(): void {
-		this.backlogUntil = this.now() + BACKLOG_MS;
+	programStarted(waiting: Waiting | null = null): void {
+		this.backlogUntil = waiting ? 0 : this.now() + BACKLOG_MS;
+	}
+
+	private remember(list: PrintoutView[]): PrintoutView[] {
+		const fresh: PrintoutView[] = [];
+		for (const printout of list) {
+			if (this.known.has(printout.id)) continue;
+			this.known.add(printout.id);
+			if (!printout.offer_only) fresh.push(printout);
+		}
+		return fresh;
 	}
 
 	listens(systemId: string): boolean {
@@ -140,10 +163,14 @@ export class PrintoutHandoff {
 	 * The page of a system listens (it loaded, or loaded again): it gets the
 	 * printout its sender held, and hears what waits. Nothing opens by itself.
 	 */
-	async listen(systemId: string): Promise<PrintoutsEvent> {
+	listen(systemId: string): Promise<PrintoutsEvent> {
 		this.listening.add(systemId);
+		return this.inOrder(() => this.listenNow(systemId));
+	}
+
+	private async listenNow(systemId: string): Promise<PrintoutsEvent> {
 		let list = await this.list();
-		for (const p of list) this.known.add(p.id);
+		this.remember(list);
 		if (this.handed) {
 			const held = this.handed;
 			held.ids = held.ids.filter((id) => list.some((p) => p.id === id));
@@ -172,12 +199,11 @@ export class PrintoutHandoff {
 	 * waits, and a rise from none is said outside the page too.
 	 */
 	async changed(list: PrintoutView[], tell = true): Promise<void> {
-		let fresh = list.filter((p) => !this.known.has(p.id));
-		for (const p of fresh) this.known.add(p.id);
-		if (fresh.length && this.now() < this.backlogUntil) {
+		let fresh = this.remember(list);
+		if (fresh.some((item) => item.offer_only === undefined) && this.now() < this.backlogUntil) {
 			// Printed while the program was away: offered, not opened
 			this.backlogUntil = Math.max(this.backlogUntil, this.now() + BACKLOG_NEXT_MS);
-			fresh = [];
+			fresh = fresh.filter((item) => item.offer_only === false);
 		}
 		const present = new Set(list.map((p) => p.id));
 		for (let i = this.next.length - 1; i >= 0; i--) if (!present.has(this.next[i]!)) this.next.splice(i, 1);
@@ -223,7 +249,11 @@ export class PrintoutHandoff {
 	 * the fax the sender holds ("Add its pages to this fax"). The oldest comes
 	 * first.
 	 */
-	async take(systemId: string): Promise<PrintoutForPage | null> {
+	take(systemId: string): Promise<PrintoutForPage | null> {
+		return this.inOrder(() => this.takeNow(systemId));
+	}
+
+	private async takeNow(systemId: string): Promise<PrintoutForPage | null> {
 		// Only the page on screen, where the person asks: a system in the background takes nothing
 		if (!this.listening.has(systemId) || systemId !== this.d.activeSystem()) return null;
 		if (this.handed && this.handed.systemId !== systemId) return null;
@@ -256,7 +286,11 @@ export class PrintoutHandoff {
 	 * for the person to open or discard. One it held but does not name (its
 	 * page loaded again and got only the first) waits again too.
 	 */
-	async done(systemId: string, ids: string[], sent: boolean, faxId: string): Promise<boolean> {
+	done(systemId: string, ids: string[], sent: boolean, faxId: string): Promise<boolean> {
+		return this.inOrder(() => this.doneNow(systemId, ids, sent, faxId));
+	}
+
+	private async doneNow(systemId: string, ids: string[], sent: boolean, faxId: string): Promise<boolean> {
 		const held = this.handed;
 		if (!held || held.systemId !== systemId || !ids.every((id) => held.ids.includes(id))) return false;
 		this.handed = null;
@@ -272,7 +306,11 @@ export class PrintoutHandoff {
 	}
 
 	/** Discard on the waiting row: the waiting printouts go, the sender's stay. Only the page on screen. */
-	async discard(systemId: string): Promise<number> {
+	discard(systemId: string): Promise<number> {
+		return this.inOrder(() => this.discardNow(systemId));
+	}
+
+	private async discardNow(systemId: string): Promise<number> {
 		if (!this.listening.has(systemId) || systemId !== this.d.activeSystem()) return 0;
 		const held = this.handed?.ids ?? [];
 		const gone = (await this.list()).filter((p) => !held.includes(p.id));
@@ -300,7 +338,7 @@ export class PrintoutHandoff {
 	private counts(list: PrintoutView[]): { waiting: number; since: string } {
 		const held = this.handed?.ids ?? [];
 		const rest = list.filter((p) => !held.includes(p.id));
-		const since = rest.map((p) => p.received_at).sort()[0] ?? '';
+		const since = rest.map((p) => p.queued_at ?? p.received_at).sort((left, right) => Date.parse(left) - Date.parse(right))[0] ?? '';
 		return { waiting: rest.length, since };
 	}
 

@@ -1341,10 +1341,22 @@ static int do_selfsigned(void *arg)
 }
 
 
+static void trace_packet(bool outgoing, enum sip_transp transport,
+			 const struct sa *source, const struct sa *destination,
+			 const uint8_t *packet, size_t length, void *arg)
+{
+	(void)arg;
+	(void)re_fprintf(stderr, "%H %s %s %J -> %J\n%b\n", fmt_timestamp,
+			 NULL, outgoing ? "sent" : "received",
+			 sip_transp_name(transport), source, destination,
+			 packet, length);
+}
+
+
 static int do_trace(void *arg)
 {
 	struct text_args *x = arg;
-	uag_enable_sip_trace(x->on != 0);
+	sip_set_trace_handler(uag_sip(), x->on ? trace_packet : NULL);
 	return 0;
 }
 

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -37,10 +39,25 @@ var moveChecks struct {
 // MoveHook runs in the transaction that moves a destination's number to
 // the department dept, after the move: a part outside calling keeps its
 // own rows in step (a DECT handset leaves a base of the department its
-// extension left, #1118). It returns the devices whose SIP login it took
-// off a phone, which still holds it: UpdateExtension gives them new
-// passwords in the same transaction (#1246).
-type MoveHook func(ctx context.Context, tx *store.Tx, d Destination, dept int64) ([]int64, error)
+// extension left, #1118). It says what the move did to phones.
+type MoveHook func(ctx context.Context, tx *store.Tx, d Destination, dept int64) (MoveEffect, error)
+
+// MoveEffect is what a move did to phones outside calling.
+type MoveEffect struct {
+	// Devices are the devices whose SIP login a hook took off a phone,
+	// which still holds it: UpdateExtension gives them new passwords in
+	// the same transaction (#1246).
+	Devices []int64
+	// Phones are the phones whose files changed, to be told to fetch them
+	// again once the move is committed (#1382). Calling does not read
+	// them.
+	Phones []MovedPhone
+}
+
+type MovedPhone struct {
+	ID, DeviceID string
+	Version      time.Time
+}
 
 var moveHooks struct {
 	list []MoveHook
@@ -54,21 +71,25 @@ func RegisterMoveHook(fn MoveHook) {
 }
 
 // moved runs the MoveHooks for a move of the destination to dept and
-// returns the devices whose SIP login they took off a phone.
-func moved(ctx context.Context, tx *store.Tx, d Destination, dept int64) ([]int64, error) {
+// returns what they did to phones.
+func moved(ctx context.Context, tx *store.Tx, d Destination, dept int64) (MoveEffect, error) {
 	destinations.RLock()
 	hooks := slices.Clone(moveHooks.list)
 	destinations.RUnlock()
-	var left []int64
+	var all MoveEffect
 	for _, fn := range hooks {
-		ids, err := fn(ctx, tx, d, dept)
+		e, err := fn(ctx, tx, d, dept)
 		if err != nil {
-			return nil, err
+			return MoveEffect{}, err
 		}
-		left = append(left, ids...)
+		all.Devices = append(all.Devices, e.Devices...)
+		all.Phones = append(all.Phones, e.Phones...)
 	}
-	slices.Sort(left)
-	return slices.Compact(left), nil
+	slices.Sort(all.Devices)
+	all.Devices = slices.Compact(all.Devices)
+	slices.SortFunc(all.Phones, func(left, right MovedPhone) int { return strings.Compare(left.ID, right.ID) })
+	all.Phones = slices.Compact(all.Phones)
+	return all, nil
 }
 
 // RegisterMoveCheck adds a MoveCheck that CheckMove runs after the
