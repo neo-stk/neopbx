@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -393,6 +394,13 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// The help line joins the first call: it keeps no number, ends its
 		// recording and the calls that listen to it (decision P86).
 		c1.markHelpLine()
+	}
+	if c2.StringValue(ValueRecording) == "yes" {
+		// Whoever said yes in the second call keeps it in the first; it
+		// covers them and nobody else
+		asked, _ := c2.Value(ValueRecordingAsked).([]string)
+		mine, _ := c1.Value(ValueRecordingAsked).([]string)
+		c1.SetValue(ValueRecordingAsked, append(slices.Clone(mine), asked...))
 	}
 	if c2.StringValue(ValueRecording) == "no" {
 		// A caller who said no to recording keeps it in the call they

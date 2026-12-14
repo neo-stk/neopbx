@@ -260,9 +260,15 @@ func (r *recorder) Changed(c *engine.Call) {
 			if r.decision.Rule != nil {
 				ruleID = r.decision.Rule.ID
 			}
-		case reason == ReasonFlow && !r.decision.MayStart(""):
+		case reason == ReasonFlow && (!r.decision.MayStart("") || !consentCovers(c)):
+			// The yes does not cover the new parties: only a rule that
+			// records them without asking does
 			r.flowTried = false
-			return
+			if !r.decision.Auto || r.decision.Rule == nil {
+				return
+			}
+			reason, ruleID = ReasonRule, r.decision.Rule.ID
+			r.autoTried = true
 		case !r.decision.MayStart(by):
 			return
 		}
@@ -278,15 +284,20 @@ func (r *recorder) Changed(c *engine.Call) {
 		return
 	}
 	if c.StringValue(engine.ValueRecording) == "yes" {
-		if !r.flowTried && r.decision.MayStart("") {
-			r.flowTried = true
-			if !r.svc.MayRecord() {
-				r.svc.storageFullHit()
-				return
+		markAsked(c)
+		if consentCovers(c) {
+			if !r.flowTried && r.decision.MayStart("") {
+				r.flowTried = true
+				if !r.svc.MayRecord() {
+					r.svc.storageFullHit()
+					return
+				}
+				r.begin(c, ReasonFlow, "", 0, "")
 			}
-			r.begin(c, ReasonFlow, "", 0, "")
+			return
 		}
-		return
+		// Someone the yes does not cover is on the call: the rules
+		// decide, as on a call without one
 	}
 	if !r.autoTried && r.decision.Auto {
 		r.autoTried = true
@@ -805,6 +816,39 @@ func (r *recorder) state(c *engine.Call, ext string) State {
 		}
 	}
 	return s
+}
+
+// markAsked notes, the first time the recorder sees a caller's yes, who it
+// covers: the people on the call when it was given. In a call flow that is
+// the caller; the answering party is not asked, and the rules decide about
+// them as about every person of the phone system.
+func markAsked(c *engine.Call) {
+	if _, ok := c.Value(engine.ValueRecordingAsked).([]string); ok {
+		return
+	}
+	if l := c.Caller(); l != nil {
+		c.SetValue(engine.ValueRecordingAsked, []string{l.Seat()})
+	}
+}
+
+// consentCovers reports whether a caller's yes covers everyone on the call
+// (P139): a person of the phone system on one of their own devices is
+// covered by the rules, everyone else only by a yes they gave themselves
+// (ValueRecordingAsked).
+func consentCovers(c *engine.Call) bool {
+	asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+	for _, l := range c.Parties() {
+		if l.Gone {
+			continue
+		}
+		if l.Trunk == "" && l.Device.ExtensionID != "" {
+			continue
+		}
+		if !slices.Contains(asked, l.Seat()) {
+			return false
+		}
+	}
+	return true
 }
 
 // refused reports whether the caller said no to recording in a call flow
