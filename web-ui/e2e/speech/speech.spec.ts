@@ -108,7 +108,9 @@ test.describe('Transcripts', () => {
 			if (attempt === 1) await expect(panel.getByText(/No speech engine is ready for this/)).toBeVisible();
 		}
 		await expect(
-			panel.getByText("You have requested several transcripts or summaries. Wait a few minutes and try again.")
+			panel.getByText(
+				'You have requested several transcripts or summaries. Wait a few minutes and try again.'
+			)
 		).toBeVisible();
 	});
 });
