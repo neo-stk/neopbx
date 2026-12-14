@@ -66,7 +66,10 @@ opaque `id`, never by position. A job keeps its ID and `received_at` through the
 A cancelled, discarded, joined-away or sent job disappears from the next set. A refusal
 also names the ID at the top level: `{"type":"refused","id":"0123456789abcdef","reason":"unreadable","jobs":[]}`.
 The other reasons are `too_many_pages` and `full`. Reconcile the whole set even on a refusal.
-Slow readers can miss intermediate states. Reconnect for the current set, not a history.
+A slow reader can miss intermediate sets but never a refusal, and the last event always
+carries the current set. An event can repeat the previous set unchanged: reconcile by ID and
+never treat a repeat as a new job. A reader that stays far behind loses the stream. Reconnect
+for the current set, not a history.
 
 At a sign-in change, buffer events and read `GET /app/jobs`. Offer all IDs already present,
 including `receiving` IDs, without opening them automatically. Keep that decision when
@@ -98,11 +101,13 @@ including pages already listed and conversions that finish after sign-in. The ap
 have read the list before signing out.
 
 On Windows the program checks the full queue, including jobs still printing, and the account's
-spool file before taking deliveries. A file already there is offered. If a file and jobs are
+spool file before taking deliveries. A file already there is offered, and every other job
+stays held until the program has taken it. If a file and jobs are
 both present, the program cannot tell whether the file belongs to one of them, so the count
 is unknown. For a released job it uses the job number and submission time from the spooler.
 Jobs present at activation, submitted no later than activation or missing a reliable time
-are offered. A cancelled job does not change how a later print is classified.
+are offered. If the spooler cannot be read at activation, every job the program finds at its
+next successful read is offered too. A cancelled job does not change how a later print is classified.
 
 Read `GET /app/printouts` one request at a time and finish applying each answer before the
 next read. If events arrive during a read, read again. Both printer routes report `pending`:
@@ -115,7 +120,8 @@ or a missing header does not mean empty.
 Before quitting, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
 is positive, ask whether to discard that many printouts. On cancellation post `resume` to the
 same route. Retry a failed resume with backoff and do not show the printer as ready until it
-answers. A print submitted during the question and delivered after Go back is a fresh print.
+answers. A print submitted during the question and delivered after Go back is a fresh print
+and opens like any other. This is intended.
 Only after confirmation post `discard`. None of the quit actions changes the installed queue.
 
 After a quit pause or `want: false`, closing standard input ends the program once nothing
