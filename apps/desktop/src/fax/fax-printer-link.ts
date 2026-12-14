@@ -40,7 +40,8 @@ export interface PrintoutView {
 }
 
 export interface PrinterEvent {
-	type: 'printouts' | 'refused';
+	/** ended: the program at sign-in no longer proves itself on its port; the app finds it again */
+	type: 'printouts' | 'refused' | 'ended';
 	reason?: 'unreadable' | 'too_many_pages' | 'full';
 	name?: string;
 	max?: number;
@@ -281,7 +282,20 @@ export class PrinterLink {
 
 	/** Follows the program's events until it ends. */
 	private async listen(): Promise<void> {
+		let again = false;
 		while (this.base && !this.stopping) {
+			// The program at sign-in proves itself again before each reconnect: once it ended, another
+			// program may answer on its port, and nothing is asked of or taken from that one
+			if (again && this.attached && !(await provesToken(Number(new URL(this.base).port), this.token))) {
+				this.log('fax.agent_gone');
+				this.attached = false;
+				this.base = '';
+				this.held = [];
+				this.events = null;
+				this.onEvent({ type: 'ended' });
+				return;
+			}
+			again = true;
 			const ac = new AbortController();
 			this.events = ac;
 			try {

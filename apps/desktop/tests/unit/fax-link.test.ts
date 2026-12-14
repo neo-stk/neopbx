@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -206,6 +207,61 @@ describe('the link to the printer at sign-in', () => {
 		expect(seen.filter((line) => line.includes('left-behind') || line.includes('Bearer'))).toEqual([]);
 		srv.closeAllConnections();
 		srv.close();
+	});
+
+	it('proves the printer at sign-in again before each reconnect, and follows nothing else on its port', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-gone-'));
+		const real = http.createServer((req, res) => {
+			const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
+			if (proof) {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				return res.end(JSON.stringify({ proof: crypto.createHmac('sha256', 'tok').update(`neopbx-fax-printer proof\n${proof[1]}`).digest('hex') }));
+			}
+			if (req.url === '/app/events') {
+				res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+				return;
+			}
+			if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(req.url === '/app/printer' ? '{"state":"ready","name":"NeoPBX Fax"}' : '[]');
+		});
+		await new Promise<void>((r) => real.listen(0, '127.0.0.1', r));
+		const port = (real.address() as { port: number }).port;
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port, token: 'tok', version: 'b1' }));
+		const events: PrinterEvent[] = [];
+		const link = new PrinterLink(path.join(dir, 'no-program'), dir, [], (e) => events.push(e), () => undefined);
+		try {
+			expect(await link.attach()).toBe(true);
+			await link.apply(true);
+			await new Promise((r) => setTimeout(r, 300));
+			// The program ends (a crash, a kill); another program takes the port
+			real.closeAllConnections();
+			await new Promise<void>((r) => real.close(() => r()));
+			const seen: string[] = [];
+			const other = http.createServer((req, res) => {
+				seen.push(`${req.method} ${req.url}`);
+				if (req.url === '/app/events') {
+					res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+					res.write('data: {"type":"printouts"}\n\n');
+					return;
+				}
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end('{"proof":"00"}');
+			});
+			await new Promise<void>((r) => other.listen(port, '127.0.0.1', r));
+			try {
+				await new Promise((r) => setTimeout(r, 2500));
+				expect(seen.every((l) => l.startsWith('GET /app/proof?nonce='))).toBe(true);
+				expect(events).toEqual([{ type: 'ended' }]);
+				expect(link.running).toBe(false);
+				await expect(link.printouts()).rejects.toThrow();
+			} finally {
+				other.closeAllConnections();
+				other.close();
+			}
+		} finally {
+			link.stop();
+		}
 	});
 
 	it('follows the printer at sign-in only once it answered ready, so no printout comes before', async () => {
