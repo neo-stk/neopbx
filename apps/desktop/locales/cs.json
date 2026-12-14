@@ -113,7 +113,7 @@
 	"desktop.fax_remove": "Odebrat tiskárnu",
 	"desktop.fax_state_needs_admin": "Správce přidá faxovou tiskárnu pro tvůj účet jednou.",
 	"desktop.fax_state_no_spooler": "Tento počítač nemá tiskový systém. Nainstalujte CUPS, abyste mohli používat faxovou tiskárnu.",
-	"desktop.fax_state_profile_mismatch": "Chceš-li používat faxovou tiskárnu, spusť NeoPBX bez --profile nebo požádej správce, aby nastavil místní složku AppData.",
+	"desktop.fax_state_profile_mismatch": "Chceš-li používat faxovou tiskárnu, spusť NeoPBX bez --profile.",
 	"desktop.fax_state_signed_out": "Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.",
 	"desktop.fax_state_policy_off": "Správce faxovou tiskárnu vypnul.",
 	"desktop.fax_state_busy": "Nastavuje se tiskárna",
