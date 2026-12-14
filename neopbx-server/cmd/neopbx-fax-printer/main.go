@@ -258,6 +258,9 @@ func runCmd(args []string) int {
 	if *background && liveAgent(*dir) != nil {
 		return 0
 	}
+	if *background {
+		logToFolder(*dir)
+	}
 	st, err := faxprinter.LoadState(*dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -349,6 +352,7 @@ func runCmd(args []string) int {
 			s.Close()
 			return 1
 		}
+		fmt.Fprintf(os.Stderr, "%s the printer at sign-in takes printouts on port %d\n", time.Now().UTC().Format(time.RFC3339), port)
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 		select {
