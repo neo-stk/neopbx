@@ -309,11 +309,16 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 // trunkNames names trunks from the engine's routing data.
 func (h *handlers) trunkNames(r *http.Request) func(id string) string {
 	routing, err := h.s.Directory().Routing(r.Context())
+	grants := authn.Grants(r)
 	return func(id string) string {
 		if err != nil || routing == nil {
 			return ""
 		}
-		return routing.Trunks[id].Name
+		trunk := routing.Trunks[id]
+		if !live.AccessToTrunk(trunk, routing.MultiCompany).MayNameInCall(grants) {
+			return ""
+		}
+		return trunk.Name
 	}
 }
 
