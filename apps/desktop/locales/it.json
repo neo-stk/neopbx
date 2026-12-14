@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Configura la stampante",
 	"desktop.fax_state_background_elevated": "Per stampare in background, riavvia NeoPBX senza privilegi di amministratore.",
 	"desktop.fax_state_background_ready": "{name} è pronta.",
+	"desktop.fax_state_elsewhere": "La stampante fax è in uso su {host}.",
 	"desktop.fax_state_ready": "{name} è pronta. Le stampe attendono nella coda di stampa mentre NeoPBX è chiuso.",
 	"desktop.fax_state_missing": "La stampante non è ancora configurata.",
 	"desktop.fax_state_kept": "{name} resta tra le stampanti di questo computer mentre sei disconnesso. Ciò che stampi attende finché non accedi di nuovo.",

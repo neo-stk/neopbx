@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "प्रिंटर सेट अप करें",
 	"desktop.fax_state_background_elevated": "बैकग्राउंड में प्रिंट करने के लिए NeoPBX को एडमिन अधिकारों के बिना फिर से शुरू करें।",
 	"desktop.fax_state_background_ready": "{name} तैयार है।",
+	"desktop.fax_state_elsewhere": "फ़ैक्स प्रिंटर {host} पर उपयोग में है।",
 	"desktop.fax_state_ready": "{name} तैयार है। NeoPBX बंद होने पर प्रिंट, प्रिंट कतार में इंतज़ार करते हैं।",
 	"desktop.fax_state_missing": "प्रिंटर अभी सेट अप नहीं हुआ है।",
 	"desktop.fax_state_kept": "जब तक तुम साइन आउट हो, {name} इस कंप्यूटर के प्रिंटरों में रहता है। तुम जो प्रिंट करते हो, वह दोबारा साइन इन करने तक रुका रहता है।",

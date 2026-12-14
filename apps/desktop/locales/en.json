@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Set up the printer",
 	"desktop.fax_state_background_elevated": "To print in the background, restart NeoPBX without administrator rights.",
 	"desktop.fax_state_background_ready": "{name} is ready.",
+	"desktop.fax_state_elsewhere": "The fax printer is in use on {host}.",
 	"desktop.fax_state_ready": "{name} is ready. Printouts wait in the print queue while NeoPBX is closed.",
 	"desktop.fax_state_missing": "The printer is not set up yet.",
 	"desktop.fax_state_kept": "{name} stays among this computer's printers while you are signed out. What you print waits until you sign in again.",

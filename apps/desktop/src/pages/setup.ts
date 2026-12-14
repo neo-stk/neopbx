@@ -219,6 +219,8 @@ async function main(): Promise<void> {
 					? tr('desktop.fax_state_stuck', { name: st.name })
 					: st.state === 'kept'
 						? tr('desktop.fax_state_kept', { name: st.name })
+						: st.state === 'elsewhere'
+							? tr('desktop.fax_state_elsewhere', { host: st.host })
 						: st.state === 'failed'
 							? tr('desktop.fax_state_failed', { reason: st.message || '-' })
 							: st.state === 'off'

@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Skonfiguruj drukarkę",
 	"desktop.fax_state_background_elevated": "Aby drukować w tle, uruchom ponownie NeoPBX bez uprawnień administratora.",
 	"desktop.fax_state_background_ready": "{name} jest gotowa.",
+	"desktop.fax_state_elsewhere": "Drukarka faksu jest używana na komputerze {host}.",
 	"desktop.fax_state_ready": "{name} jest gotowa. Wydruki czekają w kolejce drukowania, gdy NeoPBX jest zamknięty.",
 	"desktop.fax_state_missing": "Drukarka nie jest jeszcze skonfigurowana.",
 	"desktop.fax_state_kept": "{name} pozostaje wśród drukarek tego komputera, gdy jesteś wylogowany. To, co drukujesz, czeka, aż zalogujesz się ponownie.",

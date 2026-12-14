@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Sett opp skriveren",
 	"desktop.fax_state_background_elevated": "Start NeoPBX på nytt uten administratorrettigheter for å skrive ut i bakgrunnen.",
 	"desktop.fax_state_background_ready": "{name} er klar.",
+	"desktop.fax_state_elsewhere": "Faksskriveren er i bruk på {host}.",
 	"desktop.fax_state_ready": "{name} er klar. Utskrifter venter i utskriftskøen mens NeoPBX er lukket.",
 	"desktop.fax_state_missing": "Skriveren er ikke satt opp ennå.",
 	"desktop.fax_state_kept": "{name} blir værende blant datamaskinens skrivere mens du er logget ut. Det du skriver ut, venter til du logger inn igjen.",

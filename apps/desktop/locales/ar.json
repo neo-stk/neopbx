@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "إعداد الطابعة",
 	"desktop.fax_state_background_elevated": "للطباعة في الخلفية، أعد تشغيل NeoPBX دون صلاحيات المسؤول.",
 	"desktop.fax_state_background_ready": "{name} جاهزة.",
+	"desktop.fax_state_elsewhere": "طابعة الفاكس قيد الاستخدام على {host}.",
 	"desktop.fax_state_ready": "{name} جاهزة. تنتظر المطبوعات في قائمة انتظار الطباعة ما دام NeoPBX مغلقًا.",
 	"desktop.fax_state_missing": "لم يتم إعداد الطابعة بعد.",
 	"desktop.fax_state_kept": "يبقى {name} ضمن طابعات هذا الكمبيوتر أثناء تسجيل خروجك. ما تطبعه ينتظر حتى تسجّل الدخول مرة أخرى.",

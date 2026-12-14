@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Siapkan printer",
 	"desktop.fax_state_background_elevated": "Untuk mencetak di latar belakang, mulai ulang NeoPBX tanpa hak administrator.",
 	"desktop.fax_state_background_ready": "{name} siap.",
+	"desktop.fax_state_elsewhere": "Printer faks sedang digunakan di {host}.",
 	"desktop.fax_state_ready": "{name} siap. Cetakan menunggu di antrean cetak selama NeoPBX ditutup.",
 	"desktop.fax_state_missing": "Printer belum disiapkan.",
 	"desktop.fax_state_kept": "{name} tetap ada di printer komputer ini selama kamu keluar. Yang kamu cetak menunggu sampai kamu masuk lagi.",

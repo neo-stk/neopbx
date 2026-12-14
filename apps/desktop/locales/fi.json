@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Ota tulostin käyttöön",
 	"desktop.fax_state_background_elevated": "Jos haluat tulostaa taustalla, käynnistä NeoPBX uudelleen ilman järjestelmänvalvojan oikeuksia.",
 	"desktop.fax_state_background_ready": "{name} on valmis.",
+	"desktop.fax_state_elsewhere": "Faksitulostin on käytössä laitteella {host}.",
 	"desktop.fax_state_ready": "{name} on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.",
 	"desktop.fax_state_missing": "Tulostinta ei ole vielä otettu käyttöön.",
 	"desktop.fax_state_kept": "{name} pysyy tämän tietokoneen tulostimissa, kun olet kirjautunut ulos. Tulostamasi odottaa, kunnes kirjaudut taas sisään.",

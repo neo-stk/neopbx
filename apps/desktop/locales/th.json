@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "ตั้งค่าเครื่องพิมพ์",
 	"desktop.fax_state_background_elevated": "หากต้องการพิมพ์ในเบื้องหลัง ให้เปิด NeoPBX ใหม่โดยไม่ใช้สิทธิ์ผู้ดูแลระบบ",
 	"desktop.fax_state_background_ready": "{name} พร้อมแล้ว",
+	"desktop.fax_state_elsewhere": "เครื่องพิมพ์แฟกซ์กำลังใช้งานอยู่บน {host}",
 	"desktop.fax_state_ready": "{name} พร้อมแล้ว งานพิมพ์จะรอในคิวพิมพ์ระหว่างที่ NeoPBX ปิดอยู่",
 	"desktop.fax_state_missing": "ยังไม่ได้ตั้งค่าเครื่องพิมพ์",
 	"desktop.fax_state_kept": "{name} ยังอยู่ในเครื่องพิมพ์ของคอมพิวเตอร์นี้ขณะที่คุณออกจากระบบ สิ่งที่คุณพิมพ์จะรอจนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
