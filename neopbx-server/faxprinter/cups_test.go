@@ -295,7 +295,7 @@ func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
 		if strings.HasPrefix(line, "Add-Printer ") && strings.Contains(line, "-PermissionSDDL "+PSQuote(descriptor)) {
 			added = true
 		}
-		// Windows adds to a descriptor given at creation: it is set again exactly, and a printer whose rights
+		// A descriptor given at creation is not enough: it is set again exactly, and a printer whose rights
 		// could not be set goes again
 		if added && strings.HasPrefix(line, "try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(descriptor)+" } catch { Remove-Printer -Name $name") {
 			set = true
