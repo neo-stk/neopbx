@@ -69,6 +69,31 @@ const hasPrinter = () => (win ? printers().includes('NeoPBX Fax') : !!ourQueue()
 function userData(): string {
 	return win ? path.join(process.env.APPDATA!, 'NeoPBX') : path.join(os.homedir(), 'Library', 'Application Support', 'NeoPBX');
 }
+/** Windows: the printer's spool folder, in the local AppData (P140). */
+const ownSpool = () => path.join(process.env.LOCALAPPDATA!, 'NeoPBX', 'fax-printer', 'spool');
+/** Windows: where the printer wrote before P140, in the roaming AppData. */
+const oldSpool = () => path.join(userData(), 'fax-printer', 'spool');
+
+/**
+ * Windows: the account's printer as a build from before P140 set it up,
+ * writing into the roaming AppData, with a printout left waiting in its
+ * folder. Its rights are the account's, as the program gives them.
+ */
+function oldPrinter(): void {
+	fs.mkdirSync(oldSpool(), { recursive: true });
+	fs.writeFileSync(path.join(oldSpool(), 'printout.pdf'), testPdf(1));
+	const port = path.join(oldSpool(), 'printout.pdf');
+	ps(
+		[
+			"$ErrorActionPreference = 'Stop'",
+			'$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
+			"$sddl = 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;' + $sid + ')(A;CIIO;GX;;;' + $sid + ')(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)'",
+			`Add-PrinterPort -Name '${port}'`,
+			`Add-Printer -Name 'NeoPBX Fax' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`,
+			"Set-Printer -Name 'NeoPBX Fax' -PermissionSDDL $sddl"
+		].join('\n')
+	);
+}
 
 async function launch(): Promise<void> {
 	child = spawn(exe, [`--remote-debugging-port=${DEBUG_PORT}`, '--lang=en-US'], { stdio: 'ignore', detached: false, env: { ...process.env, LANG: 'en_US.UTF-8' } });
@@ -136,7 +161,32 @@ test.beforeAll(async () => {
 	);
 	fs.writeFileSync(path.join(work, 'offer.pdf'), testPdf(2));
 	fs.writeFileSync(path.join(work, 'offer.txt'), ['Fernhill IT', '', 'Offer for Hotel am See', '', ...Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
+	if (win) oldPrinter();
 	await launch();
+});
+
+test('Windows: a printer from before moves to the local AppData once nothing waits in it', async () => {
+	test.skip(!win, 'the spool folder is Windows only');
+	test.setTimeout(420_000);
+	const old = path.join(oldSpool(), 'printout.pdf');
+	// The printout waiting in the old folder comes first, and the old printer stays meanwhile
+	const w = await systemPage();
+	await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
+	expect(fs.existsSync(old)).toBe(false);
+	expect(printers()).toContain(old);
+	await w.getByRole('button', { name: 'Discard' }).click();
+	await expect(w.locator('#offer')).toBeHidden();
+	// At the next start nothing waits in it: the printer moves
+	await browser.close().catch(() => undefined);
+	child.kill();
+	await new Promise((r) => setTimeout(r, 5000));
+	await launch();
+	await expect.poll(printers, { timeout: 120_000 }).toContain(path.join(ownSpool(), 'printout.pdf'));
+	console.log(printers());
+	expect(printers()).not.toContain(old);
+	expect(fs.existsSync(oldSpool())).toBe(false);
+	// The old port went with the set-up, which ran with the runner's administrator rights
+	expect(ps(`if (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue) { 'port stayed' } else { 'port gone' }`).trim()).toBe('port gone');
 });
 
 test.afterAll(async () => {
@@ -305,7 +355,7 @@ test("another account of the computer cannot print through this account's printe
 function printText(file: string): void {
 	if (win) {
 		// This account's printer: the one writing into its folder (another account's may be there too)
-		const own = path.join(userData(), 'fax-printer', 'spool', 'printout.pdf');
+		const own = path.join(ownSpool(), 'printout.pdf');
 		const name = printers().split('\n').find((l) => l.includes(own))!.split(' | ')[0]!.trim();
 		ps(`Get-Content -Raw '${file}' | Out-Printer -Name '${name}'`);
 	} else execFileSync('lp', ['-d', ourQueue(), file]);
@@ -341,7 +391,7 @@ test('documents printed while the app is closed wait, and are offered with how m
 	child.kill();
 	await new Promise((r) => setTimeout(r, 5000));
 	// Windows: the program took its spool folder away, so the spooler keeps the jobs; CUPS retries them
-	if (win) await expect.poll(() => fs.existsSync(path.join(userData(), 'fax-printer', 'spool')), { timeout: 30_000 }).toBe(false);
+	if (win) await expect.poll(() => fs.existsSync(ownSpool()), { timeout: 30_000 }).toBe(false);
 	for (const n of [1, 2]) {
 		const f = path.join(work, `closed-${n}.txt`);
 		fs.writeFileSync(f, [`Printed while NeoPBX was closed, ${n} of 2`, '', ...Array.from({ length: n * 4 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
@@ -408,6 +458,9 @@ test('a second, standard account gets its own printer from an administrator, pri
 	try {
 		const appData = (await asAccount('faxstd', pw, '$env:APPDATA')).split(/\r?\n/).pop()!.trim();
 		const dir = path.join(appData, 'NeoPBX', 'fax-printer');
+		// The printer writes into the account's local AppData (P140)
+		const localData = (await asAccount('faxstd', pw, '$env:LOCALAPPDATA')).split(/\r?\n/).pop()!.trim();
+		const spoolDir = path.join(localData, 'NeoPBX', 'fax-printer', 'spool');
 		// Windows lets a standard account add no printer: the app says an administrator is needed
 		const self = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
 		console.log(self);
@@ -419,7 +472,6 @@ test('a second, standard account gets its own printer from an administrator, pri
 		console.log(`WINDOWS: a second account ${/seen: NeoPBX Fax(\r?\n|$)/.test(seen) ? 'sees' : 'does not see'} the first account's "NeoPBX Fax"`);
 		// A junction the account puts in its folder does not lead the administrator's step elsewhere
 		const elsewhere = 'C:\\neopbx-elsewhere';
-		const spoolDir = path.join(dir, 'spool');
 		console.log(await asAccount('faxstd', pw, `Remove-Item -Recurse -Force '${spoolDir}' -ErrorAction SilentlyContinue; cmd /c mklink /J "${spoolDir}" "${elsewhere}"`));
 		const led = (() => {
 			try {
@@ -449,21 +501,21 @@ test('a second, standard account gets its own printer from an administrator, pri
 		expect(admin).toContain('"state":"ready"');
 		// The first account's printer has the plain name: the administrator's step names this one after the account
 		expect(admin).toContain('"name":"NeoPBX Fax (faxstd)"');
-		expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
-		expect(printers()).toContain(path.join(dir, 'spool', 'printout.pdf'));
-		const name = printers().split('\n').find((l) => l.includes(path.join(dir, 'spool')))!.split(' | ')[0]!.trim();
+		expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
+		expect(printers()).toContain(path.join(spoolDir, 'printout.pdf'));
+		const name = printers().split('\n').find((l) => l.includes(spoolDir))!.split(' | ')[0]!.trim();
 		for (const flags of [[], ['--admin']]) {
 			const result = spawnSync(program, ['remove', '--dir', dir, ...flags], { encoding: 'utf8' });
 			expect(result.status, result.stdout + result.stderr).toBe(3);
 			expect(JSON.parse(result.stdout)).toMatchObject({ state: 'stuck', name });
 			expect(printers()).toContain(name);
-			expect(printers()).toContain(path.join(userData(), 'fax-printer', 'spool', 'printout.pdf'));
+			expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
 		}
 		// The account prints to it, and the spooler writes the printout into its folder as the account
 		// (its own app would take it from there; none runs for it here)
 		const printed = await asAccount('faxstd', pw, `'Standard account test page' | Out-Printer -Name '${name}'; 'printed'`);
 		console.log(printed);
-		const file = path.join(dir, 'spool', 'printout.pdf');
+		const file = path.join(spoolDir, 'printout.pdf');
 		await expect.poll(() => fs.existsSync(file), { timeout: 60_000 }).toBe(true);
 		const owner = ps(`(Get-Acl '${file}').Owner`).trim();
 		console.log(`printout owner: ${owner}`);
@@ -483,7 +535,7 @@ test('a second, standard account gets its own printer from an administrator, pri
 		await w.getByRole('button', { name: 'Discard' }).click();
 		await expect(w.locator('#offer')).toBeHidden();
 		expect(fs.statSync(file).mtimeMs).toBe(before);
-		expect(fs.readdirSync(path.join(dir, 'spool'))).toEqual(['printout.pdf']);
+		expect(fs.readdirSync(spoolDir)).toEqual(['printout.pdf']);
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
