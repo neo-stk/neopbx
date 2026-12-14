@@ -11,10 +11,13 @@ PDF driver writing into the account's folder, and Windows' own PDF renderer draw
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
 package `neopbx-server/faxprinter`), written in Go without Electron or Node. Flutter hands its
 printouts directly to its own sender; only Electron needs a bridge to the web caller. Each app
-ships the program next to itself and starts it. In the installed Electron app, **Take printouts
-while NeoPBX is closed** is on by default. The program runs from the account's sign-in and opens
-the app when something is printed. With that setting off, and in the native app, the program stops
-on a normal quit once the app has dealt with every printout it accepted.
+ships the program next to itself and starts it. In the installed Electron app on Linux and macOS
+the program runs from the account's sign-in for as long as the account has a fax queue, so the
+queue's port is the account's for the whole session (P145); **Take printouts while NeoPBX is
+closed** (on by default) decides whether a print opens the app or waits in the program for the
+next start. On Windows that setting decides whether the program runs from sign-in at all. With it
+off on Windows, and in the native app, the program stops on a normal quit once the app has dealt
+with every printout it accepted.
 
 | Part | What it is |
 |---|---|
@@ -65,16 +68,26 @@ a Windows sign-out) names a port anything may listen on. If no program proves it
 first line. This sets up sign-in, starts the program now and returns. Read `agent.json` again.
 Keep its token private. The program itself starts with `run --background` and reads the queue
 value from the account's key store, not from a pipe.
+On Linux and macOS start it whenever the account has a queue, whatever the setting says, and post
+the setting to `/app/agent/mode` (`{"open_app": false}`: the program takes a print itself and
+offers it at the next start; `true`: the print waits in the queue and the program opens the app).
 Both `background on` and `run --background` exit with code 4 when run as root or with an
 elevated Windows token. Use the foreground printer in that case. Restart NeoPBX without
 administrator rights to take printouts while the app is closed. On macOS `background on` exits
 with code 5 while the app runs from somewhere other than `/Applications` or `~/Applications` (its
 disk image, a translocated or temporary path): use the foreground printer, and the sign-in entry
 comes at a start from Applications.
-Only one program at sign-in runs for a folder: it holds a lock on `agent.lock` there for its life.
-A second one ends at once; one that gets the lock deletes an `agent.json` left behind and, when
-another program holds the printer's port, moves the printer to a new port. GET `/app/printer`
-carries `lost` (#1566) until the app posts `/app/lost`.
+Only one program at sign-in runs for a folder: it holds a lock on `agent.lock` there for its life
+and notes its computer's name in `agent.host`. A second one ends at once; one that gets the lock
+deletes an `agent.json` left behind. When another program holds the port the queue sends to, the
+program at sign-in never moves off it: it holds the queue's waiting jobs and ends with code 1, and
+the system starts it again. A folder that roams with the account (a network home, a redirected
+AppData) is shared by the account's computers, and only one of them runs the printer at sign-in:
+on another computer `background on` and `off` exit with code 6 and print
+`{"background":"elsewhere","host":"<name>"}`, and Settings says "The fax printer is in use on
+<name>.". GET `/app/printer` carries `lost` (#1566) until the app posts `/app/lost`.
+Re-prove the program with `/app/proof` before each reconnect of the event stream: once it ended,
+another program may answer on its port.
 
 Offer any pages already in `GET /app/printouts` separately from jobs still in the spooler.
 Send `POST /app/printer` to enable the queue before following `GET /app/events`. An open event
@@ -301,19 +314,37 @@ macOS then stops the queue). Only a request with the queue's secret is answered 
 app; one without is asked for it. Jobs that reach the job step anyway are answered "busy" and
 retried by CUPS (`printer-error-policy retry-job`). On Windows the spooler holds the jobs.
 Once the app is there, the queue's next try hands the printout over. The setting **Take printouts
-while NeoPBX is closed** (Settings, **Fax printer**, on by default) turns this off: then the
-program ends with the app and the printout waits until the app runs.
+while NeoPBX is closed** (Settings, **Fax printer**, on by default) turns this off. On Windows the
+program then ends with the app and the printout waits until the app runs. On Linux and macOS the
+program stays (P145), takes the print itself without opening the app, and the app offers it at
+its next start. Signed out of every phone system with prints waiting in the queue, the queue and
+the program stay, prints wait in the queue, and nothing opens the app until the next sign-in.
 
-The program at sign-in is an XDG autostart entry (`~/.config/autostart/org.neopbx.fax-printer.desktop`)
-on Linux, a launchd agent (`~/Library/LaunchAgents/org.neopbx.fax-printer.plist`) on macOS and the
-value "NeoPBX Fax" of the account's `Run` key on Windows. On Windows and from an AppImage it runs a
-copy of the program in the printer's folder (`agent/`), so an update of the app never finds it in
-use; the new app replaces a program of an older build once it holds no printout, and a printout
-that arrives in between waits in the queue. It goes with the printer: turning the printer or the
-setting off, signing out of every phone system, and uninstalling (the Windows uninstaller and the
-deb's and rpm's removal) take the entry out and end it; the Windows uninstaller ends it also
-when it holds printouts, which go with the app. On macOS and with an AppImage, which have
-no uninstall step, turn the printer off before removing the app. On Windows the program has no
+A CUPS queue sends to a port on the loopback address, which any program of the computer could
+listen on once nothing of the account does. So on Linux and macOS a program of the account holds
+the queue's port for the whole session while the queue exists: started at sign-in, started again
+when it dies, whatever the app does. Before it ends (sign-out, shutdown, a kill that leaves it
+time), it holds the account's jobs that wait in the queue (an owner may hold its own jobs) and
+notes them in `held-jobs.json`; the next program releases them once the queue sends to the port it
+answers on, never before. A print made while no program runs at all (between a crash and the
+restart) waits in the queue with CUPS's retries; nothing of the account answers it then.
+
+The program at sign-in is a systemd user service (`~/.config/systemd/user/org.neopbx.fax-printer.service`,
+`Restart=on-failure`) on Linux, or an XDG autostart entry
+(`~/.config/autostart/org.neopbx.fax-printer.desktop`) where the account has no systemd user
+manager; a launchd agent (`~/Library/LaunchAgents/org.neopbx.fax-printer.plist`, kept alive
+unless it ended by itself) on macOS; and the value "NeoPBX Fax" of the account's `Run` key on
+Windows. It runs a copy of the program in the printer's folder (`agent/`), so an update of the
+app never finds it in use and the copy is still there when the app is gone; the new app replaces
+a program of an older build once it holds no printout, and a printout that arrives in between
+waits in the queue. It goes with the printer: turning the printer off, signing out of every phone
+system with nothing waiting, turning the setting off on Windows, and uninstalling (the Windows
+uninstaller and the deb's and rpm's removal) take the entry out and end it; the Windows
+uninstaller ends it also when it holds printouts, which go with the app. An app that went without
+its uninstaller (a Mac app moved to the Bin, an AppImage deleted) is noticed by the program at its
+next start, from the app's place noted in `agent/app`: it takes the queue out, then its entry and
+its copy. Where only an administrator may take the queue out, it stays, and the program keeps its
+port with prints waiting in the queue. On Windows the program has no
 console (a program of the GUI subsystem), so its start at sign-in opens no window.
 What the program at sign-in reports, such as a failed attempt to open the app, goes into
 `agent.log` in the printer's folder, readable by the account only. Past 1 MB it starts again, also
@@ -386,9 +417,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   store and hands it to the program on its standard input, CUPS gets it over its socket, and the
   admin step on its standard input (on macOS in a file of the account's that it reads once and
   deletes). On macOS the program at sign-in keeps its copy in the account's login Keychain through
-  `security`: any program of the account can read it there without a prompt, as it can the
-  account's own files. Other accounts cannot, and a program of the account can print to the
-  account's queue anyway.
+  `/usr/bin/security`, so the item's access list trusts that tool: any program of the account can
+  read it there without a prompt, as it can the account's own files. That is accepted: other
+  accounts cannot, and a program of the account can print to the account's queue anyway.
 - The app's channel needs a token that is new on every start and goes only through the pipe
   between the app and the program, or `agent.json`, which only the account can read.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
@@ -466,6 +497,7 @@ Electron uses the [web caller's sender](web-caller.md).
 | `apps/desktop/tests/unit/fax-parts.test.ts` | The policy, finding the program, the client of the server's routes |
 | `apps/desktop/tests/unit/fax-handoff.test.ts`, `fax-bridge.test.ts` | Which page gets a printout: one made now opens the sender and brings the window up; ones that waited, also those the print system hands over right after the program started, are only offered; a second one joins when asked; sent or closed lets them go and the next comes; a page that loaded again gets the first one back and the rest wait again; another system, also one in the background, gets nothing; a frame, another origin or another window gets no answer from the main process; the bridge's values checked both ways; a printout not opened said outside the page once per burst; closing the sender keeps its printouts waiting, Discard lets only the waiting ones go; an unreadable printout reported and let go so the next one opens; one navigation listener per window, the page's own unlisten, take and discard only while the window is on screen |
 | `apps/desktop/tests/unit/fax-quit.test.ts` | Quitting while printouts wait asks once, with how many, Go back first |
+| `neopbx-server/cmd/neopbx-fax-printer`, `faxprinter/agent_test.go`, `autostart_test.go`, `apps/desktop/tests/unit/fax-background.test.ts`, `fax-link.test.ts` | The program at sign-in: what a print does without an app (opens it, is taken and offered, or waits while signed out), the mode kept across starts, held jobs noted until released, never moving off the queue's port, another computer named, going with its app, the systemd service and the launchd agent that start it again; the app running it on Linux and macOS whatever the setting, leaving it on its port for a kept queue, and proving it again before each reconnect |
 | `web-ui/tests/unit/fax/printouts.test.ts` | The web caller's side: nothing without the app's bridge, a printout as a TIFF file named without a path, waiting ones said once and opened only when asked, the ids the sender lets go, Discard through the app |
 | CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server (its web caller built from the branch) and a fake second system, the printer in a real CUPS, documents printed with `lp`, the web caller's sender driven like a person (pages, a page opened large enough to read and back to the sender, number refused as the server refuses it, a second printout joined, cover page), a printout opening the sender while the web caller shows another tab and the window is in the tray, the fax checked page by page in the server's PDF of it, landscape and Letter, printouts that waited offered and never opened by themselves (right after the printer started, and at sign-in after printing while signed out), signing out takes the printer away; removing the deb takes the queues out |
 | CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`, whose page stands in for the web caller's sender over the same bridge: the printer in the system, a print from Out-Printer or `lp` into the sender and to the system, three printouts joined into one fax, printouts made while the app was closed offered once it runs, a second account of the computer refused, signing out and back in, uninstalling on Windows |
