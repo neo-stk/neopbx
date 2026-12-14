@@ -9826,7 +9826,7 @@
     "hours_one": "{count} Stunde",
     "hours_other": "{count} Stunden",
     "idle": "Abmelden nach Minuten ohne Aktivität",
-    "idle_help": "Eine Sitzung ohne Aktivität endet nach so vielen Minuten. 0: nie.",
+    "idle_help": "Eine Sitzung ohne Aktivität endet nach so vielen Minuten. Du kannst mindestens 1 Minute einstellen. 0: nie.",
     "language": "Sprache",
     "load_failed": "Die Einstellungen konnten nicht geladen werden.",
     "lockout": "Sperrzeit in Minuten",
@@ -9906,7 +9906,7 @@
       "username_help": "Für Mailserver, die eine Anmeldung verlangen. Leer für keine."
     },
     "max_age": "Sitzungsdauer in Stunden",
-    "max_age_help": "Eine Sitzung endet so lange nach der Anmeldung, ob aktiv oder nicht. 0: kein festes Ende.",
+    "max_age_help": "Eine Sitzung endet so lange nach der Anmeldung, ob aktiv oder nicht. Du kannst mindestens 1 Stunde einstellen. 0: kein festes Ende.",
     "max_failures": "Falsche Passwörter je Konto",
     "max_failures_help": "Nach so vielen falschen Passwörtern von einer Adresse wird das Konto dort gesperrt.",
     "minutes_one": "{count} Minute",

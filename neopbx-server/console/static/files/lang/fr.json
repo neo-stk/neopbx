@@ -9826,7 +9826,7 @@
     "hours_one": "{count} heure",
     "hours_other": "{count} heures",
     "idle": "Déconnexion après minutes d'inactivité",
-    "idle_help": "Une session sans activité se termine après ce nombre de minutes. 0 : jamais.",
+    "idle_help": "Une session sans activité se termine après ce nombre de minutes. Minimum : 1 minute. 0 : jamais.",
     "language": "Langue",
     "load_failed": "Impossible de charger les paramètres.",
     "lockout": "Durée de blocage en minutes",
@@ -9906,7 +9906,7 @@
       "username_help": "Pour les serveurs qui demandent une connexion. Vide si aucune."
     },
     "max_age": "Durée de session en heures",
-    "max_age_help": "Une session se termine ce délai après la connexion, active ou non. 0 : pas de fin fixe.",
+    "max_age_help": "Une session se termine ce délai après la connexion, active ou non. Minimum : 1 heure. 0 : pas de fin fixe.",
     "max_failures": "Mots de passe erronés par compte",
     "max_failures_help": "Après ce nombre de mots de passe erronés depuis une adresse, le compte y est bloqué.",
     "minutes_one": "{count} minute",

@@ -9826,7 +9826,7 @@
     "hours_one": "{count} timme",
     "hours_other": "{count} timmar",
     "idle": "Logga ut efter minuter utan aktivitet",
-    "idle_help": "En session utan aktivitet avslutas efter så många minuter. 0: aldrig.",
+    "idle_help": "En session utan aktivitet avslutas efter så många minuter. Minst 1 minut. 0: aldrig.",
     "language": "Språk",
     "load_failed": "Inställningarna kunde inte läsas in.",
     "lockout": "Spärrtid i minuter",
@@ -9906,7 +9906,7 @@
       "username_help": "För e-postservrar som kräver inloggning. Tomt för ingen."
     },
     "max_age": "Sessionslängd i timmar",
-    "max_age_help": "En session avslutas så lång tid efter inloggningen, aktiv eller inte. 0: inget fast slut.",
+    "max_age_help": "En session avslutas så lång tid efter inloggningen, aktiv eller inte. Minst 1 timme. 0: inget fast slut.",
     "max_failures": "Fel lösenord per konto",
     "max_failures_help": "Efter så många fel lösenord från en adress spärras kontot där.",
     "minutes_one": "{count} minut",

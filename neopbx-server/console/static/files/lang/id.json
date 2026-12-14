@@ -9826,7 +9826,7 @@
     "hours_one": "{count} jam",
     "hours_other": "{count} jam",
     "idle": "Keluar setelah menit tanpa aktivitas",
-    "idle_help": "Sesi tanpa aktivitas berakhir setelah sekian menit. 0: tidak pernah.",
+    "idle_help": "Sesi tanpa aktivitas berakhir setelah sekian menit. Minimal 1 menit. 0: tidak pernah.",
     "language": "Bahasa",
     "load_failed": "Pengaturan tidak dapat dimuat.",
     "lockout": "Menit penguncian",
@@ -9906,7 +9906,7 @@
       "username_help": "Untuk server email yang meminta masuk. Kosong jika tidak perlu."
     },
     "max_age": "Lama sesi dalam jam",
-    "max_age_help": "Sesi berakhir selama ini setelah masuk, aktif atau tidak. 0: tanpa akhir tetap.",
+    "max_age_help": "Sesi berakhir selama ini setelah masuk, aktif atau tidak. Minimal 1 jam. 0: tanpa akhir tetap.",
     "max_failures": "Kata sandi salah per akun",
     "max_failures_help": "Setelah sebanyak ini kata sandi salah dari satu alamat, akun dikunci di sana.",
     "minutes_one": "{count} menit",

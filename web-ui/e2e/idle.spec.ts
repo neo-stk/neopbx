@@ -1,6 +1,6 @@
 /**
  * The idle sign-out, against a seeded server whose sessions end after a
- * few seconds without activity (up.sh with NEOPBX_SESSION_IDLE_SECONDS=10,
+ * minute without activity (up.sh with NEOPBX_SESSION_IDLE_SECONDS=60,
  * its address in E2E_IDLE_URL and its secrets in E2E_IDLE_SECRETS_DIR):
  * the console warns, the server ends the session, and the sign-in page
  * says why and leads back.
@@ -24,7 +24,7 @@ test.use({
 });
 
 test('the server signs an idle session out and the sign-in page says why', async ({ page, context }) => {
-	test.setTimeout(60_000);
+	test.setTimeout(110_000);
 	const s = await signInApi(idle, ROLES.user, password);
 	await context.addCookies((await s.ctx.storageState()).cookies);
 	await s.ctx.dispose();
@@ -32,7 +32,7 @@ test('the server signs an idle session out and the sign-in page says why', async
 	await page.goto(`${UI}/?from=idle`);
 	await expect(consoleDrawn(page)).toBeVisible({ timeout: 15_000 });
 	// Nobody touches the page: the warning, then the sign-in page with the reason
-	await page.waitForURL((u) => u.pathname === `${UI}/login`, { timeout: 40_000 });
+	await page.waitForURL((u) => u.pathname === `${UI}/login`, { timeout: 90_000 });
 	await expect(
 		page.getByRole('status').filter({ hasText: 'You were signed out after a time without activity.' })
 	).toBeVisible();

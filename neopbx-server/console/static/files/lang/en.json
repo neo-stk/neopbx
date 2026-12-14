@@ -9826,7 +9826,7 @@
     "hours_one": "{count} hour",
     "hours_other": "{count} hours",
     "idle": "Sign out after idle minutes",
-    "idle_help": "A session without activity ends after this many minutes. 0: never.",
+    "idle_help": "A session without activity ends after this many minutes. Minimum: 1 minute. 0: never.",
     "language": "Language",
     "load_failed": "Could not load the settings.",
     "lockout": "Lockout minutes",
@@ -9906,7 +9906,7 @@
       "username_help": "For mail servers that ask for a sign-in. Empty for none."
     },
     "max_age": "Session length in hours",
-    "max_age_help": "A session ends this long after sign-in, active or not. 0: no fixed end.",
+    "max_age_help": "A session ends this long after sign-in, active or not. Minimum: 1 hour. 0: no fixed end.",
     "max_failures": "Wrong passwords per account",
     "max_failures_help": "After this many wrong passwords from one address, the account is locked there.",
     "minutes_one": "{count} minute",

@@ -9827,7 +9827,7 @@
     "hours_one": "Hodiny: {count}",
     "hours_other": "Hodiny: {count}",
     "idle": "Odhlásit po minutách nečinnosti",
-    "idle_help": "Relace bez aktivity skončí po tolika minutách. 0: nikdy.",
+    "idle_help": "Relace bez aktivity skončí po tolika minutách. Minimum: 1 minuta. 0: nikdy.",
     "language": "Jazyk",
     "load_failed": "Nastavení se nepodařilo načíst.",
     "lockout": "Doba blokace v minutách",
@@ -9907,7 +9907,7 @@
       "username_help": "Pro servery, které chtějí přihlášení. Prázdné, pokud ne."
     },
     "max_age": "Délka relace v hodinách",
-    "max_age_help": "Relace skončí tuto dobu po přihlášení, aktivní nebo ne. 0: bez pevného konce.",
+    "max_age_help": "Relace skončí tuto dobu po přihlášení, aktivní nebo ne. Minimum: 1 hodina. 0: bez pevného konce.",
     "max_failures": "Chybná hesla na účet",
     "max_failures_help": "Po tolika chybných heslech z jedné adresy se tam účet zablokuje.",
     "minutes_one": "Minuty: {count}",

@@ -9828,7 +9828,7 @@
     "hours_one": "Godziny: {count}",
     "hours_other": "Godziny: {count}",
     "idle": "Wylogowanie po minutach bezczynności",
-    "idle_help": "Sesja bez aktywności kończy się po tylu minutach. 0: nigdy.",
+    "idle_help": "Sesja bez aktywności kończy się po tylu minutach. Minimum: 1 minuta. 0: nigdy.",
     "language": "Język",
     "load_failed": "Nie udało się wczytać ustawień.",
     "lockout": "Czas blokady w minutach",
@@ -9908,7 +9908,7 @@
       "username_help": "Dla serwerów, które wymagają logowania. Puste, jeśli nie trzeba."
     },
     "max_age": "Długość sesji w godzinach",
-    "max_age_help": "Sesja kończy się po tym czasie od zalogowania, aktywna czy nie. 0: bez stałego końca.",
+    "max_age_help": "Sesja kończy się po tym czasie od zalogowania, aktywna czy nie. Minimum: 1 godzina. 0: bez stałego końca.",
     "max_failures": "Błędne hasła na konto",
     "max_failures_help": "Po tylu błędnych hasłach z jednego adresu konto zostaje tam zablokowane.",
     "minutes_one": "Minuty: {count}",

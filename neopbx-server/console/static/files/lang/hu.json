@@ -9826,7 +9826,7 @@
     "hours_one": "{count} óra",
     "hours_other": "{count} óra",
     "idle": "Kijelentkezés tétlen percek után",
-    "idle_help": "A tevékenység nélküli munkamenet ennyi perc után véget ér. 0: soha.",
+    "idle_help": "A tevékenység nélküli munkamenet ennyi perc után véget ér. Legalább 1 perc. 0: soha.",
     "language": "Nyelv",
     "load_failed": "A beállításokat nem sikerült betölteni.",
     "lockout": "Zárolási idő percben",
@@ -9906,7 +9906,7 @@
       "username_help": "Bejelentkezést kérő levelezőszerverekhez. Üres, ha nem kell."
     },
     "max_age": "Munkamenet hossza órában",
-    "max_age_help": "A munkamenet ennyivel a bejelentkezés után véget ér, akár aktív, akár nem. 0: nincs rögzített vége.",
+    "max_age_help": "A munkamenet ennyivel a bejelentkezés után véget ér, akár aktív, akár nem. Legalább 1 óra. 0: nincs rögzített vége.",
     "max_failures": "Hibás jelszavak fiókonként",
     "max_failures_help": "Ennyi hibás jelszó után egy címről a fiók ott zárolódik.",
     "minutes_one": "{count} perc",

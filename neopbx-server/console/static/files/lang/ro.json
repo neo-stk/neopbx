@@ -9827,7 +9827,7 @@
     "hours_one": "Ore: {count}",
     "hours_other": "Ore: {count}",
     "idle": "Deconectare după minute de inactivitate",
-    "idle_help": "O sesiune fără activitate se încheie după atâtea minute. 0: niciodată.",
+    "idle_help": "O sesiune fără activitate se încheie după atâtea minute. Minimum: 1 minut. 0: niciodată.",
     "language": "Limba",
     "load_failed": "Setările nu au putut fi încărcate.",
     "lockout": "Minute de blocare",
@@ -9907,7 +9907,7 @@
       "username_help": "Pentru serverele care cer conectare. Gol dacă nu e nevoie."
     },
     "max_age": "Durata sesiunii în ore",
-    "max_age_help": "O sesiune se încheie după atât timp de la conectare, activă sau nu. 0: fără sfârșit fix.",
+    "max_age_help": "O sesiune se încheie după atât timp de la conectare, activă sau nu. Minimum: 1 oră. 0: fără sfârșit fix.",
     "max_failures": "Parole greșite pe cont",
     "max_failures_help": "După atâtea parole greșite de la o adresă, contul este blocat acolo.",
     "minutes_one": "Minute: {count}",

@@ -236,6 +236,9 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
 
+	if cfg.SessionLimitsAdjusted {
+		log.Printf("WARN: Raised short session limits to their minimums. Effective idle limit: %d seconds, maximum age: %d seconds. Check Sign-in settings.", cfg.SessionIdleSeconds, cfg.SessionMaxAgeSeconds)
+	}
 	secret, err := cfg.LoadSecret()
 	if err != nil {
 		log.Printf("FATAL: the secret: %v", err)
