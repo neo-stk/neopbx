@@ -76,7 +76,7 @@ func TestWindowsWaitingCountsAllJobsAndTheExistingFile(t *testing.T) {
 	created := time.Now().Add(-time.Minute).UTC()
 	queue.content = map[uint32]string{7: "printing"}
 	queue.submitted = map[uint32]time.Time{7: created}
-	if waiting := control.Apply(true, false).Waiting; waiting == nil || waiting.Count != 1 || waiting.Since != created.Format(time.RFC3339) {
+	if waiting := control.Apply(true, false).Waiting; waiting == nil || waiting.Count != 1 || waiting.Since != created.Format("2006-01-02T15:04:05.000Z") {
 		t.Errorf("printing, no paused jobs: %+v", waiting)
 	}
 	control.Leave(false)
