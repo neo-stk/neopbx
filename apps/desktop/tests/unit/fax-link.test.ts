@@ -207,4 +207,44 @@ describe('the link to the printer at sign-in', () => {
 		srv.closeAllConnections();
 		srv.close();
 	});
+
+	it('follows the printer at sign-in only once it answered ready, so no printout comes before', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-agent-'));
+		const http = await import('node:http');
+		let answer = 'needs-admin';
+		let followed = 0;
+		const srv = http.createServer((req, res) => {
+			const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
+			if (proof) {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				return res.end(JSON.stringify({ proof: crypto.createHmac('sha256', 'tok').update(`neopbx-fax-printer proof\n${proof[1]}`).digest('hex') }));
+			}
+			if (req.url === '/app/events') {
+				followed++;
+				res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+				res.write('data: {"type":"printouts"}\n\n');
+				return;
+			}
+			if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(req.url === '/app/printer' ? JSON.stringify({ state: req.method === 'POST' ? answer : 'off' }) : '[]');
+		});
+		await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+		const port = (srv.address() as { port: number }).port;
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port, token: 'tok', version: 'b1' }));
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], () => undefined, () => undefined);
+		expect(await link.attach()).toBe(true);
+		await link.apply(true);
+		answer = 'kept';
+		await link.apply(false, false, true);
+		await new Promise((r) => setTimeout(r, 200));
+		expect(followed).toBe(0);
+		answer = 'ready';
+		await link.apply(true);
+		await expect.poll(() => followed).toBe(1);
+		link.stop();
+		srv.closeAllConnections();
+		srv.close();
+	});
 });
+
