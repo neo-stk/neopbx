@@ -557,7 +557,6 @@ try {
   'opened: ' + (Get-Content -LiteralPath $marker)
   $waiting = @(Get-PrintJob -PrinterName '${name}')
   if ($waiting.Count -ne 1) { throw 'job did not wait for the app' }
-  $waiting | Remove-PrintJob
 } finally {
   & '${program}' background off --dir '${dir}'
   Remove-Item -Recurse -Force -LiteralPath $protocol
@@ -568,6 +567,8 @@ if (Get-ItemPropertyValue $run 'NeoPBX Fax' -ErrorAction SilentlyContinue) { thr
 		expect(wake).toContain('opened: neopbx-fax://printouts');
 		expect(wake).toContain('"background":"off"');
 		expect(wake).toContain('background stopped');
+		// The job that waited goes as an administrator: a standard account may not remove print jobs through CIM
+		ps(`Get-PrintJob -PrinterName '${name}' | Remove-PrintJob`);
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
