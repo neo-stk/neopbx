@@ -289,7 +289,8 @@ func TestAppAssociationsCountAgainstTheAddressLimit(t *testing.T) {
 			t.Errorf("%s did not share the address limit", path)
 		}
 	}
-	if hit(handler, request("GET", apple, "192.0.2.2")).Code != 200 || hit(handler, request("GET", "/.well-known-other", "192.0.2.1")).Code != 200 {
+	if hit(handler, request("GET", apple, "192.0.2.2")).Code != 200 || hit(handler, request("GET", "/.well-known-other", "192.0.2.1")).Code != 200 ||
+		hit(handler, request("GET", "/.well-known/acme-challenge/token", "192.0.2.1")).Code != 200 {
 		t.Fatal("the address limit affected another client or a regular page")
 	}
 }
