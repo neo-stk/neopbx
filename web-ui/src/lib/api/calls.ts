@@ -164,6 +164,8 @@ export interface CallQuery {
 	missed?: string;
 	recorded?: string;
 	queue_id?: string;
+	/** Calls a call flow tagged with this tag, without case */
+	tag?: string;
 	department_id?: string;
 	ended_by?: string;
 	/** RFC 3339 */

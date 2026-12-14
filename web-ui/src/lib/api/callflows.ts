@@ -89,6 +89,7 @@ export const CallFlowPage = pageOf(CallFlow);
 
 export const CallFlowDetail = v.object({
 	...flowMembers,
+	sms_permission_required_in: v.optional(v.string()),
 	draft: FlowDocument,
 	findings: v.array(Finding),
 	secret_names: v.array(v.string())
@@ -96,6 +97,7 @@ export const CallFlowDetail = v.object({
 export type CallFlowDetail = v.InferOutput<typeof CallFlowDetail>;
 
 export const Version = v.object({
+	sms_unavailable: v.optional(v.string()),
 	version: v.number(),
 	note: v.string(),
 	published_at: v.string(),
@@ -107,6 +109,17 @@ export const VersionDetail = v.object({ ...Version.entries, document: FlowDocume
 export type VersionDetail = v.InferOutput<typeof VersionDetail>;
 
 export const Published = v.object({ version: v.number() });
+
+/** How a flow's real calls went over the last days (#954) */
+export const Figures = v.object({
+	days: v.number(),
+	calls: v.number(),
+	steps: v.record(v.string(), v.number()),
+	ways: v.array(v.object({ from: v.string(), to: v.string(), calls: v.number() })),
+	results: v.record(v.string(), v.number())
+});
+export type Figures = v.InferOutput<typeof Figures>;
+const CallMe = v.object({ call_id: v.string() });
 
 export const Field = v.object({
 	name: v.string(),
@@ -122,7 +135,7 @@ export type Field = v.InferOutput<typeof Field>;
 export const Component = v.object({
 	type: v.string(),
 	category: v.picklist(['call', 'logic', 'tools', 'phone_system']),
-	ports: v.nullable(v.array(v.object({ name: v.string() }))),
+	ports: v.nullable(v.array(v.object({ name: v.string(), optional: v.boolean() }))),
 	dynamic_ports: v.string(),
 	fields: v.nullable(v.array(Field)),
 	terminal: v.boolean(),
@@ -147,7 +160,10 @@ export const Template = v.object({ id: v.string(), document: FlowDocument });
 export type Template = v.InferOutput<typeof Template>;
 export const TemplatePage = pageOf(Template);
 
-export const CheckResult = v.object({ findings: v.array(Finding) });
+export const CheckResult = v.object({
+	findings: v.array(Finding),
+	sms_permission_required_in: v.optional(v.string())
+});
 
 export const TraceEvent = v.object({
 	at: v.string(),
@@ -166,7 +182,11 @@ export const Run = v.object({
 	variables: v.record(v.string(), v.union([v.string(), v.number(), v.boolean()])),
 	inputs_used: v.number(),
 	duration_ms: v.number(),
-	mails: v.array(v.string())
+	mails: v.array(v.string()),
+	/** The texts, team chat posts and webhook events it would have sent; nothing is sent */
+	messages: v.array(
+		v.object({ kind: v.picklist(['sms', 'chat', 'webhook']), to: v.string(), text: v.string() })
+	)
 });
 export type Run = v.InferOutput<typeof Run>;
 
@@ -175,7 +195,15 @@ export const Secret = v.object({ name: v.string(), host: v.string() });
 export type Secret = v.InferOutput<typeof Secret>;
 export const SecretPage = pageOf(Secret);
 
-export const Settings = v.object({ allowed_networks: v.array(v.string()), allow_http: v.boolean() });
+export const Settings = v.object({
+	allowed_networks: v.array(v.string()),
+	allow_http: v.boolean(),
+	sms_per_flow_hour: v.number(),
+	sms_per_recipient_day: v.number(),
+	mails_per_flow_hour: v.number(),
+	mails_per_recipient_day: v.number(),
+	posts_per_flow_hour: v.number()
+});
 export type Settings = v.InferOutput<typeof Settings>;
 
 export interface ScriptResponse {
@@ -198,6 +226,7 @@ export interface Script {
 	hours?: Record<string, 'open' | 'closed' | 'break' | 'holiday'>;
 	speech?: string;
 	extension_states?: Record<string, string>;
+	queues?: Record<string, { free?: number; logged_in?: number; waiting?: number; longest_seconds?: number }>;
 	max_seconds?: number;
 }
 
@@ -230,6 +259,31 @@ export function createFlow(
 	return api(wrapped(CallFlowDetail), '/api/call-flows', { method: 'POST', body });
 }
 
+/** A flow made from a voice menu: what it leaves out, and how many numbers it took over */
+export const FromMenu = v.object({
+	id: v.string(),
+	published: v.boolean(),
+	left: v.array(v.string()),
+	moved: v.number(),
+	skipped: v.optional(v.number())
+});
+export type FromMenu = v.InferOutput<typeof FromMenu>;
+
+/**
+ * Makes a flow from a voice menu. dry_run makes nothing and answers what
+ * the flow would leave out; moving the numbers needs accept_left to name
+ * exactly that (P100).
+ */
+export function flowFromMenu(body: {
+	menu_id: string;
+	number?: string;
+	move_numbers?: boolean;
+	accept_left?: string[];
+	dry_run?: boolean;
+}): Promise<FromMenu> {
+	return api(wrapped(FromMenu), '/api/call-flows/from-menu', { method: 'POST', body });
+}
+
 export function updateFlow(id: string, body: FlowFields): Promise<CallFlowDetail> {
 	return api(wrapped(CallFlowDetail), path(id), { method: 'PATCH', body });
 }
@@ -250,6 +304,15 @@ export function publishFlow(id: string, note: string): Promise<number> {
 
 export function testFlow(id: string, source: 'draft' | 'published', script: Script): Promise<Run> {
 	return api(wrapped(Run), `${path(id)}/test`, { method: 'POST', body: { source, script } });
+}
+
+/** Rings one's own phone; answering runs the flow's draft (#954) */
+export function callMe(id: string): Promise<string> {
+	return api(wrapped(CallMe), `${path(id)}/call-me`, { method: 'POST' }).then((c) => c.call_id);
+}
+
+export function getFigures(id: string, days: 7 | 30, signal?: AbortSignal): Promise<Figures> {
+	return api(wrapped(Figures), `${path(id)}/figures`, { query: { days }, signal });
 }
 
 export function listVersions(id: string, signal?: AbortSignal): Promise<Version[]> {
@@ -295,11 +358,19 @@ export function checkDocument(
 	where: { flowId?: string; departmentId?: string } = {},
 	signal?: AbortSignal
 ): Promise<Finding[]> {
+	return checkFlow(document, where, signal).then((result) => result.findings);
+}
+
+export function checkFlow(
+	document: unknown,
+	where: { flowId?: string; departmentId?: string },
+	signal?: AbortSignal
+): Promise<v.InferOutput<typeof CheckResult>> {
 	return api(wrapped(CheckResult), '/api/call-flows/check', {
 		method: 'POST',
 		body: { document, flow_id: where.flowId || undefined, department_id: where.departmentId || undefined },
 		signal
-	}).then((r) => r.findings);
+	});
 }
 
 export function getCatalogue(signal?: AbortSignal): Promise<Catalogue> {

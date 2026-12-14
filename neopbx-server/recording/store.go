@@ -385,6 +385,9 @@ const (
 const (
 	ReasonRule     = "rule"
 	ReasonOnDemand = "on_demand"
+	// ReasonFlow is a call flow that asked for the recording
+	// (engine.ValueRecording).
+	ReasonFlow = "call_flow"
 )
 
 // Pause is a span of a recording that was paused, from the start of the

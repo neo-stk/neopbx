@@ -41,6 +41,12 @@ interface Item {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
+/** A message's text on one line, cut after 80 characters */
+function clipped(text: string): string {
+	const line = text.replace(/\s+/g, ' ').trim();
+	return line.length > 80 ? `${line.slice(0, 79)}…` : line;
+}
+
 /** The words of the built-in values, for templates in sentences */
 const VALUE_KEY: Readonly<Record<string, string>> = {
 	'caller.number': 'callflows.story.value.caller_number',
@@ -205,7 +211,9 @@ export function sentence(node: FlowNode, names: Names, t: Translate): string {
 				: t('callflows.story.http_none');
 		}
 		case 'lookup':
-			return t('callflows.story.lookup', { number: str(c.number) || 'caller.number' });
+			return c.provider === 'providers'
+				? t('callflows.story.lookup_providers', { number: str(c.number) || 'caller.number' })
+				: t('callflows.story.lookup', { number: str(c.number) || 'caller.number' });
 		case 'email': {
 			const to = str(c.to);
 			return to
@@ -214,10 +222,50 @@ export function sentence(node: FlowNode, names: Names, t: Translate): string {
 		}
 		case 'make_call': {
 			const ext = names.extension(str(c.extension_id)) ?? '…';
-			const number = str(c.number) || '…';
+			const number = readable(str(c.number), t) || '…';
 			return c.when === 'now'
 				? t('callflows.story.make_call_now', { number, extension: ext })
 				: t('callflows.story.make_call_after', { number, extension: ext });
+		}
+		case 'send_sms': {
+			const to = str(c.to).trim();
+			const text = clipped(readable(str(c.text), t));
+			if (!text) return t('callflows.story.send_sms_none');
+			return to === '{{caller.number}}' || !to
+				? t('callflows.story.send_sms_caller', { text })
+				: t('callflows.story.send_sms', { to: readable(to, t), text });
+		}
+		case 'chat_post': {
+			const text = clipped(readable(str(c.text), t));
+			return text ? t('callflows.story.chat_post', { text }) : t('callflows.story.chat_post_none');
+		}
+		case 'webhook_event': {
+			const event = str(c.event);
+			return event ? t('callflows.story.webhook_event', { event }) : t('callflows.story.webhook_event_none');
+		}
+		case 'sub_flow': {
+			const id = str(c.flow_id);
+			return id
+				? t('callflows.story.sub_flow', { name: names.destination('call_flow', id) ?? id })
+				: t('callflows.story.sub_flow_none');
+		}
+		case 'go_back':
+			return t('callflows.story.go_back');
+		case 'tag_call': {
+			const tag = str(c.tag).trim();
+			return tag ? t('callflows.story.tag_call', { tag }) : t('callflows.story.tag_call_none');
+		}
+		case 'show_caller_as': {
+			const name = clipped(str(c.name));
+			return name ? t('callflows.story.show_caller_as', { name }) : t('callflows.story.show_caller_as_none');
+		}
+		case 'record_call':
+			return c.record === 'no' ? t('callflows.story.record_call_no') : t('callflows.story.record_call_yes');
+		case 'queue_status': {
+			const id = str(c.queue_id);
+			return id
+				? t('callflows.story.queue_status', { name: names.destination('queue', id) ?? id })
+				: t('callflows.story.queue_status_none');
 		}
 		case 'set_language':
 			return t('callflows.story.set_language', { language: names.language(str(c.language)) });
@@ -261,12 +309,17 @@ export const WAY_KEY: Readonly<Record<string, string>> = {
 	found: 'callflows.story.way.found',
 	not_found: 'callflows.story.way.not_found',
 	sent: 'callflows.story.way.sent',
-	failed: 'callflows.story.way.failed'
+	failed: 'callflows.story.way.failed',
+	available: 'callflows.story.way.available',
+	busy: 'callflows.story.way.busy',
+	nobody: 'callflows.story.way.nobody',
+	after_call: 'callflows.story.way.after_call'
 };
 
 /** The words of one port: a menu's key, a condition's branch, or the fixed port's words */
 function wayWord(node: FlowNode, port: string, t: Translate): string {
 	if (node.type === 'menu' && !(port in WAY_KEY)) return t('callflows.story.way.key', { key: port });
+	if (node.type === 'sub_flow' && port === 'done') return t('callflows.story.way.went_back');
 	if (node.type === 'condition' && !(port in WAY_KEY)) {
 		const b = arr<{ id: string; label?: string; when?: string }>(node.config.branches).find(
 			(x) => x.id === port

@@ -306,10 +306,9 @@ export class ChatState {
 					}
 				}
 				const c = this.conversations.find((x) => x.id === id) ?? null;
+				const incoming = !mine && !m.system && !m.deleted && !m.edited_at && !(open && this.lookingNow());
 				if (c) {
 					const fresh = !c.last_message || Number(m.id) >= Number(c.last_message.id);
-					const unread =
-						!mine && m.author.kind !== 'system' && !m.deleted && !m.edited_at && !(open && this.lookingNow());
 					this.replace({
 						...c,
 						last_message: fresh
@@ -324,19 +323,13 @@ export class ChatState {
 								}
 							: c.last_message,
 						last_message_at: fresh ? m.created_at : c.last_message_at,
-						unread_count: c.unread_count + (unread && fresh && !m.edited_at ? 1 : 0)
+						unread_count: c.unread_count + (incoming && fresh ? 1 : 0)
 					});
 				} else {
 					void this.reload(id);
 				}
 				if (open && this.lookingNow()) void this.read();
-				if (
-					!mine &&
-					m.author.kind !== 'system' &&
-					!m.deleted &&
-					!m.edited_at &&
-					!(open && this.lookingNow())
-				) {
+				if (incoming) {
 					this.o.onIncoming?.(m, c);
 				}
 				return;

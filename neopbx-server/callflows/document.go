@@ -84,7 +84,8 @@ type Limits struct {
 	MaxSeconds int `json:"max_seconds"`
 	// MaxRequests is how many HTTP requests and lookups one call may make.
 	MaxRequests int `json:"max_requests"`
-	// MaxMails is how many mails one call may send.
+	// MaxMails is how many mails, texts, team chat posts and webhook
+	// events one call may send together.
 	MaxMails int `json:"max_mails"`
 	// MaxCalls is how many calls one call may place.
 	MaxCalls int `json:"max_calls"`
@@ -263,9 +264,16 @@ var (
 	ErrNotPublished     = &Problem{http.StatusConflict, "call_flow_not_published"}
 	ErrTemplateNotFound = &Problem{http.StatusBadRequest, "call_flow_template_not_found"}
 	ErrNoteInvalid      = &Problem{http.StatusBadRequest, "call_flow_note_invalid"}
+	// ErrTextNotAllowed: adding or changing an SMS step, or publishing a
+	// flow with one, needs the permission to send texts in the flow's
+	// department besides callflow.edit (P99).
+	ErrTextNotAllowed = &Problem{http.StatusForbidden, "call_flow_sms_not_allowed"}
+	// ErrMenuLeftOut: the numbers of a voice menu move to its flow only
+	// when the request names what the flow leaves out (P100).
+	ErrMenuLeftOut = &Problem{http.StatusConflict, "call_flow_menu_left_out"}
 )
 
 // Refusals lists every refusal, so a test can check each has its text.
 var Refusals = []*Problem{ErrNotFound, ErrVersionNotFound, ErrDocumentInvalid, ErrDocumentTooLarge, ErrNotPublishable,
 	ErrSecretInvalid, ErrSecretNotFound, ErrTooManySecrets, ErrScriptInvalid, ErrSettingsInvalid, ErrNotPublished,
-	ErrTemplateNotFound, ErrNoteInvalid}
+	ErrTemplateNotFound, ErrNoteInvalid, ErrTextNotAllowed, ErrMenuLeftOut}

@@ -12,11 +12,14 @@
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import { ICONS } from '#lib/util/display.ts';
 	import type { FlowEditor } from '../editor.svelte.ts';
 	import FieldEditor from '../FieldEditor.svelte';
 	import { componentOf, findingsOfField, pruneEdges, updateNode } from '../model.ts';
 	import { ensureVariable } from '../story.ts';
+	import { greetingOf, menuOptions, withGreeting } from '../menu.ts';
+	import MenuOptions from './MenuOptions.svelte';
 
 	interface Option {
 		value: string;
@@ -31,8 +34,16 @@
 		extensions: readonly Option[];
 		schedules: readonly Option[];
 		promptOptions: Option[];
+		queues?: Option[];
+		/** The other flows a sub-flow step may run */
+		flows?: Option[];
+		/** The step's ways on, when it has several: each with its words and where it leads */
+		ways?: { port: string; label: string; to: string; optional?: boolean }[];
+		/** Steps a way can go on at */
+		targets?: Option[];
 		departmentId: string;
 		readonly?: boolean;
+		smsReason?: string;
 		/** The step has one way on, so a step can be added after it */
 		canAddAfter: boolean;
 		onaddafter: () => void;
@@ -40,6 +51,10 @@
 		oncut: () => void;
 		onremove: () => void;
 		onclose: () => void;
+		/** Adds a step where a way leads */
+		onaddat?: (port: string) => void;
+		/** Sends a way on at another step; '' leads it nowhere */
+		onsend?: (port: string, to: string) => void;
 	}
 
 	let {
@@ -50,20 +65,27 @@
 		extensions,
 		schedules,
 		promptOptions,
+		queues = [],
+		flows = [],
+		ways = [],
+		targets = [],
 		departmentId,
 		readonly = false,
+		smsReason = '',
 		canAddAfter,
 		onaddafter,
 		oncopy,
 		oncut,
 		onremove,
-		onclose
+		onclose,
+		onaddat,
+		onsend
 	}: Props = $props();
 
 	/** The settings each step needs to work; the rest are under More settings */
 	const NEEDED: Readonly<Record<string, readonly string[]>> = {
 		play: ['prompts'],
-		menu: ['prompts', 'options'],
+		menu: ['prompts'],
 		input: ['prompts', 'variable', 'min_digits', 'max_digits'],
 		record: ['prompts', 'variable', 'max_seconds'],
 		transfer: ['target', 'destination', 'number'],
@@ -76,11 +98,19 @@
 		loop: ['count'],
 		log: ['message'],
 		http_request: ['method', 'url', 'extract'],
-		lookup: ['number', 'name_variable'],
+		lookup: ['provider', 'number', 'name_variable'],
 		email: ['to', 'subject', 'body'],
 		make_call: ['extension_id', 'number', 'when'],
 		extension_status: ['extension_id', 'variable'],
-		set_language: ['language']
+		set_language: ['language'],
+		queue_status: ['queue_id'],
+		record_call: ['record'],
+		send_sms: ['to', 'text'],
+		chat_post: ['text'],
+		webhook_event: ['event', 'variables'],
+		sub_flow: ['flow_id', 'inputs', 'outputs'],
+		tag_call: ['tag'],
+		show_caller_as: ['name']
 	};
 
 	const comp = $derived(componentOf(catalogue, node.type));
@@ -91,10 +121,26 @@
 		(comp?.fields ?? []).filter((f) => (NEEDED[node.type] ?? []).includes(f.name) && shown(f))
 	);
 	const more = $derived(
-		(comp?.fields ?? []).filter((f) => !(NEEDED[node.type] ?? []).includes(f.name) && shown(f))
+		(comp?.fields ?? []).filter(
+			(f) =>
+				!(NEEDED[node.type] ?? []).includes(f.name) &&
+				shown(f) &&
+				// A menu's keys are set with their options (#1017)
+				!(node.type === 'menu' && f.name === 'options')
+		)
+	);
+	const isMenu = $derived(node.type === 'menu');
+	/** The menu's own ways (no key, wrong keys); the keys' ways are with their options */
+	const shownWays = $derived(
+		isMenu ? ways.filter((w) => !menuOptions(node).some((o) => o.key === w.port)) : ways
 	);
 	const moreHasProblem = $derived(more.some((f) => findingsOfField(findings, node.id, f.name).length > 0));
-	const variableType = (name: string) => (node.type === 'loop' && name === 'variable' ? 'number' : 'string');
+	const NUMBER_VARIABLES = new Set([
+		'loop:variable',
+		'queue_status:waiting_variable',
+		'queue_status:longest_variable'
+	]);
+	const variableType = (name: string) => (NUMBER_VARIABLES.has(`${node.type}:${name}`) ? 'number' : 'string');
 
 	function setField(field: CatalogueField, value: unknown) {
 		let next = updateNode(editor.doc, node.id, { config: { ...node.config, [field.name]: value } });
@@ -115,7 +161,7 @@
 	<FieldEditor
 		{node}
 		{field}
-		value={node.config[field.name]}
+		value={isMenu && field.name === 'prompts' ? greetingOf(node) : node.config[field.name]}
 		variables={editor.doc.variables}
 		providers={catalogue?.providers ?? []}
 		{extensions}
@@ -123,14 +169,48 @@
 		{findings}
 		{departmentId}
 		{promptOptions}
+		{queues}
+		{flows}
 		newVariables
-		disabled={readonly}
-		onchange={(v) => setField(field, v)}
+		disabled={readonly || !!smsReason}
+		onchange={(v) =>
+			isMenu && field.name === 'prompts'
+				? editor.apply(
+						withGreeting(editor.doc, node, v as Record<string, unknown>[]),
+						`cfg:${node.id}:prompts`
+					)
+				: setField(field, v)}
 	/>
 {/snippet}
 
 <div class="step-editor">
+	{#if smsReason}<p>{smsReason}</p>{/if}
+	{#if node.type === 'record_call'}<p>{t('callflows.type_about.record_call')}</p>{/if}
 	{#each needed as field (field.name)}{@render fieldOf(field)}{/each}
+	{#if isMenu}
+		<MenuOptions {editor} {node} {promptOptions} {targets} {readonly} {onsend} />
+	{/if}
+	{#if shownWays.length > 1 || shownWays.some((w) => w.optional)}
+		<h4 class="ways-title">{t('callflows.story.ways')}</h4>
+		{#each shownWays as w (w.port)}
+			<div class="way-row">
+				<Field label={w.label} width="host">
+					{#snippet children(f)}<Select
+							{...f}
+							options={[{ value: '', label: t('callflows.story.nothing_yet') }, ...targets]}
+							value={w.to}
+							disabled={readonly}
+							onchange={(e) => onsend?.(w.port, e.currentTarget.value)}
+						/>{/snippet}
+				</Field>
+				{#if !readonly}
+					<Button size="sm" icon={ICONS.add} onclick={() => onaddat?.(w.port)}
+						>{t('callflows.story.add_here')}</Button
+					>
+				{/if}
+			</div>
+		{/each}
+	{/if}
 	{#if more.length || node.type !== 'start'}
 		<Disclosure title={t('callflows.story.more_settings')} level={4} open={moreHasProblem}>
 			<Field label={t('callflows.label')} hint={t('callflows.story.label_hint')}>
@@ -138,7 +218,7 @@
 						{...f}
 						value={node.label}
 						maxlength={80}
-						disabled={readonly}
+						disabled={readonly || !!smsReason}
 						oninput={(e) => setLabel(e.currentTarget.value)}
 					/>{/snippet}
 			</Field>
@@ -172,6 +252,16 @@
 		gap: var(--space-3);
 		padding-block: var(--space-3) var(--space-4);
 		max-inline-size: 40rem;
+	}
+	.ways-title {
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-md);
+	}
+	.way-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
+		align-items: flex-end;
 	}
 	.step-actions {
 		display: flex;

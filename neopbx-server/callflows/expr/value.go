@@ -152,7 +152,7 @@ func (v Value) MarshalJSON() ([]byte, error) {
 	case Bool:
 		return []byte(strconv.FormatBool(v.b)), nil
 	}
-	return []byte(strconv.Quote(v.s)), nil
+	return json.Marshal(v.s)
 }
 
 // FromJSON makes a value from what encoding/json decoded into an any:

@@ -3,6 +3,7 @@ package callflows
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -24,27 +25,109 @@ type Settings struct {
 	AllowedNetworks []string `json:"allowed_networks"`
 	// AllowHTTP allows plain http:// besides https://.
 	AllowHTTP bool `json:"allow_http"`
+	// The caps on what flows send across calls (P99): texts per flow and
+	// hour and per recipient and day in a department, mails the same,
+	// and team chat posts and webhook events together per flow and hour.
+	// What goes over a cap is not sent; the call's record says so and
+	// the home page lists the flow under Needs attention.
+	SMSPerFlowHour       int `json:"sms_per_flow_hour"`
+	SMSPerRecipientDay   int `json:"sms_per_recipient_day"`
+	MailsPerFlowHour     int `json:"mails_per_flow_hour"`
+	MailsPerRecipientDay int `json:"mails_per_recipient_day"`
+	PostsPerFlowHour     int `json:"posts_per_flow_hour"`
+}
+
+// The caps of a new server. A text costs money and reaches a stranger's
+// phone, so a flow texts at most 20 numbers an hour and a number gets at
+// most 3 texts a day from a department's flows: enough to send each
+// caller a link or a confirmation, too few to run up a bill or to pester
+// someone. Mails often go to the company's own team address after each
+// call, so their caps are higher; posts and events go only to the
+// company's own chat and systems.
+const (
+	DefaultSMSPerFlowHour       = 20
+	DefaultSMSPerRecipientDay   = 3
+	DefaultMailsPerFlowHour     = 60
+	DefaultMailsPerRecipientDay = 100
+	DefaultPostsPerFlowHour     = 120
+	// MaxCap bounds each cap.
+	MaxCap = 10000
+)
+
+// caps lists the caps with their keys in server_config.
+func (s *Settings) caps() []struct {
+	key string
+	val *int
+	def int
+} {
+	return []struct {
+		key string
+		val *int
+		def int
+	}{
+		{KeySMSPerFlowHour, &s.SMSPerFlowHour, DefaultSMSPerFlowHour},
+		{KeySMSPerRecipientDay, &s.SMSPerRecipientDay, DefaultSMSPerRecipientDay},
+		{KeyMailsPerFlowHour, &s.MailsPerFlowHour, DefaultMailsPerFlowHour},
+		{KeyMailsPerRecipientDay, &s.MailsPerRecipientDay, DefaultMailsPerRecipientDay},
+		{KeyPostsPerFlowHour, &s.PostsPerFlowHour, DefaultPostsPerFlowHour},
+	}
 }
 
 // The keys of the settings in server_config.
 const (
 	KeyAllowedNetworks = "callflow.allowed_networks"
 	KeyAllowHTTP       = "callflow.allow_http"
+
+	KeySMSPerFlowHour       = "callflow.sms_per_flow_hour"
+	KeySMSPerRecipientDay   = "callflow.sms_per_recipient_day"
+	KeyMailsPerFlowHour     = "callflow.mails_per_flow_hour"
+	KeyMailsPerRecipientDay = "callflow.mails_per_recipient_day"
+	KeyPostsPerFlowHour     = "callflow.posts_per_flow_hour"
 )
 
-// LoadSettings reads the settings.
-func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
+// DefaultSettings are the settings of a new server.
+func DefaultSettings() Settings {
 	s := Settings{AllowedNetworks: []string{}}
+	for _, c := range s.caps() {
+		*c.val = c.def
+	}
+	return s
+}
+
+// LoadSettings reads the settings; what was never saved has its default.
+func LoadSettings(ctx context.Context, q store.Querier) (Settings, error) {
+	s := DefaultSettings()
 	var raw string
 	err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, KeyAllowedNetworks).Scan(&raw)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return s, err
+	}
 	if err == nil && raw != "" {
-		_ = json.Unmarshal([]byte(raw), &s.AllowedNetworks)
+		if err := json.Unmarshal([]byte(raw), &s.AllowedNetworks); err != nil {
+			return s, err
+		}
 	}
 	if err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, KeyAllowHTTP).Scan(&raw); err == nil {
 		s.AllowHTTP = raw == "true"
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return s, err
 	}
 	if s.AllowedNetworks == nil {
 		s.AllowedNetworks = []string{}
+	}
+	for _, c := range s.caps() {
+		err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, c.key).Scan(&raw)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return s, err
+		}
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > MaxCap {
+			return s, ErrSettingsInvalid
+		}
+		*c.val = limit
 	}
 	return s, nil
 }
@@ -55,7 +138,11 @@ func SaveSettings(ctx context.Context, q store.Querier, s Settings, now time.Tim
 	if err != nil {
 		return err
 	}
-	for _, kv := range [][2]string{{KeyAllowedNetworks, string(nets)}, {KeyAllowHTTP, strconv.FormatBool(s.AllowHTTP)}} {
+	pairs := [][2]string{{KeyAllowedNetworks, string(nets)}, {KeyAllowHTTP, strconv.FormatBool(s.AllowHTTP)}}
+	for _, c := range s.caps() {
+		pairs = append(pairs, [2]string{c.key, strconv.Itoa(*c.val)})
+	}
+	for _, kv := range pairs {
 		if _, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
 			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
 			kv[0], kv[1], store.TimeValue(now)); err != nil {
@@ -69,6 +156,11 @@ func SaveSettings(ctx context.Context, q store.Querier, s Settings, now time.Tim
 func CheckSettings(s Settings) (Settings, error) {
 	if len(s.AllowedNetworks) > 50 {
 		return s, ErrSettingsInvalid
+	}
+	for _, c := range s.caps() {
+		if *c.val < 1 || *c.val > MaxCap {
+			return s, ErrSettingsInvalid
+		}
 	}
 	nets, err := ssrfguard.ParseNetworks(s.AllowedNetworks)
 	if err != nil {

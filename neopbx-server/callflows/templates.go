@@ -154,8 +154,46 @@ func Templates() []Template {
 		Edges: []Edge{{From: "start", Port: "next", To: "lookup"}, {From: "lookup", Port: "found", To: "known"},
 			{From: "lookup", Port: "not_found", To: "welcome"}, {From: "welcome", Port: "next", To: "front_desk"}},
 	}
+	// The caller is put through; when the other side hangs up first the
+	// caller rates the call with a key, and the rating goes into the log.
+	// It speaks by text to speech or an own recording of the question.
+	survey := Document{Format: Format, Version: FormatVersion, Limits: DefaultLimits,
+		Variables: []Variable{{Name: "score", Type: "string"}},
+		Nodes: []Node{
+			{ID: "start", Type: TypeStart, X: 40, Y: 40, Config: cfg(StartConfig{})},
+			{ID: "team", Type: TypeTransfer, X: 40, Y: 180, Config: cfg(TransferConfig{Target: "destination"})},
+			{ID: "survey", Type: TypeMenu, X: 40, Y: 340, Config: cfg(MenuConfig{
+				Prompts: []Item{{Text: "How happy were you with this call? Press 1 for not at all, up to 5 for very."}},
+				Options: []string{"1", "2", "3", "4", "5"}, TimeoutSeconds: 8, Repeats: 1, MaxInvalid: 2, Variable: "score"})},
+			{ID: "note", Type: TypeLog, X: 40, Y: 500, Config: cfg(LogConfig{Message: "survey {{caller.number}} {{score}}"})},
+			{ID: "thanks", Type: TypeDisconnect, X: 40, Y: 660, Config: cfg(DisconnectConfig{Prompts: items("general.goodbye")})},
+		},
+		Edges: []Edge{{From: "start", Port: "next", To: "team"}, {From: "team", Port: "after_call", To: "survey"},
+			{From: "survey", Port: "1", To: "note"}, {From: "survey", Port: "2", To: "note"}, {From: "survey", Port: "3", To: "note"},
+			{From: "survey", Port: "4", To: "note"}, {From: "survey", Port: "5", To: "note"},
+			{From: "survey", Port: "timeout", To: "thanks"}, {From: "survey", Port: "invalid", To: "thanks"},
+			{From: "note", Port: "next", To: "thanks"}},
+	}
+	// The call is recorded only on a clear yes (P100): "record nothing"
+	// holds from the start, and only the key 1 turns it into "record";
+	// silence, another key, a hang-up or an error leave it at no.
+	consent := Document{Format: Format, Version: FormatVersion, Limits: DefaultLimits, Variables: []Variable{},
+		Nodes: []Node{
+			{ID: "start", Type: TypeStart, X: 40, Y: 40, Config: cfg(StartConfig{})},
+			{ID: "refused", Type: TypeRecordCall, X: 40, Y: 180, Config: cfg(RecordCallConfig{Record: "no"})},
+			{ID: "ask", Type: TypeMenu, X: 40, Y: 340, Config: cfg(MenuConfig{
+				Prompts: []Item{{Prompt: "recording.ask_key", Vars: map[string]string{"key": "'1'"}}},
+				Options: []string{"1"}, TimeoutSeconds: 5, Repeats: 0, MaxInvalid: 1})},
+			{ID: "agreed", Type: TypeRecordCall, X: 320, Y: 500, Config: cfg(RecordCallConfig{Record: "yes"})},
+			{ID: "team", Type: TypeTransfer, X: 40, Y: 660, Config: cfg(TransferConfig{Target: "destination"})},
+		},
+		Edges: []Edge{{From: "start", Port: "next", To: "refused"}, {From: "refused", Port: "next", To: "ask"},
+			{From: "ask", Port: "1", To: "agreed"}, {From: "ask", Port: "timeout", To: "team"}, {From: "ask", Port: "invalid", To: "team"},
+			{From: "agreed", Port: "next", To: "team"}},
+	}
 	out := []Template{{ID: "closed_hours", Document: closed}, {ID: "menu", Document: menu}, {ID: "queue_callback", Document: callback},
-		{ID: "customer_lookup", Document: known}, {ID: "holiday", Document: holiday}, {ID: "order_status", Document: orders},
+		{ID: "customer_lookup", Document: known}, {ID: "holiday", Document: holiday}, {ID: "survey_after_call", Document: survey},
+		{ID: "recording_consent", Document: consent}, {ID: "order_status", Document: orders},
 		{ID: "after_hours", Document: night}}
 	for i := range out {
 		out[i].Document = canonical(out[i].Document)

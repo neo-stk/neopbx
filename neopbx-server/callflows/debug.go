@@ -46,11 +46,22 @@ type Script struct {
 	Speech string `json:"speech"`
 	// ExtensionStates answer the extension status component, by id.
 	ExtensionStates map[string]string `json:"extension_states"`
+	// Queues answer the queue check, by queue id; a queue not listed has
+	// nobody logged in.
+	Queues map[string]ScriptQueue `json:"queues"`
 	// MaxSeconds is how long the run may last on its clock; 0 is 600.
 	MaxSeconds int `json:"max_seconds"`
 	// SilentCaller says nothing when the flow records: the recording
 	// takes "if nothing was recorded". By default the caller speaks.
 	SilentCaller bool `json:"silent_caller"`
+}
+
+// ScriptQueue is how a queue looks in a test run.
+type ScriptQueue struct {
+	Free           int `json:"free"`
+	LoggedIn       int `json:"logged_in"`
+	Waiting        int `json:"waiting"`
+	LongestSeconds int `json:"longest_seconds"`
 }
 
 // ScriptResponse is one scripted answer to an HTTP request.
@@ -87,6 +98,19 @@ type Run struct {
 	DurationMS int64 `json:"duration_ms"`
 	// Mails lists the mails the flow would have sent (they are not sent).
 	Mails []string `json:"mails"`
+	// Messages lists the texts, team chat posts and webhook events the
+	// flow would have sent (they are not sent).
+	Messages []RunMessage `json:"messages"`
+}
+
+// RunMessage is a text, team chat post or webhook event of a run.
+type RunMessage struct {
+	// Kind is sms, chat or webhook.
+	Kind string `json:"kind"`
+	// To is the number a text goes to, "" for the others.
+	To string `json:"to"`
+	// Text is the message, or the webhook event's name.
+	Text string `json:"text"`
 }
 
 var reE164Script = regexp.MustCompile(`^\+[1-9][0-9]{4,14}$`)
@@ -98,8 +122,15 @@ func (s *Script) Check() error {
 	}
 	if !reE164Script.MatchString(s.CallerNumber) || (s.DID != "" && !reE164Script.MatchString(s.DID)) ||
 		len(s.CallerName) > 80 || len(s.Inputs) > 50 || len(s.Responses) > 50 || len(s.Lookups) > 50 ||
-		s.MaxSeconds < 0 || s.MaxSeconds > 3600 || len(s.Speech) > 500 || len(s.Hours) > 50 || len(s.ExtensionStates) > 50 {
+		s.MaxSeconds < 0 || s.MaxSeconds > 3600 || len(s.Speech) > 500 || len(s.Hours) > 50 || len(s.ExtensionStates) > 50 ||
+		len(s.Queues) > 50 {
 		return ErrScriptInvalid
+	}
+	for _, q := range s.Queues {
+		if q.Free < 0 || q.LoggedIn < q.Free || q.Waiting < 0 || q.LongestSeconds < 0 || q.LoggedIn > 10000 || q.Waiting > 10000 ||
+			q.LongestSeconds > 86400 {
+			return ErrScriptInvalid
+		}
 	}
 	for _, in := range s.Inputs {
 		if len(in) > 30 {
@@ -140,6 +171,9 @@ type Debugger struct {
 	Hours func(ctx context.Context, id string, at time.Time) (engine.HoursState, error)
 	// Kinds are the destination kinds a run ends at; nil is a fixed list.
 	Kinds []string
+	// Flows gives the published versions of the flows a run's sub-flow
+	// steps run; nil makes them take "error".
+	Flows Flows
 	// Speaker says the prompts as calls hear them; nil names each prompt
 	// and plays it for two seconds.
 	Speaker Speaker
@@ -246,6 +280,33 @@ func (m *scriptMailer) Send(_ context.Context, to, subject, _ string) error {
 	return nil
 }
 
+type scriptMessages struct {
+	mu   sync.Mutex
+	sent []RunMessage
+}
+
+func (*scriptMessages) Admit(context.Context, OutMessage) (string, error) { return "", nil }
+
+func (m *scriptMessages) add(r RunMessage) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.sent = append(m.sent, r)
+}
+
+func (m *scriptMessages) Text(_ context.Context, t Text) error {
+	m.add(RunMessage{Kind: "sms", To: t.To, Text: t.Body})
+	return nil
+}
+
+func (m *scriptMessages) Post(_ context.Context, _ int64, _, body string) error {
+	m.add(RunMessage{Kind: "chat", Text: body})
+	return nil
+}
+
+func (m *scriptMessages) Emit(_ context.Context, ev FlowEvent) {
+	m.add(RunMessage{Kind: "webhook", Text: ev.Name})
+}
+
 type scriptSpeech struct{ heard string }
 
 func (s scriptSpeech) Synthesize(_ context.Context, language, _ string) (string, error) {
@@ -326,23 +387,33 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 	// waits are the times the call waited for the caller, by node type
 	var waits []string
 	mailer := &scriptMailer{}
+	messages := &scriptMessages{}
 	running := &Running{Flow: flow, Program: prog, Secrets: secrets.Values, Hosts: secrets.Hosts}
 	running.Flow.ID, _ = strconv.ParseInt(id, 10, 64)
 	if running.Flow.PublishedVersion == 0 {
 		running.Flow.PublishedVersion = 1
 	}
+	// Every lookup provider answers from the script, by node
+	scripted := &scriptLookups{list: append([]ScriptLookup(nil), s.Lookups...),
+		node: func() string { mu.Lock(); defer mu.Unlock(); return current }}
 	rt := &Runtime{
-		Flows:    staticFlows{id: running.Flow.ID, run: running},
+		Flows:    staticFlows{id: running.Flow.ID, run: running, others: dbg.Flows},
 		Speaker:  speakerOr(dbg.Speaker),
 		Requests: reqs,
-		Lookups: map[string]LookupProvider{"phonebook": &scriptLookups{list: append([]ScriptLookup(nil), s.Lookups...),
-			node: func() string { mu.Lock(); defer mu.Unlock(); return current }}},
-		Mailer: mailer,
+		Lookups:  map[string]LookupProvider{"phonebook": scripted, ProvidersName: scripted},
+		Mailer:   mailer,
+		Messages: messages,
+		Outbox:   messages,
 		ExtensionState: func(x string) string {
 			if st, ok := s.ExtensionStates[x]; ok {
 				return st
 			}
 			return "idle"
+		},
+		QueueState: func(_ context.Context, id string) (QueueState, error) {
+			q := s.Queues[id]
+			return QueueState{Free: q.Free, LoggedIn: q.LoggedIn, Waiting: q.Waiting,
+				Longest: time.Duration(q.LongestSeconds) * time.Second}, nil
 		},
 		DryCalls: true,
 		Finished: func(_, result string, vars map[string]expr.Value) {
@@ -506,6 +577,9 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 	defer mu.Unlock()
 	run := Run{Result: "running", Events: append([]TraceEvent{}, events...), Variables: map[string]expr.Value{},
 		InputsUsed: used, DurationMS: clk.Now().Sub(start).Milliseconds(), Mails: append([]string{}, mailer.sent...), Path: []string{}}
+	messages.mu.Lock()
+	run.Messages = append([]RunMessage{}, messages.sent...)
+	messages.mu.Unlock()
 	for _, ev := range events {
 		if ev.Event == "entered" {
 			run.Path = append(run.Path, ev.NodeID)
@@ -534,13 +608,18 @@ func (dbg *Debugger) Test(ctx context.Context, flow Flow, prog *Program, secrets
 type staticFlows struct {
 	id  int64
 	run *Running
+	// others are the published flows a sub-flow step runs.
+	others Flows
 }
 
-func (s staticFlows) Running(_ context.Context, id int64) (*Running, error) {
-	if id != s.id {
-		return nil, ErrNotFound
+func (s staticFlows) Running(ctx context.Context, id int64) (*Running, error) {
+	if id == s.id {
+		return s.run, nil
 	}
-	return s.run, nil
+	if s.others != nil {
+		return s.others.Running(ctx, id)
+	}
+	return nil, ErrNotFound
 }
 
 // speakerOr is the try's speaker: the server's, so prompts play as long

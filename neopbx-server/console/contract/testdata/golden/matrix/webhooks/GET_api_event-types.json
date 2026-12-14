@@ -641,6 +641,28 @@
         "type": "call.record"
        },
        {
+        "description": "A call flow's step sent an event, with the call and the variables the step names.",
+        "example": {
+         "call_id": "<id>",
+         "caller": {
+          "name": "Jana Weber",
+          "number": "+493023125017"
+         },
+         "did": "+493023125000",
+         "flow_id": "<id>",
+         "flow_name": "Orders",
+         "name": "order_checked",
+         "values": {
+          "items": 3,
+          "order": "48213",
+          "paid": true
+         }
+        },
+        "group": "calls",
+        "subscribable": true,
+        "type": "call_flow.event"
+       },
+       {
         "description": "A device registered or lost its registration.",
         "example": {
          "department_id": "<id>",
@@ -1271,9 +1293,9 @@
         "type": "webhook.test"
        }
       ],
-      "limit": 34,
+      "limit": 35,
       "offset": 0,
-      "total": 34
+      "total": 35
      },
      "success": true
     }

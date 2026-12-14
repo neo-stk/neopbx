@@ -1,11 +1,24 @@
 package expr
 
 import (
+	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestWebhookStringRoundTrip(t *testing.T) {
+	const value = "line\n\v\x00\"\\"
+	raw, err := json.Marshal(map[string]any{"order": Str(value)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]string
+	if err := json.Unmarshal(raw, &decoded); err != nil || decoded["order"] != value {
+		t.Fatalf("decoded %q: %v", decoded, err)
+	}
+}
 
 type mapEnv struct {
 	vars map[string]Value

@@ -270,10 +270,14 @@ func createNetwork(ctx context.Context, dc *docker.Client, name string, labels m
 	return err
 }
 
-// passEnv are the variables of the Go runtime the test binary gets too.
+// passEnv are the variables the test binary gets too: the Go runtime's,
+// and which CI event runs it.
 var passEnv = map[string]bool{
 	"GOTRACEBACK": true, "GORACE": true, "GODEBUG": true, "GOMAXPROCS": true,
 	"GOMEMLIMIT": true, "GOGC": true, "GOCOVERDIR": true, "TZ": true,
+	// Which CI event runs the tests: a pull request's run takes fewer of the
+	// slowest comparisons than the nightly run (calls/callflows_try_test.go)
+	"GITHUB_EVENT_NAME": true,
 }
 
 // writableDirs returns the folders that flags of the test binary name for

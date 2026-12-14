@@ -55,7 +55,7 @@ func Schemas(ref func(name string) string) map[string]any {
 		"max_steps":    integer("Components one call may pass through, up to 1000; 200 by default."),
 		"max_seconds":  integer("How long one call may stay in the flow, up to 14400; 3600 by default."),
 		"max_requests": integer("HTTP requests and lookups of one call, up to 50; 10 by default."),
-		"max_mails":    integer("Mails one call may send, up to 10; 3 by default."),
+		"max_mails":    integer("Mails, texts, team chat posts and webhook events one call may send together, up to 10; 3 by default."),
 		"max_calls":    integer("Calls one call may place, up to 5; 2 by default."),
 	}, "max_steps", "max_seconds", "max_requests", "max_mails", "max_calls")
 	out["CallFlowItem"] = object("One thing a component says: a prompt with its placeholders, a text for text to speech, or a recording.",
@@ -166,8 +166,14 @@ func fieldSchema(f Field, r func(string) map[string]any, nullable func(map[strin
 		return map[string]any{"type": "array", "items": r("CallFlowDateRange")}
 	case FieldNumbers:
 		return map[string]any{"type": "array", "items": map[string]any{"type": "string", "pattern": `^\+[1-9][0-9]{4,14}$`}}
+	case FieldQueue:
+		return map[string]any{"type": "string"}
 	case FieldLanguage:
 		return map[string]any{"type": "string", "pattern": `^[a-z]{2}(-[A-Z]{2})?$`}
+	case FieldFlow:
+		return map[string]any{"type": "string"}
+	case FieldVariables:
+		return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": MaxVariables}
 	}
 	return map[string]any{"type": "string"}
 }
@@ -175,8 +181,8 @@ func fieldSchema(f Field, r func(string) map[string]any, nullable func(map[strin
 func camel(s string) string {
 	parts := strings.Split(s, "_")
 	for i, p := range parts {
-		if p == "http" {
-			parts[i] = "HTTP"
+		if p == "http" || p == "sms" {
+			parts[i] = strings.ToUpper(p)
 			continue
 		}
 		parts[i] = strings.ToUpper(p[:1]) + p[1:]

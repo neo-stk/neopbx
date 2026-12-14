@@ -87,9 +87,13 @@ const (
 	AttentionLinesDown         = "lines_down"
 	// AttentionEmergency: emergency calls have no line (critical) or no
 	// chosen line (warning); details gap is lines.EmergencyGap's word.
-	AttentionEmergency           = "emergency"
-	AttentionPeopleUnreachable   = "people_unreachable"
-	AttentionVoicemailFull       = "voicemail_full"
+	AttentionEmergency         = "emergency"
+	AttentionPeopleUnreachable = "people_unreachable"
+	AttentionVoicemailFull     = "voicemail_full"
+	// AttentionFlowMessagesCapped: call flows whose texts, mails, posts or
+	// events went over a cap of the call flow settings in the last 24
+	// hours, so some were not sent (P99).
+	AttentionFlowMessagesCapped  = "call_flow_messages_capped"
 	AttentionBackupFailed        = "backup_failed"
 	AttentionBackupOverdue       = "backup_overdue"
 	AttentionDiskFull            = "disk_full"
@@ -544,6 +548,16 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 	if vmScope := g.Scope("voicemail.view"); !vmScope.None() {
 		if item, ok, err := h.voicemailAttention(ctx, vmScope, g.Has("server.config")); err != nil {
 			routeutil.Internal(w, r, "home voicemail", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
+
+	// 7b. Messages of call flows that went over a cap (callflow.view)
+	if flowScope := g.Scope("callflow.view"); !flowScope.None() {
+		if item, ok, err := h.flowMessagesAttention(ctx, flowScope, now); err != nil {
+			routeutil.Internal(w, r, "home call flow messages", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -1522,4 +1536,41 @@ func departmentNames(ctx context.Context, q store.Querier, ids []string) ([]stri
 		out = append(out, d.Name)
 	}
 	return out, nil
+}
+
+// flowMessagesAttention lists the call flows of the scope whose texts,
+// mails, team chat posts or webhook events went over a cap of the call
+// flow settings in the last 24 hours. Count is the number of flows,
+// details "names" the first three and "refused" how many messages were
+// not sent.
+func (h *homeHandlers) flowMessagesAttention(ctx context.Context, scope access.Scope, now time.Time) (AttentionItem, bool, error) {
+	scoped, args := scope.SQL("f.department_id")
+	rows, err := h.d.Store.Query(ctx, `SELECT f.id, f.name, COUNT(*) FROM call_flow_messages m JOIN call_flows f ON f.id = m.flow_id
+		WHERE m.refused IN ('flow_hour', 'recipient_day') AND m.created_at > ? AND `+scoped+`
+		GROUP BY f.id, f.name ORDER BY f.name, f.id`, append([]any{store.TimeValue(now.Add(-24 * time.Hour))}, args...)...)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	defer rows.Close()
+	var ids []int64
+	var names []string
+	refused := 0
+	for rows.Next() {
+		var id int64
+		var name string
+		var n int
+		if err := rows.Scan(&id, &name, &n); err != nil {
+			return AttentionItem{}, false, err
+		}
+		ids, names, refused = append(ids, id), append(names, name), refused+n
+	}
+	if err := rows.Err(); err != nil || len(ids) == 0 {
+		return AttentionItem{}, false, err
+	}
+	href := "/admin/incoming-calls/call-flows"
+	if len(ids) == 1 {
+		href += "/" + idText(ids[0])
+	}
+	return AttentionItem{Kind: AttentionFlowMessagesCapped, Severity: SeverityWarning, Count: len(ids), Href: href,
+		Details: map[string]string{"names": joinTop(names, 3), "refused": strconv.Itoa(refused)}}, true, nil
 }

@@ -10392,6 +10392,60 @@
       ]
     },
     {
+      "name": "call-flows from-menu",
+      "summary": "Make a call flow that does what a voice menu does, publish it when it checks clean, and optionally move the menu's numbers to it.",
+      "route": "POST /api/call-flows/from-menu",
+      "permission": "callflow.edit",
+      "flags": [
+        {
+          "name": "menu",
+          "in": "body",
+          "type": "string",
+          "help": "the voice menu's id, from neopbx ivr-menus list",
+          "required": true,
+          "field": "menu_id"
+        },
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the flow's internal number; not needed with --dry-run"
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "help": "a name; empty takes the menu's"
+        },
+        {
+          "name": "move-numbers",
+          "in": "body",
+          "type": "bool",
+          "help": "send the numbers that point at the menu to the flow",
+          "field": "move_numbers"
+        },
+        {
+          "name": "accept-left",
+          "in": "body",
+          "type": "list",
+          "help": "what the flow leaves out, as --dry-run says it; needed to move the numbers when the flow leaves anything out",
+          "field": "accept_left"
+        },
+        {
+          "name": "dry-run",
+          "in": "body",
+          "type": "bool",
+          "help": "make nothing and say what the flow would leave out",
+          "field": "dry_run"
+        }
+      ],
+      "examples": [
+        "neopbx call-flows from-menu --menu 3 --number 702",
+        "neopbx call-flows from-menu --menu 3 --dry-run",
+        "neopbx call-flows from-menu --menu 3 --number 702 --move-numbers --accept-left direct_dial"
+      ]
+    },
+    {
       "name": "call-flows show",
       "summary": "Show a call flow with its draft and the draft's problems.",
       "route": "GET /api/call-flows/{id}",
@@ -10551,6 +10605,45 @@
       ],
       "examples": [
         "neopbx call-flows test 3 --script '{\"inputs\":[\"1\"]}'"
+      ]
+    },
+    {
+      "name": "call-flows call-me",
+      "summary": "Ring your own phone and run the flow's draft when you answer, as a call to its number would.",
+      "route": "POST /api/call-flows/{id}/call-me",
+      "permission": "callflow.edit",
+      "args": [
+        {
+          "name": "id",
+          "help": "the flow's id, from neopbx call-flows list"
+        }
+      ],
+      "examples": [
+        "neopbx call-flows call-me 3"
+      ]
+    },
+    {
+      "name": "call-flows figures",
+      "summary": "Count how a flow's calls of the last 7 or 30 days went: per step, per way and how they ended.",
+      "route": "GET /api/call-flows/{id}/figures",
+      "permission": "callflow.view",
+      "args": [
+        {
+          "name": "id",
+          "help": "the flow's id, from neopbx call-flows list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "days",
+          "in": "query",
+          "type": "int",
+          "help": "7 or 30 days, 7 by default"
+        }
+      ],
+      "examples": [
+        "neopbx call-flows figures 3",
+        "neopbx call-flows figures 3 --days 30 --value steps"
       ]
     },
     {
@@ -10796,7 +10889,7 @@
     },
     {
       "name": "call-flows settings",
-      "summary": "Show which networks the HTTP requests of flows may reach.",
+      "summary": "Show which networks the HTTP requests of flows may reach, and the caps on their messages.",
       "route": "GET /api/call-flows/settings",
       "permission": "server.config",
       "examples": [
@@ -10805,7 +10898,7 @@
     },
     {
       "name": "call-flows settings-update",
-      "summary": "Change which networks the HTTP requests of flows may reach.",
+      "summary": "Change which networks the HTTP requests of flows may reach, and the caps on their messages.",
       "route": "PATCH /api/call-flows/settings",
       "permission": "server.config",
       "merge": "data",
@@ -10823,10 +10916,46 @@
           "type": "bool",
           "help": "allow plain http besides https",
           "field": "allow_http"
+        },
+        {
+          "name": "sms-per-flow-hour",
+          "in": "body",
+          "type": "int",
+          "help": "texts a flow may send in an hour",
+          "field": "sms_per_flow_hour"
+        },
+        {
+          "name": "sms-per-recipient-day",
+          "in": "body",
+          "type": "int",
+          "help": "texts one number may get from a department's flows in a day",
+          "field": "sms_per_recipient_day"
+        },
+        {
+          "name": "mails-per-flow-hour",
+          "in": "body",
+          "type": "int",
+          "help": "mails a flow may send in an hour",
+          "field": "mails_per_flow_hour"
+        },
+        {
+          "name": "mails-per-recipient-day",
+          "in": "body",
+          "type": "int",
+          "help": "mails one address may get from a department's flows in a day",
+          "field": "mails_per_recipient_day"
+        },
+        {
+          "name": "posts-per-flow-hour",
+          "in": "body",
+          "type": "int",
+          "help": "team chat posts and webhook events a flow may send in an hour",
+          "field": "posts_per_flow_hour"
         }
       ],
       "examples": [
-        "neopbx call-flows settings-update --allowed-networks 10.20.0.0/16 --plain-http=false"
+        "neopbx call-flows settings-update --allowed-networks 10.20.0.0/16 --plain-http=false",
+        "neopbx call-flows settings-update --sms-per-flow-hour 50 --sms-per-recipient-day 5"
       ]
     },
     {

@@ -43,6 +43,9 @@ func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, hub *li
 	if voice != nil {
 		rt.Speaker = callflows.PromptSpeaker{Library: voice}
 	}
+	// A call someone places to try a draft runs the draft
+	rt.Drafts = flows.DraftRunning
+	flows.Runtime = rt
 	return rt, flows, nil
 }
 

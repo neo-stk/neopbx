@@ -30,6 +30,15 @@ const (
 	TypeSpeechInput  = "speech_input"
 	TypeExtensionGet = "extension_status"
 	TypeSetLanguage  = "set_language"
+	TypeQueueStatus  = "queue_status"
+	TypeRecordCall   = "record_call"
+	TypeSendSMS      = "send_sms"
+	TypeChatPost     = "chat_post"
+	TypeWebhook      = "webhook_event"
+	TypeSubFlow      = "sub_flow"
+	TypeGoBack       = "go_back"
+	TypeTagCall      = "tag_call"
+	TypeShowCallerAs = "show_caller_as"
 )
 
 // Item is one thing a component says: a prompt of the catalogue with its
@@ -226,6 +235,65 @@ type (
 		Language string `json:"language"`
 	}
 
+	RecordCallConfig struct {
+		// Record is "yes" (record the call once someone answers) or "no"
+		// (record nothing on this call, whatever the rules say).
+		Record string `json:"record"`
+	}
+
+	QueueStatusConfig struct {
+		// QueueID is the queue to check.
+		QueueID string `json:"queue_id"`
+		// WaitingVariable takes how many callers wait; LongestVariable how
+		// many seconds the one waiting longest has waited. Both optional.
+		WaitingVariable string `json:"waiting_variable"`
+		LongestVariable string `json:"longest_variable"`
+	}
+
+	SendSMSConfig struct {
+		// To is the number to text, a template: the caller by default.
+		To   string `json:"to"`
+		Text string `json:"text"`
+	}
+
+	ChatPostConfig struct {
+		// Text is the message for the team chat of the flow's department,
+		// a template.
+		Text string `json:"text"`
+	}
+
+	WebhookConfig struct {
+		// Event is the name the webhooks get, such as order_checked.
+		Event string `json:"event"`
+		// Variables are the flow's variables sent with their values.
+		Variables []string `json:"variables"`
+	}
+
+	SubFlowConfig struct {
+		// FlowID is the flow to run; its published version runs.
+		FlowID string `json:"flow_id"`
+		// Inputs are this flow's variables whose values the other flow's
+		// variables of the same name start with.
+		Inputs []string `json:"inputs"`
+		// Outputs are this flow's variables that take the values of the
+		// other flow's variables of the same name when it goes back.
+		Outputs []string `json:"outputs"`
+	}
+
+	GoBackConfig struct{}
+
+	TagCallConfig struct {
+		// Tag is a word or a few for reports and the call log, such as
+		// "order line"; the journal keeps it with the call.
+		Tag string `json:"tag"`
+	}
+
+	ShowCallerAsConfig struct {
+		// Name is what the phones show as the caller from here, a template
+		// such as "VIP {{caller.name}}".
+		Name string `json:"name"`
+	}
+
 	ExtensionStatusConfig struct {
 		ExtensionID string `json:"extension_id"`
 		// Variable takes the status: offline, idle, ringing, on_call,
@@ -270,12 +338,28 @@ const (
 	FieldNumbers     = "numbers" // a list of E.164 numbers
 	FieldSchedule    = "schedule"
 	FieldExtension   = "extension"
-	FieldLanguage    = "language" // a language code, such as de or en-GB
+	FieldLanguage    = "language"  // a language code, such as de or en-GB
+	FieldQueue       = "queue"     // the id of a queue
+	FieldVariables   = "variables" // a list of the flow's variables
+	FieldFlow        = "flow"      // the id of another call flow
 )
 
 // Port is an output of a component.
 type Port struct {
 	Name string `json:"name"`
+	// Optional ports may lead nowhere: the transfer's "after_call" is
+	// taken only when it leads somewhere.
+	Optional bool `json:"optional"`
+}
+
+// optional reports whether a port of the component may lead nowhere.
+func (c *Component) optional(name string) bool {
+	for _, p := range c.Ports {
+		if p.Name == name {
+			return p.Optional
+		}
+	}
+	return false
 }
 
 // Component describes one component type.
@@ -345,7 +429,8 @@ var Components = []Component{
 			{Name: "beep", Kind: FieldBool, Default: true}, {Name: "stop_key", Kind: FieldKey, Default: "#"},
 			{Name: "quiet_level", Kind: FieldInteger, Min: ip(-70), Max: ip(-20), Default: DefaultQuietLevel},
 			{Name: "heard_ms", Kind: FieldInteger, Min: ip(100), Max: ip(5000), Default: DefaultHeardMS}}},
-	{Type: TypeTransfer, Category: "call", Terminal: true, config: func() any { return &TransferConfig{} },
+	{Type: TypeTransfer, Category: "call", Terminal: true, Ports: []Port{{Name: "after_call", Optional: true}},
+		config: func() any { return &TransferConfig{} },
 		Fields: []Field{{Name: "target", Kind: FieldChoice, Required: true, Options: []string{"destination", "number"}, Default: "destination"},
 			{Name: "destination", Kind: FieldDestination}, {Name: "number", Kind: FieldTemplate}}},
 	{Type: TypeDisconnect, Category: "call", Terminal: true, Waits: true, config: func() any { return &DisconnectConfig{} },
@@ -370,6 +455,10 @@ var Components = []Component{
 			{Name: "variable", Kind: FieldVariable}}},
 	{Type: TypeLog, Category: "logic", Ports: ports("next"), config: func() any { return &LogConfig{} },
 		Fields: []Field{{Name: "message", Kind: FieldTemplate, Required: true}}},
+	{Type: TypeSubFlow, Category: "logic", Ports: ports("done", "error"), Waits: true, config: func() any { return &SubFlowConfig{} },
+		Fields: []Field{{Name: "flow_id", Kind: FieldFlow, Required: true}, {Name: "inputs", Kind: FieldVariables},
+			{Name: "outputs", Kind: FieldVariables}}},
+	{Type: TypeGoBack, Category: "logic", Terminal: true, config: func() any { return &GoBackConfig{} }},
 	{Type: TypeHTTP, Category: "tools", Ports: ports("ok", "error"), Waits: true, config: func() any { return &HTTPConfig{} },
 		Fields: []Field{{Name: "method", Kind: FieldChoice, Required: true, Options: methods, Default: "GET"},
 			{Name: "url", Kind: FieldSecretTpl, Required: true}, {Name: "headers", Kind: FieldHeaders},
@@ -385,9 +474,26 @@ var Components = []Component{
 	{Type: TypeEmail, Category: "tools", Ports: ports("sent", "failed"), config: func() any { return &EmailConfig{} },
 		Fields: []Field{{Name: "to", Kind: FieldTemplate, Required: true}, {Name: "subject", Kind: FieldTemplate, Required: true},
 			{Name: "body", Kind: FieldTemplate, Required: true}}},
+	{Type: TypeSendSMS, Category: "tools", Ports: ports("sent", "failed"), config: func() any { return &SendSMSConfig{} },
+		Fields: []Field{{Name: "to", Kind: FieldTemplate, Required: true, Default: "{{caller.number}}"},
+			{Name: "text", Kind: FieldTemplate, Required: true}}},
+	{Type: TypeChatPost, Category: "tools", Ports: ports("sent", "failed"), config: func() any { return &ChatPostConfig{} },
+		Fields: []Field{{Name: "text", Kind: FieldTemplate, Required: true}}},
+	{Type: TypeWebhook, Category: "tools", Ports: ports("next"), config: func() any { return &WebhookConfig{} },
+		Fields: []Field{{Name: "event", Kind: FieldText, Required: true}, {Name: "variables", Kind: FieldVariables}}},
 	{Type: TypeMakeCall, Category: "phone_system", Ports: ports("next"), config: func() any { return &MakeCallConfig{} },
 		Fields: []Field{{Name: "extension_id", Kind: FieldExtension, Required: true}, {Name: "number", Kind: FieldTemplate, Required: true},
 			{Name: "when", Kind: FieldChoice, Required: true, Options: []string{"now", "after_call"}, Default: "after_call"}}},
+	{Type: TypeTagCall, Category: "phone_system", Ports: ports("next"), config: func() any { return &TagCallConfig{} },
+		Fields: []Field{{Name: "tag", Kind: FieldText, Required: true}}},
+	{Type: TypeShowCallerAs, Category: "phone_system", Ports: ports("next"), config: func() any { return &ShowCallerAsConfig{} },
+		Fields: []Field{{Name: "name", Kind: FieldTemplate, Required: true, Default: "{{caller.name}}"}}},
+	{Type: TypeRecordCall, Category: "phone_system", Ports: ports("next"), config: func() any { return &RecordCallConfig{} },
+		Fields: []Field{{Name: "record", Kind: FieldChoice, Required: true, Options: []string{"yes", "no"}, Default: "yes"}}},
+	{Type: TypeQueueStatus, Category: "phone_system", Ports: ports("available", "busy", "nobody", "error"), Waits: true,
+		config: func() any { return &QueueStatusConfig{} },
+		Fields: []Field{{Name: "queue_id", Kind: FieldQueue, Required: true},
+			{Name: "waiting_variable", Kind: FieldVariable}, {Name: "longest_variable", Kind: FieldVariable}}},
 	{Type: TypeExtensionGet, Category: "phone_system", Ports: ports("next"), config: func() any { return &ExtensionStatusConfig{} },
 		Fields: []Field{{Name: "extension_id", Kind: FieldExtension, Required: true}, {Name: "variable", Kind: FieldVariable, Required: true}}},
 }
