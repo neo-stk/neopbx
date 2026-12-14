@@ -77,11 +77,9 @@ jobs:
           echo "next=${v%.*}.$(( ${v##*.} + 1 ))" >> "$GITHUB_OUTPUT"
 
       # Read access to the layer caches the publish workflows keep
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: ./.github/actions/ghcr
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the Asterisk tarball
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
