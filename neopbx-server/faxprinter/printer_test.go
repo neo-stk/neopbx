@@ -1249,3 +1249,46 @@ func TestWithoutTheAppValidateJobWaitsForTheApp(t *testing.T) {
 		t.Fatalf("with the app: 0x%04x", st)
 	}
 }
+
+// Refused requests come from any program of the computer: the log names
+// their kind only, never a text the client chose, and a few a minute.
+func TestRefusedRequestsLogNoClientTextAndFewAMinute(t *testing.T) {
+	s, _ := startServer(t, 10<<20)
+	var mu sync.Mutex
+	var lines []string
+	s.Log = func(line string) { mu.Lock(); lines = append(lines, line); mu.Unlock() }
+	agent := "client-" + strings.Repeat("x", 60<<10)
+	doc := request(opPrintJob, []Attr{aName("job-name", "Stranger")}, nil, nil)
+	for range 20 {
+		req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/ipp/print", s.Port()), bytes.NewReader(doc))
+		req.Header.Set("Content-Type", "application/ipp")
+		req.Header.Set("User-Agent", agent)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+	}
+	mu.Lock()
+	if len(lines) != refusedPerMinute {
+		t.Fatalf("%d refusals logged of 20", len(lines))
+	}
+	for _, line := range lines {
+		if strings.Contains(line, "client-") || len(line) > 200 {
+			t.Fatalf("the client's text in the log: %.120q", line)
+		}
+	}
+	// A minute later the next one says how many were left out
+	s.refusedMu.Lock()
+	s.refusedSince = time.Now().Add(-2 * time.Minute)
+	s.refusedMu.Unlock()
+	mu.Unlock()
+	res := post(t, s, "/ipp/print", doc, nil)
+	res.Body.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	if last := lines[len(lines)-1]; !strings.Contains(last, "(and 15 more refused before)") {
+		t.Fatalf("the next minute: %q", last)
+	}
+}

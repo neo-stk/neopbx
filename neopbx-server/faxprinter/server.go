@@ -60,16 +60,20 @@ type Server struct {
 	// Quit ends the program at sign-in (POST /app/agent/quit); nil where the app's end ends it.
 	Quit func()
 
-	port          int
-	srv           *http.Server
-	ln            net.Listener
-	mu            sync.Mutex
-	closed        bool
-	secretMu      sync.RWMutex
-	secretChanged bool
-	printerMu     sync.Mutex
-	appClients    atomic.Int32
-	lastWake      atomic.Int64
+	port           int
+	srv            *http.Server
+	ln             net.Listener
+	mu             sync.Mutex
+	closed         bool
+	secretMu       sync.RWMutex
+	secretChanged  bool
+	printerMu      sync.Mutex
+	appClients     atomic.Int32
+	refusedMu      sync.Mutex
+	refusedSince   time.Time
+	refusedLogged  int
+	refusedSkipped int
+	lastWake       atomic.Int64
 }
 
 // AppConnected reports whether an app follows the channel's events.
@@ -228,15 +232,64 @@ func plain(w http.ResponseWriter, status int, text string) {
 	_, _ = io.WriteString(w, text)
 }
 
+// refusedPerMinute is how many refused requests the log names a minute;
+// the rest are counted.
+const refusedPerMinute = 5
+
+// refused logs a refused request with nothing a client chose but its kind:
+// any program of the computer can send requests to the printer, and their
+// text does not go into the account's log.
 func (s *Server) refused(r *http.Request, why string) {
 	if s.Log == nil {
 		return
 	}
-	path := r.URL.Path
-	if strings.HasPrefix(path, "/ipp/print/") {
-		path = "/ipp/print/<secret>"
+	s.refusedMu.Lock()
+	now := time.Now()
+	if now.Sub(s.refusedSince) >= time.Minute {
+		s.refusedSince, s.refusedLogged = now, 0
 	}
-	s.Log(redact(fmt.Sprintf("refused %s %s: %s (host %q, client %q)", r.Method, path, why, r.Host, r.UserAgent()), s.secret()))
+	if s.refusedLogged >= refusedPerMinute {
+		s.refusedSkipped++
+		s.refusedMu.Unlock()
+		return
+	}
+	s.refusedLogged++
+	skipped := s.refusedSkipped
+	s.refusedSkipped = 0
+	s.refusedMu.Unlock()
+	line := fmt.Sprintf("refused %s %s: %s", methodClass(r.Method), pathClass(r.URL.Path), why)
+	if skipped > 0 {
+		line += fmt.Sprintf(" (and %d more refused before)", skipped)
+	}
+	s.Log(redact(line, s.secret()))
+}
+
+func protoClass(p string) string {
+	switch p {
+	case "HTTP/1.0", "HTTP/1.1", "HTTP/2.0":
+		return p
+	}
+	return "<other protocol>"
+}
+
+func methodClass(m string) string {
+	switch m {
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodHead, http.MethodOptions:
+		return m
+	}
+	return "<other method>"
+}
+
+func pathClass(p string) string {
+	switch {
+	case p == "/" || p == "/ipp/print":
+		return p
+	case strings.HasPrefix(p, "/ipp/print/"):
+		return "/ipp/print/<secret>"
+	case strings.HasPrefix(p, "/app/"):
+		return "/app/..."
+	}
+	return "<other path>"
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -245,7 +298,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(path, "/ipp/print/") {
 			path = "/ipp/print/<secret>"
 		}
-		s.Log(fmt.Sprintf("request %s %s %s (host %q, client %q, length %d, auth %t)", r.Proto, r.Method, path, r.Host, r.UserAgent(), r.ContentLength, r.Header.Get("Authorization") != ""))
+		// The kind of request only: no text the client chose (its host header, its name) goes into the log
+		s.Log(fmt.Sprintf("request %s %s %s (loopback host %t, length %d, auth %t)", protoClass(r.Proto), methodClass(r.Method), pathClass(path), LoopbackHost(r.Host, s.port), r.ContentLength, r.Header.Get("Authorization") != ""))
 	}
 	if !LoopbackHost(r.Host, s.port) {
 		s.refused(r, "not the loopback address")
@@ -284,7 +338,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ct, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); strings.TrimSpace(strings.ToLower(ct)) != "application/ipp" {
-		s.refused(r, "content type "+r.Header.Get("Content-Type"))
+		s.refused(r, "not an IPP content type")
 		plain(w, 415, "IPP only.")
 		return
 	}
