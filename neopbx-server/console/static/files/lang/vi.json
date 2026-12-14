@@ -9857,6 +9857,19 @@
       "more_system": "Thêm cài đặt hệ thống",
       "retention_targets": "Thời hạn lưu giữ và đích sao chép"
     },
+    "call_flow_limits": {
+      "applies": "Áp dụng từ tin nhắn tiếp theo.",
+      "description": "Vượt quá giới hạn, luồng không gửi gì thêm cho đến khi hết giờ hoặc hết ngày, và bản ghi cuộc gọi ghi lại điều đó. Mọi tin nhắn mà luồng thử gửi đều được tính, kể cả tin không được chuyển đến.",
+      "invalid": "Nhập số nguyên từ 1 đến {max}.",
+      "mails_per_flow_hour": "Email mỗi luồng mỗi giờ",
+      "mails_per_recipient_day": "Email đến một địa chỉ mỗi phòng ban mỗi ngày",
+      "more": "Tin nhắn từ luồng cuộc gọi",
+      "posts_per_flow_hour": "Bài đăng trò chuyện nhóm và sự kiện webhook mỗi luồng mỗi giờ",
+      "range": "Từ 1 đến {max}. Máy chủ mới dùng {default}.",
+      "sms_per_flow_hour": "SMS mỗi luồng mỗi giờ",
+      "sms_per_recipient_day": "SMS đến một số mỗi phòng ban mỗi ngày",
+      "title": "Tin nhắn từ luồng cuộc gọi"
+    },
     "calling": {
       "applies_now": "Áp dụng ngay",
       "area_code": "Mã vùng",

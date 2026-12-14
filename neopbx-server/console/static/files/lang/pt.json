@@ -9857,6 +9857,19 @@
       "more_system": "Mais definições do sistema",
       "retention_targets": "Limite de retenção e destinos de cópia"
     },
+    "call_flow_limits": {
+      "applies": "Aplica-se à próxima mensagem.",
+      "description": "Acima de um limite, um fluxo não envia mais nada até a hora ou o dia terminar, e o registo da chamada indica-o. Conta cada mensagem que um fluxo tenta enviar, também uma que não é entregue.",
+      "invalid": "Introduza um número inteiro de 1 a {max}.",
+      "mails_per_flow_hour": "E-mails por fluxo e hora",
+      "mails_per_recipient_day": "E-mails para um endereço por departamento e dia",
+      "more": "Mensagens dos fluxos de chamada",
+      "posts_per_flow_hour": "Publicações no chat da equipa e eventos de webhook por fluxo e hora",
+      "range": "De 1 a {max}. Um servidor novo tem {default}.",
+      "sms_per_flow_hour": "SMS por fluxo e hora",
+      "sms_per_recipient_day": "SMS para um número por departamento e dia",
+      "title": "Mensagens dos fluxos de chamada"
+    },
     "calling": {
       "applies_now": "Aplica-se de imediato",
       "area_code": "Indicativo local",

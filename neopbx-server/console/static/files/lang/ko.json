@@ -9857,6 +9857,19 @@
       "more_system": "추가 시스템 설정",
       "retention_targets": "보관 기간 및 복사 대상"
     },
+    "call_flow_limits": {
+      "applies": "다음 메시지부터 적용됩니다.",
+      "description": "한도를 넘으면 흐름은 그 시간이나 그날이 끝날 때까지 더 보내지 않으며, 통화 기록에 그렇게 남습니다. 흐름이 보내려고 한 모든 메시지가 계산되며, 전달되지 않은 메시지도 마찬가지입니다.",
+      "invalid": "1부터 {max}까지의 정수를 입력하세요.",
+      "mails_per_flow_hour": "흐름별 시간당 메일",
+      "mails_per_recipient_day": "부서별 하루 동안 한 주소로 보내는 메일",
+      "more": "통화 흐름 메시지",
+      "posts_per_flow_hour": "흐름별 시간당 팀 채팅 게시물과 webhook 이벤트",
+      "range": "1부터 {max}까지. 새 서버는 {default}.",
+      "sms_per_flow_hour": "흐름별 시간당 문자",
+      "sms_per_recipient_day": "부서별 하루 동안 한 번호로 보내는 문자",
+      "title": "통화 흐름에서 보내는 메시지"
+    },
     "calling": {
       "applies_now": "바로 적용",
       "area_code": "지역 번호",

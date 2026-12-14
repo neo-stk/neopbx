@@ -9857,6 +9857,19 @@
       "more_system": "Fler systeminställningar",
       "retention_targets": "Åldersgräns och kopieringsmål"
     },
+    "call_flow_limits": {
+      "applies": "Gäller från nästa meddelande.",
+      "description": "Över en gräns skickar ett flöde inget mer förrän timmen eller dagen är slut, och samtalets post säger det. Varje meddelande ett flöde försöker skicka räknas, även ett som inte levereras.",
+      "invalid": "Ange ett heltal från 1 till {max}.",
+      "mails_per_flow_hour": "E-post per flöde och timme",
+      "mails_per_recipient_day": "E-post till en adress per avdelning och dag",
+      "more": "Meddelanden från samtalsflöden",
+      "posts_per_flow_hour": "Teamchattinlägg och webhook-händelser per flöde och timme",
+      "range": "Från 1 till {max}. En ny server har {default}.",
+      "sms_per_flow_hour": "Sms per flöde och timme",
+      "sms_per_recipient_day": "Sms till ett nummer per avdelning och dag",
+      "title": "Meddelanden från samtalsflöden"
+    },
     "calling": {
       "applies_now": "Gäller direkt",
       "area_code": "Riktnummer",

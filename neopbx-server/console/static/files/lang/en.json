@@ -9857,6 +9857,19 @@
       "more_system": "More system settings",
       "retention_targets": "Age limit and copy targets"
     },
+    "call_flow_limits": {
+      "applies": "Applies to the next message.",
+      "description": "Above a limit a flow sends nothing more until the hour or the day is over, and the call's record says so. Every message a flow tries counts, also one that is not delivered.",
+      "invalid": "Enter a whole number from 1 to {max}.",
+      "mails_per_flow_hour": "Mails per flow and hour",
+      "mails_per_recipient_day": "Mails to one address per department and day",
+      "more": "Call flow messages",
+      "posts_per_flow_hour": "Team chat posts and webhook events per flow and hour",
+      "range": "From 1 to {max}. A new server has {default}.",
+      "sms_per_flow_hour": "Texts per flow and hour",
+      "sms_per_recipient_day": "Texts to one number per department and day",
+      "title": "Messages from call flows"
+    },
     "calling": {
       "applies_now": "Applies right away",
       "area_code": "Area code",
