@@ -11,7 +11,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
-	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 // Call control: hold, resume, transfer and merge, and the call handling
@@ -152,12 +151,6 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 	routeutil.Fail(w, r, http.StatusConflict, "api_errors."+code, code)
 }
 
-func (h *handlers) auditCompletedCall(r *http.Request, action, id string, write func(*store.Tx) error) {
-	if err := h.d.Store.InTx(r.Context(), write); err != nil {
-		logging.Logf("api", "ERROR: audit %s for call %s: %v", action, id, err)
-	}
-}
-
 // control runs one request: it finds the call, the acting extension, runs
 // the engine's step and writes the audit entry.
 func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn, action string,
@@ -179,7 +172,7 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 	}
 	details["extension"] = x.Number
 	dept, _ := routeutil.ParseID(call.DepartmentID)
-	h.auditCompletedCall(r, action, call.ID, func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, action, call.ID, func(tx *store.Tx) error {
 		switch action {
 		case "call.held":
 			return audit(r, tx, auditlog.Entry{Action: "call.held", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
@@ -342,7 +335,7 @@ func (h *handlers) takeAsFax(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := routeutil.ParseID(call.DepartmentID)
-	h.auditCompletedCall(r, "call.taken_as_fax", call.ID, func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.taken_as_fax", call.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.taken_as_fax", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
 			Details: map[string]any{"extension": own.Number, "fax_box": box.ID}})
 	})

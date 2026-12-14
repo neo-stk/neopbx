@@ -402,7 +402,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusServiceUnavailable, "api_errors.pbx_asterisk_not_running", "asterisk_unavailable")
 		return
 	}
-	h.auditCompletedCall(r, "call.started", id, func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.started", id, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id, DepartmentID: x.DepartmentID,
 			Details: calling.AuditNumber(r.Context(), tx, map[string]any{"extension": x.Number}, in.Number)})
 	})
@@ -459,7 +459,7 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "hangup", err)
 		return
 	}
-	h.auditCompletedCall(r, "call.ended", id, func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.ended", id, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.ended", TargetType: "call", TargetID: id, DepartmentID: dept})
 	})
 	kit.OK(w, r, nil)
