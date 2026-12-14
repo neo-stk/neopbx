@@ -324,4 +324,3 @@ func TestAQueueWithWaitingPrintsStaysAtSignOutForAnyAccount(t *testing.T) {
 		t.Fatalf("sign-out with nothing waiting: %+v, queue %v", st, f.queues[queue])
 	}
 }
-
