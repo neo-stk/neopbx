@@ -111,6 +111,7 @@
 	"desktop.fax_remove": "移除打印机",
 	"desktop.fax_state_needs_admin": "管理员会为你的账户添加一次传真打印机。",
 	"desktop.fax_state_no_spooler": "这台电脑没有打印系统。请安装 CUPS 以使用传真打印机。",
+	"desktop.fax_state_profile_mismatch": "要使用传真打印机，请在启动 NeoPBX 时省略 --profile，或请管理员使用本地 AppData 文件夹。",
 	"desktop.fax_state_signed_out": "登录到可以发送传真的电话系统后，打印机就会出现。",
 	"desktop.fax_state_policy_off": "管理员已关闭传真打印机。",
 	"desktop.fax_state_busy": "正在设置打印机",

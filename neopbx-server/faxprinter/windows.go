@@ -64,16 +64,19 @@ func PrinterSDDL(sid string) (string, error) {
 // Nothing on the way from the profile may be a reparse point, so a
 // junction the account placed cannot lead the elevated step elsewhere.
 var windowsSpoolOfAccount = []string{
-	"function SpoolOf($sid) {",
+	"function SpoolOf($sid, $expected) {",
 	"  $key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\' + $sid",
 	"  $profile = (Get-ItemProperty -LiteralPath $key -ErrorAction Stop).ProfileImagePath",
+	"  $parts = @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')",
+	`  $port = Join-Path (Join-Path $profile ($parts -join '\')) 'printout.pdf'`,
+	"  if ($port -ne $expected) { throw 'profile_mismatch' }",
 	"  $path = $profile",
-	"  foreach ($part in @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')) {",
+	"  foreach ($part in $parts) {",
 	"    $path = Join-Path $path $part",
 	"    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue",
 	"    if (-not $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw ('not a plain folder of the account: ' + $path) }",
 	"  }",
-	"  Join-Path $path 'printout.pdf'",
+	"  $port",
 	"}",
 }
 
@@ -91,8 +94,7 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"$name = "+PSQuote(name),
 		"$alt = "+PSQuote(alt),
 		"try {",
-		"  $port = SpoolOf "+PSQuote(r.SID),
-		"  if ($port -ne "+PSQuote(spool)+") { throw ('the app writes elsewhere than the account''s profile: ' + $port) }",
+		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool),
 		// The name is the plain one or the account's: never one from the account's state file
 		"  if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
 		"  $old = Get-Printer -Name $name -ErrorAction SilentlyContinue",
@@ -101,10 +103,13 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  if ($old -and $old.PortName -ne $port) { throw ('another printer is named ' + $name) }",
 		"  if ($old) { Remove-Printer -Name $name }",
 		"  if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
-		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port",
-		"  Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl),
+		// The account's rights from the start, and set again exactly: a descriptor given at creation did not
+		// keep the administrator who adds it out (CI). A printer whose rights could not be set does not stay
+		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
+		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
 		"  Write-Output 'OK'",
 		"} catch {",
+		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
 		"  if ($_.Exception.HResult -eq -2147024891 -or $_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' }",
 		"  else { Write-Output ('FAILED ' + $_.Exception.Message) }",
 		"}",
@@ -120,8 +125,7 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 	}
 	return strings.Join(append(append([]string{"$ErrorActionPreference = 'Stop'"}, windowsSpoolOfAccount...),
 		"try {",
-		"  $port = SpoolOf "+PSQuote(r.SID),
-		"  if ($port -ne "+PSQuote(spool)+") { throw ('the app writes elsewhere than the account''s profile: ' + $port) }",
+		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool),
 		"  foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
 		// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text:
 		// the account may print (0x8) and delete (0x10000) it
@@ -287,7 +291,7 @@ func elevated(script string) error {
 		"$ErrorActionPreference = 'Stop'",
 		"try {",
 		"  $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','" + encodedCommand(script) + "'",
-		"  if ($p.ExitCode -eq 0) { Write-Output 'OK' } else { Write-Output ('FAILED the elevated step ended with ' + $p.ExitCode) }",
+		"  if ($p.ExitCode -eq 0) { Write-Output 'OK' } elseif ($p.ExitCode -eq 2) { Write-Output 'FAILED profile_mismatch' } else { Write-Output ('FAILED the elevated step ended with ' + $p.ExitCode) }",
 		"} catch {",
 		"  if ($_.Exception.Message -match 'canceled|cancelled|1223') { Write-Output 'CANCELLED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
 		"}",

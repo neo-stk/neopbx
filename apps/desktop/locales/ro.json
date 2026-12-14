@@ -111,6 +111,7 @@
 	"desktop.fax_remove": "Elimină imprimanta",
 	"desktop.fax_state_needs_admin": "Un administrator adaugă o singură dată imprimanta fax pentru contul tău.",
 	"desktop.fax_state_no_spooler": "Acest computer nu are un sistem de imprimare. Instalează CUPS ca să folosești imprimanta de fax.",
+	"desktop.fax_state_profile_mismatch": "Pentru a folosi imprimanta de fax, pornește NeoPBX fără --profile sau cere administratorului să folosească folderul AppData local.",
 	"desktop.fax_state_signed_out": "Imprimanta apare de îndată ce te conectezi la un sistem telefonic din care poți trimite faxuri.",
 	"desktop.fax_state_policy_off": "Administratorul a dezactivat imprimanta de fax.",
 	"desktop.fax_state_busy": "Se configurează imprimanta",

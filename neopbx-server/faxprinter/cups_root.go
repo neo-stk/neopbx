@@ -225,10 +225,9 @@ func (rs *RootSetup) Add(dir string, stdin io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	r := Registration{User: u.Username, Port: st.Port, Secret: secret, Queue: st.Queue}
-	// The state file is the account's: of its name only a fax queue's name counts, so it cannot have the
-	// admin step turn another queue of the computer into its own
-	if !IsFaxQueueName(r.Queue) || rs.CUPS.Taken(r) {
+	r := Registration{User: u.Username, Port: st.Port, Secret: secret}
+	r.Queue = rs.CUPS.own(r.User)
+	if !IsFaxQueueName(r.Queue) {
 		r.Queue = rs.CUPS.Pick(r)
 	}
 	if err := rs.CUPS.Add(r); err != nil {

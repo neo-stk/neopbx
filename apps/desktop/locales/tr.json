@@ -111,6 +111,7 @@
 	"desktop.fax_remove": "Yazıcıyı kaldır",
 	"desktop.fax_state_needs_admin": "Bir yönetici faks yazıcısını hesabın için bir kez ekler.",
 	"desktop.fax_state_no_spooler": "Bu bilgisayarda yazdırma sistemi yok. Faks yazıcısını kullanmak için CUPS kur.",
+	"desktop.fax_state_profile_mismatch": "Faks yazıcısını kullanmak için NeoPBX’i --profile olmadan başlatın veya yöneticinizden yerel AppData klasörünü kullanmasını isteyin.",
 	"desktop.fax_state_signed_out": "Faks gönderebileceğin bir telefon sisteminde oturum açtığında yazıcı görünür.",
 	"desktop.fax_state_policy_off": "Yöneticin faks yazıcısını kapattı.",
 	"desktop.fax_state_busy": "Yazıcı kuruluyor",
