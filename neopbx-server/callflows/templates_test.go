@@ -20,10 +20,12 @@ func catalogueEnv(t *testing.T) Env {
 // leftToChoose is what each ready-made flow leaves to the person: the
 // check names these at the step and nothing else.
 var leftToChoose = map[string][]string{
-	"closed_hours":    {"hours schedule_id", "team destination", "mail to"},
-	"holiday":         {"hours schedule_id", "team destination"},
-	"queue_callback":  {"call_back extension_id", "queue destination"},
-	"customer_lookup": {"known destination", "front_desk destination"},
+	"closed_hours":      {"hours schedule_id", "team destination", "mail to"},
+	"holiday":           {"hours schedule_id", "team destination"},
+	"queue_callback":    {"call_back extension_id", "queue destination"},
+	"customer_lookup":   {"known destination", "front_desk destination"},
+	"survey_after_call": {"team destination"},
+	"recording_consent": {"team destination"},
 }
 
 func TestReadyMadeFlowsCheckCleanButForWhatThePersonChooses(t *testing.T) {
@@ -34,6 +36,8 @@ func TestReadyMadeFlowsCheckCleanButForWhatThePersonChooses(t *testing.T) {
 		for _, f := range fs {
 			switch {
 			case f.Code == FindSecret:
+			case f.Code == FindNoTTS && f.Severity == SeverityWarning:
+				// The survey speaks by text to speech, which this check's server has not
 			case f.Code == FindRequired && f.Severity == SeverityError:
 				left = append(left, f.NodeID+" "+f.Field)
 			default:

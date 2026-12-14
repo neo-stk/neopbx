@@ -18,9 +18,9 @@ import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/keep_awake.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
-import 'package:neopbx/features/settings/settings_screen.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 class _Calls implements CallStateSource {
   final _changes = StreamController<CallViewState?>.broadcast();
@@ -179,7 +179,7 @@ void main() {
     await k.close();
   });
 
-  testWidgets('Settings names the page for incoming calls once: the field is its own heading', (tester) async {
+  testWidgets('Calls names the page for incoming calls once and saves its address', (tester) async {
     final container = await pumpApp(
       tester,
       size: const Size(416, 900),
@@ -196,12 +196,12 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.dragUntilVisible(
-      find.byKey(const ValueKey('desktop-call-page')),
-      find.byType(SettingsScreen),
-      const Offset(0, -200),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
+    await openSettingsTopic(tester, 'calls');
+    await openSettingsTopic(tester, 'incomingPage');
+    const url = 'https://crm.example/{number}';
+    await tester.enterText(find.byKey(const ValueKey('desktop-call-page')), url);
+    await tester.pumpAndSettle();
+    expect(container.read(callPageSettingsProvider).value!.template, url);
     expect(find.text('Page for incoming calls'), findsOneWidget);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux}));
 }

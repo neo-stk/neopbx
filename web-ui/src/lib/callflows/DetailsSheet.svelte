@@ -4,7 +4,8 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { updateFlow, type CallFlowDetail } from '#lib/api/callflows.ts';
+	import { checkFlow, updateFlow, type CallFlowDetail } from '#lib/api/callflows.ts';
+	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -26,6 +27,8 @@
 	let { flow, departments, onclose, onsaved }: Props = $props();
 
 	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
+	let checking = $state(false);
+	let moveError = $state('');
 
 	const form = createForm({
 		initial: untrack(() => ({
@@ -39,6 +42,7 @@
 			name: v.name.trim() ? undefined : t('callflows.name_required')
 		}),
 		submit: async (v) => {
+			if (checking || moveError) return;
 			const saved = await updateFlow(flow.id, {
 				number: v.number.trim(),
 				name: v.name.trim(),
@@ -49,6 +53,28 @@
 			onsaved(saved);
 			onclose();
 		}
+	});
+
+	$effect(() => {
+		const departmentId = form.values.department_id;
+		moveError = '';
+		checking = departmentId !== flow.department_id;
+		if (departmentId === flow.department_id) return;
+		const ctrl = new AbortController();
+		checkFlow(flow.draft, { flowId: flow.id, departmentId }, ctrl.signal).then(
+			(result) => {
+				if (ctrl.signal.aborted) return;
+				const department = result.sms_permission_required_in;
+				if (department) moveError = t('callflows.sms_permission', { department });
+				checking = false;
+			},
+			(error) => {
+				if (ctrl.signal.aborted) return;
+				moveError = error instanceof ApiError ? error.message : t('callflows.action_failed');
+				checking = false;
+			}
+		);
+		return () => ctrl.abort();
 	});
 </script>
 
@@ -74,7 +100,7 @@
 			{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={form.values.number} />{/snippet}
 		</Field>
 		{#if departments.length > 1}
-			<Field label={t('callflows.department')} width="host">
+			<Field label={t('callflows.department')} width="host" error={moveError}>
 				{#snippet children(f)}<Select
 						{...f}
 						options={departmentOptions}
@@ -93,7 +119,7 @@
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
-		<Button variant="primary" type="submit" form={form.id} busy={form.busy}
+		<Button variant="primary" type="submit" form={form.id} busy={form.busy} disabled={checking || !!moveError}
 			>{t('callflows.save_details')}</Button
 		>
 	{/snippet}

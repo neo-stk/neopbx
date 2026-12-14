@@ -207,3 +207,38 @@ func containsType(list []LiveEventType, t LiveEventType) bool {
 	}
 	return false
 }
+
+// A name an application chose (ShowCallerAs, a call flow's "Show the call
+// as") reaches the ringing phones and the record, and a lookup that
+// answers later does not replace it.
+func TestANameTheCallShowsIsKeptAgainstALateLookup(t *testing.T) {
+	h := newRoutingHarness(t)
+	names := newSlowNames("Clara Fernhill")
+	withNames(h, names, time.Minute)
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123", Name: "Hamburg"}, nil)
+	h.settle()
+	if !h.a1.Ringing() {
+		t.Fatal("a1 does not ring")
+	}
+	if err := h.eng.Exec(context.Background(), func() { h.eng.calls["c1"].ShowCallerAs("VIP Hamburg") }); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(h, "the shown name on a1", func() bool { return h.a1.ConnectedLine() != "" })
+	if got := h.a1.ConnectedLine(); got != `"VIP Hamburg" <04066969123>` {
+		t.Errorf("a1 shows %q", got)
+	}
+	close(names.release)
+	names.wait(t)
+	h.settle()
+	if got := h.a1.ConnectedLine(); got != `"VIP Hamburg" <04066969123>` {
+		t.Errorf("after the lookup a1 shows %q", got)
+	}
+	h.a1.Answer()
+	h.advance(time.Second)
+	h.carrierA.HangUp()
+	h.settle()
+	if rec := h.call("c1"); rec.From.Name != "VIP Hamburg" {
+		t.Errorf("record from %+v", rec.From)
+	}
+	h.assertClean()
+}

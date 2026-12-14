@@ -19,21 +19,34 @@
 		/** Steps already in the flow that the way may go on at */
 		targets: readonly { value: string; label: string }[];
 		canPaste: boolean;
+		smsReason?: string;
 		onpick: (c: Choice) => void;
 		onclose: () => void;
 	}
 
-	let { catalogue, targets, canPaste, onpick, onclose }: Props = $props();
+	let { catalogue, targets, canPaste, smsReason = '', onpick, onclose }: Props = $props();
 
 	const GROUPS: readonly { key: string; types: readonly string[] }[] = [
 		{
 			key: 'callflows.story.group.say',
 			types: ['play', 'menu', 'input', 'speech_input', 'record', 'set_language']
 		},
-		{ key: 'callflows.story.group.send', types: ['transfer', 'disconnect', 'make_call'] },
-		{ key: 'callflows.story.group.decide', types: ['office_hours', 'date_time', 'condition', 'loop'] },
-		{ key: 'callflows.story.group.systems', types: ['http_request', 'lookup', 'email'] },
-		{ key: 'callflows.story.group.keep', types: ['set', 'extension_status', 'log'] }
+		{
+			key: 'callflows.story.group.send',
+			types: ['transfer', 'disconnect', 'make_call', 'sub_flow', 'go_back']
+		},
+		{
+			key: 'callflows.story.group.decide',
+			types: ['office_hours', 'queue_status', 'date_time', 'condition', 'loop']
+		},
+		{
+			key: 'callflows.story.group.systems',
+			types: ['http_request', 'lookup', 'email', 'send_sms', 'chat_post', 'webhook_event']
+		},
+		{
+			key: 'callflows.story.group.keep',
+			types: ['tag_call', 'show_caller_as', 'record_call', 'set', 'extension_status', 'log']
+		}
 	];
 
 	let query = $state('');
@@ -63,10 +76,16 @@
 		<h3 class="add-group">{t(g.key)}</h3>
 		<ul class="add-list">
 			{#each g.types as type (type)}
+				{@const reason = type === 'send_sms' ? smsReason : ''}
 				<li>
-					<button type="button" class="add-choice" onclick={() => onpick({ kind: 'step', type })}>
+					<button
+						type="button"
+						class="add-choice"
+						disabled={!!reason}
+						onclick={() => onpick({ kind: 'step', type })}
+					>
 						<span class="add-name">{textOf(ADD_KEY, type)}</span>
-						<span class="add-about">{textOf(TYPE_ABOUT_KEY, type, '')}</span>
+						<span class="add-about">{reason || textOf(TYPE_ABOUT_KEY, type, '')}</span>
 					</button>
 				</li>
 			{/each}
@@ -122,7 +141,11 @@
 		font: inherit;
 		cursor: pointer;
 	}
-	.add-choice:hover {
+	.add-choice:disabled {
+		cursor: not-allowed;
+		color: var(--np-ink-2);
+	}
+	.add-choice:enabled:hover {
 		background: var(--np-hover);
 	}
 	.add-choice:focus-visible {

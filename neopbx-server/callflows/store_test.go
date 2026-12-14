@@ -99,7 +99,7 @@ func TestTheStoreKeepsDraftsVersionsAndSecrets(t *testing.T) {
 		if err := in(func(tx *store.Tx) error { v, err = s.Publish(ctx, tx, id, old, "back to 1", "owner"); return err }); err != nil || v != 3 {
 			t.Fatalf("rollback: %d %v", v, err)
 		}
-		versions, total, err := Versions(ctx, db, id, 10, 0)
+		versions, total, err := Versions(ctx, db, id, 10, 0, nil)
 		if err != nil || total != 3 || versions[0].Version != 3 || versions[0].Note != "back to 1" {
 			t.Fatalf("versions: %+v %d %v", versions, total, err)
 		}
@@ -304,6 +304,104 @@ func TestAPublishedFlowKeepsItsTransfersInsideItsCompany(t *testing.T) {
 		}
 		if err := move(router, "700"); err != nil {
 			t.Fatalf("moving the router: %v", err)
+		}
+	})
+}
+
+// A flow, or any destination, that a published flow points at is not
+// deleted (#592): not while another flow's published version transfers to
+// it or runs it as a sub-flow. Once that version lets go, the delete goes
+// through; drafts do not hold it.
+func TestADestinationAPublishedFlowNamesIsNotDeleted(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		if _, err := db.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		s, err := New(db, testSecret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := func(fn func(tx *store.Tx) error) error { return db.InTx(ctx, fn) }
+		main, _ := access.DefaultDepartment(ctx, db)
+		var check, router int64
+		if err := in(func(tx *store.Tx) error {
+			if check, err = s.Create(ctx, tx, Flow{Number: "711", DepartmentID: main, Name: "Customer check"}, NewDocument(), "owner"); err != nil {
+				return err
+			}
+			router, err = s.Create(ctx, tx, Flow{Number: "712", DepartmentID: main, Name: "Router"}, NewDocument(), "owner")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		id := strconv.FormatInt(check, 10)
+		for name, doc := range map[string]Document{
+			"transfer": newFlow().node("start", TypeStart, StartConfig{}).
+				node("go", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: Kind, ID: id}}).
+				edge("start", "next", "go").Document,
+			"sub-flow": newFlow().node("start", TypeStart, StartConfig{}).node("run", TypeSubFlow, SubFlowConfig{FlowID: id}).
+				node("bye", TypeDisconnect, bye()).edge("start", "next", "run").edge("run", "done", "bye").edge("run", "error", "bye").Document,
+		} {
+			t.Run(name, func(t *testing.T) {
+				if err := in(func(tx *store.Tx) error { _, err := s.Publish(ctx, tx, router, doc, "", "owner"); return err }); err != nil {
+					t.Fatal(err)
+				}
+				del := func() error { return in(func(tx *store.Tx) error { return s.Delete(ctx, tx, check) }) }
+				want(t, del(), calling.ErrDestinationInUse)
+				if err := in(func(tx *store.Tx) error {
+					if _, err := s.Publish(ctx, tx, router, NewDocument(), "", "owner"); err != nil {
+						return err
+					}
+					// A draft naming it does not hold it
+					_, err := s.SaveDraft(ctx, tx, router, doc, "owner")
+					return err
+				}); err != nil {
+					t.Fatal(err)
+				}
+				if err := in(func(tx *store.Tx) error {
+					// Roll back: only see that the delete would go through
+					if err := s.Delete(ctx, tx, check); err != nil {
+						return err
+					}
+					return errors.New("rollback")
+				}); err == nil || err.Error() != "rollback" {
+					t.Fatalf("deleting after the published version let go: %v", err)
+				}
+			})
+		}
+	})
+}
+
+// A draft whose lookup asks the server's lookup providers runs on a call
+// that tries it, as the published version would (#954 with #953).
+func TestADraftThatAsksTheLookupProvidersRuns(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		if _, err := db.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		dept, err := access.DefaultDepartment(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := New(db, testSecret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := newFlow().variable("name", "string", "").node("start", TypeStart, StartConfig{}).
+			node("who", TypeLookup, LookupConfig{Provider: ProvidersName, NameVariable: "name"}).
+			node("bye", TypeDisconnect, bye()).
+			edge("start", "next", "who").edge("who", "found", "bye").edge("who", "not_found", "bye").Document
+		var id int64
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			id, err = s.Create(ctx, tx, Flow{Number: "700", DepartmentID: dept, Name: "Known callers"}, d, "owner")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		run, err := s.DraftRunning(ctx, id)
+		if err != nil || run.Program == nil || run.Program.Start != "start" {
+			t.Fatalf("the draft does not run: %+v %v", run, err)
 		}
 	})
 }

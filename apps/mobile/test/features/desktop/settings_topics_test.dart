@@ -1,0 +1,372 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/platform/app_permissions.dart';
+import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/core/platform/diagnostics_exporter.dart';
+import 'package:neopbx/design/design.dart';
+import 'package:neopbx/features/desktop/desktop_diagnostics.dart';
+import 'package:neopbx/features/desktop/desktop_integration.dart';
+import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/policy.dart';
+import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/fax/fax_repository.dart';
+import 'package:neopbx/features/settings/call_audio_service.dart';
+import 'package:neopbx/features/settings/first_run_screen.dart';
+import 'package:neopbx/features/settings/licences_screen.dart';
+import 'package:neopbx/features/settings/settings_providers.dart';
+import 'package:neopbx/features/settings/settings_screen.dart';
+import 'package:neopbx/features/status/status_repository.dart';
+
+import '../../support/harness.dart';
+import '../../support/settings.dart';
+
+const _desktop = TargetPlatformVariant({TargetPlatform.linux});
+
+Future<ProviderContainer> _show(
+  WidgetTester tester, {
+  bool supported = true,
+  Locale? locale,
+  PolicyFile policy = PolicyFile.none,
+  FakeAppPermissions? permissions,
+  Size size = const Size(416, 720),
+}) async {
+  final container = await pumpApp(
+    tester,
+    size: size,
+    locale: locale,
+    appPermissions: permissions,
+    statusRepository: supported ? null : FakeStatusRepository(initial: const MyStatusSnapshot.noExtension()),
+    extraPrefs: const {'desktop.dock': 'false', 'desktop.fax_printer': 'false'},
+    faxRepository: supported ? FakeFaxRepository() : null,
+    overrides: [
+      desktopWindowProvider.overrideWithValue(
+        FixedDesktopWindow(DockCapabilities(supported ? DockMode.appBar : DockMode.window)),
+      ),
+      desktopIntegrationProvider.overrideWithValue(
+        DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
+      ),
+      globalShortcutsSupportedProvider.overrideWith((ref) async => supported),
+      desktopDiagnosticsProvider.overrideWithValue(() async => ['Sample desktop']),
+      policyReaderProvider.overrideWithValue(() async => policy),
+    ],
+  );
+  container.read(stripProvider.notifier).show(StripSection.settings);
+  await tester.pumpAndSettle();
+  return container;
+}
+
+Finder _topic(String name) => find.byKey(ValueKey('topic-$name'));
+Finder _label(String text) => find.descendant(of: find.byType(SettingsScreen), matching: find.text(text));
+
+Future<void> _search(WidgetTester tester, String words) async {
+  await tester.enterText(find.byKey(const ValueKey('settings-search')), words);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _back(WidgetTester tester) async {
+  await tester.tap(find.descendant(of: _topic('back'), matching: find.byType(NeoIconButton)));
+  await tester.pumpAndSettle();
+}
+
+/// The settings key of what has the keyboard focus: a topic, Back or the search field.
+String? _focused() {
+  String? key;
+  FocusManager.instance.primaryFocus?.context?.visitAncestorElements((element) {
+    if (element.widget.key case ValueKey<String>(:final value)
+        when value.startsWith('topic-') || value == 'settings-search') {
+      key = value;
+      return false;
+    }
+    return true;
+  });
+  return key;
+}
+
+Future<String?> _tab(WidgetTester tester, {bool shift = false}) async {
+  if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+  if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.pumpAndSettle();
+  return _focused();
+}
+
+void main() {
+  testWidgets('all ten topics lead to their controls without duplicate group labels', (tester) async {
+    await _show(tester);
+    for (final entry in const {
+      'calls': ['Your status', 'Forwarding', 'Call waiting', 'Smart paste', 'Page for incoming calls'],
+      'sound': ['Ring tone', 'Noise suppression by default', 'Test the microphone', 'Play a test sound'],
+      'notifications': ['Messages', 'Hide sender and message text', 'Voicemail', 'Missed calls'],
+      'appearance': ['Light', 'Dark', 'Language'],
+      'computer': ['Start at sign-in', 'Open phone links with NeoPBX'],
+      'keyboard': ['Show NeoPBX', 'Call the selected number', 'Answer', 'Hang up'],
+      'fax': ['Fax printer', 'Notifications'],
+      'systems': ['Rename', 'Sign out of this phone system', 'Add a phone system'],
+      'security': ['Sessions and devices', 'Sign out of this computer'],
+      'about': ['NeoPBX', 'Licences', 'Save diagnostics', 'Run setup again'],
+    }.entries) {
+      await openSettingsTopic(tester, entry.key);
+      for (final label in entry.value) {
+        expect(_label(label), findsOneWidget, reason: entry.key);
+      }
+      expect(find.descendant(of: find.byType(SettingsScreen), matching: find.byType(GroupLabel)), findsNothing);
+      await _back(tester);
+    }
+  }, variant: _desktop);
+
+  testWidgets('call preferences, audio tests and appearance change from their topics', (tester) async {
+    final container = await _show(tester);
+    await openSettingsTopic(tester, 'calls');
+    await tester.tap(_label('Call waiting'));
+    await tester.pumpAndSettle();
+    await tester.tap(_label('Smart paste'));
+    await tester.pumpAndSettle();
+    expect(container.read(callSettingsProvider).value!.callWaiting, isFalse);
+    expect(container.read(callSettingsProvider).value!.smartPaste, isFalse);
+    await _back(tester);
+    await openSettingsTopic(tester, 'sound');
+    await tester.tap(_label('Noise suppression by default'));
+    await tester.pumpAndSettle();
+    expect(container.read(callSettingsProvider).value!.noiseSuppressionDefault, isFalse);
+    final audio = container.read(callAudioServiceProvider) as FakeCallAudioService;
+    await tester.tap(_label('Ring tone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bright'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play the ring tone'));
+    await tester.pumpAndSettle();
+    expect(audio.previewedRingTones, [RingToneChoice.bright]);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(audio.playingRingTone, isNull);
+    expect(container.read(callSettingsProvider).value!.ringTone, RingToneChoice.bright);
+    await tester.tap(_label('Test the microphone'));
+    await tester.pump();
+    expect(audio.micTestActive, isTrue);
+    await tester.tap(_label('Play a test sound'));
+    await tester.pump();
+    expect(audio.playingTestTone, isTrue);
+    await _back(tester);
+    expect(audio.micTestActive, isFalse);
+    expect(audio.playingTestTone, isFalse);
+    await openSettingsTopic(tester, 'appearance');
+    await tester.tap(_label('Dark'));
+    await tester.pumpAndSettle();
+    expect(container.read(themeModeProvider).value, ThemeMode.dark);
+  }, variant: _desktop);
+
+  testWidgets('the fax alert lives with the printer; other alerts keep their settings', (tester) async {
+    final container = await _show(tester);
+    await openSettingsTopic(tester, 'notifications');
+    expect(find.byKey(const ValueKey('settings-notify-fax')), findsNothing);
+    for (final label in ['Messages', 'Hide sender and message text', 'Voicemail', 'Missed calls']) {
+      await tester.tap(_label(label));
+      await tester.pumpAndSettle();
+    }
+    await _back(tester);
+    await openSettingsTopic(tester, 'fax');
+    await tester.tap(find.byKey(const ValueKey('settings-notify-fax')));
+    await tester.pumpAndSettle();
+    final settings = container.read(notificationSettingsProvider).value!;
+    expect(settings.messages, isFalse);
+    expect(settings.hideMessagePreview, isTrue);
+    expect(settings.voicemail, isFalse);
+    expect(settings.missedCalls, isFalse);
+    expect(settings.fax, isFalse);
+  }, variant: _desktop);
+
+  testWidgets('rename a system without touching the other sign-out scopes', (tester) async {
+    final container = await _show(tester);
+    await openSettingsTopic(tester, 'systems');
+    await tester.tap(_label('Rename'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('rename-system-field')), 'Sample office');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(container.read(phoneSystemsProvider).value!.active!.name, 'Sample office');
+    await _back(tester);
+    await _search(tester, 'sign out');
+    expect(_label('Sign out of this phone system'), findsOneWidget);
+    expect(_label('Sign out of this computer'), findsOneWidget);
+    expect(_label('Sign out everywhere…'), findsOneWidget);
+    await openSettingsTopic(tester, 'sessions');
+    expect(find.text('Sign out everywhere…').hitTestable(), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('search matches labels and synonyms; no results means no suggestions', (tester) async {
+    await _show(tester);
+    for (final entry in const {
+      'ring': 'sound',
+      'sound': 'sound',
+      'smart paste': 'calls',
+      'clipboard': 'calls',
+      'theme': 'appearance',
+      'dark': 'appearance',
+      'startup': 'computer',
+      'shortcut': 'keyboard',
+      'printer': 'fax',
+      'crm': 'incomingPage',
+      'exceptions': 'forwarding',
+      'support': 'about',
+    }.entries) {
+      await _search(tester, entry.key);
+      expect(_topic(entry.value), findsOneWidget, reason: entry.key);
+    }
+    await _search(tester, 'no-such-setting');
+    expect(_label('No setting matches the search.'), findsOneWidget);
+    expect(find.descendant(of: find.byType(SettingsScreen), matching: find.byType(LineRow)), findsNothing);
+  }, variant: _desktop);
+
+  testWidgets('Enter reveals a clipped row, Escape returns then clears the query', (tester) async {
+    await _show(tester, size: const Size(416, 400));
+    await _search(tester, 'run setup again');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(_label('Run setup again').hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_topic('about'), findsOneWidget);
+    expect(_topic('calls'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_topic('calls'), findsOneWidget);
+    await _search(tester, 'exceptions');
+    await openSettingsTopic(tester, 'forwarding');
+    expect(find.text('Exceptions').hitTestable(), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('About opens licences, saves diagnostics and restarts setup', (tester) async {
+    final container = await _show(tester);
+    await openSettingsTopic(tester, 'about');
+    await tester.tap(_label('Save diagnostics'));
+    await tester.pumpAndSettle();
+    final exporter = container.read(diagnosticsExporterProvider) as FakeDiagnosticsExporter;
+    expect(exporter.exports.single.content, contains('Sample desktop'));
+    expect(find.textContaining('Diagnostics saved to'), findsOneWidget);
+    await tester.tap(_label('Licences'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicencesScreen), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_label('Run setup again'));
+    await tester.tap(_label('Run setup again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FirstRunScreen), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('shortcut capture handles Escape before the surrounding topic does', (tester) async {
+    await _show(tester);
+    await openSettingsTopic(tester, 'keyboard');
+    await tester.tap(_label('Answer'));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_label('Answer'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_topic('keyboard'), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('the keyboard goes from the search field through the topics in order, then to Back', (tester) async {
+    await _show(tester, size: const Size(416, 1100));
+    expect(_focused(), 'settings-search', reason: 'typing searches at once');
+    final order = [for (var i = 0; i < 10; i++) await _tab(tester)];
+    expect(order, [
+      for (final name in [
+        'calls',
+        'sound',
+        'notifications',
+        'appearance',
+        'computer',
+        'keyboard',
+        'fax',
+        'systems',
+        'security',
+        'about',
+      ])
+        'topic-$name',
+    ]);
+    for (var i = 0; i < 9; i++) {
+      await _tab(tester, shift: true);
+    }
+    expect(_focused(), 'topic-calls');
+    final focusColor = tester.element(_topic('calls')).neo.focus;
+    final ring = find.descendant(
+      of: _topic('calls'),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).border == Border.all(color: focusColor, width: 2),
+      ),
+    );
+    expect(ring, findsOneWidget, reason: 'the focused topic shows its ring');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_label('Call waiting'), findsOneWidget);
+    expect(await _tab(tester), 'topic-back', reason: 'Back comes first on a topic');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_topic('calls'), findsOneWidget);
+    expect(_label('Call waiting'), findsNothing);
+  }, variant: _desktop);
+
+  testWidgets('a printer the administrator turned on says so and cannot be switched', (tester) async {
+    await _show(tester, policy: const PolicyFile.text('{"fax_printer":true}'));
+    await openSettingsTopic(tester, 'fax');
+    expect(tester.widget<LineRow>(find.byKey(const ValueKey('desktop-fax-printer'))).onPressed, isNull);
+    final note = find.byKey(const ValueKey('desktop-fax-printer-managed'));
+    expect(find.descendant(of: note, matching: find.text('Set by your administrator')), findsOneWidget);
+    final label = tester.getTopLeft(find.text('Fax printer')).dx;
+    expect(tester.getTopLeft(find.text('Set by your administrator')).dx, label, reason: 'under the printer\'s label');
+  }, variant: _desktop);
+
+  testWidgets('localized synonyms find localized labels', (tester) async {
+    await _show(tester, locale: const Locale('de'));
+    await _search(tester, 'AUTOSTART');
+    expect(_label('Bei Anmeldung starten'), findsOneWidget);
+    await openSettingsTopic(tester, 'computer');
+    expect(_label('Bei Anmeldung starten').hitTestable(), findsOneWidget);
+  }, variant: _desktop);
+
+  testWidgets('unavailable choices stay out of search and managed rows explain the lock', (tester) async {
+    final permissions = FakeAppPermissions(notifications: PermissionState.denied, microphone: PermissionState.denied);
+    await _show(
+      tester,
+      supported: false,
+      permissions: permissions,
+      policy: const PolicyFile.text('{"start_at_sign_in":true,"open_phone_links":false}'),
+    );
+    expect(_topic('fax'), findsNothing);
+    expect(_topic('keyboard'), findsNothing);
+    for (final query in ['printer', 'shortcut', 'app lock', 'dock', 'tray', 'forwarding', 'your status']) {
+      await _search(tester, query);
+      expect(_label('No setting matches the search.'), findsOneWidget, reason: query);
+    }
+    await _search(tester, 'startup');
+    await openSettingsTopic(tester, 'computer');
+    expect(_label('Set by your administrator'), findsNWidgets(2));
+    for (final key in ['desktop-start-at-sign-in', 'desktop-open-links']) {
+      expect(tester.widget<LineRow>(find.byKey(ValueKey(key))).onPressed, isNull);
+    }
+    await _back(tester);
+    await _search(tester, 'notifications');
+    await openSettingsTopic(tester, 'notifications');
+    await tester.tap(_label('Open system settings'));
+    await tester.pumpAndSettle();
+    expect(permissions.openedSettingsCount, 1);
+    await _back(tester);
+    await _search(tester, 'microphone');
+    await openSettingsTopic(tester, 'sound');
+    expect(_label('Test the microphone'), findsNothing);
+    expect(_label('Play a test sound'), findsOneWidget);
+    await tester.tap(_label('Allow microphone'));
+    await tester.pumpAndSettle();
+    expect(permissions.openedSettingsCount, 2);
+  }, variant: _desktop);
+}

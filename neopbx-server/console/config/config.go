@@ -112,8 +112,8 @@ var Settings = []Setting{
 	{Env: "NEOPBX_ACME_EMAIL", About: "Mail address of the ACME account, for the directory's notices.", Saved: "acme.email"},
 	{Env: "NEOPBX_ACME_CHALLENGE", Default: "auto", About: "ACME challenge: auto, http-01 (port 80) or tls-alpn-01 (port 443).", Saved: "acme.challenge"},
 	{Env: "NEOPBX_ACME_CA_FILE", About: "Extra authorities (PEM) to trust for the ACME directory, for a private directory."},
-	{Env: "NEOPBX_SESSION_IDLE_SECONDS", Default: "1800", About: "A session without activity ends after this; 0 never.", Saved: "session.idle_seconds"},
-	{Env: "NEOPBX_SESSION_MAX_SECONDS", Default: "43200", About: "A session ends this long after sign-in; 0 never.", Saved: "session.max_age_seconds"},
+	{Env: "NEOPBX_SESSION_IDLE_SECONDS", Default: "1800", About: "Seconds without activity before sign-out. Minimum 60; 0 disables the limit.", Saved: "session.idle_seconds"},
+	{Env: "NEOPBX_SESSION_MAX_SECONDS", Default: "43200", About: "Seconds after sign-in before the session ends. Minimum 3600; 0 disables the limit.", Saved: "session.max_age_seconds"},
 	{Env: "NEOPBX_REMEMBER_ME_SECONDS", Default: "2592000", About: "A remember-me session ends this long after sign-in.", Saved: "session.remember_seconds"},
 	{Env: "NEOPBX_SESSIONS_PER_ACCOUNT", Default: "10", About: "Sessions an account may hold; a new one ends the oldest.", Saved: "session.max_per_account"},
 	{Env: "NEOPBX_LOGIN_MAX_FAILURES", Default: "10", About: "Failed sign-ins that lock an account for one address.", Saved: "login.max_failures"},
@@ -276,7 +276,8 @@ type Config struct {
 	ACMECAFile      string
 	// Sign-in and sessions (console/authn reads the saved values again
 	// at use, so a change in the console applies at once).
-	SessionIdleSeconds int64
+	SessionIdleSeconds    int64
+	SessionLimitsAdjusted bool
 	// RequireSecondFactor is NEOPBX_REQUIRE_SECOND_FACTOR; a saved
 	// auth.require_second_factor wins over it.
 	RequireSecondFactor     bool
@@ -411,6 +412,18 @@ func (r *reader) oneOf(env string, words ...string) string {
 	}
 	r.fail(env, "%q is not one of %s", v, strings.Join(words, ", "))
 	return setting(env).Default
+}
+
+const (
+	MinIdleSeconds       = 60
+	MinSessionAgeSeconds = 3600
+)
+
+func SessionLimit(seconds, minimum int64) int64 {
+	if seconds > 0 && seconds < minimum {
+		return minimum
+	}
+	return seconds
 }
 
 func (r *reader) number(env string, min, max int64) int64 {
@@ -647,6 +660,10 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		StatusSchedule:       r.on("NEOPBX_STATUS_SCHEDULE"),
 		BackupScheduleOff:    !r.on("NEOPBX_BACKUP_SCHEDULE"),
 	}
+	idle := SessionLimit(c.SessionIdleSeconds, MinIdleSeconds)
+	age := SessionLimit(c.SessionMaxAgeSeconds, MinSessionAgeSeconds)
+	c.SessionLimitsAdjusted = idle != c.SessionIdleSeconds || age != c.SessionMaxAgeSeconds
+	c.SessionIdleSeconds, c.SessionMaxAgeSeconds = idle, age
 	c.AsteriskARIURL, c.ARIHost, c.ARIPort = r.ariURL("NEOPBX_ASTERISK_ARI_URL")
 	r.certSettings(c)
 	if c.RTPPortStart == OldRTPPortStart && c.RTPPortEnd == OldRTPPortEnd {

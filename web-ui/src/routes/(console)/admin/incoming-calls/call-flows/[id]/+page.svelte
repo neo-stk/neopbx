@@ -19,8 +19,10 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
+		callMe,
 		checkDocument,
 		deleteFlow,
+		getFigures,
 		getCatalogue,
 		getFlow,
 		getVersion,
@@ -28,6 +30,7 @@
 		saveDraft,
 		type CallFlowDetail,
 		type Catalogue,
+		type Figures,
 		type Finding,
 		type FlowDocument,
 		type Run
@@ -38,7 +41,7 @@
 	import Canvas from '#lib/callflows/Canvas.svelte';
 	import DetailsSheet from '#lib/callflows/DetailsSheet.svelte';
 	import DocumentSheet from '#lib/callflows/DocumentSheet.svelte';
-	import { FlowEditor } from '#lib/callflows/editor.svelte.ts';
+	import { changedText, FlowEditor } from '#lib/callflows/editor.svelte.ts';
 	import NodePanel from '#lib/callflows/NodePanel.svelte';
 	import { loadPrompts, makeNames, promptText, type Prompt } from '#lib/callflows/names.ts';
 	import { sentence } from '#lib/callflows/sentence.ts';
@@ -49,7 +52,7 @@
 	import SecretsSheet from '#lib/callflows/SecretsSheet.svelte';
 	import TestSheet from '#lib/callflows/TestSheet.svelte';
 	import VersionsSheet from '#lib/callflows/VersionsSheet.svelte';
-	import { CATEGORY_KEY, textOf, typeName } from '#lib/callflows/labels.ts';
+	import { CATEGORY_KEY, smsPermissionReason, textOf, typeName } from '#lib/callflows/labels.ts';
 	import {
 		addNode,
 		CATEGORIES,
@@ -75,6 +78,7 @@
 	import MenuGroup from '#lib/ui/MenuGroup.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import States from '#lib/ui/States.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import Tabs from '#lib/ui/Tabs.svelte';
 	import { announce } from '#lib/ui/announce.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
@@ -85,8 +89,16 @@
 	const canEdit = canWrite('callflow.edit');
 	const id = $derived(page.params.id ?? '');
 
-	const editor = new FlowEditor();
 	let flow = $state.raw<CallFlowDetail | null>(null);
+	const smsDepartment = $derived(canEdit ? flow?.sms_permission_required_in : undefined);
+	const editor = new FlowEditor(() => !!smsDepartment);
+	const unsavableText = $derived(smsDepartment && changedText(editor.saved, editor.doc));
+	const firstSMS = $derived(editor.doc.nodes.find((node) => node.type === 'send_sms'));
+	const selectedSMS = $derived(
+		editor.doc.nodes.find((node) => node.id === editor.selected && node.type === 'send_sms')
+	);
+	const publishReason = $derived(firstSMS ? smsPermissionReason(smsDepartment, firstSMS, true) : '');
+	const addReason = $derived(smsPermissionReason(smsDepartment));
 	let catalogue = $state.raw<Catalogue | null>(null);
 	let findings = $state.raw<Finding[]>([]);
 	let loadError = $state<string | null>(null);
@@ -103,6 +115,7 @@
 	let view = $state<'story' | 'map'>('story');
 	let prompts = $state.raw<Prompt[]>([]);
 	let destinations = $state.raw<DestinationOption[]>([]);
+	let destinationsFailed = $state(false);
 	let publishedDoc = $state.raw<FlowDocument | null>(null);
 	let stepAt = $state('');
 	let status = $state('');
@@ -179,8 +192,16 @@
 				() => (prompts = [])
 			);
 		listDestinations({}, ctrl.signal).then(
-			(list) => (destinations = list),
-			() => (destinations = [])
+			(list) => {
+				if (ctrl.signal.aborted) return;
+				destinations = list;
+				destinationsFailed = false;
+			},
+			() => {
+				if (ctrl.signal.aborted) return;
+				destinationsFailed = true;
+				destinations = [];
+			}
 		);
 		if (can('officehours.view'))
 			allSchedules(ctrl.signal).then(
@@ -208,7 +229,10 @@
 				(fs) => {
 					if (gen === checkGen) findings = fs;
 				},
-				() => {}
+				(err) => {
+					if (gen === checkGen)
+						say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
+				}
 			);
 		}, 500);
 	});
@@ -217,6 +241,16 @@
 	const errors = $derived(findings.filter((f) => f.severity === 'error'));
 	const names = $derived(makeNames({ prompts, destinations, schedules, extensions }));
 	const promptOptions = $derived(prompts.map((p) => ({ value: p.key, label: promptText(p) })));
+	const queueOptions = $derived(
+		destinations
+			.filter((d) => d.kind === 'queue')
+			.map((d) => ({ value: d.id, label: d.name ? `${d.name} (${d.number})` : d.number }))
+	);
+	const flowOptions = $derived(
+		destinations
+			.filter((d) => d.kind === 'call_flow' && d.id !== flow?.id && d.department_id === flow?.department_id)
+			.map((d) => ({ value: d.id, label: d.name ? `${d.name} (${d.number})` : d.number }))
+	);
 	const wholeFindings = $derived(findings.filter((f) => !f.node_id));
 	const unpublished = $derived(publishedDoc ? changes(publishedDoc, editor.doc) : []);
 	/** The saved draft is the published version: there is nothing to publish (#1018) */
@@ -242,6 +276,45 @@
 		if (editor.dirty && !(await save())) return;
 		sheet = 'test';
 	}
+
+	// Calls a person's own phone with the draft: a real call through the
+	// phone system before the draft is published (#954)
+	async function ringMe() {
+		if (
+			!(await confirm({
+				title: t('callflows.call_me'),
+				message: t('callflows.call_me_warning'),
+				confirmLabel: t('callflows.call_me')
+			}))
+		)
+			return;
+		if (!flow || (editor.dirty && !(await save()))) return;
+		try {
+			await callMe(flow.id);
+			say(t('callflows.call_me_ringing'));
+		} catch (err) {
+			say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
+		}
+	}
+
+	// The real calls of the last days at each step and way (#954)
+	let figureDays = $state<0 | 7 | 30>(0);
+	let figures = $state.raw<Figures | null>(null);
+	const figuresOf = $derived(flow?.id ?? '');
+	$effect(() => {
+		const days = figureDays;
+		const id = figuresOf;
+		figures = null;
+		if (!days || !id) return;
+		const ctl = new AbortController();
+		getFigures(id, days, ctl.signal)
+			.then((f) => (figures = f))
+			.catch((err: unknown) => {
+				if (!ctl.signal.aborted)
+					say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
+			});
+		return () => ctl.abort();
+	});
 	const errorCount = (fs: readonly Finding[]) => fs.filter((f) => f.severity === 'error').length;
 	const nodeName = (nodeId: string) => {
 		const n = editor.doc.nodes.find((x) => x.id === nodeId);
@@ -254,7 +327,7 @@
 	}
 
 	async function save(): Promise<boolean> {
-		if (!flow) return false;
+		if (!flow || unsavableText) return false;
 		saving = true;
 		// A change made while the save is under way stays unsaved
 		const sent = editor.doc;
@@ -285,7 +358,7 @@
 	}
 
 	async function publish() {
-		if (!flow) return;
+		if (!flow || publishReason) return;
 		if (editor.dirty && !(await save())) return;
 		try {
 			const version = await publishFlow(flow.id, note.trim());
@@ -363,6 +436,13 @@
 		if (!doc) {
 			say(t('callflows.import_invalid'), false);
 			return;
+		}
+		if (smsDepartment) {
+			const changed = changedText(editor.saved, doc);
+			if (changed) {
+				say(smsPermissionReason(smsDepartment, changed), false);
+				return;
+			}
 		}
 		if (
 			!(await confirm({
@@ -471,15 +551,16 @@
 						class="save-draft"
 						icon={ICONS.save}
 						busy={saving}
-						disabled={!editor.dirty}
+						disabled={!editor.dirty || !!unsavableText}
 						onclick={() => void save()}>{t('callflows.save_draft')}</Button
 					>
 					<!-- One filled action: saving while there are changes, else publishing; none with nothing to publish -->
 					<Button
 						class="publish"
 						icon="publish"
-						variant={editor.dirty || nothingToPublish ? 'secondary' : 'primary'}
-						disabled={nothingToPublish}
+						variant={editor.dirty || nothingToPublish || publishReason ? 'secondary' : 'primary'}
+						disabled={nothingToPublish || !!publishReason}
+						aria-describedby={publishReason ? 'publish-reason' : undefined}
 						onclick={() => (publishing = true)}>{t('callflows.publish')}</Button
 					>
 					<Button class="test-run" icon={ICONS.start} onclick={() => void tryIt()}
@@ -487,6 +568,9 @@
 					>
 				{/if}
 				<MenuButton label={t('callflows.more')} class="more-menu">
+					{#if canEdit}
+						<MenuItem icon="call" onselect={() => void ringMe()}>{t('callflows.call_me')}</MenuItem>
+					{/if}
 					<MenuItem icon={ICONS.settings} haspopup="dialog" onselect={() => (sheet = 'document')}
 						>{t('callflows.document_title')}</MenuItem
 					>
@@ -521,6 +605,9 @@
 				{statusLine.join(' ')}
 			</p>
 		</div>
+		{#if unsavableText}<p role="alert">{smsPermissionReason(smsDepartment, unsavableText)}</p>{/if}
+		{#if publishReason}<p id="publish-reason">{publishReason}</p>{/if}
+		{#if destinationsFailed}<p role="alert">{t('callrules.dest_load_failed')}</p>{/if}
 		<div class="designer-tools">
 			<input
 				bind:this={importInput}
@@ -542,12 +629,35 @@
 				onchange={(v) => (view = v as 'story' | 'map')}
 			/>
 			{#if canEdit}
-				<Button size="sm" variant="ghost" icon="undo" disabled={!editor.canUndo} onclick={() => editor.undo()}
-					>{t('callflows.undo')}</Button
+				<Button
+					size="sm"
+					variant="ghost"
+					icon="undo"
+					disabled={!editor.canUndo}
+					title={editor.undoBlocked ? addReason : undefined}
+					onclick={() => editor.undo()}>{t('callflows.undo')}</Button
 				>
-				<Button size="sm" variant="ghost" disabled={!editor.canRedo} onclick={() => editor.redo()}
-					>{t('callflows.redo')}</Button
+				<Button
+					size="sm"
+					variant="ghost"
+					disabled={!editor.canRedo}
+					title={editor.redoBlocked ? addReason : undefined}
+					onclick={() => editor.redo()}>{t('callflows.redo')}</Button
 				>
+			{/if}
+			{#if view === 'story' && flow.published_version > 0}
+				<Select
+					small
+					width="medium"
+					class="figure-days"
+					aria-label={t('callflows.figures_label')}
+					options={[
+						{ value: 0, label: t('callflows.figures_off') },
+						{ value: 7, label: t('callflows.figures_7') },
+						{ value: 30, label: t('callflows.figures_30') }
+					]}
+					bind:value={figureDays}
+				/>
 			{/if}
 			{#if view === 'map' && canEdit && catalogue}
 				<MenuButton label={t('callflows.add_component')} icon={ICONS.add} class="add-component">
@@ -556,7 +666,10 @@
 						{#if comps.length}
 							<MenuGroup label={textOf(CATEGORY_KEY, cat)}>
 								{#each comps as c (c.type)}
-									<MenuItem onselect={() => add(c.type)}>{typeName(c.type)}</MenuItem>
+									{@const blocked = c.type === 'send_sms' && !!addReason}
+									<MenuItem disabled={blocked} onselect={() => add(c.type)}
+										>{blocked ? addReason : typeName(c.type)}</MenuItem
+									>
 								{/each}
 							</MenuGroup>
 						{/if}
@@ -611,18 +724,22 @@
 		{#if view === 'story'}
 			<StoryView
 				{editor}
+				{smsDepartment}
 				{catalogue}
 				{findings}
 				{names}
 				{extensions}
 				{schedules}
 				{promptOptions}
+				queues={queueOptions}
+				flows={flowOptions}
 				departmentId={flow.department_id}
 				{defaultSchedule}
 				flowId={flow.id}
 				readonly={!canEdit}
 				path={lastRun?.path ?? []}
 				current={stepAt}
+				{figures}
 			/>
 			<section class="fallback" aria-labelledby="fallback-title">
 				<h2 id="fallback-title">{t('callflows.story.fallback')}</h2>
@@ -679,10 +796,14 @@
 				<aside class="page-side">
 					<NodePanel
 						{editor}
+						smsReason={selectedSMS ? smsPermissionReason(smsDepartment, selectedSMS) : ''}
 						{catalogue}
 						{findings}
 						{extensions}
 						{schedules}
+						queues={queueOptions}
+						flows={flowOptions}
+						{promptOptions}
 						departmentId={flow.department_id}
 						readonly={!canEdit}
 						ondelete={(nodeId) => void removeNodeAsk(nodeId)}

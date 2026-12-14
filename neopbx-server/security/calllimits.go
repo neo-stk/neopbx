@@ -263,6 +263,13 @@ func (l Limits) CountryAllowed(plan *numbering.Plan, e164 string) bool {
 	return false
 }
 
+// AllowedCountries lists the country codes a department's list names
+// (its own or the server's); empty when it names none, which for calls
+// allows every country.
+func (c *CallLimits) AllowedCountries(departmentID string) []string {
+	return c.limitsOf(c.snap.Load(), departmentID).AllowedCountries
+}
+
 // Admit implements engine.CallGuard.
 func (c *CallLimits) Admit(u engine.Extension, e164 string, live int) string {
 	s := c.snap.Load()

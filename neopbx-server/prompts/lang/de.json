@@ -197,6 +197,7 @@
  "conference.not_open": "Diese Konferenz ist zurzeit nicht geöffnet.",
  "recording.notice": "Dieses Gespräch wird zu Qualitäts- und Schulungszwecken aufgezeichnet. Wenn Sie damit nicht einverstanden sind, sagen Sie es bitte Ihrem Gesprächspartner. Die Aufzeichnung wird dann beendet.",
  "recording.notice_key": "Dieses Gespräch wird zu Qualitäts- und Schulungszwecken aufgezeichnet. Wenn Sie damit nicht einverstanden sind, drücken Sie jetzt die Taste {key}. Das Gespräch wird dann nicht aufgezeichnet.",
+ "recording.ask_key": "Wir zeichnen dieses Gespräch nur mit Ihrer Zustimmung zu Qualitäts- und Schulungszwecken auf. Wenn Sie zustimmen, drücken Sie die Taste {key}.",
  "recording.objected": "Vielen Dank. Dieses Gespräch wird nicht aufgezeichnet.",
  "recording.started": "Dieses Gespräch wird ab jetzt aufgezeichnet.",
  "recording.stopped": "Die Aufzeichnung wurde beendet.",

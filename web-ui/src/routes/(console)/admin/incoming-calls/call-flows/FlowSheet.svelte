@@ -7,13 +7,14 @@
 -->
 <script lang="ts">
 	import {
-		checkDocument,
+		checkFlow,
 		createFlow,
 		listTemplates,
 		type CallFlowDetail,
 		type FlowDocument,
 		type Template
 	} from '#lib/api/callflows.ts';
+	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import { freeNumbers } from '#lib/api/ivr.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
@@ -53,6 +54,14 @@
 			about: 'callflows.template.customer_lookup_about'
 		},
 		holiday: { title: 'callflows.template.holiday', about: 'callflows.template.holiday_about' },
+		recording_consent: {
+			title: 'callflows.template.recording_consent',
+			about: 'callflows.template.recording_consent_about'
+		},
+		survey_after_call: {
+			title: 'callflows.template.survey_after_call',
+			about: 'callflows.template.survey_after_call_about'
+		},
 		menu: { title: 'callflows.template.menu', about: 'callflows.template.menu_about' },
 		order_status: {
 			title: 'callflows.template.order_status',
@@ -86,13 +95,16 @@
 	]);
 
 	let files = $state<FileList | null>(null);
+	let imported = $state.raw<FlowDocument | undefined>();
+	let importError = $state('');
 
-	async function readImport(): Promise<FlowDocument> {
-		const file = files?.[0];
-		if (!file) throw new FormError(t('callflows.import_choose'));
+	async function readImport(file: File, departmentId: string, signal: AbortSignal): Promise<FlowDocument> {
 		if (file.size > 512 * 1024) throw new FormError(t('callflows.import_too_large'));
 		const doc = parseImport(await file.text());
 		if (!doc) throw new FormError(t('callflows.import_invalid'));
+		const result = await checkFlow(doc, { departmentId }, signal);
+		const department = result.sms_permission_required_in;
+		if (department) throw new FormError(t('callflows.sms_permission', { department }));
 		return doc;
 	}
 
@@ -131,10 +143,8 @@
 		submit: async (v) => {
 			let document: FlowDocument | undefined;
 			if (v.start === 'import') {
-				document = await readImport();
-				// The server reads the document strictly; a file it cannot read
-				// is refused before the flow exists.
-				await checkDocument(document, { departmentId: v.department_id });
+				if (!imported) return;
+				document = imported;
 			}
 			const template = templates.find((x) => x.id === v.start);
 			if (template && !document) document = await withOfficeHours(template.document, v.department_id);
@@ -150,6 +160,26 @@
 			onsaved(saved);
 			onclose();
 		}
+	});
+
+	$effect(() => {
+		imported = undefined;
+		importError = '';
+		if (form.values.start !== 'import' || !files?.[0]) return;
+		const ctrl = new AbortController();
+		readImport(files[0], form.values.department_id, ctrl.signal).then(
+			(document) => {
+				if (!ctrl.signal.aborted) imported = document;
+			},
+			(error) => {
+				if (!ctrl.signal.aborted)
+					importError =
+						error instanceof FormError || error instanceof ApiError
+							? error.message
+							: t('callflows.action_failed');
+			}
+		);
+		return () => ctrl.abort();
 	});
 
 	let suggestions = $state<string[]>([]);
@@ -221,13 +251,19 @@
 			name="flow-start"
 		/>
 		{#if form.values.start === 'import'}
-			<Field label={t('callflows.import_file')} hint={t('callflows.import_hint')}>
+			<Field label={t('callflows.import_file')} hint={t('callflows.import_hint')} error={importError}>
 				{#snippet children(f)}<FilePicker {...f} accept="application/json,.json" bind:files />{/snippet}
 			</Field>
 		{/if}
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
-		<Button variant="primary" type="submit" form={form.id} busy={form.busy}>{t('callflows.add')}</Button>
+		<Button
+			variant="primary"
+			type="submit"
+			form={form.id}
+			busy={form.busy}
+			disabled={form.values.start === 'import' && !imported}>{t('callflows.add')}</Button
+		>
 	{/snippet}
 </Sheet>

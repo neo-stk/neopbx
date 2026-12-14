@@ -54,3 +54,15 @@ test('templates read as words', () => {
 		"the caller's name called the number dialled"
 	);
 });
+
+test('messages read as words too', () => {
+	const sms = sentence(
+		node('send_sms', { to: '+4930123456', text: 'Call back {{caller.number}}' }),
+		names,
+		t
+	);
+	expect(sms).toContain("Call back the caller's number");
+	expect(sms).not.toContain('{{');
+	const chat = sentence(node('chat_post', { text: '{{caller.name}} waits' }), names, t);
+	expect(chat).toContain("the caller's name waits");
+});

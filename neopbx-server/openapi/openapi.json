@@ -10417,8 +10417,16 @@
                 "properties": {
                   "require_second_factor": { "type": "boolean" },
                   "multi_company": { "type": "boolean" },
-                  "session_idle_seconds": { "type": "integer" },
-                  "session_max_age_seconds": { "type": "integer" },
+                  "session_idle_seconds": {
+                    "type": "integer",
+                    "description": "0 disables idle sign-out. Otherwise, 60 seconds to 366 days.",
+                    "oneOf": [{ "enum": [0] }, { "minimum": 60, "maximum": 31622400 }]
+                  },
+                  "session_max_age_seconds": {
+                    "type": "integer",
+                    "description": "0 disables the maximum age. Otherwise, 3600 seconds to 366 days.",
+                    "oneOf": [{ "enum": [0] }, { "minimum": 3600, "maximum": 31622400 }]
+                  },
                   "remember_me_seconds": { "type": "integer" },
                   "sessions_per_account": { "type": "integer" },
                   "login_max_failures": { "type": "integer" },
@@ -16845,7 +16853,7 @@
         "operationId": "deletePhone",
         "tags": ["phones"],
         "summary": "Remove a desk phone",
-        "description": "Its URL stops working at once, and its own device and every handset's device get new SIP passwords, since the phone still holds the old ones. A phone on a redirect service is taken off it first; when the service cannot be told, the delete is refused with redirect_failed unless keep_redirect is true.",
+        "description": "Its URL stops working at once. The deletion and the new SIP passwords for its device and all handsets are saved together. A concurrent change returns 412 `changed_meanwhile`. A phone on a redirect service is taken off it first; when the service cannot be told, the delete is refused with redirect_failed unless keep_redirect is true.",
         "x-permission": "device.edit",
         "security": [
           { "session": [] },
@@ -16858,6 +16866,13 @@
             "required": true,
             "schema": { "type": "string" },
             "description": "The phone's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "The updated_at of the phone on screen. A stale version returns 412 `changed_meanwhile` before removing the vendor redirect. Without the header the server uses the version it reads."
           },
           {
             "name": "keep_redirect",
@@ -16887,6 +16902,7 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" },
           "502": { "$ref": "#/components/responses/Error" }
         }
@@ -17108,6 +17124,43 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
           "409": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/phones/{id}/provisioning/reset-certificate": {
+      "post": {
+        "operationId": "resetPhoneCertificate",
+        "tags": ["phones"],
+        "summary": "Reset one phone's certificate requirement",
+        "description": "Requires server.config and device.edit for this phone. A browser session needs a step-up. Clears the requirement learned from a verified fetch and records the change in the audit log. Leaves the server's certificate policy, the URL and the window alone. The next verified fetch restores the requirement.",
+        "x-permission": "server.config",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "The phone's id." },
+          { "name": "If-Match", "in": "header", "required": false, "schema": { "type": "string" }, "description": "The updated_at of the phone that the admin confirmed. A stale copy gets 412 changed_meanwhile." }
+        ],
+        "responses": {
+          "200": {
+            "description": "The phone after the reset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/Phone" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "412": { "$ref": "#/components/responses/Error" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -23759,6 +23812,15 @@
             "description": "Calls that passed through this queue (only queues the caller may see)."
           },
           {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Calls a call flow tagged with this tag (\"Tag the call\"), without case; q finds tags too."
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -29022,6 +29084,140 @@
         }
       }
     },
+    "/api/call-flows/from-menu": {
+      "post": {
+        "operationId": "createCallFlowFromMenu",
+        "tags": [
+          "callFlows"
+        ],
+        "summary": "Make a call flow from a voice menu",
+        "description": "Makes a flow that does what a voice menu does (its office hours, greeting, keys and destinations) on a number of its own, and publishes it when it checks clean. With move_numbers, the numbers that send calls to the menu send them to the flow, those the person may change with number.edit. The menu stays. A menu ivr.view does not reach answers ivr_menu_not_found. With dry_run the answer (200) says what the flow would leave out and nothing is made. When the flow leaves something out, the numbers move only when accept_left names exactly that, else 409 call_flow_menu_left_out (decision P100).",
+        "x-permission": "callflow.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "menu_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "menu_id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "string",
+                    "description": "The flow's number, free in the number space; needed unless dry_run."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Empty takes the menu's name."
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "department_id": {
+                    "type": "string",
+                    "description": "Empty takes the menu's department."
+                  },
+                  "move_numbers": {
+                    "type": "boolean",
+                    "description": "Move the numbers that send calls to the menu to the flow, once it is published."
+                  },
+                  "accept_left": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "What the flow leaves out of the menu, as a dry run answers it: with move_numbers it must name exactly that."
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Make nothing and answer what the flow would leave out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A dry run: what the flow would leave out, and whether it would be published; id is empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallFlowFromMenu"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallFlowFromMenu"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/call-flows/check": {
       "post": {
         "operationId": "checkCallFlow",
@@ -29055,7 +29251,7 @@
                   },
                   "department_id": {
                     "type": "string",
-                    "description": "The department whose destinations count; empty is the default one. A department callflow.view does not reach answers department_invalid."
+                    "description": "The department for a new flow, or the default if empty. With flow_id, a target department for checking permission to move the saved flow. The document is still checked in its own department."
                   },
                   "flow_id": {
                     "type": "string",
@@ -29114,8 +29310,8 @@
         "tags": [
           "callFlows"
         ],
-        "summary": "The settings of flows' HTTP requests",
-        "description": "Which private networks the HTTP requests of every flow may reach, and whether plain http is allowed.",
+        "summary": "The settings of flows' requests and messages",
+        "description": "Which private networks the HTTP requests of every flow may reach, whether plain http is allowed, and the caps on the messages flows send across calls.",
         "x-permission": "server.config",
         "security": [
           {
@@ -29165,7 +29361,7 @@
         "tags": [
           "callFlows"
         ],
-        "summary": "Change the settings of flows' HTTP requests",
+        "summary": "Change the settings of flows' requests and messages",
         "description": "Only the members given change. Loopback, link-local and private addresses stay closed unless their network is listed; cloud metadata addresses stay closed always. A browser session needs a step-up first (403 `step_up_required`); an API token with server.config does not (decisions P26, P43). Writes `call_flow.settings_updated`.",
         "x-permission": "server.config",
         "security": [
@@ -29193,6 +29389,36 @@
                   },
                   "allow_http": {
                     "type": "boolean"
+                  },
+                  "sms_per_flow_hour": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "description": "Texts a flow may send in an hour (1 to 10000, default 20)."
+                  },
+                  "sms_per_recipient_day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "description": "Texts one number may get from a department's flows in a day (1 to 10000, default 3)."
+                  },
+                  "mails_per_flow_hour": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "description": "Mails a flow may send in an hour (1 to 10000, default 60)."
+                  },
+                  "mails_per_recipient_day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "description": "Mails one address may get from a department's flows in a day (1 to 10000, default 100)."
+                  },
+                  "posts_per_flow_hour": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "description": "Team chat posts and webhook events a flow may send together in an hour (1 to 10000, default 120)."
                   }
                 }
               }
@@ -29639,6 +29865,159 @@
             "$ref": "#/components/responses/Error"
           },
           "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/call-flows/{id}/call-me": {
+      "post": {
+        "operationId": "callMeWithCallFlowDraft",
+        "tags": [
+          "callFlows"
+        ],
+        "summary": "Call the draft from one's own phone",
+        "description": "Rings the person's own extension; when they answer, the call runs the flow's draft through the phone system as a call to the flow's number would. Everyone else's calls keep running the published version. Needs an extension of one's own (409 `no_extension`) with a device online (409 `no_device_online`) and the phone system on (409 `asterisk_off`). Writes `call_flow.tested` with the call's id.",
+        "x-permission": "callflow.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallFlowCallMe"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/call-flows/{id}/figures": {
+      "get": {
+        "operationId": "getCallFlowFigures",
+        "tags": [
+          "callFlows"
+        ],
+        "summary": "How the flow's real calls went",
+        "description": "Counts the calls that ran the flow in the last 7 or 30 days from the call log: per step, per way from one step to the next, and how the flow's visits ended. A call counts once per step and way.",
+        "x-permission": "callflow.view",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30
+              ]
+            },
+            "description": "The days counted: 7 (the default) or 30."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/CallFlowFigures"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -32204,6 +32583,15 @@
               "type": "string"
             },
             "description": "Calls that passed through this queue (only queues the caller may see)."
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Calls a call flow tagged with this tag (\"Tag the call\"), without case; q finds tags too."
           }
         ],
         "responses": {
@@ -69421,6 +69809,8 @@
           "window_address",
           "last_fetch",
           "redirect_error",
+          "can_edit",
+          "can_reset_certificate",
           "firmware_needed",
           "created_at",
           "updated_at",
@@ -69580,6 +69970,18 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "Until then the phone gets its files from any address, or from window_address only when that is set."
+          },
+          "certificate_bound": {
+            "type": "boolean",
+            "description": "Present and true when this phone must send its factory certificate because it fetched with one before. The server may separately require certificates."
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "True when the caller's device.edit permission covers this phone."
+          },
+          "can_reset_certificate": {
+            "type": "boolean",
+            "description": "True when the phone has a learned certificate requirement and the caller has server.config and device.edit for this phone. A session must still step up."
           },
           "window_address": {
             "type": ["string", "null"],
@@ -76640,7 +77042,8 @@
               "directory_accounts_disabled",
               "directory_check_held",
               "directory_accounts_unchecked",
-              "rtp_blocked_port"
+              "rtp_blocked_port",
+              "call_flow_messages_capped"
             ]
           },
           "severity": {
@@ -78611,6 +79014,49 @@
           }
         }
       },
+      "CallFlowFromMenu": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A flow made from a voice menu.",
+        "required": [
+          "id",
+          "published",
+          "left",
+          "moved"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean",
+            "description": "The flow checked clean and calls run it."
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "recording",
+                "direct_dial",
+                "language_rule",
+                "greeting",
+                "back"
+              ]
+            },
+            "description": "What the menu has that the flow leaves out: an uploaded greeting, direct dialling, the language by the caller's number, greetings of other languages, a key that went back."
+          },
+          "moved": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The numbers that send calls to the flow now."
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Numbers left with the menu because they cannot reach the flow or the editor cannot change them."
+          }
+        }
+      },
       "CallFlowCheckResult": {
         "type": "object",
         "additionalProperties": false,
@@ -78619,6 +79065,10 @@
           "findings"
         ],
         "properties": {
+          "sms_permission_required_in": {
+            "type": "string",
+            "description": "The department where the editor needs permission to send texts to import this document or move the saved draft and published flow. Absent when allowed."
+          },
           "findings": {
             "type": "array",
             "items": {
@@ -78684,6 +79134,17 @@
             "description": "The component waits for the caller, a playback, a timer or a request."
           }
         }
+      },
+      "CallFlowConfigChatPost": {
+        "additionalProperties": false,
+        "description": "The settings of a chat post component.",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
       },
       "CallFlowConfigCondition": {
         "additionalProperties": false,
@@ -78771,6 +79232,13 @@
         "required": [],
         "type": "object"
       },
+      "CallFlowConfigGoBack": {
+        "additionalProperties": false,
+        "description": "The settings of a go back component.",
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
       "CallFlowConfigHTTPRequest": {
         "additionalProperties": false,
         "description": "The settings of a http request component.",
@@ -78820,6 +79288,12 @@
           },
           "url": {
             "type": "string"
+          },
+          "while_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/CallFlowItem"
+            },
+            "type": "array"
           }
         },
         "required": [],
@@ -78913,6 +79387,12 @@
           },
           "provider": {
             "type": "string"
+          },
+          "while_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/CallFlowItem"
+            },
+            "type": "array"
           }
         },
         "required": [],
@@ -79034,6 +79514,23 @@
         "required": [],
         "type": "object"
       },
+      "CallFlowConfigQueueStatus": {
+        "additionalProperties": false,
+        "description": "The settings of a queue status component.",
+        "properties": {
+          "longest_variable": {
+            "type": "string"
+          },
+          "queue_id": {
+            "type": "string"
+          },
+          "waiting_variable": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "CallFlowConfigRecord": {
         "additionalProperties": false,
         "description": "The settings of a record component.",
@@ -79091,6 +79588,34 @@
         "required": [],
         "type": "object"
       },
+      "CallFlowConfigRecordCall": {
+        "additionalProperties": false,
+        "description": "The settings of a record call component.",
+        "properties": {
+          "record": {
+            "enum": [
+              "yes",
+              "no"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "CallFlowConfigSendSMS": {
+        "additionalProperties": false,
+        "description": "The settings of a send sms component.",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "CallFlowConfigSet": {
         "additionalProperties": false,
         "description": "The settings of a set component.",
@@ -79111,6 +79636,17 @@
         "properties": {
           "language": {
             "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "CallFlowConfigShowCallerAs": {
+        "additionalProperties": false,
+        "description": "The settings of a show caller as component.",
+        "properties": {
+          "name": {
             "type": "string"
           }
         },
@@ -79146,6 +79682,42 @@
         "required": [],
         "type": "object"
       },
+      "CallFlowConfigSubFlow": {
+        "additionalProperties": false,
+        "description": "The settings of a sub flow component.",
+        "properties": {
+          "flow_id": {
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "outputs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "CallFlowConfigTagCall": {
+        "additionalProperties": false,
+        "description": "The settings of a tag call component.",
+        "properties": {
+          "tag": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "CallFlowConfigTransfer": {
         "additionalProperties": false,
         "description": "The settings of a transfer component.",
@@ -79169,6 +79741,24 @@
               "destination",
               "number"
             ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "CallFlowConfigWebhookEvent": {
+        "additionalProperties": false,
+        "description": "The settings of a webhook event component.",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
           }
         },
         "required": [],
@@ -79265,6 +79855,10 @@
             "items": {
               "$ref": "#/components/schemas/CallFlowFinding"
             }
+          },
+          "sms_permission_required_in": {
+            "type": "string",
+            "description": "The department where this editor lacks permission to send texts. Omitted when allowed."
           },
           "secret_names": {
             "type": "array",
@@ -79538,7 +80132,7 @@
             "type": "integer"
           },
           "max_mails": {
-            "description": "Mails one call may send, up to 10; 3 by default.",
+            "description": "Mails, texts, team chat posts and webhook events one call may send together, up to 10; 3 by default.",
             "type": "integer"
           },
           "max_requests": {
@@ -79615,6 +80209,12 @@
                 "$ref": "#/components/schemas/CallFlowConfigLog"
               },
               {
+                "$ref": "#/components/schemas/CallFlowConfigSubFlow"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigGoBack"
+              },
+              {
                 "$ref": "#/components/schemas/CallFlowConfigHTTPRequest"
               },
               {
@@ -79624,7 +80224,28 @@
                 "$ref": "#/components/schemas/CallFlowConfigEmail"
               },
               {
+                "$ref": "#/components/schemas/CallFlowConfigSendSMS"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigChatPost"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigWebhookEvent"
+              },
+              {
                 "$ref": "#/components/schemas/CallFlowConfigMakeCall"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigTagCall"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigShowCallerAs"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigRecordCall"
+              },
+              {
+                "$ref": "#/components/schemas/CallFlowConfigQueueStatus"
               },
               {
                 "$ref": "#/components/schemas/CallFlowConfigExtensionStatus"
@@ -79657,10 +80278,19 @@
               "set",
               "loop",
               "log",
+              "sub_flow",
+              "go_back",
               "http_request",
               "lookup",
               "email",
+              "send_sms",
+              "chat_post",
+              "webhook_event",
               "make_call",
+              "tag_call",
+              "show_caller_as",
+              "record_call",
+              "queue_status",
               "extension_status"
             ]
           },
@@ -79705,11 +80335,99 @@
         "additionalProperties": false,
         "description": "An output of a component.",
         "required": [
-          "name"
+          "name",
+          "optional"
         ],
         "properties": {
           "name": {
             "type": "string"
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "The output may lead nowhere, such as a transfer's after_call; the others must lead somewhere."
+          }
+        }
+      },
+      "CallFlowCallMe": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The call that rings the person's phones.",
+        "required": [
+          "call_id"
+        ],
+        "properties": {
+          "call_id": {
+            "type": "string"
+          }
+        }
+      },
+      "CallFlowFigures": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How a flow's real calls went over the last days.",
+        "required": [
+          "days",
+          "calls",
+          "steps",
+          "ways",
+          "results"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "enum": [
+              7,
+              30
+            ]
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many calls entered the flow."
+          },
+          "steps": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "The calls that came through each step, by the step's id."
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallFlowWayFigure"
+            },
+            "description": "The calls that went from one step straight to another."
+          },
+          "results": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "How the flow's visits ended: `transfer`, `disconnect`, `left` (the caller hung up), `error`, `limit` and the other results of the call log."
+          }
+        }
+      },
+      "CallFlowWayFigure": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "calls"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -79738,7 +80456,8 @@
           "variables",
           "inputs_used",
           "duration_ms",
-          "mails"
+          "mails",
+          "messages"
         ],
         "properties": {
           "result": {
@@ -79782,6 +80501,41 @@
               "type": "string"
             },
             "description": "The mails the flow would have sent."
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CallFlowRunMessage"
+            },
+            "description": "The texts, team chat posts and webhook events the flow would have sent."
+          }
+        }
+      },
+      "CallFlowRunMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A text, team chat post or webhook event of a test run; nothing is sent.",
+        "required": [
+          "kind",
+          "to",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sms",
+              "chat",
+              "webhook"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "description": "The number a text goes to; empty for the others."
+          },
+          "text": {
+            "type": "string",
+            "description": "The message, or the webhook event's name."
           }
         }
       },
@@ -79851,6 +80605,13 @@
               "type": "string"
             }
           },
+          "queues": {
+            "type": "object",
+            "description": "How each queue looks to the queue check, by queue id; a queue not listed has nobody logged in.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CallFlowScriptQueue"
+            }
+          },
           "max_seconds": {
             "type": "integer",
             "minimum": 0,
@@ -79881,6 +80642,34 @@
           },
           "company": {
             "type": "string"
+          }
+        }
+      },
+      "CallFlowScriptQueue": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "How a queue looks in a test run.",
+        "required": [],
+        "properties": {
+          "free": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Agents free to take a call."
+          },
+          "logged_in": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Agents logged in, free ones included."
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Callers waiting."
+          },
+          "longest_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long the caller waiting longest has waited."
           }
         }
       },
@@ -79944,10 +80733,15 @@
       "CallFlowSettings": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The settings of every flow's HTTP requests.",
+        "description": "The settings of every flow's HTTP requests, and the caps on the texts, mails, team chat posts and webhook events flows send across calls. A message over a cap is not sent; the call's record has a call_flow_message segment and the home page lists the flow under Needs attention (decision P99).",
         "required": [
           "allowed_networks",
-          "allow_http"
+          "allow_http",
+          "sms_per_flow_hour",
+          "sms_per_recipient_day",
+          "mails_per_flow_hour",
+          "mails_per_recipient_day",
+          "posts_per_flow_hour"
         ],
         "properties": {
           "allowed_networks": {
@@ -79960,6 +80754,36 @@
           "allow_http": {
             "type": "boolean",
             "description": "Plain http is allowed besides https."
+          },
+          "sms_per_flow_hour": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Texts a flow may send in an hour (1 to 10000, default 20)."
+          },
+          "sms_per_recipient_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Texts one number may get from a department's flows in a day (1 to 10000, default 3)."
+          },
+          "mails_per_flow_hour": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Mails a flow may send in an hour (1 to 10000, default 60)."
+          },
+          "mails_per_recipient_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Mails one address may get from a department's flows in a day (1 to 10000, default 100)."
+          },
+          "posts_per_flow_hour": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Team chat posts and webhook events a flow may send together in an hour (1 to 10000, default 120)."
           }
         }
       },
@@ -80121,6 +80945,10 @@
           "published_by": {
             "type": "string",
             "description": "Who published it."
+          },
+          "sms_unavailable": {
+            "type": "string",
+            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
           }
         }
       },
@@ -80150,6 +80978,10 @@
           "published_by": {
             "type": "string",
             "description": "Who published it."
+          },
+          "sms_unavailable": {
+            "type": "string",
+            "description": "Why this editor cannot publish this version's text step. Omitted when allowed."
           },
           "document": {
             "$ref": "#/components/schemas/CallFlowDocument"
@@ -81505,7 +82337,8 @@
             "type": "string",
             "enum": [
               "rule",
-              "on_demand"
+              "on_demand",
+              "call_flow"
             ]
           },
           "rule_id": {

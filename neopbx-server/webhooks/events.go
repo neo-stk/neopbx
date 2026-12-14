@@ -30,6 +30,9 @@ const (
 	// TypeCallRecord is the call journal's whole record of a call that
 	// ended: legs, segments, times and outcome (GET /api/calls/{id}).
 	TypeCallRecord = "call.record"
+	// TypeCallFlowEvent is what a call flow's step "Tell the webhooks"
+	// sends: the name the step gives, the call, and the values it names.
+	TypeCallFlowEvent = "call_flow.event"
 	// TypeQueueChanged carries a queue's live numbers after each change.
 	TypeQueueChanged = "queue.changed"
 	// TypeRoutePointOffered is a call that waits at a route point for an
@@ -120,6 +123,11 @@ var Catalogue = []EventType{
 	{TypeCallTransferred, groupCalls, true, func() any { return exampleCall(TypeCallTransferred) }},
 	{TypeCallEnded, groupCalls, true, func() any { return exampleCall(TypeCallEnded) }},
 	{TypeCallRecord, groupCalls, true, func() any { return exampleRecord() }},
+	{TypeCallFlowEvent, groupCalls, true, func() any {
+		return FlowEvent{Name: "order_checked", CallID: exampleCallID, FlowID: "4", FlowName: "Orders",
+			Caller: FlowCaller{Number: exampleOutside, Name: "Jana Weber"}, DID: exampleDID,
+			Values: map[string]any{"order": "48213", "paid": true, "items": 3}}
+	}},
 	{TypeDevice, groupDevices, true, func() any {
 		return live.Device{ID: "9", ExtensionID: "6", DepartmentID: "2", Registered: true}
 	}},
@@ -202,6 +210,29 @@ type Payload struct {
 type Server struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+}
+
+// FlowEvent is what a call flow tells the webhooks (call_flow.event).
+type FlowEvent struct {
+	// Name is the name the flow's step gives the event, such as
+	// order_checked.
+	Name     string `json:"name"`
+	CallID   string `json:"call_id"`
+	FlowID   string `json:"flow_id"`
+	FlowName string `json:"flow_name"`
+	// Caller is the caller as the flow knows them.
+	Caller FlowCaller `json:"caller"`
+	// DID is the number the call came in on, "" for an internal call.
+	DID string `json:"did"`
+	// Values are the flow's variables the step names, with their values:
+	// text, numbers and true or false.
+	Values map[string]any `json:"values"`
+}
+
+// FlowCaller is the caller of a call flow's event.
+type FlowCaller struct {
+	Number string `json:"number"`
+	Name   string `json:"name"`
 }
 
 // QueueState is a queue's live numbers (queue.changed).

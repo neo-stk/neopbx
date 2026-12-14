@@ -97,6 +97,26 @@ func init() {
 			Name: "settings-without-step-up", Method: "PATCH", Path: "/api/call-flows/settings", Roles: contract.Roles("owner"),
 			Body: map[string]any{"allow_http": false},
 		},
+		// A voice menu turned into a flow (#956): the seed's main menu on a
+		// new number, without moving its numbers; the flow goes again after
+		contract.Case{
+			Name: "seed-menu", Path: "/api/ivr-menus", Query: url.Values{"q": {"Main menu"}}, As: owner,
+			Capture: map[string]string{"mainmenu": "data.items[0].id"},
+		},
+		contract.Case{
+			Name: "from-menu", Method: "POST", Path: "/api/call-flows/from-menu", Roles: contract.Roles("owner"),
+			Body:    map[string]any{"menu_id": "{mainmenu}", "number": "882"},
+			Capture: map[string]string{"converted": "data.id"},
+		},
+		contract.Case{Name: "delete-converted", Method: "DELETE", Path: "/api/call-flows/{converted}", As: owner, Roles: contract.Roles("owner")},
+		// The real calls of the flow (#954): none yet on the contract's server;
+		// 7 days unless 30 are asked for, and no other period
+		contract.Case{Name: "figures", Path: "/api/call-flows/{flow}/figures"},
+		contract.Case{Name: "figures-month", Path: "/api/call-flows/{flow}/figures", Query: url.Values{"days": {"30"}}, Roles: contract.Roles("owner")},
+		contract.Case{Name: "figures-bad-days", Path: "/api/call-flows/{flow}/figures", Query: url.Values{"days": {"5"}}, Roles: contract.Roles("owner")},
+		// Calling the draft from one's own phone: the contract's server has no
+		// phone system, so it answers why it cannot
+		contract.Case{Name: "call-me", Method: "POST", Path: "/api/call-flows/{flow}/call-me", Roles: contract.Roles("owner")},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/call-flows/{flow}"},
 		contract.Case{Name: "delete-left", Method: "DELETE", Path: "/api/call-flows/{flow}", As: owner},
 	)

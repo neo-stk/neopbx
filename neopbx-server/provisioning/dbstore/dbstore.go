@@ -393,64 +393,60 @@ func (s *Store) CreatePhone(ctx context.Context, p prov.Phone) (prov.Phone, erro
 // admin changes and leaves the last fetch alone, which only
 // RecordPhoneFetch writes.
 func (s *Store) UpdatePhone(ctx context.Context, p prov.Phone) error {
+	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.ChangePhoneInTx(ctx, tx, p, false) })
+}
+
+func (s *Store) ChangePhoneInTx(ctx context.Context, tx *store.Tx, p prov.Phone, remove bool) error {
 	id, ok := parseID(p.ID)
 	if !ok {
 		return prov.ErrNotFound
 	}
-	v, err := s.valuesOf(p)
+	var v values
+	if !remove {
+		var err error
+		v, err = s.valuesOf(p)
+		if err != nil {
+			return err
+		}
+	}
+	// FOR UPDATE holds the row on PostgreSQL until the write, so two
+	// writes on the same copy cannot both pass; SQLite has one writer
+	var current httpx.Time
+	err := tx.QueryRow(ctx, `SELECT updated_at FROM phones WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&current)
+	if isNoRows(err) {
+		if !p.Version.IsZero() {
+			return prov.ErrPhoneChanged
+		}
+		return prov.ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	return s.db.InTx(ctx, func(tx *store.Tx) error {
-		// FOR UPDATE holds the row on PostgreSQL until the write, so two
-		// writes on the same copy cannot both pass; SQLite has one writer
-		var current httpx.Time
-		err := tx.QueryRow(ctx, `SELECT updated_at FROM phones WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&current)
-		if isNoRows(err) {
-			return prov.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if !p.Version.IsZero() && !current.Time.Equal(p.Version) {
-			return prov.ErrPhoneChanged
-		}
-		if !p.UpdatedAt.Truncate(time.Millisecond).After(current.Time) {
-			// Every write moves updated_at, so a copy read before it is
-			// told apart from the new row even within one clock tick; the
-			// column keeps milliseconds, so a write less than one after
-			// the stored time counts as the same tick
-			v.updated = store.TimeValue(current.Time.Add(time.Millisecond))
-		}
-		if err := taken(ctx, tx, id, v); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `UPDATE phones SET mac = ?, model = ?, device_id = ?, keys = ?, settings = ?, token_generation = ?,
+	if !p.Version.IsZero() && !current.Time.Equal(p.Version) {
+		return prov.ErrPhoneChanged
+	}
+	if remove {
+		_, err := tx.Exec(ctx, `DELETE FROM phones WHERE id = ?`, id)
+		return err
+	}
+	v.updated = store.TimeValue(prov.NextPhoneVersion(current.Time, p.UpdatedAt))
+	if err := taken(ctx, tx, id, v); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE phones SET mac = ?, model = ?, device_id = ?, keys = ?, settings = ?, token_generation = ?,
 			window_until = ?, window_address = ?, known_addresses = ?, admin_password = ?, redirect = ?, updated_at = ? WHERE id = ?`,
-			v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
-			v.redirect, v.updated, id)
-		if err != nil {
-			return err
-		}
-		return writeHandsets(ctx, tx, id, v)
-	})
+		v.mac, v.model, v.device, v.keys, v.settings, v.tokenGeneration, v.window, v.windowAddress, v.known, v.sealed,
+		v.redirect, v.updated, id)
+	if err != nil {
+		return err
+	}
+	return writeHandsets(ctx, tx, id, v)
 }
 
 // DeletePhone implements provisioning.Store. The fetch log keeps the
 // phone's lines without the phone.
 func (s *Store) DeletePhone(ctx context.Context, id string) error {
-	n, ok := parseID(id)
-	if !ok {
-		return prov.ErrNotFound
-	}
-	res, err := s.db.Exec(ctx, `DELETE FROM phones WHERE id = ?`, n)
-	if err != nil {
-		return err
-	}
-	if c, _ := res.RowsAffected(); c == 0 {
-		return prov.ErrNotFound
-	}
-	return nil
+	return s.db.InTx(ctx, func(tx *store.Tx) error { return s.ChangePhoneInTx(ctx, tx, prov.Phone{ID: id}, true) })
 }
 
 // maxKnownAddresses is how many addresses a phone keeps.
@@ -498,6 +494,30 @@ func (s *Store) RecordPhoneFetch(ctx context.Context, id string, last prov.LastF
 			string(out), store.TimeValue(last.At), last.Address, last.UserAgent, last.Firmware, certified, n)
 		return err
 	})
+}
+
+func ResetCertificate(ctx context.Context, tx *store.Tx, phone *prov.Phone, now time.Time) error {
+	id, ok := parseID(phone.ID)
+	if !ok {
+		return prov.ErrNotFound
+	}
+	updated := now.UTC().Truncate(time.Millisecond)
+	if !updated.After(phone.Version) {
+		updated = phone.Version.Add(time.Millisecond)
+	}
+	result, err := tx.Exec(ctx, `UPDATE phones SET certified_mac = '', updated_at = ?
+		WHERE id = ? AND mac = ? AND certified_mac = mac AND updated_at = ?`, store.TimeValue(updated), id, phone.MAC, store.TimeValue(phone.Version))
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil {
+		return err
+	} else if count == 0 {
+		return prov.ErrPhoneChanged
+	}
+	phone.CertifiedMAC = ""
+	phone.UpdatedAt, phone.Version = updated, updated
+	return nil
 }
 
 // SetWindow implements provisioning.Store.

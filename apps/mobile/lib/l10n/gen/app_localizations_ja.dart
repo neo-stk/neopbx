@@ -1547,6 +1547,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopCallPageTitle => '着信用のページ';
 
   @override
+  String get desktopClearSearch => '検索をクリア';
+
+  @override
+  String get desktopCloseToTray => '閉じても動作を続ける';
+
+  @override
   String get desktopDock => 'ドッキング';
 
   @override
@@ -1696,6 +1702,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopPasskeyNone => 'このコンピューターにこの電話システムのパスキーが見つかりませんでした。';
 
   @override
+  String get desktopPhoneLinks => '電話リンクをNeoPBXで開く';
+
+  @override
   String get desktopPolicyNote => '管理者がこのコンピューター向けに一部の設定を決めています。';
 
   @override
@@ -1751,10 +1760,64 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopSameAsComputer => 'コンピューターの設定に合わせる';
 
   @override
+  String get desktopSearchAccount => 'アカウント サーバー アドレス';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM ウェブサイト ブラウザー 発信者';
+
+  @override
+  String get desktopSearchChat => 'チャット プレビュー プライバシー 通知';
+
+  @override
+  String get desktopSearchClipboard => 'クリップボード 貼り付け 番号';
+
+  @override
+  String get desktopSearchDock => '画面 モニター ドッキング 位置';
+
+  @override
+  String get desktopSearchLogout => 'サインアウト ログアウト 切断';
+
+  @override
+  String get desktopSearchPrinter => 'プリンター 印刷 ファクス キュー';
+
+  @override
+  String get desktopSearchShortcut => 'ショートカット ホットキー キーの組み合わせ';
+
+  @override
+  String get desktopSearchSound => '着信音 呼び出し音 スピーカー ヘッドセット 出力 オーディオ デバイス';
+
+  @override
+  String get desktopSearchStartup => '自動起動 スタートアップ ログオン';
+
+  @override
+  String get desktopSearchStatus => 'プレゼンス 在席 応答不可';
+
+  @override
+  String get desktopSearchSupport => 'サポート ヘルプ トラブルシューティング ログ';
+
+  @override
+  String get desktopSearchTheme => 'テーマ 配色 表示 夜間モード';
+
+  @override
+  String get desktopSearchTray => 'トレイ バックグラウンド ウィンドウ 閉じる';
+
+  @override
   String get desktopSessionsEndThisComputer => 'このコンピューターをこの電話システムからサインアウトします。後で再びサインインできます。';
 
   @override
   String get desktopSessionsThisComputer => 'このコンピューター';
+
+  @override
+  String get desktopSettingsKeyboard => 'キーボードショートカット';
+
+  @override
+  String get desktopSettingsNoMatch => '検索に一致する設定はありません。';
+
+  @override
+  String get desktopSettingsSearch => '設定を検索';
+
+  @override
+  String get desktopSettingsSound => 'サウンド';
 
   @override
   String get desktopSetupPasskey => 'このコンピューターでパスキーを使う';
@@ -1795,10 +1858,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'この電話システムからサインアウト';
+
+  @override
   String get desktopStartAtSignIn => 'このコンピューターにサインインしたら NeoPBX を起動する';
 
   @override
   String get desktopStartTitle => '起動と電話リンク';
+
+  @override
+  String get desktopStartup => 'ログイン時に起動';
 
   @override
   String get desktopStripAskBeforeCall => 'バーから発信する前に確認する';

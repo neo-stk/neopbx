@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	stdmail "net/mail"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +21,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	josejwt "github.com/go-jose/go-jose/v4/jwt"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -29,11 +32,16 @@ import (
 // meetingServer is a console whose meetings run against the fake SFU.
 func meetingServer(t *testing.T, db *store.DB) (*server, *fakesfu.SFU) {
 	t.Helper()
+	return meetingServerIn(t, db, t.TempDir())
+}
+
+func meetingServerIn(t *testing.T, db *store.DB, dir string) (*server, *fakesfu.SFU) {
+	t.Helper()
 	f := fakesfu.New()
 	t.Cleanup(f.Close)
 	s := newServerWith(t, db, nil, func(o *Options) {
 		svc, err := meetings.New(meetings.Options{DB: db, Secret: o.Secret,
-			Settings: meetings.Settings{On: true, SFUURL: f.URL, Recording: true, RecordingsDir: t.TempDir()}, Keys: meetings.Keys{Secret: fakesfu.Secret}})
+			Settings: meetings.Settings{On: true, SFUURL: f.URL, Recording: true, RecordingsDir: dir}, Keys: meetings.Keys{Secret: fakesfu.Secret}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,6 +169,86 @@ func TestMeetingsOfOneDepartmentStayHiddenFromAnother(t *testing.T) {
 			t.Errorf("settings without server.config: %d", a.status)
 		}
 	})
+}
+
+func TestMeetingRecordingsFollowRecordingRights(t *testing.T) {
+	for name, multi := range map[string]bool{"departments": false, "companies": true} {
+		t.Run(name, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				dir := t.TempDir()
+				srv, _ := meetingServerIn(t, db, dir)
+				owner := srv.setup()
+				owner.stepUp(ownerPassword)
+				owner.do("POST", "/api/roles", map[string]any{
+					"key": "reviewer", "name": "Reviewer", "base_role": "manager", "permissions": []string{"recording.view"},
+				}).want(t, 201, "recording access only")
+				departments := []string{defaultDepartment(t, owner), srv.department(owner, "Sales")}
+				srv.addUser(owner, "anna", departments[0], "group_admin")
+				srv.addUser(owner, "otto", departments[1], "manager")
+				srv.addUser(owner, "mia", departments[0], "reviewer")
+				srv.addUser(owner, "uma", departments[1], "reviewer")
+				if multi {
+					if err := db.SetConfig(t.Context(), access.MultiCompanyKey, "1"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				organisers := []*client{srv.login("anna", "anna-password", "192.0.2.21"), srv.login("otto", "otto-password", "192.0.2.22")}
+				readers := []*client{srv.login("mia", "mia-password", "192.0.2.23"), srv.login("uma", "uma-password", "192.0.2.24")}
+				for index, organiser := range organisers {
+					meeting := organiser.do("POST", "/api/meetings", map[string]any{"title": "Review"}).want(t, 201, "create").data()["id"].(string)
+					file := "meeting-" + meeting + ".mp4"
+					if err := os.WriteFile(filepath.Join(dir, file), []byte(file), 0600); err != nil {
+						t.Fatal(err)
+					}
+					id, err := db.Insert(t.Context(), `INSERT INTO meeting_recordings (meeting_id, department_id, session, state, file, started_at)
+						VALUES (?, ?, 1, 'done', ?, ?)`, meeting, departments[index], file, store.TimeValue(time.Now()))
+					if err != nil {
+						t.Fatal(err)
+					}
+					page := "/api/meetings/" + meeting
+					list := page + "/recordings"
+					recording := "/api/meetings/recordings/" + strconvID(id)
+					check := func(label string, person *client, allowed bool) {
+						t.Helper()
+						rows := person.do("GET", list, nil)
+						data := person.do("GET", recording+"/file", nil)
+						if !allowed {
+							if rows.status != 404 || rows.code() != "meeting_not_found" || data.status != 404 || data.code() != "meeting_recording_not_found" {
+								t.Errorf("%s: expected both hidden, list %d %s, file %d %s", label, rows.status, rows.code(), data.status, data.code())
+							}
+							return
+						}
+						if rows.status != 200 || rows.data()["total"] != float64(1) || len(rows.items()) != 1 || rows.items()[0].(map[string]any)["id"] != strconvID(id) || data.status != 200 || string(data.raw) != file {
+							t.Errorf("%s: want recording %d, list %d %s, file %d %s", label, id, rows.status, rows.raw, data.status, data.raw)
+						}
+					}
+					reader := readers[index]
+					reader.do("GET", page, nil).want(t, 404, "recording access does not include meeting details")
+					check("recording access", reader, true)
+					check("other department", readers[1-index], false)
+					check("organiser", organiser, true)
+					check("other organiser", organisers[1-index], false)
+					reader.do("DELETE", recording, nil).want(t, 403, "view without delete")
+					token := func(body map[string]any) *client {
+						caller := srv.client("192.0.2.25")
+						caller.bearer = organiser.do("POST", "/api/tokens", body).want(t, 201, "token").data()["token"].(string)
+						return caller
+					}
+					scoped := token(map[string]any{"name": "meetings", "permissions": []string{"meeting.view"}})
+					scoped.do("GET", page, nil).want(t, 200, "meeting details")
+					check("meeting access only", scoped, false)
+					if index == 1 {
+						view := token(map[string]any{"name": "playback", "permissions": []string{"recording.view"}})
+						check("recording token", view, true)
+						view.do("DELETE", recording, nil).want(t, 403, "organiser token without delete")
+					}
+					full := token(map[string]any{"name": "full", "full": true})
+					check("full token", full, true)
+					full.do("DELETE", recording, nil).want(t, 200, "organiser deletes recording")
+				}
+			})
+		})
+	}
 }
 
 func TestTheSFUsEventsMustBeSignedAndKickRemovedParticipants(t *testing.T) {

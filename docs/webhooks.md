@@ -825,6 +825,29 @@ The call log's full record of a call that ended.
 }
 ```
 
+#### `call_flow.event`
+
+A call flow's step sent an event, with the call and the variables the step names.
+
+```json
+{
+  "name": "order_checked",
+  "call_id": "8b77f6ec61610162",
+  "flow_id": "4",
+  "flow_name": "Orders",
+  "caller": {
+    "number": "+493023125017",
+    "name": "Jana Weber"
+  },
+  "did": "+493023125000",
+  "values": {
+    "items": 3,
+    "order": "48213",
+    "paid": true
+  }
+}
+```
+
 ### Devices
 
 #### `device.registration`

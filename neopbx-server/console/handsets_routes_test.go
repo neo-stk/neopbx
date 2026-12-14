@@ -100,7 +100,7 @@ func TestHandsetsStayInTheirBasesDepartment(t *testing.T) {
 			actions = append(actions, a)
 		}
 		rows.Close()
-		if len(actions) != 4 || actions[3] != "phone.handset_removed" {
+		if len(actions) != 8 || actions[6] != "phone.handset_removed" || actions[7] != "phone.handset_resync" {
 			t.Errorf("audit log: %v", actions)
 		}
 	})

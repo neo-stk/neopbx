@@ -231,6 +231,7 @@ type Server struct {
 	pipeline http.Handler
 	// webCaller is the web caller's socket, nil without a store.
 	webCaller *sipws.Proxy
+	chat      *chat.Service
 	// security refuses blocked addresses; nil without a store.
 	security *security.Service
 	trust    httpx.TrustProxy
@@ -585,6 +586,9 @@ func New(o Options) (*Server, error) {
 		livechat.Register(d, auth, o.Widgets, chatService)
 	}
 	s := &Server{deps: d, auth: auth, sockets: sockets, security: o.Security, trust: cfg.TrustProxy, phones: phones}
+	if chatGroup != nil {
+		s.chat = chatGroup.Service
+	}
 	if o.WebCaller.Devices == nil && o.Calling != nil {
 		// The web caller's devices are core calling's (#214).
 		o.WebCaller.Devices = webDevices{s: o.Calling, max: func() int {
@@ -635,6 +639,9 @@ func NewPush(db *store.DB, secret string, cfg *config.Config) (*webpush.Service,
 	}
 	return webpush.New(webpush.Options{DB: db, Sealer: sealer, Subject: func() string { return cfg.PublicURL }}), nil
 }
+
+// Chat is the chat service, nil without a store.
+func (s *Server) Chat() *chat.Service { return s.chat }
 
 // Auth is the sign-in service, nil without a store.
 func (s *Server) Auth() *authn.Service { return s.auth }

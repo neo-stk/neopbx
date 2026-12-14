@@ -255,11 +255,14 @@ func Decide(rules []Rule, f Facts) Decision {
 	for _, p := range parties {
 		ext := p.ExtensionID
 		r := d.Winners[ext]
-		if r == nil || r.Mode == ModeNever || (autoParties[ext] && ext != "") {
+		if r == nil || (autoParties[ext] && ext != "") {
 			continue
 		}
 		if r.Protect && r.AppliesTo == AppliesExtension && ext != "" {
 			d.Protected[ext] = true
+		}
+		if r.Mode == ModeNever {
+			continue
 		}
 		if ext != "" && (r.Mode == ModeOnDemand || r.AllowControl) {
 			d.Control[ext] = true

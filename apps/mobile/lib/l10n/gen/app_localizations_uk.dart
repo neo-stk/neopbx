@@ -1557,6 +1557,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopCallPageTitle => 'Сторінка для вхідних дзвінків';
 
   @override
+  String get desktopClearSearch => 'Очистити пошук';
+
+  @override
+  String get desktopCloseToTray => 'Працювати після закриття';
+
+  @override
   String get desktopDock => 'Закріпити';
 
   @override
@@ -1713,6 +1719,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopPasskeyNone => 'На цьому комп\'ютері не знайдено ключа доступу для цієї телефонної системи.';
 
   @override
+  String get desktopPhoneLinks => 'Відкривати телефонні посилання в NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Адміністратор задав деякі з цих налаштувань для цього комп\'ютера.';
 
   @override
@@ -1769,11 +1778,65 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopSameAsComputer => 'Як на комп\'ютері';
 
   @override
+  String get desktopSearchAccount => 'обліковий запис сервер адреса';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM сайт браузер абонент';
+
+  @override
+  String get desktopSearchChat => 'чат перегляд конфіденційність сповіщення';
+
+  @override
+  String get desktopSearchClipboard => 'буфер обміну вставити номер';
+
+  @override
+  String get desktopSearchDock => 'екран монітор закріпити положення';
+
+  @override
+  String get desktopSearchLogout => 'вихід вийти відключити';
+
+  @override
+  String get desktopSearchPrinter => 'принтер друк факс черга';
+
+  @override
+  String get desktopSearchShortcut => 'гарячі клавіші сполучення клавіш';
+
+  @override
+  String get desktopSearchSound => 'дзвінок мелодія динамік навушники вихід аудіопристрій';
+
+  @override
+  String get desktopSearchStartup => 'автозапуск запуск вхід';
+
+  @override
+  String get desktopSearchStatus => 'присутність доступність не турбувати';
+
+  @override
+  String get desktopSearchSupport => 'підтримка допомога усунення проблем журнали';
+
+  @override
+  String get desktopSearchTheme => 'тема колір вигляд нічний режим';
+
+  @override
+  String get desktopSearchTray => 'трей фон закрити вікно';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Це виведе цей комп\'ютер із цієї телефонної системи. Пізніше можна ввійти знову.';
 
   @override
   String get desktopSessionsThisComputer => 'Цей комп\'ютер';
+
+  @override
+  String get desktopSettingsKeyboard => 'Сполучення клавіш';
+
+  @override
+  String get desktopSettingsNoMatch => 'Жодне налаштування не відповідає пошуку.';
+
+  @override
+  String get desktopSettingsSearch => 'Шукати налаштування';
+
+  @override
+  String get desktopSettingsSound => 'Звук';
 
   @override
   String get desktopSetupPasskey => 'Використати ключ доступу на цьому комп\'ютері';
@@ -1816,10 +1879,16 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Вийти з цієї АТС';
+
+  @override
   String get desktopStartAtSignIn => 'Запускати NeoPBX під час входу на цей комп\'ютер';
 
   @override
   String get desktopStartTitle => 'Запуск і телефонні посилання';
+
+  @override
+  String get desktopStartup => 'Запускати під час входу';
 
   @override
   String get desktopStripAskBeforeCall => 'Питати перед дзвінком зі смуги';

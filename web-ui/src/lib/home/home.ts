@@ -205,6 +205,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				: t('home.att_voicemail_detail_generic');
 			return { title, detail, actionLabel: t('home.att_voicemail_action') };
 		}
+		case 'call_flow_messages_capped':
+			return {
+				title: tn('home.att_flow_messages_title_one', 'home.att_flow_messages_title_other', item.count),
+				detail: t('home.att_flow_messages_detail', { names: d.names ?? formatNumber(item.count) }),
+				actionLabel: t('home.att_flow_messages_action')
+			};
 		case 'backup_failed': {
 			const detail = d.target
 				? t('home.att_backup_failed_target', { target: d.target })

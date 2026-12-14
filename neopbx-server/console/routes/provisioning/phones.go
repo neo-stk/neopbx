@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	prov "github.com/neodeskapp/neopbx/neopbx-server/provisioning"
+	"github.com/neodeskapp/neopbx/neopbx-server/provisioning/dbstore"
 )
 
 // phoneView is a phone as the API answers it.
@@ -41,7 +42,10 @@ type phoneView struct {
 	LastFetch   *lastFetchView     `json:"last_fetch"`
 	// WindowAddress is the address a short window is bound to, null for
 	// a window open to any address or none.
-	WindowAddress *string `json:"window_address"`
+	WindowAddress       *string `json:"window_address"`
+	CertificateBound    bool    `json:"certificate_bound,omitempty"`
+	CanEdit             bool    `json:"can_edit"`
+	CanResetCertificate bool    `json:"can_reset_certificate"`
 	// RedirectError is set on an update the redirect service could not
 	// follow; null otherwise.
 	RedirectError *string `json:"redirect_error"`
@@ -63,9 +67,13 @@ type lastFetchView struct {
 	Firmware  string     `json:"firmware"`
 }
 
-func (h *handlers) viewOf(ph prov.Phone) phoneView {
+func (h *handlers) viewOf(r *http.Request, ph prov.Phone) phoneView {
+	canEdit := reaches(r, "device.edit", ph)
 	v := phoneView{ID: ph.ID, MAC: prov.FormatMAC(ph.MAC), Model: ph.Model, Keys: ph.Keys, Settings: ph.Settings,
-		DeviceName: ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
+		CertificateBound:    ph.CertificateBound(),
+		CanEdit:             canEdit,
+		CanResetCertificate: canEdit && ph.CertificateBound() && authn.Grants(r).Has("server.config"),
+		DeviceName:          ph.DeviceName, ExtensionNumber: ph.ExtensionNumber, ExtensionName: ph.ExtensionName,
 		Redirect: ph.Redirect, WindowUntil: routeutil.TimeOrNil(ph.WindowUntil), Handsets: handsetViews(ph),
 		CreatedAt: httpx.TimeOf(ph.CreatedAt), UpdatedAt: httpx.TimeOf(ph.UpdatedAt)}
 	if m := h.svc.Catalog.Model(ph.Model); m != nil {
@@ -147,7 +155,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]phoneView, 0, len(items))
 	for _, ph := range items {
-		out = append(out, h.viewOf(ph))
+		out = append(out, h.viewOf(r, ph))
 	}
 	kit.OK(w, r, kit.Page[phoneView]{Items: out, Total: total, Limit: limit, Offset: offset})
 }
@@ -162,7 +170,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v := h.viewOf(ph)
+	v := h.viewOf(r, ph)
 	need, err := h.svc.FirmwareNeeded(r.Context(), ph)
 	if err != nil {
 		routeutil.Internal(w, r, "phone firmware", err)
@@ -353,7 +361,7 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "phone.created", created, map[string]any{"mac": prov.FormatMAC(created.MAC), "model": created.Model, "device_id": created.DeviceID,
 		"lines": lines})
-	kit.Created(w, r, h.viewOf(created))
+	kit.Created(w, r, h.viewOf(r, created))
 }
 
 func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
@@ -398,7 +406,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if ph.DeviceID != before.DeviceID && before.DeviceID != "" {
 		ph.TokenGeneration++
 	}
-	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
+	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model,
+		"device_id": ph.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID}
+	if err := h.changeAssignment(r, before, &ph, "phone.updated", details, nil); err != nil {
 		engineError(w, r, "update phone", err)
 		return
 	}
@@ -410,26 +420,18 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if added != "" {
 		h.logins.Added(r, added)
 	}
-	h.audit(r, "phone.updated", updated, map[string]any{"mac": prov.FormatMAC(updated.MAC), "model": updated.Model,
-		"device_id": updated.DeviceID, "model_before": before.Model, "device_id_before": before.DeviceID})
-	// The phone still holds the old device's password (#1246); Asterisk
-	// takes the new one at once
-	if before.DeviceID != "" && before.DeviceID != updated.DeviceID &&
-		h.endLogin(r, before, before.DeviceID, "phone_device_changed", nil) && h.d.Calling != nil {
-		h.d.Calling.Changed()
-	}
 	code := h.syncRedirect(r, before, updated)
 	if again, err := h.svc.Store.Phone(r.Context(), ph.ID); err == nil {
 		updated = again
 	}
-	v := h.viewOf(updated)
+	v := h.viewOf(r, updated)
 	v.RedirectError = code
 	kit.OK(w, r, v)
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
-	if !ok {
+	if !ok || !routeutil.Unchanged(w, r, httpx.TimeOf(ph.UpdatedAt)) {
 		return
 	}
 	// A deleted phone must not stay at its vendor's redirect service,
@@ -447,25 +449,10 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			h.audit(r, "phone.redirect_removed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": ph.Redirect, "why": "deleted"})
 		}
 	}
-	if err := h.svc.Store.DeletePhone(r.Context(), ph.ID); err != nil {
+	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model, "redirect_kept": kept}
+	if err := h.changeAssignment(r, ph, nil, "phone.deleted", details, nil); err != nil {
 		engineError(w, r, "delete phone", err)
 		return
-	}
-	h.audit(r, "phone.deleted", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model, "redirect_kept": kept})
-	// A deleted phone can no longer fetch a file without its logins, and
-	// keeps working with them: its own device and each handset's get new
-	// passwords (#1246)
-	ended := false
-	if ph.DeviceID != "" && h.endLogin(r, ph, ph.DeviceID, "phone_deleted", nil) {
-		ended = true
-	}
-	for _, hs := range ph.Handsets {
-		if h.endLogin(r, ph, hs.DeviceID, "phone_deleted", map[string]any{"slot": hs.Slot}) {
-			ended = true
-		}
-	}
-	if ended && h.d.Calling != nil {
-		h.d.Calling.Changed()
 	}
 	kit.OK(w, r, nil)
 }
@@ -535,8 +522,7 @@ func (h *handlers) syncRedirect(r *http.Request, before, after prov.Phone) *stri
 	return nil
 }
 
-// audit writes a change of a phone. Every caller passes its action as a
-// literal string.
+// audit writes a change of a phone.
 func (h *handlers) audit(r *http.Request, action string, ph prov.Phone, details map[string]any) {
 	if h.d.Store == nil {
 		return
@@ -718,6 +704,28 @@ func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, v)
 }
 
+func (h *handlers) resetCertificate(w http.ResponseWriter, r *http.Request) {
+	phone, ok := h.phone(w, r, "device.edit")
+	if !ok || !routeutil.Unchanged(w, r, httpx.TimeOf(phone.UpdatedAt)) {
+		return
+	}
+	if phone.CertificateBound() {
+		ctx := r.Context()
+		err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+			if err := dbstore.ResetCertificate(ctx, tx, &phone, h.now()); err != nil {
+				return err
+			}
+			return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "phone.certificate_reset", TargetType: "phone",
+				TargetID: phone.ID, DepartmentID: phone.DepartmentID, Details: map[string]any{"mac": prov.FormatMAC(phone.MAC)}})
+		})
+		if err != nil {
+			engineError(w, r, "reset phone certificate", err)
+			return
+		}
+	}
+	kit.OK(w, r, h.viewOf(r, phone))
+}
+
 func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
 	ph, ok := h.phone(w, r, "device.edit")
 	if !ok {
@@ -733,13 +741,13 @@ func (h *handlers) window(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.svc.OpenWindow(set, &ph)
-	ph.UpdatedAt = h.now().UTC()
+	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
 		engineError(w, r, "window", err)
 		return
 	}
 	h.audit(r, "phone.window_opened", ph, map[string]any{"until": ph.WindowUntil.UTC().Format(time.RFC3339), "lines": lines})
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 // configAnswer is the preview of a phone's files.
@@ -792,7 +800,7 @@ func (h *handlers) notify(w http.ResponseWriter, r *http.Request, reboot bool) {
 	} else {
 		h.audit(r, "phone.resynced", ph, details)
 	}
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
@@ -816,13 +824,13 @@ func (h *handlers) redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.svc.OpenWindow(set, &ph)
-	ph.UpdatedAt = h.now().UTC()
+	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(ctx, ph); err != nil {
 		engineError(w, r, "redirect", err)
 		return
 	}
 	h.audit(r, "phone.redirect_set", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": service})
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 func (h *handlers) unredirect(w http.ResponseWriter, r *http.Request) {
@@ -836,13 +844,13 @@ func (h *handlers) unredirect(w http.ResponseWriter, r *http.Request) {
 	}
 	service := ph.Redirect
 	ph.Redirect = ""
-	ph.UpdatedAt = h.now().UTC()
+	ph.UpdatedAt = prov.NextPhoneVersion(ph.Version, h.now().UTC())
 	if err := h.svc.Store.UpdatePhone(r.Context(), ph); err != nil {
 		engineError(w, r, "redirect", err)
 		return
 	}
 	h.audit(r, "phone.redirect_removed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": service})
-	kit.OK(w, r, h.viewOf(ph))
+	kit.OK(w, r, h.viewOf(r, ph))
 }
 
 // fetchView is a line of the fetch log.
@@ -988,15 +996,29 @@ func (h *handlers) makeDevice(r *http.Request, x calling.Extension, name string)
 	var id int64
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		var err error
-		if id, _, err = h.d.Calling.CreateDevice(r.Context(), tx, calling.Device{ExtensionID: x.ID, Name: name, Enabled: true,
-			Kind: calling.DeviceDeskPhone, Transport: "udp"}); err != nil {
-			return err
-		}
-		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.created", TargetType: "device",
-			TargetID: strconv.FormatInt(id, 10), DepartmentID: x.DepartmentID,
-			Details: map[string]any{"extension": x.Number, "name": name, "kind": calling.DeviceDeskPhone, "for_phone": true}})
+		id, err = h.makeDeviceInTx(r, tx, x, name)
+		return err
 	})
 	return id, err
+}
+
+func (h *handlers) makeDeviceInTx(r *http.Request, tx *store.Tx, ext calling.Extension, name string) (int64, error) {
+	var department int64
+	err := tx.QueryRow(r.Context(), `SELECT department_id FROM extensions WHERE id = ?`+tx.Pick("", " FOR UPDATE"), ext.ID).Scan(&department)
+	if err != nil {
+		return 0, err
+	}
+	if department != ext.DepartmentID {
+		return 0, prov.ErrPhoneChanged
+	}
+	id, _, err := h.d.Calling.CreateDevice(r.Context(), tx, calling.Device{ExtensionID: ext.ID, Name: name, Enabled: true,
+		Kind: calling.DeviceDeskPhone, Transport: "udp"})
+	if err != nil {
+		return 0, err
+	}
+	return id, auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.created", TargetType: "device",
+		TargetID: strconv.FormatInt(id, 10), DepartmentID: department,
+		Details: map[string]any{"extension": ext.Number, "name": name, "kind": calling.DeviceDeskPhone, "for_phone": true}})
 }
 
 // dropDevice removes the device a refused phone was to use.

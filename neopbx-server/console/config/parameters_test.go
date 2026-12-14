@@ -2,6 +2,29 @@ package config
 
 import "testing"
 
+func TestSessionParametersShowEffectiveLimits(t *testing.T) {
+	for _, saved := range []map[string]string{nil, {"session.idle_seconds": "59", "session.max_age_seconds": "3599"}} {
+		cfg, err := Load(env(map[string]string{"NEOPBX_SESSION_IDLE_SECONDS": "1", "NEOPBX_SESSION_MAX_SECONDS": "1"}), saved)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !cfg.SessionLimitsAdjusted || cfg.SessionIdleSeconds != 60 || cfg.SessionMaxAgeSeconds != 3600 {
+			t.Error("short limits are not raised to the minimums")
+		}
+		for _, parameter := range cfg.Parameters(saved) {
+			if parameter.Name == "NEOPBX_SESSION_IDLE_SECONDS" && parameter.Value != "60" || parameter.Name == "NEOPBX_SESSION_MAX_SECONDS" && parameter.Value != "3600" {
+				t.Errorf("%s shows the unadjusted limit", parameter.Name)
+			}
+		}
+	}
+	for _, value := range []string{"0", "3600"} {
+		cfg, err := Load(env(map[string]string{"NEOPBX_SESSION_IDLE_SECONDS": value, "NEOPBX_SESSION_MAX_SECONDS": value}), nil)
+		if err != nil || cfg.SessionLimitsAdjusted {
+			t.Errorf("valid session limits flagged as adjusted: %v", err)
+		}
+	}
+}
+
 func TestParametersNameTheSourceAndHideSecrets(t *testing.T) {
 	env := map[string]string{"NEOPBX_LOG_LEVEL": "debug", "NEOPBX_SECRET": "a-secret-of-some-length", "NEOPBX_SIP_PORT": "5070"}
 	c, err := Load(func(k string) string { return env[k] }, nil)
