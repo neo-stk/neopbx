@@ -7,12 +7,14 @@ vi.mock('electron', () => ({ Notification: { isSupported: () => false } }));
 const ran: string[][] = [];
 let elevated = false;
 let notInstalled = false;
+let elsewhere = '';
 vi.mock('../../src/fax/fax-printer-link.ts', async (original) => ({
 	...(await original<typeof import('../../src/fax/fax-printer-link.ts')>()),
 	runProgram: async (_program: string, args: string[]) => {
 		ran.push(args);
 		if (elevated && args[1] === 'on') return 'elevated';
 		if (notInstalled && args[1] === 'on') return 'not-installed';
+		if (elsewhere && args[1] === 'on') return { elsewhere };
 		return true;
 	}
 }));
@@ -24,9 +26,10 @@ afterEach(() => {
 	ran.length = 0;
 	elevated = false;
 	notInstalled = false;
+	elsewhere = '';
 });
 
-function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
+function service(signedIn: boolean, toPage = vi.fn(), background = () => true, keepsPort = false) {
 	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-background-'));
 	return new FaxService({
 		dataDir,
@@ -49,7 +52,8 @@ function service(signedIn: boolean, toPage = vi.fn(), background = () => true) {
 		settingOn: () => true,
 		policyAllows: () => true,
 		quiet: () => true,
-		background
+		background,
+		keepsPort
 	});
 }
 
@@ -154,5 +158,66 @@ describe('the printer at sign-in', () => {
 		expect(await app.settingsChanged()).toMatchObject({ state: 'ready', background: true });
 		expect(stop).not.toHaveBeenCalled();
 		expect(ran).toHaveLength(0);
+	});
+
+	describe('on Linux and macOS, where the queue has a port (P145)', () => {
+		it('runs the program at sign-in with the setting off too, and tells it that a print waits for the next start', async () => {
+			const app = service(true, vi.fn(), () => false, true);
+			let attached = false;
+			vi.spyOn(PrinterLink.prototype, 'attach').mockImplementation(async () => attached);
+			vi.spyOn(PrinterLink.prototype, 'running', 'get').mockImplementation(() => attached);
+			vi.spyOn(PrinterLink.prototype, 'background', 'get').mockImplementation(() => attached);
+			vi.spyOn(PrinterLink.prototype, 'printouts').mockResolvedValue([]);
+			const start = vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+			vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+			const mode = vi.spyOn(PrinterLink.prototype, 'setMode').mockResolvedValue();
+			ran.length = 0;
+			// background on starts it: the next attach finds it
+			const before = ran.length;
+			vi.mocked(PrinterLink.prototype.attach).mockImplementation(async () => (attached = ran.length > before));
+			await app.refresh();
+			expect(ran.map((args) => args[1])).toEqual(['on']);
+			expect(start).not.toHaveBeenCalled();
+			expect(mode.mock.calls).toEqual([[false]]);
+		});
+
+		it('leaves the program at sign-in on its port when the queue stays for prints that wait at sign-out', async () => {
+			const app = service(false, vi.fn(), () => true, true);
+			vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(true);
+			vi.spyOn(PrinterLink.prototype, 'running', 'get').mockReturnValue(true);
+			vi.spyOn(PrinterLink.prototype, 'background', 'get').mockReturnValue(true);
+			vi.spyOn(PrinterLink.prototype, 'registered', 'get').mockReturnValue(true);
+			vi.spyOn(PrinterLink.prototype, 'printouts').mockResolvedValue([]);
+			vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'kept', name: 'NeoPBX Fax' });
+			const quitAgent = vi.spyOn(PrinterLink.prototype, 'quitAgent').mockResolvedValue(true);
+			await app.refresh();
+			expect(app.printerStatus()).toEqual({ state: 'kept', name: 'NeoPBX Fax' });
+			expect(quitAgent).not.toHaveBeenCalled();
+			expect(ran.some((args) => args[1] === 'off')).toBe(false);
+		});
+
+		it('ends the program at sign-in once the queue is gone', async () => {
+			const app = service(false, vi.fn(), () => true, true);
+			vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(true);
+			vi.spyOn(PrinterLink.prototype, 'running', 'get').mockReturnValue(true);
+			vi.spyOn(PrinterLink.prototype, 'background', 'get').mockReturnValue(true);
+			vi.spyOn(PrinterLink.prototype, 'registered', 'get').mockReturnValue(true);
+			vi.spyOn(PrinterLink.prototype, 'printouts').mockResolvedValue([]);
+			vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'off' });
+			const quitAgent = vi.spyOn(PrinterLink.prototype, 'quitAgent').mockResolvedValue(true);
+			await app.refresh();
+			expect(quitAgent).toHaveBeenCalledOnce();
+			expect(ran.map((args) => args[1])).toEqual(['off']);
+		});
+
+		it('says which computer runs the printer when the folder roams with the account', async () => {
+			elsewhere = 'frontdesk-02';
+			const app = service(true, vi.fn(), () => true, true);
+			vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(false);
+			const start = vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+			await app.refresh();
+			expect(app.printerStatus()).toEqual({ state: 'elsewhere', host: 'frontdesk-02' });
+			expect(start).not.toHaveBeenCalled();
+		});
 	});
 });

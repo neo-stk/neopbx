@@ -993,6 +993,7 @@ function startFaxService(): void {
 		policyAllows: () => policy.faxPrinter !== false,
 		quiet: () => dndActive,
 		background: faxBackgroundAvailable ? () => settings.faxBackground : undefined,
+		keepsPort: process.platform !== 'win32',
 		secret: faxSecretStore(path.join(app.getPath('userData'), 'fax-printer', 'secret.json'), safeStorage),
 		activeSystem: () => settings.activeSystemId ?? '',
 		bringUp: (id) => {

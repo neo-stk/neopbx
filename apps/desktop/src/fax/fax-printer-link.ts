@@ -64,13 +64,26 @@ export async function provesToken(port: number, token: string): Promise<boolean>
 	}
 }
 
-/** Runs one of the program's commands (background on|off) and answers whether it went well. */
-export function runProgram(program: string, args: string[], secret?: string): Promise<boolean | 'elevated' | 'not-installed'> {
+/**
+ * Runs one of the program's commands (background on|off) and answers
+ * whether it went well, or why not: elevated, not installed (macOS), or
+ * another computer of the account runs the printer with this folder.
+ */
+export function runProgram(program: string, args: string[], secret?: string): Promise<boolean | 'elevated' | 'not-installed' | { elsewhere: string }> {
 	return new Promise((resolve) => {
 		let writeFailed = false;
-		const child = execFile(program, args, { timeout: 75_000, windowsHide: true }, (err) =>
-			resolve(err?.code === 4 ? 'elevated' : err?.code === 5 ? 'not-installed' : !err && !writeFailed)
-		);
+		const child = execFile(program, args, { timeout: 75_000, windowsHide: true }, (err, stdout) => {
+			if (err?.code === 6) {
+				try {
+					const v = JSON.parse(String(stdout).trim().split('\n')[0] ?? '') as { host?: unknown };
+					if (typeof v.host === 'string' && v.host) return resolve({ elsewhere: v.host.slice(0, 253) });
+				} catch {
+					/* not the program's answer */
+				}
+				return resolve(false);
+			}
+			resolve(err?.code === 4 ? 'elevated' : err?.code === 5 ? 'not-installed' : !err && !writeFailed);
+		});
 		child.stdin?.on('error', () => { writeFailed = true; });
 		child.stdin?.end(secret === undefined ? '' : `${JSON.stringify({ secret })}\n`);
 	});
@@ -151,6 +164,13 @@ export class PrinterLink {
 		this.wasRegistered = true;
 		this.events = null;
 		return true;
+	}
+
+	/** Whether a print opens the app (P94's setting), or waits in the program at sign-in for the next start. */
+	async setMode(openApp: boolean): Promise<void> {
+		if (!this.attached) return;
+		const res = await this.call('/agent/mode', { method: 'POST', body: JSON.stringify({ open_app: openApp }), headers: { 'Content-Type': 'application/json' } });
+		if (!res.ok) throw new Error(`the mode was not set: HTTP ${res.status}`);
 	}
 
 	/** The build of the program at sign-in this link follows. */

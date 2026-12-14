@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Printer instellen",
 	"desktop.fax_state_background_elevated": "Start NeoPBX opnieuw zonder beheerdersrechten om op de achtergrond af te drukken.",
 	"desktop.fax_state_background_ready": "{name} is klaar.",
+	"desktop.fax_state_elsewhere": "De faxprinter is in gebruik op {host}.",
 	"desktop.fax_state_ready": "{name} is klaar. Afdrukken wachten in de afdrukwachtrij zolang NeoPBX gesloten is.",
 	"desktop.fax_state_missing": "De printer is nog niet ingesteld.",
 	"desktop.fax_state_kept": "{name} blijft bij de printers van deze computer zolang je bent afgemeld. Wat je afdrukt, wacht tot je weer inlogt.",

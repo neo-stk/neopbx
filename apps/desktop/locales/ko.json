@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "프린터 설정",
 	"desktop.fax_state_background_elevated": "백그라운드에서 인쇄하려면 관리자 권한 없이 NeoPBX를 다시 시작하세요.",
 	"desktop.fax_state_background_ready": "{name}이 준비되었습니다.",
+	"desktop.fax_state_elsewhere": "팩스 프린터가 {host}에서 사용 중입니다.",
 	"desktop.fax_state_ready": "{name}이 준비되었습니다. NeoPBX가 닫혀 있는 동안 인쇄물은 인쇄 대기열에서 기다립니다.",
 	"desktop.fax_state_missing": "프린터가 아직 설정되지 않았습니다.",
 	"desktop.fax_state_kept": "로그아웃한 동안에도 {name}은(는) 이 컴퓨터의 프린터에 남아 있습니다. 인쇄한 내용은 다시 로그인할 때까지 기다립니다.",

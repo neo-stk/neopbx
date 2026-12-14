@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "设置打印机",
 	"desktop.fax_state_background_elevated": "如需在后台打印，请以非管理员身份重新启动 NeoPBX。",
 	"desktop.fax_state_background_ready": "{name} 已就绪。",
+	"desktop.fax_state_elsewhere": "传真打印机正在 {host} 上使用。",
 	"desktop.fax_state_ready": "{name} 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。",
 	"desktop.fax_state_missing": "打印机尚未设置。",
 	"desktop.fax_state_kept": "在你退出登录期间，{name} 仍保留在这台电脑的打印机中。你打印的内容会等到你再次登录。",

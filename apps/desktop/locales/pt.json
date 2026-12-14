@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Configurar a impressora",
 	"desktop.fax_state_background_elevated": "Para imprimir em segundo plano, reinicie o NeoPBX sem privilégios de administrador.",
 	"desktop.fax_state_background_ready": "{name} está pronta.",
+	"desktop.fax_state_elsewhere": "A impressora de fax está em uso em {host}.",
 	"desktop.fax_state_ready": "{name} está pronta. As impressões esperam na fila de impressão enquanto o NeoPBX está fechado.",
 	"desktop.fax_state_missing": "A impressora ainda não está configurada.",
 	"desktop.fax_state_kept": "{name} fica entre as impressoras deste computador enquanto tens a sessão terminada. O que imprimes espera até voltares a iniciar sessão.",

@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Yazıcıyı kur",
 	"desktop.fax_state_background_elevated": "Arka planda yazdırmak için NeoPBX’i yönetici hakları olmadan yeniden başlat.",
 	"desktop.fax_state_background_ready": "{name} hazır.",
+	"desktop.fax_state_elsewhere": "Faks yazıcısı {host} üzerinde kullanımda.",
 	"desktop.fax_state_ready": "{name} hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.",
 	"desktop.fax_state_missing": "Yazıcı henüz kurulmadı.",
 	"desktop.fax_state_kept": "{name}, oturumun kapalıyken bu bilgisayarın yazıcıları arasında kalır. Yazdırdıkların, tekrar oturum açana kadar bekler.",

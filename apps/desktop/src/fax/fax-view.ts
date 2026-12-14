@@ -16,6 +16,7 @@ export type FaxPrinterStatus =
 	| { state: 'ready'; name: string; background?: boolean }
 	| { state: 'stuck'; name: string }
 	| { state: 'kept'; name: string }
+	| { state: 'elsewhere'; host: string }
 	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'profile-mismatch' | 'signed-out' | 'off' | 'policy-off' | 'busy' | 'storage-error' | 'background-elevated' }
 	| { state: 'failed'; message: string };
 

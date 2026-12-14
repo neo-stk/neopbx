@@ -107,6 +107,7 @@
 	"desktop.fax_setup": "Nyomtató beállítása",
 	"desktop.fax_state_background_elevated": "A háttérben történő nyomtatáshoz indítsd újra a NeoPBX-et rendszergazdai jogosultság nélkül.",
 	"desktop.fax_state_background_ready": "{name} kész.",
+	"desktop.fax_state_elsewhere": "A faxnyomtató a(z) {host} gépen van használatban.",
 	"desktop.fax_state_ready": "{name} kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.",
 	"desktop.fax_state_missing": "A nyomtató még nincs beállítva.",
 	"desktop.fax_state_kept": "{name} a számítógép nyomtatói között marad, amíg ki vagy jelentkezve. Amit nyomtatsz, megvárja, amíg újra bejelentkezel.",
