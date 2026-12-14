@@ -3,6 +3,7 @@ package console
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -44,23 +45,69 @@ func checkDirectoryID(t *testing.T, db *store.DB, name, want string) {
 	}
 }
 
-func TestDirectoryCheckKeepsAMovedIDWithItsOwner(t *testing.T) {
+// An entry with an id moves to the DN of an account followed by its DN
+// alone, whose own entry is gone. That account is gone: the check disables
+// it like any other, which ends its sessions and tokens. The moved person
+// keeps their id, and neither the check nor their sign-in gives them the
+// DN the other account still has.
+func TestAnEntryMovedOntoAGoneAccountsDNDisablesThatAccount(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		app, directory := ownershipDirectory(t, db, 2)
-		directory.Put(person(ownershipDN(0), "u0000", "", "entryUUID", uuidOf(1)))
-		directory.Put(person(ownershipDN(1), "u0001", "", "", ""))
+		directory.Put(person(ownershipDN(0), "u0000", dirPassword, "entryUUID", uuidOf(1)))
+		directory.Put(person(ownershipDN(1), "u0001", dirPassword, "", ""))
 		run := entryJob(t, app, db)
 		run("learn one ID")
 		checkDirectoryID(t, db, "u0000", "entryuuid:"+uuidOf(1))
+		// u0001 may make API tokens
+		var goneID int64
+		if err := db.QueryRow(t.Context(), `SELECT id FROM accounts WHERE username = 'u0001'`).Scan(&goneID); err != nil {
+			t.Fatal(err)
+		}
+		owner := app.login("olivia", ownerPassword, "192.0.2.209")
+		owner.stepUp(ownerPassword)
+		owner.do("PUT", fmt.Sprintf("/api/users/%d/system-role", goneID), map[string]any{"role": "system_admin"}).want(t, 200, "role")
+		gone := app.client("192.0.2.210")
+		gone.do("POST", "/api/auth/login", map[string]any{"username": "u0001", "password": dirPassword}).want(t, 200, "u0001 signs in")
+		script := app.client("192.0.2.211")
+		gone.stepUp(dirPassword)
+		script.bearer = gone.do("POST", "/api/tokens", map[string]any{"name": "script", "permissions": []string{"account.view"}}).
+			want(t, 201, "token").data()["token"].(string)
 		directory.Remove(ownershipDN(1))
 		if directory.Rename(ownershipDN(0), ownershipDN(1)) != 1 {
 			t.Fatal("entry did not move")
 		}
-		if got := run("move to an occupied DN"); len(got.Moved)+len(got.Waiting)+len(got.Disabled) != 0 {
-			t.Fatal("the check changed the account at an occupied DN")
+		if got := run("after the move"); len(got.Moved) != 0 || len(got.Waiting) != 1 || got.Waiting[0] != "u0001" {
+			t.Fatalf("first run after the move: moved %v, waiting %v", got.Moved, got.Waiting)
 		}
+		if got := run("confirmed"); len(got.Disabled) != 1 || got.Disabled[0] != "u0001" {
+			t.Fatalf("second run after the move: disabled %v", got.Disabled)
+		}
+		gone.do("GET", "/api/me", nil).want(t, 401, "the gone account's session")
+		script.do("GET", "/api/me", nil).want(t, 401, "the gone account's token")
 		checkDirectoryID(t, db, "u0001", "")
 		checkDirectoryID(t, db, "u0000", "entryuuid:"+uuidOf(1))
+
+		// The moved person's sign-in refuses the DN the other account has
+		moved := app.client("192.0.2.212")
+		if a := moved.do("POST", "/api/auth/login", map[string]any{"username": "u0000", "password": dirPassword}); a.status != 409 ||
+			a.code() != "account_signs_in_otherwise" {
+			t.Errorf("sign-in at a DN another account has: %d %s", a.status, a.raw)
+		}
+		var holders int
+		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM accounts WHERE lower(external_id) = lower(?)`, ownershipDN(1)).Scan(&holders); err != nil || holders != 1 {
+			t.Errorf("%d accounts hold one DN: %v", holders, err)
+		}
+	})
+}
+
+// Two directory accounts never hold one DN, whatever writes it.
+func TestTwoDirectoryAccountsCannotHoldOneDN(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ownershipDirectory(t, db, 2)
+		_, err := db.Exec(t.Context(), `UPDATE accounts SET external_id = ? WHERE username = 'u0000'`, strings.ToUpper(ownershipDN(1)))
+		if err == nil {
+			t.Fatal("a second account took a directory DN")
+		}
 	})
 }
 

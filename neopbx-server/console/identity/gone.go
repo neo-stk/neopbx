@@ -164,6 +164,48 @@ func goneState(st ldap.EntryState) (string, bool) {
 	return "", false
 }
 
+// ownedElsewhere turns the answer for an account followed by its DN alone
+// into EntryReplaced when the entry at that DN carries an id another
+// account has: the account's own entry is gone, and another person's
+// entry moved into its place. It is then disabled like any account whose
+// entry is gone, and keeps no access through the other person's entry.
+func ownedElsewhere(ctx context.Context, db *store.DB, list []entryAccount, answers []ldap.EntryAnswer) error {
+	var ids []int
+	for i, a := range list {
+		ans := answers[i]
+		if a.entryID == "" && ans.ID != "" && (ans.State == ldap.EntryHere || ans.State == ldap.EntryDisabled) {
+			ids = append(ids, i)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	owners := map[string]int64{}
+	rows, err := db.Query(ctx, `SELECT id, directory_entry_id FROM accounts WHERE identity_source = 'ldap' AND directory_entry_id <> ''`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id int64
+		var entry string
+		if err := rows.Scan(&id, &entry); err != nil {
+			rows.Close()
+			return err
+		}
+		owners[entry] = id
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, i := range ids {
+		if owner, ok := owners[answers[i].ID]; ok && owner != list[i].id {
+			answers[i] = ldap.EntryAnswer{State: ldap.EntryReplaced, ID: answers[i].ID}
+		}
+	}
+	return nil
+}
+
 // entryAccount is a directory account as the job reads it.
 type entryAccount struct {
 	id           int64
@@ -243,6 +285,9 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		if lerr := db.SetConfig(ctx, CheckStateKey, string(raw)); lerr != nil {
 			return out, lerr
 		}
+		return out, err
+	}
+	if err := ownedElsewhere(ctx, db, list, answers); err != nil {
 		return out, err
 	}
 	gone := 0

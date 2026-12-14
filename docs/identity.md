@@ -70,6 +70,11 @@ Otherwise a sign-in goes on as without the id (by DN, then by name), and the job
 as unclear and changes nothing. An entry renamed and moved at once is then not found by its id.
 If the directory gives two people the same id, the account that already has it keeps it. The
 other person can still sign in at their own DN, but the account does not take the shared id.
+An account the job follows by its DN alone, whose DN now holds an entry with another account's
+id, is gone: its own entry left and another person's entry moved into its place. The job
+disables it like any account whose entry is gone. A DN belongs to one directory account: the
+job does not move an account to a DN another account has, and a sign-in that would do so is
+refused with `account_signs_in_otherwise` until an admin binds one of them to another entry.
 
 Another entry that the user filter finds for a name and whose name attribute gives the same account
 name never signs into the account: the sign-in is refused with `account_signs_in_otherwise` and the

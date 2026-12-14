@@ -295,6 +295,14 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 	return a, true, nil
 }
 
+// dnTaken reports whether another directory account has the DN.
+func dnTaken(ctx context.Context, q store.Querier, account int64, dn string) (bool, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND external_id <> ''
+		AND lower(external_id) = lower(?)`, account, dn).Scan(&n)
+	return n > 0, err
+}
+
 // Outcome says what Account did, for the audit entry of the sign-in.
 type Outcome struct {
 	Created, Linked, RolesChanged bool
@@ -399,6 +407,19 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 			first, last = a.FirstName, a.LastName
 		}
 		if p.Source == authn.SourceLDAP {
+			// The entry moved to a DN another directory account has: the
+			// nightly check leaves such a move alone (follow), and so does
+			// the sign-in, so two accounts never share a DN
+			if !ldap.SameDN(a.ExternalID, p.ExternalID) {
+				taken, err := dnTaken(ctx, tx, a.ID, p.ExternalID)
+				if err != nil {
+					return authn.Account{}, out, err
+				}
+				if taken {
+					return authn.Account{}, out, &EntryError{AccountID: a.ID, Username: a.Username, StoredDN: a.ExternalID,
+						SignInDN: p.ExternalID, StoredID: a.DirectoryEntryID, SignInID: p.EntryID}
+				}
+			}
 			if err := heardOf(ctx, tx, a, p, actor, now); err != nil {
 				return authn.Account{}, out, err
 			}
