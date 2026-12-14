@@ -400,6 +400,28 @@ function endApp(): void {
 	}
 }
 
+test('Windows: the printer program opens no window, also when Windows starts it at sign-in', async () => {
+	test.skip(!win, 'console windows are Windows only');
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	// A program of the Windows GUI subsystem (2) gets no console; a console program (3) one per start
+	const image = fs.readFileSync(program);
+	expect(image.readUInt16LE(image.readUInt32LE(0x3c) + 24 + 68)).toBe(2);
+	// Started the way Explorer starts the sign-in entry (ShellExecute), not detached as the app starts it
+	const out = ps(
+		[
+			"$ErrorActionPreference = 'Stop'",
+			`$p = Start-Process -FilePath '${program}' -ArgumentList 'serve','--port=18699','--secret=windowcheckwindowcheckwindowcheck0' -PassThru`,
+			'Start-Sleep -Seconds 3',
+			"$consoles = @(Get-CimInstance Win32_Process -Filter \"ParentProcessId=$($p.Id)\" | Where-Object { $_.Name -match 'conhost|OpenConsole|WindowsTerminal' }).Count",
+			'$window = (Get-Process -Id $p.Id).MainWindowHandle',
+			'Stop-Process -Id $p.Id -Force',
+			'"consoles=$consoles window=$window"'
+		].join('\n')
+	).trim();
+	console.log(out);
+	expect(out).toBe('consoles=0 window=0');
+});
+
 test('documents printed while the app is closed wait for the app, which starts without a prompt when background printing is available', async () => {
 	test.setTimeout(420_000);
 	const background = !elevatedWindows();
@@ -485,7 +507,7 @@ test('a second, standard account gets its own printer from an administrator, pri
 		const appData = (await asAccount('faxstd', pw, '$env:APPDATA')).split(/\r?\n/).pop()!.trim();
 		const dir = path.join(appData, 'NeoPBX', 'fax-printer');
 		// Windows lets a standard account add no printer: the app says an administrator is needed
-		const self = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+		const self = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(self);
 		expect(self).toContain('"state":"needs-admin"');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
@@ -573,7 +595,7 @@ Set-Item -Path $protocol -Value 'URL:NeoPBX Fax'
 New-ItemProperty -Path $protocol -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
 Set-Item -Path "$protocol\shell\open\command" -Value ('"' + $PSHOME + '\powershell.exe" -NoProfile -File "' + $handler + '" "%1"')
 try {
-  & '${program}' background on --dir '${dir}'
+  & '${program}' background on --dir '${dir}' | Write-Output
   if ($LASTEXITCODE -ne 0) { throw 'background on failed' }
   if ((Get-ItemPropertyValue $run 'NeoPBX Fax') -notlike '*run --background*') { throw 'missing sign-in entry' }
   'Waiting for the desktop app' | Out-Printer -Name '${name}'
@@ -582,7 +604,7 @@ try {
   $waiting = @(Get-PrintJob -PrinterName '${name}')
   if ($waiting.Count -ne 1) { throw 'job did not wait for the app' }
 } finally {
-  & '${program}' background off --dir '${dir}'
+  & '${program}' background off --dir '${dir}' | Write-Output
   Remove-Item -Recurse -Force -LiteralPath $protocol
 }
 # Get-ItemPropertyValue stops the script on a missing value whatever -ErrorAction says: the key's own GetValue does not
@@ -595,7 +617,7 @@ if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'sign-in entry 
 		// The job that waited goes as an administrator: a standard account may not remove print jobs through CIM
 		ps(`Get-PrintJob -PrinterName '${name}' | Remove-PrintJob`);
 		// And takes it out with its own rights, as at sign-out and on uninstalling
-		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
 		expect(removed).toContain('exit 0');
 		expect(printers()).not.toContain(name);
