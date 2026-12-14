@@ -185,7 +185,16 @@ abstract interface class PrinterLink {
 }
 
 class LocalPrinter implements PrinterLink {
-  LocalPrinter._(this._child, this._port, this._token, this.registered, this.waiting, this.lost, this._handshake, this._timeout) {
+  LocalPrinter._(
+    this._child,
+    this._port,
+    this._token,
+    this.registered,
+    this.waiting,
+    this.lost,
+    this._handshake,
+    this._timeout,
+  ) {
     unawaited(
       _child.exitCode.then((_) {
         _ended = true;

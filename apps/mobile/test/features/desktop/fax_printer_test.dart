@@ -814,7 +814,9 @@ void main() {
     expect(find.descendant(of: row, matching: find.textContaining('NeoPBX Fax is ready')), findsOneWidget);
   }, variant: linux);
 
-  testWidgets('printer settings say the data folder is unusable instead of the raw code, with no retry', (tester) async {
+  testWidgets('printer settings say the data folder is unusable instead of the raw code, with no retry', (
+    tester,
+  ) async {
     final printer = _Printer()
       ..result = 'failed'
       ..message = 'profile_mismatch';

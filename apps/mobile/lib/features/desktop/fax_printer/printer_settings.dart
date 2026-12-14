@@ -54,7 +54,8 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     };
     final admin = view.status.supportsAdmin && const {'needs-admin', 'cancelled', 'stuck'}.contains(state);
     // Trying again cannot help while the app's folder is not the one the printer may write to
-    final retry = const {'missing', 'failed', 'offline', 'no-spooler', 'storage'}.contains(state) && !view.status.profileMismatch;
+    final retry =
+        const {'missing', 'failed', 'offline', 'no-spooler', 'storage'}.contains(state) && !view.status.profileMismatch;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
