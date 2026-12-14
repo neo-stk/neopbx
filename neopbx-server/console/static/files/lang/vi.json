@@ -2256,7 +2256,6 @@
       "valid": "Một biểu thức phải đúng, ví dụ len(pin) == 4."
     },
     "import": "Nhập tệp…",
-    "import_choose": "Chọn một tệp.",
     "import_confirm": "Thay thế",
     "import_file": "Tệp",
     "import_hint": "Tệp được xuất từ một luồng cuộc gọi, tối đa 512 KB.",

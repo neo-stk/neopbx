@@ -2256,7 +2256,6 @@
       "valid": "Výraz, který musí být pravdivý, třeba len(pin) == 4."
     },
     "import": "Importovat soubor…",
-    "import_choose": "Vyber soubor.",
     "import_confirm": "Nahradit",
     "import_file": "Soubor",
     "import_hint": "Soubor exportovaný z toku hovorů, do 512 KB.",

@@ -2256,7 +2256,6 @@
       "valid": "Et udtryk, der skal være sandt, som len(pin) == 4."
     },
     "import": "Importér fil…",
-    "import_choose": "Vælg en fil.",
     "import_confirm": "Erstat",
     "import_file": "Fil",
     "import_hint": "En fil eksporteret fra et opkaldsflow, op til 512 KB.",

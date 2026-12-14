@@ -2256,7 +2256,6 @@
       "valid": "真でなければならない式。例: len(pin) == 4。"
     },
     "import": "ファイルをインポート…",
-    "import_choose": "ファイルを選択してください。",
     "import_confirm": "置き換え",
     "import_file": "ファイル",
     "import_hint": "コールフローからエクスポートしたファイル(512 KB まで)。",

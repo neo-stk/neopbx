@@ -2256,7 +2256,6 @@
       "valid": "Doğru olması gereken bir ifade, örneğin len(pin) == 4."
     },
     "import": "Dosya içe aktar…",
-    "import_choose": "Bir dosya seç.",
     "import_confirm": "Değiştir",
     "import_file": "Dosya",
     "import_hint": "Bir çağrı akışından dışa aktarılmış dosya, en fazla 512 KB.",

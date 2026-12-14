@@ -2256,7 +2256,6 @@
       "valid": "Ekspresi yang harus benar, seperti len(pin) == 4."
     },
     "import": "Impor file…",
-    "import_choose": "Pilih file.",
     "import_confirm": "Ganti",
     "import_file": "File",
     "import_hint": "File yang diekspor dari alur panggilan, hingga 512 KB.",

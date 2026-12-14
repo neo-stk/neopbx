@@ -2256,7 +2256,6 @@
       "valid": "Een expressie die waar moet zijn, zoals len(pin) == 4."
     },
     "import": "Bestand importeren…",
-    "import_choose": "Kies een bestand.",
     "import_confirm": "Vervangen",
     "import_file": "Bestand",
     "import_hint": "Een uit een belstroom geëxporteerd bestand, tot 512 KB.",

@@ -2256,7 +2256,6 @@
       "valid": "O expresie care trebuie să fie adevărată, ca len(pin) == 4."
     },
     "import": "Importă fișier…",
-    "import_choose": "Alege un fișier.",
     "import_confirm": "Înlocuiește",
     "import_file": "Fișier",
     "import_hint": "Un fișier exportat dintr-un flux de apeluri, până la 512 KB.",

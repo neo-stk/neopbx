@@ -2256,7 +2256,6 @@
       "valid": "必須為真的運算式，例如 len(pin) == 4。"
     },
     "import": "匯入檔案…",
-    "import_choose": "請選擇檔案。",
     "import_confirm": "取代",
     "import_file": "檔案",
     "import_hint": "從通話流程匯出的檔案，最大 512 KB。",

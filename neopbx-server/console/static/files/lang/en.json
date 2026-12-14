@@ -2256,7 +2256,6 @@
       "valid": "An expression that must be true, such as len(pin) == 4."
     },
     "import": "Import file…",
-    "import_choose": "Choose a file.",
     "import_confirm": "Replace",
     "import_file": "File",
     "import_hint": "A file exported from a call flow, up to 512 KB.",

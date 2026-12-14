@@ -2256,7 +2256,6 @@
       "valid": "Ein Ausdruck, der wahr sein muss, wie len(pin) == 4."
     },
     "import": "Datei importieren…",
-    "import_choose": "Wähle eine Datei.",
     "import_confirm": "Ersetzen",
     "import_file": "Datei",
     "import_hint": "Eine aus einem Call Flow exportierte Datei, bis 512 KB.",

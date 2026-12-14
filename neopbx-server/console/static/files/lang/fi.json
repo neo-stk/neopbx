@@ -2256,7 +2256,6 @@
       "valid": "Lauseke, jonka on oltava tosi, kuten len(pin) == 4."
     },
     "import": "Tuo tiedosto…",
-    "import_choose": "Valitse tiedosto.",
     "import_confirm": "Korvaa",
     "import_file": "Tiedosto",
     "import_hint": "Puhelunkulusta viety tiedosto, enintään 512 kt.",

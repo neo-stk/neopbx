@@ -2256,7 +2256,6 @@
       "valid": "Una expresión que debe ser verdadera, como len(pin) == 4."
     },
     "import": "Importar archivo…",
-    "import_choose": "Elige un archivo.",
     "import_confirm": "Reemplazar",
     "import_file": "Archivo",
     "import_hint": "Un archivo exportado de un flujo de llamadas, hasta 512 KB.",

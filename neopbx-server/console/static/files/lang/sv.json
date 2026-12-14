@@ -2256,7 +2256,6 @@
       "valid": "Ett uttryck som måste vara sant, som len(pin) == 4."
     },
     "import": "Importera fil…",
-    "import_choose": "Välj en fil.",
     "import_confirm": "Ersätt",
     "import_file": "Fil",
     "import_hint": "En fil exporterad från ett samtalsflöde, upp till 512 kB.",

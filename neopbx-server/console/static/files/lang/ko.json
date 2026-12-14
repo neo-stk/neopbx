@@ -2256,7 +2256,6 @@
       "valid": "참이어야 하는 식입니다. 예: len(pin) == 4."
     },
     "import": "파일 가져오기…",
-    "import_choose": "파일을 선택하세요.",
     "import_confirm": "바꾸기",
     "import_file": "파일",
     "import_hint": "콜 플로에서 내보낸 파일, 최대 512 KB.",

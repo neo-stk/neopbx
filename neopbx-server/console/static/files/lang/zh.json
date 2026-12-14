@@ -2256,7 +2256,6 @@
       "valid": "必须为真的表达式，例如 len(pin) == 4。"
     },
     "import": "导入文件…",
-    "import_choose": "请选择文件。",
     "import_confirm": "替换",
     "import_file": "文件",
     "import_hint": "从呼叫流程导出的文件，最大 512 KB。",

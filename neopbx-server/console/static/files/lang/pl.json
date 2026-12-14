@@ -2256,7 +2256,6 @@
       "valid": "Wyrażenie, które musi być prawdziwe, np. len(pin) == 4."
     },
     "import": "Importuj plik…",
-    "import_choose": "Wybierz plik.",
     "import_confirm": "Zastąp",
     "import_file": "Plik",
     "import_hint": "Plik wyeksportowany z przepływu połączeń, do 512 KB.",

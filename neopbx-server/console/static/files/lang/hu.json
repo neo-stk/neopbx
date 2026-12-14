@@ -2256,7 +2256,6 @@
       "valid": "Igaznak kell lennie, például len(pin) == 4."
     },
     "import": "Fájl importálása…",
-    "import_choose": "Válassz fájlt.",
     "import_confirm": "Csere",
     "import_file": "Fájl",
     "import_hint": "Hívásfolyamból exportált fájl, legfeljebb 512 KB.",
