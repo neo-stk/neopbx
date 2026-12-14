@@ -130,11 +130,7 @@ class FaxPopupSession {
       'refused': refused,
       'matches': _matches,
       'boxes': [
-        for (final box in _boxes)
-          [
-            box.id,
-            [box.name, if (box.faxNumber.isNotEmpty) formatNumber(box.faxNumber)].join(' · '),
-          ],
+        for (final box in _boxes) [box.id, box.name, if (box.faxNumber.isNotEmpty) formatNumber(box.faxNumber) else ''],
       ],
     });
   }

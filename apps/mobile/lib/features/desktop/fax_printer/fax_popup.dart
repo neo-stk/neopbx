@@ -348,7 +348,19 @@ class _FaxPopupState extends State<_FaxPopup> {
                                             for (final box in boxes.cast<List<Object?>>())
                                               DropdownMenuItem(
                                                 value: box[0] as String,
-                                                child: Text(box[1] as String, overflow: TextOverflow.ellipsis),
+                                                child: Text.rich(
+                                                  TextSpan(
+                                                    text: box[1] as String,
+                                                    children: [
+                                                      if (box[2] != '')
+                                                        TextSpan(
+                                                          text: '  ${box[2]}',
+                                                          style: TextStyle(color: colors.ink2),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
                                               ),
                                           ],
                                           onChanged: busy
