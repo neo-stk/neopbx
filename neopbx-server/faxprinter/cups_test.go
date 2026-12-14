@@ -289,12 +289,21 @@ func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	added, set := false, false
 	for _, line := range strings.Split(script, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "Add-Printer ") && strings.Contains(line, "-PermissionSDDL "+PSQuote(descriptor)) {
-			return
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Add-Printer ") && strings.Contains(line, "-PermissionSDDL "+PSQuote(descriptor)) {
+			added = true
+		}
+		// Windows adds to a descriptor given at creation: it is set again exactly, and a printer whose rights
+		// could not be set goes again
+		if added && strings.HasPrefix(line, "try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(descriptor)+" } catch { Remove-Printer -Name $name") {
+			set = true
 		}
 	}
-	t.Fatal("the printer would be created with default permissions")
+	if !added || !set {
+		t.Fatalf("the printer would keep other rights than the account's (created with them %v, set exactly %v)", added, set)
+	}
 }
 
 func TestWindowsReportsRedirectedProfileBeforeCheckingFolders(t *testing.T) {

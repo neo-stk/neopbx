@@ -103,7 +103,10 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  if ($old -and $old.PortName -ne $port) { throw ('another printer is named ' + $name) }",
 		"  if ($old) { Remove-Printer -Name $name }",
 		"  if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
+		// The account's rights from the start, and set again exactly: Windows adds to a descriptor given at
+		// creation. A printer whose rights could not be set does not stay
 		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
+		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
 		"  Write-Output 'OK'",
 		"} catch {",
 		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
