@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "Z {system} nie można się teraz połączyć.",
 	"desktop.fax_printouts_waiting_one": "1 wydruk czeka",
 	"desktop.fax_printouts_waiting_other": "Czekające wydruki: {count}",
+	"desktop.fax_printouts_lost_one": "1 wydruk przepadł po zamknięciu NeoPBX. Wydrukuj go ponownie.",
+	"desktop.fax_printouts_lost_other": "Wydruki utracone po zamknięciu NeoPBX: {count}. Wydrukuj je ponownie.",
 	"desktop.fax_printouts_open": "Otwórz kartę Faks, aby je wysłać lub odrzucić.",
 	"desktop.fax_quit_waiting_one": "1 wydruk czeka i zostanie odrzucony.",
 	"desktop.fax_quit_waiting_other": "Czekające wydruki ({count}) zostaną odrzucone.",

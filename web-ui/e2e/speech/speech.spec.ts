@@ -93,10 +93,25 @@ test.describe('Transcripts', () => {
 		await expect(secondLine).toHaveClass(/is-active/);
 	});
 
-	test('asking for a transcript without an engine says why next to the button', async ({ page }) => {
+	test('the transcript button explains when the engine is off and when to try again', async ({
+		page,
+		problems
+	}) => {
+		problems.allow.push(/http 429: POST .*\/api\/speech\/recordings\/[^/]+\/transcribe$|status of 429/);
 		await open(page, '/supervisor/calls/seed0101', 'Caller from Berlin');
-		await page.getByRole('button', { name: 'Transcribe again' }).click();
-		await expect(page.getByText(/No speech engine is ready for this/)).toBeVisible();
+		const panel = page.getByRole('region', { name: 'Transcript', exact: true });
+		const button = panel.getByRole('button', { name: 'Transcribe again' });
+		for (let attempt = 1; attempt <= 6; attempt++) {
+			const response = page.waitForResponse((reply) => reply.url().endsWith('/transcribe'));
+			await button.click();
+			expect((await response).status()).toBe(attempt <= 5 ? 409 : 429);
+			if (attempt === 1) await expect(panel.getByText(/No speech engine is ready for this/)).toBeVisible();
+		}
+		await expect(
+			panel.getByText(
+				'You have requested several transcripts or summaries. Wait a few minutes and try again.'
+			)
+		).toBeVisible();
 	});
 });
 

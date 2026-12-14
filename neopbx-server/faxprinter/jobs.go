@@ -58,6 +58,11 @@ type Jobs struct {
 	// drawn keeps the pages last drawn for the window
 	drawn      map[pageKey][]byte
 	drawnOrder []pageKey
+	// OnHeld is told how many accepted printouts the program holds that the
+	// app has not sent or let go, whenever that number changes; 0 once the
+	// person chose to discard them
+	OnHeld func(int)
+	held   int
 }
 
 type pageKey struct {
@@ -427,6 +432,8 @@ type stream struct {
 	wake  chan struct{}
 	queue []Event
 	ended bool
+	// last is the set the reader has or will have: an unchanged set is not sent again (#1678)
+	last []jobView
 }
 
 // subscribe opens a stream: its first event, a wake-up whenever events
@@ -436,6 +443,7 @@ func (j *Jobs) subscribe() (Event, <-chan struct{}, func() ([]Event, bool), func
 	j.mu.Lock()
 	j.streams[st] = true
 	initial := Event{Type: "printouts", Replay: true, Jobs: j.viewsLocked()}
+	st.last = initial.Jobs
 	j.mu.Unlock()
 	take := func() ([]Event, bool) {
 		j.mu.Lock()
@@ -461,7 +469,28 @@ func (j *Jobs) notify(e Event) {
 	j.publish(e, false)
 }
 
+// heldLocked is how many accepted printouts wait for the app: listed and
+// accepted ones still converting, none after a confirmed discard.
+func (j *Jobs) heldLocked() int {
+	if j.discard {
+		return 0
+	}
+	n := len(j.list)
+	for _, work := range j.pending {
+		if work.queued {
+			n++
+		}
+	}
+	return n
+}
+
 func (j *Jobs) publish(event Event, streamOnly bool) {
+	if held := j.heldLocked(); held != j.held {
+		j.held = held
+		if j.OnHeld != nil {
+			j.OnHeld(held)
+		}
+	}
 	for ch := range j.subs {
 		if streamOnly {
 			break
@@ -486,6 +515,11 @@ func (st *stream) add(event Event) {
 	if st.ended {
 		return
 	}
+	// A refusal always goes; a set only when it changed
+	if event.Type == "printouts" && sameViews(event.Jobs, st.last) {
+		return
+	}
+	st.last = event.Jobs
 	st.queue = append(st.queue, event)
 	if len(st.queue) > streamBehind {
 		// The oldest set goes: a later event carries a newer one
@@ -509,4 +543,14 @@ func newID() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// sameViews reports whether two sets name the same jobs in the same states.
+func sameViews(a, b []jobView) bool {
+	return slices.EqualFunc(a, b, func(x, y jobView) bool {
+		if x.ID != y.ID || x.State != y.State || x.Received != y.Received || (x.Delivery == nil) != (y.Delivery == nil) {
+			return false
+		}
+		return x.Delivery == nil || *x.Delivery == *y.Delivery
+	})
 }

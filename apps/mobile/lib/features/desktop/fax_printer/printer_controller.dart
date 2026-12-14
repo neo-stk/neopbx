@@ -343,6 +343,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return;
       }
       _link = started;
+      // Printouts the program before held when the app went away without a decision: said once, by count
+      if (started.lost > 0) _notice = (reason: 'lost', max: started.lost);
       _activating = true;
       _buffered = null;
       _removed = false;

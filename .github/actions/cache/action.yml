@@ -1,0 +1,47 @@
+# actions/cache for the files a job downloads, saved only by runs on main
+# (a merge, the nightly run, a run by hand). Pull requests and pushes to
+# other branches restore from main's caches and save nothing. Each branch
+# writes its caches into its own scope, which no other branch can read, so a
+# pull request that saved a 2 GB Flutter SDK only pushed main's caches out
+# of the repository's 10 GB (#1687).
+#
+#   - uses: ./.github/actions/cache
+#     with:
+#       path: ~/.pub-cache
+#       key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+#       restore-keys: pub-${{ runner.os }}-
+name: Cache saved by main
+description: actions/cache on main, actions/cache/restore everywhere else
+inputs:
+  path:
+    description: The files and folders, one per line
+    required: true
+  key:
+    description: The cache's key
+    required: true
+  restore-keys:
+    description: Prefixes of older keys to restore when the key misses, one per line
+    default: ''
+outputs:
+  cache-hit:
+    description: "'true' when the key itself was found"
+    value: ${{ steps.main.outputs.cache-hit || steps.other.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # Restores now and saves at the end of the job when the key missed
+    - id: main
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
+
+    - id: other
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        restore-keys: ${{ inputs.restore-keys }}
