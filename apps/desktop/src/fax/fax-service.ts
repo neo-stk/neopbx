@@ -476,6 +476,10 @@ export class FaxService {
 	private onEvent(e: PrinterEvent): void {
 		const tr = this.d.tr();
 		this.d.info('fax.event', `${e.type}${e.reason ? ` ${e.reason}` : ''}`);
+		if (e.type === 'ended') {
+			void this.refresh();
+			return;
+		}
 		if (e.type === 'refused') {
 			this.notify(
 				PRINTER_NAME,
