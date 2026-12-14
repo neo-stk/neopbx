@@ -57,6 +57,7 @@ class FaxPopupSession {
   int _page = 1;
   Uint8List? _image;
   bool _sending = false;
+  bool _held = false;
   bool _busy = false;
   bool _closed = false;
   bool _another = false;
@@ -103,7 +104,12 @@ class FaxPopupSession {
     _lock.removeListener(_locked);
     _window.close();
     onClosed();
-    if (action != null) _done?.call(action);
+    // A send under way decides: the printout stays held until it ends.
+    if (action == PrintoutAction.detached && _sending) {
+      _held = true;
+    } else if (action != null) {
+      _done?.call(action);
+    }
   }
 
   void another(bool value) {
@@ -308,6 +314,7 @@ class FaxPopupSession {
     _search++;
     _searchTimer?.cancel();
     _render();
+    var sent = false;
     try {
       if (await faxEmergency(ref.read(emergencyNumberProvider), draft.number)) {
         _recipientError = true;
@@ -318,15 +325,12 @@ class FaxPopupSession {
       _limits ??= await ref.read(faxLimitsProvider.future);
       if (_closed || ref.read(faxRepositoryProvider) != repo) return;
       final fax = await repo.send(draft);
+      sent = true;
       if (ref.mounted && ref.read(faxRepositoryProvider) == repo) {
         ref.read(faxControllerProvider.notifier).put(fax);
         ref.read(faxSendingProvider.notifier).follow(fax);
       }
-      if (_closed) {
-        _done?.call(PrintoutAction.sent);
-      } else {
-        close(action: PrintoutAction.sent);
-      }
+      close(action: PrintoutAction.sent);
     } on ApiException catch (error) {
       _recipientError = faxNumberRefusal(error.code);
       _error = faxRefusalText(_l10n, error, _limits);
@@ -334,6 +338,10 @@ class FaxPopupSession {
       _error = _l10n.faxRefuseFailed;
     } finally {
       _sending = false;
+      if (_held) {
+        _held = false;
+        _done?.call(sent ? PrintoutAction.sent : PrintoutAction.detached);
+      }
       _render();
     }
   }
