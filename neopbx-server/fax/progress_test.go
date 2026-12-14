@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -136,6 +137,29 @@ func (w *busWatch) lastLive(t *testing.T) (live.Fax, *live.Message) {
 	}
 	m := w.live[len(w.live)-1]
 	return *m.Fax, m
+}
+
+func TestProgressWorkerDrainsInOrderAndExitsBetweenBursts(t *testing.T) {
+	fixture := newFixture(t, storetest.Migrated(t))
+	_, box := fixture.sender()
+	id := fixture.receivedFax(box)
+	service := fixture.s
+	service.o.Bus = events.NewBus()
+	for _, first := range []int{1, 4} {
+		synctest.Test(t, func(t *testing.T) {
+			sub := service.o.Bus.SubscribeBuffered(BusType, 3)
+			defer service.o.Bus.Unsubscribe(sub)
+			for page := first; page < first+3; page++ {
+				service.hookLater(id, false, running{stage: StageReceiving, page: page})
+			}
+			for page := first; page < first+3; page++ {
+				event := <-sub.Ch
+				if got := event.Payload.(Event).Fax.Page; got != page {
+					t.Fatalf("got page %d, want %d", got, page)
+				}
+			}
+		})
+	}
 }
 
 func TestASentFaxShowsEveryStageWaitsForARetryAndGoesOut(t *testing.T) {
