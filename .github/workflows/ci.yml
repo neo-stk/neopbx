@@ -1676,6 +1676,9 @@ jobs:
             hdiutil attach -nobrowse -mountpoint /Volumes/NeoPBX release/*.dmg
             cp -R /Volumes/NeoPBX/NeoPBX.app /Applications/
             hdiutil detach /Volumes/NeoPBX
+            # Finder registers an app it copies with Launch Services, cp does not: the fax
+            # printer's link (neopbx-fax://) finds the app through it
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/NeoPBX.app
             echo "FAX_INSTALLED_APP=/Applications/NeoPBX.app/Contents/MacOS/NeoPBX" >> "$GITHUB_ENV"
           fi
 
@@ -1696,6 +1699,8 @@ jobs:
           else
             lpstat -t || true
             tail -n 60 /private/var/log/cups/error_log 2>/dev/null || true
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump 2>/dev/null | grep -i -m 3 "neopbx-fax" || echo "no handler for neopbx-fax"
+
             cat "$HOME/Library/Application Support/NeoPBX/logs/"* 2>/dev/null | tail -n 80 || true
           fi
 

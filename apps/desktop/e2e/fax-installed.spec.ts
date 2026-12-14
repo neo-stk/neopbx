@@ -561,7 +561,8 @@ try {
   & '${program}' background off --dir '${dir}'
   Remove-Item -Recurse -Force -LiteralPath $protocol
 }
-if (Get-ItemPropertyValue $run 'NeoPBX Fax' -ErrorAction SilentlyContinue) { throw 'sign-in entry stayed' }
+# Get-ItemPropertyValue stops the script on a missing value whatever -ErrorAction says: the key's own GetValue does not
+if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'sign-in entry stayed' }
 'background stopped'
 `);
 		expect(wake).toContain('opened: neopbx-fax://printouts');
