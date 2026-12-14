@@ -107,7 +107,10 @@ type cupsAnswer struct {
 }
 
 func (c *CUPS) post(path string, body []byte, auth string) (*http.Response, []byte, error) {
+	// One connection a request, closed after it: an idle one kept open in a
+	// client that is thrown away counts against cupsd's clients until its timeout
 	client := &http.Client{Timeout: time.Minute, Transport: &http.Transport{
+		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", c.Socket)
