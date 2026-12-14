@@ -2228,7 +2228,8 @@
       "variable": "احفظه في",
       "variables": "إرسال هذه المتغيرات",
       "waiting_variable": "احفظ عدد المنتظرين في",
-      "when": "متى"
+      "when": "متى",
+      "while_waiting": "تشغيل أثناء الانتظار"
     },
     "figures_30": "مكالمات آخر 30 يومًا",
     "figures_7": "مكالمات آخر 7 أيام",
@@ -2645,7 +2646,8 @@
       "ways": "إلى أين يستمر",
       "webhook_event": "إخبار خطافات الويب بـ {event}",
       "webhook_event_none": "إخبار خطافات الويب (لا اسم بعد)",
-      "went_on_at": "يتابع من {step}."
+      "went_on_at": "يتابع من {step}.",
+      "while_waiting": "أثناء الانتظار، قل {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

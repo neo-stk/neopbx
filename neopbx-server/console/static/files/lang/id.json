@@ -2228,7 +2228,8 @@
       "variable": "Simpan di",
       "variables": "Kirim variabel ini",
       "waiting_variable": "Simpan jumlah penelepon yang menunggu di",
-      "when": "Kapan"
+      "when": "Kapan",
+      "while_waiting": "Putar saat menunggu"
     },
     "figures_30": "Panggilan 30 hari terakhir",
     "figures_7": "Panggilan 7 hari terakhir",
@@ -2645,7 +2646,8 @@
       "ways": "Ke mana lanjutnya",
       "webhook_event": "Beri tahu webhook {event}",
       "webhook_event_none": "Beri tahu webhook (belum ada nama)",
-      "went_on_at": "Lanjut di {step}."
+      "went_on_at": "Lanjut di {step}.",
+      "while_waiting": "Saat menunggu, ucapkan {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

@@ -2228,7 +2228,8 @@
       "variable": "यहाँ रखें",
       "variables": "ये वेरिएबल भेजें",
       "waiting_variable": "इंतज़ार कर रहे कॉलरों को इसमें रखें",
-      "when": "कब"
+      "when": "कब",
+      "while_waiting": "प्रतीक्षा के दौरान चलाएँ"
     },
     "figures_30": "पिछले 30 दिनों के कॉल",
     "figures_7": "पिछले 7 दिनों के कॉल",
@@ -2645,7 +2646,8 @@
       "ways": "आगे कहाँ जाता है",
       "webhook_event": "वेबहुक को {event} बताएँ",
       "webhook_event_none": "वेबहुक को बताएँ (अभी कोई नाम नहीं)",
-      "went_on_at": "{step} पर जारी रहता है।"
+      "went_on_at": "{step} पर जारी रहता है।",
+      "while_waiting": "प्रतीक्षा के दौरान {what} कहें"
     },
     "target_option": "{name} ({id})",
     "template": {

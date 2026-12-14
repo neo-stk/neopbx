@@ -79288,6 +79288,12 @@
           },
           "url": {
             "type": "string"
+          },
+          "while_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/CallFlowItem"
+            },
+            "type": "array"
           }
         },
         "required": [],
@@ -79381,6 +79387,12 @@
           },
           "provider": {
             "type": "string"
+          },
+          "while_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/CallFlowItem"
+            },
+            "type": "array"
           }
         },
         "required": [],

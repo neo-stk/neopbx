@@ -314,7 +314,7 @@ func checkMessageAtFlowLimit(t *testing.T, hangUp, holdRead bool) {
 	t.Helper()
 	doc := newFlow().variable("message", "string", "").variable("who", "string", "").node("start", TypeStart, StartConfig{}).
 		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Beep: true, Variable: "message", MaxSeconds: 30}).
-		node("find", TypeLookup, LookupConfig{Provider: "phonebook", Number: "caller.number", NameVariable: "who"}).
+		node("find", TypeLookup, LookupConfig{Provider: "phonebook", Number: "caller.number", NameVariable: "who", WhileWaiting: prompt("ivr.welcome")}).
 		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message from {{who}}", Body: "{{message}}"}).
 		node("person", TypeTransfer, TransferConfig{Target: "destination", Destination: toBob()}).
 		edge("start", "next", "rec").edge("rec", "recorded", "find").edge("rec", "empty", "person").

@@ -2228,7 +2228,8 @@
       "variable": "Spara i",
       "variables": "Skicka med dessa variabler",
       "waiting_variable": "Spara väntande samtal i",
-      "when": "När"
+      "when": "När",
+      "while_waiting": "Spela upp under väntetiden"
     },
     "figures_30": "Samtal de senaste 30 dagarna",
     "figures_7": "Samtal de senaste 7 dagarna",
@@ -2645,7 +2646,8 @@
       "ways": "Vart det går vidare",
       "webhook_event": "Berätta {event} för webhooks",
       "webhook_event_none": "Berätta för webhooks (inget namn än)",
-      "went_on_at": "Fortsätter vid {step}."
+      "went_on_at": "Fortsätter vid {step}.",
+      "while_waiting": "Säg {what} under väntetiden"
     },
     "target_option": "{name} ({id})",
     "template": {

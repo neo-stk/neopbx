@@ -473,7 +473,8 @@
 								"provider": "phonebook",
 								"number": "caller.number",
 								"name_variable": "name",
-								"company_variable": "company"
+								"company_variable": "company",
+								"while_waiting": []
 							}
 						},
 						{
@@ -755,7 +756,8 @@
 										"variable": "state",
 										"path": "state"
 									}
-								]
+								],
+								"while_waiting": []
 							}
 						},
 						{

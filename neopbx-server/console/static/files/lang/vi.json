@@ -2228,7 +2228,8 @@
       "variable": "Giữ trong",
       "variables": "Gửi kèm các biến này",
       "waiting_variable": "Lưu số người gọi đang chờ vào",
-      "when": "Khi nào"
+      "when": "Khi nào",
+      "while_waiting": "Phát trong khi chờ"
     },
     "figures_30": "Cuộc gọi trong 30 ngày qua",
     "figures_7": "Cuộc gọi trong 7 ngày qua",
@@ -2645,7 +2646,8 @@
       "ways": "Đi tiếp đến đâu",
       "webhook_event": "Báo webhook {event}",
       "webhook_event_none": "Báo webhook (chưa có tên)",
-      "went_on_at": "Tiếp tục ở {step}."
+      "went_on_at": "Tiếp tục ở {step}.",
+      "while_waiting": "Trong khi chờ, nói {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

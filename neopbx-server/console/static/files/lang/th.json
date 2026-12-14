@@ -2228,7 +2228,8 @@
       "variable": "เก็บไว้ใน",
       "variables": "ส่งตัวแปรเหล่านี้",
       "waiting_variable": "เก็บจำนวนผู้โทรที่รออยู่ใน",
-      "when": "เมื่อใด"
+      "when": "เมื่อใด",
+      "while_waiting": "เล่นระหว่างรอ"
     },
     "figures_30": "การโทรใน 30 วันที่ผ่านมา",
     "figures_7": "การโทรใน 7 วันที่ผ่านมา",
@@ -2645,7 +2646,8 @@
       "ways": "ไปต่อที่ไหน",
       "webhook_event": "แจ้งเว็บฮุก {event}",
       "webhook_event_none": "แจ้งเว็บฮุก (ยังไม่มีชื่อ)",
-      "went_on_at": "ไปต่อที่ {step}"
+      "went_on_at": "ไปต่อที่ {step}",
+      "while_waiting": "ระหว่างรอ ให้พูดว่า {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

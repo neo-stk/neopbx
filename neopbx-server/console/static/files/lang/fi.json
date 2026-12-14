@@ -2228,7 +2228,8 @@
       "variable": "Tallenna muuttujaan",
       "variables": "Lähetä nämä muuttujat",
       "waiting_variable": "Tallenna jonottavat soittajat muuttujaan",
-      "when": "Milloin"
+      "when": "Milloin",
+      "while_waiting": "Toista odotettaessa"
     },
     "figures_30": "Viimeisen 30 päivän puhelut",
     "figures_7": "Viimeisen 7 päivän puhelut",
@@ -2645,7 +2646,8 @@
       "ways": "Mihin se jatkuu",
       "webhook_event": "Kerro webhookeille {event}",
       "webhook_event_none": "Kerro webhookeille (ei vielä nimeä)",
-      "went_on_at": "Jatkuu kohdasta {step}."
+      "went_on_at": "Jatkuu kohdasta {step}.",
+      "while_waiting": "Sano odotettaessa {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

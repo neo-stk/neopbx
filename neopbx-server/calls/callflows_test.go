@@ -120,6 +120,64 @@ func (s *shop) requests() []string {
 	return append([]string(nil), s.seen...)
 }
 
+func TestAFlowPlaysWhileWaitingForTheShop(t *testing.T) {
+	t.Parallel()
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	shop := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		started <- struct{}{}
+		select {
+		case <-release:
+			writer.WriteHeader(http.StatusOK)
+		case <-request.Context().Done():
+		}
+	}))
+	defer shop.Close()
+	answer := sync.OnceFunc(func() { close(release) })
+	defer answer()
+	config := func(value any) json.RawMessage { raw, err := json.Marshal(value); must(t, err); return raw }
+	doc := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
+		Nodes: []callflows.Node{
+			{ID: "start", Type: callflows.TypeStart, Config: config(callflows.StartConfig{})},
+			{ID: "ask", Type: callflows.TypeHTTP, Config: config(callflows.HTTPConfig{URL: shop.URL, Method: "GET", TimeoutMS: 8000,
+				WhileWaiting: []callflows.Item{{Prompt: "ivr.welcome"}}})},
+			{ID: "done", Type: callflows.TypeDisconnect, Config: config(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
+			{ID: "error", Type: callflows.TypeDisconnect, Config: config(callflows.DisconnectConfig{})},
+		}, Edges: []callflows.Edge{{From: "start", Port: "next", To: "ask"}, {From: "ask", Port: "ok", To: "done"}, {From: "ask", Port: "error", To: "error"}}}
+	program, findings := callflows.Check(doc, callflows.Env{})
+	if callflows.HasErrors(findings) {
+		t.Fatalf("flow: %+v", findings)
+	}
+	runtime := &callflows.Runtime{
+		Flows:   flowStore{1: {Flow: callflows.Flow{ID: 1, DepartmentID: 1, PublishedVersion: 1}, Program: program}},
+		Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone, "general.goodbye": flowByeTone}},
+		Requests: callflows.HTTPRequester{Settings: func(context.Context) (callflows.Settings, error) {
+			return callflows.Settings{AllowedNetworks: []string{"127.0.0.1"}, AllowHTTP: true}, nil
+		}},
+	}
+	pbx := startWith(t, internalFlowSetup(), runtime)
+	ctx := pbx.Context()
+	call, err := pbx.Phone("a1").Dial(ctx, "700")
+	must(t, err)
+	must(t, call.WaitAnswered(ctx))
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the request did not start during the four-second prompt")
+	}
+	listening, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	must(t, call.Hears(listening, flowMenuTone))
+	answer()
+	must(t, call.Hears(ctx, flowByeTone))
+	record, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if segment := flowSegment(t, record); segment.Detail != "start,ask,done" {
+		t.Fatalf("path %s", segment.Detail)
+	}
+	pbx.AssertIdle(ctx)
+}
+
 func orderLine(t *testing.T, shopAddr string) *callflows.Program {
 	t.Helper()
 	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }

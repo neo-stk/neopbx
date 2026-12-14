@@ -2228,7 +2228,8 @@
       "variable": "保存先",
       "variables": "送る変数",
       "waiting_variable": "待っている発信者の数を入れる変数",
-      "when": "タイミング"
+      "when": "タイミング",
+      "while_waiting": "待機中に再生"
     },
     "figures_30": "過去 30 日間の通話",
     "figures_7": "過去 7 日間の通話",
@@ -2645,7 +2646,8 @@
       "ways": "続く先",
       "webhook_event": "Webhook に {event} を知らせる",
       "webhook_event_none": "Webhook に知らせる (名前なし)",
-      "went_on_at": "{step} から続きます。"
+      "went_on_at": "{step} から続きます。",
+      "while_waiting": "待機中に{what}と読み上げる"
     },
     "target_option": "{name} ({id})",
     "template": {

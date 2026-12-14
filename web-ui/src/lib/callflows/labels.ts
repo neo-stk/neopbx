@@ -186,6 +186,7 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	subject: 'callflows.field.subject',
 	extension_id: 'callflows.field.extension_id',
 	when: 'callflows.field.when',
+	while_waiting: 'callflows.field.while_waiting',
 	language: 'callflows.field.language',
 	queue_id: 'callflows.field.queue_id',
 	waiting_variable: 'callflows.field.waiting_variable',

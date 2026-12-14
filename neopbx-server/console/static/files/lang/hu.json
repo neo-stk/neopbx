@@ -2228,7 +2228,8 @@
       "variable": "Tárolás itt",
       "variables": "Ezeket a változókat is küldi",
       "waiting_variable": "Várakozó hívók mentése ide",
-      "when": "Mikor"
+      "when": "Mikor",
+      "while_waiting": "Lejátszás várakozás közben"
     },
     "figures_30": "Az elmúlt 30 nap hívásai",
     "figures_7": "Az elmúlt 7 nap hívásai",
@@ -2645,7 +2646,8 @@
       "ways": "Hová megy tovább",
       "webhook_event": "{event} jelzése a webhookoknak",
       "webhook_event_none": "Jelzés a webhookoknak (még nincs név)",
-      "went_on_at": "Itt folytatódik: {step}."
+      "went_on_at": "Itt folytatódik: {step}.",
+      "while_waiting": "Várakozás közben ezt mondja: {what}"
     },
     "target_option": "{name} ({id})",
     "template": {

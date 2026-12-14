@@ -2228,7 +2228,8 @@
       "variable": "Lagre i",
       "variables": "Send med disse variablene",
       "waiting_variable": "Lagre ventende innringere i",
-      "when": "Når"
+      "when": "Når",
+      "while_waiting": "Spill av mens du venter"
     },
     "figures_30": "Anrop de siste 30 dagene",
     "figures_7": "Anrop de siste 7 dagene",
@@ -2645,7 +2646,8 @@
       "ways": "Hvor det går videre",
       "webhook_event": "Fortell webhookene {event}",
       "webhook_event_none": "Fortell webhookene (intet navn ennå)",
-      "went_on_at": "Fortsetter ved {step}."
+      "went_on_at": "Fortsetter ved {step}.",
+      "while_waiting": "Si {what} i ventetiden"
     },
     "target_option": "{name} ({id})",
     "template": {
