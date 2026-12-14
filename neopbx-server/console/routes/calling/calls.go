@@ -168,6 +168,7 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 		DepartmentID:   q.Get("department_id"),
 		EndedBy:        q.Get("ended_by"),
 		RecordingScope: authn.Grants(r).Scope("recording.view"),
+		ListenScope:    authn.Grants(r).Scope("call.listen"),
 	}
 	if f.DepartmentID != "" {
 		if _, ok := routeutil.ParseID(f.DepartmentID); !ok {
@@ -237,12 +238,17 @@ func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) b
 //     segment device_name) are included only for devices of the caller's
 //     own extension or of departments where the caller holds device.view.
 func (h *handlers) getCall(w http.ResponseWriter, r *http.Request) {
-	c, found, err := calling.GetCall(r.Context(), h.d.Store, r.PathValue("id"))
+	grants := authn.Grants(r)
+	own := ""
+	if extension, ok := h.ownExtension(r); ok {
+		own = idText(extension.ID)
+	}
+	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	if !found || !h.mayRead(r, c.DepartmentID, c.FromExtensionID, c.ToExtensionID, c.AnsweredExtensionID) {
+	if !found {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 		return
 	}
