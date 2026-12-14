@@ -18,9 +18,14 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
 import '../desktop/desktop_diagnostics.dart';
-import '../desktop/desktop_settings_section.dart';
+import '../desktop/desktop_providers.dart';
 import '../desktop/desktop_tone_player.dart';
+import '../desktop/policy.dart';
+import '../desktop/shortcuts/global_shortcuts.dart';
+import '../desktop/strip/strip_state.dart';
+import '../desktop/tray/tray_providers.dart';
 import '../fax/fax_providers.dart';
+import '../fax/fax_sender.dart';
 import '../fax/fax_widgets.dart';
 import '../push/push_providers.dart';
 import '../shell/home_shell.dart';
@@ -29,12 +34,11 @@ import '../status/status_view.dart';
 import 'account_security_repository.dart';
 import 'audio_test_panel.dart';
 import 'call_audio_service.dart';
+import 'desktop_settings.dart';
 import 'diagnostics_builder.dart';
+import 'setting_target.dart';
 import 'settings_providers.dart';
 
-/// All settings as sections of one screen: phone systems, appearance and
-/// language, status and forwarding, calls, notifications, security and about.
-/// Two balanced columns on a tablet.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.onClose});
 
@@ -316,6 +320,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _confirmSignOutPhone() async {
     final l10n = context.l10n;
     final activeName = ref.read(activeSystemProvider)?.name ?? 'NeoPBX';
+    final systems = ref.read(phoneSystemsProvider).value?.systems ?? const <PhoneSystem>[];
+    final signedInNames = systems.where((system) => system.signedIn).map((system) => system.name);
     final yes = await showNeoSheet<bool>(
       context: context,
       builder: (context, bottom) => NeoSheet(
@@ -323,7 +329,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         bottom: bottom,
         body: Text(
           isDesktopPlatform
-              ? l10n.desktopSignOutComputerConfirm(activeName)
+              ? l10n.desktopSignOutComputerConfirm(signedInNames.join(', '))
               : l10n.settingsSignOutPhoneConfirm(activeName),
           style: NeoText.body.copyWith(color: context.neo.ink),
         ),
@@ -339,7 +345,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
     if (!(yes ?? false) || !mounted) return;
-    final systems = ref.read(phoneSystemsProvider).value?.systems ?? const <PhoneSystem>[];
     final controller = ref.read(phoneSystemsProvider.notifier);
     for (final s in systems) {
       if (s.signedIn) await controller.signOut(s.id);
@@ -425,28 +430,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final versions = ref.watch(serverVersionsProvider).value ?? const <String, String>{};
     final config = ref.watch(appConfigProvider);
 
-    final phoneSystemsItems = <Widget>[
-      GroupLabel(l10n.systemsHeading),
-      const Hairline(),
+    Widget choice({
+      required IconData icon,
+      required String title,
+      required VoidCallback onPressed,
+      String? subtitle,
+      Key? key,
+    }) {
+      if (isDesktopPlatform) {
+        return LineRow(key: key, icon: icon, label: title, subtitle: subtitle, onPressed: onPressed);
+      }
+      return NeoRow(
+        key: key,
+        wrap: true,
+        leading: Icon(icon),
+        title: title,
+        subtitle: subtitle,
+        trailing: const Icon(NeoIcons.next),
+        onPressed: onPressed,
+      );
+    }
+
+    List<Widget> phoneSystemsItems([SettingTarget? target]) => <Widget>[
+      if (!isDesktopPlatform) ...[GroupLabel(l10n.systemsHeading), const Hairline()],
       for (var i = 0; i < systems.systems.length; i++)
         _SystemRow(
           system: systems.systems[i],
           active: systems.systems[i].id == systems.active?.id,
           index: i,
           total: systems.systems.length,
+          target: target,
         ),
-      Padding(
-        padding: const EdgeInsets.only(top: NeoSpace.s3),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: NeoButton(label: l10n.systemsAdd, icon: NeoIcons.plus, onPressed: () => context.push('/add')),
+      if (isDesktopPlatform)
+        choice(icon: NeoIcons.plus, title: l10n.systemsAdd, onPressed: () => context.push('/add'))
+      else
+        Padding(
+          padding: const EdgeInsets.only(top: NeoSpace.s3),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: NeoButton(label: l10n.systemsAdd, icon: NeoIcons.plus, onPressed: () => context.push('/add')),
+          ),
         ),
-      ),
     ];
 
     final appearanceItems = <Widget>[
-      GroupLabel(l10n.settingsAppearance),
-      const Hairline(),
+      if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsAppearance), const Hairline()],
       for (final (m, label) in [
         (ThemeMode.system, (isDesktopPlatform ? l10n.desktopSameAsComputer : l10n.settingsSameAsPhone)),
         (ThemeMode.light, l10n.themeLight),
@@ -454,9 +482,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ])
         OptionRow(title: label, selected: m == mode, onPressed: () => ref.read(themeModeProvider.notifier).set(m)),
       Builder(
+        key: ValueKey(l10n.settingsLanguage),
         builder: (anchor) => NeoRow(
           wrap: true,
-          leading: const Icon(NeoIcons.language),
+          leading: isDesktopPlatform ? null : const Icon(NeoIcons.language),
           title: l10n.settingsLanguage,
           subtitle: locale == null
               ? (isDesktopPlatform ? l10n.desktopSameAsComputer : l10n.settingsSameAsPhone)
@@ -467,40 +496,39 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     ];
 
+    void openForwarding() => context.push('/settings/forwarding');
     final statusForwardingItems = <Widget>[
-      GroupLabel(l10n.settingsForwardingTitle),
-      const Hairline(),
+      if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsForwardingTitle), const Hairline()],
       Builder(
-        builder: (anchor) => NeoRow(
-          wrap: true,
-          leading: PresenceMark(kind: status?.currentKind ?? PresenceKind.offline),
-          title: l10n.statusTitle,
-          subtitle: status == null
+        key: ValueKey(l10n.statusTitle),
+        builder: (anchor) {
+          final value = status == null
               ? l10n.commonLoading
-              : (!status.hasExtension ? l10n.forwardingNoExtension : statusSummaryLine(context, l10n, status)),
-          trailing: const Icon(NeoIcons.next),
-          onPressed: () => showStatusSheet(context, ref, anchor: anchor),
-        ),
+              : (!status.hasExtension ? l10n.forwardingNoExtension : statusSummaryLine(context, l10n, status));
+          void change() => showStatusSheet(context, ref, anchor: anchor);
+          if (isDesktopPlatform) {
+            return LineRow(icon: NeoIcons.person, label: l10n.statusTitle, subtitle: value, onPressed: change);
+          }
+          return NeoRow(
+            wrap: true,
+            leading: PresenceMark(kind: status?.currentKind ?? PresenceKind.offline),
+            title: l10n.statusTitle,
+            subtitle: value,
+            trailing: const Icon(NeoIcons.next),
+            onPressed: change,
+          );
+        },
       ),
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.transfer),
-        title: l10n.settingsForwarding,
-        trailing: const Icon(NeoIcons.next),
-        onPressed: () => context.push('/settings/forwarding'),
-      ),
+      choice(icon: NeoIcons.transfer, title: l10n.settingsForwarding, onPressed: openForwarding),
     ];
 
-    final callsItems = <Widget>[
-      GroupLabel(l10n.settingsCalls),
-      const Hairline(),
+    final ringing = <Widget>[
       Builder(
-        builder: (anchor) => NeoRow(
-          wrap: true,
-          leading: const Icon(NeoIcons.audio),
+        key: ValueKey(l10n.settingsRingTone),
+        builder: (anchor) => choice(
+          icon: NeoIcons.audio,
           title: l10n.settingsRingTone,
           subtitle: _ringToneLabel(l10n, callSettings.ringTone),
-          trailing: const Icon(NeoIcons.next),
           onPressed: () => _pickRingTone(anchor, callSettings),
         ),
       ),
@@ -508,10 +536,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       // (#1291), where the system names its outputs.
       if (ringDevices.isNotEmpty)
         Builder(
-          builder: (anchor) => NeoRow(
+          key: ValueKey(l10n.desktopRingDevice),
+          builder: (anchor) => choice(
             key: const ValueKey('ring-device'),
-            wrap: true,
-            leading: const Icon(NeoIcons.audio),
+            icon: NeoIcons.headset,
             title: l10n.desktopRingDevice,
             subtitle: switch (callSettings.ringDevice) {
               null => l10n.desktopSameAsComputer,
@@ -519,10 +547,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               final id when ringFellBack || !ringDevices.any((d) => d.id == id) => l10n.desktopRingDeviceGone,
               final id => ringDevices.firstWhere((d) => d.id == id).name,
             },
-            trailing: const Icon(NeoIcons.next),
             onPressed: () => _pickRingDevice(anchor, callSettings, ringDevices),
           ),
         ),
+    ];
+    final callOptions = <Widget>[
       // A computer neither vibrates nor has an earpiece.
       if (!isDesktopPlatform)
         LineRow(
@@ -564,28 +593,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 .updateSettings((s) => s.copyWith(showInPhoneCallList: !s.showInPhoneCallList)),
           ),
         ),
-      LineRow(
-        icon: NeoIcons.noise,
-        label: l10n.settingsNoiseDefault,
-        switchValue: callSettings.noiseSuppressionDefault,
-        onPressed: () => unawaited(
-          ref
-              .read(callSettingsProvider.notifier)
-              .updateSettings((s) => s.copyWith(noiseSuppressionDefault: !s.noiseSuppressionDefault)),
-        ),
+    ];
+    final noise = LineRow(
+      icon: NeoIcons.noise,
+      label: l10n.settingsNoiseDefault,
+      switchValue: callSettings.noiseSuppressionDefault,
+      onPressed: () => unawaited(
+        ref
+            .read(callSettingsProvider.notifier)
+            .updateSettings((s) => s.copyWith(noiseSuppressionDefault: !s.noiseSuppressionDefault)),
       ),
+    );
+    final paste = <Widget>[
       LineRow(
         icon: NeoIcons.paste,
         label: l10n.settingsSmartPaste,
+        subtitle: isDesktopPlatform ? l10n.settingsSmartPasteHint : null,
         switchValue: callSettings.smartPaste,
         onPressed: () => unawaited(
           ref.read(callSettingsProvider.notifier).updateSettings((s) => s.copyWith(smartPaste: !s.smartPaste)),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
-        child: Text(l10n.settingsSmartPasteHint, style: NeoText.caption.copyWith(color: c.ink2)),
-      ),
+      if (!isDesktopPlatform)
+        Padding(
+          padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
+          child: Text(l10n.settingsSmartPasteHint, style: NeoText.caption.copyWith(color: c.ink2)),
+        ),
+    ];
+    final setup = choice(
+      icon: NeoIcons.settings,
+      title: l10n.settingsRunSetup,
+      onPressed: () => context.push('/setup'),
+    );
+    final callsItems = <Widget>[
+      GroupLabel(l10n.settingsCalls),
+      const Hairline(),
+      ...ringing,
+      ...callOptions,
+      noise,
+      ...paste,
       // A computer has no push: the app in the tray takes its calls (#1194).
       if (!isDesktopPlatform)
         NeoRow(
@@ -599,45 +645,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       const AudioTestPanel(),
       const SizedBox(height: NeoSpace.s2),
       const Hairline(),
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.settings),
-        title: l10n.settingsRunSetup,
-        trailing: const Icon(NeoIcons.next),
-        onPressed: () => context.push('/setup'),
-      ),
+      setup,
     ];
 
     final notifyPermission = permissions?.notifications ?? PermissionState.notDetermined;
-    final notificationsItems = <Widget>[
-      GroupLabel(l10n.settingsNotifications),
-      const Hairline(),
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.notifications),
-        title: l10n.settingsNotifications,
-        subtitle: _permissionLabel(l10n, notifyPermission),
-        trailing: notifyPermission == PermissionState.granted
-            ? Icon(NeoIcons.check, color: c.ink)
-            : NeoTextButton(
-                label: notifyPermission == PermissionState.denied
-                    ? (isDesktopPlatform ? l10n.desktopOpenSystemSettings : l10n.settingsOpenPhoneSettings)
-                    : l10n.settingsAllowNotifications,
-                onPressed: () {
-                  if (notifyPermission == PermissionState.denied) {
-                    unawaited(ref.read(permissionsProvider.notifier).openAppSettings());
-                  } else {
-                    unawaited(ref.read(permissionsProvider.notifier).requestNotifications());
-                  }
-                },
-              ),
-      ),
+    final permission = <Widget>[
+      if (isDesktopPlatform && notifyPermission != PermissionState.granted)
+        LineRow(
+          icon: NeoIcons.notifications,
+          label: notifyPermission == PermissionState.denied
+              ? l10n.desktopOpenSystemSettings
+              : l10n.settingsAllowNotifications,
+          subtitle: _permissionLabel(l10n, notifyPermission),
+          onPressed: () {
+            final controller = ref.read(permissionsProvider.notifier);
+            if (notifyPermission == PermissionState.denied) {
+              unawaited(controller.openAppSettings());
+            } else {
+              unawaited(controller.requestNotifications());
+            }
+          },
+        )
+      else if (!isDesktopPlatform)
+        NeoRow(
+          wrap: true,
+          leading: const Icon(NeoIcons.notifications),
+          title: l10n.settingsNotifications,
+          subtitle: _permissionLabel(l10n, notifyPermission),
+          trailing: notifyPermission == PermissionState.granted
+              ? Icon(NeoIcons.check, color: c.ink)
+              : NeoTextButton(
+                  label: notifyPermission == PermissionState.denied
+                      ? l10n.settingsOpenPhoneSettings
+                      : l10n.settingsAllowNotifications,
+                  onPressed: () {
+                    if (notifyPermission == PermissionState.denied) {
+                      unawaited(ref.read(permissionsProvider.notifier).openAppSettings());
+                    } else {
+                      unawaited(ref.read(permissionsProvider.notifier).requestNotifications());
+                    }
+                  },
+                ),
+        ),
       // A build without push (Android without Firebase) is not woken for calls.
-      if (ref.watch(pushAvailableProvider).value == false)
+      if (!isDesktopPlatform && ref.watch(pushAvailableProvider).value == false)
         Padding(
           padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s2),
           child: NoticeBox(icon: NeoIcons.call, text: l10n.pushOnlyWhileOpen),
         ),
+    ];
+    final messages = <Widget>[
       LineRow(
         icon: NeoIcons.chat,
         label: l10n.settingsNotifyMessages,
@@ -656,42 +713,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               .updateSettings((s) => s.copyWith(hideMessagePreview: !s.hideMessagePreview)),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
-        child: Text(l10n.settingsNotifyHidePreviewHint, style: NeoText.caption.copyWith(color: c.ink2)),
-      ),
-      LineRow(
-        icon: NeoIcons.voicemail,
-        label: l10n.settingsNotifyVoicemail,
-        switchValue: notifySettings.voicemail,
-        onPressed: () => unawaited(
-          ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(voicemail: !s.voicemail)),
+      if (!isDesktopPlatform || notifySettings.hideMessagePreview)
+        Padding(
+          padding: const EdgeInsets.only(top: NeoSpace.s1, bottom: NeoSpace.s1),
+          child: Text(l10n.settingsNotifyHidePreviewHint, style: NeoText.caption.copyWith(color: c.ink2)),
         ),
+    ];
+    final voicemail = LineRow(
+      icon: NeoIcons.voicemail,
+      label: l10n.settingsNotifyVoicemail,
+      switchValue: notifySettings.voicemail,
+      onPressed: () => unawaited(
+        ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(voicemail: !s.voicemail)),
       ),
-      if (ref.watch(faxAvailableProvider))
-        LineRow(
-          key: const ValueKey('settings-notify-fax'),
-          icon: FaxIcons.fax,
-          label: l10n.settingsNotifyFax,
-          switchValue: notifySettings.fax,
-          onPressed: () =>
-              unawaited(ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(fax: !s.fax))),
-        ),
-      LineRow(
-        icon: NeoIcons.missed,
-        label: l10n.settingsNotifyMissed,
-        switchValue: notifySettings.missedCalls,
-        onPressed: () => unawaited(
-          ref
-              .read(notificationSettingsProvider.notifier)
-              .updateSettings((s) => s.copyWith(missedCalls: !s.missedCalls)),
-        ),
+    );
+    final hasFax = ref.watch(faxAvailableProvider);
+    final hasPrinter = isDesktopPlatform && hasFax && ref.watch(faxSendableBoxesProvider).value?.isNotEmpty == true;
+    final faxAlert = LineRow(
+      key: const ValueKey('settings-notify-fax'),
+      icon: hasPrinter ? NeoIcons.notifications : FaxIcons.fax,
+      label: hasPrinter ? l10n.settingsNotifications : l10n.settingsNotifyFax,
+      switchValue: notifySettings.fax,
+      onPressed: () =>
+          unawaited(ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(fax: !s.fax))),
+    );
+    final missed = LineRow(
+      icon: NeoIcons.missed,
+      label: l10n.settingsNotifyMissed,
+      switchValue: notifySettings.missedCalls,
+      onPressed: () => unawaited(
+        ref.read(notificationSettingsProvider.notifier).updateSettings((s) => s.copyWith(missedCalls: !s.missedCalls)),
       ),
+    );
+    final notificationsItems = <Widget>[
+      if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsNotifications), const Hairline()],
+      ...permission,
+      ...messages,
+      voicemail,
+      if (hasFax && !hasPrinter) faxAlert,
+      missed,
     ];
 
+    final hasSessions = systems.active?.signedIn == true;
     final securityItems = <Widget>[
-      GroupLabel(l10n.settingsSecurity),
-      const Hairline(),
+      if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsSecurity), const Hairline()],
       // Linux has no system lock (Windows Hello, Touch ID, a phone's) for it.
       if (defaultTargetPlatform != TargetPlatform.linux) ...[
         LineRow(
@@ -714,76 +779,96 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         if (appLock.enabled)
           Builder(
-            builder: (anchor) => NeoRow(
-              wrap: true,
-              leading: const Icon(NeoIcons.lock),
+            key: ValueKey(l10n.settingsAppLockAfter),
+            builder: (anchor) => choice(
+              icon: isDesktopPlatform ? NeoIcons.clock : NeoIcons.lock,
               title: l10n.settingsAppLockAfter,
               subtitle: _lockTimeoutLabel(l10n, appLock.timeoutSeconds),
-              trailing: const Icon(NeoIcons.next),
               onPressed: () => _pickLockTimeout(anchor, appLock),
             ),
           ),
       ],
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.move),
-        title: l10n.settingsSessionsAndDevices,
-        trailing: const Icon(NeoIcons.next),
-        onPressed: () => context.push('/settings/sessions'),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(top: NeoSpace.s3),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: NeoButton(
-            label: isDesktopPlatform ? l10n.desktopSignOutComputer : l10n.settingsSignOutPhone,
-            icon: NeoIcons.signOut,
-            onPressed: systems.systems.any((s) => s.signedIn) ? _confirmSignOutPhone : null,
+      if (!isDesktopPlatform || hasSessions)
+        choice(
+          icon: NeoIcons.move,
+          title: l10n.settingsSessionsAndDevices,
+          onPressed: () => context.push('/settings/sessions'),
+        ),
+      if (!isDesktopPlatform)
+        Padding(
+          padding: const EdgeInsets.only(top: NeoSpace.s3),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: NeoButton(
+              label: l10n.settingsSignOutPhone,
+              icon: NeoIcons.signOut,
+              onPressed: systems.systems.any((s) => s.signedIn) ? _confirmSignOutPhone : null,
+            ),
           ),
         ),
-      ),
     ];
 
     final aboutItems = <Widget>[
-      GroupLabel(l10n.settingsAbout),
-      const Hairline(),
-      NeoRow(leading: const Icon(NeoIcons.about), title: 'NeoPBX', subtitle: l10n.settingsVersion(appVersion)),
-      for (final s in systems.systems)
+      if (!isDesktopPlatform) ...[GroupLabel(l10n.settingsAbout), const Hairline()],
+      if (isDesktopPlatform) ...[
+        LineRow(icon: NeoIcons.about, label: 'NeoPBX', subtitle: l10n.settingsVersion(appVersion), opens: false),
+        for (final system in systems.systems)
+          LineRow(
+            icon: NeoIcons.system,
+            label: system.name,
+            subtitle: (versions[system.id] ?? system.version).isEmpty
+                ? l10n.settingsServerVersionUnknown(system.name)
+                : l10n.settingsVersion(versions[system.id] ?? system.version),
+            opens: false,
+          ),
+        choice(icon: NeoIcons.file, title: l10n.settingsLicences, onPressed: () => context.push('/settings/licences')),
+        LineRow(
+          icon: NeoIcons.download,
+          label: l10n.settingsDiagnostics,
+          subtitle: l10n.settingsDiagnosticsHint,
+          opens: false,
+          onPressed: _exportingDiagnostics ? null : _saveDiagnostics,
+        ),
+      ] else ...[
+        NeoRow(leading: const Icon(NeoIcons.about), title: 'NeoPBX', subtitle: l10n.settingsVersion(appVersion)),
+        for (final s in systems.systems)
+          NeoRow(
+            wrap: true,
+            leading: const Icon(NeoIcons.system),
+            title: s.name,
+            subtitle: _serverVersionLine(l10n, s.name, versions[s.id] ?? s.version),
+          ),
         NeoRow(
           wrap: true,
-          leading: const Icon(NeoIcons.system),
-          title: s.name,
-          subtitle: _serverVersionLine(l10n, s.name, versions[s.id] ?? s.version),
+          leading: const Icon(NeoIcons.about),
+          title: l10n.settingsLicences,
+          trailing: const Icon(NeoIcons.next),
+          onPressed: () => context.push('/settings/licences'),
         ),
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.about),
-        title: l10n.settingsLicences,
-        trailing: const Icon(NeoIcons.next),
-        onPressed: () => context.push('/settings/licences'),
-      ),
-      NeoRow(
-        wrap: true,
-        leading: const Icon(NeoIcons.send),
-        title: l10n.settingsDiagnostics,
-        subtitle: '${l10n.settingsDiagnosticsHint} ${l10n.settingsDiagnosticsSend}',
-        trailing: const Icon(NeoIcons.next),
-        onPressed: _exportingDiagnostics ? null : _saveDiagnostics,
-      ),
+        NeoRow(
+          wrap: true,
+          leading: const Icon(NeoIcons.send),
+          title: l10n.settingsDiagnostics,
+          subtitle: '${l10n.settingsDiagnosticsHint} ${l10n.settingsDiagnosticsSend}',
+          trailing: const Icon(NeoIcons.next),
+          onPressed: _exportingDiagnostics ? null : _saveDiagnostics,
+        ),
+      ],
       if (_diagnosticsNotice != null)
         Padding(
           padding: const EdgeInsets.only(top: NeoSpace.s2),
           child: NoticeBox(icon: _diagnosticsIsError ? NeoIcons.problem : NeoIcons.check, text: _diagnosticsNotice!),
         ),
       if (isDesktopPlatform && appLog != null)
-        NeoRow(
+        choice(
           key: const ValueKey('open-log-folder'),
-          leading: const Icon(NeoIcons.desktop),
+          icon: NeoIcons.folder,
           title: l10n.desktopOpenLogFolder,
-          trailing: const Icon(NeoIcons.next),
           onPressed: () => unawaited(openFolder(appLog!.directory)),
         ),
-      if (config.showGallery)
+      if (config.showGallery && isDesktopPlatform)
+        choice(icon: NeoIcons.appearance, title: l10n.settingsGallery, onPressed: () => context.push('/gallery'))
+      else if (config.showGallery)
         NeoRow(
           wrap: true,
           title: l10n.settingsGallery,
@@ -791,6 +876,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           onPressed: () => context.push('/gallery'),
         ),
     ];
+
+    if (isDesktopPlatform) {
+      return DesktopSettingsMenu(
+        onClose: widget.onClose ?? () => context.pop(),
+        rows: (
+          systems: phoneSystemsItems,
+          systemNames: [for (final system in systems.systems) system.name],
+          ringOutputs: [for (final device in ringDevices) device.name],
+          showGallery: config.showGallery,
+          hasLogs: appLog != null,
+          openRoute: (route, label) => context.push(route, extra: label),
+          signedOut: systems.systems.any((system) => !system.signedIn),
+          signedIn: systems.systems.any((system) => system.signedIn),
+          hasLockTimeout: appLock.enabled,
+          hasSessions: hasSessions,
+          microphone: permissions?.microphone ?? PermissionState.notDetermined,
+          hasKeyboard: ref.watch(globalShortcutsSupportedProvider).value == true,
+          hasStatus: status?.hasExtension == true,
+          docked: ref.watch(desktopSettingsProvider).value?.dockToEdge == true,
+          tray: ref.watch(trayShownProvider),
+          docks: (ref.watch(dockCapabilitiesProvider).value?.docks ?? false),
+          appearance: appearanceItems,
+          status: status?.hasExtension == true ? statusForwardingItems : [],
+          ringing: ringing,
+          calls: callOptions,
+          noise: noise,
+          paste: paste,
+          setup: setup,
+          notifications: notificationsItems,
+          permission: permission,
+          printerManaged: hasPrinter && ref.watch(desktopPolicyProvider).value?.faxPrinter == true,
+          faxAlert: hasPrinter ? faxAlert : null,
+          hasFax: hasFax,
+          security: securityItems,
+          signOut: LineRow(
+            icon: NeoIcons.signOut,
+            label: l10n.desktopSignOutComputer,
+            opens: false,
+            onPressed: systems.systems.any((system) => system.signedIn) ? _confirmSignOutPhone : null,
+          ),
+          about: aboutItems,
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -810,12 +939,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ...phoneSystemsItems,
-                            ...statusForwardingItems,
-                            ...callsItems,
-                            if (isDesktopPlatform) const DesktopSettingsSection(),
-                          ],
+                          children: [...phoneSystemsItems(), ...statusForwardingItems, ...callsItems],
                         ),
                       ),
                       const SizedBox(width: NeoSpace.s6),
@@ -828,11 +952,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ],
                   )
                 else ...[
-                  ...phoneSystemsItems,
+                  ...phoneSystemsItems(),
                   ...appearanceItems,
                   ...statusForwardingItems,
                   ...callsItems,
-                  if (isDesktopPlatform) const DesktopSettingsSection(),
                   ...notificationsItems,
                   ...securityItems,
                   ...aboutItems,
@@ -849,12 +972,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 /// A phone system with what can be done with it: choose for dial pad, rename,
 /// reorder, sign out or in again, and remove with confirmation.
 class _SystemRow extends ConsumerWidget {
-  const _SystemRow({required this.system, required this.active, required this.index, required this.total});
+  const _SystemRow({required this.system, required this.active, required this.index, required this.total, this.target});
 
   final PhoneSystem system;
   final bool active;
   final int index;
   final int total;
+  final SettingTarget? target;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -864,10 +988,14 @@ class _SystemRow extends ConsumerWidget {
     final signedOutReason = !system.signedIn && system.signedOutReason != AppSignOutReason.none
         ? phoneSystemSignedOutReason(l10n, system.signedOutReason)
         : null;
-    final subtitleLines = [detail, system.address.display, if (active) l10n.settingsPhoneSystemActive];
+    final subtitleLines = [
+      detail,
+      system.address.display,
+      if (!isDesktopPlatform && active) l10n.settingsPhoneSystemActive,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+      children: <Widget>[
         OptionRow(
           title: system.name,
           subtitle: subtitleLines.join('\n'),
@@ -887,34 +1015,71 @@ class _SystemRow extends ConsumerWidget {
             padding: const EdgeInsets.only(top: NeoSpace.s2),
             child: NoticeBox(text: l10n.settingsSignOutNotDeleted, icon: NeoIcons.problem),
           ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
-          child: Wrap(
-            spacing: NeoSpace.s2,
-            runSpacing: NeoSpace.s2,
-            children: [
-              if (system.signedIn)
-                NeoButton(label: l10n.signOut, icon: NeoIcons.signOut, onPressed: () => controller.signOut(system.id))
-              else
-                NeoButton(
-                  label: l10n.settingsSignInAgain,
-                  onPressed: () => context.push('/add?system=${Uri.encodeComponent(system.id)}'),
-                ),
-              NeoButton(label: l10n.settingsPhoneSystemRename, onPressed: () => _rename(context, ref)),
-              if (total > 1 && index > 0)
-                NeoTextButton(label: l10n.settingsMoveUp, onPressed: () => controller.reorder(index, index - 1)),
-              if (total > 1 && index < total - 1)
-                NeoTextButton(label: l10n.settingsMoveDown, onPressed: () => controller.reorder(index, index + 1)),
-              NeoButton(
-                label: isDesktopPlatform ? l10n.desktopRemoveFromComputer : l10n.settingsRemove,
-                icon: NeoIcons.remove,
-                onPressed: () => _confirmRemove(context, ref),
-              ),
-            ],
+        if (isDesktopPlatform) ...[
+          if (!system.signedIn)
+            LineRow(
+              icon: NeoIcons.signIn,
+              label: l10n.settingsSignInAgain,
+              onPressed: () => context.push('/add?system=${Uri.encodeComponent(system.id)}'),
+            ),
+          LineRow(icon: NeoIcons.edit, label: l10n.settingsPhoneSystemRename, onPressed: () => _rename(context, ref)),
+          if (index > 0)
+            LineRow(
+              icon: NeoIcons.up,
+              label: l10n.settingsMoveUp,
+              opens: false,
+              onPressed: () => controller.reorder(index, index - 1),
+            ),
+          if (index < total - 1)
+            LineRow(
+              icon: NeoIcons.downArrow,
+              label: l10n.settingsMoveDown,
+              opens: false,
+              onPressed: () => controller.reorder(index, index + 1),
+            ),
+          if (system.signedIn)
+            LineRow(
+              icon: NeoIcons.signOut,
+              label: l10n.desktopSignOutSystem,
+              opens: false,
+              onPressed: () => controller.signOut(system.id),
+            ),
+          LineRow(
+            icon: NeoIcons.remove,
+            label: l10n.desktopRemoveFromComputer,
+            onPressed: () => _confirmRemove(context, ref),
           ),
-        ),
-        const Hairline(),
-      ],
+          const SizedBox(height: NeoSpace.s3),
+        ] else ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+            child: Wrap(
+              spacing: NeoSpace.s2,
+              runSpacing: NeoSpace.s2,
+              children: [
+                if (system.signedIn)
+                  NeoButton(label: l10n.signOut, icon: NeoIcons.signOut, onPressed: () => controller.signOut(system.id))
+                else
+                  NeoButton(
+                    label: l10n.settingsSignInAgain,
+                    onPressed: () => context.push('/add?system=${Uri.encodeComponent(system.id)}'),
+                  ),
+                NeoButton(label: l10n.settingsPhoneSystemRename, onPressed: () => _rename(context, ref)),
+                if (total > 1 && index > 0)
+                  NeoTextButton(label: l10n.settingsMoveUp, onPressed: () => controller.reorder(index, index - 1)),
+                if (total > 1 && index < total - 1)
+                  NeoTextButton(label: l10n.settingsMoveDown, onPressed: () => controller.reorder(index, index + 1)),
+                NeoButton(
+                  label: l10n.settingsRemove,
+                  icon: NeoIcons.remove,
+                  onPressed: () => _confirmRemove(context, ref),
+                ),
+              ],
+            ),
+          ),
+          const Hairline(),
+        ],
+      ].map((row) => target?.mark(row) ?? row).toList(),
     );
   }
 

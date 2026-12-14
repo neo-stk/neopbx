@@ -20,6 +20,7 @@ import 'package:neopbx/features/settings/settings_screen.dart';
 import 'package:neopbx/l10n/gen/app_localizations_en.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 /// Closing the window while the tray is there (P87): the first close says
 /// once, in one sentence, that the app keeps running so calls still ring;
@@ -201,6 +202,7 @@ void main() {
     final (container, window, _) = await _pump(tester, prefs: {trayCloseToldKey: 'true'});
     container.read(stripProvider.notifier).show(StripSection.settings);
     await _settle(tester);
+    await openSettingsTopic(tester, 'computer');
     expect(find.byKey(const ValueKey('desktop-keep-in-tray')), findsNothing, reason: 'no tray yet: no dead control');
 
     container.read(trayShownProvider.notifier).set(true);
@@ -220,10 +222,11 @@ void main() {
     expect(window.events, ['quit']);
   }, variant: _desktop);
 
-  testWidgets('phone links sit under Start and phone links, before the screen edge group', (tester) async {
+  testWidgets('phone links sit below startup and before docking in This computer', (tester) async {
     final (container, _, _) = await _pump(tester);
     container.read(stripProvider.notifier).show(StripSection.settings);
     await _settle(tester);
+    await openSettingsTopic(tester, 'computer');
     await tester.dragUntilVisible(
       find.byKey(const ValueKey('desktop-dock')),
       find.byType(SettingsScreen),
@@ -231,11 +234,9 @@ void main() {
     );
     await _settle(tester);
     final links = tester.getRect(find.byKey(const ValueKey('desktop-open-links')));
-    final edgeGroup = tester.getRect(find.text(l10n.desktopStripEdge));
-    expect(links.bottom, lessThanOrEqualTo(edgeGroup.top));
-    // The keyboard group, where shown, comes after the links, not between.
-    final keyboard = find.text(l10n.desktopShortcutsTitle);
-    if (keyboard.evaluate().isNotEmpty) expect(links.bottom, lessThanOrEqualTo(tester.getRect(keyboard).top));
+    expect(tester.getRect(find.byKey(const ValueKey('desktop-start-at-sign-in'))).bottom, lessThanOrEqualTo(links.top));
+    expect(links.bottom, lessThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('desktop-dock'))).top));
+    expect(find.text(l10n.desktopSettingsKeyboard), findsNothing);
   }, variant: _desktop);
 
   testWidgets('Dock to the screen edge in the tray menu docks at a free edge, and undocks', (tester) async {

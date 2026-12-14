@@ -1555,6 +1555,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopCallPageTitle => 'Trang cho cuộc gọi đến';
 
   @override
+  String get desktopClearSearch => 'Xóa tìm kiếm';
+
+  @override
+  String get desktopCloseToTray => 'Tiếp tục chạy khi đóng';
+
+  @override
   String get desktopDock => 'Gắn';
 
   @override
@@ -1711,6 +1717,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopPasskeyNone => 'Không tìm thấy khóa truy cập cho hệ thống điện thoại này trên máy tính này.';
 
   @override
+  String get desktopPhoneLinks => 'Mở liên kết điện thoại bằng NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Quản trị viên của bạn đã đặt một số cài đặt này cho máy tính này.';
 
   @override
@@ -1767,11 +1776,65 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopSameAsComputer => 'Giống máy tính';
 
   @override
+  String get desktopSearchAccount => 'tài khoản máy chủ địa chỉ';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM trang web trình duyệt người gọi';
+
+  @override
+  String get desktopSearchChat => 'trò chuyện xem trước riêng tư thông báo';
+
+  @override
+  String get desktopSearchClipboard => 'bảng nhớ tạm dán số';
+
+  @override
+  String get desktopSearchDock => 'màn hình ghim vị trí';
+
+  @override
+  String get desktopSearchLogout => 'đăng xuất thoát ngắt kết nối';
+
+  @override
+  String get desktopSearchPrinter => 'máy in in fax hàng đợi';
+
+  @override
+  String get desktopSearchShortcut => 'phím tắt tổ hợp phím';
+
+  @override
+  String get desktopSearchSound => 'chuông nhạc chuông loa tai nghe đầu ra thiết bị âm thanh';
+
+  @override
+  String get desktopSearchStartup => 'tự động khởi động đăng nhập';
+
+  @override
+  String get desktopSearchStatus => 'hiện diện sẵn sàng không làm phiền';
+
+  @override
+  String get desktopSearchSupport => 'hỗ trợ trợ giúp khắc phục sự cố nhật ký';
+
+  @override
+  String get desktopSearchTheme => 'chủ đề màu giao diện chế độ ban đêm';
+
+  @override
+  String get desktopSearchTray => 'khay nền đóng cửa sổ';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Thao tác này đăng xuất máy tính này khỏi hệ thống điện thoại này. Bạn có thể đăng nhập lại sau.';
 
   @override
   String get desktopSessionsThisComputer => 'Máy tính này';
+
+  @override
+  String get desktopSettingsKeyboard => 'Phím tắt';
+
+  @override
+  String get desktopSettingsNoMatch => 'Không có cài đặt nào khớp với tìm kiếm.';
+
+  @override
+  String get desktopSettingsSearch => 'Tìm cài đặt';
+
+  @override
+  String get desktopSettingsSound => 'Âm thanh';
 
   @override
   String get desktopSetupPasskey => 'Dùng khóa truy cập trên máy tính này';
@@ -1814,10 +1877,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Đăng xuất khỏi tổng đài này';
+
+  @override
   String get desktopStartAtSignIn => 'Khởi động NeoPBX khi bạn đăng nhập vào máy tính này';
 
   @override
   String get desktopStartTitle => 'Khởi động và liên kết điện thoại';
+
+  @override
+  String get desktopStartup => 'Khởi động khi đăng nhập';
 
   @override
   String get desktopStripAskBeforeCall => 'Hỏi trước khi gọi từ dải';

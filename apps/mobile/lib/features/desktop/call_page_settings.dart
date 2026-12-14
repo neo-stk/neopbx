@@ -5,13 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../settings/setting_target.dart';
 import 'call_page.dart';
 import 'policy.dart';
 
 /// Settings' page for incoming calls: the address, and whether it opens
 /// when a call rings or once it is answered.
 class CallPageSettingsView extends ConsumerStatefulWidget {
-  const CallPageSettingsView({super.key});
+  const CallPageSettingsView({super.key, this.target});
+
+  final SettingTarget? target;
 
   @override
   ConsumerState<CallPageSettingsView> createState() => _CallPageSettingsViewState();
@@ -47,13 +50,11 @@ class _CallPageSettingsViewState extends ConsumerState<CallPageSettingsView> {
     final controller = ref.read(callPageSettingsProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The field's own label is the heading: no second one above it.
-        const SizedBox(height: NeoSpace.s5),
+      children: <Widget>[
         NeoTextField(
           fieldKey: const ValueKey('desktop-call-page'),
-          label: l10n.desktopCallPageTitle,
-          hint: 'https://crm.example.com/search?number={number}',
+          label: l10n.addAddress,
+          hint: 'https://crm.example/{number}',
           controller: _field,
           keyboardType: TextInputType.url,
           textDirection: TextDirection.ltr,
@@ -69,15 +70,14 @@ class _CallPageSettingsViewState extends ConsumerState<CallPageSettingsView> {
             style: NeoText.caption.copyWith(color: context.neo.ink2),
           ),
         ),
-        if (settings.template.isNotEmpty)
-          for (final when in CallPageWhen.values)
-            OptionRow(
-              key: ValueKey('desktop-call-page-${when.name}'),
-              title: when == CallPageWhen.ringing ? l10n.desktopCallPageRinging : l10n.desktopCallPageAnswered,
-              selected: settings.when == when,
-              onPressed: fixed ? null : () => unawaited(controller.setWhen(when)),
-            ),
-      ],
+        for (final when in CallPageWhen.values)
+          OptionRow(
+            key: ValueKey('desktop-call-page-${when.name}'),
+            title: when == CallPageWhen.ringing ? l10n.desktopCallPageRinging : l10n.desktopCallPageAnswered,
+            selected: settings.when == when,
+            onPressed: fixed ? null : () => unawaited(controller.setWhen(when)),
+          ),
+      ].map((row) => widget.target?.mark(row) ?? row).toList(),
     );
   }
 }

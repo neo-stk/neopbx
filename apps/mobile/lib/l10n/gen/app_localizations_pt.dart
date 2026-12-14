@@ -1560,6 +1560,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopCallPageTitle => 'Página para chamadas recebidas';
 
   @override
+  String get desktopClearSearch => 'Limpar pesquisa';
+
+  @override
+  String get desktopCloseToTray => 'Continuar em execução ao fechar';
+
+  @override
   String get desktopDock => 'Ancorar';
 
   @override
@@ -1719,6 +1725,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi encontrada nenhuma chave de acesso para este sistema telefónico neste computador.';
 
   @override
+  String get desktopPhoneLinks => 'Abrir ligações telefónicas com o NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'O administrador definiu algumas destas definições para este computador.';
 
   @override
@@ -1775,11 +1784,65 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopSameAsComputer => 'Igual ao computador';
 
   @override
+  String get desktopSearchAccount => 'conta servidor endereço';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM site navegador chamada';
+
+  @override
+  String get desktopSearchChat => 'chat pré-visualização privacidade alertas';
+
+  @override
+  String get desktopSearchClipboard => 'área transferência colar número';
+
+  @override
+  String get desktopSearchDock => 'ecrã monitor fixar posição';
+
+  @override
+  String get desktopSearchLogout => 'terminar sessão sair desligar';
+
+  @override
+  String get desktopSearchPrinter => 'impressora imprimir fax fila';
+
+  @override
+  String get desktopSearchShortcut => 'atalho combinação teclas';
+
+  @override
+  String get desktopSearchSound => 'toque campainha altifalante auscultadores saída dispositivo áudio';
+
+  @override
+  String get desktopSearchStartup => 'início automático arranque login';
+
+  @override
+  String get desktopSearchStatus => 'presença disponibilidade não incomodar';
+
+  @override
+  String get desktopSearchSupport => 'suporte ajuda problemas registos';
+
+  @override
+  String get desktopSearchTheme => 'tema cor ecrã modo noturno';
+
+  @override
+  String get desktopSearchTray => 'área notificação fundo fechar janela';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Isto termina a sessão deste computador neste sistema telefónico. Pode voltar a iniciar sessão mais tarde.';
 
   @override
   String get desktopSessionsThisComputer => 'Este computador';
+
+  @override
+  String get desktopSettingsKeyboard => 'Atalhos de teclado';
+
+  @override
+  String get desktopSettingsNoMatch => 'Nenhuma definição corresponde à pesquisa.';
+
+  @override
+  String get desktopSettingsSearch => 'Pesquisar definições';
+
+  @override
+  String get desktopSettingsSound => 'Som';
 
   @override
   String get desktopSetupPasskey => 'Usar uma chave de acesso neste computador';
@@ -1822,10 +1885,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Terminar sessão nesta central telefónica';
+
+  @override
   String get desktopStartAtSignIn => 'Iniciar o NeoPBX quando entrar neste computador';
 
   @override
   String get desktopStartTitle => 'Arranque e ligações telefónicas';
+
+  @override
+  String get desktopStartup => 'Iniciar ao iniciar sessão';
 
   @override
   String get desktopStripAskBeforeCall => 'Perguntar antes de ligar a partir da barra';

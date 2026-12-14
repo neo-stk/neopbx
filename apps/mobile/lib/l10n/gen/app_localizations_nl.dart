@@ -1561,6 +1561,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopCallPageTitle => 'Pagina voor inkomende gesprekken';
 
   @override
+  String get desktopClearSearch => 'Zoekopdracht wissen';
+
+  @override
+  String get desktopCloseToTray => 'Actief blijven na sluiten';
+
+  @override
   String get desktopDock => 'Vastzetten';
 
   @override
@@ -1720,6 +1726,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopPasskeyNone => 'Er is op deze computer geen toegangssleutel voor deze telefooncentrale gevonden.';
 
   @override
+  String get desktopPhoneLinks => 'Telefoonlinks openen met NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Je beheerder heeft een deel van deze instellingen voor deze computer vastgelegd.';
 
   @override
@@ -1776,11 +1785,65 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopSameAsComputer => 'Zoals de computer';
 
   @override
+  String get desktopSearchAccount => 'account server adres';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM website browser beller';
+
+  @override
+  String get desktopSearchChat => 'chat voorbeeld privacy meldingen';
+
+  @override
+  String get desktopSearchClipboard => 'klembord plakken telefoonnummer';
+
+  @override
+  String get desktopSearchDock => 'scherm monitor vastzetten positie';
+
+  @override
+  String get desktopSearchLogout => 'afmelden uitloggen verbreken';
+
+  @override
+  String get desktopSearchPrinter => 'printer afdrukken fax wachtrij';
+
+  @override
+  String get desktopSearchShortcut => 'sneltoets toetsencombinatie';
+
+  @override
+  String get desktopSearchSound => 'bellen beltoon luidspreker headset uitvoer audioapparaat';
+
+  @override
+  String get desktopSearchStartup => 'automatisch opstarten autostart inloggen aanmelden';
+
+  @override
+  String get desktopSearchStatus => 'aanwezigheid beschikbaarheid niet storen';
+
+  @override
+  String get desktopSearchSupport => 'ondersteuning hulp problemen logboeken';
+
+  @override
+  String get desktopSearchTheme => 'thema kleur weergave nachtmodus';
+
+  @override
+  String get desktopSearchTray => 'systeemvak achtergrond venster sluiten';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Hiermee wordt deze computer afgemeld bij deze telefooncentrale. Je kunt je later weer aanmelden.';
 
   @override
   String get desktopSessionsThisComputer => 'Deze computer';
+
+  @override
+  String get desktopSettingsKeyboard => 'Sneltoetsen';
+
+  @override
+  String get desktopSettingsNoMatch => 'Geen instelling past bij de zoekopdracht.';
+
+  @override
+  String get desktopSettingsSearch => 'Instellingen zoeken';
+
+  @override
+  String get desktopSettingsSound => 'Geluid';
 
   @override
   String get desktopSetupPasskey => 'Een toegangssleutel op deze computer gebruiken';
@@ -1823,10 +1886,16 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Afmelden bij deze telefooncentrale';
+
+  @override
   String get desktopStartAtSignIn => 'NeoPBX starten als je je op deze computer aanmeldt';
 
   @override
   String get desktopStartTitle => 'Starten en telefoonlinks';
+
+  @override
+  String get desktopStartup => 'Starten bij aanmelden';
 
   @override
   String get desktopStripAskBeforeCall => 'Vragen voor bellen vanuit de balk';

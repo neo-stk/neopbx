@@ -1557,6 +1557,12 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopCallPageTitle => 'Sivu saapuville puheluille';
 
   @override
+  String get desktopClearSearch => 'Tyhjennä haku';
+
+  @override
+  String get desktopCloseToTray => 'Jatka taustalla sulkemisen jälkeen';
+
+  @override
   String get desktopDock => 'Telakoi';
 
   @override
@@ -1713,6 +1719,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopPasskeyNone => 'Tältä tietokoneelta ei löytynyt pääsyavainta tähän puhelinjärjestelmään.';
 
   @override
+  String get desktopPhoneLinks => 'Avaa puhelinlinkit NeoPBX:llä';
+
+  @override
   String get desktopPolicyNote => 'Ylläpitäjäsi on asettanut osan näistä asetuksista tälle tietokoneelle.';
 
   @override
@@ -1769,11 +1778,65 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopSameAsComputer => 'Kuten tietokone';
 
   @override
+  String get desktopSearchAccount => 'tili palvelin osoite';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM sivusto selain soittaja';
+
+  @override
+  String get desktopSearchChat => 'keskustelu esikatselu yksityisyys ilmoitukset';
+
+  @override
+  String get desktopSearchClipboard => 'leikepöytä liitä numero';
+
+  @override
+  String get desktopSearchDock => 'näyttö kiinnitys sijainti';
+
+  @override
+  String get desktopSearchLogout => 'kirjaudu ulos katkaise';
+
+  @override
+  String get desktopSearchPrinter => 'tulostin tulosta faksi jono';
+
+  @override
+  String get desktopSearchShortcut => 'pikanäppäin näppäinyhdistelmä';
+
+  @override
+  String get desktopSearchSound => 'soitto soittoääni kaiutin kuulokkeet äänilaite ulostulo';
+
+  @override
+  String get desktopSearchStartup => 'automaattinen käynnistys kirjautuminen';
+
+  @override
+  String get desktopSearchStatus => 'läsnäolo saatavuus älä häiritse';
+
+  @override
+  String get desktopSearchSupport => 'tuki ohje vianmääritys lokit';
+
+  @override
+  String get desktopSearchTheme => 'teema väri näyttö yötila';
+
+  @override
+  String get desktopSearchTray => 'ilmoitusalue tausta sulje ikkuna';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Tämä kirjaa tämän tietokoneen ulos tästä puhelinjärjestelmästä. Voit kirjautua myöhemmin uudelleen.';
 
   @override
   String get desktopSessionsThisComputer => 'Tämä tietokone';
+
+  @override
+  String get desktopSettingsKeyboard => 'Pikanäppäimet';
+
+  @override
+  String get desktopSettingsNoMatch => 'Mikään asetus ei vastaa hakua.';
+
+  @override
+  String get desktopSettingsSearch => 'Hae asetuksia';
+
+  @override
+  String get desktopSettingsSound => 'Ääni';
 
   @override
   String get desktopSetupPasskey => 'Käytä pääsyavainta tällä tietokoneella';
@@ -1816,10 +1879,16 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Kirjaudu ulos tästä puhelinjärjestelmästä';
+
+  @override
   String get desktopStartAtSignIn => 'Käynnistä NeoPBX, kun kirjaudut tähän tietokoneeseen';
 
   @override
   String get desktopStartTitle => 'Käynnistys ja puhelinlinkit';
+
+  @override
+  String get desktopStartup => 'Käynnistä kirjautuessa';
 
   @override
   String get desktopStripAskBeforeCall => 'Kysy ennen soittamista palkista';
