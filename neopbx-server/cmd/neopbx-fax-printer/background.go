@@ -57,14 +57,24 @@ func selfVersion() string {
 	if err != nil {
 		return ""
 	}
-	f, err := os.Open(self)
+	if sum := fileHash(self); sum != "" {
+		return sum[:16]
+	}
+	return ""
+}
+
+// fileHash is a file's SHA-256, "" when it cannot be read.
+func fileHash(path string) string {
+	f, err := os.Open(path)
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
 	h := sha256.New()
-	_, _ = io.Copy(h, f)
-	return hex.EncodeToString(h.Sum(nil))[:16]
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // liveAgent is the program running at sign-in for a folder, nil when none
@@ -153,10 +163,10 @@ func stableProgram(dir string) string {
 	if to == self {
 		return to
 	}
-	if fi, err := os.Stat(to); err == nil {
-		if mine, err := os.Stat(self); err == nil && fi.Size() == mine.Size() && !fi.ModTime().Before(mine.ModTime()) {
-			return to
-		}
+	// The copy stays only when it is this build, byte for byte: two builds can have the same size, and
+	// an installer keeps a file's build time
+	if mine := fileHash(self); mine != "" && fileHash(to) == mine {
+		return to
 	}
 	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return self

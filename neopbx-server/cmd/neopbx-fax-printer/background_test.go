@@ -269,3 +269,32 @@ func TestASecondProgramForTheFolderLeavesTheFirstAlone(t *testing.T) {
 	}
 }
 
+
+// The copy of the program that runs at sign-in (Windows, AppImage) is
+// replaced by another build even when that build has the same size and an
+// older time, as two Windows builds often do.
+func TestTheCopyAtSignInIsReplacedByContentNotBySizeOrTime(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the running test binary cannot be copied over on Windows")
+	}
+	t.Setenv("APPIMAGE", "/tmp/NeoPBX.AppImage")
+	dir := t.TempDir()
+	to := stableProgram(dir)
+	self, _ := os.Executable()
+	if to == self || fileHash(to) != fileHash(self) {
+		t.Fatalf("not copied: %s", to)
+	}
+	// Another build of the same size, newer than this one
+	fi, _ := os.Stat(to)
+	other := make([]byte, fi.Size())
+	if err := os.WriteFile(to, other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(to, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if got := stableProgram(dir); got != to || fileHash(got) != fileHash(self) {
+		t.Fatal("the other build stayed at sign-in")
+	}
+}
