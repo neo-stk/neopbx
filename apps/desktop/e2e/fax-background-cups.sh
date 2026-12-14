@@ -26,21 +26,21 @@ u=faxbg
 id "$u" >/dev/null 2>&1 || sudo useradd -m -d /srv/faxbg "$u"
 home=$(getent passwd "$u" | cut -d: -f6)
 dir=$home/.config/NeoPBX/fax-printer
-# sudo keeps the caller's HOME on some systems: the program finds the sign-in folder by HOME
-as() { sudo -u "$u" env HOME="$home" PATH="$home/bin:$PATH" "$@" </dev/null; }
+# sudo keeps the caller's HOME and XDG_CONFIG_HOME on the runners: the program finds the sign-in folder by them
+as() { sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$home/bin:$PATH" "$@" </dev/null; }
 # The system's opener, as the program finds it: here it only notes what it was asked to open
 as mkdir -p "$home/bin"
 printf '#!/bin/sh\necho "$@" >> %s/opened\n' "$home" | sudo -u "$u" tee "$home/bin/xdg-open" >/dev/null
 as chmod 755 "$home/bin/xdg-open"
 # The printer's folder, as the app's first add leaves it: the account alone is refused
 secret=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | tr 'A-Z' 'a-z')
-out=$(printf '%s\n' "$secret" | sudo -u "$u" env HOME="$home" "$prog" add --dir "$dir" || true)
+out=$(printf '%s\n' "$secret" | sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" "$prog" add --dir "$dir" || true)
 [[ $out == *needs-admin* ]] || fail "the account added its queue alone: $out"
 # The admin prompt with a new secret, which the account keeps (no Secret Service here: its 0600 file)
 setstate() { as sh -c "jq $1 '$dir/state.json' > '$dir/state.new' && mv '$dir/state.new' '$dir/state.json'"; }
 setstate "'.registered=true'"
 # cupsd asks the account's printer what it is while the queue goes in
-printf '{"secret":"%s"}\n' "$secret" | sudo -u "$u" env HOME="$home" "$prog" background on --from-stdin --dir "$dir" >/dev/null
+printf '{"secret":"%s"}\n' "$secret" | sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" "$prog" background on --from-stdin --dir "$dir" >/dev/null
 for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
 out=$(printf '%s\n' "$secret" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir")
 queue=$(sed -n 's/.*"queue":"\([^"]*\)".*/\1/p' <<<"$out")
@@ -52,7 +52,7 @@ for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" || break; sleep 0.2; don
 # The next sign-in: the program starts as the account, as its autostart entry starts it (here with
 # every request logged, to show none of them carries the secret or the printout)
 as touch "$home/program.log"
-sudo -u "$u" env HOME="$home" PATH="$home/bin:$PATH" "$prog" run --background --debug --dir "$dir" </dev/null 2>>"$home/program.log" >/dev/null &
+sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$home/bin:$PATH" "$prog" run --background --debug --dir "$dir" </dev/null 2>>"$home/program.log" >/dev/null &
 for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
 # Turning it on, with the settings the app passes, keeps the one that runs and adds the entry
 as "$prog" background on --dir "$dir" --media=letter --icons="$(dirname "$prog")/icons" >/dev/null || fail "background on failed"
