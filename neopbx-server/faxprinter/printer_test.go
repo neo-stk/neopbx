@@ -615,6 +615,10 @@ func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 	server.Control.Manage = true
 	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
 	for _, count := range []int{0, 2} {
+		// Signing out counts the queue too (a queue with prints waiting stays): before the hook below
+		queues.mu.Lock()
+		queues.before = nil
+		queues.mu.Unlock()
 		if status := server.Control.Leave(false); status.State != StateKept {
 			t.Fatal(status)
 		}

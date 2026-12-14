@@ -299,3 +299,29 @@ func TestAStandardAccountsQueueStaysAtSignOut(t *testing.T) {
 		t.Fatalf("a standard account added a queue itself: %+v", st)
 	}
 }
+
+// Prints wait in the queue when the person signs out: the queue stays,
+// also for an account that may take it out, and they are offered at the
+// next sign-in. An empty one goes as before.
+func TestAQueueWithWaitingPrintsStaysAtSignOutForAnyAccount(t *testing.T) {
+	f, sock := startCUPSD(t)
+	// Clara may manage printers (lpadmin, a Mac administrator)
+	f.admins["clara"] = true
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateReady {
+		t.Fatalf("in: %+v", st)
+	}
+	queue := c.Reg.Queue
+	f.jobs = map[string][]int32{queue: {1796900000, 1796800000}}
+	if st := c.Leave(false); st.State != StateKept || f.queues[queue] == nil {
+		t.Fatalf("sign-out with two prints waiting: %+v, queue %v", st, f.queues[queue])
+	}
+	if st := c.Apply(true, false); st.State != StateReady || st.Waiting == nil || st.Waiting.Count != 2 {
+		t.Fatalf("back: %+v", st)
+	}
+	f.jobs = nil
+	if st := c.Leave(false); st.State != StateOff || f.queues[queue] != nil {
+		t.Fatalf("sign-out with nothing waiting: %+v, queue %v", st, f.queues[queue])
+	}
+}
+
