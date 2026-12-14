@@ -556,6 +556,35 @@ void main() {
     expect(container.read(faxPrinterProvider).waiting.single.id, 'letter');
   }, variant: linux);
 
+  testWidgets('popup stays on the first print when the program accepts a second one', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('invoice', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    printer.items.add(Printout('invoice', 'invoice.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [PrinterJob('invoice', 'listed'), PrinterJob('terms', 'pending', offerOnly: false)],
+      ),
+    );
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(container.read(faxPrinterProvider).held, 'invoice');
+    printer.items.add(Printout('terms', 'terms.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('invoice', 'listed'), PrinterJob('terms', 'listed')]),
+    );
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(popup.visible, isTrue);
+    expect(container.read(faxPrinterProvider).held, 'invoice');
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'terms');
+    expect(find.text('Another printout arrived'), findsOneWidget);
+  }, variant: linux);
+
   testWidgets('popup suggests only fax contacts and recent recipients and passes the chosen line to More options', (
     tester,
   ) async {
