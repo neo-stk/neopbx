@@ -1556,6 +1556,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopCallPageTitle => 'Gelen aramalar için sayfa';
 
   @override
+  String get desktopClearSearch => 'Aramayı temizle';
+
+  @override
+  String get desktopCloseToTray => 'Kapatınca çalışmaya devam et';
+
+  @override
   String get desktopDock => 'Sabitle';
 
   @override
@@ -1729,6 +1735,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopPasskeyNone => 'Bu bilgisayarda bu telefon sistemi için geçiş anahtarı bulunamadı.';
 
   @override
+  String get desktopPhoneLinks => 'Telefon bağlantılarını NeoPBX ile aç';
+
+  @override
   String get desktopPolicyNote => 'Yöneticiniz bu bilgisayar için bu ayarların bazılarını belirledi.';
 
   @override
@@ -1785,11 +1794,65 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopSameAsComputer => 'Bilgisayarla aynı';
 
   @override
+  String get desktopSearchAccount => 'hesap sunucu adres';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM site tarayıcı arayan';
+
+  @override
+  String get desktopSearchChat => 'sohbet önizleme gizlilik bildirimler';
+
+  @override
+  String get desktopSearchClipboard => 'pano yapıştır numara';
+
+  @override
+  String get desktopSearchDock => 'ekran monitör sabitle konum';
+
+  @override
+  String get desktopSearchLogout => 'çıkış yap oturumu kapat bağlantıyı kes';
+
+  @override
+  String get desktopSearchPrinter => 'yazıcı yazdır faks kuyruğu';
+
+  @override
+  String get desktopSearchShortcut => 'kısayol tuş kombinasyonu';
+
+  @override
+  String get desktopSearchSound => 'zil sesi çalma hoparlör kulaklık çıkış ses cihazı';
+
+  @override
+  String get desktopSearchStartup => 'başlangıç otomatik başlat oturum açma';
+
+  @override
+  String get desktopSearchStatus => 'durum uygunluk rahatsız etme';
+
+  @override
+  String get desktopSearchSupport => 'destek yardım sorun giderme günlükler';
+
+  @override
+  String get desktopSearchTheme => 'tema renk görünüm gece modu';
+
+  @override
+  String get desktopSearchTray => 'tepsi arka plan pencere kapat';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Bu, bu bilgisayarın bu telefon sistemindeki oturumunu kapatır. Daha sonra yeniden oturum açabilirsin.';
 
   @override
   String get desktopSessionsThisComputer => 'Bu bilgisayar';
+
+  @override
+  String get desktopSettingsKeyboard => 'Klavye kısayolları';
+
+  @override
+  String get desktopSettingsNoMatch => 'Aramayla eşleşen ayar yok.';
+
+  @override
+  String get desktopSettingsSearch => 'Ayarlarda ara';
+
+  @override
+  String get desktopSettingsSound => 'Ses';
 
   @override
   String get desktopSetupPasskey => 'Bu bilgisayarda geçiş anahtarı kullan';
@@ -1831,10 +1894,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Bu telefon santralinden çıkış yap';
+
+  @override
   String get desktopStartAtSignIn => 'Bu bilgisayarda oturum açtığında NeoPBX\'i başlat';
 
   @override
   String get desktopStartTitle => 'Başlangıç ve telefon bağlantıları';
+
+  @override
+  String get desktopStartup => 'Oturum açınca başlat';
 
   @override
   String get desktopStripAskBeforeCall => 'Şeritten aramadan önce sor';

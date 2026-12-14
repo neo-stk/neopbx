@@ -30,7 +30,9 @@
 		type IVROption
 	} from '#lib/api/ivr.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, formatWords } from '#lib/i18n/format.ts';
+	import type { FromMenu } from '#lib/api/callflows.ts';
+	import FlowFromMenuSheet, { LEFT_KEY } from './FlowFromMenuSheet.svelte';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import DestinationPicker from '#lib/ivr/DestinationPicker.svelte';
 	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
@@ -71,6 +73,7 @@
 	const allowed = can('ivr.view');
 	const id = $derived(page.params.id ?? '');
 	const canEdit = canWrite('ivr.edit');
+	const canFlow = canWrite('callflow.edit');
 
 	let menu = $state.raw<IVRMenu | null>(null);
 	let loadError = $state<string | null>(null);
@@ -289,6 +292,21 @@
 		form.values.language_rules = form.values.language_rules.filter((_, j) => j !== i);
 	}
 
+	/* ── Turn into a call flow ── */
+
+	let toFlow = $state(false);
+	function flowMade(made: FromMenu) {
+		toFlow = false;
+		const said = [made.published ? t('ivr.to_flow_done') : t('ivr.to_flow_draft')];
+		if (made.moved) said.push(t('ivr.to_flow_moved', { count: formatNumber(made.moved) }));
+		if (made.skipped) said.push(t('ivr.to_flow_skipped', { count: formatNumber(made.skipped) }));
+		if (made.left.length)
+			said.push(t('ivr.to_flow_left', { list: formatWords(made.left.map((x) => t(LEFT_KEY[x] ?? x))) }));
+		toast.success(said.join(' '));
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(link(`/admin/incoming-calls/call-flows/${made.id}`));
+	}
+
 	/* ── Delete ── */
 
 	let busy = $state('');
@@ -339,7 +357,13 @@
 		<div class="page-head">
 			<h1>{menu.name}</h1>
 			<p class="page-description">{t('ivr.detail_description', { number: menu.number })}</p>
+			{#if canFlow}
+				<Button icon={ICONS.open} onclick={() => (toFlow = true)}>{t('ivr.to_flow')}</Button>
+			{/if}
 		</div>
+		{#if toFlow}
+			<FlowFromMenuSheet {menu} onclose={() => (toFlow = false)} ondone={flowMade} />
+		{/if}
 
 		<form id={form.id} onsubmit={form.onsubmit} novalidate>
 			<fieldset class="plain" disabled={!canEdit}>

@@ -767,6 +767,269 @@
           {
            "from": "start",
            "port": "next",
+           "to": "team"
+          },
+          {
+           "from": "team",
+           "port": "after_call",
+           "to": "survey"
+          },
+          {
+           "from": "survey",
+           "port": "1",
+           "to": "note"
+          },
+          {
+           "from": "survey",
+           "port": "2",
+           "to": "note"
+          },
+          {
+           "from": "survey",
+           "port": "3",
+           "to": "note"
+          },
+          {
+           "from": "survey",
+           "port": "4",
+           "to": "note"
+          },
+          {
+           "from": "survey",
+           "port": "5",
+           "to": "note"
+          },
+          {
+           "from": "survey",
+           "port": "timeout",
+           "to": "thanks"
+          },
+          {
+           "from": "survey",
+           "port": "invalid",
+           "to": "thanks"
+          },
+          {
+           "from": "note",
+           "port": "next",
+           "to": "thanks"
+          }
+         ],
+         "fallback": null,
+         "format": "neopbx.call_flow",
+         "language": "",
+         "limits": {
+          "max_calls": 2,
+          "max_mails": 3,
+          "max_requests": 10,
+          "max_seconds": 3600,
+          "max_steps": 200
+         },
+         "nodes": [
+          {
+           "config": {},
+           "id": "<id>",
+           "label": "",
+           "type": "start",
+           "x": 40,
+           "y": 40
+          },
+          {
+           "config": {
+            "destination": null,
+            "number": "",
+            "target": "destination"
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "transfer",
+           "x": 40,
+           "y": 180
+          },
+          {
+           "config": {
+            "max_invalid": 2,
+            "options": [
+             "1",
+             "2",
+             "3",
+             "4",
+             "5"
+            ],
+            "prompts": [
+             {
+              "text": "How happy were you with this call? Press 1 for not at all, up to 5 for very."
+             }
+            ],
+            "repeats": 1,
+            "timeout_seconds": 8,
+            "variable": "score"
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "menu",
+           "x": 40,
+           "y": 340
+          },
+          {
+           "config": {
+            "message": "survey {{caller.number}} {{score}}"
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "log",
+           "x": 40,
+           "y": 500
+          },
+          {
+           "config": {
+            "prompts": [
+             {
+              "prompt": "general.goodbye"
+             }
+            ]
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "disconnect",
+           "x": 40,
+           "y": 660
+          }
+         ],
+         "time_zone": "",
+         "variables": [
+          {
+           "default": "",
+           "name": "score",
+           "type": "string"
+          }
+         ],
+         "version": 1
+        },
+        "id": "<id>"
+       },
+       {
+        "document": {
+         "edges": [
+          {
+           "from": "start",
+           "port": "next",
+           "to": "refused"
+          },
+          {
+           "from": "refused",
+           "port": "next",
+           "to": "ask"
+          },
+          {
+           "from": "ask",
+           "port": "1",
+           "to": "agreed"
+          },
+          {
+           "from": "ask",
+           "port": "timeout",
+           "to": "team"
+          },
+          {
+           "from": "ask",
+           "port": "invalid",
+           "to": "team"
+          },
+          {
+           "from": "agreed",
+           "port": "next",
+           "to": "team"
+          }
+         ],
+         "fallback": null,
+         "format": "neopbx.call_flow",
+         "language": "",
+         "limits": {
+          "max_calls": 2,
+          "max_mails": 3,
+          "max_requests": 10,
+          "max_seconds": 3600,
+          "max_steps": 200
+         },
+         "nodes": [
+          {
+           "config": {},
+           "id": "<id>",
+           "label": "",
+           "type": "start",
+           "x": 40,
+           "y": 40
+          },
+          {
+           "config": {
+            "record": "no"
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "record_call",
+           "x": 40,
+           "y": 180
+          },
+          {
+           "config": {
+            "max_invalid": 1,
+            "options": [
+             "1"
+            ],
+            "prompts": [
+             {
+              "prompt": "recording.ask_key",
+              "vars": {
+               "key": "'1'"
+              }
+             }
+            ],
+            "repeats": 0,
+            "timeout_seconds": 5,
+            "variable": ""
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "menu",
+           "x": 40,
+           "y": 340
+          },
+          {
+           "config": {
+            "record": "yes"
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "record_call",
+           "x": 320,
+           "y": 500
+          },
+          {
+           "config": {
+            "destination": null,
+            "number": "",
+            "target": "destination"
+           },
+           "id": "<id>",
+           "label": "",
+           "type": "transfer",
+           "x": 40,
+           "y": 660
+          }
+         ],
+         "time_zone": "",
+         "variables": [],
+         "version": 1
+        },
+        "id": "<id>"
+       },
+       {
+        "document": {
+         "edges": [
+          {
+           "from": "start",
+           "port": "next",
            "to": "ask"
           },
           {
@@ -1135,9 +1398,9 @@
         "id": "<id>"
        }
       ],
-      "limit": 7,
+      "limit": 9,
       "offset": 0,
-      "total": 7
+      "total": 9
      },
      "success": true
     }

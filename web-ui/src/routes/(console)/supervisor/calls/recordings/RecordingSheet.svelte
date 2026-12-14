@@ -56,11 +56,13 @@
 			value:
 				r.reason === 'rule'
 					? t('recordings.reason_rule')
-					: t('recordings.reason_on_demand', {
-							name: r.started_by_extension_id
-								? extensionName(r.started_by_extension_id)
-								: t('recordings.someone')
-						})
+					: r.reason === 'call_flow'
+						? t('recordings.reason_call_flow')
+						: t('recordings.reason_on_demand', {
+								name: r.started_by_extension_id
+									? extensionName(r.started_by_extension_id)
+									: t('recordings.someone')
+							})
 		},
 		{
 			label: t('recordings.fact_channels'),

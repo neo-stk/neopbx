@@ -366,6 +366,11 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// recording and the calls that listen to it (decision P86).
 		c1.markHelpLine()
 	}
+	if c2.StringValue(ValueRecording) == "no" {
+		// A caller who said no to recording keeps it in the call they
+		// move into
+		c1.SetValue(ValueRecording, "no")
+	}
 	if c1.trunk == "" && c2.trunk != "" && r2.Trunk != "" {
 		c1.trunk, c1.trunkDept = c2.trunk, c2.trunkDept
 	}

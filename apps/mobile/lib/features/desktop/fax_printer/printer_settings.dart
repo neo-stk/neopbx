@@ -56,8 +56,6 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GroupLabel(l10n.tabsFax),
-        const Hairline(),
         LineRow(
           key: const ValueKey('desktop-fax-printer'),
           icon: FaxIcons.fax,

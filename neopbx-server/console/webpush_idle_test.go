@@ -14,7 +14,7 @@ func TestPushUsesCurrentSessionLimits(t *testing.T) {
 		service, received := pushServer(t)
 		var push *webpush.Service
 		server := newServerWith(t, db, map[string]string{
-			"NEOPBX_SESSION_IDLE_SECONDS": "600", "NEOPBX_SESSION_MAX_SECONDS": "3600",
+			"NEOPBX_SESSION_IDLE_SECONDS": "3600", "NEOPBX_SESSION_MAX_SECONDS": "7200",
 		}, withPush(t, db, service, &push))
 		owner := server.setup()
 		first := server.addUser(owner, "ben", defaultDepartment(t, owner), "user")
@@ -41,7 +41,7 @@ func TestPushUsesCurrentSessionLimits(t *testing.T) {
 				t.Errorf("sent %d, failed %d, received %d, want %d: %v", sent, failed, got, want, err)
 			}
 		}
-		server.clock.Add(599 * time.Second)
+		server.clock.Add(time.Hour - time.Second)
 		check(first, 1)
 		check(second, 2)
 		active.do("GET", "/api/auth/verify", nil).want(t, 200, "activity")
@@ -52,7 +52,7 @@ func TestPushUsesCurrentSessionLimits(t *testing.T) {
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company")
 		check(first, 0)
 		check(second, 2)
-		owner.do("PATCH", "/api/settings/accounts", map[string]any{"session_max_age_seconds": 600}).want(t, 200, "shorten sessions")
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"session_max_age_seconds": 3600}).want(t, 200, "shorten sessions")
 		check(second, 1)
 	})
 }

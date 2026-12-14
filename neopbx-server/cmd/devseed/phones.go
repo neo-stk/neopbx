@@ -109,6 +109,11 @@ func seedPhones(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 		result := "refused"
 		if f.status == 200 {
 			result = "served"
+			if f.certificate == "verified" {
+				if _, err := tx.Exec(ctx, `UPDATE phones SET certified_mac = mac WHERE id = ?`, phoneID); err != nil {
+					return "", err
+				}
+			}
 		}
 		secure := 0
 		if f.secure {

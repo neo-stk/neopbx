@@ -175,7 +175,7 @@ func (h *handlers) setHandset(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) answerHandsetChange(w http.ResponseWriter, r *http.Request, updated prov.Phone, slot int) {
 	told, code := h.tellBase(r, updated)
 	h.audit(r, "phone.handset_resync", told, map[string]any{"slot": slot, "resync": resyncResult(code)})
-	v := h.viewOf(told)
+	v := h.viewOf(r, told)
 	v.ResyncError = code
 	kit.OK(w, r, v)
 }

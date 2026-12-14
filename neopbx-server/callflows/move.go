@@ -16,7 +16,10 @@ import (
 // department only when everything its published version points at lies
 // there, and a destination moves only while no published flow of another
 // department points at it.
-func init() { calling.RegisterMoveCheck(publishedOutside) }
+func init() {
+	calling.RegisterMoveCheck(publishedOutside)
+	calling.RegisterDestinationRelease(refuseWhilePublished)
+}
 
 // Reference is a record a document points at: a destination (the
 // fallback, a transfer), an extension (make_call, extension status) or
@@ -41,6 +44,10 @@ func References(doc Document) []Reference {
 		},
 		Schedule: func(id string) bool {
 			out = append(out, Reference{Schedule: id})
+			return true
+		},
+		Flow: func(id string) bool {
+			out = append(out, Reference{Destination: calling.Destination{Kind: Kind, ID: id}})
 			return true
 		},
 	})
@@ -85,9 +92,21 @@ func publishedOutside(ctx context.Context, q store.Querier, d calling.Destinatio
 			}
 		}
 	}
-	rows, err := q.Query(ctx, `SELECT f.id, v.document FROM call_flows f
-		JOIN call_flow_versions v ON v.flow_id = f.id AND v.version = f.published_version
-		WHERE f.department_id <> ?`, dept)
+	others, err := publishedNaming(ctx, q, d, &dept)
+	return n + others, err
+}
+
+// publishedNaming counts the published flows that point at a destination,
+// the flow itself left out; with dept, only flows outside it.
+func publishedNaming(ctx context.Context, q store.Querier, d calling.Destination, outside *int64) (int, error) {
+	query := `SELECT f.id, v.document FROM call_flows f
+		JOIN call_flow_versions v ON v.flow_id = f.id AND v.version = f.published_version`
+	var args []any
+	if outside != nil {
+		query += ` WHERE f.department_id <> ?`
+		args = append(args, *outside)
+	}
+	rows, err := q.Query(ctx, query, args...)
 	if err != nil {
 		return 0, err
 	}
@@ -108,9 +127,9 @@ func publishedOutside(ctx context.Context, q store.Querier, d calling.Destinatio
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
+	n := 0
 	for _, v := range list {
 		if d.Kind == Kind && d.ID == strconv.FormatInt(v.id, 10) {
-			// The flow itself, counted above.
 			continue
 		}
 		doc, err := readStored(v.raw)
@@ -125,6 +144,22 @@ func publishedOutside(ctx context.Context, q store.Querier, d calling.Destinatio
 		}
 	}
 	return n, nil
+}
+
+// refuseWhilePublished refuses to delete a destination a published flow
+// points at (a transfer, the fallback, a flow it runs, an extension it
+// calls or checks), so no published flow is left pointing at nothing
+// (#592). Publishing a version without it, or deleting that flow, lets
+// the delete through.
+func refuseWhilePublished(ctx context.Context, tx *store.Tx, d calling.Destination) (calling.Released, error) {
+	n, err := publishedNaming(ctx, tx, d, nil)
+	if err != nil {
+		return calling.Released{}, err
+	}
+	if n > 0 {
+		return calling.Released{}, calling.ErrDestinationInUse
+	}
+	return calling.Released{}, nil
 }
 
 // published is a flow's published version, an empty document while it

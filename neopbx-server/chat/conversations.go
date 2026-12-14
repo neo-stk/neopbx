@@ -328,7 +328,7 @@ func (s *Service) view(ctx context.Context, q store.Querier, v Viewer, c convers
 	}
 	cv.LastReadID, cv.Muted = idText(lastRead), muted == 1
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM chat_messages WHERE conversation_id = ? AND id > ? AND deleted_at IS NULL
-		AND author_kind <> 'system' AND (author_id IS NULL OR author_id <> ?)`, c.ID, lastRead, v.AccountID).Scan(&cv.UnreadCount); err != nil {
+		AND (author_kind <> 'system' OR system_code = '') AND (author_id IS NULL OR author_id <> ?)`, c.ID, lastRead, v.AccountID).Scan(&cv.UnreadCount); err != nil {
 		return cv, err
 	}
 	if c.LastMessageID != 0 {
@@ -925,7 +925,7 @@ func (s *Service) UnreadOf(ctx context.Context, v Viewer) (Unread, error) {
 	err := s.o.DB.QueryRow(ctx, `SELECT COUNT(DISTINCT m.conversation_id), COUNT(*) FROM chat_messages m
 		JOIN chat_conversations c ON c.id = m.conversation_id
 		LEFT JOIN chat_reads r ON r.conversation_id = c.id AND r.account_id = ?
-		WHERE `+cond+` AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL AND m.author_kind <> 'system'
+		WHERE `+cond+` AND m.id > COALESCE(r.last_read_id, 0) AND m.deleted_at IS NULL AND (m.author_kind <> 'system' OR m.system_code = '')
 		AND (m.author_id IS NULL OR m.author_id <> ?) AND c.state <> 'closed'`,
 		append(append([]any{v.AccountID}, args...), v.AccountID)...).Scan(&u.Conversations, &u.Messages)
 	if err != nil {

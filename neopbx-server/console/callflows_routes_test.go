@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -284,6 +285,7 @@ func TestCallFlowRoutesKeepDepartmentsApart(t *testing.T) {
 			{"GET", "/api/call-flows/" + other + "/secrets"}, {"POST", "/api/call-flows/" + other + "/test"},
 			{"PUT", "/api/call-flows/" + other + "/draft"}, {"GET", "/api/call-flows/" + other + "/versions/1"},
 			{"POST", "/api/call-flows/" + other + "/versions/1/publish"}, {"POST", "/api/call-flows/" + other + "/versions/1/restore"},
+			{"POST", "/api/call-flows/" + other + "/call-me"}, {"GET", "/api/call-flows/" + other + "/figures"},
 		} {
 			var body any
 			if req.method == "PATCH" {
@@ -305,6 +307,20 @@ func TestCallFlowRoutesKeepDepartmentsApart(t *testing.T) {
 		gina.do("POST", "/api/call-flows/check", map[string]any{"document": doc, "department_id": sales}).want(t, 200, "check in own department")
 		own := gina.do("POST", "/api/call-flows", map[string]any{"number": "310", "name": "Sales line", "department_id": sales}).
 			want(t, 201, "own").data()["id"].(string)
+		child := map[string]any{"format": callflows.Format, "version": 1, "nodes": []any{
+			map[string]any{"id": "start", "type": "start", "config": map[string]any{}},
+			map[string]any{"id": "child", "type": "sub_flow", "config": map[string]any{"flow_id": other}},
+			map[string]any{"id": "end", "type": "disconnect", "config": map[string]any{}},
+		}, "edges": []any{
+			map[string]any{"from": "start", "port": "next", "to": "child"},
+			map[string]any{"from": "child", "port": "done", "to": "end"},
+			map[string]any{"from": "child", "port": "error", "to": "end"},
+		}}
+		checked := gina.do("POST", "/api/call-flows/check", map[string]any{"document": child, "flow_id": own}).want(t, 200, "check child")
+		if !strings.Contains(string(checked.raw), "flow_invalid") {
+			t.Errorf("foreign child accepted: %s", checked.raw)
+		}
+		gina.do("PUT", "/api/call-flows/"+own+"/draft", map[string]any{"document": child}).want(t, 422, "save foreign child")
 		if list := gina.do("GET", "/api/call-flows", nil).want(t, 200, "list").items(); len(list) != 1 {
 			t.Errorf("the group admin lists %v", list)
 		}
@@ -351,8 +367,29 @@ func TestCallFlowTryReadsOnlyItsOwnCompanysOfficeHours(t *testing.T) {
 			return owner.do("POST", "/api/call-flows/"+id+"/test", map[string]any{"script": map[string]any{}})
 		}
 		try(own).want(t, 200, "a try with the company's own office hours")
+		flows, err := callflows.New(db, "test-only-server-secret-of-some-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		flowID, _ := strconv.ParseInt(id, 10, 64)
+		if _, err := flows.DraftRunning(t.Context(), flowID); err != nil {
+			t.Fatal(err)
+		}
 		if a := try(foreign); a.status != 422 || a.code() != "call_flow_has_problems" {
 			t.Errorf("a try with another company's office hours: %d %s", a.status, a.raw)
+		}
+		if _, err := flows.DraftRunning(t.Context(), flowID); err != callflows.ErrDraftHasProblems {
+			t.Errorf("phone draft accepted foreign schedule: %v", err)
+		}
+		foreignExt := owner.do("POST", "/api/extensions", map[string]any{"department_id": beta, "number": "307", "name": "Reception"}).want(t, 201, "extension").data()["id"]
+		document := flowDoc(t, owner, id)
+		document["variables"] = []any{map[string]any{"name": "state", "type": "string"}}
+		step := document["nodes"].([]any)[1].(map[string]any)
+		step["type"], step["config"] = "extension_status", map[string]any{"extension_id": foreignExt, "variable": "state"}
+		document["edges"] = []any{map[string]any{"from": "start", "port": "next", "to": "hours"}, map[string]any{"from": "hours", "port": "next", "to": "bye"}}
+		owner.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": document}).want(t, 200, "save extension draft")
+		if _, err := flows.DraftRunning(t.Context(), flowID); err != callflows.ErrDraftHasProblems {
+			t.Errorf("phone draft accepted foreign extension: %v", err)
 		}
 	})
 }
@@ -385,4 +422,108 @@ func TestEveryCallFlowRefusalAndFindingHasAText(t *testing.T) {
 			t.Errorf("server.callflows.problem.%s has no English text", code)
 		}
 	}
+}
+
+// A voice menu becomes a call flow on a number of its own (#956): it is
+// published when it checks clean, says what it leaves out, and takes over
+// the numbers that sent calls to the menu when asked. A dry run says what
+// the flow would leave out and makes nothing; the numbers move only when
+// the request names exactly that (P100, #1387). Someone who cannot see
+// the menu gets 404.
+func TestACallFlowIsMadeFromAVoiceMenu(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		s.addUser(owner, "gina", sales, "group_admin")
+		gina := s.login("gina", "gina-password", "192.0.2.173")
+		ext := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Reception"}).want(t, 201, "extension").data()["id"].(string)
+		menu := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Main menu", "direct_dial": true,
+			"options": []any{map[string]any{"key": "1", "action": "destination", "destination": map[string]any{"kind": "extension", "id": ext}}}}).
+			want(t, 201, "menu").data()["id"].(string)
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.10"}}).want(t, 201, "trunk").data()["id"].(string)
+		did := owner.do("POST", "/api/dids", map[string]any{"number": "+493023125300", "trunk_id": trunk,
+			"destination": map[string]any{"kind": "ivr_menu", "id": menu}}).want(t, 201, "number").data()["id"].(string)
+		if a := gina.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": menu, "number": "310", "department_id": sales}); a.status != 404 {
+			t.Errorf("a menu of another department: %d %s", a.status, a.raw)
+		}
+		kept := owner.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": menu, "number": "701"}).want(t, 201, "without moving").data()
+		if kept["moved"] != float64(0) || kept["published"] != true {
+			t.Errorf("without moving %v", kept)
+		}
+		dry := owner.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": menu, "dry_run": true}).want(t, 200, "dry run").data()
+		if dry["id"] != "" || dry["published"] != true || len(dry["left"].([]any)) != 1 || dry["left"].([]any)[0] != "direct_dial" {
+			t.Errorf("dry run %v", dry)
+		}
+		if list := owner.do("GET", "/api/call-flows", nil).want(t, 200, "list").items(); len(list) != 1 {
+			t.Errorf("a dry run made a flow: %v", list)
+		}
+		for _, accept := range [][]string{nil, {}, {"back"}, {"direct_dial", "back"}} {
+			if a := owner.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": menu, "number": "702", "move_numbers": true,
+				"accept_left": accept}); a.status != 409 || a.code() != "call_flow_menu_left_out" {
+				t.Errorf("moving with %v accepted: %d %s", accept, a.status, a.raw)
+			}
+		}
+		if dest := owner.do("GET", "/api/dids/"+did, nil).want(t, 200, "number").data()["destination"].(map[string]any); dest["kind"] != "ivr_menu" {
+			t.Errorf("a refused move moved the number: %v", dest)
+		}
+		made := owner.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": menu, "number": "702", "move_numbers": true,
+			"accept_left": []string{"direct_dial"}}).want(t, 201, "from menu").data()
+		id := made["id"].(string)
+		if made["published"] != true || made["moved"] != float64(1) || len(made["left"].([]any)) != 1 || made["left"].([]any)[0] != "direct_dial" {
+			t.Fatalf("made %v", made)
+		}
+		flow := owner.do("GET", "/api/call-flows/"+id, nil).want(t, 200, "flow").data()
+		if flow["name"] != "Main menu" || flow["published_version"] != float64(1) {
+			t.Errorf("the flow %v", flow)
+		}
+		dest := owner.do("GET", "/api/dids/"+did, nil).want(t, 200, "number").data()["destination"].(map[string]any)
+		if dest["kind"] != "call_flow" || dest["id"] != id {
+			t.Errorf("the number now sends calls to %v", dest)
+		}
+		// The menu stays
+		owner.do("GET", "/api/ivr-menus/"+menu, nil).want(t, 200, "menu stays")
+		local := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "501", "name": "Local", "options": []any{map[string]any{"key": "1", "action": "end_call"}}}).want(t, 201, "local menu").data()["id"].(string)
+		line := owner.do("POST", "/api/dids", map[string]any{"number": "+493023125301", "trunk_id": trunk, "destination": map[string]any{"kind": "ivr_menu", "id": local}}).want(t, 201, "local line").data()["id"].(string)
+		if err := db.SetConfig(t.Context(), access.MultiCompanyKey, "1"); err != nil {
+			t.Fatal(err)
+		}
+		copy := owner.do("POST", "/api/call-flows/from-menu", map[string]any{"menu_id": local, "department_id": sales, "number": "311", "move_numbers": true}).want(t, 201, "copy to another company").data()
+		if copy["published"] != true || copy["moved"] != float64(0) || copy["skipped"] != float64(1) {
+			t.Errorf("cross-company move: %v", copy)
+		}
+		keptLine := owner.do("GET", "/api/dids/"+line, nil).want(t, 200, "kept line").data()["destination"].(map[string]any)
+		if keptLine["kind"] != "ivr_menu" || keptLine["id"] != local {
+			t.Errorf("number lost its route: %v", keptLine)
+		}
+	})
+}
+
+// Call me rings one's own extension and runs the draft; it needs an
+// extension and the phone system. The figures count the flow's calls of
+// the last 7 or 30 days (#954).
+func TestACallFlowsDraftIsCalledAndItsCallsCounted(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		id := owner.do("POST", "/api/call-flows", map[string]any{"number": "700", "name": "Head office"}).want(t, 201, "flow").data()["id"].(string)
+		if a := owner.do("POST", "/api/call-flows/"+id+"/call-me", nil); a.status != 409 || a.code() != "no_extension" {
+			t.Errorf("call me without an extension: %d %s", a.status, a.raw)
+		}
+		me := owner.do("GET", "/api/me", nil).want(t, 200, "me").data()["id"].(string)
+		owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "Olivia Example", "account_id": me}).want(t, 201, "extension")
+		if a := owner.do("POST", "/api/call-flows/"+id+"/call-me", nil); a.status != 409 || a.code() != "asterisk_off" {
+			t.Errorf("call me without the phone system: %d %s", a.status, a.raw)
+		}
+		for q, days := range map[string]float64{"": 7, "?days=30": 30} {
+			f := owner.do("GET", "/api/call-flows/"+id+"/figures"+q, nil).want(t, 200, "figures"+q).data()
+			if f["days"] != days || f["calls"] != float64(0) {
+				t.Errorf("figures%s: %v", q, f)
+			}
+		}
+		if a := owner.do("GET", "/api/call-flows/"+id+"/figures?days=5", nil); a.status != 400 || a.code() != "filter_invalid" {
+			t.Errorf("figures of 5 days: %d %s", a.status, a.raw)
+		}
+	})
 }

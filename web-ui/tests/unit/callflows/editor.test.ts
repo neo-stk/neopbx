@@ -20,6 +20,56 @@ function withNodes(): FlowDocument {
 }
 
 describe('FlowEditor', () => {
+	test('history cannot reintroduce a saved removal without permission to send texts', () => {
+		const plain = withNodes();
+		const withText = withNodes();
+		withText.nodes.push({
+			id: 'notice',
+			type: 'send_sms',
+			label: '',
+			x: 0,
+			y: 0,
+			config: { to: 'caller', text: 'Ready' }
+		});
+		const editor = new FlowEditor(() => true);
+		editor.load(withText);
+		editor.apply(plain);
+		editor.undo();
+		expect(editor.doc).toBe(withText);
+		editor.redo();
+		editor.markSaved();
+		expect(editor.canUndo).toBe(false);
+		expect(editor.undoBlocked).toBe(true);
+		editor.undo();
+		expect(editor.doc).toBe(plain);
+		editor.apply(moveNode(plain, 'log', 80, 160));
+		editor.undo();
+		expect(editor.doc).toBe(plain);
+		const allowed = new FlowEditor();
+		allowed.load(withText);
+		allowed.apply(plain);
+		allowed.markSaved();
+		allowed.undo();
+		expect(allowed.doc).toBe(withText);
+	});
+
+	test('redo cannot change a saved text without permission', () => {
+		const editor = new FlowEditor(() => true);
+		const draft = withNodes();
+		draft.nodes.push({ id: 'notice', type: 'send_sms', label: '', x: 0, y: 0, config: { text: 'Ready' } });
+		editor.load(draft);
+		editor.apply({
+			...draft,
+			nodes: draft.nodes.map((node) =>
+				node.id === 'notice' ? { ...node, config: { text: 'Changed' } } : node
+			)
+		});
+		editor.undo();
+		expect(editor.canRedo).toBe(false);
+		editor.redo();
+		expect(editor.doc).toBe(draft);
+	});
+
 	test('a change is unsaved until it is marked saved', () => {
 		const e = new FlowEditor();
 		e.load(withNodes());

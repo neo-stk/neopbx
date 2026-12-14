@@ -1560,6 +1560,12 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopCallPageTitle => 'Oldal a bejövő hívásokhoz';
 
   @override
+  String get desktopClearSearch => 'Keresés törlése';
+
+  @override
+  String get desktopCloseToTray => 'Bezárás után is fusson';
+
+  @override
   String get desktopDock => 'Rögzítés';
 
   @override
@@ -1735,6 +1741,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopPasskeyNone => 'Ezen a számítógépen nem található hozzáférési kulcs ehhez a telefonrendszerhez.';
 
   @override
+  String get desktopPhoneLinks => 'Telefonhivatkozások megnyitása a NeoPBX-ben';
+
+  @override
   String get desktopPolicyNote => 'A rendszergazda ezen a számítógépen beállított néhányat ezek közül.';
 
   @override
@@ -1791,11 +1800,65 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopSameAsComputer => 'Mint a számítógép';
 
   @override
+  String get desktopSearchAccount => 'fiók kiszolgáló cím';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM webhely böngésző hívó';
+
+  @override
+  String get desktopSearchChat => 'csevegés előnézet adatvédelem értesítések';
+
+  @override
+  String get desktopSearchClipboard => 'vágólap beillesztés telefonszám';
+
+  @override
+  String get desktopSearchDock => 'képernyő monitor dokkolás helyzet';
+
+  @override
+  String get desktopSearchLogout => 'kijelentkezés kilépés bontás';
+
+  @override
+  String get desktopSearchPrinter => 'nyomtató nyomtatás fax sor';
+
+  @override
+  String get desktopSearchShortcut => 'gyorsbillentyű billentyűkombináció';
+
+  @override
+  String get desktopSearchSound => 'csengés csengőhang hangszóró fejhallgató hangkimenet eszköz';
+
+  @override
+  String get desktopSearchStartup => 'automatikus indítás rendszerindítás bejelentkezés';
+
+  @override
+  String get desktopSearchStatus => 'jelenlét elérhetőség ne zavarjanak';
+
+  @override
+  String get desktopSearchSupport => 'támogatás súgó hibaelhárítás naplók';
+
+  @override
+  String get desktopSearchTheme => 'téma szín megjelenés éjszakai mód';
+
+  @override
+  String get desktopSearchTray => 'tálca háttér ablak bezárása';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Ez kijelentkezteti ezt a számítógépet ebből a telefonrendszerből. Később újra bejelentkezhetsz.';
 
   @override
   String get desktopSessionsThisComputer => 'Ez a számítógép';
+
+  @override
+  String get desktopSettingsKeyboard => 'Billentyűparancsok';
+
+  @override
+  String get desktopSettingsNoMatch => 'Egy beállítás sem felel meg a keresésnek.';
+
+  @override
+  String get desktopSettingsSearch => 'Beállítások keresése';
+
+  @override
+  String get desktopSettingsSound => 'Hang';
 
   @override
   String get desktopSetupPasskey => 'Hozzáférési kulcs ezen a számítógépen';
@@ -1839,10 +1902,16 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Kijelentkezés ebből a telefonközpontból';
+
+  @override
   String get desktopStartAtSignIn => 'A NeoPBX indítása, amikor bejelentkezel erre a számítógépre';
 
   @override
   String get desktopStartTitle => 'Indítás és telefonos linkek';
+
+  @override
+  String get desktopStartup => 'Indítás bejelentkezéskor';
 
   @override
   String get desktopStripAskBeforeCall => 'Kérdezzen, mielőtt a sávból hív';

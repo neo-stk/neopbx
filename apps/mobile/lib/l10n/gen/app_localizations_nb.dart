@@ -1554,6 +1554,12 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopCallPageTitle => 'Side for innkommende anrop';
 
   @override
+  String get desktopClearSearch => 'Tøm søket';
+
+  @override
+  String get desktopCloseToTray => 'Fortsett å kjøre etter lukking';
+
+  @override
   String get desktopDock => 'Dokk';
 
   @override
@@ -1730,6 +1736,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopPasskeyNone => 'Ingen passnøkkel for dette telefonsystemet ble funnet på denne datamaskinen.';
 
   @override
+  String get desktopPhoneLinks => 'Åpne telefonlenker med NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Administratoren din har satt noen av disse innstillingene for denne datamaskinen.';
 
   @override
@@ -1786,11 +1795,65 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopSameAsComputer => 'Som datamaskinen';
 
   @override
+  String get desktopSearchAccount => 'konto server adresse';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM nettsted nettleser innringer';
+
+  @override
+  String get desktopSearchChat => 'chat forhåndsvisning personvern varsler';
+
+  @override
+  String get desktopSearchClipboard => 'utklippstavle lim inn nummer';
+
+  @override
+  String get desktopSearchDock => 'skjerm dokking plassering';
+
+  @override
+  String get desktopSearchLogout => 'logg ut koble fra';
+
+  @override
+  String get desktopSearchPrinter => 'skriver skriv ut faks kø';
+
+  @override
+  String get desktopSearchShortcut => 'hurtigtast snarvei tastekombinasjon';
+
+  @override
+  String get desktopSearchSound => 'ring ringetone høyttaler hodetelefoner lydutgang enhet';
+
+  @override
+  String get desktopSearchStartup => 'oppstart automatisk start pålogging';
+
+  @override
+  String get desktopSearchStatus => 'tilstedeværelse tilgjengelighet ikke forstyrr';
+
+  @override
+  String get desktopSearchSupport => 'støtte hjelp feilsøking logger';
+
+  @override
+  String get desktopSearchTheme => 'tema farge visning nattmodus';
+
+  @override
+  String get desktopSearchTray => 'systemstatusfelt bakgrunn lukk vindu';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Dette logger denne datamaskinen av telefonsystemet. Du kan logge på igjen senere.';
 
   @override
   String get desktopSessionsThisComputer => 'Denne datamaskinen';
+
+  @override
+  String get desktopSettingsKeyboard => 'Hurtigtaster';
+
+  @override
+  String get desktopSettingsNoMatch => 'Ingen innstilling passer til søket.';
+
+  @override
+  String get desktopSettingsSearch => 'Søk i innstillinger';
+
+  @override
+  String get desktopSettingsSound => 'Lyd';
 
   @override
   String get desktopSetupPasskey => 'Bruk en passnøkkel på denne datamaskinen';
@@ -1832,10 +1895,16 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Logg ut av dette telefonsystemet';
+
+  @override
   String get desktopStartAtSignIn => 'Start NeoPBX når du logger på denne datamaskinen';
 
   @override
   String get desktopStartTitle => 'Start og telefonlenker';
+
+  @override
+  String get desktopStartup => 'Start ved innlogging';
 
   @override
   String get desktopStripAskBeforeCall => 'Spør før du ringer fra stripen';

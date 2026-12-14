@@ -1547,6 +1547,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopCallPageTitle => '来电页面';
 
   @override
+  String get desktopClearSearch => '清除搜索';
+
+  @override
+  String get desktopCloseToTray => '关闭后继续运行';
+
+  @override
   String get desktopDock => '停靠';
 
   @override
@@ -1714,6 +1720,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopPasskeyNone => '在此电脑上未找到此电话系统的通行密钥。';
 
   @override
+  String get desktopPhoneLinks => '用 NeoPBX 打开电话链接';
+
+  @override
   String get desktopPolicyNote => '管理员已为此电脑设置了其中部分设置。';
 
   @override
@@ -1769,10 +1778,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopSameAsComputer => '跟随电脑';
 
   @override
+  String get desktopSearchAccount => '账户 帐号 服务器 地址';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM 网站 浏览器 来电者';
+
+  @override
+  String get desktopSearchChat => '聊天 预览 隐私 通知';
+
+  @override
+  String get desktopSearchClipboard => '剪贴板 粘贴 号码';
+
+  @override
+  String get desktopSearchDock => '屏幕 显示器 停靠 位置';
+
+  @override
+  String get desktopSearchLogout => '退出登录 注销 断开连接';
+
+  @override
+  String get desktopSearchPrinter => '打印机 打印 传真 队列';
+
+  @override
+  String get desktopSearchShortcut => '快捷键 热键 按键组合';
+
+  @override
+  String get desktopSearchSound => '响铃 铃声 扬声器 耳机 输出 音频 设备';
+
+  @override
+  String get desktopSearchStartup => '开机启动 自动运行 登录';
+
+  @override
+  String get desktopSearchStatus => '在线状态 可用 勿扰';
+
+  @override
+  String get desktopSearchSupport => '支持 帮助 故障排查 日志';
+
+  @override
+  String get desktopSearchTheme => '主题 颜色 外观 夜间模式';
+
+  @override
+  String get desktopSearchTray => '托盘 后台 关闭窗口';
+
+  @override
   String get desktopSessionsEndThisComputer => '这会让此电脑退出此电话系统。之后可以重新登录。';
 
   @override
   String get desktopSessionsThisComputer => '此电脑';
+
+  @override
+  String get desktopSettingsKeyboard => '键盘快捷键';
+
+  @override
+  String get desktopSettingsNoMatch => '没有与搜索匹配的设置。';
+
+  @override
+  String get desktopSettingsSearch => '搜索设置';
+
+  @override
+  String get desktopSettingsSound => '声音';
 
   @override
   String get desktopSetupPasskey => '在此电脑上使用通行密钥';
@@ -1813,10 +1876,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => '退出此电话系统';
+
+  @override
   String get desktopStartAtSignIn => '登录这台电脑时启动 NeoPBX';
 
   @override
   String get desktopStartTitle => '启动和电话链接';
+
+  @override
+  String get desktopStartup => '登录时启动';
 
   @override
   String get desktopStripAskBeforeCall => '从侧边栏拨号前先询问';
@@ -5827,6 +5896,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopCallPageTitle => '來電頁面';
 
   @override
+  String get desktopClearSearch => '清除搜尋';
+
+  @override
+  String get desktopCloseToTray => '關閉後繼續執行';
+
+  @override
   String get desktopDock => '停靠';
 
   @override
@@ -5994,6 +6069,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopPasskeyNone => '此電腦上找不到此電話系統的通行金鑰。';
 
   @override
+  String get desktopPhoneLinks => '使用 NeoPBX 開啟電話連結';
+
+  @override
   String get desktopPolicyNote => '管理員已為這台電腦設定其中部分設定。';
 
   @override
@@ -6049,10 +6127,64 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopSameAsComputer => '跟隨電腦';
 
   @override
+  String get desktopSearchAccount => '帳戶 帳號 伺服器 位址';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM 網站 瀏覽器 來電者';
+
+  @override
+  String get desktopSearchChat => '聊天 預覽 隱私 通知';
+
+  @override
+  String get desktopSearchClipboard => '剪貼簿 貼上 號碼';
+
+  @override
+  String get desktopSearchDock => '螢幕 顯示器 停駐 位置';
+
+  @override
+  String get desktopSearchLogout => '登出 中斷連線';
+
+  @override
+  String get desktopSearchPrinter => '印表機 列印 傳真 佇列';
+
+  @override
+  String get desktopSearchShortcut => '快捷鍵 快速鍵 熱鍵 按鍵組合';
+
+  @override
+  String get desktopSearchSound => '響鈴 鈴聲 喇叭 耳機 輸出 音訊 裝置';
+
+  @override
+  String get desktopSearchStartup => '開機啟動 自動執行 登入';
+
+  @override
+  String get desktopSearchStatus => '上線狀態 可用 請勿打擾';
+
+  @override
+  String get desktopSearchSupport => '支援 說明 疑難排解 記錄';
+
+  @override
+  String get desktopSearchTheme => '主題 色彩 外觀 夜間模式';
+
+  @override
+  String get desktopSearchTray => '系統匣 背景 關閉視窗';
+
+  @override
   String get desktopSessionsEndThisComputer => '這會讓此電腦登出此電話系統。之後可以重新登入。';
 
   @override
   String get desktopSessionsThisComputer => '此電腦';
+
+  @override
+  String get desktopSettingsKeyboard => '鍵盤快速鍵';
+
+  @override
+  String get desktopSettingsNoMatch => '沒有符合搜尋的設定。';
+
+  @override
+  String get desktopSettingsSearch => '搜尋設定';
+
+  @override
+  String get desktopSettingsSound => '聲音';
 
   @override
   String get desktopSetupPasskey => '在此電腦上使用密碼金鑰';
@@ -6093,10 +6225,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopSignOutSystem => '登出此電話系統';
+
+  @override
   String get desktopStartAtSignIn => '登入這台電腦時啟動 NeoPBX';
 
   @override
   String get desktopStartTitle => '啟動和電話連結';
+
+  @override
+  String get desktopStartup => '登入時啟動';
 
   @override
   String get desktopStripAskBeforeCall => '從側邊列撥號前先詢問';

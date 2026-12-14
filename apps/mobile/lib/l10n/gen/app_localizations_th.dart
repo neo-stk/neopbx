@@ -1551,6 +1551,12 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopCallPageTitle => 'หน้าสำหรับสายเรียกเข้า';
 
   @override
+  String get desktopClearSearch => 'ล้างการค้นหา';
+
+  @override
+  String get desktopCloseToTray => 'ทำงานต่อเมื่อปิดหน้าต่าง';
+
+  @override
   String get desktopDock => 'ยึด';
 
   @override
@@ -1721,6 +1727,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopPasskeyNone => 'ไม่พบพาสคีย์สำหรับระบบโทรศัพท์นี้บนคอมพิวเตอร์เครื่องนี้';
 
   @override
+  String get desktopPhoneLinks => 'เปิดลิงก์โทรศัพท์ด้วย NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'ผู้ดูแลระบบของคุณตั้งค่าบางรายการไว้สำหรับคอมพิวเตอร์เครื่องนี้';
 
   @override
@@ -1777,11 +1786,65 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopSameAsComputer => 'เหมือนคอมพิวเตอร์';
 
   @override
+  String get desktopSearchAccount => 'บัญชี เซิร์ฟเวอร์ ที่อยู่';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM เว็บไซต์ เบราว์เซอร์ ผู้โทร';
+
+  @override
+  String get desktopSearchChat => 'แชต ตัวอย่าง ความเป็นส่วนตัว การแจ้งเตือน';
+
+  @override
+  String get desktopSearchClipboard => 'คลิปบอร์ด วาง หมายเลข';
+
+  @override
+  String get desktopSearchDock => 'จอภาพ หน้าจอ จัดชิด ตำแหน่ง';
+
+  @override
+  String get desktopSearchLogout => 'ออกจากระบบ ตัดการเชื่อมต่อ';
+
+  @override
+  String get desktopSearchPrinter => 'เครื่องพิมพ์ พิมพ์ แฟกซ์ คิว';
+
+  @override
+  String get desktopSearchShortcut => 'ทางลัด แป้นพิมพ์ลัด ปุ่มลัด';
+
+  @override
+  String get desktopSearchSound => 'เสียงเรียกเข้า ลำโพง หูฟัง เอาต์พุต อุปกรณ์เสียง';
+
+  @override
+  String get desktopSearchStartup => 'เริ่มต้นอัตโนมัติ เข้าสู่ระบบ';
+
+  @override
+  String get desktopSearchStatus => 'สถานะ พร้อมใช้งาน ห้ามรบกวน';
+
+  @override
+  String get desktopSearchSupport => 'สนับสนุน ช่วยเหลือ แก้ไขปัญหา บันทึก';
+
+  @override
+  String get desktopSearchTheme => 'ธีม สี การแสดงผล โหมดกลางคืน';
+
+  @override
+  String get desktopSearchTray => 'ถาด เบื้องหลัง ปิดหน้าต่าง';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'การดำเนินการนี้จะออกจากระบบคอมพิวเตอร์เครื่องนี้จากระบบโทรศัพท์นี้ คุณลงชื่อเข้าใช้ใหม่ได้ภายหลัง';
 
   @override
   String get desktopSessionsThisComputer => 'คอมพิวเตอร์เครื่องนี้';
+
+  @override
+  String get desktopSettingsKeyboard => 'แป้นพิมพ์ลัด';
+
+  @override
+  String get desktopSettingsNoMatch => 'ไม่มีการตั้งค่าที่ตรงกับการค้นหา';
+
+  @override
+  String get desktopSettingsSearch => 'ค้นหาการตั้งค่า';
+
+  @override
+  String get desktopSettingsSound => 'เสียง';
 
   @override
   String get desktopSetupPasskey => 'ใช้พาสคีย์บนคอมพิวเตอร์เครื่องนี้';
@@ -1823,10 +1886,16 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'ออกจากระบบโทรศัพท์นี้';
+
+  @override
   String get desktopStartAtSignIn => 'เริ่ม NeoPBX เมื่อคุณลงชื่อเข้าใช้คอมพิวเตอร์เครื่องนี้';
 
   @override
   String get desktopStartTitle => 'การเริ่มและลิงก์โทรศัพท์';
+
+  @override
+  String get desktopStartup => 'เริ่มเมื่อเข้าสู่ระบบ';
 
   @override
   String get desktopStripAskBeforeCall => 'ถามก่อนโทรจากแถบ';

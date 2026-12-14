@@ -132,13 +132,18 @@
 
 {#snippet versionCell(v: Version)}{formatNumber(v.version)}{#if v.version === current}
 		<Status tone="good" label={t('callflows.version_live')} />{/if}{/snippet}
-{#snippet noteCell(v: Version)}{v.note}{/snippet}
+{#snippet noteCell(v: Version)}
+	{v.note}
+	{#if canEdit && v.sms_unavailable}<p>{v.sms_unavailable}</p>{/if}
+{/snippet}
 {#snippet whenCell(v: Version)}<Time value={v.published_at} />{/snippet}
 {#snippet byCell(v: Version)}{v.published_by}{/snippet}
 {#snippet actionsCell(v: Version)}
-	<Button size="sm" icon={ICONS.edit} onclick={() => void restore(v)}>{t('callflows.restore_short')}</Button>
+	<Button size="sm" icon={ICONS.edit} disabled={!!v.sms_unavailable} onclick={() => void restore(v)}
+		>{t('callflows.restore_short')}</Button
+	>
 	{#if v.version !== current}
-		<Button size="sm" icon={ICONS.history} onclick={() => void publishAgain(v)}
+		<Button size="sm" icon={ICONS.history} disabled={!!v.sms_unavailable} onclick={() => void publishAgain(v)}
 			>{t('callflows.rollback_short')}</Button
 		>
 	{/if}

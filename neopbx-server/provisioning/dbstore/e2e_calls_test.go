@@ -301,9 +301,28 @@ func TestASnomPhoneProvisionsFromTheDatabaseThroughThePhonesListener(t *testing.
 	if code, _ := newPhone(t, ua, roots, &other).fetch(own); code != 404 {
 		t.Errorf("a certificate of another MAC: %d", code)
 	}
+	without := newPhone(t, ua, roots, nil)
+	if code, _ := without.fetch(own); code != 404 {
+		t.Fatalf("no certificate before the reset: %d", code)
+	}
+	current, err := phones.Phone(ctx, ph.ID)
+	must(t, err)
+	must(t, db.InTx(ctx, func(tx *store.Tx) error {
+		return ResetCertificate(ctx, tx, &current, time.Now())
+	}))
 	set.ClientCertificates = prov.CertificatesRequire
 	if code, _ := newPhone(t, ua, roots, nil).fetch(own); code != 404 {
 		t.Errorf("no certificate under require: %d", code)
+	}
+	set.ClientCertificates = prov.CertificatesVerify
+	if code, _ := without.fetch(own); code != 200 {
+		t.Fatalf("no certificate after the reset: %d", code)
+	}
+	if code, _ := snom.fetch(own); code != 200 {
+		t.Fatalf("new certified fetch: %d", code)
+	}
+	if code, _ := without.fetch(own); code != 404 {
+		t.Errorf("no certificate after a new certified fetch: %d", code)
 	}
 	reasons := map[string]bool{}
 	all, _, err := phones.Fetches(ctx, prov.FetchFilter{AllDepartments: true, PhoneID: ph.ID}, 10, 0)

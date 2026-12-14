@@ -327,6 +327,42 @@ const HOURS_RESULT_KEY: Readonly<Record<string, string>> = {
 	holiday: 'officehours.state_holiday'
 };
 
+const CONSENT_KEY: Readonly<Record<string, string>> = {
+	asked: 'supervisor.path_flow_consent_asked',
+	yes: 'recordings.yes',
+	no: 'recordings.no',
+	no_answer: 'callflows.test_no_answer',
+	failed: 'supervisor.path_flow_consent_failed'
+};
+
+const FLOW_MESSAGE_KEY: Readonly<Record<string, string>> = {
+	sms: 'supervisor.path_flow_message_sms',
+	mail: 'supervisor.path_flow_message_mail',
+	chat_post: 'supervisor.path_flow_message_chat_post',
+	webhook_event: 'supervisor.path_flow_message_webhook_event'
+};
+
+const FLOW_MESSAGE_WHY_KEY: Readonly<Record<string, string>> = {
+	chat_body_empty: 'api_errors.chat_body_empty',
+	chat_body_too_long: 'api_errors.chat_body_too_long',
+	chat_channel_off: 'api_errors.chat_channel_off',
+	chat_contact_not_found: 'api_errors.chat_contact_not_found',
+	chat_contact_not_reachable: 'api_errors.chat_contact_not_reachable',
+	chat_contact_opted_out: 'api_errors.chat_contact_opted_out',
+	chat_number_invalid: 'api_errors.chat_number_invalid',
+	chat_sms_call_instead: 'api_errors.chat_sms_call_instead',
+	chat_sms_not_allowed: 'api_errors.chat_sms_not_allowed',
+	chat_sms_number_not_found: 'api_errors.chat_sms_number_not_found',
+	no_chat: 'api_errors.chat_channel_off',
+	invalid_recipient: 'api_errors.chat_number_invalid',
+	invalid_text: 'supervisor.path_flow_message_why_invalid_text',
+	barred: 'supervisor.path_flow_message_why_barred',
+	flow_hour: 'supervisor.path_flow_message_why_flow_hour',
+	recipient_day: 'supervisor.path_flow_message_why_recipient_day',
+	draft: 'supervisor.path_flow_message_why_draft',
+	error: 'supervisor.path_flow_message_why_error'
+};
+
 export function buildCallPath(
 	c: Call,
 	names: CallNameLookup,
@@ -468,6 +504,38 @@ export function buildCallPath(
 				steps.push({ at: s.started_at, title: rgLabel, detail, kind: 'step' });
 				break;
 			}
+			case 'call_flow_consent':
+				steps.push({
+					at: s.started_at,
+					title: t('supervisor.path_flow_consent'),
+					detail: t(CONSENT_KEY[s.result] ?? 'supervisor.path_flow_consent_failed'),
+					kind: 'step'
+				});
+				break;
+			case 'call_flow_draft':
+				// The call tried a flow's draft from one's own phone
+				steps.push({
+					at: s.started_at,
+					title: t('supervisor.path_flow_message_why_draft'),
+					detail: s.target_name ?? '',
+					kind: 'step'
+				});
+				break;
+			case 'call_flow_message': {
+				// A text, mail, post or event a call flow did not send (P99):
+				// detail is the kind and why, "sms:flow_hour"
+				const [what = '', why = ''] = s.detail.split(':');
+				const titleKey = FLOW_MESSAGE_KEY[what];
+				const title = titleKey ? t(titleKey) : s.detail;
+				const whyKey = FLOW_MESSAGE_WHY_KEY[why];
+				steps.push({
+					at: s.started_at,
+					title,
+					detail: t(whyKey ?? 'supervisor.path_flow_message_why_unknown'),
+					kind: 'step'
+				});
+				break;
+			}
 			case 'voicemail': {
 				const vmLabel = [s.target_name || t('supervisor.path_voicemail'), s.target_number]
 					.filter(Boolean)
@@ -548,6 +616,15 @@ export function buildCallPath(
 								: t('supervisor.path_fax_none');
 				const detail = [durText, heard].filter(Boolean).join(', ');
 				steps.push({ at: s.started_at, title: t('supervisor.path_fax_detect'), detail, kind: 'step' });
+				break;
+			}
+			case 'tag': {
+				steps.push({
+					at: s.started_at,
+					title: t('supervisor.path_tag', { tag: s.detail }),
+					detail: '',
+					kind: 'step'
+				});
 				break;
 			}
 			case 'park': {

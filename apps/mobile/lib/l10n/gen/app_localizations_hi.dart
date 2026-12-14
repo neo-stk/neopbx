@@ -1556,6 +1556,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopCallPageTitle => 'आने वाली कॉल के लिए पेज';
 
   @override
+  String get desktopClearSearch => 'खोज साफ़ करें';
+
+  @override
+  String get desktopCloseToTray => 'बंद करने पर भी चलाते रहें';
+
+  @override
   String get desktopDock => 'डॉक करें';
 
   @override
@@ -1731,6 +1737,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopPasskeyNone => 'इस कंप्यूटर पर इस फ़ोन सिस्टम के लिए कोई पासकी नहीं मिली।';
 
   @override
+  String get desktopPhoneLinks => 'फ़ोन लिंक NeoPBX में खोलें';
+
+  @override
   String get desktopPolicyNote => 'आपके व्यवस्थापक ने इस कंप्यूटर के लिए इनमें से कुछ सेटिंग सेट की हैं।';
 
   @override
@@ -1787,11 +1796,65 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopSameAsComputer => 'कंप्यूटर के समान';
 
   @override
+  String get desktopSearchAccount => 'खाता सर्वर पता';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM वेबसाइट ब्राउज़र कॉलर';
+
+  @override
+  String get desktopSearchChat => 'चैट पूर्वावलोकन गोपनीयता सूचना';
+
+  @override
+  String get desktopSearchClipboard => 'क्लिपबोर्ड पेस्ट नंबर';
+
+  @override
+  String get desktopSearchDock => 'स्क्रीन मॉनिटर डॉक जगह';
+
+  @override
+  String get desktopSearchLogout => 'साइन आउट लॉग आउट डिस्कनेक्ट';
+
+  @override
+  String get desktopSearchPrinter => 'प्रिंटर प्रिंट फ़ैक्स कतार';
+
+  @override
+  String get desktopSearchShortcut => 'शॉर्टकट कुंजी कीबोर्ड';
+
+  @override
+  String get desktopSearchSound => 'घंटी रिंगटोन स्पीकर हेडसेट आउटपुट ऑडियो डिवाइस';
+
+  @override
+  String get desktopSearchStartup => 'स्टार्टअप अपने आप शुरू लॉगिन';
+
+  @override
+  String get desktopSearchStatus => 'स्थिति उपलब्धता परेशान न करें';
+
+  @override
+  String get desktopSearchSupport => 'सहायता मदद समस्या लॉग';
+
+  @override
+  String get desktopSearchTheme => 'थीम रंग डिस्प्ले रात मोड';
+
+  @override
+  String get desktopSearchTray => 'ट्रे पृष्ठभूमि विंडो बंद';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'यह इस कंप्यूटर को इस फ़ोन सिस्टम से साइन आउट कर देता है। आप बाद में फिर साइन इन कर सकते हैं।';
 
   @override
   String get desktopSessionsThisComputer => 'यह कंप्यूटर';
+
+  @override
+  String get desktopSettingsKeyboard => 'कीबोर्ड शॉर्टकट';
+
+  @override
+  String get desktopSettingsNoMatch => 'खोज से कोई सेटिंग मेल नहीं खाती।';
+
+  @override
+  String get desktopSettingsSearch => 'सेटिंग खोजें';
+
+  @override
+  String get desktopSettingsSound => 'ध्वनि';
 
   @override
   String get desktopSetupPasskey => 'इस कंप्यूटर पर पासकी इस्तेमाल करें';
@@ -1833,10 +1896,16 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'इस फ़ोन सिस्टम से साइन आउट करें';
+
+  @override
   String get desktopStartAtSignIn => 'इस कंप्यूटर में साइन इन करने पर NeoPBX शुरू करें';
 
   @override
   String get desktopStartTitle => 'शुरुआत और फ़ोन लिंक';
+
+  @override
+  String get desktopStartup => 'साइन इन पर शुरू करें';
 
   @override
   String get desktopStripAskBeforeCall => 'स्ट्रिप से कॉल करने से पहले पूछें';

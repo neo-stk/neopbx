@@ -51,6 +51,69 @@ test.describe('call flows as the owner', () => {
 		await expectNoAxeViolations(page);
 	});
 
+	test("the story counts the real calls at each step and way, and Call my phone rings one's own phone", async ({
+		page
+	}) => {
+		await openFlow(page, 'Order line');
+		const rows = story(page).locator(':scope > li');
+		await expect(rows.first()).not.toContainText(/calls?$/);
+		// The seeded server has no calls through the flow yet
+		const week = page.waitForResponse((r) => /\/api\/call-flows\/\d+\/figures\?days=7$/.test(r.url()));
+		await page.getByRole('combobox', { name: 'Calls' }).selectOption({ label: 'Calls of the last 7 days' });
+		expect((await week).ok()).toBe(true);
+		await expect(rows.first()).toContainText('0 calls');
+		// A month of calls: 12 came in, 9 of them took the way of a fitting entry
+		const id = /call-flows\/(\d+)/.exec(page.url())?.[1] ?? '';
+		const detail = (await (await page.request.get(`/api/call-flows/${id}`)).json()) as {
+			data: {
+				draft: { nodes: { id: string; type: string }[]; edges: { from: string; port: string; to: string }[] };
+			};
+		};
+		const { nodes, edges } = detail.data.draft;
+		const start = nodes.find((n) => n.type === 'start')?.id ?? '';
+		const ask = nodes.find((n) => n.type === 'input')?.id ?? '';
+		const fits = edges.find((e) => e.from === ask && e.port === 'valid');
+		await page.route('**/api/call-flows/*/figures?days=30', (route) =>
+			route.fulfill({
+				json: {
+					success: true,
+					data: {
+						days: 30,
+						calls: 12,
+						steps: { [start]: 12 },
+						ways: fits ? [{ from: fits.from, to: fits.to, calls: 9 }] : [],
+						results: { transfer: 12 }
+					}
+				}
+			})
+		);
+		await page.getByRole('combobox', { name: 'Calls' }).selectOption({ label: 'Calls of the last 30 days' });
+		await expect(rows.first()).toContainText('12 calls');
+		await expect(story(page).getByRole('button', { name: /^If the entry fits .*9 calls$/ })).toBeVisible();
+		await expectNoAxeViolations(page);
+		await page.getByRole('combobox', { name: 'Calls' }).selectOption({ label: 'Calls hidden' });
+		await expect(rows.first()).not.toContainText('12 calls');
+
+		await page.route('**/api/call-flows/*/call-me', (route) =>
+			route.fulfill({ json: { success: true, data: { call_id: 'c-e2e' } } })
+		);
+		await more(page, 'Call my phone with the draft');
+		await expect(page.getByText(/This draft can place calls and send HTTP requests/)).toBeVisible();
+		const ring = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/call-me$/);
+		await confirm(page, 'Call my phone with the draft', 'Call my phone with the draft');
+		await ring;
+		await expect(page.getByText('Your phone rings. Answer it to hear the draft.')).toBeVisible();
+	});
+
+	test('a failed destination list is not an empty list', async ({ page, problems }) => {
+		problems.allow.push(/http 503: GET .*\/api\/destinations\?|status of 503/);
+		await page.route('**/api/destinations*', (route) =>
+			route.fulfill({ status: 503, json: { success: false } })
+		);
+		await openFlow(page, 'Order line');
+		await expect(page.getByText('The destinations could not be loaded.').first()).toBeVisible();
+	});
+
 	test('the keyboard goes from step to step, opens one, and undo takes a change back', async ({ page }) => {
 		await openFlow(page, 'Order line');
 		await step(page, 'When someone calls').focus();
@@ -104,6 +167,8 @@ test.describe('call flows as the owner', () => {
 			await saveDraft(page);
 			await label.fill(old);
 			await saveDraft(page);
+			// The first save's sentence is still there: wait until nothing is left unsaved
+			await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 			const after = await (await page.request.get(`/api/call-flows/${id}`)).json();
 			expect(after.data.draft).toEqual(before.data.draft);
 		}
@@ -247,6 +312,72 @@ test.describe('call flows as the owner', () => {
 		});
 	});
 
+	test('a menu option is a key, what the caller hears and where it goes, without an expression', async ({
+		page
+	}) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E options');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('871');
+		await sheet.getByRole('radio', { name: /^Menu/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E options' })).toBeVisible();
+		await step(page, /^Ask for a key/).click();
+		const options = page.getByRole('group', { name: 'Options' });
+		// The ready-made menu's keys say their own prompts
+		await expect(options.getByRole('combobox', { name: 'What the caller hears' }).nth(1)).toHaveValue(
+			'ivr.option_support'
+		);
+		await options.getByRole('button', { name: 'Add an option' }).click();
+		const key = options.getByRole('combobox', { name: 'Key' }).nth(2);
+		const says = options.getByRole('combobox', { name: 'What the caller hears' }).nth(2);
+		await expect(key).toHaveValue('3');
+		// A key two options have cannot be picked
+		expect(await key.locator('option').allTextContents()).toEqual([
+			'3',
+			'4',
+			'5',
+			'6',
+			'7',
+			'8',
+			'9',
+			'0',
+			'*',
+			'#'
+		]);
+		await says.selectOption({ label: 'For accounts and billing, press 3.' });
+		await options.getByRole('combobox', { name: 'Where it goes' }).nth(2).selectOption({ index: 1 });
+		await key.selectOption('5');
+		await expect(says.locator('option:checked')).toHaveText('For accounts and billing, press 5.');
+		// No expression in sight: the greeting says no value, so it has no placeholders box
+		await expect(page.getByText(/key = '/)).toHaveCount(0);
+		await expect(page.getByRole('textbox', { name: /^Placeholders/ })).toHaveCount(0);
+		await saveDraft(page);
+
+		const id = /call-flows\/(\d+)/.exec(page.url())?.[1] ?? '';
+		const detail = (await (await page.request.get(`/api/call-flows/${id}`)).json()) as {
+			data: {
+				draft: {
+					nodes: { id: string; config: { options?: string[]; prompts?: unknown[] } }[];
+					edges: { from: string; port: string; to: string }[];
+				};
+				findings: { severity: string }[];
+			};
+		};
+		const menu = detail.data.draft.nodes.find((n) => n.id === 'menu');
+		expect(menu?.config.options).toEqual(['1', '2', '5']);
+		expect(menu?.config.prompts).toContainEqual({ prompt: 'ivr.option_accounts', vars: { key: "'5'" } });
+		expect(detail.data.draft.edges.some((e) => e.from === 'menu' && e.port === '5')).toBe(true);
+		expect(detail.data.findings.filter((f) => f.severity === 'error')).toEqual([]);
+
+		await options.getByRole('button', { name: 'Remove the option on 5' }).click();
+		await expect(options.getByRole('combobox', { name: 'Key' })).toHaveCount(2);
+		await expectNoAxeViolations(page);
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E options?', 'Delete');
+	});
+
 	test('a new flow from the ready-made menu opens in the designer and is deleted', async ({ page }) => {
 		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
 		await page.getByRole('button', { name: 'Add call flow' }).click();
@@ -303,6 +434,154 @@ test.describe('call flows as the owner', () => {
 		await expect(step(page, /^If no key comes,? or if a wrong key comes/)).toBeVisible();
 		await saveDraft(page);
 		await expect(page.getByText('The output Invalid leads nowhere.')).toHaveCount(0);
+	});
+
+	test('a queue check is added, one of its ways sent elsewhere, and tried with all agents busy', async ({
+		page
+	}) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E queue');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('877');
+		await sheet.getByRole('radio', { name: /^A short welcome/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E queue' })).toBeVisible();
+		await addStep(page, 'Add step after When someone calls', 'Check a queue');
+		await page.getByRole('combobox', { name: 'Queue' }).selectOption({ index: 1 });
+		await expect(step(page, /^Check the queue /)).toBeVisible();
+		// Every way goes on to what came after it, so the flow works at once
+		const nobody = page.getByRole('combobox', { name: 'If no agent is logged in' });
+		await expect(nobody).toHaveValue('welcome');
+		await nobody.selectOption({ label: 'Hang up' });
+		await expect(step(page, /^If no agent is logged in \(after: /)).toBeVisible();
+		await page.getByRole('button', { name: 'Try it' }).click();
+		const tryIt = dialog(page, 'Try it');
+		await tryIt.getByRole('combobox', { name: /^Queue / }).selectOption('nobody');
+		const req = nextRequest(page, 'POST', /\/api\/call-flows\/\d+\/test$/);
+		await tryIt.getByRole('button', { name: 'Run', exact: true }).click();
+		const body = bodyOf(await req);
+		expect(Object.values((body.script as { queues: Record<string, unknown> }).queues)).toEqual([
+			{ free: 0, logged_in: 0 }
+		]);
+		await expect(tryIt.getByText(/^Hears “Goodbye\.”/)).toBeVisible();
+		await tryIt.getByRole('button', { name: 'Close' }).first().click();
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E queue?', 'Delete');
+	});
+
+	test('an SMS and a webhook event are added in the story and listed by a try, which sends nothing', async ({
+		page
+	}) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E messages');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('875');
+		await sheet.getByRole('radio', { name: /^A short welcome/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E messages' })).toBeVisible();
+		await addStep(page, 'Add step after When someone calls', 'Send an SMS');
+		await expect(page.getByRole('textbox', { name: 'To', exact: true })).toHaveValue('{{caller.number}}');
+		await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Thanks for calling');
+		await expect(step(page, 'SMS to the caller: Thanks for calling')).toBeVisible();
+		await addStep(page, 'Add step after SMS to the caller: Thanks for calling', 'Tell the webhooks');
+		await page.getByRole('textbox', { name: 'Event name' }).fill('order_checked');
+		await expect(step(page, 'Tell the webhooks order_checked')).toBeVisible();
+		await page.getByRole('button', { name: 'Try it' }).click();
+		const tryIt = dialog(page, 'Try it');
+		await tryIt.getByRole('button', { name: 'Run', exact: true }).click();
+		await expect(tryIt.getByRole('heading', { name: 'Messages it would send' })).toBeVisible();
+		await expect(tryIt.getByText(/^SMS to \+\d+: Thanks for calling$/)).toBeVisible();
+		await expect(tryIt.getByText('Webhook event order_checked', { exact: true })).toBeVisible();
+		await tryIt.getByRole('button', { name: 'Close' }).first().click();
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E messages?', 'Delete');
+	});
+
+	test('a step runs another flow with a variable and goes on when it goes back', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E runs another');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('874');
+		await sheet.getByRole('radio', { name: /^A short welcome/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E runs another' })).toBeVisible();
+		await addStep(page, 'Add step after When someone calls', 'Run another flow');
+		const flowPick = page.getByRole('combobox', { name: 'Flow', exact: true });
+		// The flow itself is not offered
+		await expect(flowPick.locator('option', { hasText: 'E2E runs another' })).toHaveCount(0);
+		await flowPick.selectOption({ label: 'After hours messages (681)' });
+		await expect(step(page, 'Run the flow After hours messages (681)')).toBeVisible();
+		// Both ways go on to what came after it; one sent elsewhere splits them
+		await expect(page.getByRole('combobox', { name: 'When it goes back' })).toHaveValue('welcome');
+		await page.getByRole('combobox', { name: 'If it fails' }).selectOption({ label: 'Hang up' });
+		await expect(step(page, 'When it goes back')).toBeVisible();
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E runs another?', 'Delete');
+	});
+
+	test('a call is tagged and shown with another name', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E tags');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('873');
+		await sheet.getByRole('radio', { name: /^A short welcome/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E tags' })).toBeVisible();
+		await addStep(page, 'Add step after When someone calls', 'Tag the call');
+		await page.getByRole('textbox', { name: 'Tag', exact: true }).fill('order line');
+		await expect(step(page, 'Tag the call: order line')).toBeVisible();
+		await addStep(page, 'Add step after Tag the call: order line', 'Show the call as');
+		await expect(page.getByRole('textbox', { name: 'Name shown' })).toHaveValue('{{caller.name}}');
+		await page.getByRole('textbox', { name: 'Name shown' }).fill('VIP {{caller.name}}');
+		await expect(step(page, 'Show the call as: VIP {{caller.name}}')).toBeVisible();
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E tags?', 'Delete');
+	});
+
+	test('the survey after the call reads as a transfer with a way on after the call', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E survey');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('876');
+		await sheet.getByRole('radio', { name: /^Survey after the call/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E survey' })).toBeVisible();
+		await expect(step(page, /^Put the call through \(no destination chosen yet\)/)).toBeVisible();
+		await expect(step(page, 'After the call, if the other side hangs up first')).toBeVisible();
+		await expect(step(page, /^Ask for a key/)).toBeVisible();
+		// The way after the call is listed in the transfer's settings
+		await step(page, /^Put the call through/).click();
+		await expect(
+			page.getByRole('combobox', { name: 'After the call, if the other side hangs up first' })
+		).toHaveValue('survey');
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E survey?', 'Delete');
+	});
+
+	test('asking before recording reads as a choice with a key and the recording steps', async ({ page }) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E consent');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('875');
+		await sheet.getByRole('radio', { name: /^Ask before recording/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E consent' })).toBeVisible();
+		// Only the key 1 records (P100)
+		await expect(step(page, 'If they press 1')).toBeVisible();
+		await expect(step(page, 'Do not record the conversation')).toBeVisible();
+		await expect(step(page, 'Record the call once someone answers')).toBeVisible();
+		await step(page, 'Do not record the conversation').click();
+		await expect(page.getByText('Voice messages and speech input are recorded separately.')).toBeVisible();
+		await page.getByRole('combobox', { name: 'Recording' }).selectOption('yes');
+		await expect(step(page, 'Do not record the conversation')).toHaveCount(0);
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E consent?', 'Delete');
 	});
 });
 

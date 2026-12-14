@@ -45,6 +45,10 @@
 		newVariables?: boolean;
 		/** The catalogue's prompts by what they say; without them a prompt is typed as its key */
 		promptOptions?: Option[];
+		/** The queues the flow may check, for queue settings */
+		queues?: Option[];
+		/** The other flows a sub-flow step may run */
+		flows?: Option[];
 		onchange: (value: unknown) => void;
 	}
 
@@ -61,6 +65,8 @@
 		disabled = false,
 		newVariables = false,
 		promptOptions = [],
+		queues = [],
+		flows = [],
 		onchange
 	}: Props = $props();
 
@@ -104,7 +110,23 @@
 	}
 
 	const prompts = $derived(field.kind === 'prompts' ? itemRows(value) : []);
-	const multiline = $derived(field.name === 'body' || field.name === 'message' || field.name === 'numbers');
+	/**
+	 * Whether a prompt row asks for placeholders: its text has one, or it
+	 * has some already; a prompt that says no value has no box for them
+	 */
+	function hasPlaceholders(row: ItemRow): boolean {
+		if (row.vars.trim() || !promptOptions.length) return true;
+		const text = promptOptions.find((o) => o.value === row.value)?.label;
+		return text === undefined || /\{\w+\}/.test(text);
+	}
+	const multiline = $derived(['body', 'message', 'numbers', 'text'].includes(field.name));
+	// The body's hint is about the request's secrets; a mail's body has none
+	const hint = $derived(
+		(field.name === 'number' && field.kind === 'expression') ||
+			(field.name === 'body' && node.type !== 'http_request')
+			? undefined
+			: fieldHint(field.name)
+	);
 </script>
 
 {#snippet removeButton(i: number, what: string)}
@@ -167,7 +189,13 @@
 		value: o,
 		label: choiceLabel(o)
 	}))}
-	<Field {label} hint={fieldHint(field.name)} error={errorText} width="medium" required={field.required}>
+	<Field
+		{label}
+		hint={fieldHint(field.name)}
+		error={errorText}
+		width={field.name === 'record' ? 'host' : 'medium'}
+		required={field.required}
+	>
 		{#snippet children(f)}<Select
 				{...f}
 				{options}
@@ -222,6 +250,32 @@
 		</div>
 		{#if errorText}<p class="row-error">{errorText}</p>{/if}
 	</fieldset>
+{:else if field.kind === 'variables'}
+	<fieldset class="keys">
+		<legend>{label}</legend>
+		{#if variables.length}
+			<div class="keys-grid vars-grid">
+				{#each variables as v (v.name)}
+					<Checkbox
+						label={v.name}
+						inline
+						checked={list<string>(value).includes(v.name)}
+						{disabled}
+						onchange={(e) => {
+							const set = new Set(list<string>(value));
+							if (e.currentTarget.checked) set.add(v.name);
+							else set.delete(v.name);
+							onchange(variables.map((x) => x.name).filter((x) => set.has(x)));
+						}}
+					/>
+				{/each}
+			</div>
+		{:else}
+			<p class="row-hint">{t('callflows.variables_none')}</p>
+		{/if}
+		{#if variables.length && fieldHint(field.name)}<p class="row-hint">{fieldHint(field.name)}</p>{/if}
+		{#if errorText}<p class="row-error">{errorText}</p>{/if}
+	</fieldset>
 {:else if field.kind === 'destination'}
 	<Field {label} error={errorText} required={field.required}>
 		{#snippet children(f)}<DestinationPicker
@@ -233,10 +287,16 @@
 				onchange={(d) => onchange(d)}
 			/>{/snippet}
 	</Field>
-{:else if field.kind === 'schedule' || field.kind === 'extension'}
+{:else if ['schedule', 'extension', 'queue', 'flow'].includes(field.kind)}
 	{@const options = [
 		{ value: '', label: t('callflows.pick') },
-		...(field.kind === 'schedule' ? schedules : extensions)
+		...(field.kind === 'schedule'
+			? schedules
+			: field.kind === 'queue'
+				? queues
+				: field.kind === 'flow'
+					? flows
+					: extensions)
 	]}
 	<Field {label} error={errorText} width="host" required={field.required}>
 		{#snippet children(f)}<Select
@@ -312,7 +372,7 @@
 					/>
 				{/if}
 				{@render removeButton(i, label)}
-				{#if row.kind === 'prompt'}
+				{#if row.kind === 'prompt' && hasPlaceholders(row)}
 					<Input
 						class="row-wide"
 						aria-label={t('callflows.item_vars_of', { n: String(i + 1) })}
@@ -523,7 +583,8 @@
 		>
 	</fieldset>
 {:else}
-	<Field {label} hint={fieldHint(field.name)} error={errorText} required={field.required}>
+	<!-- The number hint is about the transfer's template, not a lookup's expression -->
+	<Field {label} {hint} error={errorText} required={field.required}>
 		{#snippet children(f)}
 			{#if multiline}
 				<Textarea
@@ -556,6 +617,10 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
 		gap: var(--space-1) var(--space-3);
+	}
+	.vars-grid {
+		grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+		overflow-wrap: anywhere;
 	}
 	.row {
 		display: grid;

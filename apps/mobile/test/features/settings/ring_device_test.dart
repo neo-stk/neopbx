@@ -15,6 +15,7 @@ import 'package:neopbx/features/settings/call_audio_service.dart';
 import 'package:neopbx/features/settings/settings_providers.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 /// A computer rings on the output picked in Settings (#1291), through the
 /// app's own Windows player and its channel to the runner.
@@ -70,6 +71,7 @@ Future<ProviderContainer> _settings(WidgetTester tester, {List<Override> overrid
   );
   container.read(routerProvider).go('/settings');
   await tester.pumpAndSettle();
+  await openSettingsTopic(tester, 'sound');
   await tester.scrollUntilVisible(
     find.byKey(const ValueKey('ring-device')),
     200,
@@ -183,6 +185,7 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
+    await openSettingsTopic(tester, 'sound');
     // The row would sit right under the ring tone.
     await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -193,6 +196,7 @@ void main() {
     final container = await pumpApp(tester, size: const Size(416, 900));
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
+    await openSettingsTopic(tester, 'sound');
     await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Ring tone'));
     await tester.pumpAndSettle();

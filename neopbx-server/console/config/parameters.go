@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -61,6 +62,15 @@ func (c *Config) Parameters(saved map[string]string) []Parameter {
 		if s.Saved != "" {
 			if v, ok := saved[s.Saved]; ok && strings.TrimSpace(v) != "" {
 				p.Source, p.Value = SourceSaved, strings.TrimSpace(v)
+			}
+		}
+		if p.Name == "NEOPBX_SESSION_IDLE_SECONDS" || p.Name == "NEOPBX_SESSION_MAX_SECONDS" {
+			minimum := int64(MinIdleSeconds)
+			if p.Name == "NEOPBX_SESSION_MAX_SECONDS" {
+				minimum = MinSessionAgeSeconds
+			}
+			if seconds, err := strconv.ParseInt(p.Value, 10, 64); err == nil {
+				p.Value = strconv.FormatInt(SessionLimit(seconds, minimum), 10)
 			}
 		}
 		p.Set = p.Value != ""

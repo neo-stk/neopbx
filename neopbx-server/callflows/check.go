@@ -3,11 +3,14 @@ package callflows
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
@@ -87,6 +90,15 @@ const (
 	FindNoTTS           = "text_to_speech_not_available"
 	FindDigits          = "digits_range_invalid"
 	FindMethodBody      = "body_not_allowed"
+	FindQueue           = "queue_invalid"
+	FindEventName       = "event_name_invalid"
+	FindFlow            = "flow_invalid"
+	FindTag             = "tag_invalid"
+	// FindRecordWithoutYes: a step that records the call is reached when
+	// the caller says nothing or presses a wrong key, so silence counts as
+	// agreement (P100).
+	FindRecordWithoutYes = "record_without_yes"
+	FindConsentQuestion  = "consent_question"
 )
 
 // FindingCodes lists every code, so a test can check each has its
@@ -96,7 +108,7 @@ var FindingCodes = []string{FindFormat, FindNoStart, FindManyStarts, FindTooMany
 	FindVariableType, FindTooManyVars, FindEdgeFrom, FindEdgeTo, FindEdgePort, FindEdgeTwice, FindPortOpen,
 	FindUnreachable, FindLoop, FindQuickLoop, FindLimits, FindTimeZone, FindLanguage, FindLanguageSounds, FindSelfTransfer, FindFlowRound, FindPrompt, FindPromptVar, FindItem,
 	FindDestination, FindSchedule, FindExtension, FindProvider, FindSecret, FindKey, FindBranch, FindTime, FindDate,
-	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody}
+	FindNumber, FindHeader, FindPath, FindNoSpeech, FindNoTTS, FindDigits, FindMethodBody, FindQueue, FindEventName, FindFlow, FindTag, FindRecordWithoutYes, FindConsentQuestion}
 
 // Env is what the check asks the server: whether the prompts,
 // destinations, schedules, extensions and secrets a document names
@@ -114,6 +126,12 @@ type Env struct {
 	// Extension reports whether an extension with this id exists for the
 	// flow.
 	Extension func(id string) bool
+	// Queue reports whether a queue with this id exists and is in the
+	// flow's reach.
+	Queue func(id string) bool
+	// Flow reports whether another flow with this id exists and is in the
+	// flow's reach; the flow itself is not another.
+	Flow func(id string) bool
 	// Self is the flow's own id: a transfer or a fallback to it starts the
 	// flow again from the top, which is warned about (#1013).
 	Self string
@@ -157,11 +175,13 @@ var (
 	reVariable = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 	rePrompt   = regexp.MustCompile(`^[a-z0-9_]+(\.[a-z0-9_]+)+$`)
 	reLanguage = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
-	reClock    = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$`)
-	reE164     = regexp.MustCompile(`^\+[1-9][0-9]{4,14}$`)
-	reHeader   = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
-	rePath     = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,15}$`)
-	reBranch   = regexp.MustCompile(`^[a-z][a-z0-9_]{0,29}$`)
+	// reEventName is the name of a flow's webhook event: order_checked.
+	reEventName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
+	reClock     = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$`)
+	reE164      = regexp.MustCompile(`^\+[1-9][0-9]{4,14}$`)
+	reHeader    = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
+	rePath      = regexp.MustCompile(`^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,15}$`)
+	reBranch    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,29}$`)
 )
 
 // reservedPorts are port names a branch may not take.
@@ -194,7 +214,8 @@ type CompiledNode struct {
 	Component *Component
 	Config    any
 	// Next maps each output port to the node it leads to.
-	Next map[string]string
+	Next            map[string]string
+	invalidQuestion bool
 }
 
 // Expr returns a parsed expression of the program.
@@ -265,6 +286,7 @@ func Check(doc Document, env Env) (*Program, []Finding) {
 	c.edges()
 	c.configs()
 	c.graph()
+	c.recordWithoutYes()
 	if c.out == nil {
 		c.out = []Finding{}
 	}
@@ -449,7 +471,7 @@ func (c *checker) graph() {
 		}
 		c.node = cn
 		for _, p := range PortsOf(cn.Component, cn.Config) {
-			if _, ok := cn.Next[p]; !ok {
+			if _, ok := cn.Next[p]; !ok && !cn.Component.optional(p) {
 				c.err(FindPortOpen, "", map[string]string{"port": p})
 			}
 		}
@@ -635,7 +657,70 @@ func Targets(d Document) []calling.Destination {
 	return out
 }
 
+// MaxTagRunes is the longest tag of "Tag the call".
+const MaxTagRunes = 40
+
+// ValidTag reports whether a tag has 1 to MaxTagRunes characters and no
+// control characters.
+func ValidTag(tag string) bool {
+	tag = strings.TrimSpace(tag)
+	n := utf8.RuneCountInString(tag)
+	return n > 0 && n <= MaxTagRunes && !strings.ContainsFunc(tag, unicode.IsControl)
+}
+
 // toSelf reports whether a destination is the flow itself.
 func (c *checker) toSelf(d *calling.Destination) bool {
 	return d != nil && c.env.Self != "" && d.Kind == Kind && d.ID == c.env.Self
+}
+
+// noAnswerPorts are the ways of the steps that wait for the caller that
+// the caller takes without a clear answer: silence, a wrong key, speech
+// that matched nothing or failed.
+var noAnswerPorts = map[string][]string{TypeMenu: {"timeout", "invalid"}, TypeInput: {"timeout", "invalid"},
+	TypeSpeechInput: {"no_match", "error"}}
+
+// recordWithoutYes warns at each step that records the call ("yes") and
+// is reached from a way without a clear answer, through steps that do
+// not ask the caller again (P100).
+func (c *checker) recordWithoutYes() {
+	warned := map[string]bool{}
+	for _, id := range slices.Sorted(maps.Keys(c.prog.Nodes)) {
+		n := c.prog.Nodes[id]
+		for _, port := range noAnswerPorts[n.Type] {
+			for _, step := range c.recordingSteps(n.Next[port]) {
+				if !warned[step.ID] {
+					warned[step.ID] = true
+					c.node = step
+					c.add(SeverityWarning, FindRecordWithoutYes, "record", nil)
+					c.node = nil
+				}
+			}
+		}
+	}
+}
+
+func (c *checker) recordingSteps(start string) []*CompiledNode {
+	var steps []*CompiledNode
+	next := []string{start}
+	seen := map[string]bool{}
+	for len(next) > 0 {
+		at := next[0]
+		next = next[1:]
+		step := c.prog.Nodes[at]
+		if step == nil || seen[at] {
+			continue
+		}
+		seen[at] = true
+		if _, asks := noAnswerPorts[step.Type]; asks {
+			continue
+		}
+		if cfg, ok := step.Config.(*RecordCallConfig); ok {
+			if cfg.Record == "yes" {
+				steps = append(steps, step)
+			}
+			continue
+		}
+		next = append(next, slices.Sorted(maps.Values(step.Next))...)
+	}
+	return steps
 }

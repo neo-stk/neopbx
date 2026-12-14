@@ -140,6 +140,17 @@
         ],
         "type": "object"
        },
+       "CallFlowConfigChatPost": {
+        "additionalProperties": false,
+        "description": "The settings of a chat post component.",
+        "properties": {
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
        "CallFlowConfigCondition": {
         "additionalProperties": false,
         "description": "The settings of a condition component.",
@@ -223,6 +234,13 @@
           "type": "string"
          }
         },
+        "required": [],
+        "type": "object"
+       },
+       "CallFlowConfigGoBack": {
+        "additionalProperties": false,
+        "description": "The settings of a go back component.",
+        "properties": {},
         "required": [],
         "type": "object"
        },
@@ -489,6 +507,23 @@
         "required": [],
         "type": "object"
        },
+       "CallFlowConfigQueueStatus": {
+        "additionalProperties": false,
+        "description": "The settings of a queue status component.",
+        "properties": {
+         "longest_variable": {
+          "type": "string"
+         },
+         "queue_id": {
+          "type": "string"
+         },
+         "waiting_variable": {
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
        "CallFlowConfigRecord": {
         "additionalProperties": false,
         "description": "The settings of a record component.",
@@ -546,6 +581,34 @@
         "required": [],
         "type": "object"
        },
+       "CallFlowConfigRecordCall": {
+        "additionalProperties": false,
+        "description": "The settings of a record call component.",
+        "properties": {
+         "record": {
+          "enum": [
+           "yes",
+           "no"
+          ]
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "CallFlowConfigSendSMS": {
+        "additionalProperties": false,
+        "description": "The settings of a send sms component.",
+        "properties": {
+         "text": {
+          "type": "string"
+         },
+         "to": {
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
        "CallFlowConfigSet": {
         "additionalProperties": false,
         "description": "The settings of a set component.",
@@ -566,6 +629,17 @@
         "properties": {
          "language": {
           "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "CallFlowConfigShowCallerAs": {
+        "additionalProperties": false,
+        "description": "The settings of a show caller as component.",
+        "properties": {
+         "name": {
           "type": "string"
          }
         },
@@ -601,6 +675,42 @@
         "required": [],
         "type": "object"
        },
+       "CallFlowConfigSubFlow": {
+        "additionalProperties": false,
+        "description": "The settings of a sub flow component.",
+        "properties": {
+         "flow_id": {
+          "type": "string"
+         },
+         "inputs": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
+         },
+         "outputs": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "CallFlowConfigTagCall": {
+        "additionalProperties": false,
+        "description": "The settings of a tag call component.",
+        "properties": {
+         "tag": {
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
        "CallFlowConfigTransfer": {
         "additionalProperties": false,
         "description": "The settings of a transfer component.",
@@ -624,6 +734,24 @@
            "destination",
            "number"
           ]
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
+       "CallFlowConfigWebhookEvent": {
+        "additionalProperties": false,
+        "description": "The settings of a webhook event component.",
+        "properties": {
+         "event": {
+          "type": "string"
+         },
+         "variables": {
+          "items": {
+           "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
          }
         },
         "required": [],
@@ -746,7 +874,7 @@
           "type": "integer"
          },
          "max_mails": {
-          "description": "Mails one call may send, up to 10; 3 by default.",
+          "description": "Mails, texts, team chat posts and webhook events one call may send together, up to 10; 3 by default.",
           "type": "integer"
          },
          "max_requests": {
@@ -823,6 +951,12 @@
             "$ref": "#/$defs/CallFlowConfigLog"
            },
            {
+            "$ref": "#/$defs/CallFlowConfigSubFlow"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigGoBack"
+           },
+           {
             "$ref": "#/$defs/CallFlowConfigHTTPRequest"
            },
            {
@@ -832,7 +966,28 @@
             "$ref": "#/$defs/CallFlowConfigEmail"
            },
            {
+            "$ref": "#/$defs/CallFlowConfigSendSMS"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigChatPost"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigWebhookEvent"
+           },
+           {
             "$ref": "#/$defs/CallFlowConfigMakeCall"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigTagCall"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigShowCallerAs"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigRecordCall"
+           },
+           {
+            "$ref": "#/$defs/CallFlowConfigQueueStatus"
            },
            {
             "$ref": "#/$defs/CallFlowConfigExtensionStatus"
@@ -865,10 +1020,19 @@
            "set",
            "loop",
            "log",
+           "sub_flow",
+           "go_back",
            "http_request",
            "lookup",
            "email",
+           "send_sms",
+           "chat_post",
+           "webhook_event",
            "make_call",
+           "tag_call",
+           "show_caller_as",
+           "record_call",
+           "queue_status",
            "extension_status"
           ]
          },

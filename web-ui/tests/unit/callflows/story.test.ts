@@ -142,6 +142,13 @@ describe('edits', () => {
 		expect(others(doc)).toEqual(others(order));
 	});
 
+	test('a step with several ways added between two sends each way on to what came after', () => {
+		const { doc, id } = insertStep(order, cat, { from: 'start', port: 'next' }, comp('office_hours'));
+		for (const port of ['open', 'closed', 'break', 'holiday']) expect(targetOf(doc, id, port)).toBe('ask');
+		// All ways lead to one step, so the story reads on at the same depth
+		expect(story(doc).slice(0, 3)).toEqual(['start', id, 'ask']);
+	});
+
 	test('a step added where a way led nowhere takes that way', () => {
 		const open = { ...order, edges: order.edges.filter((e) => !(e.from === 'ask' && e.port === 'timeout')) };
 		const { doc, id } = insertStep(open, cat, { from: 'ask', port: 'timeout' }, comp('disconnect'));
@@ -257,6 +264,36 @@ describe('edits', () => {
 		expect(doc.variables.at(-1)).toEqual({ name: 'message', type: 'string', default: '' });
 		expect(ensureVariable(doc, 'message')).toBe(doc);
 		expect(ensureVariable(doc, 'Bad name')).toBe(doc);
+	});
+});
+
+describe('a way that may lead nowhere', () => {
+	// The transfer's after the call, as the server's catalogue has it now
+	const withAfter = {
+		...cat,
+		components: cat.components.map((c) =>
+			c.type === 'transfer' ? { ...c, ports: [{ name: 'after_call', optional: true }] } : c
+		)
+	};
+	const rows = (doc: FlowDocument) => storyRows(doc, withAfter).map(show);
+
+	test('is left out while it leads nowhere, and heads a branch when it leads on', () => {
+		expect(rows(order)).not.toContain('(open after_call)');
+		expect(rows(order)).toEqual(story(order));
+		const doc = jumpTo(order, { from: 'agent', port: 'after_call' }, 'goodbye');
+		const r = rows(doc);
+		const at = r.indexOf('    agent');
+		expect(r.slice(at, at + 3)).toEqual(['    agent', '      [after_call]', '        -> goodbye']);
+	});
+
+	test('a transfer added between two does not go on to what came after it', () => {
+		const { doc, id } = insertStep(
+			order,
+			withAfter,
+			{ from: 'start', port: 'next' },
+			withAfter.components.find((c) => c.type === 'transfer')!
+		);
+		expect(targetOf(doc, id, 'after_call')).toBe('');
 	});
 });
 

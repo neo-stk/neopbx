@@ -120,8 +120,13 @@ export function storyRows(doc: FlowDocument, cat: Catalogue | null): Row[] {
 				return;
 			}
 			placed.add(id);
-			const groups = wayGroups(doc, node, cat);
-			const single = groups.length === 1;
+			// A way that may lead nowhere (a transfer's after the call) is left
+			// out while it does, and heads a branch of its own when it leads on
+			const optional = optionalPorts(node, cat);
+			const groups = wayGroups(doc, node, cat).filter(
+				(g) => g.to !== '' || !g.ports.every((p) => optional.has(p))
+			);
+			const single = groups.length === 1 && !groups[0]?.ports.some((p) => optional.has(p));
 			rows.push({
 				kind: 'step',
 				key: `step:${id}`,
@@ -169,6 +174,12 @@ export function storyRows(doc: FlowDocument, cat: Catalogue | null): Row[] {
 		for (const n of rest) if (!placed.has(n.id)) sequence(n.id, 1, null);
 	}
 	return rows;
+}
+
+/** The ports of a node that may lead nowhere */
+export function optionalPorts(node: FlowNode, cat: Catalogue | null): Set<string> {
+	const comp = cat?.components.find((c) => c.type === node.type);
+	return new Set((comp?.ports ?? []).filter((p) => p.optional).map((p) => p.name));
 }
 
 /**
@@ -234,15 +245,10 @@ export function onlyFrom(doc: FlowDocument, id: string): Set<string> {
 	return out;
 }
 
-/** The first port of a node: where what came after a new step goes on */
-function firstPort(node: FlowNode, cat: Catalogue | null): string {
-	return portsOf(node, cat)[0] ?? '';
-}
-
 /**
- * Adds a step where a way leads. What the way led to before follows the
- * new step's first way on, so nothing after it is lost. Returns the new
- * document and the new node's id.
+ * Adds a step where a way leads. What the way led to before follows each
+ * of the new step's ways on, so nothing after it is lost and the flow
+ * works at once. Returns the new document and the new node's id.
  */
 export function insertStep(
 	doc: FlowDocument,
@@ -256,9 +262,14 @@ export function insertStep(
 	let next = added.doc;
 	if (config) next = { ...next, nodes: next.nodes.map((n) => (n.id === added.id ? { ...n, config } : n)) };
 	next = connect(next, at.from, at.port, added.id);
+	// Every way of the new step goes on to what came after it, so the flow
+	// works as it did until a way is sent elsewhere
 	const node = next.nodes.find((n) => n.id === added.id);
-	const port = node ? firstPort(node, cat) : '';
-	if (before && port) next = connect(next, added.id, port, before);
+	if (before && node) {
+		const optional = optionalPorts(node, cat);
+		for (const port of portsOf(node, cat))
+			if (!optional.has(port)) next = connect(next, added.id, port, before);
+	}
 	return { doc: next, id: added.id };
 }
 
@@ -493,8 +504,11 @@ export function pasteSteps(
 	}
 	if (before) {
 		const open: Way[] = [];
-		for (const n of nodes)
-			for (const p of portsOf(n, cat)) if (!targetOf(next, n.id, p)) open.push({ from: n.id, port: p });
+		for (const n of nodes) {
+			const optional = optionalPorts(n, cat);
+			for (const p of portsOf(n, cat))
+				if (!targetOf(next, n.id, p) && !optional.has(p)) open.push({ from: n.id, port: p });
+		}
 		const only = open.length === 1 ? open[0] : undefined;
 		if (only) next = connect(next, only.from, only.port, before);
 	}
@@ -509,7 +523,8 @@ export function wayInto(rows: readonly Row[], id: string): Way | null {
 
 /** Where a step added after a node goes: its single way on, or null when it has several or none */
 export function wayAfter(doc: FlowDocument, cat: Catalogue | null, node: FlowNode): Way | null {
-	const groups = wayGroups(doc, node, cat);
+	const optional = optionalPorts(node, cat);
+	const groups = wayGroups(doc, node, cat).filter((g) => !g.ports.every((p) => optional.has(p)));
 	const port = groups.length === 1 ? groups[0]?.ports[0] : undefined;
 	return port === undefined ? null : { from: node.id, port };
 }

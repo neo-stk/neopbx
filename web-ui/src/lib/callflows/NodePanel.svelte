@@ -15,6 +15,8 @@
 	import { ICONS } from '#lib/util/display.ts';
 	import type { FlowEditor } from './editor.svelte.ts';
 	import FieldEditor from './FieldEditor.svelte';
+	import { greetingOf, menuOptions, withGreeting } from './menu.ts';
+	import MenuOptions from './story/MenuOptions.svelte';
 	import { componentOf, connect, portsOf, pruneEdges, targetOf, updateNode } from './model.ts';
 	import { portLabel, textOf, TYPE_ABOUT_KEY, typeName } from './labels.ts';
 
@@ -29,8 +31,14 @@
 		findings: readonly Finding[];
 		extensions: readonly Option[];
 		schedules: readonly Option[];
+		queues?: Option[];
+		/** The other flows a sub-flow step may run */
+		flows?: Option[];
+		/** The catalogue's prompts, for what a menu's keys say */
+		promptOptions?: Option[];
 		departmentId: string;
 		readonly?: boolean;
+		smsReason?: string;
 		ondelete: (id: string) => void;
 		headingId?: string;
 	}
@@ -41,8 +49,12 @@
 		findings,
 		extensions,
 		schedules,
+		queues = [],
+		flows = [],
+		promptOptions = [],
 		departmentId,
 		readonly = false,
+		smsReason = '',
 		ondelete,
 		headingId
 	}: Props = $props();
@@ -53,6 +65,14 @@
 	const errors = $derived(own.filter((f) => f.severity === 'error'));
 	const warnings = $derived(own.filter((f) => f.severity === 'warning'));
 	const variables = $derived<readonly Variable[]>(editor.doc.variables);
+	/** The outputs set here; a menu's keys are set with their options */
+	const outputs = $derived(
+		node
+			? portsOf(node, catalogue).filter(
+					(p) => !(node.type === 'menu' && menuOptions(node).some((o) => o.key === p))
+				)
+			: []
+	);
 	const targets = $derived(
 		editor.doc.nodes
 			.filter((n) => n.type !== 'start')
@@ -103,18 +123,41 @@
 				</ul>
 			</Notice>
 		{/if}
+		{#if smsReason}<p>{smsReason}</p>{/if}
 		<Field label={t('callflows.label')} hint={t('callflows.label_hint')}>
 			{#snippet children(f)}<Input
 					{...f}
 					class="node-label"
 					value={node.label}
 					maxlength={80}
-					disabled={readonly}
+					disabled={readonly || !!smsReason}
 					oninput={(e) => setLabel(e.currentTarget.value)}
 				/>{/snippet}
 		</Field>
 		{#each comp?.fields ?? [] as field (field.name)}
-			{#if !(node.type === 'transfer' && field.name === 'destination' && node.config.target !== 'destination') && !(node.type === 'transfer' && field.name === 'number' && node.config.target !== 'number')}
+			{#if node.type === 'menu' && field.name === 'options'}
+				<!-- A menu's keys are set with their options (#1017) -->
+				<MenuOptions {editor} {node} {promptOptions} {targets} {readonly} onsend={setTarget} />
+			{:else if node.type === 'menu' && field.name === 'prompts'}
+				<FieldEditor
+					{node}
+					{field}
+					value={greetingOf(node)}
+					{variables}
+					providers={catalogue?.providers ?? []}
+					{extensions}
+					{schedules}
+					{promptOptions}
+					{findings}
+					{departmentId}
+					disabled={readonly}
+					onchange={(v) =>
+						editor.apply(
+							withGreeting(editor.doc, node, v as Record<string, unknown>[]),
+							`cfg:${node.id}:prompts`
+						)}
+				/>
+			{:else if !(node.type === 'transfer' && field.name === 'destination' && node.config.target !== 'destination') && !(node.type === 'transfer' && field.name === 'number' && node.config.target !== 'number')}
 				<FieldEditor
 					{node}
 					{field}
@@ -123,16 +166,19 @@
 					providers={catalogue?.providers ?? []}
 					{extensions}
 					{schedules}
+					{queues}
+					{flows}
+					{promptOptions}
 					{findings}
 					{departmentId}
-					disabled={readonly}
+					disabled={readonly || !!smsReason}
 					onchange={(v) => setField(field.name, v)}
 				/>
 			{/if}
 		{/each}
-		{#if portsOf(node, catalogue).length}
+		{#if outputs.length}
 			<h3 class="panel-sub">{t('callflows.outputs')}</h3>
-			{#each portsOf(node, catalogue) as port (port)}
+			{#each outputs as port (port)}
 				<Field label={t('callflows.output_of', { port: portLabel(node, port) })}>
 					{#snippet children(f)}<Select
 							{...f}

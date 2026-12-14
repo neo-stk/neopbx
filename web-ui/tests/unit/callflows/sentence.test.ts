@@ -19,7 +19,14 @@ const names: Names = {
 			'hours.closed': 'Our office is closed at the moment.',
 			'ivr.option_sales': 'For sales, press {key}.'
 		})[key],
-	destination: (kind, id) => (kind === 'ring_group' && id === '1' ? 'Support line (600)' : undefined),
+	destination: (kind, id) =>
+		kind === 'ring_group' && id === '1'
+			? 'Support line (600)'
+			: kind === 'queue' && id === '7'
+				? 'Support queue (801)'
+				: kind === 'call_flow' && id === '4'
+					? 'Customer check (711)'
+					: undefined,
 	schedule: (id) => (id === '1' ? 'Head office' : undefined),
 	extension: (id) => (id === '1' ? '200 Clara Fernhill' : undefined),
 	weekday: (d) => ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d] ?? '',
@@ -77,6 +84,75 @@ describe('sentence', () => {
 		expect(
 			sentence(node('play', { prompts: [{ prompt: 'ivr.option_sales', vars: { key: 'k' } }] }), names, t)
 		).toBe('Say “For sales, press k.”');
+	});
+
+	test('the queue check names the queue, and its ways say what the agents are doing', () => {
+		const q = node('queue_status', { queue_id: '7' });
+		expect(sentence(q, names, t)).toBe('Check the queue Support queue (801)');
+		expect(sentence(node('queue_status', { queue_id: '' }), names, t)).toBe(
+			'Check a queue (none chosen yet)'
+		);
+		expect(wayText(q, ['available'], t, names)).toBe('If an agent is free');
+		expect(wayText(q, ['busy', 'nobody'], t, names)).toBe(
+			'If all agents are busy or if no agent is logged in'
+		);
+	});
+
+	test('the recording step says whether the call is recorded', () => {
+		expect(sentence(node('record_call', { record: 'yes' }), names, t)).toBe(
+			'Record the call once someone answers'
+		);
+		expect(sentence(node('record_call', { record: 'no' }), names, t)).toBe('Do not record the conversation');
+	});
+
+	test('the message steps say what goes where', () => {
+		expect(
+			sentence(node('send_sms', { to: '{{caller.number}}', text: 'Your order\nhas shipped' }), names, t)
+		).toBe('SMS to the caller: Your order has shipped');
+		expect(sentence(node('send_sms', { to: '+493023125017', text: 'Call us back' }), names, t)).toBe(
+			'SMS to +493023125017: Call us back'
+		);
+		expect(sentence(node('send_sms', { to: '{{caller.number}}', text: '' }), names, t)).toBe(
+			'Send an SMS (no text yet)'
+		);
+		const long = 'x'.repeat(100);
+		expect(sentence(node('chat_post', { text: long }), names, t)).toBe(
+			`Post in the team chat: ${'x'.repeat(79)}…`
+		);
+		expect(sentence(node('webhook_event', { event: 'order_checked', variables: [] }), names, t)).toBe(
+			'Tell the webhooks order_checked'
+		);
+		expect(sentence(node('webhook_event', { event: '', variables: [] }), names, t)).toBe(
+			'Tell the webhooks (no name yet)'
+		);
+	});
+
+	test('a sub-flow names the flow it runs, and its way back reads as going back', () => {
+		const sub = node('sub_flow', { flow_id: '4', inputs: ['order'], outputs: ['state'] });
+		expect(sentence(sub, names, t)).toBe('Run the flow Customer check (711)');
+		expect(sentence(node('sub_flow', { flow_id: '', inputs: [], outputs: [] }), names, t)).toBe(
+			'Run another flow (none chosen yet)'
+		);
+		expect(wayText(sub, ['done'], t, names)).toBe('When it goes back');
+		expect(wayText(node('loop', { count: 3 }), ['done'], t, names)).toBe('After the last round');
+		expect(sentence(node('go_back', {}), names, t)).toBe('Go back to the flow that ran this one');
+	});
+
+	test('the tag and the name shown read in the sentence', () => {
+		expect(sentence(node('tag_call', { tag: ' order line ' }), names, t)).toBe('Tag the call: order line');
+		expect(sentence(node('tag_call', { tag: '' }), names, t)).toBe('Tag the call (no tag yet)');
+		expect(sentence(node('show_caller_as', { name: 'VIP {{caller.name}}' }), names, t)).toBe(
+			'Show the call as: VIP {{caller.name}}'
+		);
+	});
+
+	test('a lookup names where it looks', () => {
+		expect(sentence(node('lookup', { provider: 'phonebook', number: 'caller.number' }), names, t)).toBe(
+			'Look up caller.number in the phonebook'
+		);
+		expect(sentence(node('lookup', { provider: 'providers', number: 'caller.number' }), names, t)).toBe(
+			'Look up caller.number with the lookup providers'
+		);
 	});
 
 	test('the language step names the language', () => {

@@ -1554,6 +1554,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopCallPageTitle => 'Stránka pro příchozí hovory';
 
   @override
+  String get desktopClearSearch => 'Vymazat hledání';
+
+  @override
+  String get desktopCloseToTray => 'Po zavření nechat běžet';
+
+  @override
   String get desktopDock => 'Ukotvit';
 
   @override
@@ -1728,6 +1734,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopPasskeyNone => 'Na tomto počítači nebyl nalezen žádný přístupový klíč pro tuto telefonní ústřednu.';
 
   @override
+  String get desktopPhoneLinks => 'Otevírat telefonní odkazy v NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Správce nastavil některá z těchto nastavení pro tento počítač.';
 
   @override
@@ -1784,11 +1793,65 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopSameAsComputer => 'Podle počítače';
 
   @override
+  String get desktopSearchAccount => 'účet server adresa';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM web prohlížeč volající';
+
+  @override
+  String get desktopSearchChat => 'chat náhled soukromí upozornění';
+
+  @override
+  String get desktopSearchClipboard => 'schránka vložit číslo';
+
+  @override
+  String get desktopSearchDock => 'obrazovka monitor ukotvení pozice';
+
+  @override
+  String get desktopSearchLogout => 'odhlásit odhlášení odpojit';
+
+  @override
+  String get desktopSearchPrinter => 'tiskárna tisk fax fronta';
+
+  @override
+  String get desktopSearchShortcut => 'klávesová zkratka kombinace kláves';
+
+  @override
+  String get desktopSearchSound => 'zvonění vyzvánění reproduktor sluchátka výstup zvuk zařízení';
+
+  @override
+  String get desktopSearchStartup => 'automatické spuštění start přihlášení';
+
+  @override
+  String get desktopSearchStatus => 'přítomnost dostupnost nerušit';
+
+  @override
+  String get desktopSearchSupport => 'podpora nápověda potíže protokoly';
+
+  @override
+  String get desktopSearchTheme => 'motiv vzhled barva noční režim';
+
+  @override
+  String get desktopSearchTray => 'oznamovací oblast pozadí zavřít okno';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Tímto se tento počítač odhlásí z této telefonní ústředny. Později se můžete znovu přihlásit.';
 
   @override
   String get desktopSessionsThisComputer => 'Tento počítač';
+
+  @override
+  String get desktopSettingsKeyboard => 'Klávesové zkratky';
+
+  @override
+  String get desktopSettingsNoMatch => 'Hledání neodpovídá žádné nastavení.';
+
+  @override
+  String get desktopSettingsSearch => 'Hledat nastavení';
+
+  @override
+  String get desktopSettingsSound => 'Zvuk';
 
   @override
   String get desktopSetupPasskey => 'Použít přístupový klíč na tomto počítači';
@@ -1831,10 +1894,16 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Odhlásit se z této ústředny';
+
+  @override
   String get desktopStartAtSignIn => 'Spouštět NeoPBX po přihlášení k tomuto počítači';
 
   @override
   String get desktopStartTitle => 'Spuštění a telefonní odkazy';
+
+  @override
+  String get desktopStartup => 'Spustit při přihlášení';
 
   @override
   String get desktopStripAskBeforeCall => 'Před voláním z lišty se zeptat';

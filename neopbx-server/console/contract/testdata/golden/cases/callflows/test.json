@@ -187,6 +187,7 @@
       ],
       "inputs_used": 0,
       "mails": [],
+      "messages": [],
       "path": [
        "start",
        "bye"
