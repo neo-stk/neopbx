@@ -532,6 +532,52 @@ void main() {
     expect(printer.removed, ['letter']);
   }, variant: linux);
 
+  testWidgets('popup closed while sending keeps the printout until the send ends', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    expect(find.text('Sending'), findsOneWidget);
+    popup.act({'action': 'close'});
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    expect(container.read(faxPrinterProvider).waiting, isEmpty);
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 1);
+    repo.reply.complete();
+    await _settle(tester);
+    expect(printer.removed, ['letter']);
+    expect(container.read(faxPrinterProvider).count, 0);
+  }, variant: linux);
+
+  testWidgets('popup closed while sending gives the printout back when the send fails', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    popup.act({'action': 'close'});
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).waiting, isEmpty);
+    repo.reply.completeError(const ApiException(ApiFailure.network));
+    await _settle(tester);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'letter');
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 2);
+  }, variant: linux);
+
   testWidgets('popup leaves a second print waiting unless Add pages is chosen', (tester) async {
     final printer = _Printer();
     final popup = _Popup();
