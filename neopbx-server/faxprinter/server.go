@@ -552,7 +552,12 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
 	case path == "/agent/quit" && r.Method == http.MethodPost && s.Quit != nil:
-		if !s.Jobs.stopIfIdle() {
+		// ?discard=1: the person removes the app (the uninstaller), and the printouts go with it
+		if r.URL.Query().Get("discard") == "1" {
+			s.Jobs.quit("pause")
+			s.Jobs.quit("discard")
+			s.Jobs.stopIfIdle()
+		} else if !s.Jobs.stopIfIdle() {
 			w.WriteHeader(http.StatusConflict)
 			return
 		}

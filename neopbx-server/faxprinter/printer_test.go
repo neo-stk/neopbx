@@ -1296,3 +1296,21 @@ func TestRefusedRequestsLogNoClientTextAndFewAMinute(t *testing.T) {
 		t.Fatalf("the next minute: %q", last)
 	}
 }
+
+// The uninstaller removes the app: the program at sign-in ends with the
+// printouts it holds, and their count is not a loss to report later.
+func TestUninstallingEndsTheProgramAtSignInWithItsPrintouts(t *testing.T) {
+	dir := t.TempDir()
+	server, jobs := startServer(t, 10<<20)
+	server.Background = true
+	jobs.KeepHeld(dir, nil)
+	quit := make(chan struct{}, 2)
+	server.Quit = func() { quit <- struct{}{} }
+	jobs.put(&Printout{ID: "held"})
+	if got := app(t, server, http.MethodPost, "/agent/quit?discard=1").StatusCode; got != http.StatusNoContent || len(quit) != 1 {
+		t.Fatalf("quit with discard: %d, quit %d", got, len(quit))
+	}
+	if lost := TakeLost(dir); lost != 0 {
+		t.Fatalf("the discarded printouts count as %d lost", lost)
+	}
+}

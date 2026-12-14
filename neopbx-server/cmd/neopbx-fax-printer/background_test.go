@@ -403,3 +403,28 @@ func TestTheProgramAtSignInSaysHowManyPrintoutsWereLost(t *testing.T) {
 		t.Fatalf("lost %d after the app took it", n)
 	}
 }
+
+// Removing the printer ends the program at sign-in.
+func TestRemovingThePrinterEndsTheProgramAtSignIn(t *testing.T) {
+	if !canStartAgent() || runtime.GOOS != "linux" {
+		t.Skip("the background printer on Linux, unelevated")
+	}
+	home, dir := t.TempDir(), t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	_, done := startProgram(t, dir)
+	waitLive(t, dir)
+	cmd := exec.Command(os.Args[0], "remove", "--dir", dir)
+	// No print system: the test leaves the computer's own queues alone
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "HOME="+home, "XDG_CONFIG_HOME=", "CUPS_SERVER="+filepath.Join(home, "no-cups"))
+	out, _ := cmd.CombinedOutput()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the program at sign-in still runs after remove: %s", out)
+	}
+	if liveAgent(dir) != nil {
+		t.Fatal("a program still answers")
+	}
+}

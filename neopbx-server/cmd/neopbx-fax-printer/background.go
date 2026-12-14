@@ -118,12 +118,16 @@ func proves(a agentInfo) bool {
 	return hmac.Equal([]byte(answer.Proof), []byte(faxprinter.TokenProof(a.Token, nonce)))
 }
 
-func stopAgent(dir string) error {
+func stopAgent(dir string, discard bool) error {
 	a := liveAgent(dir)
 	if a == nil {
 		return nil
 	}
-	req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/app/agent/quit", a.Port), nil)
+	url := fmt.Sprintf("http://127.0.0.1:%d/app/agent/quit", a.Port)
+	if discard {
+		url += "?discard=1"
+	}
+	req, _ := http.NewRequest(http.MethodPost, url, nil)
 	req.Header.Set("Authorization", "Bearer "+a.Token)
 	c := &http.Client{Timeout: 5 * time.Second}
 	res, err := c.Do(req)
@@ -394,7 +398,7 @@ func backgroundCmd(args []string) int {
 	}
 	a := autostart(*dir, extra...)
 	if args[0] == "off" {
-		if err := stopAgent(*dir); err != nil {
+		if err := stopAgent(*dir, false); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
