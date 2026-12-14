@@ -113,6 +113,7 @@
 	"desktop.fax_remove": "Supprimer l'imprimante",
 	"desktop.fax_state_needs_admin": "Un administrateur ajoute une fois l'imprimante fax pour ton compte.",
 	"desktop.fax_state_no_spooler": "Cet ordinateur n'a pas de système d'impression. Installez CUPS pour utiliser l'imprimante fax.",
+	"desktop.fax_state_profile_mismatch": "Pour utiliser l’imprimante fax, lancez NeoPBX sans --profile ou demandez à votre administrateur d’utiliser le dossier AppData local.",
 	"desktop.fax_state_signed_out": "L'imprimante apparaît dès que vous êtes connecté à un système téléphonique où vous pouvez envoyer des fax.",
 	"desktop.fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
 	"desktop.fax_state_busy": "Installation de l'imprimante",

@@ -33,6 +33,32 @@ func TestHelloDistinguishesEmptyWaitingAndUnknown(t *testing.T) {
 	}
 }
 
+func TestReinstallRestoresRegistrationForTheUninstaller(t *testing.T) {
+	dir := t.TempDir()
+	state, err := faxprinter.LoadState(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	printer := control(dir, &state, faxprinter.Registration{}, true, nil, nil)
+	if err := printer.OnRegistered(true, faxprinter.PrinterName); err != nil {
+		t.Fatal(err)
+	}
+	registered := state
+	if err := faxprinter.Forget(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := printer.OnRegistered(true, faxprinter.PrinterName); err != nil {
+		t.Fatal(err)
+	}
+	if !faxprinter.HasState(dir) {
+		t.Fatal("the uninstaller would skip the reinstalled printer")
+	}
+	saved, err := faxprinter.LoadState(dir)
+	if err != nil || !saved.Registered || saved != registered {
+		t.Fatalf("restored %+v, want %+v: %v", saved, registered, err)
+	}
+}
+
 func TestRegistrationWriteFailureCanBeRetried(t *testing.T) {
 	dir := t.TempDir()
 	state, err := faxprinter.LoadState(dir)

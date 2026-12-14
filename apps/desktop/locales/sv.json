@@ -113,6 +113,7 @@
 	"desktop.fax_remove": "Ta bort skrivaren",
 	"desktop.fax_state_needs_admin": "En administratör lägger till faxskrivaren för ditt konto en gång.",
 	"desktop.fax_state_no_spooler": "Den här datorn har inget utskriftssystem. Installera CUPS för att använda faxskrivaren.",
+	"desktop.fax_state_profile_mismatch": "Starta NeoPBX utan --profile eller be administratören att använda den lokala AppData-mappen för att kunna använda faxskrivaren.",
 	"desktop.fax_state_signed_out": "Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.",
 	"desktop.fax_state_policy_off": "Din administratör har stängt av faxskrivaren.",
 	"desktop.fax_state_busy": "Konfigurerar skrivaren",

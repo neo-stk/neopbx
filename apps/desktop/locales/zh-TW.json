@@ -113,6 +113,7 @@
 	"desktop.fax_remove": "移除印表機",
 	"desktop.fax_state_needs_admin": "管理員會為你的帳號新增一次傳真印表機。",
 	"desktop.fax_state_no_spooler": "這台電腦沒有列印系統。請安裝 CUPS 以使用傳真印表機。",
+	"desktop.fax_state_profile_mismatch": "若要使用傳真印表機，請在啟動 NeoPBX 時省略 --profile，或請管理員使用本機的 AppData 資料夾。",
 	"desktop.fax_state_signed_out": "登入可傳送傳真的電話系統後，印表機就會出現。",
 	"desktop.fax_state_policy_off": "管理員已關閉傳真印表機。",
 	"desktop.fax_state_busy": "正在設定印表機",

@@ -113,6 +113,7 @@
 	"desktop.fax_remove": "Printer verwijderen",
 	"desktop.fax_state_needs_admin": "Een beheerder voegt de faxprinter eenmaal toe voor je account.",
 	"desktop.fax_state_no_spooler": "Deze computer heeft geen afdruksysteem. Installeer CUPS om de faxprinter te gebruiken.",
+	"desktop.fax_state_profile_mismatch": "Start NeoPBX zonder --profile of vraag je beheerder de lokale AppData-map te gebruiken om de faxprinter te kunnen gebruiken.",
 	"desktop.fax_state_signed_out": "De printer verschijnt zodra je bent aangemeld bij een telefoonsysteem waarvan je faxen mag versturen.",
 	"desktop.fax_state_policy_off": "Je beheerder heeft de faxprinter uitgeschakeld.",
 	"desktop.fax_state_busy": "Printer wordt ingesteld",

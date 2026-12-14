@@ -1,9 +1,8 @@
 # Print to fax from the desktop
 
 The [native desktop app](mobile.md#the-desktop-app) and the [Electron app](apps.md) both bring a
-printer named **NeoPBX Fax**. A person prints from any program to it; the fax sender of the
-phone system on screen opens with the pages, and
-they go out as a fax through the phone system they are signed in to, over the send route of
+printer named **NeoPBX Fax**. Print from any program to see the pages and choose where they go.
+The app sends them through the phone system you are signed in to, over the send route of
 [fax.md](fax.md). No driver is
 installed: on Linux and macOS the printer is an IPP Everywhere printer on the loopback address
 that the system's own driverless printing drives; on Windows it is Windows' own Microsoft Print To
@@ -147,7 +146,7 @@ What the native app does:
 - keep the secret sealed in the system's key store (else a file of the account's only), replace it
   when the answer of `POST /app/printer` has `secret_changed` (with `secret`, missing or empty to delete it), and
   never write it into a log;
-- follow the events: hand a new printout to its fax sender, and tell the person why on `refused`;
+- follow the events: show a new printout in a separate window, and tell the person why on `refused`;
 - give its fax sender the printout's pages as a document (`GET /app/printouts/{id}/fax.tif`), the
   next waiting one when the person asks (**Add its pages to this fax**), and offer printouts that
   waited with how many and since when, never opening or sending them by itself;
@@ -155,8 +154,9 @@ What the native app does:
   system with the person signed in and a box to send from) and say so with `POST /app/printer`
   (`keep` at a sign-out: a printer an administrator added for the account stays);
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
-  (`POST /app/printer` with `admin`) on Windows where the account needs an administrator once;
-- delete the printout once its sender sent it or was closed, or the person discarded it (`DELETE /app/printouts/{id}`);
+  (`POST /app/printer` with `admin`) where the account needs an administrator once;
+- delete the printout after sending or **Discard** (`DELETE /app/printouts/{id}`), not when
+  closing the preview or the full sender;
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
@@ -186,6 +186,10 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
+Windows setup returns `state: "failed"` with `message: "profile_mismatch"` if the app's data
+folder is outside the default profile path, and Settings says what to do. Start NeoPBX without
+`--profile`. A redirected AppData folder (folder redirection by group policy) is not supported:
+ask the administrator to keep AppData local for this account.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
 ## How to print to fax
@@ -194,22 +198,22 @@ On Windows an administrator can set the printer up for another account with
    permission `fax.send` for a department's boxes, and an extension of your own.
 2. Print from any program and pick the printer **NeoPBX Fax**. Pick the paper as for a letter, A4
    or Letter, portrait or landscape.
-3. The Fax tab's sender of the phone system on screen opens with the printed pages, whatever tab
-   the app showed, and the window comes up from the tray; a call in it goes on. Type the number or
-   a contact's name, pick the box when you may send from several, and add a cover page with a
-   note if you want one. The preview shows the pages as the recipient gets them; click a page to
-   read it large, turn the pages with the arrow keys, click the page to zoom, and Escape goes back
-   to the sender with nothing lost.
-4. **Send 2 pages**. A notification says when the fax waits, went out, or failed and why, with what
+3. In the native app a preview opens in front, even while the main window stays in the tray.
+   Turn the pages with the arrows. Type the number in **To** or choose a contact's fax number or a
+   recent recipient. Choose **From** if you have more than one line. **More options** takes the
+   pages, recipient and line to the full sender, where you can add a cover page. Electron opens
+   the Fax tab's sender directly. A call in the app goes on.
+4. Choose **Send fax** or press Enter in the preview. A refusal leaves the pages there and says
+   what to change. A notification says when the fax waits, went out, or failed and why, with what
    to do about it (busy and no answer: send it again later from the list of sent faxes; not a fax
    machine; no right to call the number: ask the administrator). A click opens the fax in the
    app's Fax tab (`/phone/fax?box=…&fax=…`).
 
-A second printout while the sender is open waits: two printouts are usually two faxes. The sender
-says "1 more printout waiting" and offers **Add its pages to this fax** for a document printed in
-parts. In the native app **Send** or closing the sender releases the current printout, including
-any joined pages. The next fresh printout opens. In Electron, closing the web caller's sender
-puts its printouts back among the waiting ones. Both offer older printouts in Fax with **Open**
+A second printout waits. Choose **Add pages** in the preview, or **Add its pages to this fax** in
+the full sender, for a document printed in parts. Closing the preview or pressing Escape keeps
+the printout in **Fax**. **Open** there brings the preview back. **Send fax** or **Discard** releases
+the current printout, including joined pages. Closing the full native sender keeps it in **Fax**
+too, as closing the web caller's sender does in Electron. Both offer older printouts in Fax with **Open**
 and **Discard** (asked first).
 
 A printout that is not opened is never silent. The native app offers waiting printouts with their
@@ -225,9 +229,9 @@ are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
 the last phone system stops new admissions and removes the printer when the account can do so.
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
-sign-in without asking or discarding. The native app keeps the program running even if the list
-is empty, so pages still being converted are offered too. A call, Settings or a change of tab
-leaves a draft in place. Only sending, deliberately closing or discarding releases the printout.
+sign-in without asking or discarding. The native app stops the program only after a fresh list
+is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
+leaves a draft in place. Only sending or discarding releases the printout.
 If NeoPBX ended without that question, because it crashed, was killed or the computer went off,
 the printouts it held are gone. At the next start the Electron app says once how many ("2
 printouts were lost when NeoPBX closed. Print them again.").
@@ -255,9 +259,9 @@ restarts it.
 
 ## What each system needs
 
-The native app sets up a CUPS queue only if the account can already do so. Otherwise Settings
-says an administrator is needed. On Linux and macOS only Electron currently offers the administrator
-step described below. That step changes the account's fax queue, not its group memberships.
+If the account cannot add its own queue, choose **Set up the printer** in **Settings → Fax**.
+The system asks an administrator once. On Linux and macOS this changes the account's fax queue,
+not its group memberships. The native app never requests the older CUPS setup that changed groups.
 
 | System | How the printer gets there | Rights | What the installers do |
 |---|---|---|---|

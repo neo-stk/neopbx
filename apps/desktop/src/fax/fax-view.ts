@@ -16,5 +16,10 @@ export type FaxPrinterStatus =
 	| { state: 'ready'; name: string }
 	| { state: 'stuck'; name: string }
 	| { state: 'kept'; name: string }
-	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'signed-out' | 'off' | 'policy-off' | 'busy' | 'storage-error' }
+	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'profile-mismatch' | 'signed-out' | 'off' | 'policy-off' | 'busy' | 'storage-error' }
 	| { state: 'failed'; message: string };
+
+export function faxSetupFailure(message: string): FaxPrinterStatus {
+	if (message === 'registration_not_saved') return { state: 'storage-error' };
+	return message === 'profile_mismatch' ? { state: 'profile-mismatch' } : { state: 'failed', message };
+}

@@ -21,7 +21,7 @@ import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
 import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
-import type { FaxPrinterStatus, FaxSystemView } from './fax-view.ts';
+import { faxSetupFailure, type FaxPrinterStatus, type FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
 
@@ -295,7 +295,7 @@ export class FaxService {
 				if (st.secret_changed) this.keepSecret(st);
 				if (st.state === 'failed') {
 					this.outChecked = false;
-					this.status = st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' };
+					this.status = faxSetupFailure(st.message ?? '');
 					return;
 				}
 				if (st.state === 'kept') {
@@ -350,7 +350,7 @@ export class FaxService {
 			st.state === 'ready'
 				? { state: 'ready', name: st.name ?? PRINTER_NAME }
 				: st.state === 'failed'
-					? st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' }
+					? faxSetupFailure(st.message ?? '')
 					: st.state === 'needs-admin' || st.state === 'no-spooler'
 						? { state: st.state }
 						: { state: 'missing' };

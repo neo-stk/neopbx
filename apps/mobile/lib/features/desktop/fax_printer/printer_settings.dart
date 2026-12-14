@@ -39,6 +39,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     final text = switch (state) {
       'stuck' => l10n.desktopFaxStateStuck(name),
       'storage' => l10n.desktopFaxStorage,
+      'failed' when view.status.registrationNotSaved => l10n.desktopFaxNotSaved,
       'failed' => [l10n.desktopFaxUnavailable, ?view.status.message].join(' '),
       _ when fixed == false => l10n.desktopFaxStatePolicyOff,
       _ when !enabled => null,
@@ -50,7 +51,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'off' || 'kept' => l10n.desktopFaxStateSignedOut,
       _ => l10n.desktopFaxUnavailable,
     };
-    final admin = windows && const {'needs-admin', 'cancelled', 'stuck'}.contains(state);
+    final admin = view.status.supportsAdmin && const {'needs-admin', 'cancelled', 'stuck'}.contains(state);
     final retry = const {'missing', 'failed', 'offline', 'no-spooler', 'storage'}.contains(state);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

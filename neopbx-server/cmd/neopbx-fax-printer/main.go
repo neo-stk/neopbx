@@ -65,7 +65,7 @@ func usage() {
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
 	c := &faxprinter.Control{Setup: setup(dir), Reg: reg, Manage: manage,
 		OnRegistered: func(in bool, queue string) error {
-			if st.Registered == in && st.Queue == queue {
+			if st.Registered == in && st.Queue == queue && (!in || faxprinter.HasState(dir)) {
 				return nil
 			}
 			next := *st

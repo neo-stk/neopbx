@@ -113,6 +113,7 @@
 	"desktop.fax_remove": "Nyomtató eltávolítása",
 	"desktop.fax_state_needs_admin": "Egy rendszergazda egyszer hozzáadja a faxnyomtatót a fiókodhoz.",
 	"desktop.fax_state_no_spooler": "Ezen a számítógépen nincs nyomtatási rendszer. A faxnyomtatóhoz telepítsd a CUPS-ot.",
+	"desktop.fax_state_profile_mismatch": "A faxnyomtató használatához indítsd el a NeoPBX-et a --profile kapcsoló nélkül, vagy kérd meg a rendszergazdát, hogy a helyi AppData mappát használja.",
 	"desktop.fax_state_signed_out": "A nyomtató akkor jelenik meg, ha bejelentkeztél egy telefonrendszerbe, ahonnan küldhetsz faxot.",
 	"desktop.fax_state_policy_off": "A rendszergazda kikapcsolta a faxnyomtatót.",
 	"desktop.fax_state_busy": "A nyomtató beállítása folyamatban",
