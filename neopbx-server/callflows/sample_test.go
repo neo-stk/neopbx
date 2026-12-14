@@ -6,7 +6,7 @@ import "github.com/neodeskapp/neopbx/neopbx-server/calling"
 // port leads somewhere.
 func sampleFlow() Document {
 	f := newFlow().
-		variable("choice", "string", "").variable("pin", "string", "").variable("tries", "number", "0").
+		variable("choice", "string", "").variable("waiting", "number", "0").variable("pin", "string", "").variable("tries", "number", "0").
 		variable("message", "string", "").variable("status", "number", "0").variable("body", "string", "").
 		variable("customer", "string", "").variable("company", "string", "").variable("said", "string", "").
 		variable("round", "number", "0").variable("state", "string", "").
@@ -34,7 +34,16 @@ func sampleFlow() Document {
 		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message from {{caller.number}}", Body: "Recording {{message}}"}).
 		node("callback", TypeMakeCall, MakeCallConfig{ExtensionID: "1", Number: "{{caller.number}}", When: "after_call"}).
 		node("ext", TypeExtensionGet, ExtensionStatusConfig{ExtensionID: "1", Variable: "state"}).
+		node("consent", TypeRecordCall, RecordCallConfig{Record: "no"}).
+		node("tag", TypeTagCall, TagCallConfig{Tag: "sales"}).
+		node("vip", TypeShowCallerAs, ShowCallerAsConfig{Name: "Sales: {{caller.name}}"}).
+		node("text", TypeSendSMS, SendSMSConfig{To: "{{caller.number}}", Text: "We call you back soon."}).
+		node("team", TypeChatPost, ChatPostConfig{Text: "{{caller.number}} left a message"}).
+		node("hook", TypeWebhook, WebhookConfig{Event: "message_left", Variables: []string{"message"}}).
+		node("sub", TypeSubFlow, SubFlowConfig{FlowID: "2", Inputs: []string{"message"}, Outputs: []string{"state"}}).
+		node("back", TypeGoBack, GoBackConfig{}).
 		node("german", TypeSetLanguage, SetLanguageConfig{Language: "de"}).
+		node("queue", TypeQueueStatus, QueueStatusConfig{QueueID: "1", WaitingVariable: "waiting"}).
 		node("sales", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: "extension", ID: "1"}}).
 		node("outside", TypeTransfer, TransferConfig{Target: "number", Number: "+49302312{{5000 + 17}}"}).
 		node("bye", TypeDisconnect, DisconnectConfig{Prompts: []Item{{Prompt: "general.goodbye"}}}).
@@ -43,7 +52,8 @@ func sampleFlow() Document {
 		edge("hours", "open", "xmas").edge("hours", "closed", "rec").edge("hours", "break", "rec").edge("hours", "holiday", "rec").
 		edge("xmas", "match", "rec").edge("xmas", "no_match", "menu").
 		edge("menu", "1", "ext").edge("menu", "2", "pin").edge("menu", "3", "voice").edge("menu", "timeout", "bye").edge("menu", "invalid", "bye").
-		edge("ext", "next", "german").edge("german", "next", "sales").
+		edge("ext", "next", "tag").edge("tag", "next", "vip").edge("vip", "next", "consent").edge("consent", "next", "german").edge("german", "next", "queue").
+		edge("queue", "available", "sales").edge("queue", "busy", "sales").edge("queue", "nobody", "bye").edge("queue", "error", "bye").
 		edge("pin", "valid", "lookup").edge("pin", "invalid", "count").edge("pin", "timeout", "bye").
 		edge("count", "next", "again").edge("again", "repeat", "pin").edge("again", "done", "bye").
 		edge("lookup", "ok", "known").edge("lookup", "error", "phonebook").
@@ -52,7 +62,10 @@ func sampleFlow() Document {
 		edge("note", "next", "outside").
 		edge("voice", "recognized", "note").edge("voice", "no_match", "bye").edge("voice", "error", "bye").
 		edge("rec", "recorded", "mail").edge("rec", "empty", "bye").
-		edge("mail", "sent", "callback").edge("mail", "failed", "callback").
+		edge("mail", "sent", "text").edge("mail", "failed", "text").
+		edge("text", "sent", "team").edge("text", "failed", "team").
+		edge("team", "sent", "hook").edge("team", "failed", "hook").edge("hook", "next", "sub").
+		edge("sub", "done", "callback").edge("sub", "error", "back").
 		edge("callback", "next", "bye")
 	f.TimeZone = "Europe/Berlin"
 	return f.Document

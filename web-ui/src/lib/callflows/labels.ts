@@ -30,7 +30,11 @@ export const PORT_KEY: Readonly<Record<string, string>> = {
 	found: 'callflows.port.found',
 	not_found: 'callflows.port.not_found',
 	sent: 'callflows.port.sent',
-	failed: 'callflows.port.failed'
+	failed: 'callflows.port.failed',
+	available: 'callflows.port.available',
+	busy: 'callflows.port.busy',
+	nobody: 'callflows.port.nobody',
+	after_call: 'callflows.port.after_call'
 };
 
 /** A port's name: a menu's key, a condition's branch, or the fixed port's word */
@@ -67,7 +71,16 @@ export const TYPE_KEY: Readonly<Record<string, string>> = {
 	email: 'callflows.type.email',
 	make_call: 'callflows.type.make_call',
 	extension_status: 'callflows.type.extension_status',
-	set_language: 'callflows.type.set_language'
+	set_language: 'callflows.type.set_language',
+	queue_status: 'callflows.type.queue_status',
+	record_call: 'callflows.type.record_call',
+	send_sms: 'callflows.type.send_sms',
+	chat_post: 'callflows.type.chat_post',
+	webhook_event: 'callflows.type.webhook_event',
+	sub_flow: 'callflows.type.sub_flow',
+	go_back: 'callflows.type.go_back',
+	tag_call: 'callflows.type.tag_call',
+	show_caller_as: 'callflows.type.show_caller_as'
 };
 
 /** What each component type does, in one sentence */
@@ -91,7 +104,16 @@ export const TYPE_ABOUT_KEY: Readonly<Record<string, string>> = {
 	email: 'callflows.type_about.email',
 	make_call: 'callflows.type_about.make_call',
 	extension_status: 'callflows.type_about.extension_status',
-	set_language: 'callflows.type_about.set_language'
+	set_language: 'callflows.type_about.set_language',
+	queue_status: 'callflows.type_about.queue_status',
+	record_call: 'callflows.type_about.record_call',
+	send_sms: 'callflows.type_about.send_sms',
+	chat_post: 'callflows.type_about.chat_post',
+	webhook_event: 'callflows.type_about.webhook_event',
+	sub_flow: 'callflows.type_about.sub_flow',
+	go_back: 'callflows.type_about.go_back',
+	tag_call: 'callflows.type_about.tag_call',
+	show_caller_as: 'callflows.type_about.show_caller_as'
 };
 
 /** The text of a key a table gives for a word, or the fallback when the table has none */
@@ -101,6 +123,13 @@ export function textOf(table: Readonly<Record<string, string>>, word: string, fa
 }
 
 export const typeName = (type: string) => textOf(TYPE_KEY, type);
+
+export function smsPermissionReason(department?: string, node?: FlowNode, publishing = false): string {
+	if (!department) return '';
+	if (!publishing) return t('callflows.sms_permission', { department });
+	const step = node?.label?.trim() || node?.id || typeName('send_sms');
+	return t('api_errors.call_flow_sms_publish_permission', { step, department });
+}
 
 /** The categories of the palette */
 export const CATEGORY_KEY: Readonly<Record<string, string>> = {
@@ -157,7 +186,20 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	subject: 'callflows.field.subject',
 	extension_id: 'callflows.field.extension_id',
 	when: 'callflows.field.when',
-	language: 'callflows.field.language'
+	while_waiting: 'callflows.field.while_waiting',
+	language: 'callflows.field.language',
+	queue_id: 'callflows.field.queue_id',
+	waiting_variable: 'callflows.field.waiting_variable',
+	longest_variable: 'callflows.field.longest_variable',
+	record: 'callflows.field.record',
+	text: 'callflows.field.text',
+	event: 'callflows.field.event',
+	variables: 'callflows.field.variables',
+	flow_id: 'callflows.field.flow_id',
+	inputs: 'callflows.field.inputs',
+	outputs: 'callflows.field.outputs',
+	tag: 'callflows.field.tag',
+	name: 'callflows.field.name'
 };
 
 /** Hints under some settings */
@@ -174,7 +216,11 @@ export const FIELD_HINT_KEY: Readonly<Record<string, string>> = {
 	max_bytes: 'callflows.hint.max_bytes',
 	stop_key: 'callflows.hint.stop_key',
 	quiet_level: 'callflows.hint.quiet_level',
-	heard_ms: 'callflows.hint.heard_ms'
+	heard_ms: 'callflows.hint.heard_ms',
+	event: 'callflows.hint.event',
+	inputs: 'callflows.hint.inputs',
+	outputs: 'callflows.hint.outputs',
+	tag: 'callflows.hint.tag'
 };
 
 export const fieldLabel = (name: string) => textOf(FIELD_KEY, name);
@@ -186,7 +232,10 @@ export const CHOICE_KEY: Readonly<Record<string, string>> = {
 	number: 'callflows.choice.number',
 	now: 'callflows.choice.now',
 	after_call: 'callflows.choice.after_call',
-	phonebook: 'callflows.choice.phonebook'
+	phonebook: 'callflows.choice.phonebook',
+	providers: 'callflows.choice.providers',
+	yes: 'callflows.choice.yes',
+	no: 'callflows.choice.no'
 };
 
 export const choiceLabel = (v: string) => textOf(CHOICE_KEY, v);
@@ -200,7 +249,9 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	left: 'callflows.result.left',
 	running: 'callflows.result.running',
 	not_published: 'callflows.result.not_published',
-	loop_limit: 'callflows.result.loop_limit'
+	loop_limit: 'callflows.result.loop_limit',
+	sub_flow: 'callflows.result.sub_flow',
+	went_back: 'callflows.result.went_back'
 };
 
 /** The events of a trace */
@@ -249,5 +300,14 @@ export const ADD_KEY: Readonly<Record<string, string>> = {
 	set: 'callflows.story.add.set',
 	extension_status: 'callflows.story.add.extension_status',
 	log: 'callflows.story.add.log',
-	set_language: 'callflows.story.add.set_language'
+	set_language: 'callflows.story.add.set_language',
+	queue_status: 'callflows.story.add.queue_status',
+	record_call: 'callflows.story.add.record_call',
+	send_sms: 'callflows.story.add.send_sms',
+	chat_post: 'callflows.story.add.chat_post',
+	webhook_event: 'callflows.story.add.webhook_event',
+	sub_flow: 'callflows.story.add.sub_flow',
+	go_back: 'callflows.story.add.go_back',
+	tag_call: 'callflows.story.add.tag_call',
+	show_caller_as: 'callflows.story.add.show_caller_as'
 };

@@ -1553,6 +1553,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopCallPageTitle => 'صفحة للمكالمات الواردة';
 
   @override
+  String get desktopClearSearch => 'مسح البحث';
+
+  @override
+  String get desktopCloseToTray => 'متابعة التشغيل بعد الإغلاق';
+
+  @override
   String get desktopDock => 'إرساء';
 
   @override
@@ -1705,6 +1711,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopPasskeyNone => 'لم يُعثر على مفتاح مرور لنظام الهاتف هذا على هذا الكمبيوتر.';
 
   @override
+  String get desktopPhoneLinks => 'فتح روابط الهاتف باستخدام NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'حدّد المسؤول بعض هذه الإعدادات لهذا الكمبيوتر.';
 
   @override
@@ -1761,11 +1770,65 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopSameAsComputer => 'مثل الكمبيوتر';
 
   @override
+  String get desktopSearchAccount => 'حساب خادم عنوان';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM موقع متصفح متصل';
+
+  @override
+  String get desktopSearchChat => 'دردشة معاينة خصوصية تنبيهات';
+
+  @override
+  String get desktopSearchClipboard => 'حافظة لصق رقم';
+
+  @override
+  String get desktopSearchDock => 'شاشة تثبيت موضع';
+
+  @override
+  String get desktopSearchLogout => 'خروج تسجيل الخروج قطع الاتصال';
+
+  @override
+  String get desktopSearchPrinter => 'طابعة طباعة فاكس قائمة انتظار';
+
+  @override
+  String get desktopSearchShortcut => 'اختصار لوحة المفاتيح مفاتيح';
+
+  @override
+  String get desktopSearchSound => 'رنين نغمة جرس سماعة مكبر مخرج جهاز صوت';
+
+  @override
+  String get desktopSearchStartup => 'بدء التشغيل تلقائي تسجيل الدخول';
+
+  @override
+  String get desktopSearchStatus => 'حضور توفر عدم الإزعاج';
+
+  @override
+  String get desktopSearchSupport => 'دعم مساعدة إصلاح مشاكل سجلات';
+
+  @override
+  String get desktopSearchTheme => 'سمة مظهر لون وضع ليلي';
+
+  @override
+  String get desktopSearchTray => 'شريط المهام خلفية إغلاق نافذة';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'يؤدي هذا إلى تسجيل خروج هذا الكمبيوتر من نظام الهاتف هذا. يمكنك تسجيل الدخول مجددًا لاحقًا.';
 
   @override
   String get desktopSessionsThisComputer => 'هذا الكمبيوتر';
+
+  @override
+  String get desktopSettingsKeyboard => 'اختصارات لوحة المفاتيح';
+
+  @override
+  String get desktopSettingsNoMatch => 'لا يطابق أي إعداد البحث.';
+
+  @override
+  String get desktopSettingsSearch => 'ابحث في الإعدادات';
+
+  @override
+  String get desktopSettingsSound => 'الصوت';
 
   @override
   String get desktopSetupPasskey => 'استخدام مفتاح مرور على هذا الكمبيوتر';
@@ -1807,10 +1870,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'تسجيل الخروج من نظام الهاتف هذا';
+
+  @override
   String get desktopStartAtSignIn => 'شغّل NeoPBX عند تسجيل دخولك إلى هذا الحاسوب';
 
   @override
   String get desktopStartTitle => 'التشغيل وروابط الهاتف';
+
+  @override
+  String get desktopStartup => 'التشغيل عند تسجيل الدخول';
 
   @override
   String get desktopStripAskBeforeCall => 'اسأل قبل الاتصال من الشريط';

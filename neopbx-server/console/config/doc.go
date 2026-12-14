@@ -168,9 +168,9 @@
 //	NEOPBX_ACME_CA_FILE          (none)              Authorities (PEM) to trust for the ACME directory besides the
 //	                                                 system's, for a directory with a private authority.
 //	NEOPBX_SESSION_IDLE_SECONDS  1800                Saved session.idle_seconds. A session without activity ends after
-//	                                                 this many seconds (not a remember-me session); 0 never.
+//	                                                 this many seconds (not a remember-me session); minimum 60, 0 never.
 //	NEOPBX_SESSION_MAX_SECONDS   43200               Saved session.max_age_seconds. A session ends this long after
-//	                                                 sign-in; 0 never.
+//	                                                 sign-in; minimum 3600, 0 never.
 //	NEOPBX_REMEMBER_ME_SECONDS   2592000             Saved session.remember_seconds. A remember-me session ends this
 //	                                                 long after sign-in.
 //	NEOPBX_SESSIONS_PER_ACCOUNT  10                  Saved session.max_per_account. Sessions an account may hold; a new

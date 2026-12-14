@@ -224,6 +224,10 @@ sessions), a disable or when the account holds more sessions than allowed (the o
 Requests with `X-NeoPBX-Background: 1` do not count as activity. A guard answers an ended session
 with `session_idle`, `session_expired` or `session_signed_out`.
 
+The shortest idle limit is one minute and the shortest maximum age is one hour. Set either to
+0 to switch that limit off. The server uses the minimum for shorter positive values from the
+environment or older saved settings and reports the effective limits once at startup.
+
 `GET /api/me/sessions`, `DELETE /api/me/sessions/{id}` and `POST /api/auth/logout-everywhere`
 take a browser session or the person's own phone app ([app-sign-in.md](app-sign-in.md)), never an
 API token and not while signed in as someone else. From the phone app, ending a session and

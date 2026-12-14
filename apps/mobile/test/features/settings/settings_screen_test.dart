@@ -34,6 +34,7 @@ import 'package:neopbx/features/settings/settings_screen.dart';
 import 'package:neopbx/features/sign_in/sign_in_controller.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 final _secondSystem = PhoneSystem(
   id: 'kanzlei',
@@ -173,11 +174,8 @@ void main() {
     container.read(routerProvider).go('/settings');
     await tester.pumpAndSettle();
     final linux = defaultTargetPlatform == TargetPlatform.linux;
-    await tester.scrollUntilVisible(
-      find.text('Sign out of this computer'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await openSettingsTopic(tester, 'security');
+    expect(find.text('Sign out of this computer'), findsOneWidget);
     expect(find.text('Sign out of this phone'), findsNothing);
     expect(find.text('Show calls in the phone’s own call list'), findsNothing, reason: 'a computer has no call list');
     expect(find.text('App lock'), linux ? findsNothing : findsOneWidget, reason: 'Linux has no system lock');

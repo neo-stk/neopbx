@@ -167,6 +167,53 @@ func TestIdleAbsoluteAndRememberedSessions(t *testing.T) {
 	})
 }
 
+func TestActiveSessionSurvivesShortIdleSetting(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, map[string]string{"NEOPBX_SESSION_IDLE_SECONDS": "10"})
+		owner := server.setup()
+		for range 28 {
+			server.clock.Add(5 * time.Second)
+			owner.do("GET", "/api/auth/verify", nil).want(t, 200, "continuous activity")
+		}
+		server.clock.Add(time.Minute)
+		if answer := owner.do("GET", "/api/auth/verify", nil); answer.status != 401 || answer.code() != "session_idle" {
+			t.Error("an inactive session must end at one minute")
+		}
+	})
+}
+
+func TestSessionSettingsEnforcePositiveMinimums(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, nil)
+		owner := server.setup()
+		owner.stepUp(ownerPassword)
+		for field, minimum := range map[string]int{"session_idle_seconds": 60, "session_max_age_seconds": 3600} {
+			for _, value := range []int{1, minimum - 1, 366*86400 + 1} {
+				answer := owner.do("PATCH", "/api/settings/accounts", map[string]any{field: value})
+				if answer.status != 400 || answer.code() != "setting_out_of_range" {
+					t.Errorf("%s=%d returned %d, want setting_out_of_range", field, value, answer.status)
+				}
+			}
+			for _, value := range []int{0, minimum, 366 * 86400} {
+				owner.do("PATCH", "/api/settings/accounts", map[string]any{field: value}).want(t, 200, "valid session limit")
+				if got := owner.do("GET", "/api/settings/accounts", nil).data()[field]; got != float64(value) {
+					t.Errorf("%s does not show %d", field, value)
+				}
+			}
+		}
+		for key, value := range map[string]string{"session.idle_seconds": "59", "session.max_age_seconds": "3599"} {
+			if err := db.SetConfig(t.Context(), key, value); err != nil {
+				t.Fatal(err)
+			}
+		}
+		server.srv.Auth().SettingsChanged()
+		settings := owner.do("GET", "/api/settings/accounts", nil).want(t, 200, "older settings").data()
+		if settings["session_idle_seconds"] != float64(60) || settings["session_max_age_seconds"] != float64(3600) {
+			t.Error("older settings must show the effective minimums")
+		}
+	})
+}
+
 func TestTheOldestSessionEndsOverTheLimit(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, map[string]string{"NEOPBX_SESSIONS_PER_ACCOUNT": "2"})

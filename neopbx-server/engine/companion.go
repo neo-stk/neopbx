@@ -108,15 +108,19 @@ func (e *Engine) stepDone() {
 				c.companionsDue = false
 			}
 		}
-		for _, comp := range append([]Companion(nil), c.companions...) {
-			if c.ended {
-				break
-			}
-			comp.Changed(c)
-		}
+		c.notifyCompanions()
 		if !c.ended && c.dirty {
 			c.save()
 		}
+	}
+}
+
+func (c *Call) notifyCompanions() {
+	for _, comp := range append([]Companion(nil), c.companions...) {
+		if c.ended {
+			break
+		}
+		comp.Changed(c)
 	}
 }
 

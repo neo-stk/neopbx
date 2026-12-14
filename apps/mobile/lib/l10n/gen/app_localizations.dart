@@ -2893,6 +2893,18 @@ abstract class AppLocalizations {
   /// **'Page for incoming calls'**
   String get desktopCallPageTitle;
 
+  /// Product key mobile.desktop.clear_search
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get desktopClearSearch;
+
+  /// Product key mobile.desktop.close_to_tray
+  ///
+  /// In en, this message translates to:
+  /// **'Keep running when closed'**
+  String get desktopCloseToTray;
+
   /// Product key mobile.desktop.dock
   ///
   /// In en, this message translates to:
@@ -3163,6 +3175,12 @@ abstract class AppLocalizations {
   /// **'No passkey for this phone system was found on this computer.'**
   String get desktopPasskeyNone;
 
+  /// Product key mobile.desktop.phone_links
+  ///
+  /// In en, this message translates to:
+  /// **'Open phone links with NeoPBX'**
+  String get desktopPhoneLinks;
+
   /// Product key mobile.desktop.policy_note
   ///
   /// In en, this message translates to:
@@ -3265,6 +3283,90 @@ abstract class AppLocalizations {
   /// **'Same as the computer'**
   String get desktopSameAsComputer;
 
+  /// Product key mobile.desktop.search_account
+  ///
+  /// In en, this message translates to:
+  /// **'account server address'**
+  String get desktopSearchAccount;
+
+  /// Product key mobile.desktop.search_browser
+  ///
+  /// In en, this message translates to:
+  /// **'url crm website browser caller'**
+  String get desktopSearchBrowser;
+
+  /// Product key mobile.desktop.search_chat
+  ///
+  /// In en, this message translates to:
+  /// **'chat preview privacy alerts'**
+  String get desktopSearchChat;
+
+  /// Product key mobile.desktop.search_clipboard
+  ///
+  /// In en, this message translates to:
+  /// **'clipboard paste phone number'**
+  String get desktopSearchClipboard;
+
+  /// Product key mobile.desktop.search_dock
+  ///
+  /// In en, this message translates to:
+  /// **'screen monitor dock position'**
+  String get desktopSearchDock;
+
+  /// Product key mobile.desktop.search_logout
+  ///
+  /// In en, this message translates to:
+  /// **'sign out log out logout disconnect'**
+  String get desktopSearchLogout;
+
+  /// Product key mobile.desktop.search_printer
+  ///
+  /// In en, this message translates to:
+  /// **'printer print fax queue'**
+  String get desktopSearchPrinter;
+
+  /// Product key mobile.desktop.search_shortcut
+  ///
+  /// In en, this message translates to:
+  /// **'hotkey key combination shortcut'**
+  String get desktopSearchShortcut;
+
+  /// Product key mobile.desktop.search_sound
+  ///
+  /// In en, this message translates to:
+  /// **'ring ringtone speaker headset output audio device'**
+  String get desktopSearchSound;
+
+  /// Product key mobile.desktop.search_startup
+  ///
+  /// In en, this message translates to:
+  /// **'startup autostart launch login boot'**
+  String get desktopSearchStartup;
+
+  /// Product key mobile.desktop.search_status
+  ///
+  /// In en, this message translates to:
+  /// **'presence availability dnd'**
+  String get desktopSearchStatus;
+
+  /// Product key mobile.desktop.search_support
+  ///
+  /// In en, this message translates to:
+  /// **'support help troubleshooting logs'**
+  String get desktopSearchSupport;
+
+  /// Product key mobile.desktop.search_theme
+  ///
+  /// In en, this message translates to:
+  /// **'theme colour color display night mode'**
+  String get desktopSearchTheme;
+
+  /// Product key mobile.desktop.search_tray
+  ///
+  /// In en, this message translates to:
+  /// **'tray background close window'**
+  String get desktopSearchTray;
+
   /// Product key mobile.desktop.sessions_end_this_computer
   ///
   /// In en, this message translates to:
@@ -3276,6 +3378,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This computer'**
   String get desktopSessionsThisComputer;
+
+  /// Product key help.panel.shortcuts
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get desktopSettingsKeyboard;
+
+  /// Product key system.advanced.none_match
+  ///
+  /// In en, this message translates to:
+  /// **'No setting matches the search.'**
+  String get desktopSettingsNoMatch;
+
+  /// Product key system.advanced.search
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get desktopSettingsSearch;
+
+  /// Product key caller.settings.sound
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get desktopSettingsSound;
 
   /// Product key mobile.desktop.setup_passkey
   ///
@@ -3349,6 +3475,12 @@ abstract class AppLocalizations {
   /// **'You will stop getting calls from {name} on this computer until you sign in again.'**
   String desktopSignOutComputerConfirm(String name);
 
+  /// Product key mobile.desktop.sign_out_system
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of this phone system'**
+  String get desktopSignOutSystem;
+
   /// Product key desktop.settings_launch
   ///
   /// In en, this message translates to:
@@ -3360,6 +3492,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start and phone links'**
   String get desktopStartTitle;
+
+  /// Product key mobile.desktop.startup
+  ///
+  /// In en, this message translates to:
+  /// **'Start at sign-in'**
+  String get desktopStartup;
 
   /// Product key mobile.desktop.strip_ask_before_call
   ///

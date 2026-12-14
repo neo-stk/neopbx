@@ -165,6 +165,7 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 		Number:         q.Get("number"),
 		Query:          q.Get("q"),
 		QueueID:        q.Get("queue_id"),
+		Tag:            q.Get("tag"),
 		DepartmentID:   q.Get("department_id"),
 		EndedBy:        q.Get("ended_by"),
 		RecordingScope: authn.Grants(r).Scope("recording.view"),

@@ -35,6 +35,7 @@ const NAMES = callNameLookupFrom(FILTERS);
 
 const T = (key: string, vars?: Record<string, string>) => {
 	const map: Record<string, string> = {
+		'api_errors.chat_contact_opted_out': 'The person asked for no more messages (STOP).',
 		'calls.direction_internal': 'Internal',
 		'calls.direction_outbound': 'Outbound',
 		'calls.outcome_no_answer': 'No answer',
@@ -57,6 +58,7 @@ const T = (key: string, vars?: Record<string, string>) => {
 		'supervisor.path_rang': `Rang ${vars?.duration ?? ''}`,
 		'supervisor.path_voicemail': 'Voicemail',
 		'supervisor.path_ended': 'Call ended',
+		'supervisor.path_tag': `Tagged: ${vars?.tag ?? ''}`,
 		'supervisor.path_caller_hung_up': 'Caller hung up',
 		'supervisor.path_fax_detect': 'Listened for a fax machine',
 		'supervisor.path_fax_heard': 'fax machine heard',
@@ -247,6 +249,73 @@ describe('call presentation helpers', () => {
 });
 
 describe('buildCallPath', () => {
+	test('shows the question and the decision independently of step names', () => {
+		const call = sampleCall({
+			segments: ['asked', 'yes', 'no', 'no_answer', 'failed'].map((result) => ({
+				kind: 'call_flow_consent',
+				extension_id: '',
+				device_id: '',
+				trunk_id: '',
+				target_kind: 'call_flow',
+				target_id: '4',
+				started_at: '2026-12-07T11:14:02.000Z',
+				ended_at: '2026-12-07T11:14:02.000Z',
+				duration_ms: 0,
+				result,
+				detail: '',
+				recording_id: ''
+			}))
+		});
+		expect(
+			buildCallPath(call, NAMES, (key) => key)
+				.filter((step) => step.title === 'supervisor.path_flow_consent')
+				.map((step) => step.detail)
+		).toEqual([
+			'supervisor.path_flow_consent_asked',
+			'recordings.yes',
+			'recordings.no',
+			'callflows.test_no_answer',
+			'supervisor.path_flow_consent_failed'
+		]);
+	});
+
+	test('explains why chat refused a flow text', () => {
+		const call = sampleCall({
+			segments: [
+				{
+					kind: 'call_flow_message',
+					extension_id: '',
+					device_id: '',
+					trunk_id: '',
+					target_kind: 'call_flow',
+					target_id: '4',
+					started_at: '2026-12-07T11:14:02.000Z',
+					ended_at: '2026-12-07T11:14:02.000Z',
+					duration_ms: 0,
+					result: 'refused',
+					detail: 'sms:chat_contact_opted_out',
+					recording_id: ''
+				}
+			]
+		});
+		expect(buildCallPath(call, NAMES, T).map((step) => step.detail)).toContain(
+			'The person asked for no more messages (STOP).'
+		);
+		for (const [reason, key] of [
+			['invalid_text', 'invalid_text'],
+			['not_recognized', 'unknown'],
+			['error', 'error']
+		] as const) {
+			const failure = {
+				...call,
+				segments: call.segments?.map((segment) => ({ ...segment, detail: `sms:${reason}` }))
+			};
+			expect(buildCallPath(failure, NAMES, (name) => name).map((step) => step.detail)).toContain(
+				`supervisor.path_flow_message_why_${key}`
+			);
+		}
+	});
+
 	test('builds chronological journey steps folding redundant answered ring into talk', () => {
 		const c = sampleCall({
 			segments: [
@@ -391,6 +460,33 @@ describe('buildCallPath', () => {
 		});
 		const steps = buildCallPath(missed, NAMES, T);
 		expect(steps.map((s) => s.title)).toEqual(['+49 30 23125 100', 'Mira Novak 300', 'Call ended']);
+	});
+
+	test("a call flow's tag is a step of its own, not a raw segment kind", () => {
+		const tagged = sampleCall({
+			answered_at: null,
+			talk_ms: 0,
+			outcome: 'no_answer',
+			ended_by: 'system',
+			segments: [
+				{
+					kind: 'tag',
+					extension_id: '',
+					device_id: '',
+					trunk_id: '',
+					target_kind: 'call_flow',
+					target_id: '4',
+					started_at: '2026-12-07T11:14:02.000Z',
+					ended_at: '2026-12-07T11:14:02.000Z',
+					duration_ms: 0,
+					result: '',
+					detail: 'order line',
+					recording_id: ''
+				}
+			]
+		});
+		const steps = buildCallPath(tagged, NAMES, T);
+		expect(steps.map((s) => s.title)).toContain('Tagged: order line');
 	});
 
 	test('represents queue offers, holds, transfers, conferences and ring-group fan-outs accurately', () => {

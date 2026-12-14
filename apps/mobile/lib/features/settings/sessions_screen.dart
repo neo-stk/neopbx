@@ -10,19 +10,23 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../sign_in/app_step_up.dart';
 import 'account_security_repository.dart';
+import 'setting_target.dart';
 
 /// Shows the person's active app sessions, browser sessions, and registered
 /// devices as the server lists them, marking this phone and allowing each
 /// session (including this phone's) to be ended. Ending another sign-in asks
 /// for the app's step-up when the server wants it (#1026).
 class SessionsScreen extends ConsumerStatefulWidget {
-  const SessionsScreen({super.key});
+  const SessionsScreen({super.key, this.reveal});
+
+  final String? reveal;
 
   @override
   ConsumerState<SessionsScreen> createState() => _SessionsScreenState();
 }
 
 class _SessionsScreenState extends ConsumerState<SessionsScreen> {
+  late final _target = SettingTarget(widget.reveal);
   String? _actionError;
   bool _busy = false;
 
@@ -238,7 +242,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                       ),
                   ],
                   const SizedBox(height: NeoSpace.s4),
-                  GroupLabel(l10n.sessionsBrowserHeading),
+                  GroupLabel(l10n.sessionsBrowserHeading, key: _target.keyFor(l10n.sessionsBrowserHeading)),
                 ] else ...[
                   GroupLabel(l10n.sessionsTitle),
                   Text(l10n.sessionsOwnNote, style: NeoText.body.copyWith(color: c.ink2)),
@@ -280,6 +284,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                     child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: NeoButton(
+                        key: _target.keyFor(l10n.sessionsSignOutEverywhere),
                         label: l10n.sessionsSignOutEverywhere,
                         icon: NeoIcons.signOut,
                         onPressed: _busy ? null : _signOutEverywhere,
@@ -292,7 +297,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
             final devicesCol = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                GroupLabel(l10n.settingsDevicesHeading),
+                GroupLabel(l10n.settingsDevicesHeading, key: _target.keyFor(l10n.settingsDevicesHeading)),
                 if (snapshot.devicesPermissionDenied)
                   NoticeBox(icon: NeoIcons.about, text: l10n.settingsDevicesNoPermission)
                 else if (snapshot.devices.isEmpty)

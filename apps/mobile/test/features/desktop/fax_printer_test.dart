@@ -29,6 +29,7 @@ import 'package:neopbx/features/fax/fax_sender.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 
 import '../../support/harness.dart';
+import '../../support/settings.dart';
 
 class _Keyring extends MemorySecretStore {
   bool locked = false;
@@ -229,10 +230,13 @@ void main() {
     expect(printer.applied.last, (want: true, admin: false, keep: false));
     container.read(stripProvider.notifier).show(StripSection.settings);
     await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
     final row = find.byKey(const ValueKey('desktop-fax-printer'));
     await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
     await _settle(tester);
     expect(tester.widget<LineRow>(row).switchValue, isTrue);
+    expect(find.byType(GroupLabel), findsNothing);
+    expect(find.byKey(const ValueKey('settings-notify-fax')), findsOneWidget);
     final explanation = find.descendant(of: row, matching: find.textContaining('Your account may not add printers'));
     final label = find.descendant(of: row, matching: find.text('Fax printer'));
     expect(tester.getTopLeft(explanation).dx, tester.getTopLeft(label).dx);
@@ -275,6 +279,7 @@ void main() {
     await _settle(tester);
     container.read(stripProvider.notifier).show(StripSection.settings);
     await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
     final toggle = find.byKey(const ValueKey('desktop-fax-printer'));
     await tester.dragUntilVisible(toggle, find.byType(SettingsScreen), const Offset(0, -200));
     final row = tester.widget<LineRow>(toggle);
@@ -291,7 +296,10 @@ void main() {
 
   testWidgets('without a sendable fax box there is no printer', (tester) async {
     final printer = _Printer();
-    await _desktop(tester, printer, FakeFaxRepository(boxes: []));
+    final container = await _desktop(tester, printer, FakeFaxRepository(boxes: []));
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('topic-fax')), findsNothing);
     expect(printer.applied.single.want, isFalse);
     expect(printer.stopped, isFalse);
   }, variant: linux);
@@ -665,6 +673,7 @@ void main() {
       if (recovery == 'Retry') {
         container.read(stripProvider.notifier).show(StripSection.settings);
         await _settle(tester);
+        await openSettingsTopic(tester, 'fax');
         final row = find.byKey(const ValueKey('desktop-fax-printer'));
         await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
         await _settle(tester);

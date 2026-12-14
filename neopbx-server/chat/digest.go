@@ -95,7 +95,7 @@ func (s *Service) digestOne(ctx context.Context, m DigestMailer, a DigestAccount
 	rows, err := s.o.DB.Query(ctx, `SELECT c.id, COUNT(m.id), MAX(m.id) FROM chat_conversations c
 		JOIN chat_messages m ON m.conversation_id = c.id
 		LEFT JOIN chat_reads r ON r.conversation_id = c.id AND r.account_id = ?
-		WHERE `+cond+` AND c.state <> 'closed' AND m.deleted_at IS NULL AND m.author_kind <> 'system'
+		WHERE `+cond+` AND c.state <> 'closed' AND m.deleted_at IS NULL AND (m.author_kind <> 'system' OR m.system_code = '')
 		AND (m.author_id IS NULL OR m.author_id <> ?) AND COALESCE(r.muted, 0) = 0
 		AND m.id > COALESCE(r.last_read_id, 0) AND m.id > COALESCE(r.digest_sent_id, 0) AND m.created_at < ?
 		GROUP BY c.id ORDER BY MAX(m.id) DESC LIMIT 20`, append(append(append([]any{a.ID}, args...), a.ID), before)...)

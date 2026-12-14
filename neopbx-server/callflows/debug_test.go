@@ -200,6 +200,27 @@ func TestATestRunAsksTheOfficeHoursAtItsTime(t *testing.T) {
 	}
 }
 
+// A try answers the lookup providers from the script, like the phonebook.
+func TestATestRunAnswersTheLookupProvidersFromTheScript(t *testing.T) {
+	d := newFlow().variable("name", "string", "").node("start", TypeStart, StartConfig{}).
+		node("who", TypeLookup, LookupConfig{Provider: ProvidersName, Number: "caller.number", NameVariable: "name"}).
+		node("known", TypeTransfer, TransferConfig{Target: "number", Number: "200"}).
+		node("bye", TypeDisconnect, bye()).
+		edge("start", "next", "who").edge("who", "found", "known").edge("who", "not_found", "bye").Document
+	prog, fs := Check(d, Env{Providers: []string{"phonebook", ProvidersName}})
+	if HasErrors(fs) {
+		t.Fatalf("%s", show(fs))
+	}
+	run, err := (&Debugger{}).Test(context.Background(), Flow{ID: 4, Number: "704", DepartmentID: 1}, prog, SecretSet{},
+		Script{Lookups: []ScriptLookup{{NodeID: "who", Found: true, Name: "Nora Vogel"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Path[len(run.Path)-1] != "known" || run.Variables["name"].Text() != "Nora Vogel" {
+		t.Fatalf("path %v, variables %v", run.Path, run.Variables)
+	}
+}
+
 // A try plays the prompts as long as a call does, so call.seconds comes
 // out the same (item 5 of the #941/#947 review): a four-second prompt
 // passes three seconds; played as two it would not.

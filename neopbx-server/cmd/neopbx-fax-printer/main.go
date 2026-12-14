@@ -287,6 +287,7 @@ func runCmd(args []string) int {
 		sp := &faxprinter.Spool{File: faxprinter.SpoolFile(*dir), Dir: filepath.Join(*dir, "taken"), Jobs: jobs,
 			Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
 			Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
+		s.Control.AttachSpool(sp)
 		told := s.Control.OnRegistered
 		s.Control.OnRegistered = func(in bool, queue string) error {
 			if queue != "" {

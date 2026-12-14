@@ -2281,6 +2281,14 @@
   "@desktopCallPageTitle": {
     "description": "Product key desktop.settings_call_page_title"
   },
+  "desktopClearSearch": "Clear search",
+  "@desktopClearSearch": {
+    "description": "Product key mobile.desktop.clear_search"
+  },
+  "desktopCloseToTray": "Keep running when closed",
+  "@desktopCloseToTray": {
+    "description": "Product key mobile.desktop.close_to_tray"
+  },
   "desktopDock": "Dock",
   "@desktopDock": {
     "description": "Product key mobile.desktop.dock"
@@ -2496,6 +2504,10 @@
   "@desktopPasskeyNone": {
     "description": "Product key mobile.desktop.passkey_none"
   },
+  "desktopPhoneLinks": "Open phone links with NeoPBX",
+  "@desktopPhoneLinks": {
+    "description": "Product key mobile.desktop.phone_links"
+  },
   "desktopPolicyNote": "Your administrator set some of these settings for this computer.",
   "@desktopPolicyNote": {
     "description": "Product key mobile.desktop.policy_note"
@@ -2574,6 +2586,62 @@
   "@desktopSameAsComputer": {
     "description": "Product key mobile.desktop.same_as_computer"
   },
+  "desktopSearchAccount": "account server address",
+  "@desktopSearchAccount": {
+    "description": "Product key mobile.desktop.search_account"
+  },
+  "desktopSearchBrowser": "url crm website browser caller",
+  "@desktopSearchBrowser": {
+    "description": "Product key mobile.desktop.search_browser"
+  },
+  "desktopSearchChat": "chat preview privacy alerts",
+  "@desktopSearchChat": {
+    "description": "Product key mobile.desktop.search_chat"
+  },
+  "desktopSearchClipboard": "clipboard paste phone number",
+  "@desktopSearchClipboard": {
+    "description": "Product key mobile.desktop.search_clipboard"
+  },
+  "desktopSearchDock": "screen monitor dock position",
+  "@desktopSearchDock": {
+    "description": "Product key mobile.desktop.search_dock"
+  },
+  "desktopSearchLogout": "sign out log out logout disconnect",
+  "@desktopSearchLogout": {
+    "description": "Product key mobile.desktop.search_logout"
+  },
+  "desktopSearchPrinter": "printer print fax queue",
+  "@desktopSearchPrinter": {
+    "description": "Product key mobile.desktop.search_printer"
+  },
+  "desktopSearchShortcut": "hotkey key combination shortcut",
+  "@desktopSearchShortcut": {
+    "description": "Product key mobile.desktop.search_shortcut"
+  },
+  "desktopSearchSound": "ring ringtone speaker headset output audio device",
+  "@desktopSearchSound": {
+    "description": "Product key mobile.desktop.search_sound"
+  },
+  "desktopSearchStartup": "startup autostart launch login boot",
+  "@desktopSearchStartup": {
+    "description": "Product key mobile.desktop.search_startup"
+  },
+  "desktopSearchStatus": "presence availability dnd",
+  "@desktopSearchStatus": {
+    "description": "Product key mobile.desktop.search_status"
+  },
+  "desktopSearchSupport": "support help troubleshooting logs",
+  "@desktopSearchSupport": {
+    "description": "Product key mobile.desktop.search_support"
+  },
+  "desktopSearchTheme": "theme colour color display night mode",
+  "@desktopSearchTheme": {
+    "description": "Product key mobile.desktop.search_theme"
+  },
+  "desktopSearchTray": "tray background close window",
+  "@desktopSearchTray": {
+    "description": "Product key mobile.desktop.search_tray"
+  },
   "desktopSessionsEndThisComputer": "This signs this computer out of this phone system. You can sign in again later.",
   "@desktopSessionsEndThisComputer": {
     "description": "Product key mobile.desktop.sessions_end_this_computer"
@@ -2581,6 +2649,22 @@
   "desktopSessionsThisComputer": "This computer",
   "@desktopSessionsThisComputer": {
     "description": "Product key mobile.desktop.sessions_this_computer"
+  },
+  "desktopSettingsKeyboard": "Keyboard shortcuts",
+  "@desktopSettingsKeyboard": {
+    "description": "Product key help.panel.shortcuts"
+  },
+  "desktopSettingsNoMatch": "No setting matches the search.",
+  "@desktopSettingsNoMatch": {
+    "description": "Product key system.advanced.none_match"
+  },
+  "desktopSettingsSearch": "Search settings",
+  "@desktopSettingsSearch": {
+    "description": "Product key system.advanced.search"
+  },
+  "desktopSettingsSound": "Sound",
+  "@desktopSettingsSound": {
+    "description": "Product key caller.settings.sound"
   },
   "desktopSetupPasskey": "Use a passkey on this computer",
   "@desktopSetupPasskey": {
@@ -2635,6 +2719,10 @@
       }
     }
   },
+  "desktopSignOutSystem": "Sign out of this phone system",
+  "@desktopSignOutSystem": {
+    "description": "Product key mobile.desktop.sign_out_system"
+  },
   "desktopStartAtSignIn": "Start NeoPBX when you sign in to this computer",
   "@desktopStartAtSignIn": {
     "description": "Product key desktop.settings_launch"
@@ -2642,6 +2730,10 @@
   "desktopStartTitle": "Start and phone links",
   "@desktopStartTitle": {
     "description": "Product key desktop.settings_start_title"
+  },
+  "desktopStartup": "Start at sign-in",
+  "@desktopStartup": {
+    "description": "Product key mobile.desktop.startup"
   },
   "desktopStripAskBeforeCall": "Ask before calling from the strip",
   "@desktopStripAskBeforeCall": {

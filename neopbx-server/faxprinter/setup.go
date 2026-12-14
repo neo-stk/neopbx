@@ -116,7 +116,20 @@ type Control struct {
 	apply       sync.Mutex
 	activatedAt time.Time
 	offerIDs    map[int32]bool
-	clock       func() time.Time
+	spool       *Spool
+	spoolOffers map[uint32]time.Time
+	// spoolKnown: the spooler's jobs at the last activation are known
+	spoolKnown bool
+	clock      func() time.Time
+}
+
+func (c *Control) AttachSpool(spool *Spool) {
+	if !c.Manage {
+		return
+	}
+	spool.Jobs.pause(true, false)
+	c.spool = spool
+	spool.control = c
 }
 
 func (c *Control) now() time.Time {
@@ -149,6 +162,9 @@ func (c *Control) Waiting() *Waiting {
 }
 
 func (c *Control) waiting() *Waiting {
+	if c.spool != nil {
+		return c.spoolWaiting()
+	}
 	cups, ok := c.Setup.(*CUPS)
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil

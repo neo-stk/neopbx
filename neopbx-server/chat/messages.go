@@ -297,7 +297,7 @@ func (s *Service) Send(ctx context.Context, v Viewer, act auditlog.Actor, id int
 			reply = rid
 		}
 		if c.Kind == KindExternal {
-			if err := s.checkOutbound(ctx, tx, c, v.AccountID); err != nil {
+			if err := s.checkOutbound(ctx, tx, c, smsSender{account: v.AccountID}); err != nil {
 				return err
 			}
 			if !c.AssigneeID.Valid {
@@ -693,7 +693,7 @@ func (s *Service) Search(ctx context.Context, v Viewer, q string, limit, offset 
 	cond, args := visibleSQL(v)
 	like := "%" + store.EscapeLike(strings.ToLower(q)) + "%"
 	where := ` FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE ` + cond +
-		` AND m.deleted_at IS NULL AND m.author_kind <> 'system' AND LOWER(m.body) LIKE ? ESCAPE '\'`
+		` AND m.deleted_at IS NULL AND (m.author_kind <> 'system' OR m.system_code = '') AND LOWER(m.body) LIKE ? ESCAPE '\'`
 	all := append(args, like)
 	var total int
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*)`+where, all...).Scan(&total); err != nil {

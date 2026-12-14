@@ -739,7 +739,8 @@ class _Column extends ConsumerWidget {
         final wide = box.maxWidth >= StripSize.split;
         Widget body;
         if (strip.section == StripSection.settings) {
-          body = _keepDraft(ref, shell, SettingsScreen(onClose: () => ref.read(stripProvider.notifier).fold()));
+          final controller = ref.read(stripProvider.notifier);
+          body = _keepDraft(ref, shell, SettingsScreen(onClose: docks ? controller.fold : controller.dial));
         } else if (!wide || callView == null || strip.section != StripSection.call) {
           // Narrow, the section or the call; wide, the section's own screen
           // puts its list and the chosen item side by side.

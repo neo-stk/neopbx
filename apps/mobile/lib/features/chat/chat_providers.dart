@@ -309,10 +309,6 @@ final _chatCoordinatorProvider = Provider<_ChatCoordinator>((ref) {
     cache: ref.watch(chatCacheStoreProvider),
     notifier: ref.watch(chatLocalNotifierProvider),
     platform: ref.watch(chatPlatformProvider),
-    onAccountChanged: (systemId) {
-      ref.invalidate(connectionProvider(systemId));
-      ref.invalidate(chatSystemRepositoryProvider(systemId));
-    },
   );
   ref.listen<AsyncValue<PhoneSystems>>(phoneSystemsProvider, (_, next) {
     final systems = next.value;
@@ -325,17 +321,11 @@ final _chatCoordinatorProvider = Provider<_ChatCoordinator>((ref) {
 });
 
 class _ChatCoordinator {
-  _ChatCoordinator({
-    required this.cache,
-    required this.notifier,
-    required this.platform,
-    required this.onAccountChanged,
-  });
+  _ChatCoordinator({required this.cache, required this.notifier, required this.platform});
 
   final ChatCacheStore cache;
   final ChatLocalNotifier notifier;
   final ChatPlatform platform;
-  final void Function(String systemId) onAccountChanged;
   final events = StreamController<_ThreadEvent>.broadcast();
 
   bool _reconciled = false;
@@ -352,9 +342,6 @@ class _ChatCoordinator {
         await cache.clearSystem(entry.key);
         await notifier.cancelSystem(entry.key);
         await platform.clearTemporaryFiles();
-        if (switchedAccount) {
-          onAccountChanged(entry.key);
-        }
       }
     }
     _knownSystems = current;

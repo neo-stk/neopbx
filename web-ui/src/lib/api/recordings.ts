@@ -30,7 +30,7 @@ export const Recording = v.object({
 	from: RecordingParty,
 	to: RecordingParty,
 	trunk_id: v.string(),
-	reason: v.picklist(['rule', 'on_demand']),
+	reason: v.picklist(['rule', 'on_demand', 'call_flow']),
 	rule_id: v.string(),
 	started_by_extension_id: v.string(),
 	started_at: v.string(),

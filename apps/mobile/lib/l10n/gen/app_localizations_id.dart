@@ -1558,6 +1558,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCallPageTitle => 'Halaman untuk panggilan masuk';
 
   @override
+  String get desktopClearSearch => 'Hapus pencarian';
+
+  @override
+  String get desktopCloseToTray => 'Tetap berjalan saat ditutup';
+
+  @override
   String get desktopDock => 'Tambatkan';
 
   @override
@@ -1714,6 +1720,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopPasskeyNone => 'Tidak ada kunci sandi untuk sistem telepon ini di komputer ini.';
 
   @override
+  String get desktopPhoneLinks => 'Buka tautan telepon dengan NeoPBX';
+
+  @override
   String get desktopPolicyNote => 'Administrator Anda mengatur sebagian pengaturan ini untuk komputer ini.';
 
   @override
@@ -1770,11 +1779,65 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopSameAsComputer => 'Sama seperti komputer';
 
   @override
+  String get desktopSearchAccount => 'akun server alamat';
+
+  @override
+  String get desktopSearchBrowser => 'URL CRM situs peramban penelepon';
+
+  @override
+  String get desktopSearchChat => 'obrolan pratinjau privasi notifikasi';
+
+  @override
+  String get desktopSearchClipboard => 'papan klip tempel nomor';
+
+  @override
+  String get desktopSearchDock => 'layar monitor sematkan posisi';
+
+  @override
+  String get desktopSearchLogout => 'keluar logout putuskan';
+
+  @override
+  String get desktopSearchPrinter => 'printer cetak faks antrean';
+
+  @override
+  String get desktopSearchShortcut => 'pintasan kombinasi tombol';
+
+  @override
+  String get desktopSearchSound => 'dering nada pengeras suara headset keluaran perangkat audio';
+
+  @override
+  String get desktopSearchStartup => 'startup mulai otomatis masuk login';
+
+  @override
+  String get desktopSearchStatus => 'kehadiran ketersediaan jangan ganggu';
+
+  @override
+  String get desktopSearchSupport => 'dukungan bantuan masalah log';
+
+  @override
+  String get desktopSearchTheme => 'tema warna tampilan mode malam';
+
+  @override
+  String get desktopSearchTray => 'baki latar belakang tutup jendela';
+
+  @override
   String get desktopSessionsEndThisComputer =>
       'Ini mengeluarkan komputer ini dari sistem telepon ini. Anda dapat masuk lagi nanti.';
 
   @override
   String get desktopSessionsThisComputer => 'Komputer ini';
+
+  @override
+  String get desktopSettingsKeyboard => 'Pintasan keyboard';
+
+  @override
+  String get desktopSettingsNoMatch => 'Tidak ada pengaturan yang cocok dengan pencarian.';
+
+  @override
+  String get desktopSettingsSearch => 'Cari pengaturan';
+
+  @override
+  String get desktopSettingsSound => 'Suara';
 
   @override
   String get desktopSetupPasskey => 'Gunakan kunci sandi di komputer ini';
@@ -1816,10 +1879,16 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopSignOutSystem => 'Keluar dari sistem telepon ini';
+
+  @override
   String get desktopStartAtSignIn => 'Jalankan NeoPBX saat Anda masuk ke komputer ini';
 
   @override
   String get desktopStartTitle => 'Mulai dan tautan telepon';
+
+  @override
+  String get desktopStartup => 'Mulai saat masuk';
 
   @override
   String get desktopStripAskBeforeCall => 'Tanya sebelum menelepon dari bilah';

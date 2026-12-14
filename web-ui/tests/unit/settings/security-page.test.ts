@@ -274,6 +274,8 @@ describe('Help only where the reader needs it', () => {
 		expect(help('Require a second factor')).toBeFalsy();
 		expect(help('A digit')).toBeFalsy();
 		expect(help('Sign out after idle minutes')).toHaveTextContent('0: never');
+		expect(help('Sign out after idle minutes')).toHaveTextContent('1 minute');
+		expect(help('Session length in hours')).toHaveTextContent('1 hour');
 		expect(help('Fewest characters')).toHaveTextContent('8 to 128');
 		expect(help('Port')).toHaveTextContent('636 for LDAPS');
 	});
