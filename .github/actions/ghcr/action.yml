@@ -1,0 +1,27 @@
+# Signs in to ghcr.io with the job's token, for the images CI pulls (the
+# Asterisk image, layer caches). A sign-in that hangs or fails is tried once
+# more after a pause, each try for at most a minute; a second failure fails
+# the step (#1599). docker/login-action had no time limit of its own, and
+# one timeout stopped a job before its tests ran.
+#
+#   - uses: ./.github/actions/ghcr
+#     with:
+#       token: ${{ secrets.GITHUB_TOKEN }}
+name: Sign in to ghcr.io
+description: docker login to ghcr.io, tried twice with a time limit
+inputs:
+  token:
+    description: The token to sign in with (the job's GITHUB_TOKEN)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Sign in to ghcr.io
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        ACTOR: ${{ github.actor }}
+        RETRY: ${{ github.action_path }}/../../retry.sh
+      # The token goes in on stdin, never on a command line
+      run: |
+        "$RETRY" 2 60 sh -c 'printf "%s" "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin'
