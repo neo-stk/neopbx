@@ -107,7 +107,7 @@ func checkError(w http.ResponseWriter, r *http.Request, err error) bool {
 // for, so whoever changes the server has to know it.
 func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Host        string          `json:"host"`
+		Host        *string         `json:"host"`
 		Port        int             `json:"port"`
 		Security    string          `json:"security"`
 		Username    string          `json:"username"`
@@ -125,8 +125,15 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "mail settings", err)
 		return
 	}
-	set := pbxmail.Settings{Host: in.Host, Port: in.Port, Security: in.Security, Username: in.Username, Password: old.Password,
+	set := pbxmail.Settings{Port: in.Port, Security: in.Security, Username: in.Username, Password: old.Password,
 		FromAddress: in.FromAddress, FromName: in.FromName, Off: []string{}}
+	if in.Host != nil {
+		set.Host = *in.Host
+	} else {
+		// Without a host the relay stays as stored and only the sender and
+		// the notices change
+		set.Host, set.Port, set.Security, set.Username = old.Host, old.Port, old.Security, old.Username
+	}
 	if in.Password != nil {
 		set.Password = *in.Password
 	}
@@ -141,6 +148,13 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		routeutil.Internal(w, r, "check", err)
+		return
+	}
+	// Whoever controls the relay receives every password reset link, the
+	// owner's too, and a token carries no second factor: a token changes
+	// the sender and the notices only (P142)
+	if p := authn.From(r); p != nil && p.Token != nil && relayChanged(old, set, in.Password != nil) {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.mail_relay_needs_console", "mail_relay_needs_console")
 		return
 	}
 	if in.Password == nil && set.Password != "" && !sameServer(old, set) {
@@ -161,6 +175,13 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	h.d.Mail.Wake()
 	kit.OK(w, r, h.view(set))
+}
+
+// relayChanged reports whether a save changes where mail goes or how the
+// server signs in there: the host, port, connection type, user name or
+// password.
+func relayChanged(old, set pbxmail.Settings, password bool) bool {
+	return password || set.Host != old.Host || set.Port != old.Port || set.Security != old.Security || set.Username != old.Username
 }
 
 // sameServer reports whether the stored settings name the same host,

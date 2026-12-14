@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Jedno z oznámení neexistuje.",
     "mail_password_required": "Při změně hostitele, portu nebo uživatelského jména zadejte heslo znovu. Uložené heslo jde jen na server, pro který bylo zadáno.",
     "mail_port_invalid": "Port musí být číslo od 1 do 65535.",
+    "mail_relay_needs_console": "Token API může měnit jen odesílatele a upozornění. Poštovní server, port, typ připojení, uživatelské jméno a heslo změňte v konzoli.",
     "mail_security_invalid": "Spojení musí být STARTTLS, TLS nebo žádné.",
     "mail_template_key_invalid": "Tento text nepatří k tomuto e-mailu.",
     "mail_template_no_variables": "Tento text nesmí používat proměnné.",
