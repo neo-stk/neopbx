@@ -330,7 +330,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	if _, err := PrinterSDDL("S-1-5-21; rm"); err == nil {
 		t.Error("a bad identifier")
 	}
-	spool := `C:\Users\clara\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf`
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
 	script, err := WindowsAddScript("NeoPBX Fax", "NeoPBX Fax (o'brien)", spool, Registration{SID: "S-1-5-21-1", User: "o'brien", Port: 23456, Secret: testSecret})
 	if err != nil || !strings.Contains(script, "'NeoPBX Fax (o''brien)'") || !strings.Contains(script, "-DriverName 'Microsoft Print To PDF' -PortName $port") ||
 		!strings.Contains(script, "-PermissionSDDL") {
@@ -339,6 +339,16 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	remove, err := windowsRemoveScript(spool, Registration{SID: "S-1-5-21-1"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// P140: set-up only ever into the local AppData; removal also takes a printer from before, in the roaming one
+	if !strings.Contains(script, "$port = SpoolOf 'S-1-5-21-1' "+PSQuote(spool)+" $false") || !strings.Contains(remove, "$port = SpoolOf 'S-1-5-21-1' "+PSQuote(spool)+" $true") ||
+		!strings.Contains(script, "$parts = @('AppData', 'Local', 'NeoPBX', 'fax-printer', 'spool')") ||
+		!strings.Contains(script, "  if ($port -ne $expected -and $old) {\n    $parts = @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')") {
+		t.Fatalf("where the elevated step lets the printer write: %s", script)
+	}
+	// The port of the printer from before goes with the set-up, once no printer uses it
+	if !strings.Contains(script, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(script, "if (-not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })) { try { Remove-PrinterPort -Name $oldPort") {
+		t.Fatal(script)
 	}
 	for what, s := range map[string]string{"add": script, "remove": remove} {
 		// The elevated step takes the port from the account's profile, refuses junctions, and only acts

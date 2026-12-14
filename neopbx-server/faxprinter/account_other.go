@@ -8,3 +8,6 @@ import "errors"
 func AccountSID(string) (string, error) {
 	return "", errors.New("faxprinter: accounts by SID are Windows only")
 }
+
+// AccountAppData is an account's AppData folders: Windows only.
+func AccountAppData(string) (roaming, local string) { return "", "" }

@@ -387,3 +387,13 @@ func (q *winQueue) Has(id uint32) (bool, error) {
 	}
 	return false, nil
 }
+
+// WindowsJobs counts the jobs in a printer's queue that are not done.
+func WindowsJobs(printer string) (int, error) {
+	jobs, err := WindowsQueue(func() string { return printer }).Snapshot()
+	return len(jobs), err
+}
+
+// DeleteOwnPrinter removes a printer with the account's own right to,
+// and only one whose security descriptor is the account's.
+func DeleteOwnPrinter(name, sid string) error { return deletePrinter(name, sid) }

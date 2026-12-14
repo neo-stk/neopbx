@@ -64,11 +64,23 @@ func PrinterSDDL(sid string) (string, error) {
 // Nothing on the way from the profile may be a reparse point, so a
 // junction the account placed cannot lead the elevated step elsewhere.
 var windowsSpoolOfAccount = []string{
-	"function SpoolOf($sid, $expected) {",
+	"function ProfileOf($sid) {",
 	"  $key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\' + $sid",
-	"  $profile = (Get-ItemProperty -LiteralPath $key -ErrorAction Stop).ProfileImagePath",
-	"  $parts = @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')",
+	"  (Get-ItemProperty -LiteralPath $key -ErrorAction Stop).ProfileImagePath",
+	"}",
+	// The port of a printer set up before the spool moved to the local AppData (P140): only ever removed
+	"function OldPortOf($sid) {",
+	`  Join-Path (ProfileOf $sid) 'AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf'`,
+	"}",
+	// $old: a printer set up under the roaming AppData may be removed too, never set up there again
+	"function SpoolOf($sid, $expected, $old) {",
+	"  $profile = ProfileOf $sid",
+	"  $parts = @('AppData', 'Local', 'NeoPBX', 'fax-printer', 'spool')",
 	`  $port = Join-Path (Join-Path $profile ($parts -join '\')) 'printout.pdf'`,
+	"  if ($port -ne $expected -and $old) {",
+	"    $parts = @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')",
+	`    $port = Join-Path (Join-Path $profile ($parts -join '\')) 'printout.pdf'`,
+	"  }",
 	"  if ($port -ne $expected) { throw 'profile_mismatch' }",
 	"  $path = $profile",
 	"  foreach ($part in $parts) {",
@@ -94,7 +106,7 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"$name = "+PSQuote(name),
 		"$alt = "+PSQuote(alt),
 		"try {",
-		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool),
+		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $false",
 		// The name is the plain one or the account's: never one from the account's state file
 		"  if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
 		"  $old = Get-Printer -Name $name -ErrorAction SilentlyContinue",
@@ -107,6 +119,9 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		// keep the administrator who adds it out (CI). A printer whose rights could not be set does not stay
 		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
 		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
+		// The port of the account's printer from before the move goes once no printer uses it
+		"  $oldPort = OldPortOf "+PSQuote(r.SID),
+		"  if (-not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })) { try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch {} }",
 		"  Write-Output 'OK'",
 		"} catch {",
 		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
@@ -125,7 +140,7 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 	}
 	return strings.Join(append(append([]string{"$ErrorActionPreference = 'Stop'"}, windowsSpoolOfAccount...),
 		"try {",
-		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool),
+		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $true",
 		"  foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
 		// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text:
 		// the account may print (0x8) and delete (0x10000) it
@@ -169,6 +184,15 @@ func (Windows) list() []winPrinter {
 		}
 	}
 	return rows
+}
+
+// Printers lists the NeoPBX Fax printers and their ports.
+func (w Windows) Printers() []WinPrinter {
+	var out []WinPrinter
+	for _, p := range w.list() {
+		out = append(out, WinPrinter(p))
+	}
+	return out
 }
 
 // mine finds the account's printer: the one whose port is the account's spool file.

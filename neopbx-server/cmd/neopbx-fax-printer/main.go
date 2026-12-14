@@ -63,7 +63,7 @@ func usage() {
 // CUPS's queue carries the secret in its address: a new one each time the
 // queue goes in, none while it is out.
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
-	c := &faxprinter.Control{Setup: setup(dir), Reg: reg, Manage: manage,
+	c := &faxprinter.Control{Setup: setup(dir, reg.SID), Reg: reg, Manage: manage,
 		OnRegistered: func(in bool, queue string) error {
 			if st.Registered == in && st.Queue == queue && (!in || faxprinter.HasState(dir)) {
 				return nil
@@ -172,11 +172,23 @@ func account() string {
 	return name
 }
 
-func setup(dir string) faxprinter.Setup {
+func setup(dir, sid string) faxprinter.Setup {
 	if runtime.GOOS == "windows" {
-		return faxprinter.Windows{Spool: faxprinter.SpoolFile(dir)}
+		return faxprinter.Windows{Spool: windowsSpool(dir, sid, false)}
 	}
 	return &faxprinter.CUPS{Socket: faxprinter.FindCUPSSocket(), Darwin: runtime.GOOS == "darwin", Program: adminProgram(dir), Dir: dir}
+}
+
+// windowsSpool is the Windows printer's spool file for a printer folder
+// and an account (P140). With move it takes a printer set up under the
+// earlier folder to the local one, when nothing waits in it (P140a).
+func windowsSpool(dir, sid string, move bool) string {
+	roaming, local := faxprinter.AccountAppData(sid)
+	m := faxprinter.SpoolMove{Dir: dir, New: faxprinter.LocalSpoolFile(dir, roaming, local),
+		Printers: faxprinter.Windows{}.Printers, Jobs: faxprinter.WindowsJobs,
+		Delete: func(name string) error { return faxprinter.DeleteOwnPrinter(name, sid) },
+		Log:    func(line string) { fmt.Fprintln(os.Stderr, line) }}
+	return m.Choose(move)
 }
 
 // adminProgram is this program as the admin step runs it as root. An
@@ -257,6 +269,10 @@ func runCmd(args []string) int {
 	if !st.Registered {
 		secret = ""
 	}
+	if runtime.GOOS == "windows" && *manage {
+		// A printer set up under the earlier spool folder moves to the local one (P140a)
+		windowsSpool(*dir, registration(st, secret).SID, true)
+	}
 	jobs := faxprinter.NewJobs()
 	// Printouts an earlier program held when it ended are lost: the app says how many
 	lost := jobs.KeepHeld(*dir, func(err error) { fmt.Fprintln(os.Stderr, err) })
@@ -286,7 +302,8 @@ func runCmd(args []string) int {
 		// Windows' printer writes PDFs into the account's folder, one job at a time (faxprinter.Spool)
 		var name atomic.Value
 		name.Store(cmp.Or(st.Queue, faxprinter.PrinterName))
-		sp := &faxprinter.Spool{File: faxprinter.SpoolFile(*dir), Dir: filepath.Join(*dir, "taken"), Jobs: jobs,
+		spool := s.Control.Setup.(faxprinter.Windows).Spool
+		sp := &faxprinter.Spool{File: spool, Dir: faxprinter.SpoolTaken(spool), Jobs: jobs,
 			Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
 			Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
 		s.Control.AttachSpool(sp)
@@ -368,7 +385,8 @@ func removeCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	out := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Apply(false, *admin)
+	c := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
+	out := c.Apply(false, *admin)
 	if out.State != faxprinter.StateOff {
 		return report(out, faxprinter.StateOff)
 	}
@@ -376,6 +394,12 @@ func removeCmd(args []string) int {
 	if err := faxprinter.Forget(*dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if w, ok := c.Setup.(faxprinter.Windows); ok {
+		if err := faxprinter.ForgetSpool(w.Spool); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 	}
 	return report(out, faxprinter.StateOff)
 }
