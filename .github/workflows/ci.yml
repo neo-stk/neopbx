@@ -835,12 +835,14 @@ jobs:
           npx -y npm@11.6.2 ci --no-audit --no-fund
           NEOPBX_KIT=1 npm run build
 
+      # Normally 16 s; two tries of 3 minutes fit the job's 25 minutes,
+      # three of 10 did not when the registry crawled (#1705)
       - name: Pull the Playwright image of the pinned version
-        run: .github/retry.sh 3 600 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('./web-ui/node_modules/@playwright/test/package.json').version")-noble"
+        run: .github/retry.sh 2 180 docker pull --quiet "mcr.microsoft.com/playwright:v$(node -p "require('./web-ui/node_modules/@playwright/test/package.json').version")-noble"
 
       # The TURN relay of the relay run (coturnImage in calls/browsercalls/relay_test.go)
       - name: Pull the TURN relay's image
-        run: .github/retry.sh 3 300 docker pull --quiet coturn/coturn:4.7.0
+        run: .github/retry.sh 2 120 docker pull --quiet coturn/coturn:4.7.0
 
       - name: go vet with the browsercalls tag
         working-directory: neopbx-server
