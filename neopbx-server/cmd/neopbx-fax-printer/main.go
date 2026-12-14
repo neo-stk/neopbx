@@ -353,6 +353,7 @@ func runCmd(args []string) int {
 			s.Close()
 			return 1
 		}
+		s.Lost.Store(int64(lost))
 		fmt.Fprintf(os.Stderr, "%s the printer at sign-in takes printouts on port %d\n", time.Now().UTC().Format(time.RFC3339), port)
 		sig := make(chan os.Signal, 1)
 		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)

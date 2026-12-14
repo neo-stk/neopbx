@@ -22,6 +22,8 @@ export interface PrinterStatus {
 	secret?: string;
 	secret_changed?: boolean;
 	waiting?: Waiting;
+	/** The program at sign-in: printouts the program before it held when it ended, until taken */
+	lost?: number;
 }
 
 /** What waited in the system's print queue when the program started. */
@@ -134,6 +136,8 @@ export class PrinterLink {
 		try {
 			const status = await this.status();
 			this.waitingAtStart = status.waiting ?? null;
+			// The program at sign-in keeps the count of printouts lost before it until the app takes it
+			this.lostAtStart = typeof status.lost === 'number' && Number.isInteger(status.lost) && status.lost > 0 ? status.lost : 0;
 			this.held = await this.printouts();
 		} catch {
 			this.base = '';
@@ -184,6 +188,8 @@ export class PrinterLink {
 	takeLost(): number {
 		const lost = this.lostAtStart;
 		this.lostAtStart = 0;
+		// The program at sign-in says it until the app has taken it
+		if (lost > 0 && this.attached) void this.call('/lost', { method: 'POST' }).catch(() => undefined);
 		return lost;
 	}
 

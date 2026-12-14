@@ -85,6 +85,8 @@ type Status struct {
 	Name    string   `json:"name,omitempty"`
 	Message string   `json:"message,omitempty"`
 	Waiting *Waiting `json:"waiting,omitempty"`
+	// Lost: printouts the program before this one held when it ended (#1566), until the app took the count
+	Lost int `json:"lost,omitempty"`
 }
 
 type Waiting struct {
