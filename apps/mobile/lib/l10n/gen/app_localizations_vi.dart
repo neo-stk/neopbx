@@ -1608,6 +1608,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Tùy chọn khác';
 
   @override
+  String get desktopFaxPrintoutsLostOne => '1 bản in bị mất khi NeoPBX đóng. Hãy in lại.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count bản in bị mất khi NeoPBX đóng. Hãy in lại.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 bản in đang chờ';
 
   @override
@@ -1658,6 +1666,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Quản trị viên đã tắt máy in fax.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Máy in fax không dùng được thư mục NeoPBX lưu dữ liệu. Hãy liên hệ quản trị viên.';
 
   @override
   String desktopFaxStateReady(String name) {

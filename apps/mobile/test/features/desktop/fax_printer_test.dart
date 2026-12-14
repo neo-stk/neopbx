@@ -111,12 +111,14 @@ class _Popup extends FaxPopupWindow {
 }
 
 class _Printer implements PrinterLink {
-  _Printer({this.registered = false, this.waiting});
+  _Printer({this.registered = false, this.waiting, this.lost = 0});
 
   @override
   final bool registered;
   @override
   final PrinterWaiting? waiting;
+  @override
+  final int lost;
   PrinterWaiting? resuming;
   final changes = StreamController<PrinterEvent>.broadcast();
   final items = <Printout>[];
@@ -811,6 +813,43 @@ void main() {
     await _settle(tester);
     expect(find.descendant(of: row, matching: find.textContaining('NeoPBX Fax is ready')), findsOneWidget);
   }, variant: linux);
+
+  testWidgets('printer settings say the data folder is unusable instead of the raw code, with no retry', (tester) async {
+    final printer = _Printer()
+      ..result = 'failed'
+      ..message = 'profile_mismatch';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(
+      find.descendant(of: row, matching: find.textContaining('cannot use the folder where NeoPBX keeps its data')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('profile_mismatch'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+  }, variant: linux);
+
+  testWidgets('a program that ended with printouts held says once how many were lost', (tester) async {
+    final printer = _Printer(lost: 2);
+    await _desktop(tester, printer, FakeFaxRepository());
+    await _settle(tester);
+    expect(find.text('2 printouts were lost when NeoPBX closed. Print them again.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await _settle(tester);
+    expect(find.textContaining('were lost when NeoPBX closed'), findsNothing);
+  }, variant: linux);
+
+  test('the first line counts lost printouts only as a positive number', () {
+    expect(printerLost(2), 2);
+    expect(printerLost(0), 0);
+    expect(printerLost(-1), 0);
+    expect(printerLost('2'), 0);
+    expect(printerLost(null), 0);
+  });
 
   testWidgets('wait for policy and keep a fixed printer off without overwriting the personal choice', (tester) async {
     final file = Completer<PolicyFile>();
