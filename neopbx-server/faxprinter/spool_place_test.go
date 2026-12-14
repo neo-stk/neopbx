@@ -18,9 +18,14 @@ func TestTheSpoolFileIsInTheLocalAppDataForTheAppsOwnFolder(t *testing.T) {
 	if got := LocalSpoolFile(profile, roaming, local); got != SpoolFile(profile) {
 		t.Fatalf("--profile: %s", got)
 	}
-	// Folders not known: the folder itself
-	if got := LocalSpoolFile(own, "", ""); got != SpoolFile(own) {
-		t.Fatalf("unknown AppData: %s", got)
+	// Folders not known: a folder in a profile's roaming AppData still has that profile's local one
+	if got, want := LocalSpoolFile(own, "", ""), filepath.Join(local, "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
+		t.Fatalf("unknown AppData: %s, want %s", got, want)
+	}
+	// Another account's folder in its profile (an administrator acting for it): that profile's local folder
+	other := filepath.Join("C", "Users", "sam", "AppData", "Roaming", "NeoPBX", "fax-printer")
+	if got, want := LocalSpoolFile(other, roaming, local), filepath.Join("C", "Users", "sam", "AppData", "Local", "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
+		t.Fatalf("another account's folder: %s, want %s", got, want)
 	}
 	if got := SpoolTaken(LocalSpoolFile(own, roaming, local)); got != filepath.Join(local, "NeoPBX", "fax-printer", "taken") {
 		t.Fatalf("taken: %s", got)
