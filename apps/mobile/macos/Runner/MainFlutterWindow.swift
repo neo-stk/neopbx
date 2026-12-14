@@ -17,6 +17,11 @@ class MainFlutterWindow: NSWindow {
     super.performClose(sender)
   }
 
+  override func close() {
+    DesktopWindowPlugin.closed = true
+    super.close()
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController

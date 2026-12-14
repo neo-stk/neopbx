@@ -9,8 +9,10 @@ import UserNotifications
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Only when the main window was closed: AppKit asks this too when the
+  /// app hides its last window (to the tray, or behind the fax window).
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    return true
+    return DesktopWindowPlugin.closed
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
@@ -358,6 +360,8 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
   static weak var window: NSWindow?
   /// The tray is there: closing the window asks the app (onClose).
   static var closeToTray = false
+  /// The main window was closed, not hidden (MainFlutterWindow.close).
+  static var closed = false
   private static var windowChannel: FlutterMethodChannel?
   /// The power assertion that keeps the Mac awake during a call.
   private var awake: IOPMAssertionID = 0
