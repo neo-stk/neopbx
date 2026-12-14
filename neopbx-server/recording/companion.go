@@ -241,7 +241,7 @@ func (r *recorder) Changed(c *engine.Call) {
 	}
 	if r.span != nil || r.continuing {
 		r.continuing = false
-		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
+		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || (r.decision.MayStart("") && consentCovers(c))) {
 			return
 		}
 		if r.endSpan(c, "parties_changed") != nil || refused(c) {
@@ -735,12 +735,21 @@ func (r *recorder) endSpan(c *engine.Call, result string) error {
 	return stopErr
 }
 
-// Moved follows a party to its new device (engine.Mover). A mixed
+// Moved follows a party to its new device (engine.Mover). A recording a
+// caller's yes started does not follow a move to a phone number: whoever
+// answers there is a new party for the consent. A mixed
 // recording of the bridge goes on by itself; a stereo track ends its
 // piece on the old leg and starts the next on the new one, so the file
 // has the party in its channel before and after, with silence only for
 // the moment the move took.
 func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
+	if to.Trunk != "" {
+		// A call moved to a phone number: whoever answers there was not
+		// asked, also when the person who moved it was (P139). Changed
+		// then decides about the recording as for a new party.
+		asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+		c.SetValue(engine.ValueRecordingAsked, slices.DeleteFunc(slices.Clone(asked), func(s string) bool { return s == from.Seat() }))
+	}
 	sp := r.span
 	if sp == nil || !sp.stereo {
 		return

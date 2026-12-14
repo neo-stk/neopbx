@@ -108,3 +108,126 @@ func TestAYesCoversOnlyThePeopleItWasGivenBy(t *testing.T) {
 		})
 	}
 }
+
+// A yes does not follow a call to a phone number (P139): when the person
+// who answered moves the call to a number, whoever answers there was not
+// asked, and the recording the yes started ends at the move. A rule that
+// records without asking records on; a move to one's own device keeps the
+// recording.
+func TestAYesDoesNotCoverWhoeverAnswersAMovedCall(t *testing.T) {
+	for _, tc := range []struct {
+		name, to string
+		rule     bool
+		want     string // the reason of the recording after the move, "" for none
+	}{
+		{name: "to a number", to: "+493023125100", want: ""},
+		{name: "to a number, a rule records", to: "+493023125100", rule: true, want: ReasonRule},
+		{name: "to one's own device", to: "b2", want: ReasonFlow},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var rules []Rule
+			if tc.rule {
+				rules = []Rule{serverRule(ModeAlways)}
+			}
+			plan, err := numbering.Get("DE")
+			if err != nil {
+				t.Fatal(err)
+			}
+			routing := &engine.Routing{Plan: plan,
+				Trunks: map[string]engine.Trunk{"1": {ID: "1", Name: "Carrier", Enabled: true, Inbound: true, Outbound: true,
+					MainNumber: "+493023125001", Numbers: []string{"+493023125001"}, Domain: "carrier.example", NetworkHeader: "pai",
+					CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatE164, InboundFormat: numbering.FormatNational,
+					InboundSource: "request_uri"}},
+				Outbound: []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
+				DIDs: map[string]engine.DID{"+493023125001": {Number: "+493023125001", TrunkID: "1", DepartmentID: "10",
+					Destination: engine.Ref{Kind: engine.DestinationExtension, ID: "2"}}},
+			}
+			h := newEngineHarness(t, rules, func(cfg *engine.Config) { cfg.Routing = engine.StaticRouting{R: routing} },
+				func(s *Settings) { s.Stereo = false })
+			b := h.ext("2", "202", "10")
+			b1 := h.phone(b, "b1", fake.Behaviour{})
+			b2 := h.phone(b, "b2", fake.Behaviour{})
+			carrier := h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
+			carrier.CallIn("03023125001", asterisk.Party{Number: "03023125950"}, nil)
+			h.yesOn("c1", "yes")
+			h.settle()
+			b1.Answer()
+			h.advance(3 * time.Second)
+			if rows := h.recordings(); len(rows) != 1 || rows[0].Reason != ReasonFlow {
+				t.Fatalf("the caller's yes did not record the call: %+v", rows)
+			}
+			req := engine.MoveRequest{CallID: "c1", ExtensionID: "2", DeviceID: tc.to}
+			if tc.to != "b2" {
+				req = engine.MoveRequest{CallID: "c1", ExtensionID: "2", Number: tc.to}
+			}
+			if _, err := h.eng.MoveCall(t.Context(), req); err != nil {
+				t.Fatal(err)
+			}
+			h.settle()
+			if tc.to == "b2" {
+				b2.Answer()
+			} else {
+				carrier.Answer()
+			}
+			movedAt := h.clk.Now()
+			h.advance(5 * time.Second)
+			spans := h.segments("c1", "recording")
+			got := ""
+			for _, row := range h.recordings() {
+				if !row.StartedAt.Before(movedAt) {
+					got = row.Reason
+				}
+			}
+			if tc.want == ReasonFlow {
+				// The same recording goes on
+				if len(spans) != 1 || !spans[0].EndedAt.IsZero() {
+					t.Errorf("the recording did not go on after a move to one's own device: %+v", spans)
+				}
+			} else if !spans[0].EndedAt.Equal(movedAt) || got != tc.want {
+				t.Errorf("after the move: first recording ended %v (move at %v), then recorded by %q, want %q",
+					spans[0].EndedAt, movedAt, got, tc.want)
+			}
+			carrier.HangUp()
+			h.advance(40 * time.Second)
+		})
+	}
+}
+
+// The person who said yes is covered on their own devices only: when they
+// move the call to a phone number, whoever answers there was not asked.
+func TestAYesDoesNotFollowItsGiverToAPhoneNumber(t *testing.T) {
+	plan, err := numbering.Get("DE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	routing := &engine.Routing{Plan: plan,
+		Trunks: map[string]engine.Trunk{"1": {ID: "1", Name: "Carrier", Enabled: true, Outbound: true,
+			MainNumber: "+493023125001", Numbers: []string{"+493023125001"}, Domain: "carrier.example", NetworkHeader: "pai",
+			CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatE164}},
+		Outbound: []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
+	}
+	h := newEngineHarness(t, nil, func(cfg *engine.Config) { cfg.Routing = engine.StaticRouting{R: routing} },
+		func(s *Settings) { s.Stereo = false })
+	a1 := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+	h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+	mobile := h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
+	a1.Dial("202")
+	h.flowAnswer("yes", engine.Ref{})
+	h.advance(3 * time.Second)
+	if rows := h.recordings(); len(rows) != 1 || rows[0].Reason != ReasonFlow {
+		t.Fatalf("the caller's yes did not record the call: %+v", rows)
+	}
+	if _, err := h.eng.MoveCall(t.Context(), engine.MoveRequest{CallID: "c1", ExtensionID: "1", Number: "+493023125100"}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	mobile.Answer()
+	movedAt := h.clk.Now()
+	h.advance(5 * time.Second)
+	spans := h.segments("c1", "recording")
+	if len(spans) != 1 || !spans[0].EndedAt.Equal(movedAt) {
+		t.Errorf("the recording went on after its giver moved the call to a number: %+v", spans)
+	}
+	mobile.HangUp()
+	h.advance(40 * time.Second)
+}
