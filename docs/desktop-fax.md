@@ -145,8 +145,9 @@ different ports. A matching name alone does not make an office printer a fax que
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
 Windows setup returns `state: "failed"` with `message: "profile_mismatch"` if the app's data
-folder is outside the default profile path. Start NeoPBX without `--profile`. If Windows redirects
-AppData, ask the administrator to use the local AppData folder for this account.
+folder is outside the default profile path, and Settings says what to do. Start NeoPBX without
+`--profile`. A redirected AppData folder (folder redirection by group policy) is not supported:
+ask the administrator to keep AppData local for this account.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
 ## How to print to fax
