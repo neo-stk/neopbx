@@ -924,10 +924,20 @@ authority. When a phone sends it in the TLS handshake, NeoPBX checks that it cha
 in `vendors/snom/ca/` and names the phone's MAC address; a certificate that does not is refused.
 With `client_certificates = require`, a phone of a vendor with a known authority must send one. A
 phone that once fetched with a valid certificate needs it from then on, in its window too, whatever
-the setting says: a phone does not lose its certificate. The server keeps the MAC address it was
+the setting says. The server keeps the MAC address it was
 proven for (`certified_mac`), so another phone on the same entry starts without the rule. A
 certificate signed with SHA-1 (older Snom phones) cannot be checked, since Go refuses such
 signatures, and counts as no certificate rather than a forged one.
+
+If a proxy now ends TLS before the request reaches NeoPBX, check the phone and its network first.
+On that phone's page choose **Reset certificate requirement** and confirm your identity. This
+clears only the rule learned for this MAC address (`certificate_bound`). It does not open a window,
+change the URL or override `client_certificates = require`. The next verified fetch restores the
+rule. The same action is `neopbx phones reset-certificate <id>` or
+`POST /api/phones/{id}/provisioning/reset-certificate`. It needs `server.config` and `device.edit`
+for the phone. The audit log records `phone.certificate_reset`. If the server requires certificates
+and the phone has no learned rule, a missing certificate gives the same refusal but there is no
+reset button. The phone must send a valid certificate.
 
 The other makers in the catalogue publish no authority for their phones' certificates (the
 vendor's `device_ca_missing` code in "unconfirmed"), so their phones are not checked this way.
@@ -1055,16 +1065,18 @@ hand. No new permission names were needed.
 | `GET`, `PATCH /api/provisioning/settings` | Base URL, SIP host, transport, SRTP, TLS, codecs, first contact, window, certificates, resync, PnP, the Yealink RPS account |
 | `GET /api/desk-phones` | Every desk phone, provisioned or set up by hand, with its registration |
 | `GET /api/devices/{id}/sip` | What to type into a phone set up by hand, without the password |
-| `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings |
+| `GET /api/phones`, `POST /api/phones`, `GET`, `PATCH`, `DELETE /api/phones/{id}` | Phones: MAC, model, device, keys, own settings. `can_edit` says whether the person's `device.edit` permission covers this phone. |
 | `PUT`, `DELETE /api/phones/{id}/handsets/{slot}` | Assign or remove a handset's extension |
 | `GET /api/phones/{id}/provisioning`, `/provisioning/qr`, `POST .../rotate`, `POST .../window` | The URL, the QR code, a new URL, the window |
+| `POST /api/phones/{id}/provisioning/reset-certificate` | Clear the certificate requirement learned for one phone. The phone's `can_reset_certificate` says whether the person can do this. |
 | `GET /api/phones/{id}/config` | The files the phone gets next, passwords and the URL's token replaced, with warnings |
 | `POST /api/phones/{id}/resync`, `/reboot` | SIP NOTIFY through Asterisk |
 | `POST`, `DELETE /api/phones/{id}/redirect` | The vendor's redirect service |
 | `GET /api/phones/{id}/fetches`, `GET /api/provisioning/fetches` | The fetch log |
 | `GET /api/provisioning/discovered` | Phones that asked over SIP PnP (system roles) |
 
-When editing or deleting a phone (`PATCH`, `DELETE`) or assigning or removing a handset (`PUT`, `DELETE`), send the
+When editing or deleting a phone (`PATCH`, `DELETE`), assigning or removing a handset (`PUT`,
+`DELETE`), or resetting the phone's certificate requirement (`POST .../reset-certificate`), send the
 phone's `updated_at` from the form you opened in `If-Match`. If the phone has changed, the server
 returns 412 `changed_meanwhile` without saving. Load the phone again before retrying. The console
 sends this header. A delete checks it before contacting the vendor. API clients that omit it
@@ -1082,7 +1094,7 @@ device with it (`device.created`, then `device.deleted` with the reason `phone_r
 console's "Make a new desk phone device" uses it.
 
 Every change writes an audit entry: `phone.created`, `phone.updated`, `phone.deleted`,
-`phone.url_rotated`, `phone.window_opened`, `phone.resynced`, `phone.rebooted`,
+`phone.url_rotated`, `phone.window_opened`, `phone.certificate_reset`, `phone.resynced`, `phone.rebooted`,
 `phone.redirect_set`, `phone.redirect_removed`, `phone.redirect_failed`, `phone.secrets_viewed`,
 `provisioning.settings_changed`. The command line has them as `neopbx phones ...`.
 

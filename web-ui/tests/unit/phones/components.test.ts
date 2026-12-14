@@ -237,6 +237,18 @@ describe('ModelCatalogue', () => {
 });
 
 describe('FetchLog', () => {
+	test('a missing certificate names the action on the phone page', async () => {
+		const entry = { ...fetches.data.items[0], reason: 'certificate_required' };
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => json(page([entry])))
+		);
+		render(FetchLog, { phoneId: '1' });
+		expect(await screen.findByText(en.phones.reason_certificate_required)).toHaveTextContent(
+			en.phones.reset_certificate
+		);
+	});
+
 	test('says each answer and its reason in words', async () => {
 		vi.stubGlobal(
 			'fetch',

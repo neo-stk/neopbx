@@ -1,0 +1,90 @@
+{
+ "id": "phones/certified-phone",
+ "request": {
+  "method": "GET",
+  "path": "/api/phones?vendor=snom"
+ },
+ "answers": [
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "can_edit": true,
+        "can_reset_certificate": true,
+        "certificate_bound": true,
+        "created_at": "<time>",
+        "department_id": "<id>",
+        "device_id": "<id>",
+        "device_name": "Desk phone",
+        "extension_name": "Clara Fernhill",
+        "extension_number": "200",
+        "firmware_needed": null,
+        "handsets": [],
+        "id": "{certified_phone}",
+        "keys": [],
+        "last_fetch": {
+         "address": "192.0.2.20",
+         "at": "<time>",
+         "firmware": "10.1.159.12",
+         "user_agent": "Mozilla/4.0 (compatible; snomD385-SIP 10.1.159.12 1.1.5 000413A1B200 SXM:0 UXM:0 UXMC:0)"
+        },
+        "mac": "00:04:13:a1:b2:00",
+        "model": "snom-d385",
+        "redirect": "",
+        "redirect_error": null,
+        "settings": {
+         "auto_answer": false,
+         "codecs": [],
+         "country": "",
+         "firmware": null,
+         "language": "",
+         "lldp": null,
+         "ntp_servers": [],
+         "paging": [],
+         "phonebook": null,
+         "resync_minutes": null,
+         "syslog": null,
+         "time_zone": "",
+         "vlan_id": 0,
+         "vlan_priority": 0,
+         "voicemail_number": ""
+        },
+        "updated_at": "<time>",
+        "vendor": "snom",
+        "window_address": null,
+        "window_until": null
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}
