@@ -225,7 +225,8 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
     NeoTextField(
       fieldKey: const ValueKey('settings-search'),
       label: text.desktopSettingsSearch,
-      hint: text.desktopSettingsSearch,
+      // Typing searches at once; Tab goes on to the topics.
+      autofocus: true,
       icon: NeoIcons.search,
       controller: query,
       textInputAction: TextInputAction.search,
