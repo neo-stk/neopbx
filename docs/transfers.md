@@ -161,8 +161,8 @@ own, no `call.view` in its department) answers 404. Every change writes an audit
 `call.held`, `call.resumed`, `call.transferred`, `call.joined`, `call.merged`,
 `calling.call_handling_updated`. The command line has `neopbx calls hold`, `resume`, `transfer` and
 `merge`. The live call list (`GET /api/calls/live`) names the parties that talk now (`parties`) and
-whether the call is held. When someone hands a call on, it leaves their personal live list
-and stays in their call log. A separate `call.view` grant still applies to the department.
+whether the call is held. When someone hands a call on, it leaves their personal live list,
+the presence board and the switchboard, and stays in their call log. A separate `call.view` grant still applies to the department.
 
 ## Tests
 

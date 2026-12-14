@@ -81,6 +81,17 @@ func TestLiveCallFollowsThePartiesAfterTransfer(t *testing.T) {
 								}
 							}
 						}
+						for person, want := range map[*client]bool{ben: false, kim: true} {
+							seen := false
+							for _, row := range person.do("GET", "/api/switchboard", nil).want(t, 200, "switchboard").data()["extensions"].([]any) {
+								for _, call := range row.(map[string]any)["calls"].([]any) {
+									seen = seen || call.(map[string]any)["call_id"] == id
+								}
+							}
+							if seen != want {
+								t.Errorf("switchboard shows the call: %v, want %v", seen, want)
+							}
+						}
 						kim.do("POST", path+"/hold", nil).want(t, 200, "recipient holds")
 						kim.do("POST", path+"/resume", nil).want(t, 200, "recipient resumes")
 						alice.do("POST", path+"/hangup", nil).want(t, 200, "caller hangs up")

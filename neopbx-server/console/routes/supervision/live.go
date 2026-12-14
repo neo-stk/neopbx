@@ -844,15 +844,13 @@ func (h *handlers) livePeople(w http.ResponseWriter, r *http.Request) {
 }
 
 // callVisible says whether the board shows a call: one the person may
-// view in its department, or one of their own extension.
+// view in its department, or one their own extension is in now.
 func callVisible(g *access.Grants, ownID string, c engine.CallSnapshot) bool {
 	if c.Monitor != nil {
 		return false
 	}
 	dept, _ := routeutil.ParseID(c.DepartmentID)
-	mine := ownID != "" && (c.From.ExtensionID == ownID || c.To.ExtensionID == ownID ||
-		(c.AnsweredBy != nil && c.AnsweredBy.ExtensionID == ownID) ||
-		slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.ExtensionID == ownID }))
+	mine := ownID != "" && slices.Contains(c.PresentExtensions(), ownID)
 	return g.HasIn("call.view", dept) || mine
 }
 

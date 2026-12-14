@@ -73,6 +73,20 @@ type CallSnapshot struct {
 	MissedAsFax bool
 }
 
+// PresentExtensions lists the extensions that are in the call now: its
+// two sides until it is answered, then only the parties that talk in it.
+// An extension that handed the call on is no longer one of them.
+func (c CallSnapshot) PresentExtensions() []string {
+	if c.AnsweredBy == nil {
+		return []string{c.From.ExtensionID, c.To.ExtensionID}
+	}
+	out := make([]string, 0, len(c.Parties))
+	for _, p := range c.Parties {
+		out = append(out, p.ExtensionID)
+	}
+	return out
+}
+
 // LiveEventType names a live event.
 type LiveEventType string
 

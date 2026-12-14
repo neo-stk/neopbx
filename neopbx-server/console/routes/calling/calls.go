@@ -299,7 +299,7 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	names := h.trunkNames(r)
 	for _, c := range calls {
-		if !h.mayRead(r, c.DepartmentID, callExtensions(c)...) {
+		if !h.mayRead(r, c.DepartmentID, c.PresentExtensions()...) {
 			continue
 		}
 		if c.Monitor != nil && !h.mayReadMonitor(r, c) {
@@ -436,7 +436,7 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 	own, isOwn := h.ownExtension(r)
 	mine := false
 	if isOwn {
-		for _, e := range ownedBy(*call) {
+		for _, e := range call.PresentExtensions() {
 			mine = mine || e == idText(own.ID)
 		}
 	}
