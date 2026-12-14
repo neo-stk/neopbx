@@ -9854,6 +9854,19 @@
       "more_system": "Mai multe setări de sistem",
       "retention_targets": "Limită de vechime și destinații de copiere"
     },
+    "call_flow_limits": {
+      "applies": "Se aplică de la următorul mesaj.",
+      "description": "Peste o limită, un flux nu mai trimite nimic până la sfârșitul orei sau al zilei, iar fișa apelului o spune. Contează fiecare mesaj pe care un flux încearcă să-l trimită, chiar și unul care nu ajunge.",
+      "invalid": "Introduceți un număr întreg de la 1 la {max}.",
+      "mails_per_flow_hour": "E-mailuri pe flux și oră",
+      "mails_per_recipient_day": "E-mailuri către o adresă pe departament și zi",
+      "more": "Mesaje din fluxurile de apel",
+      "posts_per_flow_hour": "Postări în chatul echipei și evenimente webhook pe flux și oră",
+      "range": "De la 1 la {max}. Un server nou are {default}.",
+      "sms_per_flow_hour": "SMS-uri pe flux și oră",
+      "sms_per_recipient_day": "SMS-uri către un număr pe departament și zi",
+      "title": "Mesaje din fluxurile de apel"
+    },
     "calling": {
       "applies_now": "Se aplică imediat",
       "area_code": "Prefix local",

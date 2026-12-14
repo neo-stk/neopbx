@@ -9853,6 +9853,19 @@
       "more_system": "Altre impostazioni di sistema",
       "retention_targets": "Durata di conservazione e destinazioni di copia"
     },
+    "call_flow_limits": {
+      "applies": "Vale dal prossimo messaggio.",
+      "description": "Oltre un limite un flusso non invia più nulla finché l'ora o il giorno non è finito, e la scheda della chiamata lo indica. Conta ogni messaggio che un flusso prova a inviare, anche uno non consegnato.",
+      "invalid": "Inserisci un numero intero da 1 a {max}.",
+      "mails_per_flow_hour": "E-mail per flusso e ora",
+      "mails_per_recipient_day": "E-mail a un indirizzo per reparto e giorno",
+      "more": "Messaggi dai flussi di chiamata",
+      "posts_per_flow_hour": "Post nella chat del team ed eventi webhook per flusso e ora",
+      "range": "Da 1 a {max}. Un nuovo server ha {default}.",
+      "sms_per_flow_hour": "SMS per flusso e ora",
+      "sms_per_recipient_day": "SMS a un numero per reparto e giorno",
+      "title": "Messaggi dai flussi di chiamata"
+    },
     "calling": {
       "applies_now": "Vale subito",
       "area_code": "Prefisso locale",

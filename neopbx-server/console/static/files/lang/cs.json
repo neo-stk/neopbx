@@ -9854,6 +9854,19 @@
       "more_system": "Další nastavení systému",
       "retention_targets": "Stáří záloh a cíle kopií"
     },
+    "call_flow_limits": {
+      "applies": "Platí od další zprávy.",
+      "description": "Nad limitem tok nic dalšího neodešle, dokud neskončí hodina nebo den, a záznam hovoru to uvede. Počítá se každá zpráva, kterou tok zkusí odeslat, i ta, která nebyla doručena.",
+      "invalid": "Zadejte celé číslo od 1 do {max}.",
+      "mails_per_flow_hour": "E-maily za tok a hodinu",
+      "mails_per_recipient_day": "E-maily na jednu adresu za oddělení a den",
+      "more": "Zprávy z toků hovorů",
+      "posts_per_flow_hour": "Příspěvky do týmového chatu a události webhooků za tok a hodinu",
+      "range": "Od 1 do {max}. Nový server má {default}.",
+      "sms_per_flow_hour": "SMS za tok a hodinu",
+      "sms_per_recipient_day": "SMS na jedno číslo za oddělení a den",
+      "title": "Zprávy z toků hovorů"
+    },
     "calling": {
       "applies_now": "Platí hned",
       "area_code": "Místní předvolba",

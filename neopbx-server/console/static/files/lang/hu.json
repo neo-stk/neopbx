@@ -9853,6 +9853,19 @@
       "more_system": "További rendszerbeállítások",
       "retention_targets": "Megőrzési idő és másolási célok"
     },
+    "call_flow_limits": {
+      "applies": "A következő üzenettől érvényes.",
+      "description": "A korlát felett a folyamat semmit sem küld, amíg az óra vagy a nap le nem telik, és a hívás bejegyzése ezt jelzi. Minden üzenet számít, amit a folyamat megpróbál elküldeni, az is, amelyik nem érkezik meg.",
+      "invalid": "Adjon meg egy egész számot 1 és {max} között.",
+      "mails_per_flow_hour": "E-mail folyamatonként és óránként",
+      "mails_per_recipient_day": "E-mail egy címre osztályonként és naponta",
+      "more": "Hívásfolyamatok üzenetei",
+      "posts_per_flow_hour": "Csapatcsevegés-bejegyzések és webhook-események folyamatonként és óránként",
+      "range": "1 és {max} között. Új szerveren {default}.",
+      "sms_per_flow_hour": "SMS folyamatonként és óránként",
+      "sms_per_recipient_day": "SMS egy számra osztályonként és naponta",
+      "title": "Hívásfolyamatok üzenetei"
+    },
     "calling": {
       "applies_now": "Azonnal érvényes",
       "area_code": "Körzetszám",

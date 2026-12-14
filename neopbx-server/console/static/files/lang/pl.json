@@ -9855,6 +9855,19 @@
       "more_system": "Więcej ustawień systemu",
       "retention_targets": "Okres przechowywania i cele kopii"
     },
+    "call_flow_limits": {
+      "applies": "Obowiązuje od następnej wiadomości.",
+      "description": "Powyżej limitu przepływ nie wysyła nic więcej, dopóki nie minie godzina lub dzień, a zapis połączenia o tym mówi. Liczy się każda wiadomość, którą przepływ próbuje wysłać, także ta, która nie dotarła.",
+      "invalid": "Wpisz liczbę całkowitą od 1 do {max}.",
+      "mails_per_flow_hour": "E-maile na przepływ i godzinę",
+      "mails_per_recipient_day": "E-maile na jeden adres na dział i dzień",
+      "more": "Wiadomości z przepływów połączeń",
+      "posts_per_flow_hour": "Wpisy na czacie zespołu i zdarzenia webhooków na przepływ i godzinę",
+      "range": "Od 1 do {max}. Nowy serwer ma {default}.",
+      "sms_per_flow_hour": "SMS-y na przepływ i godzinę",
+      "sms_per_recipient_day": "SMS-y na jeden numer na dział i dzień",
+      "title": "Wiadomości z przepływów połączeń"
+    },
     "calling": {
       "applies_now": "Działa od razu",
       "area_code": "Numer kierunkowy",

@@ -247,8 +247,9 @@ webhook events of flows have caps of their own, in the same settings:
 | `mails_per_recipient_day` | 100 | Mail attempts to one address by all flows in a department in 24 hours |
 | `posts_per_flow_hour` | 120 | Team chat posts and webhook events of one flow together in an hour |
 
-Each limit is 1 to 10000. An attempt counts as soon as the server admits it, even if queueing or
-delivery fails. Deleting a flow does not reset the department's daily recipient totals.
+Each limit is 1 to 10000. People with `server.config` set them in the console under Settings,
+Server, More, **Call flow messages**; a save needs a step-up. An attempt counts as soon as the
+server admits it, even if queueing or delivery fails. Deleting a flow does not reset the department's daily recipient totals.
 A message over a cap is not sent: the step takes `failed` (a webhook event
 goes on at `next`), the call's record gets a segment of kind `call_flow_message` with the result
 `refused` and the kind and reason as its detail (`sms:flow_hour`), and the home page lists the flow
