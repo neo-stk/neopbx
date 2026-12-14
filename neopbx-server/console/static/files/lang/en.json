@@ -2091,6 +2091,7 @@
     "add_variable": "Add variable",
     "added_done": "{name} on {number} added.",
     "added_node": "{name} added.",
+    "all_queues": "All their queues",
     "apply": "Apply",
     "back_to_list": "All call flows",
     "behaviour": "Behaviour",
@@ -2118,6 +2119,8 @@
     "choice": {
       "after_call": "After the call",
       "destination": "A destination",
+      "login": "Log in",
+      "logout": "Log out",
       "no": "Do not record the conversation",
       "now": "Now",
       "number": "A number",
@@ -2171,6 +2174,7 @@
     "fallback_hint": "Where the call goes when the flow fails or reaches a limit.",
     "fallback_none": "Say the service is not available and hang up",
     "field": {
+      "action": "What to do",
       "assignments": "Variables to set",
       "beep": "Beep before recording",
       "body": "Body",
@@ -2343,6 +2347,7 @@
       "next": "Next",
       "no_match": "No match",
       "nobody": "Nobody logged in",
+      "not_agent": "Not an agent there",
       "not_found": "Not found",
       "ok": "OK",
       "open": "Open",
@@ -2433,6 +2438,7 @@
     "start_import_about": "A flow exported from this or another server.",
     "story": {
       "add": {
+        "agent_login": "Log the caller in to a queue or out",
         "chat_post": "Post in the team chat",
         "condition": "Check something",
         "date_time": "Check the date and time",
@@ -2465,6 +2471,10 @@
       "add_after": "Add step after",
       "add_after_step": "Add step after {step}",
       "add_here": "Add step here",
+      "agent_login": "Log the caller in to the queue {name}",
+      "agent_login_all": "Log the caller in to all their queues",
+      "agent_logout": "Log the caller out of the queue {name}",
+      "agent_logout_all": "Log the caller out of all their queues",
       "branch_of": "(after: {step})",
       "change": {
         "added": "Added: {step}",
@@ -2613,6 +2623,7 @@
       "view_story": "Story",
       "way": {
         "after_call": "after the call, if the other side hangs up first",
+        "agent_done": "if they are an agent there",
         "available": "if an agent is free",
         "break": "on a break",
         "busy": "if all agents are busy",
@@ -2631,6 +2642,7 @@
         "next": "then",
         "no_match": "if it does not match",
         "nobody": "if no agent is logged in",
+        "not_agent": "if they are no agent there",
         "not_found": "if not found",
         "ok": "if it answers",
         "open": "when open",
@@ -2712,6 +2724,7 @@
     "trace_node": "Component",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agent login",
       "chat_post": "Team chat post",
       "condition": "Condition",
       "date_time": "Date and time",
@@ -2743,6 +2756,7 @@
       "webhook_event": "Webhook event"
     },
     "type_about": {
+      "agent_login": "Logs the calling extension in to a queue or out of it, like the agent codes.",
       "chat_post": "Posts a message in the team chat of the flow's department.",
       "condition": "Takes the first branch whose condition is true, otherwise the last output.",
       "date_time": "Checks the day and time of the call, and the number dialled.",

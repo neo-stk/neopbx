@@ -2091,6 +2091,7 @@
     "add_variable": "Tilføj variabel",
     "added_done": "{name} på {number} tilføjet.",
     "added_node": "{name} tilføjet.",
+    "all_queues": "Alle sine køer",
     "apply": "Anvend",
     "back_to_list": "Alle opkaldsflows",
     "behaviour": "Adfærd",
@@ -2118,6 +2119,8 @@
     "choice": {
       "after_call": "Efter opkaldet",
       "destination": "En destination",
+      "login": "Log ind",
+      "logout": "Log ud",
       "no": "Optag ikke samtalen",
       "now": "Nu",
       "number": "Et nummer",
@@ -2171,6 +2174,7 @@
     "fallback_hint": "Hvor opkaldet går hen, når flowet fejler eller når en grænse.",
     "fallback_none": "Sig at tjenesten ikke er tilgængelig, og læg på",
     "field": {
+      "action": "Hvad skal ske",
       "assignments": "Variabler der skal sættes",
       "beep": "Bip før optagelse",
       "body": "Indhold",
@@ -2343,6 +2347,7 @@
       "next": "Næste",
       "no_match": "Intet match",
       "nobody": "Ingen logget ind",
+      "not_agent": "Ikke agent der",
       "not_found": "Ikke fundet",
       "ok": "OK",
       "open": "Åben",
@@ -2433,6 +2438,7 @@
     "start_import_about": "Et flow eksporteret fra denne eller en anden server.",
     "story": {
       "add": {
+        "agent_login": "Log den, der ringer, ind i eller ud af en kø",
         "chat_post": "Skriv i teamchatten",
         "condition": "Tjekke noget",
         "date_time": "Tjekke dato og tid",
@@ -2465,6 +2471,10 @@
       "add_after": "Tilføj trin efter",
       "add_after_step": "Tilføj trin efter {step}",
       "add_here": "Tilføj trin her",
+      "agent_login": "Log den, der ringer, ind i køen {name}",
+      "agent_login_all": "Log den, der ringer, ind i alle sine køer",
+      "agent_logout": "Log den, der ringer, ud af køen {name}",
+      "agent_logout_all": "Log den, der ringer, ud af alle sine køer",
       "branch_of": "(efter: {step})",
       "change": {
         "added": "Tilføjet: {step}",
@@ -2613,6 +2623,7 @@
       "view_story": "Forløb",
       "way": {
         "after_call": "efter opkaldet, hvis den anden side lægger på først",
+        "agent_done": "hvis vedkommende er agent der",
         "available": "hvis en agent er ledig",
         "break": "i en pause",
         "busy": "hvis alle agenter er optaget",
@@ -2631,6 +2642,7 @@
         "next": "derefter",
         "no_match": "hvis det ikke passer",
         "nobody": "hvis ingen agent er logget ind",
+        "not_agent": "hvis vedkommende ikke er agent der",
         "not_found": "hvis ikke fundet",
         "ok": "hvis det svarer",
         "open": "hvis åbent",
@@ -2712,6 +2724,7 @@
     "trace_node": "Komponent",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agentlogin",
       "chat_post": "Indlæg i teamchatten",
       "condition": "Betingelse",
       "date_time": "Dato og tid",
@@ -2743,6 +2756,7 @@
       "webhook_event": "Webhook-hændelse"
     },
     "type_about": {
+      "agent_login": "Logger det kaldende lokalnummer ind i en kø eller ud af den, som agentkoderne.",
       "chat_post": "Skriver en besked i teamchatten for flowets afdeling.",
       "condition": "Tager den første gren, hvis betingelse er sand, ellers den sidste udgang.",
       "date_time": "Tjekker dag og tid for opkaldet og det kaldte nummer.",

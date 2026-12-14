@@ -2091,6 +2091,7 @@
     "add_variable": "Variable hinzufügen",
     "added_done": "{name} auf {number} hinzugefügt.",
     "added_node": "{name} hinzugefügt.",
+    "all_queues": "Alle seine Warteschlangen",
     "apply": "Übernehmen",
     "back_to_list": "Alle Call Flows",
     "behaviour": "Verhalten",
@@ -2118,6 +2119,8 @@
     "choice": {
       "after_call": "Nach dem Anruf",
       "destination": "Ein Ziel",
+      "login": "Anmelden",
+      "logout": "Abmelden",
       "no": "Gespräch nicht aufnehmen",
       "now": "Jetzt",
       "number": "Eine Nummer",
@@ -2171,6 +2174,7 @@
     "fallback_hint": "Wohin der Anruf geht, wenn der Ablauf scheitert oder an eine Grenze kommt.",
     "fallback_none": "Sagen, dass der Dienst nicht erreichbar ist, und auflegen",
     "field": {
+      "action": "Was tun",
       "assignments": "Zu setzende Variablen",
       "beep": "Signalton vor der Aufnahme",
       "body": "Inhalt",
@@ -2343,6 +2347,7 @@
       "next": "Weiter",
       "no_match": "Kein Treffer",
       "nobody": "Niemand angemeldet",
+      "not_agent": "Dort kein Agent",
       "not_found": "Nicht gefunden",
       "ok": "OK",
       "open": "Geöffnet",
@@ -2433,6 +2438,7 @@
     "start_import_about": "Ein von diesem oder einem anderen Server exportierter Ablauf.",
     "story": {
       "add": {
+        "agent_login": "Anrufer bei einer Warteschlange an- oder abmelden",
         "chat_post": "In den Team-Chat schreiben",
         "condition": "Etwas prüfen",
         "date_time": "Datum und Uhrzeit prüfen",
@@ -2465,6 +2471,10 @@
       "add_after": "Schritt danach hinzufügen",
       "add_after_step": "Schritt nach {step} hinzufügen",
       "add_here": "Schritt hier hinzufügen",
+      "agent_login": "Anrufer bei der Warteschlange {name} anmelden",
+      "agent_login_all": "Anrufer bei allen seinen Warteschlangen anmelden",
+      "agent_logout": "Anrufer von der Warteschlange {name} abmelden",
+      "agent_logout_all": "Anrufer von allen seinen Warteschlangen abmelden",
       "branch_of": "(nach: {step})",
       "change": {
         "added": "Hinzugefügt: {step}",
@@ -2613,6 +2623,7 @@
       "view_story": "Ablauf",
       "way": {
         "after_call": "nach dem Gespräch, wenn die andere Seite zuerst auflegt",
+        "agent_done": "wenn er dort Agent ist",
         "available": "wenn ein Agent frei ist",
         "break": "in einer Pause",
         "busy": "wenn alle Agenten beschäftigt sind",
@@ -2631,6 +2642,7 @@
         "next": "dann",
         "no_match": "wenn es nicht passt",
         "nobody": "wenn kein Agent angemeldet ist",
+        "not_agent": "wenn er dort kein Agent ist",
         "not_found": "wenn nicht gefunden",
         "ok": "wenn es antwortet",
         "open": "wenn geöffnet",
@@ -2712,6 +2724,7 @@
     "trace_node": "Baustein",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agenten-Anmeldung",
       "chat_post": "Team-Chat-Beitrag",
       "condition": "Bedingung",
       "date_time": "Datum und Uhrzeit",
@@ -2743,6 +2756,7 @@
       "webhook_event": "Webhook-Ereignis"
     },
     "type_about": {
+      "agent_login": "Meldet die anrufende Nebenstelle bei einer Warteschlange an oder ab, wie die Agenten-Codes.",
       "chat_post": "Schreibt eine Nachricht in den Team-Chat der Abteilung des Ablaufs.",
       "condition": "Nimmt den ersten Zweig, dessen Bedingung wahr ist, sonst den letzten Ausgang.",
       "date_time": "Prüft Tag und Uhrzeit des Anrufs und die gewählte Nummer.",

@@ -155,6 +155,11 @@ type Runtime struct {
 	// ringing, on_call, on_hold), from memory; nil derives on_call and
 	// idle from the engine.
 	ExtensionState func(extensionID string) string
+	// AgentLogin logs an extension in to a queue (queueID) or out of it,
+	// or of every queue it is an agent of (queueID ""), and reports
+	// whether it is an agent there. It is called in the engine's loop;
+	// nil makes every agent login take "not_agent".
+	AgentLogin func(extensionID, queueID string, in bool) bool
 	// QueueState answers a queue's live numbers; nil makes every queue
 	// check take "error". It is called outside the engine's loop.
 	QueueState func(ctx context.Context, queueID string) (QueueState, error)

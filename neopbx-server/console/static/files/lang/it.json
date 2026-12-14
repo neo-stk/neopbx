@@ -2091,6 +2091,7 @@
     "add_variable": "Aggiungi variabile",
     "added_done": "{name} su {number} aggiunto.",
     "added_node": "{name} aggiunto.",
+    "all_queues": "Tutte le sue code",
     "apply": "Applica",
     "back_to_list": "Tutti i flussi chiamate",
     "behaviour": "Comportamento",
@@ -2118,6 +2119,8 @@
     "choice": {
       "after_call": "Dopo la chiamata",
       "destination": "Una destinazione",
+      "login": "Entra",
+      "logout": "Esci",
       "no": "Non registrare la conversazione",
       "now": "Ora",
       "number": "Un numero",
@@ -2171,6 +2174,7 @@
     "fallback_hint": "Dove va la chiamata quando il flusso fallisce o raggiunge un limite.",
     "fallback_none": "Dire che il servizio non è disponibile e riagganciare",
     "field": {
+      "action": "Cosa fare",
       "assignments": "Variabili da impostare",
       "beep": "Segnale acustico prima di registrare",
       "body": "Corpo",
@@ -2343,6 +2347,7 @@
       "next": "Avanti",
       "no_match": "Nessuna corrispondenza",
       "nobody": "Nessuno collegato",
+      "not_agent": "Non è agente lì",
       "not_found": "Non trovato",
       "ok": "OK",
       "open": "Aperto",
@@ -2433,6 +2438,7 @@
     "start_import_about": "Un flusso esportato da questo o da un altro server.",
     "story": {
       "add": {
+        "agent_login": "Far entrare o uscire chi chiama da una coda",
         "chat_post": "Scrivere nella chat di team",
         "condition": "Controllare qualcosa",
         "date_time": "Controllare data e ora",
@@ -2465,6 +2471,10 @@
       "add_after": "Aggiungi passo dopo",
       "add_after_step": "Aggiungi passo dopo {step}",
       "add_here": "Aggiungi passo qui",
+      "agent_login": "Far entrare chi chiama nella coda {name}",
+      "agent_login_all": "Far entrare chi chiama in tutte le sue code",
+      "agent_logout": "Far uscire chi chiama dalla coda {name}",
+      "agent_logout_all": "Far uscire chi chiama da tutte le sue code",
       "branch_of": "(dopo: {step})",
       "change": {
         "added": "Aggiunto: {step}",
@@ -2613,6 +2623,7 @@
       "view_story": "Percorso",
       "way": {
         "after_call": "dopo la chiamata, se l'altra parte riaggancia per prima",
+        "agent_done": "se è agente lì",
         "available": "se un agente è libero",
         "break": "durante una pausa",
         "busy": "se tutti gli agenti sono occupati",
@@ -2631,6 +2642,7 @@
         "next": "poi",
         "no_match": "se non corrisponde",
         "nobody": "se nessun agente è collegato",
+        "not_agent": "se non è agente lì",
         "not_found": "se non trovato",
         "ok": "se risponde",
         "open": "se aperto",
@@ -2712,6 +2724,7 @@
     "trace_node": "Componente",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Accesso agente",
       "chat_post": "Messaggio nella chat di team",
       "condition": "Condizione",
       "date_time": "Data e ora",
@@ -2743,6 +2756,7 @@
       "webhook_event": "Evento webhook"
     },
     "type_about": {
+      "agent_login": "Fa entrare o uscire l'interno chiamante da una coda, come i codici agente.",
       "chat_post": "Pubblica un messaggio nella chat di team del reparto del flusso.",
       "condition": "Prende il primo ramo la cui condizione è vera, altrimenti l'ultima uscita.",
       "date_time": "Controlla il giorno e l'ora della chiamata e il numero composto.",

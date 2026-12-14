@@ -2091,6 +2091,7 @@
     "add_variable": "Lisää muuttuja",
     "added_done": "{name} numerossa {number} lisätty.",
     "added_node": "{name} lisätty.",
+    "all_queues": "Kaikki omat jonot",
     "apply": "Käytä",
     "back_to_list": "Kaikki puhelunkulut",
     "behaviour": "Toiminta",
@@ -2118,6 +2119,8 @@
     "choice": {
       "after_call": "Puhelun jälkeen",
       "destination": "Kohde",
+      "login": "Kirjaudu sisään",
+      "logout": "Kirjaudu ulos",
       "no": "Älä tallenna keskustelua",
       "now": "Nyt",
       "number": "Numero",
@@ -2171,6 +2174,7 @@
     "fallback_hint": "Mihin puhelu menee, kun kulku epäonnistuu tai saavuttaa rajan.",
     "fallback_none": "Kerro, ettei palvelu ole käytettävissä, ja katkaise puhelu",
     "field": {
+      "action": "Mitä tehdään",
       "assignments": "Asetettavat muuttujat",
       "beep": "Äänimerkki ennen äänitystä",
       "body": "Sisältö",
@@ -2343,6 +2347,7 @@
       "next": "Seuraava",
       "no_match": "Ei osumaa",
       "nobody": "Ei ketään kirjautuneena",
+      "not_agent": "Ei agentti siellä",
       "not_found": "Ei löytynyt",
       "ok": "OK",
       "open": "Avoinna",
@@ -2433,6 +2438,7 @@
     "start_import_about": "Tältä tai toiselta palvelimelta viety kulku.",
     "story": {
       "add": {
+        "agent_login": "Kirjaa soittaja jonoon tai ulos",
         "chat_post": "Kirjoita tiimichattiin",
         "condition": "Tarkista jotain",
         "date_time": "Tarkista päivä ja aika",
@@ -2465,6 +2471,10 @@
       "add_after": "Lisää vaihe perään",
       "add_after_step": "Lisää vaihe vaiheen {step} perään",
       "add_here": "Lisää vaihe tähän",
+      "agent_login": "Kirjaa soittaja jonoon {name}",
+      "agent_login_all": "Kirjaa soittaja kaikkiin omiin jonoihinsa",
+      "agent_logout": "Kirjaa soittaja ulos jonosta {name}",
+      "agent_logout_all": "Kirjaa soittaja ulos kaikista omista jonoistaan",
       "branch_of": "(vaiheen jälkeen: {step})",
       "change": {
         "added": "Lisätty: {step}",
@@ -2613,6 +2623,7 @@
       "view_story": "Kulku",
       "way": {
         "after_call": "puhelun jälkeen, jos toinen osapuoli lopettaa ensin",
+        "agent_done": "jos hän on siellä agentti",
         "available": "jos agentti on vapaana",
         "break": "tauolla",
         "busy": "jos kaikki agentit ovat varattuja",
@@ -2631,6 +2642,7 @@
         "next": "sitten",
         "no_match": "jos ei täsmää",
         "nobody": "jos yksikään agentti ei ole kirjautunut",
+        "not_agent": "jos hän ei ole siellä agentti",
         "not_found": "jos ei löytynyt",
         "ok": "jos se vastaa",
         "open": "kun auki",
@@ -2712,6 +2724,7 @@
     "trace_node": "Osa",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agentin kirjautuminen",
       "chat_post": "Viesti tiimichattiin",
       "condition": "Ehto",
       "date_time": "Päivämäärä ja aika",
@@ -2743,6 +2756,7 @@
       "webhook_event": "Webhook-tapahtuma"
     },
     "type_about": {
+      "agent_login": "Kirjaa soittavan alanumeron jonoon tai ulos jonosta, kuten agenttikoodit.",
       "chat_post": "Kirjoittaa viestin kulun osaston tiimichattiin.",
       "condition": "Ottaa ensimmäisen haaran, jonka ehto on tosi, muuten viimeisen lähdön.",
       "date_time": "Tarkistaa puhelun päivän ja ajan sekä valitun numeron.",

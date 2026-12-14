@@ -2091,6 +2091,7 @@
     "add_variable": "Tambah variabel",
     "added_done": "{name} di {number} ditambahkan.",
     "added_node": "{name} ditambahkan.",
+    "all_queues": "Semua antreannya",
     "apply": "Terapkan",
     "back_to_list": "Semua alur panggilan",
     "behaviour": "Perilaku",
@@ -2118,6 +2119,8 @@
     "choice": {
       "after_call": "Setelah panggilan",
       "destination": "Sebuah tujuan",
+      "login": "Masuk",
+      "logout": "Keluar",
       "no": "Jangan rekam percakapan",
       "now": "Sekarang",
       "number": "Sebuah nomor",
@@ -2171,6 +2174,7 @@
     "fallback_hint": "Ke mana panggilan pergi saat alur gagal atau mencapai batas.",
     "fallback_none": "Ucapkan bahwa layanan tidak tersedia lalu tutup",
     "field": {
+      "action": "Yang dilakukan",
       "assignments": "Variabel yang diatur",
       "beep": "Bunyi bip sebelum merekam",
       "body": "Isi",
@@ -2343,6 +2347,7 @@
       "next": "Berikutnya",
       "no_match": "Tidak cocok",
       "nobody": "Tidak ada yang masuk",
+      "not_agent": "Bukan agen di sana",
       "not_found": "Tidak ditemukan",
       "ok": "OK",
       "open": "Buka",
@@ -2433,6 +2438,7 @@
     "start_import_about": "Alur yang diekspor dari server ini atau server lain.",
     "story": {
       "add": {
+        "agent_login": "Masukkan atau keluarkan penelepon dari antrean",
         "chat_post": "Tulis di obrolan tim",
         "condition": "Periksa sesuatu",
         "date_time": "Periksa tanggal dan jam",
@@ -2465,6 +2471,10 @@
       "add_after": "Tambah langkah sesudahnya",
       "add_after_step": "Tambah langkah sesudah {step}",
       "add_here": "Tambah langkah di sini",
+      "agent_login": "Masukkan penelepon ke antrean {name}",
+      "agent_login_all": "Masukkan penelepon ke semua antreannya",
+      "agent_logout": "Keluarkan penelepon dari antrean {name}",
+      "agent_logout_all": "Keluarkan penelepon dari semua antreannya",
       "branch_of": "(setelah: {step})",
       "change": {
         "added": "Ditambahkan: {step}",
@@ -2613,6 +2623,7 @@
       "view_story": "Urutan",
       "way": {
         "after_call": "setelah panggilan, jika pihak lain menutup lebih dulu",
+        "agent_done": "jika ia agen di sana",
         "available": "jika ada agen yang bebas",
         "break": "saat istirahat",
         "busy": "jika semua agen sibuk",
@@ -2631,6 +2642,7 @@
         "next": "lalu",
         "no_match": "jika tidak cocok",
         "nobody": "jika tidak ada agen yang masuk",
+        "not_agent": "jika ia bukan agen di sana",
         "not_found": "jika tidak ditemukan",
         "ok": "jika menjawab",
         "open": "saat buka",
@@ -2712,6 +2724,7 @@
     "trace_node": "Komponen",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Login agen",
       "chat_post": "Pesan di obrolan tim",
       "condition": "Kondisi",
       "date_time": "Tanggal dan waktu",
@@ -2743,6 +2756,7 @@
       "webhook_event": "Peristiwa webhook"
     },
     "type_about": {
+      "agent_login": "Memasukkan atau mengeluarkan ekstensi penelepon dari antrean, seperti kode agen.",
       "chat_post": "Menulis pesan di obrolan tim departemen alur.",
       "condition": "Mengambil cabang pertama yang kondisinya benar, jika tidak keluaran terakhir.",
       "date_time": "Memeriksa hari dan waktu panggilan, serta nomor yang dihubungi.",

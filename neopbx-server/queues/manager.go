@@ -50,7 +50,7 @@ type AgentChange struct {
 	ExtensionID string
 	LoggedIn    *bool
 	OnBreak     *bool
-	// Reason is "feature_code" or "missed_calls".
+	// Reason is "feature_code", "call_flow" or "missed_calls".
 	Reason string
 }
 
@@ -880,9 +880,21 @@ func (m *Manager) setLogin(q *queueState, mb *member, in bool, reason string) {
 // loginAll logs an extension in or out of every queue it is an agent of,
 // or of one queue by its number. It reports whether it is an agent there.
 func (m *Manager) loginAll(ext, number string, in bool) bool {
+	return m.loginWhere(ext, func(q *queueState) bool { return number == "" || q.cfg.Number == number }, in, "feature_code")
+}
+
+// AgentLogin logs an extension in or out of one queue by its id, or of
+// every queue it is an agent of (queueID ""), for a call flow's agent
+// login (#544). It runs in the engine's loop and reports whether the
+// extension is an agent there.
+func (m *Manager) AgentLogin(ext, queueID string, in bool) bool {
+	return m.loginWhere(ext, func(q *queueState) bool { return queueID == "" || q.cfg.ID == queueID }, in, "call_flow")
+}
+
+func (m *Manager) loginWhere(ext string, match func(*queueState) bool, in bool, reason string) bool {
 	found := false
 	for _, q := range m.queues {
-		if number != "" && q.cfg.Number != number {
+		if !match(q) {
 			continue
 		}
 		mb := q.byExt[ext]
@@ -890,7 +902,7 @@ func (m *Manager) loginAll(ext, number string, in bool) bool {
 			continue
 		}
 		found = true
-		m.setLogin(q, mb, in, "feature_code")
+		m.setLogin(q, mb, in, reason)
 	}
 	m.dispatch()
 	return found
