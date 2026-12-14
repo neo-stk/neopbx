@@ -6,9 +6,10 @@
 # it already has.
 #
 # The cache is saved by runs on main (the nightly run, a run by hand) and
-# only read by pull requests, so their runs do not fill the repository's
-# 10 GB of caches. Its key is the package list, the system and the week:
-# a new week starts from last week's files and downloads what changed.
+# only read by pull requests and other branches, so they do not fill the
+# repository's 10 GB of caches. Its key is the package list, the system and
+# the week: a new week starts from last week's files and downloads what
+# changed.
 name: apt install from a cache
 description: apt-get install with the .deb files kept in the Actions cache
 inputs:
@@ -95,7 +96,7 @@ runs:
         sudo chmod -R a+rX "$dir"
 
     - name: Keep the packages' files for the next runs
-      if: github.event_name != 'pull_request' && steps.restore.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/apt-archives
