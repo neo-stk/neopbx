@@ -19,6 +19,40 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
+  /// Set when macOS says the session ends (logout, restart, shutdown).
+  private var sessionEnding = false
+
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    super.applicationWillFinishLaunching(notification)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      self?.sessionEnding = true
+    }
+  }
+
+  /// NeoPBX never holds or delays the end of the session (P141). Flutter's
+  /// own answer cancels the quit to ask the Dart side, and a cancelled quit
+  /// cancels the logout, so at the session's end the app quits at once,
+  /// unasked. The fax printer program loses its standard input with the
+  /// app and takes nothing more: what the print system still queues stays
+  /// there, printouts it held are said lost at the next start.
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    if sessionEnding || AppDelegate.endsSession(NSAppleEventManager.shared().currentAppleEvent) {
+      return .terminateNow
+    }
+    return super.applicationShouldTerminate(sender)
+  }
+
+  /// loginwindow's quit event names why: logout, restart or shutdown.
+  static func endsSession(_ event: NSAppleEventDescriptor?) -> Bool {
+    guard let event, event.eventClass == AEEventClass(kCoreEventClass),
+      event.eventID == AEEventID(kAEQuitApplication),
+      let reason = event.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.enumCodeValue
+    else { return false }
+    return [kAELogOut, kAEReallyLogOut, kAERestart, kAEShutDown].map { OSType($0) }.contains(reason)
+  }
+
   // Links from other programs (tel:, callto:, sip:, neopbx://, the identity
   // provider's way back). macOS runs one NeoPBX and sends them to it.
   override func application(_ application: NSApplication, open urls: [URL]) {
