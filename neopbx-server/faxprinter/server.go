@@ -306,7 +306,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
 		return
 	}
-	if !authorized && !anonymousOp(operation) {
+	// Without an app, CUPS's backend is held at Validate-Job: answered busy
+	// it asks again every ten seconds and keeps the job, where busy on the
+	// job itself makes it give up (macOS then stops the queue). Only a
+	// request with the queue's secret is held, and only it opens the app.
+	held := detached && operation == opValidateJob
+	if !authorized && (!anonymousOp(operation) || held) {
 		s.refused(r, fmt.Sprintf("operation 0x%04x without the secret", binary.BigEndian.Uint16(head[2:])))
 		w.Header().Set("WWW-Authenticate", `Basic realm="NeoPBX Fax", charset="UTF-8"`)
 		w.Header().Set("Connection", "close")
@@ -340,7 +345,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
 	}
-	if s.Background && delivery && (detached || !s.AppConnected()) {
+	if held || s.Background && delivery && (detached || !s.AppConnected()) {
 		s.Knock()
 		w.Header().Set("Content-Type", "application/ipp")
 		_, _ = w.Write(s.Printer.Busy(append(head, rest...)))

@@ -1197,3 +1197,55 @@ func TestAPrintWithoutTheSecretNeverOpensTheApp(t *testing.T) {
 		t.Fatalf("without the secret: woken %d times, %d printouts", woken, len(jobs.List()))
 	}
 }
+
+// Without an app, CUPS's backend is held at Validate-Job, which it repeats
+// every ten seconds while it keeps the job: only with the queue's secret,
+// and that request opens the app.
+func TestWithoutTheAppValidateJobWaitsForTheApp(t *testing.T) {
+	s, _ := startServer(t, 10<<20)
+	s.Background = true
+	s.Control.Manage = true
+	var mu sync.Mutex
+	woken := 0
+	s.Wake = func() { mu.Lock(); woken++; mu.Unlock() }
+	validate := request(opValidateJob, []Attr{aName("job-name", "Offer")}, nil, nil)
+	answer := func(res *http.Response) uint16 {
+		t.Helper()
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		m, err := Decode(b)
+		if err != nil {
+			t.Fatalf("HTTP %d: %v", res.StatusCode, err)
+		}
+		return m.Code
+	}
+	// Without the secret CUPS is asked for it and nothing opens
+	if res := post(t, s, "/ipp/print", validate, nil); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("without the secret: HTTP %d", res.StatusCode)
+	}
+	if st := answer(post(t, s, "/ipp/print/"+testSecret, validate, nil)); st != statusServerBusy {
+		t.Fatalf("no app: 0x%04x", st)
+	}
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	if woken != 1 {
+		t.Fatalf("woken %d times", woken)
+	}
+	mu.Unlock()
+	// The app follows the events: the backend goes on to the job
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/app/events", s.Port()), nil)
+	req.Header.Set("Authorization", "Bearer "+s.AppToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	for deadline := time.Now().Add(2 * time.Second); !s.AppConnected() && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st := answer(post(t, s, "/ipp/print", validate, nil)); st != statusOK {
+		t.Fatalf("with the app: 0x%04x", st)
+	}
+}
