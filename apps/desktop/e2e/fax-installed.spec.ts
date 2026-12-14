@@ -686,14 +686,59 @@ test("the elevated step removes the account's own printer", async () => {
 	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
 });
 
-test('uninstalling removes the printer', async () => {
-	test.skip(!win, 'a macOS app is removed by dragging it to the Bin, with no step of its own (docs/desktop-fax.md)');
+test('macOS: an app moved to the Bin takes its printer and its sign-in entry with it when the printer at sign-in starts next', async () => {
+	test.skip(win, 'Windows has an uninstaller (the next test)');
 	await browser.close().catch(() => undefined);
 	endApp();
 	await new Promise((r) => setTimeout(r, 3000));
+	await expect.poll(async () => !!(await agent()), { timeout: 60_000 }).toBe(true);
+	const queue = ourQueue();
+	expect(queue).not.toBe('');
+	const bundle = exe.slice(0, exe.indexOf('.app/') + 4);
+	const binned = path.join(os.homedir(), '.Trash', path.basename(bundle));
+	execFileSync('mv', [bundle, binned]);
+	try {
+		// launchd starts it again, as at the next sign-in
+		execFileSync('launchctl', ['kickstart', '-k', `gui/${process.getuid!()}/org.neopbx.fax-printer`]);
+		await expect.poll(() => printers().includes(`device for ${queue}:`), { timeout: 120_000 }).toBe(false);
+		await expect.poll(startsAtSignIn, { timeout: 30_000 }).toBe(false);
+		await expect.poll(agent, { timeout: 30_000 }).toBeNull();
+		expect(fs.existsSync(path.join(userData(), 'fax-printer', 'agent'))).toBe(false);
+	} finally {
+		execFileSync('mv', [binned, bundle]);
+	}
+});
+
+test('uninstalling removes the printer, also while the printer at sign-in holds a printout', async () => {
+	test.skip(!win, 'a macOS app is removed by dragging it to the Bin, with no step of its own (docs/desktop-fax.md)');
+	test.setTimeout(420_000);
+	await browser.close().catch(() => undefined);
+	endApp();
+	await new Promise((r) => setTimeout(r, 3000));
+	const background = !elevatedWindows();
+	const held = background ? (await agent())?.pid : undefined;
+	if (background) {
+		// Printed with the app closed: the printer at sign-in takes it and holds it (#1566)
+		const f = path.join(work, 'held-at-uninstall.txt');
+		fs.writeFileSync(f, ['Printed before NeoPBX was removed', '', 'Line 1'].join('\r\n'));
+		printText(f);
+		await expect.poll(agentPrintouts, { timeout: 240_000 }).toBe(1);
+	}
 	const uninstaller = path.join(path.dirname(exe), 'Uninstall NeoPBX.exe');
 	execFileSync(uninstaller, ['/S'], { stdio: 'ignore' });
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
 	await expect.poll(agent, { timeout: 60_000 }).toBeNull();
 	expect(startsAtSignIn()).toBe(false);
+	if (held) {
+		// The program ended with its printout: the person removed the app
+		const alive = () => {
+			try {
+				process.kill(held, 0);
+				return true;
+			} catch {
+				return false;
+			}
+		};
+		await expect.poll(alive, { timeout: 30_000 }).toBe(false);
+	}
 });
