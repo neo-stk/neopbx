@@ -51,11 +51,15 @@ func (s *Spool) Tidy() { s.tidy.Store(true) }
 
 func (c *Control) spoolWaiting() *Waiting {
 	entries, err := c.spool.Queue.Snapshot()
+	paused := c.Status().State != StateReady
 	if err != nil {
+		if paused {
+			c.spoolKnown = false
+		}
 		return nil
 	}
-	if c.Status().State != StateReady {
-		c.spoolOffers = entries
+	if paused {
+		c.spoolOffers, c.spoolKnown = entries, true
 	}
 	var oldest time.Time
 	for _, submitted := range entries {
@@ -90,12 +94,35 @@ func (c *Control) spoolDelivery(id uint32, submitted time.Time) *Delivery {
 	}
 	c.apply.Lock()
 	defer c.apply.Unlock()
-	if id == 0 || submitted.IsZero() || c.activatedAt.IsZero() {
+	if id == 0 || submitted.IsZero() || c.activatedAt.IsZero() || !c.spoolKnown {
 		return &Delivery{OfferOnly: true}
 	}
 	old, seen := c.spoolOffers[id]
 	offer := seen && (old.IsZero() || old.Equal(submitted)) || !submitted.After(c.activatedAt) || submitted.After(c.now())
 	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format("2006-01-02T15:04:05.000Z")}
+}
+
+// spoolSeen takes the spooler's jobs when the activation could not read
+// them: every job there may have waited, so each is an offer. Until then
+// spoolDelivery offers every job.
+func (c *Control) spoolSeen(entries map[uint32]time.Time) {
+	if c == nil {
+		return
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	if c.spoolKnown || c.activatedAt.IsZero() || c.Status().State != StateReady {
+		return
+	}
+	if c.spoolOffers == nil {
+		c.spoolOffers = map[uint32]time.Time{}
+	}
+	for id, submitted := range entries {
+		if _, seen := c.spoolOffers[id]; !seen {
+			c.spoolOffers[id] = submitted
+		}
+	}
+	c.spoolKnown = true
 }
 
 // SpoolQueue is the part of the spooler's queue the spool needs.
@@ -298,6 +325,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		if err != nil {
 			continue
 		}
+		s.control.spoolSeen(entries)
 		submitted = entries[waiting[0]]
 		_ = os.MkdirAll(folder, 0o700)
 		if err := s.Queue.Release(waiting[0]); err != nil {
