@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Ustawienie konfiguracji jest nieprawidłowe: {field}.",
     "public_url_invalid": "Adres konsoli musi zaczynać się od http:// lub https:// i nie może mieć ścieżki.",
     "public_url_required": "Aby wysyłać linki e-mailem, ustaw adres konsoli w sekcji Ustawienia > Serwer > Adres konsoli.",
+    "public_url_required_ask": "Aby wysyłać linki e-mailem, poproś administratora o ustawienie adresu konsoli.",
     "push_endpoint_refused": "Usługa push tej przeglądarki nie należy do tych, do których wysyła serwer.",
     "push_keys_invalid": "Klucze push przeglądarki są nieużyteczne. Wyłącz i ponownie włącz powiadomienia.",
     "push_label_invalid": "Nazwa przeglądarki może mieć do 80 znaków, bez podziału wiersza.",

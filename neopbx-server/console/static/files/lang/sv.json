@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "En konfigurationsinställning passar inte: {field}.",
     "public_url_invalid": "Konsoladressen måste börja med http:// eller https:// och får inte ha någon sökväg.",
     "public_url_required": "Ange konsoladressen under Inställningar > Server > Konsoladress för att skicka länkar via mejl.",
+    "public_url_required_ask": "Be en administratör att ange konsoladressen för att skicka länkar via mejl.",
     "push_endpoint_refused": "Den här webbläsarens push-tjänst är inte en som servern skickar till.",
     "push_keys_invalid": "Webbläsarens push-nycklar går inte att använda. Stäng av och slå på aviseringar igen.",
     "push_label_invalid": "Webbläsarens namn får ha upp till 80 tecken och inga radbrytningar.",

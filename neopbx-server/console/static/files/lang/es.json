@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Un ajuste de aprovisionamiento no es válido: {field}.",
     "public_url_invalid": "La dirección de la consola debe empezar por http:// o https:// y no tener ruta.",
     "public_url_required": "Para enviar enlaces por correo, configura la dirección de la consola en Ajustes > Servidor > Dirección de la consola.",
+    "public_url_required_ask": "Para enviar enlaces por correo, pide a un administrador que configure la dirección de la consola.",
     "push_endpoint_refused": "El servicio push de este navegador no es uno al que el servidor envíe.",
     "push_keys_invalid": "Las claves push del navegador no sirven. Desactiva y vuelve a activar las notificaciones.",
     "push_label_invalid": "El nombre del navegador admite hasta 80 caracteres y sin saltos de línea.",

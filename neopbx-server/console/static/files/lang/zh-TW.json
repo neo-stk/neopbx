@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "某項佈建設定無效：{field}。",
     "public_url_invalid": "主控台位址必須以 http:// 或 https:// 開頭，且不能包含路徑。",
     "public_url_required": "請在「設定 > 伺服器 > 主控台位址」設定主控台位址，才能透過郵件傳送連結。",
+    "public_url_required_ask": "請管理員設定主控台位址，才能透過郵件傳送連結。",
     "push_endpoint_refused": "此瀏覽器的推播服務不在伺服器傳送的範圍內。",
     "push_keys_invalid": "瀏覽器的推播金鑰無法使用。請關閉通知後再重新開啟。",
     "push_label_invalid": "瀏覽器名稱最多 80 個字元，且不能換行。",

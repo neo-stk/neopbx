@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Bir hazırlama ayarı uygun değil: {field}.",
     "public_url_invalid": "Konsol adresi http:// veya https:// ile başlamalı ve yol içermemelidir.",
     "public_url_required": "E-postayla bağlantı göndermek için Ayarlar > Sunucu > Konsol adresi bölümünde konsol adresini ayarlayın.",
+    "public_url_required_ask": "E-postayla bağlantı göndermek için bir yöneticiden konsol adresini ayarlamasını isteyin.",
     "push_endpoint_refused": "Bu tarayıcının anlık bildirim hizmeti, sunucunun gönderdiği hizmetlerden değil.",
     "push_keys_invalid": "Tarayıcının bildirim anahtarları kullanılamıyor. Bildirimleri kapatıp yeniden aç.",
     "push_label_invalid": "Tarayıcı adı en fazla 80 karakter olabilir; satır sonu olamaz.",

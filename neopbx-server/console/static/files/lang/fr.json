@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Un réglage de provisionnement ne convient pas : {field}.",
     "public_url_invalid": "L'adresse de la console doit commencer par http:// ou https:// et ne pas avoir de chemin.",
     "public_url_required": "Pour envoyer des liens par e-mail, indiquez l’adresse de la console dans Paramètres > Serveur > Adresse de la console.",
+    "public_url_required_ask": "Pour envoyer des liens par e-mail, demandez à un administrateur d’indiquer l’adresse de la console.",
     "push_endpoint_refused": "Le service push de ce navigateur n'est pas de ceux auxquels le serveur envoie.",
     "push_keys_invalid": "Les clés push du navigateur sont inutilisables. Désactivez puis réactivez les notifications.",
     "push_label_invalid": "Le nom du navigateur compte au plus 80 caractères, sans saut de ligne.",

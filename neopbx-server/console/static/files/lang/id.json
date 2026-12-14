@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Pengaturan penyiapan tidak sesuai: {field}.",
     "public_url_invalid": "Alamat konsol harus diawali http:// atau https:// dan tanpa path.",
     "public_url_required": "Untuk mengirim tautan lewat email, atur alamat konsol di Pengaturan > Server > Alamat konsol.",
+    "public_url_required_ask": "Untuk mengirim tautan lewat email, minta administrator mengatur alamat konsol.",
     "push_endpoint_refused": "Layanan push peramban ini bukan yang dikirimi server.",
     "push_keys_invalid": "Kunci push peramban tidak dapat dipakai. Matikan lalu nyalakan lagi notifikasi.",
     "push_label_invalid": "Nama peramban paling banyak 80 karakter tanpa baris baru.",

@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Un'impostazione di provisioning non è valida: {field}.",
     "public_url_invalid": "L'indirizzo della console deve iniziare con http:// o https:// e non avere un percorso.",
     "public_url_required": "Per inviare link via email, imposta l’indirizzo della console in Impostazioni > Server > Indirizzo della console.",
+    "public_url_required_ask": "Per inviare link via email, chiedi a un amministratore di impostare l’indirizzo della console.",
     "push_endpoint_refused": "Il servizio push di questo browser non è tra quelli a cui il server invia.",
     "push_keys_invalid": "Le chiavi push del browser non sono utilizzabili. Disattiva e riattiva le notifiche.",
     "push_label_invalid": "Il nome del browser può avere fino a 80 caratteri, senza a capo.",

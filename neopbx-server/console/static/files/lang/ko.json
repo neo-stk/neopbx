@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "프로비저닝 설정이 맞지 않습니다: {field}.",
     "public_url_invalid": "콘솔 주소는 http:// 또는 https://로 시작하고 경로가 없어야 합니다.",
     "public_url_required": "이메일로 링크를 보내려면 설정 > 서버 > 콘솔 주소에서 콘솔 주소를 설정하세요.",
+    "public_url_required_ask": "이메일로 링크를 보내려면 관리자에게 콘솔 주소를 설정해 달라고 요청하세요.",
     "push_endpoint_refused": "이 브라우저의 푸시 서비스는 서버가 보내는 곳이 아닙니다.",
     "push_keys_invalid": "브라우저의 푸시 키를 쓸 수 없습니다. 알림을 껐다가 다시 켜세요.",
     "push_label_invalid": "브라우저 이름은 80자까지이며 줄바꿈은 쓸 수 없습니다.",

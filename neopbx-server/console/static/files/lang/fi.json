@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Käyttöönottoasetus ei kelpaa: {field}.",
     "public_url_invalid": "Konsolin osoitteen on alettava http:// tai https:// eikä siinä saa olla polkua.",
     "public_url_required": "Aseta konsolin osoite kohdassa Asetukset > Palvelin > Konsolin osoite, jotta voit lähettää linkkejä sähköpostitse.",
+    "public_url_required_ask": "Pyydä ylläpitäjää asettamaan konsolin osoite, jotta voit lähettää linkkejä sähköpostitse.",
     "push_endpoint_refused": "Tämän selaimen push-palvelu ei ole sellainen, jolle palvelin lähettää.",
     "push_keys_invalid": "Selaimen push-avaimet eivät kelpaa. Poista ilmoitukset käytöstä ja ota ne uudelleen käyttöön.",
     "push_label_invalid": "Selaimen nimessä voi olla enintään 80 merkkiä eikä rivinvaihtoja.",

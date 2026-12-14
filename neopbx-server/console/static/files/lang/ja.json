@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "プロビジョニング設定が正しくありません: {field}。",
     "public_url_invalid": "コンソールのアドレスは http:// か https:// で始め、パスを含めないでください。",
     "public_url_required": "メールでリンクを送信するには、「設定 > サーバー > コンソールのアドレス」でコンソールのアドレスを設定してください。",
+    "public_url_required_ask": "メールでリンクを送信するには、管理者にコンソールのアドレスを設定するよう依頼してください。",
     "push_endpoint_refused": "このブラウザのプッシュサービスは、サーバーの送信先ではありません。",
     "push_keys_invalid": "ブラウザのプッシュ用の鍵が使えません。通知をオフにしてから再びオンにしてください。",
     "push_label_invalid": "ブラウザ名は80文字までで、改行は使えません。",

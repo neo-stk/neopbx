@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "A provisioning setting does not fit: {field}.",
     "public_url_invalid": "The console address must start with http:// or https:// and have no path.",
     "public_url_required": "To send links by mail, set the console address under Settings > Server > Console address.",
+    "public_url_required_ask": "To send links by mail, ask an administrator to set the console address.",
     "push_endpoint_refused": "This browser's push service is not one the server sends to.",
     "push_keys_invalid": "The browser's push keys are not usable. Turn notifications off and on again.",
     "push_label_invalid": "The browser's name may hold up to 80 characters and no line breaks.",

@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "En klargøringsindstilling passer ikke: {field}.",
     "public_url_invalid": "Konsoladressen skal starte med http:// eller https:// og må ikke have en sti.",
     "public_url_required": "Angiv konsoladressen under Indstillinger > Server > Konsoladresse for at sende links med mail.",
+    "public_url_required_ask": "Bed en administrator om at angive konsoladressen for at sende links med mail.",
     "push_endpoint_refused": "Denne browsers push-tjeneste er ikke en, serveren sender til.",
     "push_keys_invalid": "Browserens push-nøgler kan ikke bruges. Slå notifikationer fra og til igen.",
     "push_label_invalid": "Browserens navn må have op til 80 tegn og ingen linjeskift.",

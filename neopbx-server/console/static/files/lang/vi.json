@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Một thiết lập cấp phát không hợp lệ: {field}.",
     "public_url_invalid": "Địa chỉ bảng điều khiển phải bắt đầu bằng http:// hoặc https:// và không có đường dẫn.",
     "public_url_required": "Để gửi liên kết qua email, hãy đặt địa chỉ bảng điều khiển trong Cài đặt > Máy chủ > Địa chỉ bảng điều khiển.",
+    "public_url_required_ask": "Để gửi liên kết qua email, hãy nhờ quản trị viên đặt địa chỉ bảng điều khiển.",
     "push_endpoint_refused": "Dịch vụ đẩy của trình duyệt này không nằm trong số máy chủ gửi tới.",
     "push_keys_invalid": "Khóa đẩy của trình duyệt không dùng được. Hãy tắt rồi bật lại thông báo.",
     "push_label_invalid": "Tên trình duyệt tối đa 80 ký tự, không xuống dòng.",

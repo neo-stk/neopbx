@@ -410,7 +410,7 @@
 					choices={signInChoices}
 					bind:value={form.values.sign_in}
 				/>
-				{#if form.values.sign_in === 'link' && form.values.email.trim()}
+				{#if form.values.sign_in === 'link' && form.values.email.trim() && session.mailReady}
 					<Switch
 						label={t('people.invite_mail', { email: form.values.email.trim() })}
 						hint={t('people.invite_mail_hint')}

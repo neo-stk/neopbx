@@ -47,7 +47,13 @@ Housekeeping deletes rows after 30 days.
 Mail always uses the console address under Settings, Server, even when the administrator
 opens the console under a different name. First-run setup suggests the address in the browser
 unless the server already has one. Without it, notifications omit the console link and footer
-address. To create a person without a welcome mail, turn off sending the link or set a password.
+address, and a link mail (welcome, password link, app invitation, address confirmation) is
+refused with 409 `public_url_required` when it would really go out: mail is set up, or the
+request asked for the mail with `send_mail`. Without mail, an administrator still gets the link
+to copy, built from the console address or, when none is saved, from the address their own
+request came in on; it is never mailed. The console offers to send a link by mail only when the
+server can send mail (`mail_ready` in the console's bootstrap). Whoever lacks `server.config` is
+told to ask an administrator for the console address.
 
 All mails are written in the recipient's language (the account's, else the server's default
 language) from the keys `server.mail.*` in the language files, and laid out by `brandmail`: an HTML

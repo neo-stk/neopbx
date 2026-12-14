@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Een inrichtingsinstelling klopt niet: {field}.",
     "public_url_invalid": "Het consoleadres moet beginnen met http:// of https:// en mag geen pad hebben.",
     "public_url_required": "Stel het consoleadres in onder Instellingen > Server > Consoleadres om links per e-mail te versturen.",
+    "public_url_required_ask": "Vraag een beheerder om het consoleadres in te stellen om links per e-mail te versturen.",
     "push_endpoint_refused": "De pushdienst van deze browser is er geen waar de server naar stuurt.",
     "push_keys_invalid": "De pushsleutels van de browser zijn onbruikbaar. Zet meldingen uit en weer aan.",
     "push_label_invalid": "De naam van de browser mag tot 80 tekens hebben, zonder regeleinden.",

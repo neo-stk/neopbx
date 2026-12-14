@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys"
@@ -46,12 +47,20 @@ func ConsoleAddressRefusal(w http.ResponseWriter, r *http.Request) {
 	Fail(w, r, http.StatusConflict, "api_errors.console_address_mismatch", "console_address_mismatch")
 }
 
+// RequireMailAddress answers 409 public_url_required and false when no
+// console address is set, for a request that would send a link by mail.
+// Who may change the setting is told where; anyone else is told to ask an
+// administrator.
 func RequireMailAddress(w http.ResponseWriter, r *http.Request, publicURL string) bool {
-	if publicURL == "" {
-		Fail(w, r, http.StatusConflict, "api_errors.public_url_required", "public_url_required")
-		return false
+	if publicURL != "" {
+		return true
 	}
-	return true
+	key := "api_errors.public_url_required_ask"
+	if g := authn.Grants(r); g != nil && g.Has("server.config") {
+		key = "api_errors.public_url_required"
+	}
+	Fail(w, r, http.StatusConflict, key, "public_url_required")
+	return false
 }
 
 // ID reads a path value as an id: digits, more than 0. A bad one answers

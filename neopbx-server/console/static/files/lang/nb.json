@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "En klargjøringsinnstilling passer ikke: {field}.",
     "public_url_invalid": "Konsolladressen må begynne med http:// eller https:// og kan ikke ha en sti.",
     "public_url_required": "Angi konsolladressen under Innstillinger > Server > Konsolladresse for å sende lenker på e-post.",
+    "public_url_required_ask": "Be en administrator om å angi konsolladressen for å sende lenker på e-post.",
     "push_endpoint_refused": "Denne nettleserens push-tjeneste er ikke en serveren sender til.",
     "push_keys_invalid": "Nettleserens push-nøkler kan ikke brukes. Slå varsler av og på igjen.",
     "push_label_invalid": "Nettleserens navn kan ha opptil 80 tegn og ingen linjeskift.",

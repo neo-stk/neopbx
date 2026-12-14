@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Egy kiépítési beállítás nem megfelelő: {field}.",
     "public_url_invalid": "A konzol címe http://-vel vagy https://-sel kezdődjön, és ne legyen benne útvonal.",
     "public_url_required": "A hivatkozások e-mailes küldéséhez állítsa be a konzol címét itt: Beállítások > Szerver > Konzol címe.",
+    "public_url_required_ask": "A hivatkozások e-mailes küldéséhez kérje meg egy rendszergazdát, hogy állítsa be a konzol címét.",
     "push_endpoint_refused": "A böngésző push-szolgáltatása nem tartozik azok közé, amelyeknek a szerver küld.",
     "push_keys_invalid": "A böngésző push-kulcsai nem használhatók. Kapcsold ki, majd újra be az értesítéseket.",
     "push_label_invalid": "A böngésző neve legfeljebb 80 karakter lehet, sortörés nélkül.",

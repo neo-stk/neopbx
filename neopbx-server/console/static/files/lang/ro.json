@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "O setare de configurare nu este potrivită: {field}.",
     "public_url_invalid": "Adresa consolei trebuie să înceapă cu http:// sau https:// și să nu aibă cale.",
     "public_url_required": "Pentru a trimite linkuri prin e-mail, setează adresa consolei în Setări > Server > Adresa consolei.",
+    "public_url_required_ask": "Pentru a trimite linkuri prin e-mail, roagă un administrator să seteze adresa consolei.",
     "push_endpoint_refused": "Serviciul push al acestui browser nu este unul căruia îi trimite serverul.",
     "push_keys_invalid": "Cheile push ale browserului nu pot fi folosite. Oprește și pornește din nou notificările.",
     "push_label_invalid": "Numele browserului poate avea cel mult 80 de caractere, fără rânduri noi.",

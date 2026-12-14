@@ -848,6 +848,7 @@
     "provisioning_settings_invalid": "Nastavení zřizování neodpovídá: {field}.",
     "public_url_invalid": "Adresa konzole musí začínat http:// nebo https:// a nesmí mít cestu.",
     "public_url_required": "Pro odesílání odkazů e-mailem nastavte adresu konzole v části Nastavení > Server > Adresa konzole.",
+    "public_url_required_ask": "Pro odesílání odkazů e-mailem požádejte správce, aby nastavil adresu konzole.",
     "push_endpoint_refused": "Push služba tohoto prohlížeče není mezi těmi, kterým server posílá.",
     "push_keys_invalid": "Push klíče prohlížeče nejsou použitelné. Vypněte a znovu zapněte oznámení.",
     "push_label_invalid": "Název prohlížeče může mít nejvýš 80 znaků a žádné zalomení řádku.",

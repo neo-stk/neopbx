@@ -478,7 +478,8 @@
 		actionBusy = 'link';
 		try {
 			const u = person.user;
-			passwordLink = await withStepUp(() => createPasswordLink(u.id, !!u.email));
+			// The link goes by mail only when the server can send mail; else it is shown to copy
+			passwordLink = await withStepUp(() => createPasswordLink(u.id, !!u.email && session.mailReady));
 		} catch (err) {
 			addressSetting = mailAddressSetting(err);
 			if (!addressSetting) failed(err);

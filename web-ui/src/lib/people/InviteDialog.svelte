@@ -18,6 +18,7 @@
 	} from '#lib/api/users.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -120,7 +121,7 @@
 					</Field>
 				{/if}
 			{/if}
-			{#if user.email}
+			{#if user.email && session.mailReady}
 				<Switch
 					label={t('people.invite_mail', { email: user.email })}
 					hint={t('people.invite_mail_hint')}
