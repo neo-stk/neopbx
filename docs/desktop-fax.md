@@ -51,18 +51,30 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `DELETE /app/printouts/{id}` | The printout was sent or cancelled |
 | `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. Use `keep` only for sign-out, not when turning the printer off. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
 | `POST /app/quit {"action":"pause"}` | Stop taking new jobs without removing the printer. The answer counts `listed` and `pending` together in one snapshot. The other actions are `resume` and `discard`. |
-| `POST /app/agent/quit` | Ends only the sign-in program. A 409 means it is still converting or holding pages. Leave it running. |
+| `POST /app/agent/quit` | Ends only the sign-in program. A 409 means it is still converting or holding pages. Leave it running. With `?discard=1` (the uninstaller) it ends with its printouts. |
+| `GET /app/proof?nonce=<32 to 128 hex digits>` | Without the token: `{"proof": <hex HMAC-SHA256 of "neopbx-fax-printer proof\n" + nonce, keyed with the token>}`. Send the token only to a program that answered it. |
+| `POST /app/lost` | The sign-in program: the app took the count of lost printouts (`lost` in `GET /app/printer`). |
 
 For **Take printouts while NeoPBX is closed**, register the fixed link `neopbx-fax://printouts`
 to show the app. It has no document, number or other arguments. In the account's printer folder,
-look for `agent.json` (`port`, `token`, `pid`, `version`). If no program answers there, run
+look for `agent.json` (`port`, `token`, `pid`, `version`). Before sending the token anywhere, ask
+the port for `/app/proof` with a fresh random nonce and compare the answer with the HMAC you compute
+from the token: an `agent.json` left behind by a program that ended without its cleanup (a crash,
+a Windows sign-out) names a port anything may listen on. If no program proves itself there, run
 `neopbx-fax-printer background on --from-stdin --dir <folder>` as the account, with the same
 first line. This sets up sign-in, starts the program now and returns. Read `agent.json` again.
 Keep its token private. The program itself starts with `run --background` and reads the queue
 value from the account's key store, not from a pipe.
 Both `background on` and `run --background` exit with code 4 when run as root or with an
 elevated Windows token. Use the foreground printer in that case. Restart NeoPBX without
-administrator rights to take printouts while the app is closed.
+administrator rights to take printouts while the app is closed. On macOS `background on` exits
+with code 5 while the app runs from somewhere other than `/Applications` or `~/Applications` (its
+disk image, a translocated or temporary path): use the foreground printer, and the sign-in entry
+comes at a start from Applications.
+Only one program at sign-in runs for a folder: it holds a lock on `agent.lock` there for its life.
+A second one ends at once; one that gets the lock deletes an `agent.json` left behind and, when
+another program holds the printer's port, moves the printer to a new port. GET `/app/printer`
+carries `lost` (#1566) until the app posts `/app/lost`.
 
 Offer any pages already in `GET /app/printouts` separately from jobs still in the spooler.
 Send `POST /app/printer` to enable the queue before following `GET /app/events`. An open event
@@ -253,8 +265,10 @@ and let go, so the ones after it are not stuck behind it.
 Printouts live in the printer program's memory. The sign-in program keeps them when the app quits.
 When the program ends with the app, quitting NeoPBX while some wait, even if they are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
-the last phone system stops new admissions and removes the printer when the account can do so.
-Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
+the last phone system stops new admissions and removes the printer when the account can do so and
+nothing waits in it. A queue with prints waiting in it stays, also for an account that may remove
+it, and they are offered at the next sign-in; only the person's own Discard or removing the printer
+in Settings drops them. Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
 sign-in without asking or discarding. The native app stops the program only after a fresh list
 is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
 leaves a draft in place. Only sending or discarding releases the printout.
@@ -297,11 +311,15 @@ copy of the program in the printer's folder (`agent/`), so an update of the app 
 use; the new app replaces a program of an older build once it holds no printout, and a printout
 that arrives in between waits in the queue. It goes with the printer: turning the printer or the
 setting off, signing out of every phone system, and uninstalling (the Windows uninstaller and the
-deb's and rpm's removal) take the entry out and end it. On macOS and with an AppImage, which have
-no uninstall step, turn the printer off before removing the app.
+deb's and rpm's removal) take the entry out and end it; the Windows uninstaller ends it also
+when it holds printouts, which go with the app. On macOS and with an AppImage, which have
+no uninstall step, turn the printer off before removing the app. On Windows the program has no
+console (a program of the GUI subsystem), so its start at sign-in opens no window.
 What the program at sign-in reports, such as a failed attempt to open the app, goes into
-`agent.log` in the printer's folder, readable by the account only and started again past 1 MB.
-Like the program's other output it holds no secret and nothing of a printout.
+`agent.log` in the printer's folder, readable by the account only. Past 1 MB it starts again, also
+while the program runs, and keeps the part before as `agent.log.1`. Like the program's other output
+it holds no secret, no token and nothing of a printout, and of a refused request only its kind:
+no text the client chose, and five a minute with a count of the rest.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
@@ -367,7 +385,10 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - The secret is never on a command line or in a log: the app keeps it sealed with the system's key
   store and hands it to the program on its standard input, CUPS gets it over its socket, and the
   admin step on its standard input (on macOS in a file of the account's that it reads once and
-  deletes).
+  deletes). On macOS the program at sign-in keeps its copy in the account's login Keychain through
+  `security`: any program of the account can read it there without a prompt, as it can the
+  account's own files. Other accounts cannot, and a program of the account can print to the
+  account's queue anyway.
 - The app's channel needs a token that is new on every start and goes only through the pipe
   between the app and the program, or `agent.json`, which only the account can read.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
