@@ -1594,6 +1594,24 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Det gick inte att spara skrivarinställningarna. Ställ in skrivaren igen.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Lägg till sidor';
+
+  @override
+  String get desktopFaxPopupAnother => 'En till utskrift har kommit';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Utskriften avbröts.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Hämtar sidor';
+
+  @override
+  String get desktopFaxPopupMore => 'Fler alternativ';
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 utskrift väntar';
 
   @override
