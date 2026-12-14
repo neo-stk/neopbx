@@ -930,7 +930,7 @@
         "value": "<volatile>"
        },
        {
-        "about": "A session without activity ends after this; 0 never.",
+        "about": "Seconds without activity before sign-out. Minimum 60; 0 disables the limit.",
         "default": "1800",
         "name": "NEOPBX_SESSION_IDLE_SECONDS",
         "restart": false,
@@ -941,7 +941,7 @@
         "value": "<volatile>"
        },
        {
-        "about": "A session ends this long after sign-in; 0 never.",
+        "about": "Seconds after sign-in before the session ends. Minimum 3600; 0 disables the limit.",
         "default": "43200",
         "name": "NEOPBX_SESSION_MAX_SECONDS",
         "restart": false,

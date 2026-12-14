@@ -90,6 +90,9 @@ export const Phone = v.object({
 	redirect: v.string(),
 	window_until: v.nullable(v.string()),
 	window_address: v.nullable(v.string()),
+	certificate_bound: v.optional(v.boolean()),
+	can_edit: v.boolean(),
+	can_reset_certificate: v.boolean(),
 	last_fetch: v.nullable(
 		v.object({ at: v.string(), address: v.string(), user_agent: v.string(), firmware: v.string() })
 	),
@@ -350,9 +353,10 @@ export function updatePhone(id: string, input: PhoneInput, version: string): Pro
 	});
 }
 
-export function deletePhone(id: string, keepRedirect = false): Promise<unknown> {
+export function deletePhone(id: string, version: string, keepRedirect = false): Promise<unknown> {
 	return api(Ok, `/api/phones/${enc(id)}`, {
 		method: 'DELETE',
+		headers: ifMatch(version),
 		query: keepRedirect ? { keep_redirect: 'true' } : undefined
 	});
 }
@@ -364,6 +368,13 @@ export function getProvisioning(id: string): Promise<PhoneProvisioning> {
 
 export function rotateURL(id: string): Promise<PhoneProvisioning> {
 	return api(wrapped(PhoneProvisioning), `/api/phones/${enc(id)}/provisioning/rotate`, { method: 'POST' });
+}
+
+export function resetPhoneCertificate(phone: Phone): Promise<Phone> {
+	return api(wrapped(Phone), `/api/phones/${enc(phone.id)}/provisioning/reset-certificate`, {
+		method: 'POST',
+		headers: ifMatch(phone.updated_at)
+	});
 }
 
 export function openWindow(id: string): Promise<Phone> {

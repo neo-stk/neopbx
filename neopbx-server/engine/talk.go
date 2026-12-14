@@ -16,8 +16,9 @@ func (t *Talk) Name() string { return "talk" }
 // Enter does nothing; Call.Connect has bridged the two legs.
 func (t *Talk) Enter(c *Call) {}
 
-// Event ends the call when a party hangs up and only one is left. In a
-// conference of three the other two go on talking.
+// Event ends the call when a party hangs up and only one is left, unless
+// the answering party left and the call names where the caller goes on
+// (ValueAfterCall). In a conference of three the other two go on talking.
 func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if leg == nil || !leg.Gone || !c.isParty(leg) {
 		return
@@ -29,8 +30,23 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		}
 		c.closeSegment("left")
 		c.openTalk()
+		c.partiesChanged()
 		c.publish(LiveCallChanged)
 		return
+	}
+	if leg != c.caller && c.caller != nil && !c.caller.Gone {
+		// The other side hung up first: a call that asked to go on after
+		// the call goes there with the caller, once (ValueAfterCall).
+		if ref, ok := c.Value(ValueAfterCall).(Ref); ok && !ref.IsZero() {
+			c.SetValue(ValueAfterCall, nil)
+			c.closeSegment("left")
+			c.stopBridgeMOH()
+			c.holder = nil
+			c.notifyCompanions()
+			c.publish(LiveCallChanged)
+			c.sendTo(ref)
+			return
+		}
 	}
 	by := EndedByCallee
 	if leg == c.caller {

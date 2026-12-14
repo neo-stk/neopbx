@@ -147,8 +147,16 @@ func (c *checker) prompts(field string, items []Item, required bool) {
 		c.err(FindRange, field, map[string]string{"min": "0", "max": "20"})
 		return
 	}
+	asked := false
 	for i, it := range items {
 		f := fmt.Sprintf("%s.%d", field, i)
+		if it.Prompt == "recording.ask_key" {
+			if asked || !c.consentKeyMatches(it.Vars["key"]) {
+				c.node.invalidQuestion = true
+				c.err(FindConsentQuestion, f+".prompt", nil)
+			}
+			asked = true
+		}
 		kinds := 0
 		for _, s := range []string{it.Prompt, it.Text, it.Recording} {
 			if s != "" {
@@ -171,6 +179,23 @@ func (c *checker) prompts(field string, items []Item, required bool) {
 			c.expression(f+".recording", it.Recording, expr.String)
 		}
 	}
+}
+
+func (c *checker) consentKeyMatches(source string) bool {
+	menu, ok := c.node.Config.(*MenuConfig)
+	if !ok {
+		return false
+	}
+	key := strings.TrimSpace(source)
+	if len(key) != 3 || key[0] != '\'' || key[2] != '\'' || !slices.Contains(menu.Options, key[1:2]) {
+		return false
+	}
+	for port, next := range c.node.Next {
+		if (port == key[1:2]) != (len(c.recordingSteps(next)) > 0) {
+			return false
+		}
+	}
+	return c.node.Next[key[1:2]] != ""
 }
 
 func (c *checker) prompt(field string, it Item) {
@@ -383,8 +408,10 @@ func (c *checker) configs() {
 				c.template("message", x.Message, false)
 			}
 		case *HTTPConfig:
+			c.prompts("while_waiting", x.WhileWaiting, false)
 			c.http(x)
 		case *LookupConfig:
+			c.prompts("while_waiting", x.WhileWaiting, false)
 			if c.required("provider", x.Provider) && !slices.Contains(c.env.Providers, x.Provider) {
 				c.err(FindProvider, "provider", map[string]string{"provider": clip(x.Provider)})
 			}
@@ -399,6 +426,41 @@ func (c *checker) configs() {
 					c.template(f.name, f.val, false)
 				}
 			}
+		case *SendSMSConfig:
+			for _, f := range []struct{ name, val string }{{"to", x.To}, {"text", x.Text}} {
+				if c.required(f.name, f.val) {
+					c.template(f.name, f.val, false)
+				}
+			}
+		case *ChatPostConfig:
+			if c.required("text", x.Text) {
+				c.template("text", x.Text, false)
+			}
+		case *WebhookConfig:
+			if c.required("event", x.Event) && !reEventName.MatchString(x.Event) {
+				c.err(FindEventName, "event", nil)
+			}
+			for i, v := range x.Variables {
+				c.variable(fmt.Sprintf("variables.%d", i), v, true)
+			}
+		case *SubFlowConfig:
+			if c.required("flow_id", x.FlowID) && c.env.Flow != nil && !c.env.Flow(x.FlowID) {
+				c.err(FindFlow, "flow_id", nil)
+			}
+			for i, v := range x.Inputs {
+				c.variable(fmt.Sprintf("inputs.%d", i), v, true)
+			}
+			for i, v := range x.Outputs {
+				c.variable(fmt.Sprintf("outputs.%d", i), v, true)
+			}
+		case *TagCallConfig:
+			if c.required("tag", x.Tag) && !ValidTag(x.Tag) {
+				c.err(FindTag, "tag", map[string]string{"max": strconv.Itoa(MaxTagRunes)})
+			}
+		case *ShowCallerAsConfig:
+			if c.required("name", x.Name) {
+				c.template("name", x.Name, false)
+			}
 		case *MakeCallConfig:
 			c.extension("extension_id", x.ExtensionID)
 			if c.required("number", x.Number) {
@@ -410,6 +472,16 @@ func (c *checker) configs() {
 		case *ExtensionStatusConfig:
 			c.extension("extension_id", x.ExtensionID)
 			c.variable("variable", x.Variable, true, expr.String)
+		case *QueueStatusConfig:
+			if c.required("queue_id", x.QueueID) && c.env.Queue != nil && !c.env.Queue(x.QueueID) {
+				c.err(FindQueue, "queue_id", nil)
+			}
+			c.variable("waiting_variable", x.WaitingVariable, false, expr.Number)
+			c.variable("longest_variable", x.LongestVariable, false, expr.Number)
+		case *RecordCallConfig:
+			if x.Record != "yes" && x.Record != "no" {
+				c.err(FindChoice, "record", nil)
+			}
 		case *SetLanguageConfig:
 			if c.required("language", x.Language) && !reLanguage.MatchString(x.Language) {
 				c.err(FindLanguage, "language", map[string]string{"value": clip(x.Language)})

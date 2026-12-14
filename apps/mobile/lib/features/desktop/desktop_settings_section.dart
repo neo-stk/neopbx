@@ -6,12 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
-import '../fax/fax_providers.dart';
-import 'call_page_settings.dart';
+import '../settings/setting_target.dart';
 import 'desktop_providers.dart';
-import 'fax_printer/printer_settings.dart';
 import 'policy.dart';
-import 'shortcuts/shortcut_settings.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
 import 'window/window_layout.dart';
@@ -19,7 +16,9 @@ import 'window/window_layout.dart';
 /// Settings of the computer: start at sign-in, docking to a screen edge and
 /// phone links. Shown on Windows, macOS and Linux only.
 class DesktopSettingsSection extends ConsumerWidget {
-  const DesktopSettingsSection({super.key});
+  const DesktopSettingsSection({required this.target, super.key});
+
+  final SettingTarget target;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,13 +41,7 @@ class DesktopSettingsSection extends ConsumerWidget {
     final docked = settings.dockToEdge && docks;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (policy.locksSomething)
-          Padding(
-            key: const ValueKey('desktop-policy-note'),
-            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
-            child: Text(l10n.desktopPolicyNote, style: NeoText.caption.copyWith(color: context.neo.ink2)),
-          ),
+      children: <Widget>[
         if (policy.refusedReason case final reason?)
           Padding(
             key: const ValueKey('desktop-policy-refused'),
@@ -72,12 +65,11 @@ class DesktopSettingsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(l10n.signInPresetServer(presetHost), style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
-        GroupLabel(l10n.desktopStartTitle),
-        const Hairline(),
         LineRow(
           key: const ValueKey('desktop-start-at-sign-in'),
           icon: NeoIcons.desktop,
-          label: l10n.desktopStartAtSignIn,
+          label: l10n.desktopStartup,
+          subtitle: policy.startAtSignIn != null ? l10n.desktopPolicySet : null,
           switchValue: settings.startAtSignIn,
           onPressed: policy.startAtSignIn != null
               ? null
@@ -87,30 +79,27 @@ class DesktopSettingsSection extends ConsumerWidget {
         if (ref.watch(trayShownProvider))
           LineRow(
             key: const ValueKey('desktop-keep-in-tray'),
-            icon: NeoIcons.desktop,
-            label: l10n.desktopKeepInTray,
+            icon: NeoIcons.tray,
+            label: l10n.desktopCloseToTray,
             switchValue: settings.keepInTray,
             onPressed: () => unawaited(controller.setKeepInTray(!settings.keepInTray)),
           ),
         LineRow(
           key: const ValueKey('desktop-open-links'),
           icon: NeoIcons.call,
-          label: l10n.desktopOpenLinks,
+          label: l10n.desktopPhoneLinks,
+          subtitle: policy.openPhoneLinks != null ? l10n.desktopPolicySet : null,
           switchValue: settings.openPhoneLinks,
           onPressed: policy.openPhoneLinks != null
               ? null
               : () => unawaited(controller.setOpenPhoneLinks(!settings.openPhoneLinks)),
         ),
-        if (ref.watch(faxAvailableProvider)) const PrinterSettings(),
-        const ShortcutSettings(),
-        const CallPageSettingsView(),
         // Docking only where the system can do it right (P87: off by default).
         if (docks) ...[
-          GroupLabel(l10n.desktopStripEdge),
-          const Hairline(),
+          const SizedBox(height: NeoSpace.s3),
           LineRow(
             key: const ValueKey('desktop-dock'),
-            icon: NeoIcons.desktop,
+            icon: NeoIcons.dock,
             label: l10n.desktopDockToEdge,
             switchValue: docked,
             onPressed: () => unawaited(
@@ -142,7 +131,7 @@ class DesktopSettingsSection extends ConsumerWidget {
               ),
           ],
         ],
-      ],
+      ].map(target.mark).toList(),
     );
   }
 }

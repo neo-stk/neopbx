@@ -267,8 +267,10 @@ What Asterisk as it is cannot do:
   speech interface that NeoPBX uses; a flow listens after the prompt, as today.
 - Detecting an answering machine on a make-call reliably: Asterisk's AMD application guesses
   from silence patterns; it is not offered.
-- Parallel branches that run at the same time (#543): one call is one channel in one place;
-  "ring two things at once" stays a ring group.
+- Independent branches that compete for a call's audio or decide different destinations.
+  An HTTP request or lookup can play a prompt in parallel (#543): choose **Play while waiting**
+  in **More settings**. One step waits for both tasks and takes one exit. To ring several
+  phones at once, use a ring group.
 
 ## Tests
 

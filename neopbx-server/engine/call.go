@@ -266,6 +266,9 @@ type Call struct {
 	holds int
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
+	// nameShown is set once an application chose the caller's name
+	// (ShowCallerAs); a lookup that answers later leaves it.
+	nameShown bool
 	// values are what features and applications keep on the call (Value,
 	// SetValue): the caller's language, the menus it went through;
 	// visited and forwards are its forwards so far (Forward).

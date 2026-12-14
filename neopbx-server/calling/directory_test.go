@@ -554,6 +554,57 @@ func TestFailsafeEmergencyRoutesTryTheCompanysOwnTrunksFirst(t *testing.T) {
 	})
 }
 
+// A call flow's tags are segments of kind "tag": the tag filter finds the
+// call by the whole tag without case, the search by a part of it, and
+// another tag or a call without one does not match (#955).
+func TestTheCallLogFindsCallsByTheirTags(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		j := NewJournal(db)
+		start := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
+		tagged := engine.CallRecord{ID: "t1", Direction: engine.DirectionInbound, DepartmentID: idText(f.main), StartedAt: start,
+			From: engine.Party{Number: "+494066969123"},
+			Segments: []engine.Segment{{Kind: "call_flow", StartedAt: start, Target: engine.Ref{Kind: "call_flow", ID: "4"}},
+				{Kind: "tag", StartedAt: start, EndedAt: start, Target: engine.Ref{Kind: "call_flow", ID: "4"}, Detail: "Order line"}}}
+		_ = j.Save(f.ctx, tagged)
+		_ = j.Save(f.ctx, engine.CallRecord{ID: "t2", Direction: engine.DirectionInbound, DepartmentID: idText(f.main), StartedAt: start,
+			From:     engine.Party{Number: "+494066969124"},
+			Segments: []engine.Segment{{Kind: "tag", StartedAt: start, EndedAt: start, Detail: "Complaint"}}})
+		_ = j.Save(f.ctx, engine.CallRecord{ID: "t3", Direction: engine.DirectionInbound, DepartmentID: idText(f.main), StartedAt: start,
+			From: engine.Party{Number: "+494066969125", Name: "Order person"}})
+		if err := j.Flush(f.ctx); err != nil {
+			t.Fatal(err)
+		}
+		ids := func(fl CallFilter) []string {
+			t.Helper()
+			list, _, err := ListCalls(f.ctx, db, access.Scope{All: true}, fl, 10, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, c := range list {
+				out = append(out, c.ID)
+			}
+			slices.Sort(out)
+			return out
+		}
+		for _, tc := range []struct {
+			f    CallFilter
+			want []string
+		}{
+			{CallFilter{Tag: "order line"}, []string{"t1"}},
+			{CallFilter{Tag: " Complaint "}, []string{"t2"}},
+			{CallFilter{Tag: "order"}, nil},
+			{CallFilter{Query: "der li"}, []string{"t1"}},
+			{CallFilter{Query: "order"}, []string{"t1", "t3"}},
+		} {
+			if got := ids(tc.f); !slices.Equal(got, tc.want) {
+				t.Errorf("%+v: calls %v, want %v", tc.f, got, tc.want)
+			}
+		}
+	})
+}
+
 // TestTheEngineKnowsTheUsersALineSignsInWith (#1344): the user names of a
 // registration go to the engine's trunk, so To naming one of them on a
 // call to the registered contact is no called number.

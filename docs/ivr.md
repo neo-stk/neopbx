@@ -72,6 +72,12 @@ and 10 minutes. The server converts it to 16-bit mono at 8 kHz (`ivr.Convert`) a
 `<NEOPBX_ASTERISK_SPOOL_DIR>/greetings/ivr-<menu>-<language or default>.wav`, a folder Asterisk
 reads at the same path. Other formats are refused (`audio_invalid`).
 
+## Turning a menu into a call flow
+
+When a menu needs more than keys and destinations, **Turn into a call flow** on its page makes a
+call flow that does the same on a new number and can move the menu's numbers to it
+([call-flows.md](call-flows.md#from-a-voice-menu)). The menu stays.
+
 ## Deleting a menu
 
 The number is freed and the recordings go. What sent calls to the menu lets go through

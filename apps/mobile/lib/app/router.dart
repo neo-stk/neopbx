@@ -87,8 +87,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
-      GoRoute(path: '/settings/forwarding', builder: (context, state) => const ForwardingScreen()),
-      GoRoute(path: '/settings/sessions', builder: (context, state) => const SessionsScreen()),
+      GoRoute(
+        path: '/settings/forwarding',
+        builder: (context, state) => ForwardingScreen(reveal: state.extra as String?),
+      ),
+      GoRoute(
+        path: '/settings/sessions',
+        builder: (context, state) => SessionsScreen(reveal: state.extra as String?),
+      ),
       GoRoute(path: '/settings/licences', builder: (context, state) => const LicencesScreen()),
       GoRoute(path: '/settings/calls-closed', builder: (context, state) => const PhoneChecksScreen()),
       GoRoute(path: '/gallery', builder: (context, state) => const GalleryScreen()),

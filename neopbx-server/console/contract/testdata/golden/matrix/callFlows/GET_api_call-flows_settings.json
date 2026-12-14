@@ -95,7 +95,12 @@
     "json": {
      "data": {
       "allow_http": false,
-      "allowed_networks": []
+      "allowed_networks": [],
+      "mails_per_flow_hour": 60,
+      "mails_per_recipient_day": 100,
+      "posts_per_flow_hour": 120,
+      "sms_per_flow_hour": 20,
+      "sms_per_recipient_day": 3
      },
      "success": true
     }

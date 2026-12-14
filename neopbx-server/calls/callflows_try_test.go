@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -21,7 +22,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
@@ -94,6 +94,9 @@ type tryCase struct {
 	hangUp  float64 // hang up after hearing this tone (0: wait for the flow to end)
 	talk    int     // seconds to stay on after hearing hangUp
 	waitEnd bool
+	// everyRun cases run on pull requests too; the others on the nightly
+	// run, on main and locally (tryOnlySome)
+	everyRun bool
 }
 
 func tryCases() []tryCase {
@@ -177,18 +180,18 @@ func tryCases() []tryCase {
 	menuTone := phonefarm.Tones[6]
 	return []tryCase{
 		// The re-check's cases of input (#941)
-		{name: "menu no key, then 1", doc: menu, inputs: []string{"", "1"},
+		{name: "menu no key, then 1", everyRun: true, doc: menu, inputs: []string{"", "1"},
 			real: []tryPress{{hear: menuTone, press: ""}, {hear: menuTone, press: "1"}}},
 		{name: "menu no key at all", doc: menu},
-		{name: "menu a wrong key, then 2", doc: split, inputs: []string{"9", "2"},
+		{name: "menu a wrong key, then 2", everyRun: true, doc: split, inputs: []string{"9", "2"},
 			real: []tryPress{{hear: menuTone, press: "9"}, {hear: menuTone, press: "2"}}},
 		{name: "digits ended by # during the prompt", doc: digits, inputs: []string{"1234#"},
 			real: []tryPress{{hear: menuTone, press: "1234#"}}},
 		{name: "digits ended by # after the prompt", doc: digits, inputs: []string{"1234#"},
 			real: []tryPress{{hear: menuTone, after: 5, press: "1234#"}}},
-		{name: "digits ended by the time-out", doc: digits, inputs: []string{"1234"},
+		{name: "digits ended by the time-out", everyRun: true, doc: digits, inputs: []string{"1234"},
 			real: []tryPress{{hear: menuTone, after: 5, press: "1234"}}},
-		{name: "too few digits", doc: digits, inputs: []string{"12#"},
+		{name: "too few digits", everyRun: true, doc: digits, inputs: []string{"12#"},
 			real: []tryPress{{hear: menuTone, after: 5, press: "12#"}}, waitEnd: true},
 		{name: "no digits", doc: digits, waitEnd: true},
 		{name: "no digits, then digits", doc: digits, inputs: []string{"", "1234#"},
@@ -201,12 +204,12 @@ func tryCases() []tryCase {
 		{name: "menu wrong key three times on one line", doc: split, inputs: []string{"999"},
 			real: []tryPress{{hear: menuTone, press: "9"}, {hear: menuTone, press: "9"}, {hear: menuTone, press: "9"}}},
 		{name: "holiday open", doc: holiday, hours: "open"},
-		{name: "holiday closed", doc: holiday, hours: "closed"},
+		{name: "holiday closed", everyRun: true, doc: holiday, hours: "closed"},
 		{name: "holiday on a holiday", doc: holiday, hours: "holiday"},
 		{name: "holiday on a break", doc: holiday, hours: "break"},
 		{name: "closed hours open", doc: closed, hours: "open"},
-		{name: "a step fails", doc: failing},
-		{name: "closed hours closed, caller speaks 8 seconds and hangs up", doc: closed, hours: "closed",
+		{name: "a step fails", everyRun: true, doc: failing},
+		{name: "closed hours closed, caller speaks 8 seconds and hangs up", everyRun: true, doc: closed, hours: "closed",
 			hangUp: phonefarm.Tones[7], talk: 6},
 		{name: "closed hours without beep, caller speaks 8 seconds and hangs up", doc: nobeep, hours: "closed",
 			hangUp: phonefarm.Tones[7], talk: 6},
@@ -214,12 +217,16 @@ func tryCases() []tryCase {
 			// The prompt lasts four seconds; the caller speaks two and presses #
 			inputs: []string{"#"}, real: []tryPress{{hear: phonefarm.Tones[7], after: 6, press: "#"}}, waitEnd: true},
 		// The prompt lasts four seconds on both: call.seconds is past three
-		{name: "call.seconds after a prompt", doc: waited},
+		{name: "call.seconds after a prompt", everyRun: true, doc: waited},
 	}
 }
 
 func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
+	quick := tryOnlySome()
 	for _, tc := range tryCases() {
+		if quick && !tc.everyRun {
+			continue
+		}
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			d := tc.doc(t)
@@ -239,7 +246,7 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 					}
 					return engine.HoursState(tc.hours), nil
 				}}
-			run, err := dbg.Test(context.Background(), flow, prog, callflows.SecretSet{}, callflows.Script{Inputs: tc.inputs, CallerName: "outside", CallerNumber: "+49305557001", DID: carriersim.RegistrationDID(1)})
+			run, err := dbg.Test(context.Background(), flow, prog, callflows.SecretSet{}, callflows.Script{Inputs: tc.inputs, CallerName: "outside", CallerNumber: flowCaller, DID: flowDID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -251,7 +258,7 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 			var realPath []string
 			realResult := ""
 			rt := &callflows.Runtime{Flows: flowStore{1: {Flow: flow, Program: prog}},
-				Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: tryTones}, Mailer: mailer,
+				Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: tryTones}, Mailer: mailer, Outbox: testFlowOutbox{},
 				Trace: func(_ string, ev callflows.TraceEvent) {
 					tmu.Lock()
 					defer tmu.Unlock()
@@ -264,11 +271,11 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 					defer tmu.Unlock()
 					realResult = result
 				}}
-			pbx := startRuntime(t, rt, tc.hours)
+			pbx := startWith(t, flowOutsideSetup(tc.hours), rt)
 			ctx := pbx.Context()
 			outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
 			must(t, err)
-			out, err := outside.Dial(ctx, carriersim.RegistrationDID(1))
+			out, err := outside.Dial(ctx, flowDID)
 			must(t, err)
 			must(t, out.WaitAnswered(ctx))
 			for _, p := range tc.real {
@@ -323,21 +330,6 @@ func TestTheTryOutTakesTheWayARealCallTakes(t *testing.T) {
 	}
 }
 
-// startRuntime is startFlowWith with a runtime of the test's own and the
-// office hours answering a fixed state.
-func startRuntime(t *testing.T, rt *callflows.Runtime, hours string) *calls.PBX {
-	t.Helper()
-	s := outsideSetup(func(r *engine.Routing) {
-		d := r.DIDs[carriersim.RegistrationDID(1)]
-		d.Destination = engine.Ref{Kind: callflows.Kind, ID: "1"}
-		r.DIDs[d.Number] = d
-		if hours != "" {
-			r.Hours = tryHours(hours)
-		}
-	})
-	return startWith(t, s, rt)
-}
-
 func startWith(t *testing.T, s calls.Setup, rt *callflows.Runtime) *calls.PBX {
 	t.Helper()
 	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
@@ -360,3 +352,9 @@ func startWith(t *testing.T, s calls.Setup, rt *callflows.Runtime) *calls.PBX {
 	}
 	return pbx
 }
+
+// tryOnlySome reports whether the comparison runs only a case of each
+// kind: on a pull request's CI run (GitHub sets GITHUB_EVENT_NAME), where
+// each case's own phone system would push the call tests past their time
+// limit. The nightly run, main and a local run take every case.
+func tryOnlySome() bool { return os.Getenv("GITHUB_EVENT_NAME") == "pull_request" }

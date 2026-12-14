@@ -1196,6 +1196,14 @@
    }
   },
   {
+   "id": "recording.ask_key",
+   "group": "recording",
+   "about": "Before a call that is recorded only when the caller agrees by a key.",
+   "vars": {
+    "key": "key"
+   }
+  },
+  {
    "id": "recording.objected",
    "group": "recording",
    "about": "After the caller objected."

@@ -212,7 +212,9 @@ go eng.Run(ctx)
   A leg has a role (caller or callee), a device, a state (new, ringing, up), a dial status, and once
   it is gone a cause and a result.
 - A call is in one **application** at a time. Phase 0 has two: `RingExtension` rings every online device
-  of an extension at once, `Talk` is the answered call with caller and callee in the call's mixing bridge.
+  of an extension at once, `Talk` is the answered call with caller and callee in the call's mixing bridge. When the callee hangs up
+  first in a call of two and the call carries `ValueAfterCall` (a destination), the caller goes there
+  once instead of the call ending; a call flow uses it to go on after a transfer.
 - The engine updates legs from events before the application sees the event. A leg is gone after
   `ChannelHangupRequest`, `StasisEnd` or `ChannelDestroyed`, or when Asterisk took the engine's own
   hang-up. A soft `ChannelHangupRequest` the engine did not send (Asterisk's own dial limit, a

@@ -39,8 +39,22 @@ func recordingPBX(t *testing.T, rules []recording.RuleRow, settings func(*record
 // recordingPBXFor is recordingPBX with the extensions given.
 func recordingPBXFor(t *testing.T, exts []calls.Extension, rules []recording.RuleRow, settings func(*recording.Settings)) (*calls.PBX, *recordingSvc) {
 	t.Helper()
+	return recordingPBXWith(t, exts, rules, settings, nil)
+}
+
+// recordingPBXWith is recordingPBXFor with a last change to the setup, such
+// as more destination kinds.
+func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.RuleRow, settings func(*recording.Settings),
+	change func(*calls.Setup)) (*calls.PBX, *recordingSvc) {
+	t.Helper()
 	ctx := context.Background()
 	db := storetest.Migrated(t)
+	now := store.TimeValue(time.Now())
+	for _, ext := range exts {
+		_, err := db.Exec(ctx, `INSERT INTO extensions (id, number, department_id, name, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)`,
+			ext.ID, ext.Number, ext.Name, now, now)
+		must(t, err)
+	}
 	set := recording.DefaultSettings()
 	set.MinFreeBytes = 0
 	if settings != nil {
@@ -77,13 +91,17 @@ func recordingPBXFor(t *testing.T, exts []calls.Extension, rules []recording.Rul
 	done := make(chan struct{})
 	go func() { svc.Run(runCtx); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	pbx := calls.Start(t, calls.Setup{
+	setup := calls.Setup{
 		Extensions: exts,
 		Companions: svc.Companions,
 		Observe:    svc.Observe,
 		Uploads: []sandbox.Upload{{Dir: "/var/lib", Files: map[string][]byte{
 			"neopbx/notice/notice.wav": sandbox.ToneWAV([]float64{noticeTone}, 3*time.Second)}}},
-	})
+	}
+	if change != nil {
+		change(&setup)
+	}
+	pbx := calls.Start(t, setup)
 	svc.SetPort(pbx.ARI())
 	return pbx, &recordingSvc{Service: svc, db: db}
 }

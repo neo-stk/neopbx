@@ -81,6 +81,40 @@ type Mailer interface {
 	Send(ctx context.Context, to, subject, body string) error
 }
 
+// Text is a text message a flow sends, and the call it comes from.
+type Text struct {
+	FlowID       int64
+	DepartmentID int64
+	Flow         string
+	// DID is the number the call came in on; the text goes out from it
+	// when it takes SMS.
+	DID  string
+	To   string
+	Body string
+}
+
+// FlowEvent is what a flow tells the webhooks.
+type FlowEvent struct {
+	DepartmentID int64
+	Name         string
+	CallID       string
+	FlowID       int64
+	Flow         string
+	CallerNumber string
+	CallerName   string
+	DID          string
+	Values       map[string]any
+}
+
+// Messenger sends a flow's texts, team chat posts and webhook events. Text
+// and Post block; each queues its message for its part's outbox, so a
+// slow provider never holds the call. Emit only queues.
+type Messenger interface {
+	Text(ctx context.Context, t Text) error
+	Post(ctx context.Context, departmentID int64, flow, body string) error
+	Emit(ctx context.Context, ev FlowEvent)
+}
+
 // Speech is the seam of the speech part: text to speech and speech
 // recognition. Synthesize turns a text into a media URI Asterisk plays;
 // Recognize turns a recording (a file in Asterisk's recording folder, by
@@ -104,12 +138,26 @@ type Runtime struct {
 	// Mailer queues mails; nil makes every mail take "failed". It can be
 	// set after the engine started (SetMailer).
 	Mailer Mailer
+	// Drafts gives a flow's draft for the calls that try it (Draft); nil
+	// runs the published version.
+	Drafts func(ctx context.Context, id int64) (*Running, error)
+	// Messages sends texts, team chat posts and webhook events; nil makes
+	// texts and posts take "failed" and sends no event. It can be set
+	// after the engine started (SetMessages).
+	Messages Messenger
+	// Outbox admits each text, mail, team chat post and webhook event
+	// across calls (P99); nil refuses every one. It can be set after the
+	// engine started (SetOutbox).
+	Outbox Outbox
 	// Speech is the speech engine; nil for none.
 	Speech Speech
 	// ExtensionState answers what an extension is doing (offline, idle,
 	// ringing, on_call, on_hold), from memory; nil derives on_call and
 	// idle from the engine.
 	ExtensionState func(extensionID string) string
+	// QueueState answers a queue's live numbers; nil makes every queue
+	// check take "error". It is called outside the engine's loop.
+	QueueState func(ctx context.Context, queueID string) (QueueState, error)
 	// DefaultLanguage is a department's language; "" is English.
 	DefaultLanguage func(departmentID int64) string
 	// Trace gets each step of a call in a flow, for the debugger. It is
@@ -156,6 +204,13 @@ func (r *Runtime) storedRecordings(p asterisk.Port) (asterisk.Recordings, bool) 
 	return rec, ok
 }
 
+// QueueState is what a queue check sees: agents free to take a call,
+// agents logged in, callers waiting and how long the first has waited.
+type QueueState struct {
+	Free, LoggedIn, Waiting int
+	Longest                 time.Duration
+}
+
 // SetMailer sets the mailer once the mail service exists.
 func (r *Runtime) SetMailer(m Mailer) {
 	r.mu.Lock()
@@ -187,6 +242,32 @@ func (r *Runtime) canRecognize() bool {
 		return c.CanRecognize()
 	}
 	return true
+}
+
+// SetMessages sets the messenger once the chat and webhook parts exist.
+func (r *Runtime) SetMessages(m Messenger) {
+	r.mu.Lock()
+	r.Messages = m
+	r.mu.Unlock()
+}
+
+func (r *Runtime) messages() Messenger {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.Messages
+}
+
+// SetOutbox sets the outbox once the store exists.
+func (r *Runtime) SetOutbox(o Outbox) {
+	r.mu.Lock()
+	r.Outbox = o
+	r.mu.Unlock()
+}
+
+func (r *Runtime) outbox() Outbox {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.Outbox
 }
 
 func (r *Runtime) mailer() Mailer {
@@ -234,6 +315,9 @@ type TraceEvent struct {
 // The journal segment of a flow and its results.
 const (
 	SegmentCallFlow = "call_flow"
+	// SegmentDraft marks a call that tried a flow's draft from one's own
+	// phone; its target is the flow.
+	SegmentDraft = "call_flow_draft"
 
 	ResultTransfer     = "transfer"
 	ResultDisconnect   = "disconnect"
@@ -241,6 +325,14 @@ const (
 	ResultLimit        = "limit"
 	ResultNotPublished = "not_published"
 	ResultLoopLimit    = "loop_limit"
+	// ResultSubFlow is a flow that ran another one; ResultWentBack is the
+	// other one going back to it.
+	// SegmentTag is a finished journal segment a flow's "Tag the call"
+	// adds; its detail is the tag, its target the flow.
+	SegmentTag = "tag"
+
+	ResultSubFlow  = "sub_flow"
+	ResultWentBack = "went_back"
 )
 
 // KindExternal is the destination kind of an outside number (package
@@ -253,6 +345,10 @@ const MaxVisits = 20
 
 const valueVisits = "callflow.visits"
 
+// valueUsed and the kind and flow id after it count a flow's requests,
+// messages and placed calls on one call (app.used).
+const valueUsed = "callflow.used."
+
 // maxCallSteps bounds the steps one call runs in all its flows together,
 // on top of the visit limit and each flow's own limits, so no call keeps
 // the engine's loop busy without end. A variable for the tests.
@@ -264,19 +360,113 @@ const (
 	// valueLimitFallback says the call took a fallback at the visit limit.
 	valueLimitFallback = "callflow.limit_fallback"
 	valueFlowTime      = "callflow.time"
+	valueConsent       = "callflow.consent"
 )
+
+// valueResume keeps where a flow goes on after the call it put through
+// ended on the other side (the transfer's "after_call"), with its
+// variables and rounds, for the flow's next entry (engine.ValueAfterCall).
+const valueResume = "callflow.resume"
+
+type resumeState struct {
+	flow  string
+	node  string
+	vars  map[string]expr.Value
+	loops map[string]int
+	path  []string
+}
+
+// valueStack keeps the flows that ran another one, the last on top, each
+// with where it goes on and what it takes back (the sub_flow step).
+const valueStack = "callflow.stack"
+
+// valueInputs hands a flow the values it starts with from the flow that
+// runs it.
+const valueInputs = "callflow.inputs"
+
+// MaxDepth is how many flows may run one inside the other.
+const MaxDepth = 5
+
+// frame is a flow waiting for the one it runs to go back; node is its
+// sub_flow step.
+type frame struct {
+	resumeState
+	outputs []string
+	// ran is the name of the flow it runs, for the trace.
+	ran string
+	// back holds the values the other flow went back with; nil while it
+	// runs.
+	back map[string]expr.Value
+}
+
+type inputs struct {
+	flow string
+	vars map[string]expr.Value
+}
+
+func stackOf(c *engine.Call) []*frame {
+	st, _ := c.Value(valueStack).([]*frame)
+	return st
+}
 
 // Resolve makes the application of a flow.
 func (r *Runtime) Resolve(c *engine.Call, ref engine.Ref) (engine.Application, error) {
+	return r.resolve(c, ref)
+}
+
+func (r *Runtime) resolve(c *engine.Call, ref engine.Ref) (*app, error) {
 	id, err := strconv.ParseInt(ref.ID, 10, 64)
 	if err != nil {
 		return nil, ErrNotFound
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	run, err := r.Flows.Running(ctx, id)
+	var run *Running
+	if d, _ := c.Value(valueDraft).(string); d == ref.ID && r.Drafts != nil {
+		// A call that tries the draft runs it whenever it comes back to
+		// this flow: after a transfer, from a sub-flow
+		run, err = r.Drafts(ctx, id)
+	} else {
+		run, err = r.Flows.Running(ctx, id)
+	}
 	if err != nil && err != ErrNotPublished {
 		return nil, err
 	}
 	return &app{r: r, run: run, ref: engine.Ref{Kind: Kind, ID: ref.ID}}, nil
 }
+
+// valueDraft is the id of the flow whose draft a call tries.
+const valueDraft = "callflow.draft"
+
+// Draft is the application of a call that tries a flow's draft: the
+// engine enters it once the person's phone answers (engine.CallRequest's
+// Then). Calls from anyone else keep running the published version.
+func (r *Runtime) Draft(flowID int64) engine.Application {
+	return draftStart{r: r, id: strconv.FormatInt(flowID, 10)}
+}
+
+type draftStart struct {
+	r  *Runtime
+	id string
+}
+
+func (d draftStart) Name() string { return "call_flow_draft" }
+
+func (d draftStart) Enter(c *engine.Call) {
+	c.SetValue(valueDraft, d.id)
+	// The record says it tried the draft, so the flow's figures leave
+	// the call out (#1390)
+	now := c.Now()
+	c.AppendSegment(engine.Segment{Kind: SegmentDraft, StartedAt: now, EndedAt: now, Target: engine.Ref{Kind: Kind, ID: d.id}})
+	app, err := d.r.Resolve(c, engine.Ref{Kind: Kind, ID: d.id})
+	if err != nil {
+		c.Logger().Warn("the draft does not run", "flow", d.id, "err", err)
+		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
+		return
+	}
+	c.Enter(app)
+}
+
+func (draftStart) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
+func (draftStart) Timer(*engine.Call, string)                      {}
+func (draftStart) Leave(*engine.Call)                              {}

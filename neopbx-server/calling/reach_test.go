@@ -22,6 +22,7 @@ func TestTheDirectoryGivesTheEngineEveryDepartment(t *testing.T) {
 		alice := f.extension("201", f.main)
 		bob := f.extension("202", f.main)
 		carol := f.extension("301", f.sales)
+		hours := f.schedule("Sales hours", f.sales)
 		f.tx(func(tx *store.Tx) error { return access.SetMultiCompany(f.ctx, tx, true) })
 		f.s.Changed()
 		dir := f.s.Directory()
@@ -35,6 +36,9 @@ func TestTheDirectoryGivesTheEngineEveryDepartment(t *testing.T) {
 		}
 		if !r.DepartmentKinds[engine.DestinationExtension] {
 			t.Fatalf("kinds %v", r.DepartmentKinds)
+		}
+		if !r.DepartmentKinds[engine.DestinationSchedule] || r.Departments[engine.Ref{Kind: engine.DestinationSchedule, ID: hours}] != idText(f.sales) {
+			t.Error("office hours missing from the department checks")
 		}
 		from, err := dir.Extension(f.ctx, idText(alice))
 		if err != nil {

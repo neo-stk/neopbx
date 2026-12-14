@@ -622,3 +622,34 @@ func TestTransferFromATrunkIsDeclined(t *testing.T) {
 	h.settle()
 	h.assertClean()
 }
+
+// A caller who said no to recording (a call flow's answer) keeps the no in
+// the call that takes them when two calls are joined, whichever survives.
+func TestJoinedCallsKeepTheCallersNoToRecording(t *testing.T) {
+	s := newThreeUsers(t, defaults(), noAnswer())
+	s.consulting()
+	ctx := context.Background()
+	if err := s.eng.WithCall(ctx, "c1", func(c *Call) error {
+		c.SetValue(ValueRecording, "no")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.eng.JoinCalls(ctx, "c2", "c1", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	var got string
+	if err := s.eng.WithCall(ctx, "c2", func(c *Call) error {
+		got = c.StringValue(ValueRecording)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got != "no" {
+		t.Errorf("the call alice is in now says %q about recording", got)
+	}
+	s.c1.HangUp()
+	s.settle()
+	s.assertClean()
+}

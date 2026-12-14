@@ -44,10 +44,22 @@ func (c *Call) lookUpName(number string, inbound bool) {
 		name = names.CallerName(ctx, dept, number)
 		return nil
 	}, func(c *Call, _ error) {
-		if name != "" {
+		if name != "" && !(inbound && c.nameShown) {
 			c.nameOutside(name, inbound)
 		}
 	})
+}
+
+// ShowCallerAs gives the caller the name the phones show from here, such
+// as "VIP Max Weber": in the record, on the live call, on the phones of the
+// call and on those the engine dials later. A lookup that answers later
+// does not replace it. A call flow's step "Show the call as" sets it.
+func (c *Call) ShowCallerAs(name string) {
+	if name == "" {
+		return
+	}
+	c.nameShown = true
+	c.nameOutside(name, true)
 }
 
 // nameOutside gives the outside party its name: in the record, on the

@@ -41,7 +41,7 @@ and nothing goes to a mail server. `NEOPBX_PUBLIC_URL` is the instance's own add
 password" can build its links. Settings after the binary folder go to the server:
 
 ```sh
-.github/test-stack/up.sh start idle /tmp/neopbx-bin NEOPBX_SESSION_IDLE_SECONDS=10
+.github/test-stack/up.sh start idle /tmp/neopbx-bin NEOPBX_SESSION_IDLE_SECONDS=60
 ```
 
 Environment of `start`:
@@ -261,14 +261,14 @@ devices use the WebSocket transport on ARI's loopback port; a desk phone's devic
 ## Browser tests
 
 `web-ui/e2e` runs Playwright against four instances: `main` (seeded, every flow), `fresh` (no seed,
-the first-run setup), `idle` (seeded, sessions end after 10 seconds without activity) and `live`
+the first-run setup), `idle` (seeded, sessions end after a minute without activity) and `live`
 (seeded, with the simulated Asterisk, for the live calls).
 
 ```sh
 s=.github/test-stack/up.sh
 STACK_SESSION_LIMIT=off $s start main /tmp/neopbx-bin
 STACK_SEED=0 $s start fresh /tmp/neopbx-bin
-$s start idle /tmp/neopbx-bin NEOPBX_SESSION_IDLE_SECONDS=10
+$s start idle /tmp/neopbx-bin NEOPBX_SESSION_IDLE_SECONDS=60
 STACK_SESSION_LIMIT=off $s start live /tmp/neopbx-bin NEOPBX_ASTERISK=on NEOPBX_ASTERISK_SIMULATED=on
 cd web-ui
 export NEOPBX_URL=$(../$s url main) E2E_SECRETS_DIR=$(../$s secrets main)

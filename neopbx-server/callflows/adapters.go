@@ -4,11 +4,15 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
+	"github.com/neodeskapp/neopbx/neopbx-server/webhooks"
 )
 
 // MailQueue is the Mailer of the server: it puts a flow's mail into the
@@ -82,4 +86,79 @@ func (p PhonebookLookup) Lookup(ctx context.Context, departmentID int64, number 
 		name = company
 	}
 	return LookupResult{Name: name, Company: company}, true, nil
+}
+
+// ProvidersName is the lookup provider of a flow that asks the server's
+// lookup providers (docs/lookup.md) of the flow's department, such as
+// NeoDesk and the REST template, the first in their order that knows the
+// number winning. Each provider keeps its own address guard and cache.
+const ProvidersName = "providers"
+
+// Providers are the lookup providers a flow's lookup step may name: the
+// company phonebook and the server's lookup providers.
+var Providers = []string{"phonebook", ProvidersName}
+
+// LookupProviders answers the lookup step from the lookup part.
+type LookupProviders struct {
+	Service *lookup.Service
+}
+
+// Lookup asks the providers of the department for a number in E.164.
+func (p LookupProviders) Lookup(ctx context.Context, departmentID int64, number string) (LookupResult, bool, error) {
+	if p.Service == nil || !strings.HasPrefix(number, "+") {
+		return LookupResult{}, false, nil
+	}
+	c, err := p.Service.Providers(ctx, []int64{departmentID}, number)
+	if err != nil || c == nil {
+		return LookupResult{}, false, err
+	}
+	return LookupResult{Name: c.Name, Company: c.Company}, true, nil
+}
+
+// Messages is the Messenger of the server: texts go into the chat part's
+// SMS outbox, team chat posts into the department's conversation, and
+// events into the webhook queue.
+type Messages struct {
+	Chat     *chat.Service
+	Webhooks *webhooks.Service
+}
+
+// ErrNoChat says the server has no chat part, so texts and posts cannot go out.
+var ErrNoChat = errors.New("the server has no chat")
+
+func textFailureReason(err error) string {
+	if problem, ok := chat.AsProblem(err); ok {
+		return problem.Code
+	}
+	if errors.Is(err, ErrNoChat) {
+		return "no_chat"
+	}
+	return "error"
+}
+
+// Text queues a text.
+func (m Messages) Text(ctx context.Context, t Text) error {
+	if m.Chat == nil {
+		return ErrNoChat
+	}
+	return m.Chat.TextFromFlow(ctx, chat.FlowText{FlowID: t.FlowID, DepartmentID: t.DepartmentID, Flow: t.Flow, DID: t.DID, To: t.To, Body: t.Body})
+}
+
+// Post writes into the team chat of a department.
+func (m Messages) Post(ctx context.Context, departmentID int64, flow, body string) error {
+	if m.Chat == nil {
+		return ErrNoChat
+	}
+	return m.Chat.PostFromFlow(ctx, departmentID, flow, body)
+}
+
+// Emit queues the event call_flow.event for the webhooks of the flow's
+// department and of the whole server.
+func (m Messages) Emit(ctx context.Context, ev FlowEvent) {
+	if m.Webhooks == nil {
+		return
+	}
+	m.Webhooks.Emit(ctx, webhooks.TypeCallFlowEvent, strconv.FormatInt(ev.DepartmentID, 10), webhooks.FlowEvent{
+		Name: ev.Name, CallID: ev.CallID, FlowID: strconv.FormatInt(ev.FlowID, 10), FlowName: ev.Flow,
+		Caller: webhooks.FlowCaller{Number: ev.CallerNumber, Name: ev.CallerName}, DID: ev.DID, Values: ev.Values})
 }
