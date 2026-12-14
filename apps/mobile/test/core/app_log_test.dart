@@ -331,6 +331,24 @@ void main() {
     await small.close();
   }, skip: Platform.isWindows);
 
+  test('the log keeps its files private through rotations when no program can be started', () async {
+    // A busy system can refuse to start a program (#1674); the modes are
+    // set without one, so the log stays on and every new file is 600.
+    final log = AppLog('${dir.path}/busy', maxBytes: 300, keep: 2, chmodProgram: '${dir.path}/no-such-chmod');
+    for (var i = 0; i < 30; i++) {
+      log.log('start', {'screens': '0,0,1920x1080@1.0* 1920,0,2560x1440@1.25', 'version': '1.0.$i'});
+    }
+    await log.flush(limit: _wait);
+    expect(log.problem, isNull);
+    expect(log.on, isTrue);
+    expect(FileStat.statSync('${dir.path}/busy').mode & 0x1ff, 0x1c0, reason: 'rwx------');
+    for (final p in [log.path, '${log.path}.1', '${log.path}.2']) {
+      expect(FileStat.statSync(p).mode & 0x1ff, 0x180, reason: '$p rw-------');
+    }
+    expect(_records(log.path).last['version'], '1.0.29');
+    await log.close();
+  }, skip: Platform.isWindows || Platform.isMacOS ? 'macOS removes access lists with chmod -N at start' : false);
+
   test('a folder or a file that is a link is not written to', () async {
     final elsewhere = Directory('${dir.path}/elsewhere')..createSync();
     Link('${dir.path}/logs').createSync(elsewhere.path);
