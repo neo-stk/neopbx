@@ -982,6 +982,7 @@
     "speech_not_playable": "Questa registrazione non ha audio da trascrivere.",
     "speech_query_invalid": "Inserisci da 2 a 200 caratteri per cercare.",
     "speech_queue_full": "Troppi lavori vocali sono in attesa. Riprova più tardi.",
+    "speech_rate_limited": "Hai richiesto diverse trascrizioni o sintesi. Attendi qualche minuto e riprova.",
     "speech_service_failed": "Il servizio vocale non ha risposto come previsto (stato {status}).",
     "speech_service_not_set": "Non è configurato alcun servizio vocale. Inserisci prima il suo indirizzo.",
     "speech_setting_invalid": "L'impostazione vocale {field} non è valida.",

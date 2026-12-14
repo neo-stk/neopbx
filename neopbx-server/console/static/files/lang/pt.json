@@ -982,6 +982,7 @@
     "speech_not_playable": "Esta gravação não tem áudio para transcrever.",
     "speech_query_invalid": "Indique de 2 a 200 caracteres para pesquisar.",
     "speech_queue_full": "Há demasiadas tarefas de voz em espera. Tente mais tarde.",
+    "speech_rate_limited": "Pediu várias transcrições ou resumos. Aguarde alguns minutos e tente novamente.",
     "speech_service_failed": "O serviço de voz não respondeu como esperado (estado {status}).",
     "speech_service_not_set": "Nenhum serviço de voz está configurado. Indique primeiro o endereço.",
     "speech_setting_invalid": "A configuração de voz {field} não é válida.",

@@ -982,6 +982,7 @@
     "speech_not_playable": "Diese Aufzeichnung hat keinen Ton, der transkribiert werden kann.",
     "speech_query_invalid": "Gib zum Suchen 2 bis 200 Zeichen ein.",
     "speech_queue_full": "Es warten zu viele Sprachaufträge. Versuche es später noch einmal.",
+    "speech_rate_limited": "Du hast mehrere Transkripte oder Zusammenfassungen angefordert. Warte ein paar Minuten und versuche es erneut.",
     "speech_service_failed": "Der Sprachdienst hat nicht wie erwartet geantwortet (Status {status}).",
     "speech_service_not_set": "Es ist kein Sprachdienst eingerichtet. Gib zuerst seine Adresse ein.",
     "speech_setting_invalid": "Die Spracheinstellung {field} ist ungültig.",

@@ -982,6 +982,7 @@
     "speech_not_playable": "此录音没有可转写的音频。",
     "speech_query_invalid": "请输入 2 到 200 个字符进行搜索。",
     "speech_queue_full": "等待中的语音任务太多。请稍后再试。",
+    "speech_rate_limited": "你已请求生成多份转写文本或摘要。请等待几分钟后重试。",
     "speech_service_failed": "语音服务没有按预期响应（状态 {status}）。",
     "speech_service_not_set": "尚未设置语音服务。请先输入其地址。",
     "speech_setting_invalid": "语音设置 {field} 无效。",

@@ -982,6 +982,7 @@
     "speech_not_playable": "Bu kayıtta yazıya dökülecek ses yok.",
     "speech_query_invalid": "Aramak için 2 ile 200 karakter girin.",
     "speech_queue_full": "Bekleyen çok fazla konuşma işi var. Daha sonra yeniden deneyin.",
+    "speech_rate_limited": "Birkaç konuşma dökümü veya özet istediniz. Birkaç dakika bekleyip tekrar deneyin.",
     "speech_service_failed": "Konuşma hizmeti beklendiği gibi yanıt vermedi (durum {status}).",
     "speech_service_not_set": "Ayarlanmış bir konuşma hizmeti yok. Önce adresini girin.",
     "speech_setting_invalid": "{field} konuşma ayarı geçerli değil.",

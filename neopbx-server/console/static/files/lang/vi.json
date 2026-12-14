@@ -982,6 +982,7 @@
     "speech_not_playable": "Bản ghi này không có âm thanh để chép lời.",
     "speech_query_invalid": "Hãy nhập từ 2 đến 200 ký tự để tìm.",
     "speech_queue_full": "Có quá nhiều tác vụ giọng nói đang chờ. Hãy thử lại sau.",
+    "speech_rate_limited": "Bạn đã yêu cầu nhiều bản chép lời hoặc bản tóm tắt. Hãy đợi vài phút rồi thử lại.",
     "speech_service_failed": "Dịch vụ giọng nói không trả lời như mong đợi (trạng thái {status}).",
     "speech_service_not_set": "Chưa thiết lập dịch vụ giọng nói nào. Hãy nhập địa chỉ trước.",
     "speech_setting_invalid": "Cài đặt giọng nói {field} không hợp lệ.",

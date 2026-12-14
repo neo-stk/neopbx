@@ -982,6 +982,7 @@
     "speech_not_playable": "이 녹음에는 전사할 오디오가 없습니다.",
     "speech_query_invalid": "검색하려면 2~200자를 입력하세요.",
     "speech_queue_full": "대기 중인 음성 작업이 너무 많습니다. 나중에 다시 시도하세요.",
+    "speech_rate_limited": "여러 건의 녹취록이나 요약을 요청했습니다. 몇 분 후에 다시 시도하세요.",
     "speech_service_failed": "음성 서비스가 예상대로 응답하지 않았습니다(상태 {status}).",
     "speech_service_not_set": "설정된 음성 서비스가 없습니다. 먼저 주소를 입력하세요.",
     "speech_setting_invalid": "음성 설정 {field}이(가) 올바르지 않습니다.",
