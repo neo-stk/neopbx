@@ -363,6 +363,14 @@ test('documents printed while the app is closed wait, and are offered with how m
 	await expect(w.getByRole('dialog', { name: 'New fax' })).toBeHidden();
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
+	if (win) {
+		printText(path.join(work, 'offer.txt'));
+		await sender();
+		await expect(w.locator('#files li')).toHaveCount(1);
+		await w.getByRole('button', { name: 'Cancel' }).click();
+		await w.getByRole('button', { name: 'Discard' }).click();
+		await expect(w.locator('#offer')).toBeHidden();
+	}
 });
 
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
