@@ -130,22 +130,39 @@ func TestJobBoundaryIncludesAnIncomingBodyBeforeSignIn(t *testing.T) {
 	}
 }
 
-func TestSlowJobStreamKeepsTheInitialReplayAndLastSnapshot(t *testing.T) {
+func TestSlowJobStreamKeepsTheInitialReplayEveryRefusalAndTheLastSet(t *testing.T) {
 	jobs := NewJobs()
-	first, events, done := jobs.subscribe(true)
+	first, _, take, done := jobs.subscribe()
 	defer done()
-	for range cap(events) + 1 {
+	jobs.emit(Event{Type: "refused", ID: "refused", Reason: "unreadable"})
+	for range streamBehind + 1 {
 		jobs.put(&Printout{ID: "next"})
 		jobs.Delete("next")
 	}
+	jobs.put(&Printout{ID: "last"})
 	if !first.Replay || first.Jobs == nil || len(first.Jobs) != 0 {
 		t.Fatalf("first event: %+v", first)
 	}
-	var last Event
-	for len(events) > 0 {
-		last = <-events
+	events, open := take()
+	if !open || len(events) != streamBehind {
+		t.Fatalf("%d events kept, open %v", len(events), open)
 	}
-	if last.Jobs == nil || len(last.Jobs) != 0 {
+	if events[0].Type != "refused" || events[0].ID != "refused" {
+		t.Fatalf("the refusal went: first kept event %+v", events[0])
+	}
+	if last := events[len(events)-1]; len(last.Jobs) != 1 || last.Jobs[0].ID != "last" {
 		t.Fatalf("last event: %+v", last)
+	}
+}
+
+func TestJobStreamEndsWhenItsReaderIsGone(t *testing.T) {
+	jobs := NewJobs()
+	_, _, take, done := jobs.subscribe()
+	defer done()
+	for range streamRefusals + 1 {
+		jobs.emit(Event{Type: "refused", ID: "refused", Reason: "unreadable"})
+	}
+	if events, open := take(); open || len(events) != 0 {
+		t.Fatalf("%d events, open %v", len(events), open)
 	}
 }

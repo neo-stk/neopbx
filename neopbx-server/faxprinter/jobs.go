@@ -47,6 +47,7 @@ type Jobs struct {
 	mu        sync.Mutex
 	list      []*Printout
 	subs      map[chan Event]bool
+	streams   map[*stream]bool
 	converts  chan Document
 	pending   []*admission
 	paused    bool
@@ -105,7 +106,7 @@ func NewJobs() *Jobs {
 }
 
 func newJobs(convert func(Document) (*Printout, error)) *Jobs {
-	j := &Jobs{subs: map[chan Event]bool{}, converts: make(chan Document, 16)}
+	j := &Jobs{subs: map[chan Event]bool{}, streams: map[*stream]bool{}, converts: make(chan Document, 16)}
 	go j.convertLoop(convert)
 	return j
 }
@@ -398,24 +399,54 @@ func (j *Jobs) JoinNext(id string, maxPages int) error {
 // TIFF is the printout as the TIFF the send route takes.
 func (p *Printout) TIFF() []byte { return p.tiff }
 
-// Subscribe returns a channel of events and its end.
+// Subscribe returns a channel of events and its end. A reader that falls
+// behind misses events: it is for waiting on a change, not for the app.
 func (j *Jobs) Subscribe() (chan Event, func()) {
-	_, events, stop := j.subscribe(false)
-	return events, stop
-}
-
-func (j *Jobs) subscribe(stream bool) (Event, chan Event, func()) {
 	ch := make(chan Event, 32)
-	var initial Event
 	j.mu.Lock()
-	j.subs[ch] = stream
-	if stream {
-		initial = Event{Type: "printouts", Replay: true, Jobs: j.viewsLocked()}
-	}
+	j.subs[ch] = true
 	j.mu.Unlock()
-	return initial, ch, func() {
+	return ch, func() {
 		j.mu.Lock()
 		delete(j.subs, ch)
+		j.mu.Unlock()
+	}
+}
+
+// streamBehind is how many events a stream keeps for a reader that falls
+// behind before it drops the oldest set; a refusal is never dropped.
+const streamBehind = 32
+
+// streamRefusals is how many undelivered refusals a stream keeps; past
+// that the reader is gone and the stream ends.
+const streamRefusals = 1000
+
+// stream is the app's event stream: every event carries the full set, so a
+// reader that falls behind needs only the last set, but every refusal.
+type stream struct {
+	wake  chan struct{}
+	queue []Event
+	ended bool
+}
+
+// subscribe opens a stream: its first event, a wake-up whenever events
+// wait, the events that wait (nil once the stream ended) and its end.
+func (j *Jobs) subscribe() (Event, <-chan struct{}, func() ([]Event, bool), func()) {
+	st := &stream{wake: make(chan struct{}, 1)}
+	j.mu.Lock()
+	j.streams[st] = true
+	initial := Event{Type: "printouts", Replay: true, Jobs: j.viewsLocked()}
+	j.mu.Unlock()
+	take := func() ([]Event, bool) {
+		j.mu.Lock()
+		defer j.mu.Unlock()
+		events := st.queue
+		st.queue = nil
+		return events, !st.ended
+	}
+	return initial, st.wake, take, func() {
+		j.mu.Lock()
+		delete(j.streams, st)
 		j.mu.Unlock()
 	}
 }
@@ -431,24 +462,46 @@ func (j *Jobs) notify(e Event) {
 }
 
 func (j *Jobs) publish(event Event, streamOnly bool) {
-	for ch, stream := range j.subs {
-		if !stream && streamOnly {
-			continue
-		}
-		if stream && event.Jobs == nil {
-			event.Jobs = j.viewsLocked()
+	for ch := range j.subs {
+		if streamOnly {
+			break
 		}
 		select {
 		case ch <- event:
 		default:
-			if stream {
-				select {
-				case <-ch:
-				default:
-				}
-				ch <- event
+		}
+	}
+	if len(j.streams) == 0 {
+		return
+	}
+	if event.Jobs == nil {
+		event.Jobs = j.viewsLocked()
+	}
+	for st := range j.streams {
+		st.add(event)
+	}
+}
+
+func (st *stream) add(event Event) {
+	if st.ended {
+		return
+	}
+	st.queue = append(st.queue, event)
+	if len(st.queue) > streamBehind {
+		// The oldest set goes: a later event carries a newer one
+		for i, e := range st.queue[:len(st.queue)-1] {
+			if e.Type != "refused" {
+				st.queue = slices.Delete(st.queue, i, i+1)
+				break
 			}
 		}
+	}
+	if len(st.queue) > streamRefusals {
+		st.queue, st.ended = nil, true
+	}
+	select {
+	case st.wake <- struct{}{}:
+	default:
 	}
 }
 
