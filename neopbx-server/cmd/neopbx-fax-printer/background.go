@@ -198,9 +198,38 @@ func wakeApp() {
 		cmd = exec.Command("xdg-open", wakeURL)
 	}
 	hideWindow(cmd)
+	stamp := time.Now().UTC().Format(time.RFC3339)
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "the app did not open:", err)
+		fmt.Fprintln(os.Stderr, stamp, "the app did not open for a printout that waits:", err)
+		return
 	}
+	fmt.Fprintln(os.Stderr, stamp, "opened the app for a printout that waits")
+}
+
+// agentLogMax is how large the log of the program at sign-in grows before it starts again.
+const agentLogMax = 1 << 20
+
+// logToFolder writes what the program at sign-in says into agent.log in
+// the printer's folder (the account's only) when nothing reads its
+// standard error, as when the system starts it at sign-in or the app
+// detached it: a failure there is never silent. Like every line of the
+// program it holds no secret and nothing of a printout.
+func logToFolder(dir string) {
+	if fi, err := os.Stderr.Stat(); err == nil && (fi.Mode().IsRegular() || fi.Mode()&os.ModeNamedPipe != 0) {
+		return
+	}
+	path := filepath.Join(dir, "agent.log")
+	if fi, err := os.Stat(path); err == nil && fi.Size() > agentLogMax {
+		_ = os.Remove(path)
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+	os.Stderr = f
 }
 
 // stableIcons copies the printer's icons next to the program at sign-in:

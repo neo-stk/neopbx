@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -181,5 +182,40 @@ func TestRemovingThePrinterTakesItsSignInEntry(t *testing.T) {
 	out, _ := cmd.CombinedOutput()
 	if a.Enabled() {
 		t.Fatalf("the sign-in entry stayed: %s", out)
+	}
+}
+
+// The program at sign-in runs with nothing reading its standard error: what
+// it says goes into agent.log in the printer's folder, the account's only.
+func TestTheProgramAtSignInLogsIntoItsFolder(t *testing.T) {
+	if !canStartAgent() {
+		t.Skip("the background printer requires an unelevated account")
+	}
+	dir := t.TempDir()
+	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	defer func() {
+		_ = cmd.Process.Kill()
+		<-done
+	}()
+	var a *agentInfo
+	for deadline := time.Now().Add(10 * time.Second); a == nil && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		a = liveAgent(dir)
+	}
+	if a == nil {
+		t.Fatal("the program did not start")
+	}
+	path := filepath.Join(dir, "agent.log")
+	b, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(b), "takes printouts on port "+strconv.Itoa(a.Port)) {
+		t.Fatalf("agent.log: %q, %v", b, err)
+	}
+	if fi, _ := os.Stat(path); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("agent.log is %v", fi.Mode().Perm())
 	}
 }

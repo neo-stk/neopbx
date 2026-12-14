@@ -288,6 +288,9 @@ that arrives in between waits in the queue. It goes with the printer: turning th
 setting off, signing out of every phone system, and uninstalling (the Windows uninstaller and the
 deb's and rpm's removal) take the entry out and end it. On macOS and with an AppImage, which have
 no uninstall step, turn the printer off before removing the app.
+What the program at sign-in reports, such as a failed attempt to open the app, goes into
+`agent.log` in the printer's folder, readable by the account only and started again past 1 MB.
+Like the program's other output it holds no secret and nothing of a printout.
 
 Windows writes every printout into the same file, so the program lets the spooler print the
 account's jobs one at a time: it pauses each job as it comes (an account may pause and resume its
