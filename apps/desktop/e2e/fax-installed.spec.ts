@@ -72,9 +72,15 @@ function userData(): string {
 
 async function launch(): Promise<void> {
 	child = spawn(exe, [`--remote-debugging-port=${DEBUG_PORT}`, '--lang=en-US'], { stdio: 'ignore', detached: false, env: { ...process.env, LANG: 'en_US.UTF-8' } });
-	await expect
-		.poll(async () => fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`).then((r) => r.ok).catch(() => false), { timeout: 60_000 })
-		.toBe(true);
+	try {
+		await expect
+			.poll(async () => fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`).then((r) => r.ok).catch(() => false), { timeout: 60_000 })
+			.toBe(true);
+	} catch (e) {
+		// Another copy of the app that kept running takes the start over (single instance): say which
+		console.log(win ? ps("Get-Process | Where-Object { $_.Path -like '*NeoPBX*' } | Format-Table Id,Path -AutoSize | Out-String -Width 300") : execFileSync('ps', ['-axo', 'pid,command'], { encoding: 'utf8' }).split('\n').filter((l) => /NeoPBX|neopbx/.test(l)).join('\n'));
+		throw e;
+	}
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${DEBUG_PORT}`);
 }
 
@@ -373,6 +379,24 @@ function endApp(): void {
 		else execFileSync('pkill', ['-f', `${path.dirname(exe)}/`], { stdio: 'ignore' });
 	} catch {
 		// none left
+	}
+	if (win) return;
+	// A copy the system opened through the fax link quits in its own time; the next start must not find it
+	const running = () => {
+		try {
+			execFileSync('pgrep', ['-f', `${path.dirname(exe)}/`], { stdio: 'ignore' });
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	for (let i = 0; i < 75 && running(); i++) execFileSync('sleep', ['0.2']);
+	if (running()) {
+		try {
+			execFileSync('pkill', ['-9', '-f', `${path.dirname(exe)}/`], { stdio: 'ignore' });
+		} catch {
+			// gone meanwhile
+		}
 	}
 }
 
