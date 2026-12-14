@@ -623,7 +623,15 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (_fresh(arrival)) await _open(asked: false);
       return;
     }
-    if (_owners[id] != owner) return;
+    // A fax that went out removes its printout, also one closed back into
+    // Fax and opened again since (another owner), but never one whose pages
+    // changed (no owner) or that a draft holds now.
+    bool stale() {
+      final current = _owners[id];
+      return current != owner && (current == null || action != PrintoutAction.sent || _queue.held == id);
+    }
+
+    if (stale()) return;
     if (action == PrintoutAction.detached) {
       if (_queue.held == id) _queue.leave();
       return;
@@ -631,7 +639,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (_queue.held != id) {
       if (action != PrintoutAction.sent) return;
       await _readList(link);
-      if (_owners[id] != owner) return;
+      if (stale()) return;
     }
     _owners.remove(id);
     try {

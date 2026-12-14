@@ -139,6 +139,8 @@ void main() {
     final close = find.byKey(const ValueKey('fax-sender-close'));
     await waitFor('the close button', () => close.hitTestable().evaluate().isNotEmpty);
     await tester.tap(close);
+    await waitFor('the printout back in Fax', () => printer().waiting.singleOrNull?.id == id);
+    await container.read(faxPrinterProvider.notifier).discard(printer().waiting);
     await waitFor('the empty queue', () => printer().count == 0);
     expect(repo.sent, isEmpty);
     await container.read(desktopSettingsProvider.notifier).setFaxPrinter(false);
