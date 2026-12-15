@@ -330,7 +330,7 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [{ id: '4', name: 'Styria' } as never] });
 		expect(
 			await screen.findByText(
-				`Emergency calls from Vienna office (Austria) to 112, 122, 133, or 144 go out over ${trunks[0]!.name}.`
+				`Emergency calls from Vienna office (Austria) to 112 or 122 or 133 or 144 go out over ${trunks[0]!.name}.`
 			)
 		).toBeInTheDocument();
 		expect(

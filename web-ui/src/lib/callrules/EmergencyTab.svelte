@@ -19,7 +19,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatList, formatPhone, regionName } from '#lib/i18n/format.ts';
+	import { formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencyStatement } from '#lib/lines/lines.ts';
@@ -119,7 +119,7 @@
 		const shared = s.numbers.filter((n) => e.numbers.includes(n));
 		const down = shared.length
 			? tn('lines.emergency_site_down_one', 'lines.emergency_site_down_other', shared.length, {
-					numbers: formatList(shared),
+					numbers: formatWords(shared),
 					country: regionName(e.country, e.country)
 				})
 			: t('lines.emergency_site_down_none');
@@ -128,7 +128,7 @@
 			text: t('lines.emergency_site', {
 				site,
 				country,
-				numbers: formatList(s.numbers, { type: 'or' }),
+				numbers: s.numbers.join(t('lines.emergency_or')),
 				line: trunkName(s.trunk_id)
 			}),
 			down,
@@ -136,6 +136,10 @@
 		};
 	}
 	const siteRows = $derived(emergency ? emergency.sites.map((s) => siteRow(s, emergency!)) : []);
+	// The site rows join the departments' list when the page shows one.
+	const routesShown = $derived(
+		gap !== 'none' && !!statement?.top && (statement.departments.length > 0 || statement.callers.length > 0)
+	);
 
 	/* ── Departments ── */
 
@@ -186,6 +190,16 @@
 			: [])
 	]);
 </script>
+
+{#snippet sites()}
+	{#each siteRows as s (s.id)}
+		<li>
+			{#if s.text}<p>{s.text}</p>{/if}
+			{#if s.down}<p>{s.down}</p>{/if}
+			{#if s.off}<p class="site-off">{s.off}</p>{/if}
+		</li>
+	{/each}
+{/snippet}
 
 {#snippet numbersValue()}{(emergency?.numbers ?? []).join(', ')}{/snippet}
 {#snippet deptCell(r: Row)}{r.department.name}{/snippet}
@@ -265,18 +279,13 @@
 							</details>
 						</li>
 					{/if}
+					{@render sites()}
 				</ul>
 			{/if}
 		{/if}
-		{#if siteRows.length}
+		{#if siteRows.length && !routesShown}
 			<ul class="routes">
-				{#each siteRows as s (s.id)}
-					<li>
-						{#if s.text}<p>{s.text}</p>{/if}
-						{#if s.down}<p>{s.down}</p>{/if}
-						{#if s.off}<p class="off">{s.off}</p>{/if}
-					</li>
-				{/each}
+				{@render sites()}
 			</ul>
 		{/if}
 	</section>
@@ -401,6 +410,9 @@
 	}
 	.routes p {
 		margin: 0;
+	}
+	.routes .site-off {
+		color: var(--warning);
 	}
 	.routes .off {
 		margin-block-start: var(--space-1);
