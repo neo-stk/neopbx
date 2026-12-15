@@ -111,7 +111,7 @@ var (
 	ErrFromName = errors.New("mail: the sender's name is at most 100 characters without line breaks")
 	// ErrFromNameLink refuses a sender's name that holds a link: it is in
 	// the From of every mail, sign-in mails too (decision P151a).
-	ErrFromNameLink = errors.New("mail: the sender's name may not hold a web or mail address")
+	ErrFromNameLink = errors.New("mail: the sender's name may not hold a web address")
 	ErrUsername     = errors.New("mail: the user name is at most 200 characters without line breaks")
 	ErrNotice       = errors.New("mail: not a notice")
 )

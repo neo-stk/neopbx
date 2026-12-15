@@ -707,7 +707,7 @@
     "music_order_invalid": "Nêu mỗi tệp của lớp một lần theo thứ tự mới.",
     "music_sort_invalid": "Lớp phát ngẫu nhiên hoặc theo thứ tự.",
     "music_title_invalid": "Đặt tiêu đề cho tệp tối đa 120 ký tự trên một dòng.",
-    "name_has_link": "Tên không được chứa địa chỉ web hoặc thư.",
+    "name_has_link": "Tên không được chứa địa chỉ web: không có https://, www. hay tên máy chủ kèm đường dẫn phía sau.",
     "name_invalid": "Tên có từ 1 đến 80 ký tự, không có dấu ngoặc kép, ngoặc nhọn, dấu gạch chéo ngược hoặc dấu chấm phẩy.",
     "name_too_long": "Tên dài tối đa 100 ký tự.",
     "network_external_invalid": "Địa chỉ bên ngoài phải là địa chỉ IP hoặc tên máy chủ.",

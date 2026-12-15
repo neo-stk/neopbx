@@ -707,7 +707,7 @@
     "music_order_invalid": "Sınıftaki her dosyayı yeni sırayla bir kez belirt.",
     "music_sort_invalid": "Bir sınıf karışık ya da sırayla çalar.",
     "music_title_invalid": "Dosyaya tek satırda en fazla 120 karakterlik bir başlık ver.",
-    "name_has_link": "Bir ad web veya e-posta adresi içeremez.",
+    "name_has_link": "Bir ad web adresi içeremez: https://, www. veya ardından yol gelen bir ana bilgisayar adı olamaz.",
     "name_invalid": "Bir ad tırnak, açılı ayraç, ters eğik çizgi veya noktalı virgül olmadan 1 ile 80 karakterdir.",
     "name_too_long": "Bir ad en fazla 100 karakterdir.",
     "network_external_invalid": "Dış adres bir IP adresi ya da ana bilgisayar adı olmalı.",

@@ -707,7 +707,7 @@
     "music_order_invalid": "Nenn jede Datei der Klasse genau einmal, in der neuen Reihenfolge.",
     "music_sort_invalid": "Eine Klasse spielt gemischt oder der Reihe nach.",
     "music_title_invalid": "Gib der Datei einen Titel mit bis zu 120 Zeichen in einer Zeile.",
-    "name_has_link": "Ein Name darf keine Web- oder Mailadresse enthalten.",
+    "name_has_link": "Ein Name darf keine Webadresse enthalten: nichts mit https://, www. oder einem Hostnamen mit Pfad dahinter.",
     "name_invalid": "Ein Name hat 1 bis 80 Zeichen, ohne Anführungszeichen, spitze Klammern, Backslashes oder Semikolons.",
     "name_too_long": "Ein Name hat höchstens 100 Zeichen.",
     "network_external_invalid": "Die externe Adresse muss eine IP-Adresse oder ein Hostname sein.",

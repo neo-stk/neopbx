@@ -171,7 +171,7 @@ var (
 	ErrName          = errors.New("authn: a name is at most 100 characters")
 	// ErrNameLink refuses a name that holds a link: the name goes into
 	// sign-in mails ("Hello {name},"), next to the server's own link (P151).
-	ErrNameLink = errors.New("authn: a name may not hold a web or mail address")
+	ErrNameLink = errors.New("authn: a name may not hold a web address")
 	ErrLanguage = errors.New("authn: not a language of the console")
 	ErrTimeZone = errors.New("authn: not a time zone")
 	ErrFormats  = errors.New("authn: not a formats locale")

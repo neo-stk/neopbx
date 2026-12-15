@@ -707,7 +707,7 @@
     "music_order_invalid": "Az osztály minden fájlját egyszer add meg, az új sorrendben.",
     "music_sort_invalid": "Egy osztály keverve vagy sorrendben szól.",
     "music_title_invalid": "Adj a fájlnak legfeljebb 120 karakteres, egysoros címet.",
-    "name_has_link": "A név nem tartalmazhat web- vagy e-mail-címet.",
+    "name_has_link": "A név nem tartalmazhat webcímet: semmit https://, www. előtaggal vagy útvonallal folytatott gazdanévvel.",
     "name_invalid": "Egy név 1–80 karakter, idézőjel, csúcsos zárójel, fordított perjel és pontosvessző nélkül.",
     "name_too_long": "Egy név legfeljebb 100 karakter.",
     "network_external_invalid": "A külső cím IP-cím vagy gépnév legyen.",

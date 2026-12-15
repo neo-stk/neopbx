@@ -707,7 +707,7 @@
     "music_order_invalid": "Podaj każdy plik klasy raz, w nowej kolejności.",
     "music_sort_invalid": "Klasa gra losowo albo po kolei.",
     "music_title_invalid": "Nadaj plikowi tytuł do 120 znaków w jednej linii.",
-    "name_has_link": "Imię i nazwisko nie może zawierać adresu WWW ani e-mail.",
+    "name_has_link": "Imię i nazwisko nie może zawierać adresu WWW: nic z https://, www. ani nazwy hosta, po której następuje ścieżka.",
     "name_invalid": "Nazwa ma od 1 do 80 znaków, bez cudzysłowów, nawiasów ostrych, ukośników wstecznych i średników.",
     "name_too_long": "Imię lub nazwisko ma najwyżej 100 znaków.",
     "network_external_invalid": "Adres zewnętrzny musi być adresem IP lub nazwą hosta.",

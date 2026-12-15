@@ -707,7 +707,7 @@
     "music_order_invalid": "Oppgi hver fil i klassen én gang, i den nye rekkefølgen.",
     "music_sort_invalid": "En klasse spiller blandet eller i rekkefølge.",
     "music_title_invalid": "Gi filen en tittel på opptil 120 tegn på én linje.",
-    "name_has_link": "Et navn kan ikke inneholde en nett- eller e-postadresse.",
+    "name_has_link": "Et navn kan ikke inneholde en nettadresse: ingenting med https://, www. eller et vertsnavn fulgt av en sti.",
     "name_invalid": "Et navn har 1 til 80 tegn uten anførselstegn, vinkelparenteser, omvendte skråstreker eller semikolon.",
     "name_too_long": "Et navn har høyst 100 tegn.",
     "network_external_invalid": "Den eksterne adressen må være en IP-adresse eller et vertsnavn.",

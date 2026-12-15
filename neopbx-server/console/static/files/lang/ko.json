@@ -707,7 +707,7 @@
     "music_order_invalid": "클래스의 모든 파일을 새 순서대로 한 번씩 지정하세요.",
     "music_sort_invalid": "클래스는 무작위나 순서대로 재생됩니다.",
     "music_title_invalid": "파일 제목을 한 줄, 120자 이내로 입력하세요.",
-    "name_has_link": "이름에는 웹 주소나 메일 주소를 넣을 수 없습니다.",
+    "name_has_link": "이름에는 웹 주소를 넣을 수 없습니다. https://, www. 또는 경로가 붙은 호스트 이름은 사용할 수 없습니다.",
     "name_invalid": "이름은 1~80자이며 따옴표, 꺾쇠괄호, 백슬래시, 세미콜론을 쓸 수 없습니다.",
     "name_too_long": "이름은 최대 100자입니다.",
     "network_external_invalid": "외부 주소는 IP 주소나 호스트 이름이어야 합니다.",

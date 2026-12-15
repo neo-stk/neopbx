@@ -707,7 +707,7 @@
     "music_order_invalid": "Uveď každý soubor třídy jednou, v novém pořadí.",
     "music_sort_invalid": "Třída hraje náhodně nebo po pořadí.",
     "music_title_invalid": "Dej souboru název o nejvýše 120 znacích na jednom řádku.",
-    "name_has_link": "Jméno nesmí obsahovat webovou ani e-mailovou adresu.",
+    "name_has_link": "Jméno nesmí obsahovat webovou adresu: nic s https://, www. ani název hostitele s cestou za ním.",
     "name_invalid": "Název má 1 až 80 znaků, bez uvozovek, lomených závorek, zpětných lomítek a středníků.",
     "name_too_long": "Jméno má nejvýše 100 znaků.",
     "network_external_invalid": "Vnější adresa musí být IP adresa nebo název hostitele.",

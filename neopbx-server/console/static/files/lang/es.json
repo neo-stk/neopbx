@@ -707,7 +707,7 @@
     "music_order_invalid": "Indica cada archivo de la clase una vez, en el nuevo orden.",
     "music_sort_invalid": "Una clase suena mezclada o en orden.",
     "music_title_invalid": "Dale al archivo un título de hasta 120 caracteres en una línea.",
-    "name_has_link": "Un nombre no puede contener una dirección web ni de correo.",
+    "name_has_link": "Un nombre no puede contener una dirección web: nada con https://, www. ni un nombre de host seguido de una ruta.",
     "name_invalid": "Un nombre tiene de 1 a 80 caracteres, sin comillas, corchetes angulares, barras invertidas ni puntos y coma.",
     "name_too_long": "Un nombre tiene como máximo 100 caracteres.",
     "network_external_invalid": "La dirección externa debe ser una dirección IP o un nombre de host.",

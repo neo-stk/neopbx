@@ -707,7 +707,7 @@
     "music_order_invalid": "請依新順序列出類別中的每個檔案各一次。",
     "music_sort_invalid": "類別以隨機或依序播放。",
     "music_title_invalid": "請為檔案取一個單行、最多 120 個字元的標題。",
-    "name_has_link": "名稱不能包含網址或郵件地址。",
+    "name_has_link": "名稱不能包含網址：不能有 https://、www. 或後接路徑的主機名稱。",
     "name_invalid": "名稱為 1 到 80 個字元，不含引號、角括號、反斜線或分號。",
     "name_too_long": "名字最多 100 個字元。",
     "network_external_invalid": "外部位址必須是 IP 位址或主機名稱。",

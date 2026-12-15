@@ -707,7 +707,7 @@
     "music_order_invalid": "Name every file of the class once, in the new order.",
     "music_sort_invalid": "A class plays shuffled or in order.",
     "music_title_invalid": "Give the file a title of up to 120 characters on one line.",
-    "name_has_link": "A name may not hold a web or mail address.",
+    "name_has_link": "A name may not hold a web address: nothing with https://, www. or a host name followed by a path.",
     "name_invalid": "A name has 1 to 80 characters, without quotes, angle brackets, backslashes or semicolons.",
     "name_too_long": "A name is at most 100 characters.",
     "network_external_invalid": "The external address must be an IP address or a host name.",

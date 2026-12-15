@@ -707,7 +707,7 @@
     "music_order_invalid": "Sebutkan setiap file di kelas sekali, sesuai urutan baru.",
     "music_sort_invalid": "Kelas diputar acak atau berurutan.",
     "music_title_invalid": "Beri file judul hingga 120 karakter dalam satu baris.",
-    "name_has_link": "Nama tidak boleh berisi alamat web atau email.",
+    "name_has_link": "Nama tidak boleh berisi alamat web: tidak ada https://, www., atau nama host yang diikuti jalur.",
     "name_invalid": "Nama terdiri dari 1 sampai 80 karakter, tanpa tanda kutip, kurung sudut, garis miring terbalik, atau titik koma.",
     "name_too_long": "Nama paling banyak 100 karakter.",
     "network_external_invalid": "Alamat eksternal harus alamat IP atau nama host.",

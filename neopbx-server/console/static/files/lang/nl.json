@@ -707,7 +707,7 @@
     "music_order_invalid": "Noem elk bestand van de klasse één keer, in de nieuwe volgorde.",
     "music_sort_invalid": "Een klasse speelt door elkaar of op volgorde.",
     "music_title_invalid": "Geef het bestand een titel van maximaal 120 tekens op één regel.",
-    "name_has_link": "Een naam mag geen web- of mailadres bevatten.",
+    "name_has_link": "Een naam mag geen webadres bevatten: niets met https://, www. of een hostnaam gevolgd door een pad.",
     "name_invalid": "Een naam heeft 1 tot 80 tekens, zonder aanhalingstekens, punthaken, backslashes of puntkomma's.",
     "name_too_long": "Een naam heeft hoogstens 100 tekens.",
     "network_external_invalid": "Het externe adres moet een IP-adres of een hostnaam zijn.",

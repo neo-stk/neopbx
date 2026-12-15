@@ -707,7 +707,7 @@
     "music_order_invalid": "Ange varje fil i klassen en gång, i den nya ordningen.",
     "music_sort_invalid": "En klass spelas blandat eller i ordning.",
     "music_title_invalid": "Ge filen en titel på högst 120 tecken på en rad.",
-    "name_has_link": "Ett namn får inte innehålla en webb- eller e-postadress.",
+    "name_has_link": "Ett namn får inte innehålla en webbadress: inget med https://, www. eller ett värdnamn följt av en sökväg.",
     "name_invalid": "Ett namn har 1 till 80 tecken utan citattecken, vinkelparenteser, omvända snedstreck eller semikolon.",
     "name_too_long": "Ett namn har högst 100 tecken.",
     "network_external_invalid": "Den externa adressen måste vara en IP-adress eller ett värdnamn.",

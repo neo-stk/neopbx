@@ -103,7 +103,7 @@ var (
 	ErrName = errors.New("admintoken: a token needs a name of 1 to 80 characters")
 	// ErrNameLink refuses a name that holds a link: the name goes into the
 	// owners' security mails (decision P151a).
-	ErrNameLink   = errors.New("admintoken: a token's name may not hold a web or mail address")
+	ErrNameLink   = errors.New("admintoken: a token's name may not hold a web address")
 	ErrExpiry     = errors.New("admintoken: the end must lie in the future and within a year")
 	ErrTooMany    = errors.New("admintoken: the account holds the most tokens it may")
 	ErrPermission = errors.New("admintoken: a scoped token can hold only permissions its creator holds")

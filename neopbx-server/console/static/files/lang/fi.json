@@ -707,7 +707,7 @@
     "music_order_invalid": "Mainitse luokan jokainen tiedosto kerran, uudessa järjestyksessä.",
     "music_sort_invalid": "Luokka soi sekoitettuna tai järjestyksessä.",
     "music_title_invalid": "Anna tiedostolle enintään 120 merkin otsikko yhdellä rivillä.",
-    "name_has_link": "Nimessä ei saa olla verkko- tai sähköpostiosoitetta.",
+    "name_has_link": "Nimessä ei saa olla verkko-osoitetta: ei mitään, jossa on https://, www. tai isäntänimi ja sen perässä polku.",
     "name_invalid": "Nimessä on 1–80 merkkiä ilman lainausmerkkejä, kulmasulkeita, kenoviivoja tai puolipisteitä.",
     "name_too_long": "Nimessä on enintään 100 merkkiä.",
     "network_external_invalid": "Ulkoisen osoitteen on oltava IP-osoite tai isäntänimi.",

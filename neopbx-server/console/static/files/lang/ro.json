@@ -707,7 +707,7 @@
     "music_order_invalid": "Indică fiecare fișier al clasei o dată, în noua ordine.",
     "music_sort_invalid": "O clasă se redă amestecat sau în ordine.",
     "music_title_invalid": "Dă fișierului un titlu de cel mult 120 de caractere pe un rând.",
-    "name_has_link": "Un nume nu poate conține o adresă web sau de e-mail.",
+    "name_has_link": "Un nume nu poate conține o adresă web: nimic cu https://, www. sau un nume de gazdă urmat de o cale.",
     "name_invalid": "Un nume are între 1 și 80 de caractere, fără ghilimele, paranteze unghiulare, bare oblice inverse sau punct și virgulă.",
     "name_too_long": "Un nume are cel mult 100 de caractere.",
     "network_external_invalid": "Adresa externă trebuie să fie o adresă IP sau un nume de gazdă.",
