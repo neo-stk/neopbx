@@ -224,7 +224,16 @@ country-specific is data in `numbering/countries/<country>.json`:
   prefixes people dial before them out of habit (`0`, so `0112` is an emergency call and goes out
   as `112`; this settles #36);
 - the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
-  that can begin an internal number, which then wins);
+  that can begin an internal number, which then wins). In every country `#31#` hides the number
+  and `*31#` shows it for one call (3GPP TS 22.030); `*31#` does not override an API call that
+  asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
+  caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
+  soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
+  `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
+  `#`. Many phones dial on `#` out of the box (Yealink and Grandstream, among others), and
+  provisioning does not change a phone's dial key; the web caller, the apps and click to call
+  send the whole string. A plain emergency number has no `#` and is not affected; a hiding or
+  showing prefix before one (`#31#112`) is, on such a phone, as on any phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
   Luxembourg's 0);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),
@@ -244,7 +253,19 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each of these after the code that hides or shows the caller's number for one call: `#31#112`,
   `*31#+49112` (an emergency call always shows it);
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
-  `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`).
+  `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`);
+- each with something after it that ends the number (below): `112,1`, `112;user=phone`,
+  `112#`.
+
+A dialled number ends at the first comma, colon, x or semicolon (`numbering.SplitDialled`). URI
+parameters after a semicolon (`112;phone-context=+49`) are dropped; Asterisk drops them itself
+before the engine or the failsafe reads the number (`ignore_uri_user_options`). What follows a
+comma, colon or x are tones the engine sends to an outside number once it answers, two seconds
+for each of these pauses: `+49 30 23125000,,5` dials the number, waits four seconds after the
+answer and sends 5. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
+unknown. An emergency call and a call that stays inside NeoPBX never send tones. A `#` after the
+last digit is the send key of a phone and is dropped (`112#`); a dial code is matched with it
+first, then without it (`*30#`).
 
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
@@ -317,7 +338,7 @@ the dial codes. The item that has such a number stays editable; only a new numbe
 refused.
 
 Only these whole forms match, and a number with any other character is no emergency number
-(`112,1`, `11x2`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
+(`112a`, `11x2`, which ends after `11`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
 number) and other countries' emergency numbers (`+43112`) are ordinary numbers. So is E.164
 without its plus, `49112`: with an area code that is a local number, and NeoPBX reads no other
 number that way. Emergency numbers come before everything else: the engine checks them first

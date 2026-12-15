@@ -28,8 +28,10 @@ func requiredModules(cfg Config) []string {
 		// addresses do nothing without res_pjsip_nat; caller ID headers
 		// (P-Asserted-Identity, trust_id_*) need res_pjsip_caller_id.
 		"res_pjsip_nat", "res_pjsip_caller_id",
-		// The failsafe's Dial bridges two channels.
-		"bridge_simple")
+		// The failsafe's Dial bridges two channels, and its second try
+		// reads the dialled number with REPLACE, SHIFT, FILTER, LEN and
+		// REGEX.
+		"bridge_simple", "func_strings")
 	if cfg.System.WebSocket {
 		add("res_pjsip_transport_websocket")
 	}

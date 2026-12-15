@@ -47,7 +47,7 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 	}
 	for _, c := range []struct{ dialled, want string }{
 		{"133", "133"}, {"144", "144"}, {"122", "122"}, {"+43133", "133"}, {"0043133", "133"}, {"9133", "133"},
-		{"#31#133", "133"}, {"112", "112"}, {"110", "110"}, {"+49110", "110"},
+		{"#31#133", "133"}, {"133#", "133"}, {"133,5", "133"}, {"112", "112"}, {"110", "110"}, {"+49110", "110"},
 	} {
 		d := decide(vienna, c.dialled)
 		if d.Kind != DecideEmergency || d.Number != c.want {

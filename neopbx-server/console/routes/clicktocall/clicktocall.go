@@ -402,12 +402,23 @@ func DialCode(number string) bool {
 }
 
 // CleanNumber takes away what people write numbers with (spaces,
-// dashes, dots, slashes, parentheses) and a tel: in front; "" when what
-// is left is no number to dial.
+// dashes, dots, slashes, parentheses), a tel: in front and URI parameters
+// after a semicolon, and keeps tones after the number as commas and digits
+// ("tel:+49 30 23125 100;ext=5" gives "+493023125100", "030 23125 100,,5"
+// gives "03023125100,,5"), as the engine reads them
+// (numbering.SplitDialled). A # at the end stays: it can belong to a dial
+// code. "" when what is left is no number to dial.
 func CleanNumber(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) > 4 && strings.EqualFold(s[:4], "tel:") {
 		s = s[4:]
+	}
+	_, tones, ok := numbering.SplitDialled(s)
+	if !ok {
+		return ""
+	}
+	if i := strings.IndexAny(s, numbering.NumberEnds); i >= 0 {
+		s = s[:i]
 	}
 	s = strings.Map(func(r rune) rune {
 		switch r {
@@ -419,7 +430,7 @@ func CleanNumber(s string) string {
 	if !dialable().MatchString(s) {
 		return ""
 	}
-	return s
+	return s + tones
 }
 
 type callStarted struct {

@@ -74,8 +74,14 @@ type TrunkChoice struct {
 // Decision is what happens to a number one extension dials.
 type Decision struct {
 	Kind DecisionKind
-	// Dialled is the number as dialled, without an anonymous prefix.
+	// Dialled is the number as dialled, without a code that hides or
+	// shows the caller's number, URI parameters, tones or a send key
+	// (numbering.SplitDialled).
 	Dialled string
+	// Tones are sent to the outside number after it answers, each comma
+	// a pause ("+49 30 23125000,,5"). An emergency call and a call that
+	// stays inside NeoPBX have none.
+	Tones string
 	// Number is the E.164 number, or the emergency number that goes out.
 	Number string
 	// Destination is set for an internal number.
@@ -94,29 +100,37 @@ type Decision struct {
 // Decide works out what happens when u dials a number from dev. The call
 // engine routes every call from a device with it, and the API answers its
 // dry run with it, so both always agree. anonymous asks to hide the
-// caller's number for this call; an anonymous prefix of the country (#31#)
-// does the same. What only shows when the call is placed (a trunk's
-// registration, its call limit, a provider that fails) is up to the
-// engine.
+// caller's number for this call; an anonymous prefix of the country or
+// 3GPP's #31# does the same. *31# shows the number unless anonymous asks
+// to hide it. URI parameters, tones after a comma and a phone's send key
+// are read as numbering.SplitDialled reads them. What only shows when the
+// call is placed (a trunk's registration, its call limit, a provider that
+// fails) is up to the engine.
 func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
-	d := Decision{Dialled: dialled, Anonymous: anonymous}
+	number, tones, tonesOK := numbering.SplitDialled(dialled)
+	d := Decision{Dialled: number, Anonymous: anonymous}
 	if r != nil && r.Plan != nil {
-		if rest, ok := r.Plan.StripAnonymous(dialled); ok {
+		if rest, hide, ok := r.Plan.StripPresentation(number); ok {
 			// A prefix of digits (France's 3651) can also begin an
 			// internal number: the internal number wins.
-			if _, err := dir.ResolveNumber(ctx, dialled); err != nil {
-				d.Dialled, d.Anonymous = rest, true
+			if _, err := dir.ResolveNumber(ctx, number); err != nil {
+				d.Dialled, d.Anonymous = rest, anonymous || hide
 			}
 		}
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
 		// Emergency numbers come first: from any device, in any state,
-		// past every rule, block and barring. The forms include those
-		// after an anonymous prefix, and after the digits an outbound rule
-		// takes off (an outside-line 9, P152); the whole dialled string is
-		// matched, as the failsafe matches it.
+		// past every rule, block and barring, whatever follows them. The
+		// forms include those after a code that hides or shows the
+		// caller's number, and after the digits an outbound rule takes off
+		// (an outside-line 9, P152); the dialled string is matched as the
+		// failsafe matches it.
 		if n, ok := r.EmergencyNumber(dialled, u.DepartmentID, dev); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
+	}
+	if !tonesOK {
+		d.Kind = DecideUnknown
+		return d, nil
 	}
 	dest, err := dir.ResolveNumber(ctx, d.Dialled)
 	switch {
@@ -145,7 +159,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		d.Kind = DecideUnknown
 		return d, nil
 	}
-	d.Number = e164
+	d.Number, d.Tones = e164, tones
 	d.Kind = DecideNoRoute
 	if !d.HelpLine {
 		// The number that goes out decides: a form the plan's list does

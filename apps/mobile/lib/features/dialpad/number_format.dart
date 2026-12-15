@@ -183,12 +183,21 @@ String normalizePastedNumber(String value) {
 /// Cleans a phone-number-like chunk: strips leading service code temporarily,
 /// converts international `00` to `+` (without altering `000`), removes `(0)`
 /// after a country code, and returns dialable characters.
+/// The codes before a pasted number as one code the server reads: #31#
+/// hides the caller's number and *31# shows it (3GPP). North America's *67
+/// (hide) becomes #31#, its *82 (show) is dropped, and when the codes
+/// disagree the number stays hidden.
+String _presentation(String codes) {
+  if (codes.contains('#31#') || codes.contains('*67')) return '#31#';
+  return codes.contains('*31#') ? '*31#' : '';
+}
+
 String _cleanDialChunk(String text) {
   var body = text.trim();
   var servicePrefix = '';
   final serviceMatch = _leadingServiceCode.firstMatch(body);
   if (serviceMatch != null) {
-    servicePrefix = body.substring(0, serviceMatch.end);
+    servicePrefix = _presentation(serviceMatch[0]!);
     body = body.substring(serviceMatch.end).trimLeft();
   }
   if (_internationalDoubleZero.hasMatch(body)) {
