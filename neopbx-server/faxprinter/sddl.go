@@ -1,6 +1,7 @@
 package faxprinter
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -140,4 +141,28 @@ func OnlyAccountPrints(sddl, sid string) bool {
 		}
 	}
 	return account
+}
+
+// aceSDDL writes one entry of an access list as SDDL with the full SID,
+// never an alias: Windows writes the computer's own Administrator as LA,
+// which a check by SID would take for someone else. An entry other than a
+// plain allow or deny carries no SID this reads (its layout differs), so
+// it stands for nobody known (S-1-0-0) and counts as another's.
+func aceSDDL(kind, flags uint8, mask uint32, sid string) string {
+	var f strings.Builder
+	for _, b := range []struct {
+		bit  uint8
+		name string
+	}{{0x1, "OI"}, {0x2, "CI"}, {0x4, "NP"}, {0x8, "IO"}, {0x10, "ID"}} {
+		if flags&b.bit != 0 {
+			f.WriteString(b.name)
+		}
+	}
+	switch kind {
+	case 0:
+		return fmt.Sprintf("(A;%s;0x%x;;;%s)", f.String(), mask, sid)
+	case 1:
+		return fmt.Sprintf("(D;%s;0x%x;;;%s)", f.String(), mask, sid)
+	}
+	return fmt.Sprintf("(XA;%s;0x%x;;;S-1-0-0)", f.String(), mask)
 }

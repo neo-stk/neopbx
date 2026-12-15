@@ -141,3 +141,56 @@ func TestWhyAPrinterIsSetUpAgainIsLoggedOnce(t *testing.T) {
 		t.Fatalf("a printer that is the account's: logged %q after %d set-ups", lines, len(f.scripts))
 	}
 }
+
+// The descriptor Windows keeps for the account's printer when the account
+// is the computer's own Administrator (RID 500): Windows' SDDL names it
+// LA, which a check by SID does not know. Written entry by entry with full
+// SIDs (aceSDDL, as printerDescriptor does), it is the account's.
+func TestTheComputersAdministratorsDescriptorIsReadByFullSID(t *testing.T) {
+	const sid = "S-1-5-21-305700462-3032579219-2959144209-500"
+	// As Windows' own SDDL wrote it on a runner (P146a's descriptor)
+	if OnlyAccountPrints("D:(A;;LCSWSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;;SWSDRC;;;LA)(A;CIIO;GX;;;LA)(A;OIIO;RPWPSDRC;;;LA)(A;;SWRC;;;AC)", sid) {
+		t.Fatal("LA is taken for the account: the check would not need full SIDs")
+	}
+	type ace struct {
+		kind, flags uint8
+		mask        uint32
+		sid         string
+	}
+	entries := []ace{
+		{0, 0, 0xf000c, "S-1-5-18"},
+		{0, 0x9, 0xf0030, "S-1-5-18"},
+		{0, 0, 0xf0004, "S-1-5-32-544"},
+		{0, 0x9, 0xf0030, "S-1-5-32-544"},
+		{0, 0x9, 0x10000000, "S-1-3-0"},
+		{0, 0x9, 0x10000000, "S-1-15-2-1"},
+		{0, 0, 0x30008, sid},
+		{0, 0xa, 0x20000000, sid},
+		{0, 0x9, 0x30030, sid},
+		{0, 0, 0x20008, "S-1-15-2-1"},
+		{0, 0xa, 0x20000000, "S-1-15-2-1"},
+	}
+	build := func(es []ace) string {
+		s := "D:"
+		for _, e := range es {
+			s += aceSDDL(e.kind, e.flags, e.mask, e.sid)
+		}
+		return s
+	}
+	if d := build(entries); !OnlyAccountPrints(d, sid) {
+		t.Fatalf("the account's descriptor by full SIDs is not the account's: %s", d)
+	}
+	// Another account that prints, and an entry whose SID is not read, are not the account's
+	for name, extra := range map[string]ace{
+		"another account": {0, 0, 0x20008, "S-1-5-21-9-9-9-1001"},
+		"an object entry": {5, 0, 0x20008, ""},
+	} {
+		if d := build(append(entries[:len(entries):len(entries)], extra)); OnlyAccountPrints(d, sid) {
+			t.Errorf("%s: %s", name, d)
+		}
+	}
+	// A deny takes nothing from the account's own entry
+	if d := build(append(entries[:len(entries):len(entries)], ace{1, 0, 0x8, "S-1-1-0"})); !OnlyAccountPrints(d, sid) {
+		t.Errorf("a deny: %s", d)
+	}
+}
