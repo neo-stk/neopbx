@@ -694,6 +694,8 @@ test('macOS: an app moved to the Bin takes its printer and its sign-in entry wit
 	await expect.poll(async () => !!(await agent()), { timeout: 60_000 }).toBe(true);
 	const queue = ourQueue();
 	expect(queue).not.toBe('');
+	// Nothing waits in the queue that would have the printer at sign-in open the app meanwhile
+	execFileSync('cancel', ['-a', queue]);
 	const bundle = exe.slice(0, exe.indexOf('.app/') + 4);
 	const binned = path.join(os.homedir(), '.Trash', path.basename(bundle));
 	execFileSync('mv', [bundle, binned]);
@@ -703,7 +705,9 @@ test('macOS: an app moved to the Bin takes its printer and its sign-in entry wit
 		await expect.poll(() => printers().includes(`device for ${queue}:`), { timeout: 120_000 }).toBe(false);
 		await expect.poll(startsAtSignIn, { timeout: 30_000 }).toBe(false);
 		await expect.poll(agent, { timeout: 30_000 }).toBeNull();
-		expect(fs.existsSync(path.join(userData(), 'fax-printer', 'agent'))).toBe(false);
+		const copy = path.join(userData(), 'fax-printer', 'agent');
+		if (fs.existsSync(copy)) console.log(`left in ${copy}: ${fs.readdirSync(copy).join(', ')}; app: ${fs.existsSync(path.join(copy, 'app')) ? fs.readFileSync(path.join(copy, 'app'), 'utf8') : '-'}`);
+		expect(fs.existsSync(copy)).toBe(false);
 	} finally {
 		execFileSync('mv', [binned, bundle]);
 	}
