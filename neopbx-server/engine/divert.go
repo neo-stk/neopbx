@@ -211,6 +211,47 @@ func (e *Engine) DeclineRinging(ctx context.Context, callID, extensionID string)
 	}
 }
 
+// HangUpRinging stops the devices of extensionID that ring for the call,
+// and nothing else: the person the call rings for (after a transfer, or in
+// a group or a queue) declines their part, and the call goes on as when
+// they let it ring out. ErrNotParty when none of their devices rings.
+func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string) error {
+	out := make(chan error, 1)
+	if !e.post(func() {
+		c, ok := e.calls[callID]
+		if !ok || c.ended {
+			out <- ErrCallNotFound
+			return
+		}
+		var ringing []*Leg
+		for _, l := range c.legs {
+			if !l.Gone && l.Role == RoleCallee && l.State != LegUp && l.Device.ExtensionID == extensionID {
+				ringing = append(ringing, l)
+			}
+		}
+		if len(ringing) == 0 {
+			out <- ErrNotParty
+			return
+		}
+		for _, l := range ringing {
+			c.Hangup(l, asterisk.CauseRejected, LegRejected)
+		}
+		c.DeclineWake(extensionID)
+		e.saveDirty()
+		out <- nil
+	}) {
+		return ErrStopped
+	}
+	select {
+	case err := <-out:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-e.done:
+		return ErrStopped
+	}
+}
+
 func (c *Call) declineRinging(extensionID string) error {
 	if !c.waiting() {
 		return ErrNotWaiting

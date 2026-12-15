@@ -94,9 +94,13 @@ func (c *Call) outsideRefusal(u Extension, e164 string, except *Call) string {
 	if r == nil || r.Guard == nil {
 		return ""
 	}
+	// An emergency call never counts against the calls at once: an
+	// outside call that is an emergency call now (transferred or merged
+	// to an emergency number, P138b) keeps its OutsideFor for the record,
+	// and counts again once the emergency service has left.
 	live := 0
 	for _, o := range c.e.order {
-		if o != c && o != except && !o.ended && o.rec.OutsideFor == key {
+		if o != c && o != except && !o.ended && !o.rec.Emergency && o.rec.OutsideFor == key {
 			live++
 		}
 	}

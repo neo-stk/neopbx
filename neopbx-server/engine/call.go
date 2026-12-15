@@ -299,6 +299,9 @@ type Call struct {
 	enterAfterHold Application
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
+	// emergencyFrom is when a call that was no emergency call became one
+	// (becomeEmergency); zero for a call that was one from its start.
+	emergencyFrom time.Time
 	// nameShown is set once an application chose the caller's name
 	// (ShowCallerAs); a lookup that answers later leaves it.
 	nameShown bool
@@ -1259,6 +1262,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.rec.EndedBy = by
 	c.rec.Cause = cause
 	c.rec.EndedAt = now
+	c.closeEmergencyTime(now)
 	if c.caller.Result == "" && !c.caller.Gone {
 		c.caller.Result = callerResult(outcome)
 		c.syncLeg(c.caller)
@@ -1446,6 +1450,17 @@ func (c *Call) snapshot() CallSnapshot {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)
 			}
+		}
+	}
+	for _, l := range c.legs {
+		if l.Gone || l.Device.ExtensionID == "" {
+			continue
+		}
+		switch {
+		case l.State == LegUp && c.state != CallTalking:
+			s.OnCallIDs = append(s.OnCallIDs, l.Device.ExtensionID)
+		case l.Role == RoleCallee && (l.State == LegNew || l.State == LegRinging):
+			s.RingingForIDs = append(s.RingingForIDs, l.Device.ExtensionID)
 		}
 	}
 	if c.state == CallTalking {

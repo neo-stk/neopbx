@@ -139,7 +139,10 @@ plan and its emergency numbers. A site in another country needs a server of its 
 A new country is refused with `country_numbers_taken` (409) while an internal number (an
 extension, a ring group, a queue, anything in the number space) is one of its emergency numbers:
 the engine sends an emergency number to the emergency services before it looks for an extension,
-so a colleague at 144 would become a call for an ambulance. Give those numbers others first.
+so a colleague at 144 would become a call for an ambulance. Give those numbers others first. It is
+refused with `country_feature_codes` (409) when a saved dial code would clash with the new
+country's emergency numbers ([forwarding.md](forwarding.md#dial-codes)); a clash the server
+already holds does not block the change.
 Asterisk takes the new country at once; phones take its tones at their next fetch of their file.
 
 ## Command line and audit
