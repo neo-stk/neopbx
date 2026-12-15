@@ -356,6 +356,23 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 				t.Errorf("key %d: %+v, want %+v", i+1, d.Keys[i], want[i])
 			}
 		}
+		if d.Country != "" {
+			t.Fatalf("a device at no site has the country %q", d.Country)
+		}
+		// A device at a site with its own country plays its tones (P156)
+		f.tx(func(tx *store.Tx) error {
+			now := store.TimeValue(time.Now())
+			site, err := tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, country, created_at, updated_at) VALUES ('Vienna', ?, 'AT', ?, ?)`,
+				f.main, now, now)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, n, site)
+			return err
+		})
+		if d, err := f.s.Device(f.ctx, dev); err != nil || d.Country != "AT" {
+			t.Fatalf("the device at a site in Austria: %+v %v", d, err)
+		}
 		// A disabled extension disables the device for provisioning
 		if _, err := db.Exec(f.ctx, `UPDATE extensions SET enabled = 0 WHERE number = '201'`); err != nil {
 			t.Fatal(err)
