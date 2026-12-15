@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
 
 // The local commands of backups (docs/backup.md). They run on the server
@@ -103,6 +104,7 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	defer db.Close()
+	opts.Speech = speechProgress(stderr)
 	info, err := backup.Create(ctx, backup.Env{Config: cfg, Store: db, Version: version()}, opts)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: the backup failed: %v\n", err)
@@ -125,6 +127,31 @@ func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "The backup has no keys. A restore on another server needs this server's secret file too.")
 	}
 	return exitOK
+}
+
+// speechProgress prints how far the conversion of recording transcripts
+// got that a backup waits for: a line at the start, then one at most
+// every 10 seconds, and one at the end.
+func speechProgress(w io.Writer) func(storage.Converted) {
+	var last time.Time
+	return func(c storage.Converted) {
+		if c.Total == 0 {
+			return
+		}
+		done := c.Done >= c.Total
+		if c.Done > 0 && !done && time.Since(last) < 10*time.Second {
+			return
+		}
+		last = time.Now()
+		switch {
+		case c.Done == 0:
+			fmt.Fprintf(w, "Converting the transcripts of %d encrypted recordings before the database is copied.\n", c.Total)
+		case done:
+			fmt.Fprintf(w, "Converted the transcripts of %d encrypted recordings.\n", c.Total)
+		default:
+			fmt.Fprintf(w, "Converted %d of %d recordings' transcripts.\n", c.Done, c.Total)
+		}
+	}
 }
 
 // backupStore reads the settings and opens the store, migrated.
@@ -257,7 +284,8 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "neopbx-server: this server has %d accounts. The restore replaces them and everything else; run again with --yes to do it (a safety backup is made first).\n", accounts)
 			return exitUsage
 		}
-		info, err := backup.Create(ctx, env, backup.CreateOptions{Kind: backup.KindSafety, Name: staged.Manifest.ID, Passphrase: pass})
+		info, err := backup.Create(ctx, env, backup.CreateOptions{Kind: backup.KindSafety, Name: staged.Manifest.ID, Passphrase: pass,
+			Speech: speechProgress(stderr)})
 		if err != nil {
 			db.Close()
 			_ = backup.Cancel(cfg.DataDir)
@@ -316,7 +344,7 @@ func startWithRestore(ctx context.Context, cfg *config.Config) (*backup.Lock, er
 	}
 	lock, err := backup.LockDataDir(cfg.DataDir, true)
 	if errors.Is(err, backup.ErrLocked) {
-		return nil, fmt.Errorf("%w (%s): a restore runs, or another server uses it", err, cfg.DataDir)
+		return nil, fmt.Errorf("%w (%s): a restore runs, or another NeoPBX server uses this data folder. Stop it first; after an update, stop every server of the old release before this one starts", err, cfg.DataDir)
 	}
 	if err != nil {
 		return nil, err

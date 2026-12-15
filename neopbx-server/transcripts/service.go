@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech/openai"
 	"github.com/neodeskapp/neopbx/neopbx-server/speech/whisper"
@@ -354,7 +355,11 @@ func (s *Service) Run(ctx context.Context) {
 			if err == nil || ctx.Err() != nil {
 				return
 			}
-			s.log.Warn("could not protect existing recording transcripts; retrying in a minute", "err", err)
+			if errors.Is(err, storage.ErrStalled) {
+				s.log.Warn("protecting existing recording transcripts makes no progress, as something else keeps changing them; if a server of an older release still runs on this database, stop it. Retrying in a minute from the last checkpoint", "err", err)
+			} else {
+				s.log.Warn("could not protect existing recording transcripts; retrying in a minute", "err", err)
+			}
 			select {
 			case <-ctx.Done():
 				return

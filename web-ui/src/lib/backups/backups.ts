@@ -4,6 +4,7 @@
  * values, their checks and the request body, and what a target row says.
  */
 
+import { formatNumber } from '#lib/i18n/format.ts';
 import type {
 	Backup,
 	BackupOperation,
@@ -39,7 +40,8 @@ export const STEP_KEY: Readonly<Record<string, string>> = {
 	retention: 'backups.step_retention',
 	check: 'backups.step_check',
 	safety_backup: 'backups.step_safety_backup',
-	prepare: 'backups.step_prepare'
+	prepare: 'backups.step_prepare',
+	speech: 'backups.step_speech'
 };
 
 export const TARGET_KIND_KEY: Readonly<Record<TargetKind, string>> = {
@@ -58,15 +60,23 @@ export function groupKey(group: string): string | null {
 	return GROUP_KEY[group] ?? null;
 }
 
-/** The line a running operation shows: its kind, and the step's key */
-export function operationLine(op: BackupOperation): { title: string; step: string | null } {
+/** The line a running operation shows: its kind, the step's key and its values */
+export function operationLine(op: BackupOperation): {
+	title: string;
+	step: string | null;
+	vars: Record<string, string>;
+} {
 	const title =
 		op.kind === 'restore'
 			? op.state === 'restarting'
 				? 'backups.restore_restarting'
 				: 'backups.restore_running'
 			: 'backups.backup_running';
-	return { title, step: STEP_KEY[op.step] ?? null };
+	const vars: Record<string, string> =
+		op.step === 'speech' && op.speech
+			? { done: formatNumber(op.speech.done), total: formatNumber(op.speech.total) }
+			: {};
+	return { title, step: STEP_KEY[op.step] ?? null, vars };
 }
 
 /** Whether an operation that finished went wrong somewhere: itself or a copy to a target */

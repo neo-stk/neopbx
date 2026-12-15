@@ -184,11 +184,18 @@ describe('a target', () => {
 
 describe('an operation', () => {
 	test('names what runs and whether it went wrong', () => {
-		expect(operationLine(op)).toEqual({ title: 'backups.backup_running', step: null });
+		expect(operationLine(op)).toEqual({ title: 'backups.backup_running', step: null, vars: {} });
 		expect(operationLine({ ...op, step: 'database' }).step).toBe('backups.step_database');
 		expect(operationLine({ ...op, kind: 'restore', state: 'restarting', step: 'prepare' })).toEqual({
 			title: 'backups.restore_restarting',
-			step: 'backups.step_prepare'
+			step: 'backups.step_prepare',
+			vars: {}
+		});
+		// A backup that waits for the conversion of recording transcripts says how far it got
+		expect(operationLine({ ...op, step: 'speech', speech: { done: 250, total: 1000 } })).toEqual({
+			title: 'backups.backup_running',
+			step: 'backups.step_speech',
+			vars: { done: '250', total: '1,000' }
 		});
 		expect(operationFailed({ ...op, state: 'succeeded' })).toBe(false);
 		expect(operationFailed({ ...op, state: 'failed' })).toBe(true);
