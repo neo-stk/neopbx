@@ -83,8 +83,9 @@ func (e *Engine) phoneTransfer(ev asterisk.ChannelTransfer) {
 		return
 	}
 	// A change of parties may wait for a recording to stop; it then runs
-	// again, from the lookup of the leg on (guarded).
-	e.guarded(func() error {
+	// again, from the lookup of the leg on (guarded): a phone that hung up
+	// meanwhile has its transfer refused.
+	e.guarded(context.Background(), func() error {
 		x, ok := e.legs[ev.Channel.ID]
 		if !ok || x.call.ended {
 			return ErrCallNotFound
@@ -280,9 +281,8 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	}
 	if d.Kind == DecideEmergency && !c.rec.Emergency {
 		// The call goes to an emergency number: it is an emergency call
-		// from now on, recorded only by the rules for emergency calls and
-		// free of the call limits, as one dialled directly.
-		c.rec.Emergency = true
+		// while the emergency service is on it (P138b)
+		c.becomeEmergency()
 		c.Logger().Warn("emergency call by transfer", "number", c.e.loggable(d.Number), "extension", u.Number)
 	}
 	c.closeSegment(string(LegTransferred))
@@ -429,8 +429,8 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c1.adopt(r2)
 	if c2.rec.Emergency && !c1.rec.Emergency {
 		// The first call now talks with the emergency service: it is an
-		// emergency call from now on, as one dialled directly.
-		c1.rec.Emergency = true
+		// emergency call while the service is on it (P138b)
+		c1.becomeEmergency()
 		c1.Logger().Warn("emergency call by transfer", "from", c2.ID)
 	}
 	if c2.helpLine {

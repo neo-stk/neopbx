@@ -307,7 +307,8 @@ A companion that is also an `engine.PartyGuard` is asked before anyone else join
 (a blind or attended transfer, parking, a merge), before the bridge changes. While a stop it asked
 for with `StopRecordingLater` is not answered, the engine holds the change back and runs it again
 once every answer is in (`Engine.guarded`), up to three times; the loop serves every other call
-meanwhile, and the API request or the phone's transfer waits for the result. A guard that answers
+meanwhile, and the API request or the phone's transfer waits for the result. An API request
+whose context ends during the wait gets its error and the change is not carried out. A guard that answers
 false refuses the change. An emergency call, a transfer to an emergency number and a join or merge
 with an emergency call are never held back or refused.
 
