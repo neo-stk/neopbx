@@ -695,9 +695,11 @@ test('documents printed while the app is closed wait for the app, which starts w
 	if (background) expect((await agent())?.pid).toBe(before.pid);
 });
 
-/** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
-/** A script that deletes the running account's jobs on a printer through winspool (OpenPrinter, EnumJobs, SetJob). */
-function deleteOwnJobs(printer: string): string {
+/**
+ * A script that counts the running account's jobs on a printer through winspool (OpenPrinter, EnumJobs), and
+ * with drop deletes them (SetJob): the account's descriptor leaves administrators no right to them through CIM.
+ */
+function ownJobs(printer: string, drop: boolean): string {
 	return [
 		"Add-Type -TypeDefinition @'",
 		'using System;',
@@ -710,7 +712,7 @@ function deleteOwnJobs(printer: string): string {
 		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);',
 		'  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool EnumJobs(IntPtr h, int first, int count, int level, IntPtr buf, int size, out int needed, out int returned);',
 		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool SetJob(IntPtr h, int id, int level, IntPtr job, int command);',
-		'  public static int DeleteAll(string name) {',
+		'  public static int Jobs(string name, bool drop) {',
 		'    var d = new Defaults { Access = 8 };',
 		'    IntPtr h;',
 		'    if (!OpenPrinter(name, out h, ref d)) throw new Win32Exception();',
@@ -724,7 +726,7 @@ function deleteOwnJobs(printer: string): string {
 		'        int size = Marshal.SizeOf(typeof(JobInfo1));',
 		'        for (int i = 0; i < count; i++) {',
 		'          var job = (JobInfo1)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + i * size), typeof(JobInfo1));',
-		'          if (!SetJob(h, job.JobId, 0, IntPtr.Zero, 5)) throw new Win32Exception();',
+		'          if (drop && !SetJob(h, job.JobId, 0, IntPtr.Zero, 5)) throw new Win32Exception();',
 		'        }',
 		'        return count;',
 		'      } finally { Marshal.FreeHGlobal(buf); }',
@@ -732,9 +734,11 @@ function deleteOwnJobs(printer: string): string {
 		'  }',
 		'}',
 		"'@",
-		`'deleted ' + [E2eOwnJobs]::DeleteAll('${printer.replace(/'/g, "''")}')`
+		`'${drop ? 'deleted' : 'jobs'} ' + [E2eOwnJobs]::Jobs('${printer.replace(/'/g, "''")}', $${drop})`
 	].join('\r\n');
 }
+
+/** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
 
 async function asAccount(name: string, pw: string, body: string): Promise<string> {
 	const id = Math.random().toString(36).slice(2, 10);
@@ -887,7 +891,7 @@ if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'sign-in entry 
 		// The job that waited goes, deleted by its own account through winspool as the program does: the
 		// account's descriptor leaves administrators no right to print, which CIM's Remove-PrintJob needs,
 		// and CIM refuses a standard account
-		const deleted = await asAccount('faxstd', pw, deleteOwnJobs(name));
+		const deleted = await asAccount('faxstd', pw, ownJobs(name, true));
 		console.log(deleted);
 		expect(deleted).toContain('deleted 1');
 		// And takes it out with its own rights, as at sign-out and on uninstalling
@@ -940,7 +944,10 @@ test("Windows: a standard account's printer from before keeps working until an a
 		// administrator's step points the printer at the local folder, and the job prints there
 		fs.rmSync(path.dirname(old), { recursive: true, force: true });
 		console.log(await asAccount('faxold', pw, `'Waits through the move' | Out-Printer -Name '${name}'; 'printed'`));
-		await expect.poll(() => jobsIn(name), { timeout: 60_000 }).toBe(1);
+		// Counted by the account: its descriptor leaves administrators no right to read the queue
+		await expect
+			.poll(async () => (await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1], { timeout: 90_000 })
+			.toBe('1');
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(local)}' | Out-Null; 'made'`));
 		// A printer from before that lets another account print as well is not the account's: the step
 		// leaves it as it is, and the account's own printer keeps working until an administrator sorts it out
