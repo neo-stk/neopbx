@@ -377,6 +377,17 @@ class Rules(unittest.TestCase):
                 gen = text.find("\ndart run tool/gen_api.dart\n")
                 self.assertTrue(0 <= gen < build.start(), "write the API client before the first flutter build")
 
+    def test_only_the_ci_workflow_gives_the_fax_printer_a_test_release_key(self):
+        # A release build of the fax printer program checks desktop updates against the release key
+        # alone: the CI's package job adds its own key for its signed test update, nothing else does
+        workflows = os.path.join(ROOT, ".github", "workflows")
+        for name in sorted(os.listdir(workflows)):
+            with self.subTest(workflow=name):
+                with open(os.path.join(workflows, name), encoding="utf-8") as f:
+                    text = f.read()
+                if name != "ci.yml":
+                    self.assertNotIn("NEOPBX_TEST_RELEASE_KEY", text)
+
     def test_the_vm_image_is_built_for_its_own_parts_only(self):
         self.assertNotIn("vm-image", run(".github/workflows/ci.yml"))
         self.assertNotIn("vm-image", run("neopbx-server/openapi/openapi.json"))

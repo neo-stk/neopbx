@@ -3,10 +3,8 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
@@ -86,10 +84,9 @@ const testMSI = "neopbx-desktop-1.1.0-windows-x64.msi"
 func signedRelease(t *testing.T, body []byte) string {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
-	der, _ := x509.MarshalPKIXPublicKey(pub)
-	old := testReleaseKeyPEM
-	testReleaseKeyPEM = string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
-	t.Cleanup(func() { testReleaseKeyPEM = old })
+	old := testReleaseKey
+	testReleaseKey = hex.EncodeToString(pub)
+	t.Cleanup(func() { testReleaseKey = old })
 	sum := sha256.Sum256(body)
 	manifest, _ := json.Marshal(map[string]any{"schema_version": 1, "product": "neopbx-desktop", "version": "1.1.0", "prerelease": false,
 		"files": []map[string]any{{"name": testMSI, "os": "windows", "arch": "x64", "size_bytes": len(body), "sha256": hex.EncodeToString(sum[:])}}})
@@ -453,5 +450,18 @@ func TestTheAccountsWaitStartsTheAppAgainOnlyOnceTheOldOneEnded(t *testing.T) {
 	_ = runUpdate(args, f)
 	if len(f.started) != 1 || resultOf(t, filepath.Join(folder, "result")) != "failed no_result 1.1.0" {
 		t.Fatalf("no result: started %q, %q", f.started, resultOf(t, filepath.Join(folder, "result")))
+	}
+}
+
+// A build without the CI's test key checks updates against the release key
+// alone; a test key that is not one adds nothing.
+func TestOnlyTheReleaseKeyChecksUpdatesInABuildWithoutTheTestKey(t *testing.T) {
+	old := testReleaseKey
+	t.Cleanup(func() { testReleaseKey = old })
+	for _, key := range []string{"", "abcd", strings.Repeat("zz", 32)} {
+		testReleaseKey = key
+		if got, want := len(updateKeys()), len(releaseKeys(releaseKeyPEM)); got != want {
+			t.Errorf("test key %q: %d keys, want %d", key, got, want)
+		}
 	}
 }

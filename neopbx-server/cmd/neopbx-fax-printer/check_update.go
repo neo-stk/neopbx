@@ -24,14 +24,19 @@ import (
 //go:embed release-key.pub
 var releaseKeyPEM []byte
 
-// testReleaseKeyPEM is a key the CI's package job adds for its own signed
-// test update (-ldflags -X); empty in every release build, which the
-// release workflow's check keeps so.
-var testReleaseKeyPEM string
+// testReleaseKey is a key the CI's package job adds for its own signed
+// test update (-ldflags -X, the raw ed25519 key in hex,
+// apps/mobile/tool/fax_printer.sh); empty in every release build, which a
+// check of the release workflow keeps so (.github/ci/test_ci.py).
+var testReleaseKey string
 
 // updateKeys are the keys an update's signed list is checked against.
 func updateKeys() []ed25519.PublicKey {
-	return releaseKeys(append(append([]byte{}, releaseKeyPEM...), testReleaseKeyPEM...))
+	keys := releaseKeys(releaseKeyPEM)
+	if raw, err := hex.DecodeString(testReleaseKey); err == nil && len(raw) == ed25519.PublicKeySize {
+		keys = append(keys, ed25519.PublicKey(raw))
+	}
+	return keys
 }
 
 // releaseKeys reads the release keys of releaseKeyPEM; none when the build has none.
