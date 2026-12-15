@@ -73,6 +73,10 @@ const (
 	// the port this program moved to (Linux, macOS). Nothing is released
 	// until then (P149).
 	StatePortTaken = "port-taken"
+	// StateSetUpAgain: the account's queue was made before every print was
+	// held by default, and only the set-up step with the admin prompt gives
+	// it that default (P149a). The gate holds each print until then.
+	StateSetUpAgain = "set-up-again"
 )
 
 // The errors a Setup answers with.
@@ -133,13 +137,13 @@ type Control struct {
 	activatedAt time.Time
 	// offerIDs are the CUPS jobs taken as waiting ones, by number, with the
 	// time each was made: a number CUPS gives out again is another job
-	offerIDs    map[int32]int32
-	// PortMoved: the queue's port was taken when this program started, and it listens on another
-	// (Linux, macOS): until the set-up step points the queue there, the printer says so
-	PortMoved bool
+	offerIDs map[int32]int32
+	// Rotate: the program before this one ended without its cleanup (a crash, a kill): the queue
+	// gets a new secret at the next set-up where the account may change it itself (P149a)
+	Rotate bool
 	// woke is the CUPS job that opened the app, when (the gate, P149)
-	woke   int64
-	wokeAt time.Time
+	woke        int64
+	wokeAt      time.Time
 	spool       *Spool
 	spoolOffers map[uint32]time.Time
 	// spoolKnown: the spooler's jobs at the last activation are known
@@ -409,6 +413,19 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		return c.set(Status{State: StateNoSpooler})
 	}
 	move, pending := c.Setup.(mover)
+	cups, isCUPS := c.Setup.(*CUPS)
+	// A queue made before every print was held by default gets the default (P149a); after an unclean
+	// end the queue gets a new secret, where the account may change its queue itself
+	again := false
+	if state == StateReady && isCUPS {
+		switch {
+		case cups.HoldMissing(c.Reg):
+			state, again = StateMissing, true
+		case c.Rotate && cups.mayAdd(c.Reg.User):
+			state = StateMissing
+		}
+	}
+	c.Rotate = false
 	// The queue's address takes a new secret each time it goes in, and when
 	// the secret was lost the queue there gets the new one
 	if state != StateReady || c.Fresh != nil && c.Reg.Secret == "" {
@@ -425,9 +442,15 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 			status := statusOf(err)
 			status.Message = redact(status.Message, candidate.Secret)
 			// The queue still sends to the port another program took: the set-up step with the
-			// admin prompt points it at this program's
-			if status.State == StateNeedsAdmin && c.PortMoved {
-				status.State = StatePortTaken
+			// admin prompt points it at this program's. A queue from before the hold default
+			// needs the same step once
+			if status.State == StateNeedsAdmin && isCUPS {
+				switch {
+				case cups.Moved(c.Reg):
+					status.State = StatePortTaken
+				case again:
+					status.State = StateSetUpAgain
+				}
 			}
 			return c.set(status)
 		}
@@ -501,8 +524,9 @@ func (c *Control) Leave(admin bool) Status {
 		c.apply.Lock()
 		in, err := c.Setup.State(c.Reg)
 		var waiting *Waiting
-		// A queue whose port another program took (PortMoved) is still the account's, with its prints
-		kept := err == nil && (in == StateReady || c.PortMoved && in == StateMissing)
+		// A queue whose port another program took is still the account's, with its prints
+		cups, isCUPS := c.Setup.(*CUPS)
+		kept := err == nil && (in == StateReady || in == StateMissing && isCUPS && cups.Moved(c.Reg))
 		if kept {
 			waiting = c.waiting()
 		}

@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -136,26 +137,38 @@ func appGone(dir string) bool {
 	return os.IsNotExist(err)
 }
 
-// appGoneAfter is how long the app must have been missing, at every start
-// of the program at sign-in, before the printer goes with it (P149).
-const appGoneAfter = 14 * 24 * time.Hour
+// appGoneDays is on how many different days a start of the program at
+// sign-in must have found the app missing, with no start finding it in
+// between, before the printer goes with it (P149, P149a): a start with a
+// wrong clock adds one day at most.
+const appGoneDays = 14
 
 func appMissingFile(dir string) string { return filepath.Join(dir, "agent", "app-missing") }
 
-// appMissingFor reports whether the app is missing now, and for how long it
-// has been missing at every start since: a start that finds it forgets.
-func appMissingFor(dir string, now time.Time) (time.Duration, bool) {
+// appMissingDays reports whether the app is missing now, and on how many
+// different days a start found it missing since a start last found it: a
+// start that finds it forgets. The days are the computer's calendar days.
+func appMissingDays(dir string, now time.Time) (int, bool) {
 	if !appGone(dir) {
 		_ = os.Remove(appMissingFile(dir))
 		return 0, false
 	}
-	b, err := os.ReadFile(appMissingFile(dir))
-	since, perr := time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
-	if err != nil || perr != nil || since.After(now) {
-		_ = faxprinter.WriteOwnFile(appMissingFile(dir), []byte(now.UTC().Format(time.RFC3339)))
-		return 0, true
+	b, _ := os.ReadFile(appMissingFile(dir))
+	days := []string{}
+	for _, line := range strings.Split(string(b), "\n") {
+		if _, err := time.Parse(time.DateOnly, strings.TrimSpace(line)); err == nil && !slices.Contains(days, strings.TrimSpace(line)) {
+			days = append(days, strings.TrimSpace(line))
+		}
 	}
-	return now.Sub(since), true
+	if today := now.Format(time.DateOnly); !slices.Contains(days, today) {
+		days = append(days, today)
+	}
+	// Enough to decide: the newest days only
+	if len(days) > 2*appGoneDays {
+		days = days[len(days)-2*appGoneDays:]
+	}
+	_ = faxprinter.WriteOwnFile(appMissingFile(dir), []byte(strings.Join(days, "\n")+"\n"))
+	return len(days), true
 }
 
 // jobsWait reports whether prints wait in the printer's queue, or whether

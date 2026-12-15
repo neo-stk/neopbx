@@ -46,7 +46,7 @@ func (f *gateCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch m.Code {
 	case cupsGetPrinters:
 		answer(statusOK, Group{Tag: tagPrinter, Attrs: []Attr{aName("printer-name", "NeoPBX_Fax"), aText("printer-info", PrinterName),
-			aURI("device-uri", fmt.Sprintf("ipp://127.0.0.1:%d/ipp/print", f.port)), aName("requesting-user-name-allowed", "clara")}})
+			aURI("device-uri", fmt.Sprintf("ipp://127.0.0.1:%d/ipp/print", f.port)), aName("requesting-user-name-allowed", "clara"), aKw("job-hold-until-default", "indefinite")}})
 	case opGetJobs:
 		var groups []Group
 		for id, j := range f.jobs {
@@ -295,5 +295,22 @@ func TestThePrintThatOpenedTheAppOpensTheFaxWindow(t *testing.T) {
 	s.Control.wokeAt = time.Now().Add(-wokeFor - time.Second)
 	if d := s.Control.delivery(); d == nil || !d.OfferOnly {
 		t.Fatalf("late: %+v", d)
+	}
+}
+
+// Before the program ends (P149), it holds what CUPS would still send: a
+// print waiting and one on its way, never one held for another reason.
+func TestTheProgramHoldsWhatCUPSWouldSendBeforeItEnds(t *testing.T) {
+	s, f, _ := startGate(t)
+	f.set(1, jobPending, "no-hold")
+	f.set(2, jobProcessing, "no-hold")
+	f.set(3, jobHeld, "evening")
+	if err := s.Control.HoldWaiting(); err != nil {
+		t.Fatal(err)
+	}
+	got := f.took()
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"hold 1", "hold 2"}) {
+		t.Fatalf("%q", got)
 	}
 }

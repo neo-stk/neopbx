@@ -70,8 +70,12 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if i, j := strings.Index(uri, "//"), strings.Index(uri, "@"); i >= 0 && j > i {
 				uri = uri[:i+2] + uri[j+1:]
 			}
-			groups = append(groups, Group{Tag: tagPrinter, Attrs: []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
-				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}})
+			attrs := []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
+				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}
+			if hold := q["job-hold-until-default"]; hold != "" {
+				attrs = append(attrs, aKw("job-hold-until-default", hold))
+			}
+			groups = append(groups, Group{Tag: tagPrinter, Attrs: attrs})
 		}
 		answer(statusOK, groups...)
 		return
@@ -1159,7 +1163,7 @@ func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 		for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
 			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
 		}
-		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print"}
+		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print", "job-hold-until-default": "indefinite"}
 		registered := true
 		secret := testSecret
 		cups := adminsOf(queues, socket)

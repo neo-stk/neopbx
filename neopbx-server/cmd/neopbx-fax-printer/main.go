@@ -23,6 +23,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -285,7 +286,7 @@ func runCmd(args []string) int {
 		// The app went without its uninstaller (moved to the bin, deleted) and stayed away: the printer
 		// goes with it. Missing at one start (an update, a renamed AppImage, a disk not mounted yet) is
 		// not gone (P149)
-		if missing, gone := appMissingFor(*dir, time.Now()); gone && missing >= appGoneAfter && leaveWithApp(*dir) {
+		if days, gone := appMissingDays(*dir, time.Now()); gone && days >= appGoneDays && leaveWithApp(*dir) {
 			return 0
 		}
 	}
@@ -304,13 +305,20 @@ func runCmd(args []string) int {
 	if !st.Registered {
 		secret = ""
 	}
+	// A program that ends cleanly takes its mark away: one left behind means the program before ended
+	// without its cleanup
+	mark := runningMark(*dir)
+	_, markErr := os.Stat(mark)
+	unclean := markErr == nil
+	if err := faxprinter.WriteOwnFile(mark, []byte(strconv.Itoa(os.Getpid()))); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
 	quit := make(chan struct{})
 	jobs := faxprinter.NewJobs()
 	// Printouts an earlier program held when it ended are lost: the app says how many
 	lost := jobs.KeepHeld(*dir, func(err error) { fmt.Fprintln(os.Stderr, err) })
 	var s *faxprinter.Server
 	var port int
-	port0 := st.Port
 	for attempt := 0; ; attempt++ {
 		s = newServer(st, secret, *media, *iconDir, jobs, jobs.Add)
 		s.Debug = *debug
@@ -348,7 +356,10 @@ func runCmd(args []string) int {
 			return 1
 		}
 	}
-	s.Control.PortMoved = st.Port != port0
+	// The program before this one ended without its cleanup (a crash, a kill): a print on its way then
+	// could take the queue's secret to another program, so the queue gets a new one where the account
+	// may change it itself (P149a)
+	s.Control.Rotate = unclean
 	// Before the program ends, however it was asked to, CUPS holds what waits: no print goes to the port
 	// while nothing of the account answers on it (P149)
 	holdWaiting := func() {
@@ -442,6 +453,7 @@ func runCmd(args []string) int {
 		stopSpool()
 		s.Close()
 		_ = os.Remove(agentFile(*dir))
+		_ = os.Remove(mark)
 		return code
 	}
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting(), lost))
@@ -451,8 +463,13 @@ func runCmd(args []string) int {
 	holdWaiting()
 	stopSpool()
 	s.Close()
+	_ = os.Remove(mark)
 	return 0
 }
+
+// runningMark is the file a running program keeps in the printer's folder
+// and takes away when it ends cleanly.
+func runningMark(dir string) string { return filepath.Join(dir, "running") }
 
 // signalExit is the program at sign-in's code when something ended it
 // from outside: not 0, so systemd's Restart=on-failure and launchd's
