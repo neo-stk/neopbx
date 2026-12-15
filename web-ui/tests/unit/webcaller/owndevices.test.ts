@@ -177,21 +177,44 @@ describe('Move this call', () => {
 		expect(screen.queryByRole('button', { name: 'Move this call' })).toBeNull();
 	});
 
-	// P84 (#1883): an emergency call without the microphone says so, with
-	// the one action that turns it on
-	test('an emergency call without the microphone says so and turns it on', async () => {
+	// P84, P84a (#1883): an emergency call the far end can't hear says so in
+	// a live region that is in the page empty first, so a screen reader
+	// announces it; the action is outside the region and only while the
+	// microphone is not on the call.
+	test('an emergency call without the microphone says so in a live region and turns it on', async () => {
 		const turnOn = vi.fn();
-		render(CallPanel, {
+		const on = callHandlers();
+		const { rerender } = render(CallPanel, {
 			call: baseCall,
 			features: baseFeatures,
-			microphoneOff: { turnOn, busy: false },
-			on: callHandlers()
+			microphone: { off: false, missing: false, turnOn, busy: false },
+			on
 		});
-		expect(screen.getByRole('status')).toHaveTextContent(
-			"The microphone is off: the emergency service can't hear you."
-		);
-		await fireEvent.click(screen.getByRole('button', { name: 'Turn on microphone' }));
+		const region = screen.getAllByRole('status').find((e) => e.classList.contains('mic-off'))!;
+		expect(region).toHaveTextContent('');
+		expect(screen.queryByRole('button', { name: 'Turn on microphone' })).toBeNull();
+		await rerender({
+			call: baseCall,
+			features: baseFeatures,
+			microphone: { off: true, missing: true, turnOn, busy: false },
+			on
+		});
+		// The same element, now filled
+		expect(region).toHaveTextContent("The microphone is off: the emergency service can't hear you.");
+		const button = screen.getByRole('button', { name: 'Turn on microphone' });
+		expect(region.contains(button)).toBe(false);
+		await fireEvent.click(button);
 		expect(turnOn).toHaveBeenCalledOnce();
+		// The microphone is on the call but the call is on hold: the note
+		// stays, the action goes
+		await rerender({
+			call: baseCall,
+			features: baseFeatures,
+			microphone: { off: true, missing: false, turnOn, busy: false },
+			on
+		});
+		expect(region).toHaveTextContent("can't hear you");
+		expect(screen.queryByRole('button', { name: 'Turn on microphone' })).toBeNull();
 	});
 
 	test('MoveCallSheet picks another device or mobile and greys out the current device', async () => {

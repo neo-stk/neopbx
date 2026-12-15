@@ -295,13 +295,15 @@ test('an emergency call goes out with the microphone blocked and the call screen
 	await incoming.do('answer');
 	await expectCallState(page, id, 'active');
 	await incoming.do('hears-silence');
-	const note = page.getByRole('status').filter({ hasText: "the emergency service can't hear you" });
-	await expect(note).toBeVisible();
+	const note = page.locator('.mic-off');
+	await expect(note).toHaveText("The microphone is off: the emergency service can't hear you.");
 	await shot(page, 'emergency-microphone-off');
 	await page.evaluate(() => ((window as unknown as { micAllowed: boolean }).micAllowed = true));
-	await note.getByRole('button', { name: 'Turn on microphone' }).click();
+	await page.getByRole('button', { name: 'Turn on microphone' }).click();
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
-	await expect(note).toHaveCount(0);
+	// The region stays in the page, empty, and the action goes
+	await expect(note).toHaveText('');
+	await expect(page.getByRole('button', { name: 'Turn on microphone' })).toHaveCount(0);
 	await incoming.do('hangup');
 	await expectCallState(page, id, 'ended');
 });

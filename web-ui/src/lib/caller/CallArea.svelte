@@ -15,6 +15,7 @@
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
+	import { microphoneView } from './microphone.ts';
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
@@ -183,9 +184,11 @@
 		waiting={waitingCall ? ringingView(named(waitingCall), nameOf) : null}
 		{moveBusy}
 		{moveNote}
-		microphoneOff={current.microphone_off
-			? { turnOn: () => void turnOnMicrophone(current.id), busy: micBusy }
-			: null}
+		microphone={{
+			...microphoneView(current),
+			turnOn: () => void turnOnMicrophone(current.id),
+			busy: micBusy
+		}}
 		on={{
 			mute: () => ui.toggleMute(),
 			hold: () => ui.toggleHold(current),

@@ -187,6 +187,28 @@ func Subscribable(name string) bool {
 	return ok && t.Subscribable
 }
 
+// groupPermission is the permission over the data each group's events
+// carry (decision P130): the calls' and route points' callers and numbers
+// are the call journal's, the fax events name who faxed whom, and so on.
+// The system and webhooks groups carry no one's data.
+var groupPermission = map[string]string{
+	groupCalls: "call.view", groupDevices: "device.view", groupTrunks: "trunk.view", groupPresence: "presence.view",
+	groupQueues: "queue.view", groupRoutePoints: "call.view", groupVoicemail: "voicemail.view", groupFax: "fax.view",
+	groupAccounts: "account.view", groupSecurity: "audit.view", groupAudit: "audit.view",
+}
+
+// ViewPermission is what a person needs, besides the integration
+// permission, to subscribe a webhook to the event type and to read the
+// request bodies of its deliveries, in every department the webhook
+// reaches (decision P130); "" when the type carries no one's data.
+func ViewPermission(name string) string {
+	t, ok := TypeOf(name)
+	if !ok {
+		return ""
+	}
+	return groupPermission[t.Group]
+}
+
 // Event is something that happened, as a webhook receives it.
 type Event struct {
 	ID         string     `json:"id"`

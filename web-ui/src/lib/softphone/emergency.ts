@@ -21,6 +21,21 @@ export function emergencyList(signal?: AbortSignal): Promise<EmergencyList> {
 	return api(wrapped(EmergencyList), '/api/emergency/numbers', { signal });
 }
 
+/**
+ * Reads the server's list and hands it to the softphone; a server that
+ * does not answer leaves the list the softphone has (P90).
+ */
+export async function followEmergencyList(
+	phone: { setEmergencyList(list: EmergencyList | null): void },
+	read: () => Promise<EmergencyList> = emergencyList
+): Promise<void> {
+	try {
+		phone.setEmergencyList(await read());
+	} catch {
+		// Not reachable: the list the softphone has, or every country's numbers
+	}
+}
+
 /** Where a dialled number ends for the server (Go numbering.NumberEnd). */
 function numberEnd(s: string): number {
 	const m = /[;,:xXpPwW]|ext/i.exec(s);
@@ -50,9 +65,13 @@ export function emergencyKey(dialled: string): string | null {
 
 /**
  * Codes that hide or show the number for one call, before the number:
- * any number of them may come before an emergency number (P158).
+ * any number of them may come before an emergency number (P158). France's
+ * 3651 counts only where the server's country has it, or with no list,
+ * when every country counts (P84a).
  */
-const CODES = ['#31#', '*31#', '3651'];
+function codesFor(list: EmergencyList | null): string[] {
+	return !list || list.country === 'FR' ? ['#31#', '*31#', '3651'] : ['#31#', '*31#'];
+}
 
 /**
  * The emergency number a dialled string is, or null. With the server's
@@ -63,6 +82,7 @@ const CODES = ['#31#', '*31#', '3651'];
 export function emergencyNumber(dialled: string, list: EmergencyList | null): string | null {
 	let key = emergencyKey(dialled);
 	if (key === null) return null;
+	const codes = codesFor(list);
 	for (;;) {
 		if (list) {
 			const n = list.forms[key];
@@ -72,7 +92,7 @@ export function emergencyNumber(dialled: string, list: EmergencyList | null): st
 			if (n) return n;
 		}
 		const k: string = key;
-		const code = CODES.find((c) => k.length > c.length && k.startsWith(c));
+		const code = codes.find((c) => k.length > c.length && k.startsWith(c));
 		if (!code) return null;
 		key = k.slice(code.length);
 	}

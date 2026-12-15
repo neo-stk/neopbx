@@ -237,7 +237,13 @@ What it does:
   one and holds the others. Hold and resume are re-INVITEs; the far end's hold shows as
   remote_held when it sends one.
 - Mute disables the microphone track, so every call sends silence; a microphone opened while muted
-  stays muted.
+  stays muted. Every call is muted in JsSIP too (`SipSession.setMuted`), because JsSIP turns the
+  sender's track on again when a hold ends or a call renegotiates unless it knows the call is
+  muted.
+- Each call sends its own clone of the microphone track (at the call's start, at the answer and at
+  a device change), stopped when the call ends. A call's track is on only while that call is
+  neither muted nor on hold, either side: a call on hold sends no microphone audio while the person
+  talks on another, and holding one call never silences another.
 - Keys go out as RFC 4733 events. A browser does not hand received RFC 4733 events to the page.
 - Blind transfer (REFER) and attended transfer (REFER with Replaces of the consultation call);
   both calls end as transferred when the far end reports success.
@@ -252,14 +258,20 @@ What it does:
   media, and a ring tone on the chosen device. Both are generated with Web Audio; no sound files.
 - The microphone is opened only for a call and closed with the last one, so the browser's
   recording mark goes away. `requestMicrophone()` asks ahead and closes it again.
-- An emergency call is never refused for the microphone (P84): when the browser blocks it or has
-  none, an emergency number goes out with a silent track (`Media.silence()`, a Web Audio
-  destination with no source), and the call's `microphone_off` says so. `turnOnMicrophone(id)`
-  asks for the microphone again and replaces the silent track on that call, without a re-INVITE.
-  Whether a number is an emergency number the softphone reads as the server does
-  (`softphone/emergency.ts`): the server's list from `GET /api/emergency/numbers`, a run of `#`
-  as the send key, any number of codes that hide or show the number before it; without the list
-  every country's numbers count (P90). Any other number is still refused without a microphone.
+- An emergency call is never refused for the microphone (P84, P84a). It waits at most a second for
+  the microphone; when the browser blocks it, has none or leaves its prompt open, the call goes out
+  with a silent track that sends packets from the first moment (`Media.silence()`: a constant
+  source at 0 into a Web Audio destination, in an audio context of the call's own), so a key
+  pressed on the call reaches the far end. The microphone joins the call when the person allows
+  it, or with `turnOnMicrophone(id)` or a change of microphone, without a re-INVITE; the silent
+  track and its context end then, or with the call. A microphone allowed after the call ended is
+  closed at once. The call's `microphone_off` stays until the far end can hear the person (the
+  microphone is on the call and the call is neither muted nor on hold); `microphone_missing` says
+  the microphone is not on it yet. Whether a number is an emergency number the softphone reads as
+  the server does (`softphone/emergency.ts`): the server's list from `GET /api/emergency/numbers`,
+  a run of `#` as the send key, any number of codes that hide or show the number before it, France's
+  3651 only on a French server; without the list every country's numbers count (P90). Any other
+  number is still refused without a microphone.
 - Quality: every two seconds per call from `getStats()`: loss, concealment, jitter, round trip,
   bitrate and codec, with a score on the MOS scale, a level and the main reason; a summary to the
   server when the call ends ([call-quality.md](call-quality.md)).

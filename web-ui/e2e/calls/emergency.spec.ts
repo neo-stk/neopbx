@@ -51,9 +51,18 @@ test('an emergency call goes out without the microphone and hears the browser on
 	const incoming = await operator.waitCall();
 	await incoming.do('answer');
 	await expectCallState(page, id, 'active');
-	// The browser hears the operator; the operator hears silence
+	// The browser hears the operator; the operator hears silence. The
+	// silent track sends packets: a key pressed on the call arrives (P84a)
 	await browserHearsOnly(page, id, operatorTone);
 	await incoming.do('hears-silence');
+	await page.evaluate(
+		(callId) =>
+			(
+				window as unknown as { neopbxWebCaller: { phone: { sendDTMF(id: string, keys: string): void } } }
+			).neopbxWebCaller.phone.sendDTMF(callId, '5'),
+		id
+	);
+	await incoming.do('wait-dtmf', { keys: '5' });
 	// The microphone is allowed during the call: the operator hears it
 	await page.evaluate(async (callId) => {
 		const w = window as unknown as {
@@ -63,6 +72,40 @@ test('an emergency call goes out without the microphone and hears the browser on
 		w.micAllowed = true;
 		await w.neopbxWebCaller.phone.turnOnMicrophone(callId);
 	}, id);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await incoming.do('hangup');
+	await expectCallState(page, id, 'ended');
+});
+
+// A microphone prompt that never settles holds no emergency call: it goes
+// out after a second with silence, and the microphone joins the call when
+// the person allows it (P84a).
+test('an emergency call does not wait on a microphone prompt and takes the microphone once it is allowed', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const w = window as unknown as { allowMic?: () => void };
+		const md = navigator.mediaDevices;
+		const open = md.getUserMedia.bind(md);
+		const waiting: (() => void)[] = [];
+		let allowed = false;
+		w.allowMic = () => {
+			allowed = true;
+			for (const go of waiting.splice(0)) go();
+		};
+		md.getUserMedia = (c) =>
+			allowed ? open(c) : new Promise((resolve, reject) => waiting.push(() => open(c).then(resolve, reject)));
+	});
+	await openWebCaller(page);
+	const operator = phone('operator');
+	await page.getByTestId('number').fill('112');
+	await page.getByTestId('place-call').click();
+	const incoming = await operator.waitCall();
+	const id = await newestCallId(page);
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await incoming.do('hears-silence');
+	await page.evaluate(() => (window as unknown as { allowMic: () => void }).allowMic());
 	await incoming.do('hears-only', { hz: BROWSER_TONE });
 	await incoming.do('hangup');
 	await expectCallState(page, id, 'ended');

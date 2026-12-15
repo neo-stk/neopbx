@@ -7,8 +7,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, test } from 'vitest';
-import { emergencyKey, emergencyNumber } from '../../../src/lib/softphone/emergency.ts';
+import { describe, expect, test, vi } from 'vitest';
+import { emergencyKey, emergencyNumber, followEmergencyList } from '../../../src/lib/softphone/emergency.ts';
 
 const forms = JSON.parse(
 	fs.readFileSync(
@@ -65,5 +65,35 @@ describe('emergencyKey', () => {
 		expect(emergencyKey('+49 (0) 112')).toBe('+490112');
 		expect(emergencyKey('112a')).toBeNull();
 		expect(emergencyKey('*#')).toBe('*#');
+	});
+});
+
+describe('the server list in the web caller', () => {
+	test('is handed to the softphone, and a server that does not answer leaves the old one', async () => {
+		const phone = { setEmergencyList: vi.fn() };
+		const list = { country: 'DE', numbers: ['110', '112'], forms: { '112': '112' } };
+		await followEmergencyList(phone, async () => list);
+		expect(phone.setEmergencyList).toHaveBeenCalledWith(list);
+		await followEmergencyList(phone, async () => {
+			throw new Error('offline');
+		});
+		expect(phone.setEmergencyList).toHaveBeenCalledOnce();
+	});
+
+	test("the caller's start follows it", () => {
+		const src = fs.readFileSync(
+			path.resolve(__dirname, '../../../src/lib/webcaller/caller.svelte.ts'),
+			'utf8'
+		);
+		const start = src.slice(src.indexOf('	start('), src.indexOf('\n	}\n', src.indexOf('	start(')));
+		expect(start).toMatch(/poll\(\(\) => followEmergencyList\(phone\.phone\)/);
+	});
+
+	test('3651 is a code only on a French list, or without a list', () => {
+		const de = { country: 'DE', numbers: ['110', '112'], forms: { '112': '112' } };
+		const fr = { country: 'FR', numbers: ['112', '15'], forms: { '112': '112', '15': '15' } };
+		expect(emergencyNumber('3651112', de)).toBeNull();
+		expect(emergencyNumber('3651112', fr)).toBe('112');
+		expect(emergencyNumber('3651112', null)).toBe('112');
 	});
 });

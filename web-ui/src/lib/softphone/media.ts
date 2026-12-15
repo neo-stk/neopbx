@@ -34,11 +34,14 @@ export interface Media {
 	/** Plays a tone on a speaker until stop() is called. */
 	tone(kind: ToneKind, deviceId: string): { stop(): void };
 	/**
-	 * A stream with one silent audio track, which an emergency call sends
-	 * while the microphone is off (P84): the call goes out as any call,
-	 * and the microphone's track takes its place once it is allowed.
+	 * A stream with one silent audio track that sends packets, which an
+	 * emergency call sends while the microphone is off (P84, P84a): the
+	 * call goes out as any call, and the microphone's track takes its
+	 * place once it is allowed. stop() ends the track and its audio.
 	 */
-	silence(): MediaStream;
+	silence(): { stream: MediaStream; stop(): void };
+	/** A stream of one track: each call sends its own clone of the microphone. */
+	streamOf(track: MediaStreamTrack): MediaStream;
 }
 
 /** A microphone error as the softphone's state. */
@@ -131,8 +134,32 @@ export function browserMedia(): Media {
 			});
 		},
 		silence() {
-			// A destination with no source sends silence
-			return audioContext().createMediaStreamDestination().stream;
+			// Chromium sends no packets from a destination without a
+			// source: a constant source at 0 feeds it, so silence is sent
+			// from the first moment and a key reaches the far end (P84a).
+			// The call's own context, closed with the call.
+			const ctx = new AudioContext();
+			const source = ctx.createConstantSource();
+			source.offset.value = 0;
+			const dest = ctx.createMediaStreamDestination();
+			source.connect(dest);
+			source.start();
+			void ctx.resume().catch(() => undefined);
+			return {
+				stream: dest.stream,
+				stop() {
+					try {
+						source.stop();
+					} catch {
+						// already stopped
+					}
+					for (const t of dest.stream.getTracks()) t.stop();
+					void ctx.close().catch(() => undefined);
+				}
+			};
+		},
+		streamOf(track) {
+			return new MediaStream([track]);
 		},
 		async devices() {
 			const all = await navigator.mediaDevices.enumerateDevices();
