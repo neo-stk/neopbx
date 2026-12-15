@@ -209,7 +209,7 @@
 {#if running}
 	{@const line = operationLine(running)}
 	<Notice tone="info" title={t(line.title)} class="op-running">
-		{#if line.step}<p class="notice-text"><Status tone="waiting" label={t(line.step)} /></p>{/if}
+		{#if line.step}<p class="notice-text"><Status tone="waiting" label={t(line.step, line.vars)} /></p>{/if}
 		{#if running.kind === 'restore'}<p class="notice-text">{t('backups.restore_running_note')}</p>{/if}
 	</Notice>
 {/if}

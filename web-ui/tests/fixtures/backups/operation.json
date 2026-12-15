@@ -12,6 +12,7 @@
 		"safety_backup_id": null,
 		"error_code": null,
 		"error": null,
-		"uploads": []
+		"uploads": [],
+		"speech": null
 	}
 }

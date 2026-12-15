@@ -247,6 +247,10 @@ type Operation struct {
 	ErrorCode      *string       `json:"error_code"`
 	Error          *string       `json:"error"`
 	Uploads        []uploadState `json:"uploads"`
+	// Speech is how far the conversion of recording transcripts got that
+	// the backup waits for before it copies the database, null when it did
+	// not wait.
+	Speech *backup.SpeechProgress `json:"speech"`
 }
 
 type uploadState struct {
@@ -270,7 +274,7 @@ func operationOf(r *http.Request, op *backup.Operation) *Operation {
 	out := &Operation{ID: op.ID, Kind: op.Kind, Trigger: op.Trigger, State: op.State, Step: op.Step,
 		StartedAt: httpx.TimeOf(op.StartedAt), FinishedAt: routeutil.TimeOrNil(op.FinishedAt),
 		BackupID: optional(op.BackupID), SafetyBackupID: optional(op.SafetyBackupID),
-		ErrorCode: optional(op.ErrorCode), Error: optional(errorText(r, op.ErrorCode)), Uploads: []uploadState{}}
+		ErrorCode: optional(op.ErrorCode), Error: optional(errorText(r, op.ErrorCode)), Uploads: []uploadState{}, Speech: op.Speech}
 	for _, u := range op.Uploads {
 		var e *string
 		if !u.OK {

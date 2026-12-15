@@ -202,7 +202,10 @@ log, so restrict access to that log.
 | `/api/backup-targets`, `/{id}`, `/{id}/test` | `neopbx backups target-list`, `target-add`, ... | backup.view, backup.run |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
-/api/backups/status` says what runs and how the last one ended. One backup or restore runs at a
+/api/backups/status` says what runs and how the last one ended. A backup, also the safety backup of
+a restore, first waits for the conversion of recording transcripts to finish, if one runs: its step
+is then `speech` with `done` and `total` ([speech.md](speech.md)), and it copies the database only
+after it. One backup or restore runs at a
 time. The step-up applies to browser sessions; an API token with the permission needs none (decision
 P26). Every change writes an audit entry (`backup.*`).
 

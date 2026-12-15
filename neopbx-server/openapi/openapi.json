@@ -69145,7 +69145,8 @@
           "safety_backup_id",
           "error_code",
           "error",
-          "uploads"
+          "uploads",
+          "speech"
         ],
         "additionalProperties": false,
         "properties": {
@@ -69158,7 +69159,7 @@
           },
           "step": {
             "type": "string",
-            "description": "What runs: database, upload, retention, check, safety_backup, prepare."
+            "description": "What runs: database, upload, retention, check, safety_backup, prepare, and speech while the backup waits for the conversion of recording transcripts (see speech)."
           },
           "started_at": { "type": "string", "format": "date-time" },
           "finished_at": { "type": ["string", "null"], "format": "date-time" },
@@ -69182,6 +69183,16 @@
                 "error": { "type": ["string", "null"] }
               }
             }
+          },
+          "speech": {
+            "type": ["object", "null"],
+            "description": "How far the conversion of recording transcripts got that the backup waits for before it copies the database; null when it did not wait. A stalled conversion fails the backup with backup_speech_stalled, a failed or stopped one with backup_speech_failed; the database is not copied then.",
+            "required": ["done", "total"],
+            "properties": {
+              "done": {"type": "integer"},
+              "total": {"type": "integer"}
+            },
+            "additionalProperties": false
           }
         }
       },

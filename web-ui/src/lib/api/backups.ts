@@ -60,7 +60,9 @@ export const BackupOperation = v.object({
 			ok: v.boolean(),
 			error: v.nullable(v.string())
 		})
-	)
+	),
+	/** How far the conversion of recording transcripts got that the backup waits for */
+	speech: v.nullable(v.object({ done: v.number(), total: v.number() }))
 });
 export type BackupOperation = v.InferOutput<typeof BackupOperation>;
 
