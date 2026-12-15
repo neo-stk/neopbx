@@ -347,7 +347,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		t.Fatalf("where the elevated step lets the printer write: %s", script)
 	}
 	// The port of the printer from before goes with the set-up, once no printer uses it
-	if !strings.Contains(script, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(script, "if (-not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })) { try { Remove-PrinterPort -Name $oldPort") {
+	if !strings.Contains(script, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(script, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
 		t.Fatal(script)
 	}
 	for what, s := range map[string]string{"add": script, "remove": remove} {

@@ -175,7 +175,10 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
 		"  }",
 		// The port of the account's printer from before the move goes once no printer uses it
-		"  if (-not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })) { try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch {} }",
+		// (the spooler lets go of a port a moment after its printer moved off it)
+		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })); $i++) {",
+		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
+		"  }",
 		"  Write-Output 'OK'",
 		"} catch {",
 		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
