@@ -236,6 +236,25 @@ func (l *Limiter) Count(r *http.Request) {
 	}
 }
 
+// Forgive takes back one request counted against the request's key in the
+// active window, for a request that was let through but then did nothing
+// worth counting (a job that was not queued).
+func (l *Limiter) Forgive(r *http.Request) {
+	if l.cfg.Skip != nil && l.cfg.Skip(r) {
+		return
+	}
+	key, now := l.cfg.Key(r), l.nowMs()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	c, found := l.current[key]
+	if !found {
+		c, found = l.previous[key]
+	}
+	if found && c.reset > now && c.hits > 0 {
+		c.hits--
+	}
+}
+
 // Refused reports whether the key is already over its maximum in the active
 // window without counting another hit. When true, it sets the RateLimit and
 // Retry-After headers and writes the 429 answer.

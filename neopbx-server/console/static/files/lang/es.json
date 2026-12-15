@@ -9858,6 +9858,19 @@
       "more_system": "Más ajustes del sistema",
       "retention_targets": "Antigüedad máxima y destinos de copia"
     },
+    "call_flow_limits": {
+      "applies": "Se aplica al siguiente mensaje.",
+      "description": "Por encima de un límite un flujo no envía nada más hasta que termine la hora o el día, y el registro de la llamada lo indica. Cuenta cada mensaje que un flujo intenta enviar, también uno que no se entrega.",
+      "invalid": "Introduce un número entero de 1 a {max}.",
+      "mails_per_flow_hour": "Correos por flujo y hora",
+      "mails_per_recipient_day": "Correos a una dirección por departamento y día",
+      "more": "Mensajes de flujos de llamada",
+      "posts_per_flow_hour": "Publicaciones en el chat del equipo y eventos de webhook por flujo y hora",
+      "range": "De 1 a {max}. Un servidor nuevo tiene {default}.",
+      "sms_per_flow_hour": "SMS por flujo y hora",
+      "sms_per_recipient_day": "SMS a un número por departamento y día",
+      "title": "Mensajes de los flujos de llamada"
+    },
     "calling": {
       "applies_now": "Se aplica al momento",
       "area_code": "Prefijo local",

@@ -9858,6 +9858,19 @@
       "more_system": "Flere systemindstillinger",
       "retention_targets": "Aldersgrænse og kopimål"
     },
+    "call_flow_limits": {
+      "applies": "Gælder fra næste besked.",
+      "description": "Over en grænse sender et forløb ikke mere, før timen eller dagen er gået, og opkaldets post siger det. Hver besked, et forløb forsøger at sende, tæller, også en der ikke bliver leveret.",
+      "invalid": "Angiv et helt tal fra 1 til {max}.",
+      "mails_per_flow_hour": "Mails pr. forløb og time",
+      "mails_per_recipient_day": "Mails til én adresse pr. afdeling og dag",
+      "more": "Beskeder fra opkaldsforløb",
+      "posts_per_flow_hour": "Teamchatindlæg og webhook-hændelser pr. forløb og time",
+      "range": "Fra 1 til {max}. En ny server har {default}.",
+      "sms_per_flow_hour": "SMS pr. forløb og time",
+      "sms_per_recipient_day": "SMS til ét nummer pr. afdeling og dag",
+      "title": "Beskeder fra opkaldsforløb"
+    },
     "calling": {
       "applies_now": "Gælder med det samme",
       "area_code": "Områdenummer",

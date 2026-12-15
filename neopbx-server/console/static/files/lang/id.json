@@ -9858,6 +9858,19 @@
       "more_system": "Pengaturan sistem lainnya",
       "retention_targets": "Batas usia dan tujuan salinan"
     },
+    "call_flow_limits": {
+      "applies": "Berlaku untuk pesan berikutnya.",
+      "description": "Di atas batas, alur tidak mengirim apa pun lagi sampai jam atau hari berakhir, dan catatan panggilan menyebutkannya. Setiap pesan yang dicoba dikirim oleh alur dihitung, juga yang tidak terkirim.",
+      "invalid": "Masukkan bilangan bulat dari 1 sampai {max}.",
+      "mails_per_flow_hour": "Email per alur per jam",
+      "mails_per_recipient_day": "Email ke satu alamat per departemen per hari",
+      "more": "Pesan dari alur panggilan",
+      "posts_per_flow_hour": "Posting obrolan tim dan peristiwa webhook per alur per jam",
+      "range": "Dari 1 sampai {max}. Server baru memakai {default}.",
+      "sms_per_flow_hour": "SMS per alur per jam",
+      "sms_per_recipient_day": "SMS ke satu nomor per departemen per hari",
+      "title": "Pesan dari alur panggilan"
+    },
     "calling": {
       "applies_now": "Berlaku segera",
       "area_code": "Kode area",

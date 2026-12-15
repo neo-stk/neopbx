@@ -46,9 +46,13 @@ func (w webDevices) Issue(ctx context.Context, accountID int64, client sipws.Cli
 	if w.max != nil {
 		max = w.max()
 	}
-	c, err := w.s.IssueWebCredential(ctx, accountID, calling.Client{ID: client.ID, Kind: client.Kind, Name: client.Name}, max, func(tx *store.Tx, credential calling.WebCredential) error {
-		return audit(tx, sipCredential(credential))
-	})
+	var write func(*store.Tx, calling.WebCredential) error
+	if audit != nil {
+		write = func(tx *store.Tx, credential calling.WebCredential) error {
+			return audit(tx, sipCredential(credential))
+		}
+	}
+	c, err := w.s.IssueWebCredential(ctx, accountID, calling.Client{ID: client.ID, Kind: client.Kind, Name: client.Name}, max, write)
 	if err != nil {
 		return sipws.Credential{}, webDeviceErr(err)
 	}
@@ -81,9 +85,11 @@ func (w webDevices) IssueApp(ctx context.Context, sess appsession.Session, audit
 	if w.max != nil {
 		max = w.max()
 	}
-	c, err := w.s.IssueAppCredential(ctx, sess, max, func(tx *store.Tx, c calling.WebCredential) error {
-		return audit(tx, sipCredential(c))
-	})
+	var write func(*store.Tx, calling.WebCredential) error
+	if audit != nil {
+		write = func(tx *store.Tx, c calling.WebCredential) error { return audit(tx, sipCredential(c)) }
+	}
+	c, err := w.s.IssueAppCredential(ctx, sess, max, write)
 	return sipCredential(c), webDeviceErr(err)
 }
 

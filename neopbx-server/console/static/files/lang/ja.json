@@ -9858,6 +9858,19 @@
       "more_system": "その他のシステム設定",
       "retention_targets": "保持期間とコピー先"
     },
+    "call_flow_limits": {
+      "applies": "次のメッセージから適用されます。",
+      "description": "上限を超えると、その時間またはその日が終わるまでフローは何も送らず、通話の記録にそのことが残ります。フローが送ろうとしたメッセージはすべて数えられます。届かなかったものも同じです。",
+      "invalid": "1 から {max} までの整数を入力してください。",
+      "mails_per_flow_hour": "フローごと 1 時間あたりのメール",
+      "mails_per_recipient_day": "部署ごと 1 日あたり 1 つのアドレスへのメール",
+      "more": "通話フローのメッセージ",
+      "posts_per_flow_hour": "フローごと 1 時間あたりのチームチャット投稿と webhook イベント",
+      "range": "1 から {max} まで。新しいサーバーでは {default}。",
+      "sms_per_flow_hour": "フローごと 1 時間あたりの SMS",
+      "sms_per_recipient_day": "部署ごと 1 日あたり 1 つの番号への SMS",
+      "title": "通話フローからのメッセージ"
+    },
     "calling": {
       "applies_now": "すぐに反映",
       "area_code": "市外局番",

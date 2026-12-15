@@ -9858,6 +9858,19 @@
       "more_system": "更多系統設定",
       "retention_targets": "保留期限與複製目標"
     },
+    "call_flow_limits": {
+      "applies": "從下一則訊息起生效。",
+      "description": "超出限制後，流程在這一小時或這一天結束前不再傳送任何內容，通話紀錄會註明這一點。流程嘗試傳送的每則訊息都會計算，未送達的也一樣。",
+      "invalid": "請輸入 1 到 {max} 之間的整數。",
+      "mails_per_flow_hour": "每個流程每小時的郵件",
+      "mails_per_recipient_day": "每個部門每天傳往同一地址的郵件",
+      "more": "來電流程訊息",
+      "posts_per_flow_hour": "每個流程每小時的團隊聊天貼文和 webhook 事件",
+      "range": "1 到 {max}。新伺服器為 {default}。",
+      "sms_per_flow_hour": "每個流程每小時的簡訊",
+      "sms_per_recipient_day": "每個部門每天傳往同一號碼的簡訊",
+      "title": "來自來電流程的訊息"
+    },
     "calling": {
       "applies_now": "立即生效",
       "area_code": "區碼",

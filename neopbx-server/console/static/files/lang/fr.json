@@ -9858,6 +9858,19 @@
       "more_system": "Plus de paramètres système",
       "retention_targets": "Durée de conservation et cibles de copie"
     },
+    "call_flow_limits": {
+      "applies": "S'applique au prochain message.",
+      "description": "Au-delà d'une limite, un flux n'envoie plus rien jusqu'à la fin de l'heure ou du jour, et la fiche de l'appel l'indique. Chaque message qu'un flux tente d'envoyer compte, même s'il n'est pas remis.",
+      "invalid": "Saisissez un nombre entier de 1 à {max}.",
+      "mails_per_flow_hour": "E-mails par flux et par heure",
+      "mails_per_recipient_day": "E-mails vers une adresse par service et par jour",
+      "more": "Messages des flux d'appels",
+      "posts_per_flow_hour": "Messages du chat d'équipe et événements webhook par flux et par heure",
+      "range": "De 1 à {max}. Un nouveau serveur a {default}.",
+      "sms_per_flow_hour": "SMS par flux et par heure",
+      "sms_per_recipient_day": "SMS vers un numéro par service et par jour",
+      "title": "Messages des flux d'appels"
+    },
     "calling": {
       "applies_now": "S'applique tout de suite",
       "area_code": "Indicatif régional",

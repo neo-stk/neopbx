@@ -30,11 +30,17 @@ import (
 
 func realClient(t *testing.T) *Client {
 	t.Helper()
+	return realClientFor(t, uniq(t, asterisk.AppName))
+}
+
+func realClientFor(t *testing.T, app string) *Client {
+	t.Helper()
 	u := os.Getenv("NEOPBX_TEST_ARI_URL")
 	if u == "" {
 		t.Fatal("NEOPBX_TEST_ARI_URL is not set; TestMain sets it")
 	}
 	c, err := New(Config{
+		App:        app,
 		URL:        u,
 		Username:   os.Getenv("NEOPBX_TEST_ARI_USER"),
 		Password:   os.Getenv("NEOPBX_TEST_ARI_PASSWORD"),
@@ -107,7 +113,7 @@ func externalChannel(t *testing.T, c *Client) asterisk.ChannelID {
 }
 
 func TestRealApplicationIsRegistered(t *testing.T) {
-	c := realClient(t)
+	c := realClientFor(t, "")
 	app, err := c.Application(t.Context())
 	if err != nil {
 		t.Fatal(err)
