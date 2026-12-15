@@ -925,6 +925,7 @@ jobs:
   # host's ports to itself: install with --images-from, sign in, update,
   # stop the server alone, start, uninstall (install/test/e2e.sh)
   install:
+    # Draft for #920: selects this job without the static gate
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'install')
     name: docker install from start to end
@@ -991,6 +992,7 @@ jobs:
   # servers of the test stack, every answer held against its golden and
   # against openapi.json, on SQLite and on PostgreSQL
   contract:
+    # Draft for #920: selects this job without the static gate
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'contract')
     name: contract on ${{ matrix.db }}
@@ -1027,6 +1029,7 @@ jobs:
   # server binary and the Asterisk tarball are built here as the publish
   # workflows build them, plus a second server build for the update
   native-install:
+    # Draft for #920: selects this job without the static gate
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'native-install')
     name: native install on ${{ matrix.system }}
@@ -1125,6 +1128,7 @@ jobs:
 
   # The VM image, built, booted and updated (.github/workflows/vm-image.yml)
   vm-image:
+    # Draft for #920: selects this job without the static gate
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vm-image')
     permissions:
@@ -1135,6 +1139,7 @@ jobs:
       keep-qcow2: ${{ github.event_name == 'workflow_dispatch' }}
 
   helm:
+    # Draft for #920: selects this job without the static gate
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'helm')
     name: kubernetes chart and kind install
@@ -1582,6 +1587,7 @@ jobs:
   # armv7 as artifacts, its install script checked with ShellCheck and run
   # on systems that boot systemd (install/sbc/test.sh), on x86 and on ARM
   sbc:
+    # Draft for #920: selects this job without the static gate
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sbc')
     name: gateway on ${{ matrix.arch }}
