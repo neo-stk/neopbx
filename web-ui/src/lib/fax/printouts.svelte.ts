@@ -125,8 +125,8 @@ export class FaxPrintouts {
 		const ids = this.held;
 		if (!ids.length) return;
 		this.held = [];
-		const inFax = new Set(files.map((f) => this.printoutOf.get(f)));
-		const gone = sent ? ids.filter((id) => inFax.has(id)) : [];
+		const inFax = files.map((f) => this.printoutOf.get(f));
+		const gone = sent ? ids.filter((id) => inFax.includes(id)) : [];
 		if (gone.length) this.bridge?.faxPrintoutDone?.(gone, faxId ? { sent, faxId } : { sent });
 		else this.bridge?.faxPrintoutDone?.(ids, { sent: false });
 	}
