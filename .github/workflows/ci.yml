@@ -2918,6 +2918,12 @@ jobs:
         working-directory: apps/mobile
         run: bash tool/ci_desktop_smoke.sh windows optional
 
+      # The desktop updater's tests on the system they update (#1489): Windows' paths, files and processes
+      - name: The updater's tests on Windows
+        if: matrix.part == 'windows'
+        working-directory: apps/mobile
+        run: dart run tool/gen_api.dart && flutter test test/features/desktop/updates_test.dart test/features/desktop/update_http_test.dart test/features/desktop/windows_install_test.dart
+
       - name: Linux desktop, PulseAudio, keyring and X tools
         if: matrix.part == 'linux'
         uses: ./.github/actions/apt
@@ -3848,6 +3854,11 @@ jobs:
       - name: Smoke test on macOS
         working-directory: apps/mobile
         run: bash tool/ci_desktop_smoke.sh macos optional
+
+      # The desktop updater's tests on a Mac (#1489)
+      - name: The updater's tests on macOS
+        working-directory: apps/mobile
+        run: dart run tool/gen_api.dart && flutter test test/features/desktop/updates_test.dart test/features/desktop/update_http_test.dart
 
       # The disk image (docs/mobile.md, "Packages"): the release build
       # packaged (tool/package_macos.sh), its app copied to Applications,

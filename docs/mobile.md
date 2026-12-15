@@ -1307,52 +1307,66 @@ Who else can use the install key and the session on the same computer:
   The update installs when the person quits from the tray or presses "Install version …" in
   Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
   handed to the phone system, and with Quit's question when printouts wait in the fax printer,
-  which stays paused until the install has started. One install at a time; a call that comes
-  while the installer is handed the package wins: the app quits for the update once that call has
-  ended. The install quits the app itself, so the tray's Quit does not quit twice. An install
-  step that does not start says so in Settings ("Version X could not be installed. NeoPBX keeps
-  running as it is."), writes a line to the log, lets the fax printer go on, and Quit quits as
-  usual; that version is not offered again.
+  which stays paused until the install has started. One install at a time. A call or a fax that
+  starts while the package is handed over cancels the update for now (P155a (3)): the app tells
+  the install step to give up, the fax printer goes on, nothing quits, and the update waits for
+  the next time. The install quits the app itself, so the tray's Quit does not quit twice. An
+  install that does not start (someone else has NeoPBX open, the system's prompt was declined, the
+  step failed) says so once: in Settings when it was asked there, at the next start when Quit asked
+  it, in which case Quit quits without asking about printouts again. That version is offered again
+  at the next check.
 
-  How each package installs:
-  - Windows installer (exe, for one person): a helper started by the app (Windows' own
-    PowerShell, by its full path, without a window) waits until the app and every fax printer
-    program of the install folder have ended, runs the installer silently, and starts the app
-    again, in the tray when it was there, so calls ring again. When the app or a fax printer
-    program does not end, nothing is installed. What happened is left in
-    `%LOCALAPPDATA%\NeoPBX\update-result`, and the next start says a failure in Settings.
+  How each package installs. On Windows the steps are the fax printer program's own
+  (`neopbx-fax-printer update helper|raised|finish|wait`), not scripts:
+  - Windows installer (exe, for one person): the app copies the fax printer program beside the
+    package and starts its `update helper`, which waits with no time limit until the app has ended
+    or cancelled, then until every fax printer program of the install folder has ended, runs the
+    installer silently and starts the app again, in the tray when it was there, so calls ring
+    again. When a fax printer program does not end, nothing is installed and the app comes back.
+    A failure is left in `%LOCALAPPDATA%\NeoPBX\update-result` for the next start.
   - MSI (for the whole computer): not updated from a person's account. Without administrator
-    rights Settings says "Version X is out. Your administrator installs it on this computer.", and
-    nothing is downloaded. For an administrator, "Install version …" asks for the raised rights
-    once. The raised step copies the package with its signed list into a new folder under
-    `%ProgramData%\NeoPBX\updates` that only administrators and the system can write, has the fax
-    printer program of the install folder check it there against the release key
-    (`neopbx-fax-printer check-update`), and refuses while NeoPBX runs in another person's session
-    ("Someone else on this computer has NeoPBX open."). Only then the app quits; the raised step
-    waits for it and its fax printer programs, runs Windows' own msiexec on the checked copy, and
-    the app starts again. An upgrade keeps the server an administrator preset (#1838).
+    rights Settings says that the version is out and that an administrator of this computer
+    installs it, and nothing is downloaded. For an administrator the helper, from the install
+    folder, asks for the system's prompt once and runs `update raised` from there. The raised step
+    makes its own folder inside the install folder (`updates\<a new name>`, which only
+    administrators can make there), with a descriptor that lets only administrators and the system
+    write, reads its owner and every entry back, and refuses a link or junction anywhere on the
+    way. It copies the package and its signed list there, checks them against the release key the
+    program carries, and refuses while NeoPBX or its fax printer runs in another person's session
+    ("Someone else on this computer has NeoPBX open."). It then hands over to a copy of itself in
+    that folder (`update finish`), which waits for the app and its fax printer programs, checks
+    again that nobody opened NeoPBX meanwhile and that the copy is still the checked one, and runs
+    Windows' own msiexec on it. The account's `update wait`, also from that folder, starts the app
+    again once the install is done, never while the old app still runs. An upgrade keeps the
+    server an administrator preset (#1838).
   - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
     app has ended, in the tray when it was there. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it.
-  - Disk image, deb, rpm: the system's own opener (`/usr/bin/open`, `/usr/bin/xdg-open`) shows the
-    package, and the system's installer asks the person; the app keeps running.
+  - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
+    (P155a (5)): Settings only says that the version is out and who installs it; nothing is
+    downloaded and no installer is offered.
 
-  It fetches only over https from GitHub's hosts (`updateHosts`), each redirect checked by hand;
-  the release list, manifest and signature are read with small caps and a deadline, the package
-  is streamed into a new file in a folder made for it that only the account may use, never more
-  than its signed size and within 20 minutes, its SHA-256 counted as it comes; a part that does
-  not match is deleted. Right before the package starts, the app checks the file once more (a
-  plain file of its size and SHA-256). Versions follow SemVer order. An AppImage's new file
-  starts from a small shell that waits until the app it replaces has ended, so the new one does
-  not hand its start to the old one still running.
+  It fetches only over https from GitHub's hosts (`updateHosts`), each redirect checked by hand,
+  through the system's proxy for https (Windows' Internet settings, macOS' `scutil --proxy`, else
+  the environment's; a proxy script is not followed). The release list is asked with the ETag of
+  its last answer, and the checks are spread (the first one to 30 minutes after the start, then
+  every five and a half to six and a half hours) so the computers behind one address stay under
+  GitHub's limit. The release list, manifest and signature, and the bodies of redirects and
+  errors, are read with small caps and a deadline; the package is streamed into a new file in a
+  folder made for it that only the account may use, never more than its signed size and within 20
+  minutes, its SHA-256 counted as it comes and compared whole; a part that does not match is
+  deleted. Right before the package starts, the app checks the file once more (a plain file of its
+  size and SHA-256). A check that fails is logged (`update`, `check_failed`) and said in Settings,
+  a signature that does not check with its own sentence. Versions follow SemVer order. An
+  AppImage's new file starts from a small shell that waits until the app it replaces has ended,
+  so the new one does not hand its start to the old one still running.
 
   The updater is off, decided at the start, without a valid release key (one that is missing,
   malformed, all zero or of small order), without the build's own version
   (`--dart-define=NEOPBX_VERSION=X.Y.Z`), or for a build not installed from a package
-  (`package-kind` next to the program: exe, msi, dmg, deb, rpm; or an AppImage). The app carries
-  the release key since #605; today's builds have no version and no package marker, so the
-  updater does nothing until the desktop releases carry them (#1519). The diagnostics say why it
-  is off.
+  (`package-kind` next to the program: exe, msi, dmg, deb, rpm; or an AppImage). The package
+  scripts write the marker and build with the version; nothing is offered until a signed desktop
+  release with its manifest exists (#1519). The diagnostics say why it is off.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as
