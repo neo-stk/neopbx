@@ -1,0 +1,80 @@
+name: "probe: sound on a chosen output on macOS"
+
+on:
+  push:
+    branches: [probe-mac-sound]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: The Mac
+        run: |
+          sw_vers
+          csrutil status || true
+          id
+
+      - name: Two virtual outputs
+        run: |
+          brew install --cask blackhole-2ch blackhole-16ch
+          brew install switchaudio-osx ffmpeg sox
+          sudo killall coreaudiod || true
+          sleep 5
+          SwitchAudioSource -a -t output -f json
+          SwitchAudioSource -a -t input -f json
+          SwitchAudioSource -t output -s "BlackHole 16ch"
+          SwitchAudioSource -c -t output
+
+      - name: Record what the default output plays
+        run: |
+          cd "$RUNNER_TEMP"
+          ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | tail -n 20 || true
+          ( timeout 20 ffmpeg -hide_banner -loglevel error -f avfoundation -i ":BlackHole 16ch" -t 6 -y rec16.wav; echo "ffmpeg exit $?" ) &
+          rec=$!
+          sleep 1.5
+          for i in 1 2 3; do afplay /System/Library/Sounds/Ping.aiff; done
+          wait "$rec"
+          ls -la rec16.wav || true
+          sox rec16.wav -n stat 2>&1 | grep -E 'RMS +amplitude|Maximum amplitude|Length' || true
+          ( timeout 20 ffmpeg -hide_banner -loglevel error -f avfoundation -i ":BlackHole 2ch" -t 4 -y rec2.wav; echo "ffmpeg exit $?" ) &
+          rec=$!
+          sleep 1
+          afplay /System/Library/Sounds/Ping.aiff
+          wait "$rec"
+          sox rec2.wav -n stat 2>&1 | grep -E 'RMS +amplitude|Maximum amplitude' || true
+
+      - name: An output that comes and goes
+        run: |
+          cd .github/probe-mac-sound
+          uid=$(SwitchAudioSource -a -t output -f json | python3 -c 'import json,sys
+          for l in sys.stdin:
+              d=json.loads(l)
+              if d["name"]=="BlackHole 2ch": print(d["uid"])')
+          echo "BlackHole 2ch is $uid"
+          swift aggregate.swift create "$uid" > "$RUNNER_TEMP/agg.log" 2>&1 &
+          agg=$!
+          sleep 20
+          cat "$RUNNER_TEMP/agg.log"
+          SwitchAudioSource -a -t output
+          kill -TERM "$agg"
+          wait "$agg" || true
+          cat "$RUNNER_TEMP/agg.log"
+          SwitchAudioSource -a -t output
+
+      - name: Microphone requests in TCC's log
+        if: always()
+        run: |
+          log show --last 15m --style compact --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS[c] "microphone"' 2>/dev/null | tail -n 30 || true
+          sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where service like '%Microphone%'" 2>&1 | head -n 20 || true
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where service like '%Microphone%'" 2>&1 | head -n 20 || true
