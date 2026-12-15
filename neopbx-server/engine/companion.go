@@ -46,6 +46,15 @@ type PartyGuard interface {
 	BeforePartyChange(c *Call, change PartyChange) bool
 }
 
+// MoveGuard is an optional part of a Companion. The engine calls
+// BeforeMove when a party's call moves to a phone number (to is a leg on
+// a trunk), before the person who answered there is bridged, so what must
+// not go on with them ends first. It answers as BeforePartyChange does,
+// and is held back for stops the same way.
+type MoveGuard interface {
+	BeforeMove(c *Call, from, to *Leg, change PartyChange) bool
+}
+
 // PartyChange is what BeforePartyChange is told about a change of parties.
 type PartyChange struct {
 	// Emergency: the call is an emergency call or goes to an emergency
@@ -54,6 +63,9 @@ type PartyChange struct {
 	// Again: the change was held back for the answers of stops the guard
 	// asked for, and they are in now.
 	Again bool
+	// Quiet: the one who asked for the change hears about a refusal (a
+	// supervisor who barges in); the call itself hears nothing.
+	Quiet bool
 }
 
 // Companions picks the companions of a call. The engine asks it once, when
@@ -120,11 +132,46 @@ func (c *Call) partiesChanged() { c.companionsDue = true }
 // guard refuses. An emergency call, or a transfer to an emergency number
 // (emergency), is never held back or refused.
 func (c *Call) beforePartyChange(emergency bool) error {
-	emergency = emergency || c.rec.Emergency
+	return c.guardParties(PartyChange{Emergency: emergency})
+}
+
+// guardParties is beforePartyChange with the whole change.
+func (c *Call) guardParties(change PartyChange) error {
+	emergency := change.Emergency || c.rec.Emergency
+	ok := true
+	change.Emergency, change.Again = emergency, c.e.guardAgain
+	for _, companion := range c.companions {
+		if guard, is := companion.(PartyGuard); is && !guard.BeforePartyChange(c, change) {
+			ok = false
+		}
+	}
+	if c.ended {
+		return ErrCallNotFound
+	}
+	if emergency {
+		return nil
+	}
+	if c.stopsOut > 0 {
+		c.e.guardWaits = append(c.e.guardWaits, c)
+		return errStopPending
+	}
+	if !ok {
+		return ErrRecordingNotStopped
+	}
+	return nil
+}
+
+// beforeMove asks the call's MoveGuards before the new leg of a move to a
+// phone number is bridged; it answers as beforePartyChange does.
+func (c *Call) beforeMove(from, to *Leg) error {
+	if to.Trunk == "" {
+		return nil
+	}
+	emergency := c.rec.Emergency
 	ok := true
 	change := PartyChange{Emergency: emergency, Again: c.e.guardAgain}
 	for _, companion := range c.companions {
-		if guard, is := companion.(PartyGuard); is && !guard.BeforePartyChange(c, change) {
+		if guard, is := companion.(MoveGuard); is && !guard.BeforeMove(c, from, to, change) {
 			ok = false
 		}
 	}
@@ -177,13 +224,16 @@ func (e *Engine) guarded(ctx context.Context, op func() error, report func(error
 }
 
 func (e *Engine) guardRound(ctx context.Context, op func() error, report func(error), round int, asked []*Call) {
+	// A change may start another one (a move makes a supervisor's
+	// session follow): each keeps its own round.
+	outerAgain, outerWaits := e.guardAgain, e.guardWaits
 	e.guardAgain, e.guardWaits = round > 0, nil
 	var err error
 	if err = ctx.Err(); err == nil {
 		err = op()
 	}
 	waits := e.guardWaits
-	e.guardAgain, e.guardWaits = false, nil
+	e.guardAgain, e.guardWaits = outerAgain, outerWaits
 	for _, c := range waits {
 		if !slices.Contains(asked, c) {
 			asked = append(asked, c)
@@ -204,6 +254,15 @@ func (e *Engine) guardRound(ctx context.Context, op func() error, report func(er
 		}
 	}
 	report(err)
+}
+
+// Guarded runs op, an application's change of another call's parties (a
+// supervisor who barges in), as the engine runs its own (guarded): when a
+// recording stop holds it back, op runs again once the stop is answered,
+// and report gets op's last error. Loop only.
+// The wait belongs to ctx: once it ends, nothing more is carried out.
+func (c *Call) Guarded(ctx context.Context, op func() error, report func(error)) {
+	c.e.guarded(ctx, op, report)
 }
 
 // afterStops runs fn in the loop once none of calls has a stop out.

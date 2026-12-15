@@ -758,6 +758,11 @@ func (m *Manager) overflow(cl *caller, ref engine.Ref, why string) {
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
 	}
+	if !c.MayReachFrom(cl.q.cfg.DepartmentID, ref) {
+		m.log.Warn("queue destination lies in another company", "queue", cl.q.cfg.ID, "kind", ref.Kind, "id", ref.ID)
+		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
+		return
+	}
 	app, err := m.dests.Application(c, ref)
 	if err != nil || app == nil {
 		m.log.Warn("queue destination does not resolve", "queue", cl.q.cfg.ID, "kind", ref.Kind, "id", ref.ID, "err", err)

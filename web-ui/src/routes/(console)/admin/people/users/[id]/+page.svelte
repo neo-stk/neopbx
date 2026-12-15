@@ -32,6 +32,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.ts';
+	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { deleteExtension, getExtension, updateExtension } from '#lib/api/extensions.ts';
 	import { listDIDs, type DID } from '#lib/api/trunks.ts';
@@ -460,6 +461,7 @@
 	/* ── Actions that take effect at once ── */
 
 	let passwordLink = $state.raw<PasswordLink | null>(null);
+	let addressSetting = $state('');
 	/** Bumped by the menu's Invite to the app; the invitations section opens its dialog */
 	let inviteRequest = $state(0);
 	let signInAs = $state(false);
@@ -473,12 +475,15 @@
 
 	async function makeLink() {
 		if (!person) return;
+		addressSetting = '';
 		actionBusy = 'link';
 		try {
 			const u = person.user;
-			passwordLink = await withStepUp(() => createPasswordLink(u.id, !!u.email));
+			// The link goes by mail only when the server can send mail; else it is shown to copy
+			passwordLink = await withStepUp(() => createPasswordLink(u.id, !!u.email && session.mailReady));
 		} catch (err) {
-			failed(err);
+			addressSetting = mailAddressSetting(err);
+			if (!addressSetting) failed(err);
 		} finally {
 			actionBusy = '';
 		}
@@ -869,6 +874,11 @@
 			</div>
 		{/if}
 
+		{#if addressSetting}
+			<Notice tone="danger" role="alert" message={t('api_errors.public_url_required')}>
+				<a href={link(addressSetting)}>{t('settings.public_url')}</a>
+			</Notice>
+		{/if}
 		<form id="person-form" onsubmit={save} novalidate>
 			<section class="section" aria-labelledby="person-account-title">
 				<h2 id="person-account-title" class="section-title">{t('people.section_account')}</h2>

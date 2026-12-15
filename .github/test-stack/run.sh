@@ -8,9 +8,11 @@
 #
 # Usage: run.sh [go test flags...]     for example: run.sh -count=20 -failfast
 #
-# CALLS_PART splits the run in two for CI, whose job runs them side by side
-# (#1465): "fax" runs only the fax tests (package calls/faxcalls), "rest"
-# runs everything else. Unset runs both.
+# CALLS_PART splits the run in three for CI, whose job runs them side by
+# side (#1465, #1389): "fax" runs only the fax tests (package
+# calls/faxcalls), "tryout" only the comparison of every try-out with a real
+# call (each case brings its own phone system), "rest" everything else.
+# Unset runs all of it.
 #
 # The image is NEOPBX_ASTERISK_IMAGE, by default neopbx-asterisk:dev
 # (docker/asterisk/get.sh makes it).
@@ -21,24 +23,30 @@ cd "$here/../../neopbx-server"
 export NEOPBX_ASTERISK_IMAGE=${NEOPBX_ASTERISK_IMAGE:-neopbx-asterisk:dev}
 go=${GO:-go}
 part=${CALLS_PART:-}
+tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
 
 case "$part" in
 fax)
 	exec "$go" test -race -count=1 -tags calls "$@" ./calls/faxcalls/
 	;;
+tryout)
+	exec "$go" test -race -count=1 -tags calls -run "$tryout" "$@" ./calls/
+	;;
 rest | "") ;;
 *)
-	echo "run.sh: CALLS_PART is fax, rest or unset, not $part" >&2
+	echo "run.sh: CALLS_PART is fax, tryout, rest or unset, not $part" >&2
 	exit 2
 	;;
 esac
 
 calls=$("$go" list -tags calls ./calls/...)
+skip=()
 if [ "$part" = rest ]; then
 	calls=$(echo "$calls" | grep -v '/calls/faxcalls$')
+	skip=(-skip "$tryout")
 fi
 # shellcheck disable=SC2086 # one package per word
-"$go" test -race -count=1 -tags calls "$@" $calls ./carriersim/... ./provisioning/...
+"$go" test -race -count=1 -tags calls "${skip[@]}" "$@" $calls ./carriersim/... ./provisioning/...
 # Only the phone farm's test through Asterisk: CI's job "phone farm" runs
 # its self-tests.
 "$go" test -race -count=1 -tags calls -run '^TestAsterisk' "$@" ./phonefarm/

@@ -47,7 +47,8 @@ func (c *Call) SetValue(key string, v any) {
 // It reports "" when the forward may go ahead, ForwardLoop when the call
 // was at the target before (from counts as visited), ForwardLimit when
 // the call was forwarded MaxForwards times already, and ForwardRefused
-// when the target lies in another company (MayReach).
+// when the target lies in another company than the call's or than the
+// record that forwards it (MayReachVia).
 func (c *Call) Forward(from, to Ref) string {
 	if c.visited == nil {
 		c.visited = map[Ref]bool{}
@@ -60,7 +61,8 @@ func (c *Call) Forward(from, to Ref) string {
 		return ForwardLoop
 	case c.forwards >= MaxForwards:
 		return ForwardLimit
-	case !c.MayReach(to):
+	case !c.MayReachVia(from, to):
+		// The call's own company and the forwarding record's (#1783)
 		return ForwardRefused
 	}
 	c.visited[to] = true

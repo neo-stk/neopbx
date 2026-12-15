@@ -101,7 +101,7 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		_, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitationUsed, Account: a,
-			Method: securitymail.InvitationInBrowser, IP: ip, At: now, BaseURL: h.baseURL(r)})
+			Method: securitymail.InvitationInBrowser, IP: ip, At: now, BaseURL: h.a.MailURL(ctx)})
 		return err
 	})
 	if errors.Is(err, invitations.ErrInvalid) {

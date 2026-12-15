@@ -31,6 +31,7 @@ class Session {
 	nav = $state.raw<NavArea[]>([]);
 	appName = $state('NeoPBX');
 	serverName = $state('');
+	mailReady = $state(false);
 	appVersion = $state('');
 	/** The server's time zone (IANA name), for times the server schedules */
 	serverTimeZone = $state('UTC');
@@ -205,6 +206,7 @@ export function applyBootstrap(boot: Bootstrap): void {
 	session.nav = boot.nav;
 	session.appName = boot.branding.app_name;
 	session.serverName = boot.server_name;
+	session.mailReady = boot.mail_ready;
 	session.appVersion = boot.app_version;
 	session.serverTimeZone = boot.server_time_zone;
 	setFormatPrefs({
@@ -329,6 +331,7 @@ export function clearSession(): void {
 	session.isOwner = false;
 	session.nav = [];
 	session.serverName = '';
+	session.mailReady = false;
 	session.raw = null;
 	session.impersonation = null;
 	setViewingAs(false);
