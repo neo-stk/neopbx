@@ -9338,6 +9338,9 @@
         "subject": "New sign-in to your account"
       },
       "not_you": "If this was not you, change your password now and tell your administrator.",
+      "notice_reason_mail_off": "mail is off on this server",
+      "notice_reason_no_owner_address": "no owner has an email address",
+      "notice_reason_refused": "the current mail server refused the mail",
       "open_console": "Open NeoPBX",
       "password_changed": {
         "lead_link": "The password of {username} was set with a password link.",

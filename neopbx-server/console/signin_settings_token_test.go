@@ -133,7 +133,8 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 
 		// The administrator's relay refuses the notice: the change is refused
 		admins.RejectRecipients("550 5.1.1 no such user")
-		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" ||
+			!strings.Contains(a.errText(), "the current mail server refused the mail (") {
 			t.Fatalf("relay change whose notice was refused: %d %s", a.status, a.raw)
 		}
 		if host() != admins.Host || len(tokens.Mails()) != 0 {
@@ -163,9 +164,16 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 		}
 		// Mail switched off is not a new server: no relay to tell the
 		// owners through, so a token sets none (decision P151b)
-		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" ||
+			!strings.Contains(a.errText(), ": mail is off on this server.") {
 			t.Errorf("a token's relay after mail was switched off: %d %s", a.status, a.raw)
 		}
+		// The reason in the reader's language
+		script.headers["Accept-Language"] = "de"
+		if a := script.do("PUT", "/api/settings/mail", toTokens); !strings.Contains(a.errText(), ": Mail ist auf diesem Server aus.") {
+			t.Errorf("the reason in German: %s", a.raw)
+		}
+		delete(script.headers, "Accept-Language")
 		if host() != "" || len(tokens.Mails()) != 0 {
 			t.Errorf("a token set a relay on a server whose mail was off: %q", host())
 		}
@@ -177,7 +185,8 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = '' WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
-		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" ||
+			!strings.Contains(a.errText(), ": no owner has an email address.") {
 			t.Errorf("a relay change no owner can be told of: %d %s", a.status, a.raw)
 		}
 		if host() != admins.Host {

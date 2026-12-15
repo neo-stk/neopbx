@@ -9339,6 +9339,9 @@
         "subject": "Nové přihlášení k vašemu účtu"
       },
       "not_you": "Pokud jste to nebyli vy, hned si změňte heslo a dejte vědět správci.",
+      "notice_reason_mail_off": "pošta je na tomto serveru vypnutá",
+      "notice_reason_no_owner_address": "žádný vlastník nemá e-mailovou adresu",
+      "notice_reason_refused": "současný poštovní server e-mail odmítl",
       "open_console": "Otevřít NeoPBX",
       "password_changed": {
         "lead_link": "Heslo pro {username} bylo nastaveno odkazem pro heslo.",

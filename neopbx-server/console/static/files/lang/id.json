@@ -9338,6 +9338,9 @@
         "subject": "Masuk baru ke akun Anda"
       },
       "not_you": "Jika ini bukan Anda, ubah kata sandi Anda sekarang dan beri tahu administrator Anda.",
+      "notice_reason_mail_off": "email nonaktif di server ini",
+      "notice_reason_no_owner_address": "tidak ada pemilik yang punya alamat email",
+      "notice_reason_refused": "server email saat ini menolak email tersebut",
       "open_console": "Buka NeoPBX",
       "password_changed": {
         "lead_link": "Kata sandi {username} diatur dengan tautan kata sandi.",

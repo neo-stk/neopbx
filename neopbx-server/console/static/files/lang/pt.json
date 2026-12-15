@@ -9338,6 +9338,9 @@
         "subject": "Novo início de sessão na sua conta"
       },
       "not_you": "Se não foi você, altere já a sua palavra-passe e avise o seu administrador.",
+      "notice_reason_mail_off": "o e-mail está desligado neste servidor",
+      "notice_reason_no_owner_address": "nenhum proprietário tem endereço de e-mail",
+      "notice_reason_refused": "o servidor de e-mail atual recusou a mensagem",
       "open_console": "Abrir o NeoPBX",
       "password_changed": {
         "lead_link": "A palavra-passe de {username} foi definida com uma ligação de palavra-passe.",

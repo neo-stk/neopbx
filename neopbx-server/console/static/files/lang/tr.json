@@ -9338,6 +9338,9 @@
         "subject": "Hesabınızda yeni oturum açma"
       },
       "not_you": "Bu siz değilseniz parolanızı hemen değiştirin ve yöneticinize haber verin.",
+      "notice_reason_mail_off": "bu sunucuda posta kapalı",
+      "notice_reason_no_owner_address": "hiçbir sahibin e-posta adresi yok",
+      "notice_reason_refused": "mevcut posta sunucusu postayı reddetti",
       "open_console": "NeoPBX'i aç",
       "password_changed": {
         "lead_link": "{username} hesabının parolası bir parola bağlantısıyla belirlendi.",

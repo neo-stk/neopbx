@@ -9338,6 +9338,9 @@
         "subject": "Ny inloggning på ditt konto"
       },
       "not_you": "Om det inte var du, byt ditt lösenord nu och meddela din administratör.",
+      "notice_reason_mail_off": "e-post är avstängd på den här servern",
+      "notice_reason_no_owner_address": "ingen ägare har en e-postadress",
+      "notice_reason_refused": "den nuvarande e-postservern avvisade meddelandet",
       "open_console": "Öppna NeoPBX",
       "password_changed": {
         "lead_link": "Lösenordet för {username} sattes med en lösenordslänk.",

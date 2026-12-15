@@ -9338,6 +9338,9 @@
         "subject": "你的账户有新的登录"
       },
       "not_you": "如果这不是你本人，请立即更改密码并告知管理员。",
+      "notice_reason_mail_off": "此服务器的邮件已关闭",
+      "notice_reason_no_owner_address": "没有所有者有电子邮件地址",
+      "notice_reason_refused": "当前邮件服务器拒绝了这封邮件",
       "open_console": "打开 NeoPBX",
       "password_changed": {
         "lead_link": "{username} 的密码已通过密码链接设置。",

@@ -9338,6 +9338,9 @@
         "subject": "Đăng nhập mới vào tài khoản của bạn"
       },
       "not_you": "Nếu không phải bạn, hãy đổi mật khẩu ngay và báo cho quản trị viên.",
+      "notice_reason_mail_off": "thư đang tắt trên máy chủ này",
+      "notice_reason_no_owner_address": "không chủ sở hữu nào có địa chỉ email",
+      "notice_reason_refused": "máy chủ thư hiện tại đã từ chối thư",
       "open_console": "Mở NeoPBX",
       "password_changed": {
         "lead_link": "Mật khẩu của {username} đã được đặt bằng liên kết mật khẩu.",

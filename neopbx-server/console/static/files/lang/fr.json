@@ -9338,6 +9338,9 @@
         "subject": "Nouvelle connexion à votre compte"
       },
       "not_you": "Si ce n'était pas vous, changez votre mot de passe maintenant et prévenez votre administrateur.",
+      "notice_reason_mail_off": "le courrier est désactivé sur ce serveur",
+      "notice_reason_no_owner_address": "aucun propriétaire n'a d'adresse e-mail",
+      "notice_reason_refused": "le serveur de messagerie actuel a refusé le message",
       "open_console": "Ouvrir NeoPBX",
       "password_changed": {
         "lead_link": "Le mot de passe de {username} a été défini avec un lien de mot de passe.",

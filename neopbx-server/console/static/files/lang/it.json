@@ -9338,6 +9338,9 @@
         "subject": "Nuovo accesso al tuo account"
       },
       "not_you": "Se non sei stato tu, cambia subito la password e avvisa il tuo amministratore.",
+      "notice_reason_mail_off": "la posta è disattivata su questo server",
+      "notice_reason_no_owner_address": "nessun proprietario ha un indirizzo email",
+      "notice_reason_refused": "il server di posta attuale ha rifiutato il messaggio",
       "open_console": "Apri NeoPBX",
       "password_changed": {
         "lead_link": "La password di {username} è stata impostata con un link per la password.",

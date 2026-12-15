@@ -9338,6 +9338,9 @@
         "subject": "Uusi kirjautuminen tilillesi"
       },
       "not_you": "Jos tämä et ollut sinä, vaihda salasanasi nyt ja kerro siitä ylläpitäjälle.",
+      "notice_reason_mail_off": "sähköposti on pois päältä tällä palvelimella",
+      "notice_reason_no_owner_address": "kenelläkään omistajalla ei ole sähköpostiosoitetta",
+      "notice_reason_refused": "nykyinen sähköpostipalvelin hylkäsi viestin",
       "open_console": "Avaa NeoPBX",
       "password_changed": {
         "lead_link": "Tilin {username} salasana asetettiin salasanalinkillä.",

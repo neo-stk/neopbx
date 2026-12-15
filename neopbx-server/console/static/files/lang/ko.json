@@ -9338,6 +9338,9 @@
         "subject": "계정에 새 로그인"
       },
       "not_you": "본인이 아니라면 지금 비밀번호를 바꾸고 관리자에게 알리세요.",
+      "notice_reason_mail_off": "이 서버에서 메일이 꺼져 있습니다",
+      "notice_reason_no_owner_address": "이메일 주소가 있는 소유자가 없습니다",
+      "notice_reason_refused": "현재 메일 서버가 메일을 거부했습니다",
       "open_console": "NeoPBX 열기",
       "password_changed": {
         "lead_link": "{username}의 비밀번호가 비밀번호 링크로 설정되었습니다.",

@@ -9338,6 +9338,9 @@
         "subject": "Neue Anmeldung bei deinem Konto"
       },
       "not_you": "Wenn du das nicht warst, ändere jetzt dein Passwort und sag deinem Administrator Bescheid.",
+      "notice_reason_mail_off": "Mail ist auf diesem Server aus",
+      "notice_reason_no_owner_address": "kein Eigentümer hat eine E-Mail-Adresse",
+      "notice_reason_refused": "der bisherige Mailserver hat die Mail abgelehnt",
       "open_console": "NeoPBX öffnen",
       "password_changed": {
         "lead_link": "Das Passwort von {username} wurde mit einem Passwort-Link gesetzt.",

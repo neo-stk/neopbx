@@ -9338,6 +9338,9 @@
         "subject": "Új bejelentkezés a fiókodba"
       },
       "not_you": "Ha nem te voltál, most változtasd meg a jelszavad, és szólj a rendszergazdának.",
+      "notice_reason_mail_off": "a levelezés ki van kapcsolva ezen a szerveren",
+      "notice_reason_no_owner_address": "egyik tulajdonosnak sincs e-mail-címe",
+      "notice_reason_refused": "a jelenlegi levelezőszerver elutasította a levelet",
       "open_console": "NeoPBX megnyitása",
       "password_changed": {
         "lead_link": "A(z) {username} jelszavát jelszólinkkel állították be.",

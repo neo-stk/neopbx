@@ -9338,6 +9338,9 @@
         "subject": "Nieuwe aanmelding bij je account"
       },
       "not_you": "Was jij dit niet? Wijzig dan nu je wachtwoord en laat het je beheerder weten.",
+      "notice_reason_mail_off": "mail staat uit op deze server",
+      "notice_reason_no_owner_address": "geen eigenaar heeft een e-mailadres",
+      "notice_reason_refused": "de huidige mailserver heeft de mail geweigerd",
       "open_console": "NeoPBX openen",
       "password_changed": {
         "lead_link": "Het wachtwoord van {username} is ingesteld met een wachtwoordlink.",

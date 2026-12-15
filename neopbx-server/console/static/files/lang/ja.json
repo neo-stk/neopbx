@@ -9338,6 +9338,9 @@
         "subject": "アカウントへの新しいサインイン"
       },
       "not_you": "心当たりがない場合は、すぐにパスワードを変更し、管理者に知らせてください。",
+      "notice_reason_mail_off": "このサーバーではメールがオフです",
+      "notice_reason_no_owner_address": "メールアドレスを持つ所有者がいません",
+      "notice_reason_refused": "現在のメールサーバーがメールを拒否しました",
       "open_console": "NeoPBX を開く",
       "password_changed": {
         "lead_link": "{username} のパスワードがパスワードリンクで設定されました。",

@@ -9338,6 +9338,9 @@
         "subject": "您的帳戶有新的登入"
       },
       "not_you": "如果這不是您本人，請立即變更密碼並通知管理員。",
+      "notice_reason_mail_off": "此伺服器的郵件已關閉",
+      "notice_reason_no_owner_address": "沒有擁有者有電子郵件地址",
+      "notice_reason_refused": "目前的郵件伺服器拒絕了這封郵件",
       "open_console": "開啟 NeoPBX",
       "password_changed": {
         "lead_link": "{username} 的密碼已透過密碼連結設定。",

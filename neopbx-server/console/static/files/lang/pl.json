@@ -9340,6 +9340,9 @@
         "subject": "Nowe logowanie na Twoje konto"
       },
       "not_you": "Jeśli to nie Ty, zmień teraz hasło i powiadom administratora.",
+      "notice_reason_mail_off": "poczta jest wyłączona na tym serwerze",
+      "notice_reason_no_owner_address": "żaden właściciel nie ma adresu e-mail",
+      "notice_reason_refused": "obecny serwer poczty odrzucił wiadomość",
       "open_console": "Otwórz NeoPBX",
       "password_changed": {
         "lead_link": "Hasło dla {username} zostało ustawione za pomocą linku do hasła.",

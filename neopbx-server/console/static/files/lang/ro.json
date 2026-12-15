@@ -9339,6 +9339,9 @@
         "subject": "Conectare nouă la contul tău"
       },
       "not_you": "Dacă nu ai fost tu, schimbă-ți parola acum și anunță-ți administratorul.",
+      "notice_reason_mail_off": "e-mailul este oprit pe acest server",
+      "notice_reason_no_owner_address": "niciun proprietar nu are adresă de e-mail",
+      "notice_reason_refused": "serverul de e-mail actual a refuzat mesajul",
       "open_console": "Deschide NeoPBX",
       "password_changed": {
         "lead_link": "Parola pentru {username} a fost setată cu un link de parolă.",

@@ -9338,6 +9338,9 @@
         "subject": "Ny innlogging på kontoen din"
       },
       "not_you": "Hvis det ikke var deg, endre passordet ditt nå og si fra til administratoren din.",
+      "notice_reason_mail_off": "e-post er slått av på denne serveren",
+      "notice_reason_no_owner_address": "ingen eier har en e-postadresse",
+      "notice_reason_refused": "den nåværende e-postserveren avviste e-posten",
       "open_console": "Åpne NeoPBX",
       "password_changed": {
         "lead_link": "Passordet for {username} ble satt med en passordlenke.",

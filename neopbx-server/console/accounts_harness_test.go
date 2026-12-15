@@ -150,6 +150,12 @@ func (a answer) code() string {
 	return c
 }
 
+// errText is the refusal's sentence.
+func (a answer) errText() string {
+	e, _ := a.body["error"].(string)
+	return e
+}
+
 func (a answer) data() map[string]any {
 	d, _ := a.body["data"].(map[string]any)
 	return d

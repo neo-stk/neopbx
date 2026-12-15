@@ -9338,6 +9338,9 @@
         "subject": "Nuevo inicio de sesión en su cuenta"
       },
       "not_you": "Si no fue usted, cambie su contraseña ahora y avise a su administrador.",
+      "notice_reason_mail_off": "el correo está desactivado en este servidor",
+      "notice_reason_no_owner_address": "ningún propietario tiene dirección de correo",
+      "notice_reason_refused": "el servidor de correo actual rechazó el correo",
       "open_console": "Abrir NeoPBX",
       "password_changed": {
         "lead_link": "La contraseña de {username} se estableció con un enlace de contraseña.",

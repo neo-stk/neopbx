@@ -21,7 +21,6 @@ package signinsettings
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -167,11 +166,18 @@ func (c *change) apply(w http.ResponseWriter, r *http.Request, before *pbxmail.S
 		if before == nil {
 			c.tell = true
 		} else if err := notifyNow(r.Context(), c.h.d, c.h.a, r, c.h.area, *before); err != nil {
-			if !errors.Is(err, errNoticeNotSent) {
+			var why *noticeNotSent
+			if !errors.As(err, &why) {
 				routeutil.Internal(w, r, "notice", err)
 				return false
 			}
-			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.relay_notice_not_sent", kit.Vars{"reason": oneLine(err.Error())}), "relay_notice_not_sent")
+			// A known reason in the reader's language; the mail server's
+			// own words only after it
+			reason := kit.T(r, "server.mail.notice_reason_"+why.reason, nil)
+			if why.detail != "" {
+				reason += " (" + oneLine(why.detail) + ")"
+			}
+			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.relay_notice_not_sent", kit.Vars{"reason": reason}), "relay_notice_not_sent")
 			return false
 		}
 	}
@@ -231,18 +237,29 @@ func notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request,
 	sender.Wake()
 }
 
-// errNoticeNotSent is notifyNow's answer when the owners could not be told.
-var errNoticeNotSent = errors.New("the owners' notice was not sent")
+// noticeNotSent is notifyNow's answer when the owners could not be told:
+// reason is one of mail_off, no_owner_address and refused, and detail the
+// mail server's answer for refused.
+type noticeNotSent struct {
+	reason, detail string
+}
+
+func (e *noticeNotSent) Error() string {
+	if e.detail != "" {
+		return "the owners' notice was not sent: " + e.reason + ": " + e.detail
+	}
+	return "the owners' notice was not sent: " + e.reason
+}
 
 // notifyNow mails every active owner with an address that an API token
 // is changing the area, at once and through the mail settings given,
 // before the change takes effect. A relay change by a token must reach
 // the owners through the relay as it was (P151), so it fails with
-// errNoticeNotSent when mail is off there, no owner has an address, or
-// the mail server refuses one of the mails.
+// noticeNotSent when mail is off there, no owner has an address, or the
+// mail server refuses one of the mails.
 func notifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string, through pbxmail.Settings) error {
 	if !through.Configured() {
-		return fmt.Errorf("%w: mail is off", errNoticeNotSent)
+		return &noticeNotSent{reason: "mail_off"}
 	}
 	notices, err := notices(ctx, d, a, r, area)
 	if err != nil {
@@ -259,12 +276,12 @@ func notifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Reque
 			return err
 		}
 		if err := d.Mail.SendNow(ctx, through, m); err != nil {
-			return fmt.Errorf("%w: %v", errNoticeNotSent, err)
+			return &noticeNotSent{reason: "refused", detail: err.Error()}
 		}
 		sent++
 	}
 	if sent == 0 {
-		return fmt.Errorf("%w: no owner has an email address", errNoticeNotSent)
+		return &noticeNotSent{reason: "no_owner_address"}
 	}
 	return nil
 }

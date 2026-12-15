@@ -9341,6 +9341,9 @@
         "subject": "تسجيل دخول جديد إلى حسابك"
       },
       "not_you": "إذا لم تكن أنت، فغيّر كلمة المرور الآن وأبلغ المسؤول.",
+      "notice_reason_mail_off": "البريد متوقف على هذا الخادم",
+      "notice_reason_no_owner_address": "لا يملك أي مالك عنوان بريد إلكتروني",
+      "notice_reason_refused": "رفض خادم البريد الحالي الرسالة",
       "open_console": "فتح NeoPBX",
       "password_changed": {
         "lead_link": "تم تعيين كلمة مرور {username} عبر رابط كلمة المرور.",
