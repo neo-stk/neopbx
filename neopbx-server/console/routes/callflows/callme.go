@@ -62,7 +62,13 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.call_flow_trial_running", "call_flow_trial_running")
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number,
+	// The trial belongs to the call, not to this request: a browser that
+	// goes away while the call is placed does not free the person while
+	// their phone rings (the engine places the call anyway). The limit
+	// only guards against an engine that stopped answering.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), placeTimeout)
+	defer cancel()
+	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number,
 		Then: h.s.Runtime.Draft(f.ID)})
 	if err != nil {
 		h.trials.failed(account)
@@ -84,6 +90,10 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 	}
 	kit.OK(w, r, CallMe{CallID: id})
 }
+
+// placeTimeout is the longest "Call my phone" waits for the engine to
+// place the trial call.
+const placeTimeout = 30 * time.Second
 
 // callLive reports whether a call still rings or runs. When the engine
 // cannot say, the call counts as live, so no second trial starts beside
