@@ -637,6 +637,7 @@
        "dir": "ltr",
        "strings_url": "<volatile>"
       },
+      "mail_ready": true,
       "nav": [
        {
         "entries": [
@@ -1401,6 +1402,7 @@
        "dir": "ltr",
        "strings_url": "<volatile>"
       },
+      "mail_ready": true,
       "nav": [
        {
         "entries": [
@@ -2297,6 +2299,7 @@
        "dir": "ltr",
        "strings_url": "<volatile>"
       },
+      "mail_ready": true,
       "nav": [
        {
         "entries": [
@@ -3382,6 +3385,7 @@
        "dir": "ltr",
        "strings_url": "<volatile>"
       },
+      "mail_ready": true,
       "nav": [
        {
         "entries": [
@@ -4502,6 +4506,7 @@
        "dir": "ltr",
        "strings_url": "<volatile>"
       },
+      "mail_ready": true,
       "nav": [
        {
         "entries": [
@@ -5327,6 +5332,7 @@
        "dir": "ltr",
        "strings_url": "<volatile>"
       },
+      "mail_ready": true,
       "nav": [
        {
         "entries": [

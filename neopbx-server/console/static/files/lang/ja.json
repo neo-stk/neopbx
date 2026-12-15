@@ -849,6 +849,8 @@
     "provisioning_no_address": "先にプロビジョニング設定で電話機用のサーバーのアドレスを設定してください。",
     "provisioning_settings_invalid": "プロビジョニング設定が正しくありません: {field}。",
     "public_url_invalid": "コンソールのアドレスは http:// か https:// で始め、パスを含めないでください。",
+    "public_url_required": "メールでリンクを送信するには、「設定 > サーバー > コンソールのアドレス」でコンソールのアドレスを設定してください。",
+    "public_url_required_ask": "メールでリンクを送信するには、管理者にコンソールのアドレスを設定するよう依頼してください。",
     "push_endpoint_refused": "このブラウザのプッシュサービスは、サーバーの送信先ではありません。",
     "push_keys_invalid": "ブラウザのプッシュ用の鍵が使えません。通知をオフにしてから再びオンにしてください。",
     "push_label_invalid": "ブラウザ名は80文字までで、改行は使えません。",
@@ -10170,7 +10172,7 @@
     "pictures_from_sign_in": "サインインプロバイダーとディレクトリの画像",
     "pictures_from_sign_in_help": "サインインのたびに、本人が自分の画像を設定していない限り、そこから画像を取り込みます。オフにすると、こうして取り込んだ画像は削除されます。",
     "public_url": "コンソールのアドレス",
-    "public_url_help": "例: https://pbx.example.com。メールのリンクに使われ、パスキーはこのホストでのみ使えます。空欄の場合はアクセスごとのアドレスを使います。",
+    "public_url_help": "メール内のリンクと QR コードにこのアドレスを使います。",
     "public_url_invalid": "http:// か https:// で始まり、パスを含まないアドレスを入力してください。",
     "recordings": {
       "archive_after": "アーカイブまでの日数",

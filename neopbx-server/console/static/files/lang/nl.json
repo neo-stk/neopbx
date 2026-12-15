@@ -849,6 +849,8 @@
     "provisioning_no_address": "Stel eerst het adres van de server voor telefoons in bij de inrichtingsinstellingen.",
     "provisioning_settings_invalid": "Een inrichtingsinstelling klopt niet: {field}.",
     "public_url_invalid": "Het consoleadres moet beginnen met http:// of https:// en mag geen pad hebben.",
+    "public_url_required": "Stel het consoleadres in onder Instellingen > Server > Consoleadres om links per e-mail te versturen.",
+    "public_url_required_ask": "Vraag een beheerder om het consoleadres in te stellen om links per e-mail te versturen.",
     "push_endpoint_refused": "De pushdienst van deze browser is er geen waar de server naar stuurt.",
     "push_keys_invalid": "De pushsleutels van de browser zijn onbruikbaar. Zet meldingen uit en weer aan.",
     "push_label_invalid": "De naam van de browser mag tot 80 tekens hebben, zonder regeleinden.",
@@ -10170,7 +10172,7 @@
     "pictures_from_sign_in": "Afbeeldingen van de aanmeldprovider en de directory",
     "pictures_from_sign_in_help": "Elke aanmelding neemt de afbeelding van de persoon daarvandaan over, tenzij die zelf een afbeelding heeft ingesteld. Uit verwijdert de zo overgenomen afbeeldingen.",
     "public_url": "Consoleadres",
-    "public_url_help": "Zoals https://pbx.example.com. Links in mails gebruiken het en passkeys werken alleen op die host. Leeg gebruikt het adres van elk bezoek.",
+    "public_url_help": "Links in e-mails en QR-codes gebruiken dit adres.",
     "public_url_invalid": "Voer een adres in met http:// of https:// en zonder pad.",
     "recordings": {
       "archive_after": "Archiveren na (dagen)",

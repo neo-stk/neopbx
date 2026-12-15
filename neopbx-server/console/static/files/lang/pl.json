@@ -849,6 +849,8 @@
     "provisioning_no_address": "Najpierw ustaw adres serwera dla telefonów w ustawieniach konfiguracji.",
     "provisioning_settings_invalid": "Ustawienie konfiguracji jest nieprawidłowe: {field}.",
     "public_url_invalid": "Adres konsoli musi zaczynać się od http:// lub https:// i nie może mieć ścieżki.",
+    "public_url_required": "Aby wysyłać linki e-mailem, ustaw adres konsoli w sekcji Ustawienia > Serwer > Adres konsoli.",
+    "public_url_required_ask": "Aby wysyłać linki e-mailem, poproś administratora o ustawienie adresu konsoli.",
     "push_endpoint_refused": "Usługa push tej przeglądarki nie należy do tych, do których wysyła serwer.",
     "push_keys_invalid": "Klucze push przeglądarki są nieużyteczne. Wyłącz i ponownie włącz powiadomienia.",
     "push_label_invalid": "Nazwa przeglądarki może mieć do 80 znaków, bez podziału wiersza.",
@@ -10172,7 +10174,7 @@
     "pictures_from_sign_in": "Zdjęcia od dostawcy logowania i z katalogu",
     "pictures_from_sign_in_help": "Każde logowanie pobiera stamtąd zdjęcie osoby, chyba że ustawiła własne. Wyłączenie usuwa zdjęcia pobrane w ten sposób.",
     "public_url": "Adres konsoli",
-    "public_url_help": "Na przykład https://pbx.example.com. Używają go linki w wiadomościach, a klucze dostępu działają tylko na jego hoście. Puste używa adresu każdej wizyty.",
+    "public_url_help": "Linki w wiadomościach i kody QR używają tego adresu.",
     "public_url_invalid": "Wpisz adres z http:// lub https:// i bez ścieżki.",
     "recordings": {
       "archive_after": "Archiwizuj po (dniach)",

@@ -849,6 +849,8 @@
     "provisioning_no_address": "Primero indica la dirección del servidor para los teléfonos en los ajustes de aprovisionamiento.",
     "provisioning_settings_invalid": "Un ajuste de aprovisionamiento no es válido: {field}.",
     "public_url_invalid": "La dirección de la consola debe empezar por http:// o https:// y no tener ruta.",
+    "public_url_required": "Para enviar enlaces por correo, configura la dirección de la consola en Ajustes > Servidor > Dirección de la consola.",
+    "public_url_required_ask": "Para enviar enlaces por correo, pide a un administrador que configure la dirección de la consola.",
     "push_endpoint_refused": "El servicio push de este navegador no es uno al que el servidor envíe.",
     "push_keys_invalid": "Las claves push del navegador no sirven. Desactiva y vuelve a activar las notificaciones.",
     "push_label_invalid": "El nombre del navegador admite hasta 80 caracteres y sin saltos de línea.",
@@ -10170,7 +10172,7 @@
     "pictures_from_sign_in": "Imágenes del proveedor de inicio de sesión y del directorio",
     "pictures_from_sign_in_help": "Cada inicio de sesión toma de ahí la imagen de la persona, salvo que haya puesto la suya. Desactivado quita las imágenes tomadas así.",
     "public_url": "Dirección de la consola",
-    "public_url_help": "Por ejemplo https://pbx.example.com. Los enlaces de los correos la usan y las llaves de acceso solo funcionan en su host. Vacío usa la dirección de cada visita.",
+    "public_url_help": "Los enlaces de los correos y los códigos QR usan esta dirección.",
     "public_url_invalid": "Introduzca una dirección con http:// o https:// y sin ruta.",
     "recordings": {
       "archive_after": "Archivar después de (días)",

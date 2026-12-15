@@ -849,6 +849,8 @@
     "provisioning_no_address": "Atur dulu alamat server untuk telepon di pengaturan penyiapan.",
     "provisioning_settings_invalid": "Pengaturan penyiapan tidak sesuai: {field}.",
     "public_url_invalid": "Alamat konsol harus diawali http:// atau https:// dan tanpa path.",
+    "public_url_required": "Untuk mengirim tautan lewat email, atur alamat konsol di Pengaturan > Server > Alamat konsol.",
+    "public_url_required_ask": "Untuk mengirim tautan lewat email, minta administrator mengatur alamat konsol.",
     "push_endpoint_refused": "Layanan push peramban ini bukan yang dikirimi server.",
     "push_keys_invalid": "Kunci push peramban tidak dapat dipakai. Matikan lalu nyalakan lagi notifikasi.",
     "push_label_invalid": "Nama peramban paling banyak 80 karakter tanpa baris baru.",
@@ -10170,7 +10172,7 @@
     "pictures_from_sign_in": "Gambar dari penyedia masuk dan direktori",
     "pictures_from_sign_in_help": "Setiap kali masuk, gambar orang itu diambil dari sana, kecuali ia memasang gambarnya sendiri. Nonaktif menghapus gambar yang diambil dengan cara ini.",
     "public_url": "Alamat konsol",
-    "public_url_help": "Misalnya https://pbx.example.com. Tautan di email memakainya, dan kunci sandi hanya berfungsi di hostnya. Kosong memakai alamat tiap kunjungan.",
+    "public_url_help": "Tautan dalam email dan kode QR menggunakan alamat ini.",
     "public_url_invalid": "Masukkan alamat dengan http:// atau https:// tanpa path.",
     "recordings": {
       "archive_after": "Arsipkan setelah (hari)",

@@ -108,6 +108,9 @@ func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "settings", err)
 		return
 	}
+	if in.SendMail && !routeutil.RequireMailAddress(w, r, set.PublicURL) {
+		return
+	}
 	origin, ok := appsession.SecureOrigin(routeutil.BaseURL(r, set.PublicURL))
 	if !ok {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.app_https_required", "app_https_required")
