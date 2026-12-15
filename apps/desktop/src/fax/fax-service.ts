@@ -519,7 +519,9 @@ export class FaxService {
 				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background, ...(st.move ? { move: true } : {}) }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
-					: st.state === 'needs-admin' || st.state === 'no-spooler' || st.state === 'port-taken'
+					: st.state === 'set-up-again'
+						? { state: 'set-up-again', name: st.name ?? PRINTER_NAME }
+						: st.state === 'needs-admin' || st.state === 'no-spooler' || st.state === 'port-taken'
 						? { state: st.state }
 						: { state: 'missing' };
 		if (st.state === 'needs-admin' && !admin && !this.toldNeedsAdmin) {

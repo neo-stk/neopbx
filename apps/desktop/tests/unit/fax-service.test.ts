@@ -491,3 +491,10 @@ it('looks once more for every call made while a look runs, keeping a removal as 
 	expect(apply).toHaveBeenLastCalledWith(false, true, false);
 	expect(service.printerStatus().state).toBe('off');
 });
+
+it('hands the wake from the printer at sign-in to the handoff, so the print that opened the app opens its sender', async () => {
+	const { service } = fixture();
+	const woken = vi.spyOn(service.handoff, 'woken');
+	await service.woken();
+	expect(woken).toHaveBeenCalledOnce();
+});

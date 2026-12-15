@@ -15,7 +15,7 @@ import path from 'node:path';
 
 export interface PrinterStatus {
 	pending?: number;
-	state: 'ready' | 'missing' | 'needs-admin' | 'no-spooler' | 'off' | 'failed' | 'cancelled' | 'stuck' | 'kept' | 'port-taken';
+	state: 'ready' | 'missing' | 'needs-admin' | 'no-spooler' | 'off' | 'failed' | 'cancelled' | 'stuck' | 'kept' | 'port-taken' | 'set-up-again';
 	name?: string;
 	message?: string;
 	/** A new secret for the printer's address ("" when it was dropped), to keep in the system's key store */

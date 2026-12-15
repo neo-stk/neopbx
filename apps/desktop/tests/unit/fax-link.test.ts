@@ -405,6 +405,46 @@ describe('the printer at sign-in proves itself before every use (P149)', () => {
 		}
 	});
 
+	it('proves the program again once its event stream ended, also while the port still answers', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-stream-'));
+		let knows = 'tok';
+		const seen: string[] = [];
+		const srv = http.createServer((req, res) => {
+			seen.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`);
+			const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
+			if (proof) {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				return res.end(JSON.stringify({ proof: crypto.createHmac('sha256', knows).update(`neopbx-fax-printer proof\n${proof[1]}`).digest('hex') }));
+			}
+			if (req.url === '/app/events') {
+				res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+				// The stream ends a moment later; whatever answers after that no longer knows the token
+				setTimeout(() => {
+					knows = 'another';
+					res.end();
+				}, 200);
+				return;
+			}
+			if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(req.url === '/app/printer' ? '{"state":"ready","name":"NeoPBX Fax"}' : '[]');
+		});
+		await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+		const port = (srv.address() as { port: number }).port;
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port, token: 'tok', version: 'b1' }));
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], () => undefined, () => undefined);
+		try {
+			expect(await link.attach()).toBe(true);
+			await link.apply(true);
+			await new Promise((r) => setTimeout(r, 500));
+			seen.length = 0;
+			await expect(link.printouts()).rejects.toThrow();
+			expect(seen.filter((l) => !l.startsWith('GET /app/proof?nonce='))).toEqual([]);
+		} finally {
+			await close(srv);
+		}
+	});
+
 	it('lets go of a program that restarted with a new token and follows the new one', async () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-p4-'));
 		const first = await agentServer('tok');

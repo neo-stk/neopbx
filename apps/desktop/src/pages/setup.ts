@@ -216,6 +216,8 @@ async function main(): Promise<void> {
 		const text =
 			st.state === 'ready'
 				? tr(st.move ? 'desktop.fax_state_move' : st.background ? 'desktop.fax_state_background_ready' : 'desktop.fax_state_ready', { name: st.name })
+				: st.state === 'set-up-again'
+					? tr('desktop.fax_state_move', { name: st.name })
 				: st.state === 'stuck'
 					? tr('desktop.fax_state_stuck', { name: st.name })
 					: st.state === 'kept'
