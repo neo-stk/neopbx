@@ -85809,6 +85809,10 @@
           "retryable": {
             "type": "boolean",
             "description": "Whether Send again (POST /api/faxes/{id}/retry) would go through for this request: a sent fax that failed or was cancelled, which the request may send again (whoever may send from its box, and fax.edit in its department), whose sender may still send from the box and has an extension, and whose pages are still there. From the same checks the route runs. Set on the answers of the fax routes; absent elsewhere, such as in events."
+          },
+          "error_text": {
+            "type": "string",
+            "description": "The reason in error as a sentence in the reader's language, as the console and the delivery report show it. Set on the answers of the fax routes for a fax with a reason; absent otherwise."
           }
         },
         "description": "A fax received or sent."

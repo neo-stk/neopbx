@@ -593,7 +593,8 @@ the words: `fax.stage.<stage>`, `fax.progress.page_of`, `fax.progress.page`,
 the same words as the API's refusals before a fax is queued ([Sending](#sending)), without `fax_`,
 and use their texts `api_errors.fax_<code>`: a number is refused with one name, whether at sending
 or when the queue dials it (the rules may change in between). The delivery report mail says the
-text.
+text, and the fax routes' answers carry it as `error_text` in the reader's language, which `neopbx
+fax show` and `neopbx fax list` print next to the code.
 
 | Code | Means | Tried again |
 |---|---|---|
