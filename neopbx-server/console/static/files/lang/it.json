@@ -784,6 +784,7 @@
     "permission_denied": "Non hai il permesso {permission}.",
     "permission_service_unavailable": "Al momento non è possibile verificare i permessi. Riprova tra poco.",
     "permission_unknown": "Uno dei permessi non esiste.",
+    "phone_delete_redirect_removed": "Il telefono non è stato eliminato, ma il servizio di reindirizzamento non lo invia più a questo server. Invialo di nuovo tramite il servizio di reindirizzamento oppure eliminalo di nuovo.",
     "phone_device_choice": "Scegli un dispositivo o creane uno nuovo per il telefono, non entrambe le cose.",
     "phone_device_kind": "Un telefono fisso ha bisogno di un dispositivo di tipo telefono fisso, adattatore o SIP. I dispositivi del chiamante web e delle app sono per il browser e le app.",
     "phone_device_not_found": "Questo dispositivo non esiste o il tuo permesso non lo raggiunge.",

@@ -784,6 +784,7 @@
     "permission_denied": "Nemáte oprávnění {permission}.",
     "permission_service_unavailable": "Oprávnění teď nelze ověřit. Zkuste to za chvíli znovu.",
     "permission_unknown": "Jedno z oprávnění neexistuje.",
+    "phone_delete_redirect_removed": "Telefon nebyl smazán, ale přesměrovací služba ho už neposílá na tento server. Pošlete ho znovu přes službu přesměrování, nebo ho smažte znovu.",
     "phone_device_choice": "Vyber zařízení, nebo pro telefon vytvoř nové, ne obojí.",
     "phone_device_kind": "Stolní telefon potřebuje zařízení typu stolní telefon, adaptér nebo SIP. Zařízení webového volání a aplikací jsou pro prohlížeč a aplikace.",
     "phone_device_not_found": "Toto zařízení neexistuje, nebo na něj vaše oprávnění nedosáhne.",

@@ -784,6 +784,7 @@
     "permission_denied": "No tienes el permiso {permission}.",
     "permission_service_unavailable": "Ahora mismo no se pueden comprobar los permisos. Vuelve a intentarlo en unos instantes.",
     "permission_unknown": "Uno de los permisos no existe.",
+    "phone_delete_redirect_removed": "El teléfono no se eliminó, pero el servicio de redirección ya no lo envía a este servidor. Vuelve a enviarlo por el servicio de redirección o elimínalo de nuevo.",
     "phone_device_choice": "Elige un dispositivo o crea uno nuevo para el teléfono, no las dos cosas.",
     "phone_device_kind": "Un teléfono de sobremesa necesita un dispositivo de tipo teléfono de sobremesa, adaptador o SIP. Los dispositivos del llamador web y de las apps son para el navegador y las apps.",
     "phone_device_not_found": "Este dispositivo no existe o tu permiso no llega hasta él.",

@@ -784,6 +784,7 @@
     "permission_denied": "Du saknar behörigheten {permission}.",
     "permission_service_unavailable": "Det går inte att kontrollera behörigheterna just nu. Försök igen om en stund.",
     "permission_unknown": "En av behörigheterna finns inte.",
+    "phone_delete_redirect_removed": "Telefonen raderades inte, men omdirigeringstjänsten skickar den inte längre till den här servern. Skicka den via omdirigeringstjänsten igen, eller radera den igen.",
     "phone_device_choice": "Välj en enhet eller skapa en ny för telefonen, inte båda.",
     "phone_device_kind": "En bordstelefon behöver en enhet av typen bordstelefon, adapter eller SIP. Enheter för webbsamtal och appar är för webbläsaren och apparna.",
     "phone_device_not_found": "Den här enheten finns inte, eller din behörighet når den inte.",

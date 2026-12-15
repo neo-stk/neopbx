@@ -784,6 +784,7 @@
     "permission_denied": "Sinulla ei ole oikeutta {permission}.",
     "permission_service_unavailable": "Oikeuksia ei voi tarkistaa juuri nyt. Yritä hetken kuluttua uudelleen.",
     "permission_unknown": "Yhtä näistä oikeuksista ei ole.",
+    "phone_delete_redirect_removed": "Puhelinta ei poistettu, mutta uudelleenohjauspalvelu ei enää ohjaa sitä tälle palvelimelle. Lähetä se uudelleen uudelleenohjauspalvelun kautta tai poista se uudelleen.",
     "phone_device_choice": "Valitse laite tai luo puhelimelle uusi, älä molempia.",
     "phone_device_kind": "Pöytäpuhelin tarvitsee laitteen, jonka tyyppi on pöytäpuhelin, sovitin tai SIP. Verkkopuhelimen ja sovellusten laitteet ovat selainta ja sovelluksia varten.",
     "phone_device_not_found": "Tätä laitetta ei ole, tai oikeutesi eivät ulotu siihen.",

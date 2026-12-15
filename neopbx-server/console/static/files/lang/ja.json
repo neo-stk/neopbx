@@ -784,6 +784,7 @@
     "permission_denied": "{permission} の権限がありません。",
     "permission_service_unavailable": "現在、権限を確認できません。しばらくしてからもう一度お試しください。",
     "permission_unknown": "存在しない権限が含まれています。",
+    "phone_delete_redirect_removed": "電話機は削除されませんでしたが、リダイレクトサービスはこのサーバーに送らなくなりました。もう一度リダイレクトサービス経由で送るか、もう一度削除してください。",
     "phone_device_choice": "電話機には既存のデバイスを選ぶか新しいデバイスを作成してください。両方は指定できません。",
     "phone_device_kind": "デスクフォンには、デスクフォン、アダプター、SIP のいずれかの種類のデバイスが必要です。Web 発信とアプリのデバイスはブラウザーとアプリ用です。",
     "phone_device_not_found": "このデバイスはないか、あなたの権限が及びません。",

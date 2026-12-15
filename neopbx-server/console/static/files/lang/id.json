@@ -784,6 +784,7 @@
     "permission_denied": "Anda tidak memiliki izin {permission}.",
     "permission_service_unavailable": "Izin belum bisa diperiksa. Coba lagi dalam beberapa saat.",
     "permission_unknown": "Salah satu izin tidak ada.",
+    "phone_delete_redirect_removed": "Telepon tidak dihapus, tetapi layanan pengalihan tidak lagi mengirimnya ke server ini. Kirim lagi lewat layanan pengalihan, atau hapus lagi.",
     "phone_device_choice": "Pilih perangkat atau buat yang baru untuk telepon ini, jangan keduanya.",
     "phone_device_kind": "Telepon meja memerlukan perangkat jenis telepon meja, adaptor, atau SIP. Perangkat pemanggil web dan aplikasi untuk browser dan aplikasi.",
     "phone_device_not_found": "Perangkat ini tidak ada, atau izin Anda tidak mencakupnya.",

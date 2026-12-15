@@ -784,6 +784,7 @@
     "permission_denied": "Du har ikke tillatelsen {permission}.",
     "permission_service_unavailable": "Tillatelsene kan ikke kontrolleres akkurat nå. Prøv igjen om litt.",
     "permission_unknown": "En av tillatelsene finnes ikke.",
+    "phone_delete_redirect_removed": "Telefonen ble ikke slettet, men omdirigeringstjenesten sender den ikke lenger til denne serveren. Send den via omdirigeringstjenesten igjen, eller slett den på nytt.",
     "phone_device_choice": "Velg en enhet eller opprett en ny for telefonen, ikke begge deler.",
     "phone_device_kind": "En bordtelefon trenger en enhet av typen bordtelefon, adapter eller SIP. Enheter for nettanrop og apper er for nettleseren og appene.",
     "phone_device_not_found": "Denne enheten finnes ikke, eller tillatelsen din rekker ikke til den.",

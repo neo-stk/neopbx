@@ -784,6 +784,7 @@
     "permission_denied": "您没有 {permission} 权限。",
     "permission_service_unavailable": "暂时无法检查权限。请稍后重试。",
     "permission_unknown": "其中一项权限不存在。",
+    "phone_delete_redirect_removed": "电话未删除，但重定向服务已不再将其发往此服务器。请再次通过重定向服务发送，或再次删除。",
     "phone_device_choice": "请为电话选择一个设备或新建一个设备，不能两者都选。",
     "phone_device_kind": "桌面电话需要桌面电话、适配器或 SIP 类型的设备。网页拨号和应用的设备供浏览器和应用使用。",
     "phone_device_not_found": "此设备不存在，或你的权限不涵盖它。",
