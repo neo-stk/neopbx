@@ -122,6 +122,40 @@ func Write(ctx context.Context, q store.Querier, a Actor, e Entry) error {
 	return nil
 }
 
+// WriteForAccount stores an entry about an account once for each
+// department the account belongs to, so the managers of each see it; an
+// account without a department gets one entry for the whole server. A
+// deletion writes it before the memberships go.
+func WriteForAccount(ctx context.Context, q store.Querier, a Actor, account int64, e Entry) error {
+	rows, err := q.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, account)
+	if err != nil {
+		return err
+	}
+	var departments []int64
+	for rows.Next() {
+		var department int64
+		if err := rows.Scan(&department); err != nil {
+			rows.Close()
+			return err
+		}
+		departments = append(departments, department)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(departments) == 0 {
+		departments = []int64{0}
+	}
+	for _, department := range departments {
+		e.DepartmentID = department
+		if err := Write(ctx, q, a, e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Row is an entry as the API lists it.
 type Row struct {
 	ID               string         `json:"id"`
