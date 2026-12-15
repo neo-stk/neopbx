@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth/ldap"
@@ -30,8 +31,8 @@ const releasedKeep = 20
 
 // Why an entry was released.
 const (
-	// ReleasedSharedDN: the account held a DN another, older account
-	// holds too; the older one keeps it.
+	// ReleasedSharedDN: the account held a DN another account holds too,
+	// and the directory's entry at that DN is not its (FillDNKeys).
 	ReleasedSharedDN = "shared_dn"
 	// ReleasedByAdmin: an admin released the entry of a disabled account,
 	// so the person whose entry is there now can sign in.
@@ -50,16 +51,38 @@ type Released struct {
 // disabled.
 var ErrNotDisabled = errors.New("the account is not disabled")
 
-// dnTaken reports whether another directory account holds the DN.
+// dnTaken reports whether another directory account holds the DN: by its
+// key, or as an account still without a key whose DN is the same entry
+// (a DN two accounts held before the keys, which the job decides).
 func dnTaken(ctx context.Context, q store.Querier, account int64, dn string) (bool, error) {
 	key := ldap.DNKey(dn)
 	if key == "" {
 		return false, nil
 	}
 	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND directory_dn_key = ?`,
-		account, key).Scan(&n)
-	return n > 0, err
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND directory_dn_key = ?`,
+		account, key).Scan(&n); err != nil {
+		return false, err
+	}
+	if n > 0 {
+		return true, nil
+	}
+	rows, err := q.Query(ctx, `SELECT external_id FROM accounts
+		WHERE identity_source = 'ldap' AND id <> ? AND directory_dn_key = '' AND external_id <> ''`, account)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var other string
+		if err := rows.Scan(&other); err != nil {
+			return false, err
+		}
+		if ldap.DNKey(other) == key {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 // setDNKey stores the key of the account's DN.
@@ -68,53 +91,131 @@ func setDNKey(ctx context.Context, tx *store.Tx, account int64, dn string) error
 	return err
 }
 
-// FillDNKeys gives the directory accounts without a DN key theirs, oldest
-// account first. An account whose DN an older one holds already loses it:
-// its DN and id are released, the audit log says
-// account.directory_entry_released (reason shared_dn), and the directory
-// settings page lists it. The job then treats it as an account whose entry
-// is gone, until an admin binds it to an entry (BindEntry).
-func FillDNKeys(ctx context.Context, db *store.DB, now time.Time) error {
-	return db.InTx(ctx, func(tx *store.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, username, external_id FROM accounts
-			WHERE identity_source = 'ldap' AND external_id <> '' AND directory_dn_key = '' ORDER BY id`)
+// EntryAt is what the directory holds at a DN: the name the entry signs
+// in as ("" for none), its id ("" for none), and false when there is no
+// such entry (ldap.EntryName).
+type EntryAt func(ctx context.Context, dn string) (name, id string, found bool, err error)
+
+// claimant is a directory account that holds a DN.
+type claimant struct {
+	id                int64
+	name, dn, entryID string
+	keyed             bool
+}
+
+// FillDNKeys gives the directory accounts without a DN key theirs. A DN
+// that one account holds gets its key at once; the server does this at
+// the start, before it serves a sign-in. A DN that several accounts hold
+// is decided by the directory's own entry at that DN, never by the
+// accounts' age (decision P151), when at can ask it: the account whose
+// entry id is the entry's keeps it, else the one whose name is the
+// entry's name. When none or more than one match, or the DN holds no
+// entry, every one of them lets go of it: their DN and id are released,
+// the audit log says account.directory_entry_released (reason
+// shared_dn), and the directory settings page lists them, until the next
+// sign-in or an admin binds them (BindEntry). Without at, or when the
+// directory does not answer, such a DN keeps no key, and dnTaken refuses
+// it to every sign-in until the job decides.
+func FillDNKeys(ctx context.Context, db *store.DB, now time.Time, at EntryAt) error {
+	rows, err := db.Query(ctx, `SELECT id, username, external_id, directory_entry_id, directory_dn_key <> '' FROM accounts
+		WHERE identity_source = 'ldap' AND external_id <> '' ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	byKey := map[string][]claimant{}
+	var keys []string
+	for rows.Next() {
+		var c claimant
+		if err := rows.Scan(&c.id, &c.name, &c.dn, &c.entryID, &c.keyed); err != nil {
+			rows.Close()
+			return err
+		}
+		k := ldap.DNKey(c.dn)
+		if k == "" {
+			continue
+		}
+		if _, ok := byKey[k]; !ok {
+			keys = append(keys, k)
+		}
+		byKey[k] = append(byKey[k], c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, k := range keys {
+		list := byKey[k]
+		unkeyed := slices.ContainsFunc(list, func(c claimant) bool { return !c.keyed })
+		if !unkeyed {
+			continue
+		}
+		if len(list) == 1 {
+			if err := db.InTx(ctx, func(tx *store.Tx) error { return setDNKey(ctx, tx, list[0].id, list[0].dn) }); err != nil {
+				return err
+			}
+			continue
+		}
+		if at == nil {
+			continue
+		}
+		name, id, found, err := at(ctx, list[0].dn)
+		if err != nil {
+			// Asked again at the next run
+			continue
+		}
+		keeper := -1
+		if found {
+			keeper = owner(list, name, id)
+		}
+		err = db.InTx(ctx, func(tx *store.Tx) error {
+			for i, c := range list {
+				if i == keeper {
+					if !c.keyed {
+						if err := setDNKey(ctx, tx, c.id, c.dn); err != nil {
+							return err
+						}
+					}
+					continue
+				}
+				if err := release(ctx, tx, c.id, c.name, c.dn, ReleasedSharedDN, auditlog.Actor{Via: auditlog.ViaSystem}, now); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
 		if err != nil {
 			return err
 		}
-		type row struct {
-			id       int64
-			name, dn string
-		}
-		var list []row
-		for rows.Next() {
-			var r row
-			if err := rows.Scan(&r.id, &r.name, &r.dn); err != nil {
-				rows.Close()
-				return err
-			}
-			list = append(list, r)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		for _, r := range list {
-			taken, err := dnTaken(ctx, tx, r.id, r.dn)
-			if err != nil {
-				return err
-			}
-			if !taken {
-				if err := setDNKey(ctx, tx, r.id, r.dn); err != nil {
-					return err
+	}
+	return nil
+}
+
+// owner is the index of the one claimant whose account is the entry's:
+// its entry id is the entry's, else, among those whose id says nothing
+// against it, its name is the entry's; -1 when none or several are.
+func owner(list []claimant, name, id string) int {
+	one := func(match func(claimant) bool) (int, bool) {
+		found := -1
+		for i, c := range list {
+			if match(c) {
+				if found >= 0 {
+					return -1, true
 				}
-				continue
-			}
-			if err := release(ctx, tx, r.id, r.name, r.dn, ReleasedSharedDN, auditlog.Actor{Via: auditlog.ViaSystem}, now); err != nil {
-				return err
+				found = i
 			}
 		}
-		return nil
+		return found, found >= 0
+	}
+	if i, any := one(func(c claimant) bool { return id != "" && c.entryID == id }); any {
+		return i
+	}
+	if name == "" {
+		return -1
+	}
+	i, _ := one(func(c claimant) bool {
+		return c.name == name && (c.entryID == "" || !ldap.SameKindOfID(c.entryID, id))
 	})
+	return i
 }
 
 // ReleaseEntry lets go of the directory entry of a disabled directory

@@ -209,11 +209,18 @@ type entryAccount struct {
 // CheckEntries runs the check once (see the top of this file).
 func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now time.Time) (Checked, error) {
 	var out Checked
-	if err := FillDNKeys(ctx, db, now); err != nil {
-		return out, err
-	}
 	set, err := LoadDirectory(ctx, db)
 	if err != nil {
+		return out, err
+	}
+	var at EntryAt
+	if set.Enabled && set.Host != "" {
+		if cfg, err := LDAPConfigOf(sealer, set); err == nil {
+			dial := Dialer(set)
+			at = func(ctx context.Context, dn string) (string, string, bool, error) { return ldap.EntryName(ctx, cfg, dial, dn) }
+		}
+	}
+	if err := FillDNKeys(ctx, db, now, at); err != nil {
 		return out, err
 	}
 	if !set.Enabled || set.Host == "" {

@@ -175,9 +175,10 @@ func TestTwoDirectoryAccountsCannotHoldOneDN(t *testing.T) {
 }
 
 // Directory accounts that held one DN in two spellings before the key:
-// the older keeps it, the later one lets it go with an audit entry and a
-// line on the directory settings page, and the job then treats it as gone.
-func TestASharedDNGoesToTheOlderAccount(t *testing.T) {
+// the one whose name the entry at the DN has keeps it, the other lets it
+// go with an audit entry and a line on the directory settings page, and
+// the job then treats it as gone.
+func TestASharedDNGoesToTheAccountOfTheEntry(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		app, directory := ownershipDirectory(t, db, 2)
 		directory.Put(person(ownershipDN(0), "u0000", dirPassword, "", ""))
@@ -197,7 +198,7 @@ func TestASharedDNGoesToTheOlderAccount(t *testing.T) {
 		}
 		var dn string
 		if err := db.QueryRow(t.Context(), `SELECT external_id FROM accounts WHERE username = 'u0000'`).Scan(&dn); err != nil || dn != ownershipDN(0) {
-			t.Errorf("the older account's DN: %q %v", dn, err)
+			t.Errorf("the DN of the entry's account: %q %v", dn, err)
 		}
 		owner := app.login("olivia", ownerPassword, "192.0.2.214")
 		entries := auditActions(t, owner, "account.directory_entry_released")

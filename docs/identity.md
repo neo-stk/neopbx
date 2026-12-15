@@ -87,10 +87,14 @@ are cleared, it stays disabled, the audit log says `account.directory_entry_rele
 sign-in of the person whose entry moved there takes the DN. An active account keeps its entry
 (`directory_release_needs_disabled`).
 
-Where two directory accounts already held one DN before the key, the older account keeps it and the
-later one lets it go when the server fills the keys at the next directory check: the audit log
-says `account.directory_entry_released` with reason `shared_dn`, and the directory settings list
-the account under **Released directory entries**. An account without a DN is gone for the job,
+The server fills the keys when it starts, before it serves a sign-in. A DN that one account holds
+gets its key at once. Where two directory accounts already held one DN before the key, the
+directory's own entry at that DN decides at the next directory check, never the accounts' age
+(decision P151): the account whose entry id is the entry's keeps it, else the one whose name is the
+entry's name. The others let it go, and when no account or more than one matches, or the DN holds
+no entry, all of them do. Until that check, such a DN has no key and every sign-in onto it is
+refused. Each account that lets its DN go gets an audit entry `account.directory_entry_released`
+with reason `shared_dn`, and the directory settings list it under **Released directory entries**. An account without a DN is gone for the job,
 waits and is disabled like any other, until an admin gives it an entry with
 `forget-directory-entry`.
 

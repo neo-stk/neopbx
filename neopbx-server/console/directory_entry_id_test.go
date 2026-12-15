@@ -70,7 +70,7 @@ func directoryAccounts(t *testing.T, db *store.DB, now time.Time, n int, ou func
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := identity.FillDNKeys(context.Background(), db, now); err != nil {
+	if err := identity.FillDNKeys(context.Background(), db, now, nil); err != nil {
 		t.Fatal(err)
 	}
 }
