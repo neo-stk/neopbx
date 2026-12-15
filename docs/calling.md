@@ -227,7 +227,13 @@ country-specific is data in `numbering/countries/<country>.json`:
   that can begin an internal number, which then wins). In every country `#31#` hides the number
   and `*31#` shows it for one call (3GPP TS 22.030); `*31#` does not override an API call that
   asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
-  caller and the phone app turns `*67` into `#31#` and drops `*82`;
+  caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
+  soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
+  `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
+  `#`. Many phones dial on `#` out of the box (Yealink and Grandstream, among others), and
+  provisioning does not change a phone's dial key; the web caller, the apps and click to call
+  send the whole string. A plain emergency number has no `#` and is not affected; a hiding or
+  showing prefix before one (`#31#112`) is, on such a phone, as on any phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
   Luxembourg's 0);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),
