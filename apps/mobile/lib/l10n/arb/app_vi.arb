@@ -1030,7 +1030,6 @@
   "settingsRemove": "Gỡ khỏi điện thoại này",
   "settingsRemoveText": "Ứng dụng sẽ đăng xuất và quên hệ thống điện thoại này. Bạn có thể thêm lại sau.",
   "settingsRemoveTitle": "Gỡ {name}?",
-  "settingsRingMacOutput": "Máy Mac đổ chuông ở đầu ra âm thanh của chính nó.",
   "settingsRingTone": "Nhạc chuông",
   "settingsRingToneSystem": "Mặc định của điện thoại",
   "settingsRouteBluetooth": "Bluetooth hoặc tai nghe",

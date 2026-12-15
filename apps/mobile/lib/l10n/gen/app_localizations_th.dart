@@ -3417,9 +3417,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac จะดังที่เอาต์พุตเสียงของตัวเอง';
-
-  @override
   String get settingsRingTone => 'เสียงเรียกเข้า';
 
   @override

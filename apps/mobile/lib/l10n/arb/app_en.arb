@@ -4943,10 +4943,6 @@
       }
     }
   },
-  "settingsRingMacOutput": "A Mac rings on its own sound output.",
-  "@settingsRingMacOutput": {
-    "description": "Product key mobile.settings.ring_mac_output"
-  },
   "settingsRingTone": "Ring tone",
   "@settingsRingTone": {
     "description": "Product key webcaller.settings.ring_tone"

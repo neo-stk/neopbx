@@ -3460,9 +3460,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Ein Mac klingelt an seinem eigenen Tonausgang.';
-
-  @override
   String get settingsRingTone => 'Klingelton';
 
   @override

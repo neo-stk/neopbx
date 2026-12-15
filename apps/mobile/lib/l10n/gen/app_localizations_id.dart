@@ -3443,9 +3443,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac berdering di keluaran suaranya sendiri.';
-
-  @override
   String get settingsRingTone => 'Nada dering';
 
   @override

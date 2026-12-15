@@ -1030,7 +1030,6 @@
   "settingsRemove": "Poista tästä puhelimesta",
   "settingsRemoveText": "Sovellus kirjautuu ulos ja unohtaa tämän puhelinjärjestelmän. Voit lisätä sen myöhemmin uudelleen.",
   "settingsRemoveTitle": "Poistetaanko {name}?",
-  "settingsRingMacOutput": "Mac soi omasta äänilähdöstään.",
   "settingsRingTone": "Soittoääni",
   "settingsRingToneSystem": "Puhelimen oletus",
   "settingsRouteBluetooth": "Bluetooth tai kuulokkeet",

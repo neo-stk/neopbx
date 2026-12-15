@@ -1030,7 +1030,6 @@
   "settingsRemove": "Fjern fra denne telefonen",
   "settingsRemoveText": "Appen logger ut og glemmer dette telefonsystemet. Du kan legge det til igjen senere.",
   "settingsRemoveTitle": "Fjerne {name}?",
-  "settingsRingMacOutput": "En Mac ringer på sin egen lydutgang.",
   "settingsRingTone": "Ringetone",
   "settingsRingToneSystem": "Telefonens standard",
   "settingsRouteBluetooth": "Bluetooth eller hodesett",

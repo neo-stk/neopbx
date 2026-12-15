@@ -3434,9 +3434,6 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac zvoní na svém vlastním zvukovém výstupu.';
-
-  @override
   String get settingsRingTone => 'Vyzvánění';
 
   @override

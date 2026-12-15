@@ -1030,7 +1030,6 @@
   "settingsRemove": "이 전화에서 제거",
   "settingsRemoveText": "앱이 로그아웃하고 이 전화 시스템을 잊습니다. 나중에 다시 추가할 수 있습니다.",
   "settingsRemoveTitle": "{name}을(를) 제거할까요?",
-  "settingsRingMacOutput": "Mac은 자체 사운드 출력으로 울립니다.",
   "settingsRingTone": "벨소리",
   "settingsRingToneSystem": "휴대폰 기본값",
   "settingsRouteBluetooth": "블루투스 또는 헤드셋",

@@ -1030,7 +1030,6 @@
   "settingsRemove": "Usuń z tego telefonu",
   "settingsRemoveText": "Aplikacja wyloguje się i zapomni tę centralę. Możesz ją później dodać ponownie.",
   "settingsRemoveTitle": "Usunąć {name}?",
-  "settingsRingMacOutput": "Mac dzwoni na własnym wyjściu dźwięku.",
   "settingsRingTone": "Dzwonek",
   "settingsRingToneSystem": "Domyślny telefonu",
   "settingsRouteBluetooth": "Bluetooth lub słuchawki",

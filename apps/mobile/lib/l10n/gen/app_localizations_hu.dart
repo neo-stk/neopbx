@@ -3449,9 +3449,6 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'A Mac a saját hangkimenetén cseng.';
-
-  @override
   String get settingsRingTone => 'Csengőhang';
 
   @override

@@ -3453,9 +3453,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Um Mac toca na sua própria saída de som.';
-
-  @override
   String get settingsRingTone => 'Toque';
 
   @override

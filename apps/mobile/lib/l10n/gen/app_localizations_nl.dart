@@ -3451,9 +3451,6 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Een Mac rinkelt op zijn eigen geluidsuitgang.';
-
-  @override
   String get settingsRingTone => 'Beltoon';
 
   @override

@@ -1030,7 +1030,6 @@
   "settingsRemove": "इस फ़ोन से हटाएँ",
   "settingsRemoveText": "ऐप साइन आउट करके यह फ़ोन सिस्टम भूल जाता है. आप इसे बाद में फिर जोड़ सकते हैं.",
   "settingsRemoveTitle": "{name} हटाएँ?",
-  "settingsRingMacOutput": "Mac अपने ही साउंड आउटपुट पर बजता है।",
   "settingsRingTone": "रिंग टोन",
   "settingsRingToneSystem": "फ़ोन का डिफ़ॉल्ट",
   "settingsRouteBluetooth": "ब्लूटूथ या हेडसेट",

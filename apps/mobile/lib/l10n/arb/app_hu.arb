@@ -1030,7 +1030,6 @@
   "settingsRemove": "Eltávolítás erről a telefonról",
   "settingsRemoveText": "Az alkalmazás kijelentkezik, és elfelejti ezt a telefonrendszert. Később újra hozzáadhatod.",
   "settingsRemoveTitle": "Eltávolítod: {name}?",
-  "settingsRingMacOutput": "A Mac a saját hangkimenetén cseng.",
   "settingsRingTone": "Csengőhang",
   "settingsRingToneSystem": "A telefon alapértelmezése",
   "settingsRouteBluetooth": "Bluetooth vagy headset",

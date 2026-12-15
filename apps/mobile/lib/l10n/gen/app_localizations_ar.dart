@@ -3420,9 +3420,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'يرن جهاز Mac على مخرج الصوت الخاص به.';
-
-  @override
   String get settingsRingTone => 'نغمة الرنين';
 
   @override

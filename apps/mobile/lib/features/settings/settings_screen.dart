@@ -148,16 +148,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // A Mac cannot pick the output it rings on (#1502).
-              if (defaultTargetPlatform == TargetPlatform.macOS)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: NeoSpace.s2),
-                  child: Text(
-                    l10n.settingsRingMacOutput,
-                    key: const ValueKey('ring-mac-output'),
-                    style: NeoText.caption.copyWith(color: context.neo.ink2),
-                  ),
-                ),
               const Hairline(),
               for (final tone in RingToneChoice.values)
                 OptionRow(

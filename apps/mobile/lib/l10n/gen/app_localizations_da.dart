@@ -3436,9 +3436,6 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'En Mac ringer på sin egen lydudgang.';
-
-  @override
   String get settingsRingTone => 'Ringetone';
 
   @override

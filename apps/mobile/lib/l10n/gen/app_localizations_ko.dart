@@ -3392,9 +3392,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac은 자체 사운드 출력으로 울립니다.';
-
-  @override
   String get settingsRingTone => '벨소리';
 
   @override

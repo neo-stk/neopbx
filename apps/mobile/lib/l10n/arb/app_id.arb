@@ -1030,7 +1030,6 @@
   "settingsRemove": "Hapus dari telepon ini",
   "settingsRemoveText": "Aplikasi keluar dan melupakan sistem telepon ini. Anda dapat menambahkannya lagi nanti.",
   "settingsRemoveTitle": "Hapus {name}?",
-  "settingsRingMacOutput": "Mac berdering di keluaran suaranya sendiri.",
   "settingsRingTone": "Nada dering",
   "settingsRingToneSystem": "Default ponsel",
   "settingsRouteBluetooth": "Bluetooth atau headset",

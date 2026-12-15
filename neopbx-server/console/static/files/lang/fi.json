@@ -6787,7 +6787,6 @@
       "remove": "Poista tästä puhelimesta",
       "remove_text": "Sovellus kirjautuu ulos ja unohtaa tämän puhelinjärjestelmän. Voit lisätä sen myöhemmin uudelleen.",
       "remove_title": "Poistetaanko {name}?",
-      "ring_mac_output": "Mac soi omasta äänilähdöstään.",
       "ring_tone_system": "Puhelimen oletus",
       "route_bluetooth": "Bluetooth tai kuulokkeet",
       "route_earpiece": "Puhelin",

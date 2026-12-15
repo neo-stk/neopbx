@@ -3392,9 +3392,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac は本体のサウンド出力で鳴ります。';
-
-  @override
   String get settingsRingTone => '着信音';
 
   @override

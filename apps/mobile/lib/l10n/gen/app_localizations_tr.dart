@@ -3437,9 +3437,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac kendi ses çıkışında çalar.';
-
-  @override
   String get settingsRingTone => 'Zil sesi';
 
   @override

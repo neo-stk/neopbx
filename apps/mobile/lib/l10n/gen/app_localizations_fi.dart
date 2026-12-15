@@ -3442,9 +3442,6 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac soi omasta äänilähdöstään.';
-
-  @override
   String get settingsRingTone => 'Soittoääni';
 
   @override

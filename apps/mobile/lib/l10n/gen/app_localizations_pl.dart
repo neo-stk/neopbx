@@ -3445,9 +3445,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac dzwoni na własnym wyjściu dźwięku.';
-
-  @override
   String get settingsRingTone => 'Dzwonek';
 
   @override

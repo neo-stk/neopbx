@@ -3432,9 +3432,6 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac अपने ही साउंड आउटपुट पर बजता है।';
-
-  @override
   String get settingsRingTone => 'रिंग टोन';
 
   @override

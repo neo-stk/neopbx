@@ -33,7 +33,7 @@ class _Runner {
 
   void install() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      WindowsSoundPlayer.defaultChannel,
+      ChannelSoundPlayer.defaultChannel,
       (call) async {
         switch (call.method) {
           case 'devices':
@@ -48,7 +48,7 @@ class _Runner {
   }
 
   void uninstall() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-    WindowsSoundPlayer.defaultChannel,
+    ChannelSoundPlayer.defaultChannel,
     null,
   );
 }
@@ -63,7 +63,7 @@ Future<ProviderContainer> _settings(WidgetTester tester, {List<Override> overrid
     tester,
     size: const Size(416, 900),
     overrides: [
-      soundPlayerProvider.overrideWithValue(WindowsSoundPlayer()),
+      soundPlayerProvider.overrideWithValue(ChannelSoundPlayer()),
       // The harness plays no tones; here the computer's own player does.
       callTonePlayerProvider.overrideWith(desktopTonePlayer),
       ...overrides,
@@ -116,7 +116,7 @@ void main() {
     expect(runner.plays.last.containsKey('device'), isFalse);
     await tester.runAsync(tones.stopRingback);
     await tester.runAsync(tones.dispose);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('a picked output that is not there, or would not play, says it rings on the computer\'s own', (
     tester,
@@ -145,7 +145,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_rowSays('Not connected: rings on the computer\'s output'), findsOneWidget);
     await tester.runAsync(tones.dispose);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('unplugged during a ring: the runner rings on the system\'s own, and the row says so', (tester) async {
     final runner = _Runner([..._two])..install();
@@ -164,7 +164,7 @@ void main() {
     // The runner's watch finds the output gone and rings on the default.
     await tester.runAsync(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        WindowsSoundPlayer.defaultChannel.name,
+        ChannelSoundPlayer.defaultChannel.name,
         const StandardMethodCodec().encodeMethodCall(const MethodCall('fellBack')),
         (_) {},
       ),
@@ -172,7 +172,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_rowSays('Not connected: rings on the computer\'s output'), findsOneWidget);
     await tester.runAsync(tones.dispose);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('no list of outputs, no ring output row', (tester) async {
     final runner = _Runner(const [])..install();
@@ -180,7 +180,7 @@ void main() {
     await pumpApp(
       tester,
       size: const Size(416, 900),
-      overrides: [soundPlayerProvider.overrideWithValue(WindowsSoundPlayer())],
+      overrides: [soundPlayerProvider.overrideWithValue(ChannelSoundPlayer())],
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
     container.read(routerProvider).go('/settings');
@@ -190,18 +190,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ring-device'), skipOffstage: false), findsNothing);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
-
-  testWidgets('a Mac says in the ring tone sheet that it rings on its own output', (tester) async {
-    final container = await pumpApp(tester, size: const Size(416, 900));
-    container.read(routerProvider).go('/settings');
-    await tester.pumpAndSettle();
-    await openSettingsTopic(tester, 'sound');
-    await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Ring tone'));
-    await tester.pumpAndSettle();
-    expect(find.text('A Mac rings on its own sound output.'), findsOneWidget);
-  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   test('a ring the computer cannot play goes into the log with the system\'s code', () async {
     final dir = Directory.systemTemp.createTempSync('neopbx-ring-log');
@@ -212,16 +201,16 @@ void main() {
     });
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      WindowsSoundPlayer.defaultChannel,
+      ChannelSoundPlayer.defaultChannel,
       (call) async => throw PlatformException(code: 'play_failed', details: 263),
     );
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        WindowsSoundPlayer.defaultChannel,
+        ChannelSoundPlayer.defaultChannel,
         null,
       ),
     );
-    final player = WindowsSoundPlayer();
+    final player = ChannelSoundPlayer();
     await expectLater(player.play('ring.wav', loop: true), throwsA(isA<PlatformException>()));
     await log.flush(limit: const Duration(minutes: 2));
     final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];

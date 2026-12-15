@@ -3438,9 +3438,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Máy Mac đổ chuông ở đầu ra âm thanh của chính nó.';
-
-  @override
   String get settingsRingTone => 'Nhạc chuông';
 
   @override

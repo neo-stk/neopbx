@@ -1030,7 +1030,6 @@
   "settingsRemove": "ลบออกจากโทรศัพท์เครื่องนี้",
   "settingsRemoveText": "แอปจะออกจากระบบและลืมระบบโทรศัพท์นี้ คุณเพิ่มกลับมาได้ในภายหลัง",
   "settingsRemoveTitle": "ลบ {name} หรือไม่",
-  "settingsRingMacOutput": "Mac จะดังที่เอาต์พุตเสียงของตัวเอง",
   "settingsRingTone": "เสียงเรียกเข้า",
   "settingsRingToneSystem": "ค่าเริ่มต้นของโทรศัพท์",
   "settingsRouteBluetooth": "บลูทูธหรือชุดหูฟัง",

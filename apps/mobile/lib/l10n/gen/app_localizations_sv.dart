@@ -3441,9 +3441,6 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'En Mac ringer på sin egen ljudutgång.';
-
-  @override
   String get settingsRingTone => 'Ringsignal';
 
   @override

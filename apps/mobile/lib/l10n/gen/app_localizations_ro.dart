@@ -3449,9 +3449,6 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Un Mac sună pe propria ieșire audio.';
-
-  @override
   String get settingsRingTone => 'Ton de apel';
 
   @override

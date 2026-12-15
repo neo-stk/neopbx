@@ -3438,9 +3438,6 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Mac дзвонить на власному звуковому виході.';
-
-  @override
   String get settingsRingTone => 'Мелодія дзвінка';
 
   @override

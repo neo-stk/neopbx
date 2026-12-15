@@ -1030,7 +1030,6 @@
   "settingsRemove": "Quitar de este teléfono",
   "settingsRemoveText": "La app cierra la sesión y olvida esta centralita. Puedes volver a añadirla más tarde.",
   "settingsRemoveTitle": "¿Quitar {name}?",
-  "settingsRingMacOutput": "Un Mac suena en su propia salida de sonido.",
   "settingsRingTone": "Tono de llamada",
   "settingsRingToneSystem": "Predeterminado del teléfono",
   "settingsRouteBluetooth": "Bluetooth o auriculares",

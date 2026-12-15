@@ -1030,7 +1030,6 @@
   "settingsRemove": "Odebrat z tohoto telefonu",
   "settingsRemoveText": "Aplikace se odhlásí a zapomene tuto ústřednu. Později ji můžeš přidat znovu.",
   "settingsRemoveTitle": "Odebrat {name}?",
-  "settingsRingMacOutput": "Mac zvoní na svém vlastním zvukovém výstupu.",
   "settingsRingTone": "Vyzvánění",
   "settingsRingToneSystem": "Výchozí v telefonu",
   "settingsRouteBluetooth": "Bluetooth nebo sluchátka",

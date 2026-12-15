@@ -1030,7 +1030,6 @@
   "settingsRemove": "Retirer de ce téléphone",
   "settingsRemoveText": "L’application se déconnecte et oublie ce standard. Vous pourrez l’ajouter de nouveau plus tard.",
   "settingsRemoveTitle": "Retirer {name} ?",
-  "settingsRingMacOutput": "Un Mac sonne sur sa propre sortie audio.",
   "settingsRingTone": "Sonnerie",
   "settingsRingToneSystem": "Par défaut du téléphone",
   "settingsRouteBluetooth": "Bluetooth ou casque",

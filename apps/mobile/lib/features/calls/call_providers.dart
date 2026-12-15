@@ -52,11 +52,11 @@ final connectivityMonitorProvider = Provider<ce.ConnectivityMonitor>((ref) {
   return monitor;
 });
 
-/// The system's own sound player on Windows and Linux (the ring tones,
-/// and the outputs they can ring on); none elsewhere.
+/// The system's own sound player on a computer (the ring tones, and the
+/// outputs they can ring on); none on a phone.
 final soundPlayerProvider = Provider<SoundPlayer?>(
   (ref) => switch (defaultTargetPlatform) {
-    TargetPlatform.windows => WindowsSoundPlayer(),
+    TargetPlatform.windows || TargetPlatform.macOS => ChannelSoundPlayer(),
     TargetPlatform.linux => LinuxSoundPlayer(),
     _ => null,
   },
@@ -85,8 +85,8 @@ final soundDevicesProvider = FutureProvider<List<SoundDevice>>((ref) async {
 });
 
 /// Ringback, ringtone and speaker test tone player.
-/// The tone player of Windows and Linux: the system's own sound player, the
-/// ringer on the output picked in Settings.
+/// The tone player of a computer: the system's own sound player, the ringer
+/// on the output picked in Settings.
 DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
   ref.read(soundPlayerProvider)!,
   // A call that rings right after the start waits for the saved settings
@@ -102,10 +102,10 @@ DesktopTonePlayer desktopTonePlayer(Ref ref) => DesktopTonePlayer(
 );
 
 final callTonePlayerProvider = Provider<CallTonePlayer>((ref) {
-  // just_audio plays on Android, iOS and macOS; Windows and Linux play the
-  // tones with the system's own player.
+  // just_audio plays on Android and iOS; a computer plays the tones with
+  // the system's own player, the ringer on the output picked in Settings.
   final fallback = switch (defaultTargetPlatform) {
-    TargetPlatform.windows || TargetPlatform.linux => desktopTonePlayer(ref),
+    TargetPlatform.windows || TargetPlatform.linux || TargetPlatform.macOS => desktopTonePlayer(ref),
     _ => JustAudioCallTonePlayer(),
   };
   final player = TelecomCallTonePlayer(

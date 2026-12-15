@@ -6319,12 +6319,6 @@ abstract class AppLocalizations {
   /// **'Remove {name}?'**
   String settingsRemoveTitle(String name);
 
-  /// Product key mobile.settings.ring_mac_output
-  ///
-  /// In en, this message translates to:
-  /// **'A Mac rings on its own sound output.'**
-  String get settingsRingMacOutput;
-
   /// Product key webcaller.settings.ring_tone
   ///
   /// In en, this message translates to:

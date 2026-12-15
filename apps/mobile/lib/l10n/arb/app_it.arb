@@ -1030,7 +1030,6 @@
   "settingsRemove": "Rimuovi da questo telefono",
   "settingsRemoveText": "L’app si disconnette e dimentica questo centralino. Puoi aggiungerlo di nuovo più tardi.",
   "settingsRemoveTitle": "Rimuovere {name}?",
-  "settingsRingMacOutput": "Un Mac squilla sulla propria uscita audio.",
   "settingsRingTone": "Suoneria",
   "settingsRingToneSystem": "Predefinita del telefono",
   "settingsRouteBluetooth": "Bluetooth o auricolare",

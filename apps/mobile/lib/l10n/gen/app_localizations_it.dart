@@ -3451,9 +3451,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get settingsRingMacOutput => 'Un Mac squilla sulla propria uscita audio.';
-
-  @override
   String get settingsRingTone => 'Suoneria';
 
   @override

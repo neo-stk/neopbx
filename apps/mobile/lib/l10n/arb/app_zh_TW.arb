@@ -1030,7 +1030,6 @@
   "settingsRemove": "從這支手機移除",
   "settingsRemoveText": "App 會登出並忘記這個電話系統。你之後可以再新增。",
   "settingsRemoveTitle": "移除 {name}？",
-  "settingsRingMacOutput": "Mac 會在本機的聲音輸出響鈴。",
   "settingsRingTone": "鈴聲",
   "settingsRingToneSystem": "手機預設",
   "settingsRouteBluetooth": "藍牙或耳機",

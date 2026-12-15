@@ -48,8 +48,10 @@ abstract interface class SoundPlayer {
 }
 
 /// Windows: `PlaySound` in the runner (`windows/runner/desktop_sound.cpp`).
-class WindowsSoundPlayer implements SoundPlayer {
-  WindowsSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+/// macOS: an AVAudioEngine on the chosen output (`DesktopSoundPlugin` in
+/// `macos/Runner/AppDelegate.swift`, #1502). Both on one channel.
+class ChannelSoundPlayer implements SoundPlayer {
+  ChannelSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
     // The runner says when a ring on the chosen output went over to the
     // system's own (unplugged during the ring), or could not go on at all.
     _channel.setMethodCallHandler((call) async {
