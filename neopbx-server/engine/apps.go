@@ -94,9 +94,10 @@ func (c *Call) CallerNumber() string {
 
 // LineParty is who is on the line now as the caller (Call.LineCaller).
 type LineParty struct {
-	// Number takes CallerNumber's form: the extension's number for a
-	// person of the phone system, E.164 from outside, "" when the caller
-	// hid it.
+	// Number is the extension's number for a person of the phone system,
+	// also one who answered on their own mobile; E.164 for a party from
+	// outside; "" when the caller hid it, wherever they came from. Name is
+	// "" then too.
 	Number, Name string
 	// ExtensionID is set for a person of the phone system.
 	ExtensionID string
@@ -110,11 +111,24 @@ type LineParty struct {
 func (c *Call) LineCaller() LineParty {
 	l := c.caller
 	if l == nil || len(c.legs) == 0 || l == c.legs[0] {
-		return LineParty{Number: c.CallerNumber(), Name: c.rec.From.Name, ExtensionID: c.rec.From.ExtensionID, Original: true}
+		name := c.rec.From.Name
+		if c.rec.Anonymous {
+			name = ""
+		}
+		return LineParty{Number: c.CallerNumber(), Name: name, ExtensionID: c.rec.From.ExtensionID, Original: true}
+	}
+	switch {
+	case l.anonymous:
+		return LineParty{}
+	case l.mobileOf.ID != "":
+		return LineParty{Number: l.mobileOf.Number, Name: l.mobileOf.Name, ExtensionID: l.mobileOf.ID}
 	}
 	p := c.partyOf(l)
 	if p.Extension != "" {
 		return LineParty{Number: p.Extension, Name: p.Name, ExtensionID: p.ExtensionID}
+	}
+	if l.e164 != "" {
+		p.Number = l.e164
 	}
 	return LineParty{Number: p.Number, Name: p.Name}
 }

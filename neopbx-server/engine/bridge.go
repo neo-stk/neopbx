@@ -148,6 +148,10 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	}
 	c.rec.From = Party{Number: shown, Name: ch.Caller.Name, TrunkID: t.ID}
 	c.caller.Number = shown
+	c.caller.anonymous = c.rec.Anonymous
+	if strings.HasPrefix(caller, "+") {
+		c.caller.e164 = caller
+	}
 	c.shownNumber = shown
 	if !c.rec.Anonymous {
 		c.Do("set caller id", func(ctx context.Context, p asterisk.Port) error {
