@@ -1295,12 +1295,46 @@ Who else can use the install key and the session on the same computer:
   desktop release (at most 10 pages), so server releases after it do not hide it. The channel is
   the signed manifest's `prerelease`: on the stable channel a release whose manifest says
   pre-release is refused, whatever GitHub's unsigned flag says, and a manifest without it is
-  refused on both. It looks again while a release waits: one withdrawn or replaced meanwhile
-  goes, with its files.
+  refused on both. The list is read entry by entry: an entry the app cannot use is left out, the
+  others stay. Package names are the package scripts' own (`-windows-x64.exe`/`.msi`,
+  `-macos-universal.dmg`, `-linux-amd64.deb`, `-linux-x86_64.rpm` and `.AppImage`), the
+  architecture read as x64 for x64, x86_64 and amd64, arm64 for arm64 and aarch64, and the
+  universal disk image for both on macOS. It looks again while a release waits: one withdrawn or
+  replaced meanwhile goes, with its files. An administrator's policy file switches updates off
+  (`"updates": false`) or fixes the channel (`"update_channel": "stable"` or `"prerelease"`);
+  nothing a phone system says reaches either.
   The update installs when the person quits from the tray or presses "Install version …" in
-  Settings, and never while a call runs; one install at a time, and a call that comes while the
-  installer is handed the package wins: the app quits for the update once that call has ended.
-  The install quits the app itself, so the tray's Quit does not quit twice.
+  Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
+  handed to the phone system, and with Quit's question when printouts wait in the fax printer,
+  which stays paused until the install has started. One install at a time; a call that comes
+  while the installer is handed the package wins: the app quits for the update once that call has
+  ended. The install quits the app itself, so the tray's Quit does not quit twice. An install
+  step that does not start says so in Settings ("Version X could not be installed. NeoPBX keeps
+  running as it is."), writes a line to the log, lets the fax printer go on, and Quit quits as
+  usual; that version is not offered again.
+
+  How each package installs:
+  - Windows installer (exe, for one person): a helper started by the app (Windows' own
+    PowerShell, by its full path, without a window) waits until the app and every fax printer
+    program of the install folder have ended, runs the installer silently, and starts the app
+    again, in the tray when it was there, so calls ring again. When the app or a fax printer
+    program does not end, nothing is installed. What happened is left in
+    `%LOCALAPPDATA%\NeoPBX\update-result`, and the next start says a failure in Settings.
+  - MSI (for the whole computer): not updated from a person's account. Without administrator
+    rights Settings says "Version X is out. Your administrator installs it on this computer.", and
+    nothing is downloaded. For an administrator, "Install version …" asks for the raised rights
+    once. The raised step copies the package with its signed list into a new folder under
+    `%ProgramData%\NeoPBX\updates` that only administrators and the system can write, has the fax
+    printer program of the install folder check it there against the release key
+    (`neopbx-fax-printer check-update`), and refuses while NeoPBX runs in another person's session
+    ("Someone else on this computer has NeoPBX open."). Only then the app quits; the raised step
+    waits for it and its fax printer programs, runs Windows' own msiexec on the checked copy, and
+    the app starts again. An upgrade keeps the server an administrator preset (#1838).
+  - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
+    app has ended, in the tray when it was there. An AppImage in a folder the account cannot change
+    (put in /opt by root) is not offered: Settings says to move it.
+  - Disk image, deb, rpm: the system's own opener (`/usr/bin/open`, `/usr/bin/xdg-open`) shows the
+    package, and the system's installer asks the person; the app keeps running.
 
   It fetches only over https from GitHub's hosts (`updateHosts`), each redirect checked by hand;
   the release list, manifest and signature are read with small caps and a deadline, the package
