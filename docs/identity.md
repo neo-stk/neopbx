@@ -483,12 +483,15 @@ fails for a route that reaches the stores of these settings without saying so.
 A person's name, a token's name and the mail sender's name may not hold what a mail program turns
 into a link: anything with a scheme such as `https://` or `mailto:`, with `www.`, or a host name
 followed by a path (400 `name_has_link`), since sign-in and security mails carry them. Plain dotted
-names such as "J.Robert" and mail addresses stay; a sign-in mail shows names as the account holder
-wrote them. A new username may not start with `www.`. A directory or provider that sends a name with
+names such as "J.Robert" can be saved. A mail that names a token, an app or a passkey shows the name
+only when it holds nothing a mail program may link: no `@`, no word with a dot that looks like a
+host name, no bracketed address, no digits with dots, no scheme and no `www.`. Otherwise it says "an
+API token", "an app" or "a passkey" in the reader's language (decision P151c). Usernames show as
+they are. A new username may not start with `www.`. A directory or provider that sends a name with
 a link leaves the account's name as it was, and a mail to an account whose name still holds one
 greets the username (decisions P151, P151b). A name the server builds itself, such as a
-click-to-call token's from the browser extension's name, leaves such a part out instead. A provider accounts still sign in through cannot be removed
-(`provider_in_use`).
+click-to-call token's from the browser extension's name, leaves such a part out instead. A provider
+accounts still sign in through cannot be removed (`provider_in_use`).
 
 The directory's settings are the row `ldap.directory` of `server_config`; the providers are rows
 of `oidc_providers`.

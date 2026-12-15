@@ -9240,6 +9240,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Twoje konto {username} zostało skonfigurowane za pomocą zaproszenia w aplikacji {name}.",
+        "lead_app_unnamed": "Twoje konto {username} zostało skonfigurowane za pomocą zaproszenia w aplikacji.",
         "lead_browser": "Za pomocą zaproszenia wybrano hasło do twojego konta {username}.",
         "not_you": "Jeśli to nie ty, powiedz o tym teraz administratorowi. Może zakończyć tę sesję i wysłać ci nowy link.",
         "subject": "Twoje konto zostało skonfigurowane"
@@ -9334,7 +9335,6 @@
         "transcript_subject": "Twój czat z {name}",
         "you": "Ty"
       },
-      "name_left_out": "(nazwa pominięta: zawiera link)",
       "new_sign_in": {
         "lead": "Ktoś zalogował się na {username} z przeglądarki, której wcześniej nie używano z tym kontem.",
         "subject": "Nowe logowanie na Twoje konto"
@@ -9372,12 +9372,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Klucz dostępu {name} został dodany do {username}.",
+        "lead_passkey_unnamed": "Do {username} dodano klucz dostępu.",
         "lead_totp": "Aplikacja uwierzytelniająca potwierdza teraz logowania na {username}.",
         "subject": "Do Twojego konta dodano drugi składnik"
       },
       "second_factor_removed": {
         "lead_admin": "Administrator usunął aplikację uwierzytelniającą i klucze dostępu dla {username}.",
         "lead_passkey": "Klucz dostępu {name} został usunięty z {username}.",
+        "lead_passkey_unnamed": "Z {username} usunięto klucz dostępu.",
         "lead_totp": "Aplikacja uwierzytelniająca nie potwierdza już logowań na {username}.",
         "subject": "Z Twojego konta usunięto drugi składnik"
       },
@@ -9392,6 +9394,7 @@
       },
       "settings_by_token": {
         "lead": "Token API {name} użytkownika {username} zmienił: {setting}. Te ustawienia decydują, dokąd trafiają logowania i resetowanie haseł.",
+        "lead_unnamed": "Token API użytkownika {username} zmienił: {setting}. Te ustawienia decydują, dokąd trafiają logowania i resetowanie haseł.",
         "not_you": "Jeśli nie spodziewasz się tej zmiany, unieważnij token i sprawdź ustawienie w konsoli.",
         "setting_app_sign_in": "ustawienia logowania aplikacji na telefon i komputer",
         "setting_directory": "połączenie z katalogiem",
@@ -9418,6 +9421,7 @@
       },
       "token_created": {
         "lead": "Token API {name} został utworzony dla {username}. Może korzystać z API z uprawnieniami tego konta.",
+        "lead_unnamed": "Dla {username} utworzono token API. Może korzystać z API z uprawnieniami tego konta.",
         "not_you": "Jeśli to nie Ty go utworzyłeś, unieważnij go na stronie Tokeny API i powiadom administratora.",
         "subject": "Nowy token API dla Twojego konta"
       },

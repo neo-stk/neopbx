@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "{username} hesabın davetinle {name} uygulamasında kuruldu.",
+        "lead_app_unnamed": "{username} hesabın davetinle bir uygulamada kuruldu.",
         "lead_browser": "Davetinle {username} hesabın için bir parola seçildi.",
         "not_you": "Bu sen değilsen hemen yöneticine haber ver. Yönetici o oturumu sonlandırıp sana yeni bir bağlantı gönderebilir.",
         "subject": "Hesabın kuruldu"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "{name} ile sohbetiniz",
         "you": "Siz"
       },
-      "name_left_out": "(ad atlandı: bir bağlantı içeriyor)",
       "new_sign_in": {
         "lead": "Birisi {username} hesabında, bu hesapla daha önce kullanılmamış bir tarayıcıdan oturum açtı.",
         "subject": "Hesabınızda yeni oturum açma"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "{name} geçiş anahtarı {username} hesabına eklendi.",
+        "lead_passkey_unnamed": "{username} hesabına bir geçiş anahtarı eklendi.",
         "lead_totp": "Artık bir kimlik doğrulama uygulaması {username} hesabındaki oturum açmaları onaylıyor.",
         "subject": "Hesabınıza ikinci bir faktör eklendi"
       },
       "second_factor_removed": {
         "lead_admin": "Bir yönetici {username} hesabının kimlik doğrulama uygulamasını ve geçiş anahtarlarını kaldırdı.",
         "lead_passkey": "{name} geçiş anahtarı {username} hesabından kaldırıldı.",
+        "lead_passkey_unnamed": "{username} hesabından bir geçiş anahtarı kaldırıldı.",
         "lead_totp": "Kimlik doğrulama uygulaması artık {username} hesabındaki oturum açmaları onaylamıyor.",
         "subject": "Hesabınızdan ikinci bir faktör kaldırıldı"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "{username} kullanıcısının {name} API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
+        "lead_unnamed": "{username} kullanıcısının bir API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
         "not_you": "Bu değişikliği beklemiyorsanız anahtarı iptal edin ve ayarı konsolda kontrol edin.",
         "setting_app_sign_in": "telefon ve masaüstü uygulamalarının oturum açma ayarları",
         "setting_directory": "dizin bağlantısı",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "{name} API belirteci {username} için oluşturuldu. API'yi bu hesabın haklarıyla kullanabilir.",
+        "lead_unnamed": "{username} için bir API belirteci oluşturuldu. API'yi bu hesabın haklarıyla kullanabilir.",
         "not_you": "Bunu siz oluşturmadıysanız API belirteçleri sayfasında iptal edin ve yöneticinize haber verin.",
         "subject": "Hesabınız için yeni bir API belirteci"
       },

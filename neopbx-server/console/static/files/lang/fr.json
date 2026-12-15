@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Votre compte {username} a été configuré avec votre invitation dans l'application {name}.",
+        "lead_app_unnamed": "Votre compte {username} a été configuré avec votre invitation dans une application.",
         "lead_browser": "Un mot de passe a été choisi pour votre compte {username} avec votre invitation.",
         "not_you": "Si ce n'était pas vous, prévenez votre administrateur tout de suite. Il peut fermer cette session et vous envoyer un nouveau lien.",
         "subject": "Votre compte a été configuré"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Votre chat avec {name}",
         "you": "Vous"
       },
-      "name_left_out": "(nom omis : il contient un lien)",
       "new_sign_in": {
         "lead": "Quelqu'un s'est connecté à {username} depuis un navigateur qui n'avait jamais été utilisé avec ce compte.",
         "subject": "Nouvelle connexion à votre compte"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "La clé d'accès {name} a été ajoutée à {username}.",
+        "lead_passkey_unnamed": "Une clé d'accès a été ajoutée à {username}.",
         "lead_totp": "Une application d'authentification confirme désormais les connexions à {username}.",
         "subject": "Un second facteur a été ajouté à votre compte"
       },
       "second_factor_removed": {
         "lead_admin": "Un administrateur a retiré l'application d'authentification et les clés d'accès de {username}.",
         "lead_passkey": "La clé d'accès {name} a été retirée de {username}.",
+        "lead_passkey_unnamed": "Une clé d'accès a été retirée de {username}.",
         "lead_totp": "L'application d'authentification ne confirme plus les connexions à {username}.",
         "subject": "Un second facteur a été retiré de votre compte"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Le jeton d’API {name} de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
+        "lead_unnamed": "Un jeton d’API de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
         "not_you": "Si vous n’attendiez pas cette modification, révoquez le jeton et vérifiez le paramètre dans la console.",
         "setting_app_sign_in": "réglages de connexion des applis téléphone et bureau",
         "setting_directory": "connexion à l’annuaire",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Le jeton d'API {name} a été créé pour {username}. Il peut utiliser l'API avec les droits de ce compte.",
+        "lead_unnamed": "Un jeton d'API a été créé pour {username}. Il peut utiliser l'API avec les droits de ce compte.",
         "not_you": "Si vous ne l'avez pas créé, révoquez-le sur la page Jetons d'API et prévenez votre administrateur.",
         "subject": "Un nouveau jeton d'API pour votre compte"
       },

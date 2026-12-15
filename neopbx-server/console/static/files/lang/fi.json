@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Tilisi {username} otettiin käyttöön kutsullasi sovelluksessa {name}.",
+        "lead_app_unnamed": "Tilisi {username} otettiin käyttöön kutsullasi sovelluksessa.",
         "lead_browser": "Tilillesi {username} valittiin salasana kutsullasi.",
         "not_you": "Jos tämä et ollut sinä, kerro ylläpitäjälle heti. Hän voi lopettaa istunnon ja lähettää sinulle uuden linkin.",
         "subject": "Tilisi on otettu käyttöön"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Chattisi: {name}",
         "you": "Sinä"
       },
-      "name_left_out": "(nimi jätetty pois: se sisältää linkin)",
       "new_sign_in": {
         "lead": "Joku kirjautui tilille {username} selaimella, jota ei ole aiemmin käytetty tämän tilin kanssa.",
         "subject": "Uusi kirjautuminen tilillesi"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Pääsyavain {name} lisättiin tilille {username}.",
+        "lead_passkey_unnamed": "Tilille {username} lisättiin pääsyavain.",
         "lead_totp": "Todennussovellus vahvistaa nyt kirjautumiset tilille {username}.",
         "subject": "Tilillesi lisättiin toinen tunnistustapa"
       },
       "second_factor_removed": {
         "lead_admin": "Ylläpitäjä poisti tilin {username} todennussovelluksen ja pääsyavaimet.",
         "lead_passkey": "Pääsyavain {name} poistettiin tililtä {username}.",
+        "lead_passkey_unnamed": "Tililtä {username} poistettiin pääsyavain.",
         "lead_totp": "Todennussovellus ei enää vahvista kirjautumisia tilille {username}.",
         "subject": "Tililtäsi poistettiin toinen tunnistustapa"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Käyttäjän {username} API-tunnus {name} muutti kohdetta: {setting}. Nämä asetukset ratkaisevat, minne kirjautumiset ja salasanojen palautukset menevät.",
+        "lead_unnamed": "Käyttäjän {username} API-tunnus muutti kohdetta: {setting}. Nämä asetukset ratkaisevat, minne kirjautumiset ja salasanojen palautukset menevät.",
         "not_you": "Jos et odottanut tätä muutosta, peruuta tunnus ja tarkista asetus konsolissa.",
         "setting_app_sign_in": "puhelin- ja työpöytäsovellusten kirjautumisasetukset",
         "setting_directory": "hakemistoyhteys",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "API-tunnus {name} luotiin tilille {username}. Se voi käyttää APIa tämän tilin oikeuksilla.",
+        "lead_unnamed": "Tilille {username} luotiin API-tunnus. Se voi käyttää APIa tämän tilin oikeuksilla.",
         "not_you": "Jos et luonut sitä, mitätöi se API-tunnukset-sivulla ja kerro siitä ylläpitäjälle.",
         "subject": "Uusi API-tunnus tilillesi"
       },

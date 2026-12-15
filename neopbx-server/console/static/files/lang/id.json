@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Akun Anda {username} disiapkan dengan undangan Anda di aplikasi {name}.",
+        "lead_app_unnamed": "Akun Anda {username} disiapkan dengan undangan Anda di sebuah aplikasi.",
         "lead_browser": "Kata sandi untuk akun Anda {username} dipilih dengan undangan Anda.",
         "not_you": "Jika ini bukan Anda, segera beri tahu administrator. Mereka dapat mengakhiri sesi itu dan mengirim tautan baru.",
         "subject": "Akun Anda sudah disiapkan"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Chat Anda dengan {name}",
         "you": "Anda"
       },
-      "name_left_out": "(nama dihilangkan: berisi tautan)",
       "new_sign_in": {
         "lead": "Seseorang masuk ke {username} dari peramban yang belum pernah dipakai dengan akun ini.",
         "subject": "Masuk baru ke akun Anda"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Kunci sandi {name} ditambahkan ke {username}.",
+        "lead_passkey_unnamed": "Sebuah kunci sandi ditambahkan ke {username}.",
         "lead_totp": "Kini aplikasi autentikator mengonfirmasi setiap masuk ke {username}.",
         "subject": "Faktor kedua ditambahkan ke akun Anda"
       },
       "second_factor_removed": {
         "lead_admin": "Seorang administrator menghapus aplikasi autentikator dan kunci sandi milik {username}.",
         "lead_passkey": "Kunci sandi {name} dihapus dari {username}.",
+        "lead_passkey_unnamed": "Sebuah kunci sandi dihapus dari {username}.",
         "lead_totp": "Aplikasi autentikator tidak lagi mengonfirmasi masuk ke {username}.",
         "subject": "Faktor kedua dihapus dari akun Anda"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Token API {name} milik {username} mengubah: {setting}. Pengaturan ini menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan.",
+        "lead_unnamed": "Sebuah token API milik {username} mengubah: {setting}. Pengaturan ini menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan.",
         "not_you": "Jika Anda tidak mengharapkan perubahan ini, cabut token dan periksa pengaturannya di konsol.",
         "setting_app_sign_in": "pengaturan masuk aplikasi ponsel dan desktop",
         "setting_directory": "koneksi direktori",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Token API {name} dibuat untuk {username}. Token ini dapat memakai API dengan hak akun ini.",
+        "lead_unnamed": "Sebuah token API dibuat untuk {username}. Token ini dapat memakai API dengan hak akun ini.",
         "not_you": "Jika bukan Anda yang membuatnya, cabut token itu di halaman Token API dan beri tahu administrator Anda.",
         "subject": "Token API baru untuk akun Anda"
       },

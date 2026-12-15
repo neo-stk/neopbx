@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "A(z) {username} fiókod a meghívóddal lett beállítva a(z) {name} alkalmazásban.",
+        "lead_app_unnamed": "A(z) {username} fiókod a meghívóddal lett beállítva egy alkalmazásban.",
         "lead_browser": "A meghívóddal jelszót választottak a(z) {username} fiókodhoz.",
         "not_you": "Ha nem te voltál, szólj most a rendszergazdának. Le tudja zárni a munkamenetet, és új hivatkozást küldhet neked.",
         "subject": "A fiókod be lett állítva"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Csevegése: {name}",
         "you": "Ön"
       },
-      "name_left_out": "(név kihagyva: linket tartalmaz)",
       "new_sign_in": {
         "lead": "Valaki bejelentkezett ebbe: {username}, egy olyan böngészőből, amelyet ezzel a fiókkal még nem használtak.",
         "subject": "Új bejelentkezés a fiókodba"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "A(z) {name} jelkulcsot hozzáadták ehhez: {username}.",
+        "lead_passkey_unnamed": "Jelkulcsot adtak hozzá ehhez: {username}.",
         "lead_totp": "Mostantól egy hitelesítő alkalmazás erősíti meg a bejelentkezéseket ebbe: {username}.",
         "subject": "Második tényezőt adtak a fiókodhoz"
       },
       "second_factor_removed": {
         "lead_admin": "Egy rendszergazda eltávolította a(z) {username} hitelesítő alkalmazását és jelkulcsait.",
         "lead_passkey": "A(z) {name} jelkulcsot eltávolították innen: {username}.",
+        "lead_passkey_unnamed": "Jelkulcsot távolítottak el innen: {username}.",
         "lead_totp": "A hitelesítő alkalmazás már nem erősíti meg a bejelentkezéseket ebbe: {username}.",
         "subject": "Második tényezőt távolítottak el a fiókodból"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "{username} {name} nevű API-tokenje módosította: {setting}. Ezek a beállítások döntik el, hová mennek a bejelentkezések és a jelszó-visszaállítások.",
+        "lead_unnamed": "{username} egyik API-tokenje módosította: {setting}. Ezek a beállítások döntik el, hová mennek a bejelentkezések és a jelszó-visszaállítások.",
         "not_you": "Ha nem számított erre a módosításra, vonja vissza a tokent, és ellenőrizze a beállítást a konzolban.",
         "setting_app_sign_in": "a telefonos és asztali alkalmazások bejelentkezési beállításai",
         "setting_directory": "címtárkapcsolat",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "A(z) {name} API-tokent létrehozták ehhez: {username}. A fiók jogaival használhatja az API-t.",
+        "lead_unnamed": "API-tokent hoztak létre ehhez: {username}. A fiók jogaival használhatja az API-t.",
         "not_you": "Ha nem te hoztad létre, vond vissza az API-tokenek oldalon, és szólj a rendszergazdának.",
         "subject": "Új API-token a fiókodhoz"
       },

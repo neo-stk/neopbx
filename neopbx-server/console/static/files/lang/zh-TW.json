@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "你的帳號 {username} 已透過邀請在應用程式 {name} 中設定。",
+        "lead_app_unnamed": "你的帳號 {username} 已透過邀請在一個應用程式中設定。",
         "lead_browser": "已透過你的邀請為帳號 {username} 設定了密碼。",
         "not_you": "如果這不是你本人操作，請立即告知管理員。管理員可以結束該工作階段並傳送新連結給你。",
         "subject": "你的帳號已設定"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "你與 {name} 的聊天",
         "you": "你"
       },
-      "name_left_out": "（名稱已省略：其中含有連結）",
       "new_sign_in": {
         "lead": "有人使用先前未曾在此帳戶上用過的瀏覽器登入了 {username}。",
         "subject": "您的帳戶有新的登入"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "通行金鑰 {name} 已新增至 {username}。",
+        "lead_passkey_unnamed": "一個通行金鑰已新增至 {username}。",
         "lead_totp": "現在由驗證器應用程式確認 {username} 的登入。",
         "subject": "您的帳戶已新增第二因素"
       },
       "second_factor_removed": {
         "lead_admin": "管理員已移除 {username} 的驗證器應用程式和通行金鑰。",
         "lead_passkey": "通行金鑰 {name} 已從 {username} 移除。",
+        "lead_passkey_unnamed": "一個通行金鑰已從 {username} 移除。",
         "lead_totp": "驗證器應用程式不再確認 {username} 的登入。",
         "subject": "您的帳戶已移除一個第二因素"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "{username} 的 API 權杖 {name} 變更了：{setting}。這些設定決定登入和密碼重設的去向。",
+        "lead_unnamed": "{username} 的一個 API 權杖變更了：{setting}。這些設定決定登入和密碼重設的去向。",
         "not_you": "如果你沒有預期此變更，請撤銷該權杖並在主控台中檢查該設定。",
         "setting_app_sign_in": "手機與桌面應用程式的登入設定",
         "setting_directory": "目錄連線",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "已為 {username} 建立 API 權杖 {name}。它可以用此帳戶的權限使用 API。",
+        "lead_unnamed": "已為 {username} 建立一個 API 權杖。它可以用此帳戶的權限使用 API。",
         "not_you": "如果不是您建立的，請在 API 權杖頁面撤銷它並通知管理員。",
         "subject": "您的帳戶有新的 API 權杖"
       },

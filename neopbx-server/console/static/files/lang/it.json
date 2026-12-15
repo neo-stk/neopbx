@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Il tuo account {username} è stato configurato con il tuo invito nell'app {name}.",
+        "lead_app_unnamed": "Il tuo account {username} è stato configurato con il tuo invito in un'app.",
         "lead_browser": "Con il tuo invito è stata scelta una password per il tuo account {username}.",
         "not_you": "Se non sei stato tu, avvisa subito l'amministratore. Può chiudere quella sessione e inviarti un nuovo link.",
         "subject": "Il tuo account è stato configurato"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "La tua chat con {name}",
         "you": "Tu"
       },
-      "name_left_out": "(nome omesso: contiene un link)",
       "new_sign_in": {
         "lead": "Qualcuno ha effettuato l'accesso a {username} da un browser mai usato prima con questo account.",
         "subject": "Nuovo accesso al tuo account"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "La passkey {name} è stata aggiunta a {username}.",
+        "lead_passkey_unnamed": "È stata aggiunta una passkey a {username}.",
         "lead_totp": "Ora un'app di autenticazione conferma gli accessi a {username}.",
         "subject": "È stato aggiunto un secondo fattore al tuo account"
       },
       "second_factor_removed": {
         "lead_admin": "Un amministratore ha rimosso l'app di autenticazione e le passkey di {username}.",
         "lead_passkey": "La passkey {name} è stata rimossa da {username}.",
+        "lead_passkey_unnamed": "È stata rimossa una passkey da {username}.",
         "lead_totp": "L'app di autenticazione non conferma più gli accessi a {username}.",
         "subject": "È stato rimosso un secondo fattore dal tuo account"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Il token API {name} di {username} ha modificato: {setting}. Queste impostazioni decidono dove vanno gli accessi e i ripristini della password.",
+        "lead_unnamed": "Un token API di {username} ha modificato: {setting}. Queste impostazioni decidono dove vanno gli accessi e i ripristini della password.",
         "not_you": "Se non ti aspettavi questa modifica, revoca il token e controlla l’impostazione nella console.",
         "setting_app_sign_in": "impostazioni di accesso delle app per telefono e desktop",
         "setting_directory": "connessione alla directory",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Il token API {name} è stato creato per {username}. Può usare l'API con i diritti di questo account.",
+        "lead_unnamed": "È stato creato un token API per {username}. Può usare l'API con i diritti di questo account.",
         "not_you": "Se non l'hai creato tu, revocalo nella pagina Token API e avvisa il tuo amministratore.",
         "subject": "Un nuovo token API per il tuo account"
       },

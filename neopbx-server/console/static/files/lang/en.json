@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Your account {username} was set up with your invitation in the app {name}.",
+        "lead_app_unnamed": "Your account {username} was set up with your invitation in an app.",
         "lead_browser": "A password was chosen for your account {username} with your invitation.",
         "not_you": "If this was not you, tell your administrator now. They can end that session and send you a new link.",
         "subject": "Your account was set up"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Your chat with {name}",
         "you": "You"
       },
-      "name_left_out": "(name left out: it holds a link)",
       "new_sign_in": {
         "lead": "Someone signed in to {username} from a browser that was not used with this account before.",
         "subject": "New sign-in to your account"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "The passkey {name} was added to {username}.",
+        "lead_passkey_unnamed": "A passkey was added to {username}.",
         "lead_totp": "An authenticator app now confirms sign-ins to {username}.",
         "subject": "A second factor was added to your account"
       },
       "second_factor_removed": {
         "lead_admin": "An administrator removed the authenticator app and the passkeys of {username}.",
         "lead_passkey": "The passkey {name} was removed from {username}.",
+        "lead_passkey_unnamed": "A passkey was removed from {username}.",
         "lead_totp": "The authenticator app no longer confirms sign-ins to {username}.",
         "subject": "A second factor was removed from your account"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "The API token {name} of {username} changed the {setting}. These settings decide where sign-ins and password resets go.",
+        "lead_unnamed": "An API token of {username} changed the {setting}. These settings decide where sign-ins and password resets go.",
         "not_you": "If you did not expect this change, revoke the token and check the setting in the console.",
         "setting_app_sign_in": "sign-in settings of the phone and desktop apps",
         "setting_directory": "directory connection",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "The API token {name} was made for {username}. It can use the API with the rights of this account.",
+        "lead_unnamed": "An API token was made for {username}. It can use the API with the rights of this account.",
         "not_you": "If you did not make it, revoke it on the API tokens page and tell your administrator.",
         "subject": "A new API token for your account"
       },

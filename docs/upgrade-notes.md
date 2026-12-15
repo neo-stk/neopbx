@@ -36,11 +36,12 @@ up servers have to allow it once; the rest notice little. What changes:
 - A person's name, a token's name and the mail sender's name may not hold what a mail program
   turns into a link: anything with a scheme such as `https://` or `mailto:`, with `www.`, or a host
   name followed by a path (400 `name_has_link`). Plain dotted names such as "J.Robert" or "backup.sh"
-  stay, and so do mail addresses; a sign-in mail shows names as the account holder wrote them. A new
+  can be saved. A mail names a token, an app or a passkey only when the name holds nothing a mail
+  program may link (an `@`, a word with a dot that looks like a host name, a bracketed address,
+  digits with dots); otherwise it says "an API token", "an app" or "a passkey". A new
   username may not start with `www.`. The texts of sign-in mails carry no link, address or host name
   of their own (400 `mail_template_link`). Values saved before stay, and a save that keeps them goes
-  through, but mails leave out one that holds a link: a person is greeted by username, a token's
-  name is replaced, the sender shows the address alone, and a text with a link falls back to its
+  through, but mails leave out one that holds a link: a person is greeted by username, the sender shows the address alone, and a text with a link falls back to its
   default.
 - The name of a click-to-call token comes from the browser extension's name; a part that holds a
   link is left out of it, and the pairing always goes through.

@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Tài khoản {username} của bạn đã được thiết lập bằng lời mời trong ứng dụng {name}.",
+        "lead_app_unnamed": "Tài khoản {username} của bạn đã được thiết lập bằng lời mời trong một ứng dụng.",
         "lead_browser": "Một mật khẩu đã được chọn cho tài khoản {username} của bạn bằng lời mời.",
         "not_you": "Nếu đó không phải bạn, hãy báo ngay cho quản trị viên. Họ có thể kết thúc phiên đó và gửi cho bạn liên kết mới.",
         "subject": "Tài khoản của bạn đã được thiết lập"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Cuộc trò chuyện của bạn với {name}",
         "you": "Bạn"
       },
-      "name_left_out": "(đã bỏ tên: tên có chứa liên kết)",
       "new_sign_in": {
         "lead": "Có người đã đăng nhập vào {username} từ một trình duyệt chưa từng dùng với tài khoản này.",
         "subject": "Đăng nhập mới vào tài khoản của bạn"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Đã thêm khóa truy cập {name} vào {username}.",
+        "lead_passkey_unnamed": "Đã thêm một khóa truy cập vào {username}.",
         "lead_totp": "Giờ đây một ứng dụng xác thực sẽ xác nhận các lần đăng nhập vào {username}.",
         "subject": "Đã thêm yếu tố thứ hai vào tài khoản của bạn"
       },
       "second_factor_removed": {
         "lead_admin": "Một quản trị viên đã gỡ ứng dụng xác thực và các khóa truy cập của {username}.",
         "lead_passkey": "Đã gỡ khóa truy cập {name} khỏi {username}.",
+        "lead_passkey_unnamed": "Đã gỡ một khóa truy cập khỏi {username}.",
         "lead_totp": "Ứng dụng xác thực không còn xác nhận các lần đăng nhập vào {username}.",
         "subject": "Đã gỡ một yếu tố thứ hai khỏi tài khoản của bạn"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Mã API {name} của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
+        "lead_unnamed": "Một mã API của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
         "not_you": "Nếu bạn không mong đợi thay đổi này, hãy thu hồi mã và kiểm tra cài đặt trong bảng điều khiển.",
         "setting_app_sign_in": "cài đặt đăng nhập của ứng dụng điện thoại và máy tính",
         "setting_directory": "kết nối thư mục",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Token API {name} đã được tạo cho {username}. Token này có thể dùng API với quyền của tài khoản này.",
+        "lead_unnamed": "Một token API đã được tạo cho {username}. Token này có thể dùng API với quyền của tài khoản này.",
         "not_you": "Nếu bạn không tạo nó, hãy thu hồi trên trang Token API và báo cho quản trị viên.",
         "subject": "Token API mới cho tài khoản của bạn"
       },

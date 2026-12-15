@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Din konto {username} blev sat op med din invitation i appen {name}.",
+        "lead_app_unnamed": "Din konto {username} blev sat op med din invitation i en app.",
         "lead_browser": "Der blev valgt en adgangskode til din konto {username} med din invitation.",
         "not_you": "Hvis det ikke var dig, så sig det til din administrator nu. De kan afslutte sessionen og sende dig et nyt link.",
         "subject": "Din konto er sat op"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Din chat med {name}",
         "you": "Dig"
       },
-      "name_left_out": "(navn udeladt: det indeholder et link)",
       "new_sign_in": {
         "lead": "Nogen loggede ind på {username} fra en browser, der ikke er brugt med denne konto før.",
         "subject": "Nyt login på din konto"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Adgangsnøglen {name} er tilføjet til {username}.",
+        "lead_passkey_unnamed": "Der er tilføjet en adgangsnøgle til {username}.",
         "lead_totp": "En godkendelsesapp bekræfter nu login på {username}.",
         "subject": "Der er tilføjet en anden faktor til din konto"
       },
       "second_factor_removed": {
         "lead_admin": "En administrator har fjernet godkendelsesappen og adgangsnøglerne fra {username}.",
         "lead_passkey": "Adgangsnøglen {name} er fjernet fra {username}.",
+        "lead_passkey_unnamed": "Der er fjernet en adgangsnøgle fra {username}.",
         "lead_totp": "Godkendelsesappen bekræfter ikke længere login på {username}.",
         "subject": "Der er fjernet en anden faktor fra din konto"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "API-tokenet {name} fra {username} har ændret: {setting}. Disse indstillinger bestemmer, hvor logins og nulstillinger af adgangskoder går hen.",
+        "lead_unnamed": "Et API-token fra {username} har ændret: {setting}. Disse indstillinger bestemmer, hvor logins og nulstillinger af adgangskoder går hen.",
         "not_you": "Hvis du ikke ventede denne ændring, så tilbagekald tokenet og kontrollér indstillingen i konsollen.",
         "setting_app_sign_in": "logonindstillinger for telefon- og desktopapps",
         "setting_directory": "katalogforbindelse",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "API-tokenet {name} er oprettet til {username}. Det kan bruge API'et med denne kontos rettigheder.",
+        "lead_unnamed": "Der er oprettet et API-token til {username}. Det kan bruge API'et med denne kontos rettigheder.",
         "not_you": "Hvis du ikke har oprettet det, så tilbagekald det på siden API-tokens og giv din administrator besked.",
         "subject": "Et nyt API-token til din konto"
       },

@@ -29,3 +29,18 @@ func TestANameHoldsALinkOnlyWhereAMailProgramMakesOne(t *testing.T) {
 		t.Errorf("a plain dotted name: %q", got)
 	}
 }
+
+func TestAMailLeavesOutANameWithAnythingAMailProgramMayLink(t *testing.T) {
+	for _, name := range []string{"ops@fernhill", "backup.sh", "fernhill-it.example:8080", "pbx.example/x?y#z",
+		"Ben <ben.schulz>", "<ben>@x", "[2001:db8::1]", "[10.0.0.1]", "Wallboard v1.2", "203.0.113.9", "https://x", "www.x",
+		"mailto:ben", "J.Robert", "elsewhere​.example"} {
+		if !InMail(name) {
+			t.Errorf("%q stays in a mail", name)
+		}
+	}
+	for _, name := range []string{"Wallboard", "Laptop of Ben", "Click to call: Firefox", "Büro 2", "Ноутбук", "v2", "J. Robert"} {
+		if InMail(name) {
+			t.Errorf("%q is left out of a mail", name)
+		}
+	}
+}

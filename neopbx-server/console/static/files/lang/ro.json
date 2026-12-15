@@ -9239,6 +9239,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Contul tău {username} a fost configurat cu invitația ta în aplicația {name}.",
+        "lead_app_unnamed": "Contul tău {username} a fost configurat cu invitația ta într-o aplicație.",
         "lead_browser": "Cu invitația ta s-a ales o parolă pentru contul tău {username}.",
         "not_you": "Dacă nu ai fost tu, anunță acum administratorul. Poate închide sesiunea și îți poate trimite un link nou.",
         "subject": "Contul tău a fost configurat"
@@ -9333,7 +9334,6 @@
         "transcript_subject": "Chatul dvs. cu {name}",
         "you": "Dvs."
       },
-      "name_left_out": "(nume omis: conține un link)",
       "new_sign_in": {
         "lead": "Cineva s-a conectat la {username} dintr-un browser care nu a mai fost folosit cu acest cont.",
         "subject": "Conectare nouă la contul tău"
@@ -9371,12 +9371,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Cheia de acces {name} a fost adăugată la {username}.",
+        "lead_passkey_unnamed": "A fost adăugată o cheie de acces la {username}.",
         "lead_totp": "O aplicație de autentificare confirmă acum conectările la {username}.",
         "subject": "Contului tău i s-a adăugat un al doilea factor"
       },
       "second_factor_removed": {
         "lead_admin": "Un administrator a eliminat aplicația de autentificare și cheile de acces pentru {username}.",
         "lead_passkey": "Cheia de acces {name} a fost eliminată din {username}.",
+        "lead_passkey_unnamed": "A fost eliminată o cheie de acces din {username}.",
         "lead_totp": "Aplicația de autentificare nu mai confirmă conectările la {username}.",
         "subject": "Un al doilea factor a fost eliminat din contul tău"
       },
@@ -9391,6 +9393,7 @@
       },
       "settings_by_token": {
         "lead": "Tokenul API {name} al lui {username} a modificat: {setting}. Aceste setări decid unde ajung conectările și resetările parolelor.",
+        "lead_unnamed": "Un token API al lui {username} a modificat: {setting}. Aceste setări decid unde ajung conectările și resetările parolelor.",
         "not_you": "Dacă nu te așteptai la această modificare, revocă tokenul și verifică setarea în consolă.",
         "setting_app_sign_in": "setările de autentificare ale aplicațiilor de telefon și desktop",
         "setting_directory": "conexiunea la director",
@@ -9417,6 +9420,7 @@
       },
       "token_created": {
         "lead": "Tokenul API {name} a fost creat pentru {username}. Poate folosi API-ul cu drepturile acestui cont.",
+        "lead_unnamed": "A fost creat un token API pentru {username}. Poate folosi API-ul cu drepturile acestui cont.",
         "not_you": "Dacă nu l-ai creat tu, revocă-l pe pagina Tokenuri API și anunță-ți administratorul.",
         "subject": "Un token API nou pentru contul tău"
       },

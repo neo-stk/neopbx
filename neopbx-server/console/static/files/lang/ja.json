@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "あなたのアカウント {username} は、招待を使ってアプリ {name} で設定されました。",
+        "lead_app_unnamed": "あなたのアカウント {username} は、招待を使ってアプリで設定されました。",
         "lead_browser": "招待を使って、あなたのアカウント {username} のパスワードが設定されました。",
         "not_you": "心当たりがない場合は、すぐに管理者に知らせてください。管理者はそのセッションを終了し、新しいリンクを送れます。",
         "subject": "アカウントが設定されました"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "{name} とのチャット",
         "you": "あなた"
       },
-      "name_left_out": "(名前は省略: リンクを含むため)",
       "new_sign_in": {
         "lead": "このアカウントでこれまで使われていないブラウザーから {username} にサインインがありました。",
         "subject": "アカウントへの新しいサインイン"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "パスキー {name} が {username} に追加されました。",
+        "lead_passkey_unnamed": "パスキーが {username} に追加されました。",
         "lead_totp": "今後は認証アプリが {username} へのサインインを確認します。",
         "subject": "アカウントに 2 つ目の要素が追加されました"
       },
       "second_factor_removed": {
         "lead_admin": "管理者が {username} の認証アプリとパスキーを削除しました。",
         "lead_passkey": "パスキー {name} が {username} から削除されました。",
+        "lead_passkey_unnamed": "パスキーが {username} から削除されました。",
         "lead_totp": "認証アプリは {username} へのサインインを確認しなくなりました。",
         "subject": "アカウントから 2 つ目の要素が削除されました"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "{username} の API トークン {name} が次を変更しました: {setting}。これらの設定は、サインインとパスワードのリセットの行き先を決めます。",
+        "lead_unnamed": "{username} の API トークンが次を変更しました: {setting}。これらの設定は、サインインとパスワードのリセットの行き先を決めます。",
         "not_you": "この変更に心当たりがない場合は、トークンを取り消し、コンソールで設定を確認してください。",
         "setting_app_sign_in": "電話・デスクトップアプリのサインイン設定",
         "setting_directory": "ディレクトリ接続",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "{username} 用に API トークン {name} が作成されました。このアカウントの権限で API を使えます。",
+        "lead_unnamed": "{username} 用に API トークンが作成されました。このアカウントの権限で API を使えます。",
         "not_you": "作成した覚えがない場合は、API トークンのページで取り消し、管理者に知らせてください。",
         "subject": "アカウントの新しい API トークン"
       },

@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "你的账户 {username} 已通过邀请在应用 {name} 中设置。",
+        "lead_app_unnamed": "你的账户 {username} 已通过邀请在一个应用中设置。",
         "lead_browser": "已通过你的邀请为账户 {username} 设置了密码。",
         "not_you": "如果这不是你本人操作，请立即告知管理员。管理员可以结束该会话并给你发送新链接。",
         "subject": "你的账户已设置"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "你与 {name} 的聊天",
         "you": "你"
       },
-      "name_left_out": "（名称已省略：其中含有链接）",
       "new_sign_in": {
         "lead": "有人使用此前未在此账户上用过的浏览器登录了 {username}。",
         "subject": "你的账户有新的登录"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "通行密钥 {name} 已添加到 {username}。",
+        "lead_passkey_unnamed": "一个通行密钥已添加到 {username}。",
         "lead_totp": "现在由身份验证器应用确认 {username} 的登录。",
         "subject": "你的账户已添加第二因素"
       },
       "second_factor_removed": {
         "lead_admin": "管理员已移除 {username} 的身份验证器应用和通行密钥。",
         "lead_passkey": "通行密钥 {name} 已从 {username} 移除。",
+        "lead_passkey_unnamed": "一个通行密钥已从 {username} 移除。",
         "lead_totp": "身份验证器应用不再确认 {username} 的登录。",
         "subject": "你的账户已移除一个第二因素"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "{username} 的 API 令牌 {name} 更改了：{setting}。这些设置决定登录和密码重置的去向。",
+        "lead_unnamed": "{username} 的一个 API 令牌更改了：{setting}。这些设置决定登录和密码重置的去向。",
         "not_you": "如果你没有预料到此更改，请撤销该令牌并在控制台中检查该设置。",
         "setting_app_sign_in": "手机和桌面应用的登录设置",
         "setting_directory": "目录连接",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "已为 {username} 创建 API 令牌 {name}。它可以用此账户的权限使用 API。",
+        "lead_unnamed": "已为 {username} 创建一个 API 令牌。它可以用此账户的权限使用 API。",
         "not_you": "如果不是你创建的，请在 API 令牌页面撤销它并告知管理员。",
         "subject": "你的账户有新的 API 令牌"
       },

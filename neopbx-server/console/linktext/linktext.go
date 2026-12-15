@@ -5,9 +5,11 @@
 // person's name, a token's name, the mail sender's name, a name the
 // server builds) may hold nothing a mail program turns into a link: a
 // scheme, www., or a host followed by a path (InName); plain dotted names
-// such as "J.Robert" or "backup.sh" stay (decisions P151a, P151b). It is a
-// leaf package: the mail service, the accounts, the tokens and the
-// templates all use it.
+// such as "J.Robert" or "backup.sh" stay (decisions P151a, P151b). A
+// mail shows a token's, a client's or a device's name only when it holds
+// nothing a mail program may link (InMail, decision P151c). It is a leaf
+// package: the mail service, the accounts, the tokens and the templates
+// all use it.
 package linktext
 
 import (
@@ -40,6 +42,20 @@ func FreeName(text, fallback string) string {
 		return fallback
 	}
 	return text
+}
+
+// mailLink finds, beyond Has, what a mail program may link in a name: an
+// @ anywhere, a bracketed address, and digits with dots.
+var mailLink = regexp.MustCompile(`@|<[^<>]*[.:/@][^<>]*>|\[[^\[\]]*[.:][^\[\]]*\]|\d+(?:\.\d+)+`)
+
+// InMail reports whether a mail must leave a free name out: a token's, a
+// client's or a device's name that holds anything a mail program may link
+// (Has: a scheme, www., a host-shaped word with a dot and whatever follows
+// it, an IP address), an @, a bracketed address or digits with dots. The
+// mail then says "a token" or "a client" instead. It is stricter than the
+// rule at save (InName), which keeps names like "backup.sh" and "v1.2".
+func InMail(text string) bool {
+	return Has(text) || mailLink.MatchString(plain(text))
 }
 
 // Has reports whether a text holds a link. Invisible format characters (a

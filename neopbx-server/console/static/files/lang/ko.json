@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "계정 {username}이(가) 초대를 통해 앱 {name}에서 설정되었습니다.",
+        "lead_app_unnamed": "계정 {username}이(가) 초대를 통해 앱에서 설정되었습니다.",
         "lead_browser": "초대를 통해 계정 {username}의 비밀번호가 정해졌습니다.",
         "not_you": "본인이 아니라면 지금 관리자에게 알리세요. 관리자가 그 세션을 끝내고 새 링크를 보낼 수 있습니다.",
         "subject": "계정이 설정되었습니다"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "{name}와(과)의 채팅",
         "you": "나"
       },
-      "name_left_out": "(이름 생략: 링크가 들어 있음)",
       "new_sign_in": {
         "lead": "이 계정에서 사용된 적 없는 브라우저로 누군가 {username}에 로그인했습니다.",
         "subject": "계정에 새 로그인"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "패스키 {name}이(가) {username}에 추가되었습니다.",
+        "lead_passkey_unnamed": "패스키가 {username}에 추가되었습니다.",
         "lead_totp": "이제 인증 앱이 {username}의 로그인을 확인합니다.",
         "subject": "계정에 두 번째 인증 수단이 추가되었습니다"
       },
       "second_factor_removed": {
         "lead_admin": "관리자가 {username}의 인증 앱과 패스키를 제거했습니다.",
         "lead_passkey": "패스키 {name}이(가) {username}에서 제거되었습니다.",
+        "lead_passkey_unnamed": "패스키가 {username}에서 제거되었습니다.",
         "lead_totp": "인증 앱이 더 이상 {username}의 로그인을 확인하지 않습니다.",
         "subject": "계정에서 두 번째 인증 수단이 제거되었습니다"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "{username}의 API 토큰 {name}이(가) 다음을 변경했습니다: {setting}. 이 설정은 로그인과 비밀번호 재설정이 어디로 가는지 결정합니다.",
+        "lead_unnamed": "{username}의 API 토큰이 다음을 변경했습니다: {setting}. 이 설정은 로그인과 비밀번호 재설정이 어디로 가는지 결정합니다.",
         "not_you": "예상하지 못한 변경이라면 토큰을 취소하고 콘솔에서 설정을 확인하세요.",
         "setting_app_sign_in": "휴대폰 및 데스크톱 앱의 로그인 설정",
         "setting_directory": "디렉터리 연결",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "{username}용 API 토큰 {name}이(가) 만들어졌습니다. 이 계정의 권한으로 API를 사용할 수 있습니다.",
+        "lead_unnamed": "{username}용 API 토큰이 만들어졌습니다. 이 계정의 권한으로 API를 사용할 수 있습니다.",
         "not_you": "직접 만들지 않았다면 API 토큰 페이지에서 취소하고 관리자에게 알리세요.",
         "subject": "계정의 새 API 토큰"
       },

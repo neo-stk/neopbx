@@ -9239,6 +9239,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Váš účet {username} byl nastaven pomocí pozvánky v aplikaci {name}.",
+        "lead_app_unnamed": "Váš účet {username} byl nastaven pomocí pozvánky v aplikaci.",
         "lead_browser": "Pomocí vaší pozvánky bylo pro účet {username} zvoleno heslo.",
         "not_you": "Pokud jste to nebyli vy, hned to řekněte správci. Může tu relaci ukončit a poslat vám nový odkaz.",
         "subject": "Váš účet byl nastaven"
@@ -9333,7 +9334,6 @@
         "transcript_subject": "Váš chat s {name}",
         "you": "Vy"
       },
-      "name_left_out": "(jméno vynecháno: obsahuje odkaz)",
       "new_sign_in": {
         "lead": "Někdo se přihlásil k {username} z prohlížeče, který s tímto účtem dosud nebyl použit.",
         "subject": "Nové přihlášení k vašemu účtu"
@@ -9371,12 +9371,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Přístupový klíč {name} byl přidán k {username}.",
+        "lead_passkey_unnamed": "K {username} byl přidán přístupový klíč.",
         "lead_totp": "Ověřovací aplikace nyní potvrzuje přihlášení k {username}.",
         "subject": "K vašemu účtu byl přidán druhý faktor"
       },
       "second_factor_removed": {
         "lead_admin": "Správce odebral ověřovací aplikaci a přístupové klíče účtu {username}.",
         "lead_passkey": "Přístupový klíč {name} byl odebrán z {username}.",
+        "lead_passkey_unnamed": "Z {username} byl odebrán přístupový klíč.",
         "lead_totp": "Ověřovací aplikace už nepotvrzuje přihlášení k {username}.",
         "subject": "Z vašeho účtu byl odebrán druhý faktor"
       },
@@ -9391,6 +9393,7 @@
       },
       "settings_by_token": {
         "lead": "Token API {name} uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
+        "lead_unnamed": "Token API uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
         "not_you": "Pokud jste tuto změnu nečekali, odvolejte token a zkontrolujte nastavení v konzoli.",
         "setting_app_sign_in": "nastavení přihlášení telefonních a desktopových aplikací",
         "setting_directory": "připojení k adresáři",
@@ -9417,6 +9420,7 @@
       },
       "token_created": {
         "lead": "Token API {name} byl vytvořen pro {username}. Může používat API s oprávněními tohoto účtu.",
+        "lead_unnamed": "Pro {username} byl vytvořen token API. Může používat API s oprávněními tohoto účtu.",
         "not_you": "Pokud jste ho nevytvořili vy, zrušte ho na stránce API tokeny a dejte vědět správci.",
         "subject": "Nový token API pro váš účet"
       },

@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Dein Konto {username} wurde mit deiner Einladung in der App {name} eingerichtet.",
+        "lead_app_unnamed": "Dein Konto {username} wurde mit deiner Einladung in einer App eingerichtet.",
         "lead_browser": "Mit deiner Einladung wurde ein Passwort für dein Konto {username} gewählt.",
         "not_you": "Wenn du das nicht warst, sag sofort deinem Administrator Bescheid. Er kann die Sitzung beenden und dir einen neuen Link schicken.",
         "subject": "Dein Konto wurde eingerichtet"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Dein Chat mit {name}",
         "you": "Du"
       },
-      "name_left_out": "(Name ausgelassen: Er enthält einen Link)",
       "new_sign_in": {
         "lead": "Jemand hat sich bei {username} mit einem Browser angemeldet, der mit diesem Konto noch nicht benutzt wurde.",
         "subject": "Neue Anmeldung bei deinem Konto"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Der Passkey {name} wurde zu {username} hinzugefügt.",
+        "lead_passkey_unnamed": "Zu {username} wurde ein Passkey hinzugefügt.",
         "lead_totp": "Eine Authenticator-App bestätigt jetzt Anmeldungen bei {username}.",
         "subject": "Deinem Konto wurde ein zweiter Faktor hinzugefügt"
       },
       "second_factor_removed": {
         "lead_admin": "Ein Administrator hat die Authenticator-App und die Passkeys von {username} entfernt.",
         "lead_passkey": "Der Passkey {name} wurde von {username} entfernt.",
+        "lead_passkey_unnamed": "Von {username} wurde ein Passkey entfernt.",
         "lead_totp": "Die Authenticator-App bestätigt keine Anmeldungen bei {username} mehr.",
         "subject": "Ein zweiter Faktor wurde von deinem Konto entfernt"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Das API-Token {name} von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
+        "lead_unnamed": "Ein API-Token von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
         "not_you": "Wenn du diese Änderung nicht erwartet hast, widerrufe das Token und prüfe die Einstellung in der Konsole.",
         "setting_app_sign_in": "Anmeldeeinstellungen der Telefon- und Desktop-Apps",
         "setting_directory": "Verzeichnisverbindung",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Das API-Token {name} wurde für {username} erstellt. Es kann die API mit den Rechten dieses Kontos nutzen.",
+        "lead_unnamed": "Für {username} wurde ein API-Token erstellt. Es kann die API mit den Rechten dieses Kontos nutzen.",
         "not_you": "Wenn du es nicht erstellt hast, widerrufe es auf der Seite API-Tokens und sag deinem Administrator Bescheid.",
         "subject": "Ein neues API-Token für dein Konto"
       },

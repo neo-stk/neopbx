@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "A sua conta {username} foi configurada com o seu convite no app {name}.",
+        "lead_app_unnamed": "A sua conta {username} foi configurada com o seu convite numa app.",
         "lead_browser": "Foi escolhida uma senha para a sua conta {username} com o seu convite.",
         "not_you": "Se não foi você, avise já o seu administrador. Ele pode encerrar essa sessão e enviar um link novo.",
         "subject": "A sua conta foi configurada"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Seu chat com {name}",
         "you": "Você"
       },
-      "name_left_out": "(nome omitido: contém uma ligação)",
       "new_sign_in": {
         "lead": "Alguém iniciou sessão em {username} a partir de um navegador que ainda não tinha sido usado com esta conta.",
         "subject": "Novo início de sessão na sua conta"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "A chave de acesso {name} foi adicionada a {username}.",
+        "lead_passkey_unnamed": "Foi adicionada uma chave de acesso a {username}.",
         "lead_totp": "Uma aplicação de autenticação passa a confirmar os inícios de sessão em {username}.",
         "subject": "Foi adicionado um segundo fator à sua conta"
       },
       "second_factor_removed": {
         "lead_admin": "Um administrador removeu a aplicação de autenticação e as chaves de acesso de {username}.",
         "lead_passkey": "A chave de acesso {name} foi removida de {username}.",
+        "lead_passkey_unnamed": "Foi removida uma chave de acesso de {username}.",
         "lead_totp": "A aplicação de autenticação deixou de confirmar os inícios de sessão em {username}.",
         "subject": "Foi removido um segundo fator da sua conta"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "O token de API {name} de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",
+        "lead_unnamed": "Um token de API de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",
         "not_you": "Se não esperava esta alteração, revogue o token e verifique a definição na consola.",
         "setting_app_sign_in": "definições de início de sessão das apps de telemóvel e computador",
         "setting_directory": "ligação ao diretório",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "O token de API {name} foi criado para {username}. Pode usar a API com os direitos desta conta.",
+        "lead_unnamed": "Foi criado um token de API para {username}. Pode usar a API com os direitos desta conta.",
         "not_you": "Se não foi você que o criou, revogue-o na página Tokens de API e avise o seu administrador.",
         "subject": "Um novo token de API para a sua conta"
       },

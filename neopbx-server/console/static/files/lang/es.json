@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Tu cuenta {username} se configuró con tu invitación en la app {name}.",
+        "lead_app_unnamed": "Tu cuenta {username} se configuró con tu invitación en una app.",
         "lead_browser": "Se eligió una contraseña para tu cuenta {username} con tu invitación.",
         "not_you": "Si no fuiste tú, avisa ahora a tu administrador. Puede cerrar esa sesión y enviarte un enlace nuevo.",
         "subject": "Tu cuenta se ha configurado"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Tu chat con {name}",
         "you": "Tú"
       },
-      "name_left_out": "(nombre omitido: contiene un enlace)",
       "new_sign_in": {
         "lead": "Alguien inició sesión en {username} desde un navegador que no se había usado antes con esta cuenta.",
         "subject": "Nuevo inicio de sesión en su cuenta"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Se ha añadido la llave de acceso {name} a {username}.",
+        "lead_passkey_unnamed": "Se ha añadido una llave de acceso a {username}.",
         "lead_totp": "Ahora una aplicación de autenticación confirma los inicios de sesión en {username}.",
         "subject": "Se ha añadido un segundo factor a su cuenta"
       },
       "second_factor_removed": {
         "lead_admin": "Un administrador quitó la aplicación de autenticación y las llaves de acceso de {username}.",
         "lead_passkey": "Se ha quitado la llave de acceso {name} de {username}.",
+        "lead_passkey_unnamed": "Se ha quitado una llave de acceso de {username}.",
         "lead_totp": "La aplicación de autenticación ya no confirma los inicios de sesión en {username}.",
         "subject": "Se ha quitado un segundo factor de su cuenta"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "El token de API {name} de {username} cambió: {setting}. Estos ajustes deciden adónde van los inicios de sesión y los restablecimientos de contraseña.",
+        "lead_unnamed": "Un token de API de {username} cambió: {setting}. Estos ajustes deciden adónde van los inicios de sesión y los restablecimientos de contraseña.",
         "not_you": "Si no esperabas este cambio, revoca el token y revisa el ajuste en la consola.",
         "setting_app_sign_in": "ajustes de inicio de sesión de las apps de teléfono y escritorio",
         "setting_directory": "conexión con el directorio",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Se creó el token de API {name} para {username}. Puede usar la API con los permisos de esta cuenta.",
+        "lead_unnamed": "Se creó un token de API para {username}. Puede usar la API con los permisos de esta cuenta.",
         "not_you": "Si no lo creó usted, revóquelo en la página Tokens de API y avise a su administrador.",
         "subject": "Un nuevo token de API para su cuenta"
       },

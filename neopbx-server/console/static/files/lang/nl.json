@@ -9238,6 +9238,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Je account {username} is met je uitnodiging ingesteld in de app {name}.",
+        "lead_app_unnamed": "Je account {username} is met je uitnodiging ingesteld in een app.",
         "lead_browser": "Met je uitnodiging is een wachtwoord gekozen voor je account {username}.",
         "not_you": "Was jij dit niet? Laat het je beheerder nu weten. Die kan die sessie beëindigen en je een nieuwe link sturen.",
         "subject": "Je account is ingesteld"
@@ -9332,7 +9333,6 @@
         "transcript_subject": "Je chat met {name}",
         "you": "Jij"
       },
-      "name_left_out": "(naam weggelaten: die bevat een link)",
       "new_sign_in": {
         "lead": "Iemand heeft zich bij {username} aangemeld vanuit een browser die nog niet met dit account is gebruikt.",
         "subject": "Nieuwe aanmelding bij je account"
@@ -9370,12 +9370,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "De passkey {name} is aan {username} toegevoegd.",
+        "lead_passkey_unnamed": "Er is een passkey aan {username} toegevoegd.",
         "lead_totp": "Een authenticator-app bevestigt nu aanmeldingen bij {username}.",
         "subject": "Er is een tweede factor aan je account toegevoegd"
       },
       "second_factor_removed": {
         "lead_admin": "Een beheerder heeft de authenticator-app en de passkeys van {username} verwijderd.",
         "lead_passkey": "De passkey {name} is van {username} verwijderd.",
+        "lead_passkey_unnamed": "Er is een passkey van {username} verwijderd.",
         "lead_totp": "De authenticator-app bevestigt geen aanmeldingen bij {username} meer.",
         "subject": "Er is een tweede factor van je account verwijderd"
       },
@@ -9390,6 +9392,7 @@
       },
       "settings_by_token": {
         "lead": "Het API-token {name} van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
+        "lead_unnamed": "Een API-token van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
         "not_you": "Als je deze wijziging niet verwachtte, trek het token in en controleer de instelling in de console.",
         "setting_app_sign_in": "aanmeldinstellingen van de telefoon- en desktop-apps",
         "setting_directory": "directoryverbinding",
@@ -9416,6 +9419,7 @@
       },
       "token_created": {
         "lead": "Het API-token {name} is voor {username} gemaakt. Het kan de API gebruiken met de rechten van dit account.",
+        "lead_unnamed": "Er is een API-token voor {username} gemaakt. Het kan de API gebruiken met de rechten van dit account.",
         "not_you": "Heb jij het niet gemaakt? Trek het dan in op de pagina API-tokens en laat het je beheerder weten.",
         "subject": "Een nieuw API-token voor je account"
       },
