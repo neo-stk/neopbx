@@ -4,6 +4,7 @@
   "method": "POST",
   "path": "/api/settings/ldap/test",
   "body": {
+   "bind_password": "test-only-bind",
    "host": "169.254.169.254",
    "port": 389,
    "security": "none"
