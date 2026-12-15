@@ -69,6 +69,21 @@ sends no wake of such a kind to the device, through the relay or otherwise, and 
 item for it. The app sends the field only when something is off, and registers again whenever a
 switch changes. Calls always wake the phone.
 
+A sign-in without a calling device, such as a person whose voicemail box stays while they have
+no extension, registers the phone for the account's notices instead: `PUT /api/me/push` with the
+session or app session and the same body, but only an alert token (`android` or `ios_alert`;
+`ios_voip` is refused with 400 `mobile_push_input_invalid`, since only a calling device takes
+calls). Message, voicemail and fax wakes of the account reach it, by the same `alerts_off`; calls
+never do. There is one such registration per sign-in. It ends with the sign-in (sign-out, a
+revoked or expired session), with the account's disabling and with its deletion, and it is never
+tied to an extension, so it never passes to an extension's next holder or to the phone's next
+sign-in. A new device credential drops the earlier registration's items. A token registered here
+leaves the phone's calling device registration and the other way round, so the phone gets each
+wake once. `DELETE /api/me/push` ends it (`removed` says whether there was one), and
+`GET /api/me/push/pending?handle=<handle>` with `Authorization: Device <device_credential>` lists
+its items. The app switches to the calling device's registration, with a new credential, as soon
+as the sign-in has one.
+
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
 to list pending items. It receives `items`, `total`, `limit` and `offset`. A call has `item_id`

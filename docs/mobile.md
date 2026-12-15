@@ -1533,6 +1533,9 @@ off in the settings shows nothing.
 A fax wake (kind `fax`) reads the fax under the session: "New fax" without the sender for one
 that arrived, "The fax to <name> went out." or why it was not sent for one the person sent;
 tapping it opens Fax, and Faxes off in the settings shows nothing.
+A sign-in without an extension has no calling device; the app then registers its alert token
+for the account's notices (`PUT /api/me/push`, [push-relay.md](push-relay.md)), so messages,
+voicemail and faxes still wake the phone, and reads the wake's item from the account route.
 The three switches also go to every signed-in phone system with the push registration
 (`alerts_off`, [push-relay.md](push-relay.md)), and the app registers again whenever one changes,
 so a phone system sends no wake at all for a kind that is off. On iOS that matters because the

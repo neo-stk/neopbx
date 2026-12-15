@@ -24,6 +24,10 @@ import (
 const settingsPath = "/api/settings/push-relay"
 const devicePath = "/api/me/devices/{id}/push"
 
+// accountPath registers the phone for the account's notices without a
+// calling device (#1614).
+const accountPath = "/api/me/push"
+
 type handlers struct {
 	d *kit.Deps
 	s *mobilepush.Service
@@ -40,8 +44,13 @@ func Register(d *kit.Deps, a *authn.Service, s *mobilepush.Service) {
 	d.Router.Post(devicePath+"/test", h.testCall, d.RequireAuth, ownSessionOrApp)
 	// The phone sends no cookies, only its device credential
 	d.Router.Post(devicePath+"/decline", h.decline, kit.MachineCall)
+	d.Router.Put(accountPath, h.registerAccount, d.RequireAuth, ownSessionOrApp)
+	d.Router.Delete(accountPath, h.removeAccount, d.RequireAuth, ownSessionOrApp)
+	d.Router.Get(accountPath+"/pending", h.pendingAccount)
 	if d.Housekeeping != nil {
 		d.Housekeeping.Add(housekeeping.Rule{Name: "mobile push pending items", Table: "mobile_push_pending", Column: "created_at", Key: "handle",
+			Keep: func(context.Context) time.Duration { return mobilepush.Retention() }})
+		d.Housekeeping.Add(housekeeping.Rule{Name: "mobile push account items", Table: "mobile_push_install_pending", Column: "created_at", Key: "handle",
 			Keep: func(context.Context) time.Duration { return mobilepush.Retention() }})
 	}
 }
@@ -151,6 +160,60 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, map[string]bool{"removed": true})
+}
+
+// registerAccount registers the phone's alert token for the account's
+// notices, for the sign-in it comes with (PUT /api/me/push).
+func (h *handlers) registerAccount(w http.ResponseWriter, r *http.Request) {
+	var in mobilepush.Registration
+	if !kit.Bind(w, r, &in) {
+		return
+	}
+	p := authn.From(r)
+	err := h.s.RegisterAccount(r.Context(), p.Account.ID, pushOwner(p), in, func(tx *store.Tx) error {
+		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "mobile_push.account_registered",
+			TargetType: "account", TargetID: routeutil.IDText(p.Account.ID), Details: map[string]any{"platform": in.Platform}})
+	})
+	if errors.Is(err, mobilepush.ErrCallsNeedDevice) {
+		err = mobilepush.ErrToken
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	serverID, _ := h.s.RegisterDefault(r.Context())
+	kit.OK(w, r, map[string]string{"server_id": serverID})
+}
+
+// removeAccount ends the sign-in's account registration
+// (DELETE /api/me/push).
+func (h *handlers) removeAccount(w http.ResponseWriter, r *http.Request) {
+	p := authn.From(r)
+	removed, err := h.s.RemoveAccount(r.Context(), pushOwner(p), func(tx *store.Tx) error {
+		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "mobile_push.account_removed",
+			TargetType: "account", TargetID: routeutil.IDText(p.Account.ID)})
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	kit.OK(w, r, map[string]bool{"removed": removed})
+}
+
+// pendingAccount lists the items of the account registration whose
+// device credential the phone sends (GET /api/me/push/pending).
+func (h *handlers) pendingAccount(w http.ResponseWriter, r *http.Request) {
+	limit, offset, ok := kit.PageParams(w, r, 50, 200)
+	if !ok {
+		return
+	}
+	credential, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Device ")
+	items, total, err := h.s.PendingAccount(r.Context(), credential, r.URL.Query().Get("handle"), limit, offset)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	kit.OK(w, r, kit.Page[mobilepush.Item]{Items: items, Total: total, Limit: limit, Offset: offset})
 }
 
 func (h *handlers) pending(w http.ResponseWriter, r *http.Request) {

@@ -243,6 +243,11 @@ func (s *Service) Register(ctx context.Context, calls *calling.Store, account in
 		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_tokens WHERE platform = ? AND token_hash = ? AND device_id <> ?`, in.Platform, tokenHash, device); err != nil {
 			return err
 		}
+		// The phone's account registration gives the token up: each wake
+		// reaches the phone once (installs.go)
+		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_install_tokens WHERE platform = ? AND token_hash = ?`, in.Platform, tokenHash); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_tokens (device_id, platform, kind, app_version, app_id, sealed_token, token_hash)
 			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (device_id, platform) DO UPDATE SET kind = excluded.kind,
 			app_version = excluded.app_version, app_id = excluded.app_id, sealed_token = excluded.sealed_token, token_hash = excluded.token_hash`,
@@ -432,7 +437,10 @@ func (s *Service) Pending(ctx context.Context, device int64, credential, handle 
 }
 
 type token struct {
-	device     int64
+	device int64
+	// install is set instead of device for an account registration
+	// (installs.go).
+	install    int64
 	session    sql.NullInt64
 	appSession sql.NullString
 	platform   protocol.Platform
@@ -472,6 +480,13 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 }
 
 func (s *Service) discardToken(ctx context.Context, t token) error {
+	if t.install != 0 {
+		if _, err := s.db.Exec(ctx, `DELETE FROM mobile_push_install_tokens WHERE install_id = ? AND platform = ? AND token_hash = ? AND sealed_token = ?`,
+			t.install, t.platform, t.hash, t.sealed); err != nil {
+			return fmt.Errorf("remove expired push registration: %w", err)
+		}
+		return nil
+	}
 	if _, err := s.db.Exec(ctx, `DELETE FROM mobile_push_tokens WHERE device_id = ? AND platform = ? AND token_hash = ? AND sealed_token = ?`, t.device, t.platform, t.hash, t.sealed); err != nil {
 		return fmt.Errorf("remove expired push registration: %w", err)
 	}

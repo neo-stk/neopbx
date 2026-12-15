@@ -685,6 +685,14 @@ class _FakePushApi implements PushServerApi {
   @override
   Future<void> remove({required String deviceId, required String sipPassword}) async {}
 
+  final List<PushRegistration> accountRegistered = [];
+
+  @override
+  Future<String> registerAccount({required PushRegistration registration}) async {
+    accountRegistered.add(registration);
+    return serverId;
+  }
+
   final List<({String deviceId, String credential, String handle})> declined = [];
   final List<({String deviceId, String sipPassword, int delaySeconds})> testCalls = [];
 
@@ -3322,6 +3330,23 @@ void main() {
           reason: 'the Answer tapped before the app knew the call takes it',
         );
         expect(service.pushCallsOf('fernhill'), isEmpty, reason: 'the declined call is not followed');
+      });
+
+      test('a sign-in without a calling device registers only the alert token for the account, and its wakes read the account\'s items (#1614)', () async {
+        // A person without an extension: the server gives no SIP credentials
+        callers['fernhill'] = _FakeApiCaller()
+          ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+        await sync([_system('fernhill')]);
+        await startPush();
+        expect(pushApi.registered, isEmpty, reason: 'no calling device');
+        expect(pushApi.accountRegistered.map((r) => r.platform), ['ios_alert'], reason: 'calls never wake an account registration');
+        expect(pushApi.accountRegistered.single.deviceCredential, hasLength(44));
+        pushApi.items['h-v'] = [const PushItem(handle: 'h-v', kind: 'voicemail', itemId: 'vm-9', state: 'new')];
+        await telecom.simulatePush(tc.PushWakePayload(handle: 'h-v', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert));
+        await _pumpMicrotasks(12);
+        expect(pushApi.pendingReads.last.deviceId, isEmpty, reason: 'the account route, not a device');
+        expect(pushApi.pendingReads.last.credential, pushApi.accountRegistered.single.deviceCredential);
+        expect(alerts.voicemails, [('fernhill', 'vm-9')]);
       });
 
       test('message and voicemail wakes become notifications of the right phone system', () async {
