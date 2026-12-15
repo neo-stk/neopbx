@@ -498,7 +498,7 @@
     "fax_upload_too_large": "Plik jest za duży, by wysłać go faksem.",
     "fax_upload_too_many_pages": "Plik ma za dużo stron albo za dużą stronę, by wysłać go faksem.",
     "fax_upload_unsupported": "Wyślij PDF albo obraz: PNG, JPEG, GIF, WebP, BMP lub TIFF.",
-    "feature_code_invalid": "Kod wybierania zaczyna się od * lub #, ma od 2 do 8 znaków i nie może rozpoczynać innego kodu. Nie może być numerem alarmowym, tworzyć go razem z cyframi wybranymi po nim ani zaczynać się od #31# lub *31#.",
+    "feature_code_invalid": "Kod wybierania zaczyna się od * lub #, ma od 2 do 8 znaków i nie może rozpoczynać innego kodu. Nie może być numerem alarmowym, tworzyć go razem z cyframi wybranymi po nim ani zaczynać się od #31# lub *31#. Nie może też być początkiem #31# (#3, #31).",
     "feature_code_not_found": "Ten kod wybierania nie istnieje.",
     "feature_code_taken": "Inna funkcja używa już tego kodu wybierania.",
     "field_required": "Brakuje wymaganego pola.",

@@ -14,7 +14,7 @@ func TestCodeClash(t *testing.T) {
 	for _, c := range []struct {
 		code   string
 		digits bool
-	}{{"*31#112", false}, {"#31#110", false}, {"*31#1", true}, {"*31#11", true}, {"*3", true}, {"#31#", false}, {"*31#", false}, {"*31#5", false}, {"#31#5", true}, {"*31#+4", true}} {
+	}{{"*31#112", false}, {"#31#110", false}, {"*31#1", true}, {"*31#11", true}, {"*3", true}, {"#31#", false}, {"*31#", false}, {"*31#5", false}, {"#31#5", true}, {"*31#+4", true}, {"#3", false}, {"#31", false}, {"#31#", true}, {"*31#", true}} {
 		if !de.CodeClash(c.code, c.digits) {
 			t.Errorf("%q (digits %v) does not clash in Germany", c.code, c.digits)
 		}
@@ -22,7 +22,7 @@ func TestCodeClash(t *testing.T) {
 	for _, c := range []struct {
 		code   string
 		digits bool
-	}{{"*31", false}, {"*3", false}, {"*20*", true}, {"#5", true}, {"*31*", true}} {
+	}{{"*31", false}, {"*3", false}, {"*20*", true}, {"#5", true}, {"*31*", true}, {"#5", false}, {"#30", false}} {
 		if de.CodeClash(c.code, c.digits) {
 			t.Errorf("%q (digits %v) clashes in Germany", c.code, c.digits)
 		}

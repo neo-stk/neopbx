@@ -498,7 +498,7 @@
     "fax_upload_too_large": "檔案太大，無法以傳真傳送。",
     "fax_upload_too_many_pages": "檔案頁數太多或頁面太大，無法以傳真傳送。",
     "fax_upload_unsupported": "請傳送 PDF 或圖片：PNG、JPEG、GIF、WebP、BMP 或 TIFF。",
-    "feature_code_invalid": "撥號代碼以 * 或 # 開頭，長度為 2 到 8 個字元，且不能是其他代碼的開頭。它不能是緊急號碼，不能與其後撥的數字組成緊急號碼，也不能以 #31# 或 *31# 開頭。",
+    "feature_code_invalid": "撥號代碼以 * 或 # 開頭，長度為 2 到 8 個字元，且不能是其他代碼的開頭。它不能是緊急號碼，不能與其後撥的數字組成緊急號碼，也不能以 #31# 或 *31# 開頭。它也不能是 #31# 的開頭（#3、#31）。",
     "feature_code_not_found": "此撥號代碼不存在。",
     "feature_code_taken": "其他功能已在使用此撥號代碼。",
     "field_required": "缺少必填欄位。",

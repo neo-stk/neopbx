@@ -498,7 +498,7 @@
     "fax_upload_too_large": "Filen är för stor för att skickas som fax.",
     "fax_upload_too_many_pages": "Filen har för många sidor, eller en för stor sida, för att skickas som fax.",
     "fax_upload_unsupported": "Skicka en pdf eller en bild: PNG, JPEG, GIF, WebP, BMP eller TIFF.",
-    "feature_code_invalid": "En kortkod börjar med * eller # och har 2 till 8 tecken, och den får inte vara början på en annan kod. Den får inte vara ett larmnummer, bilda ett tillsammans med siffrorna som slås efter den eller börja med #31# eller *31#.",
+    "feature_code_invalid": "En kortkod börjar med * eller # och har 2 till 8 tecken, och den får inte vara början på en annan kod. Den får inte vara ett larmnummer, bilda ett tillsammans med siffrorna som slås efter den eller börja med #31# eller *31#. Den får inte heller vara början på #31# (#3, #31).",
     "feature_code_not_found": "Den här koden finns inte.",
     "feature_code_taken": "En annan funktion använder redan den här koden.",
     "field_required": "Ett obligatoriskt fält saknas.",

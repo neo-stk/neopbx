@@ -498,7 +498,7 @@
     "fax_upload_too_large": "Dosya faks olarak gönderilemeyecek kadar büyük.",
     "fax_upload_too_many_pages": "Dosyada faks olarak gönderilemeyecek kadar çok sayfa veya çok büyük bir sayfa var.",
     "fax_upload_unsupported": "Bir PDF veya görsel gönder: PNG, JPEG, GIF, WebP, BMP veya TIFF.",
-    "feature_code_invalid": "Arama kodu * veya # ile başlar, 2 ile 8 karakter arasıdır ve başka bir kodun başı olamaz. Acil durum numarası olamaz, ardından çevrilen rakamlarla birlikte bir acil durum numarası oluşturamaz ve #31# veya *31# ile başlayamaz.",
+    "feature_code_invalid": "Arama kodu * veya # ile başlar, 2 ile 8 karakter arasıdır ve başka bir kodun başı olamaz. Acil durum numarası olamaz, ardından çevrilen rakamlarla birlikte bir acil durum numarası oluşturamaz ve #31# veya *31# ile başlayamaz. #31# kodunun başı da olamaz (#3, #31).",
     "feature_code_not_found": "Bu arama kodu yok.",
     "feature_code_taken": "Bu arama kodunu başka bir özellik zaten kullanıyor.",
     "field_required": "Zorunlu bir alan eksik.",

@@ -362,6 +362,9 @@ func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
 			code string
 			want error
 		}{
+			// Another feature's code is taken first, also when it would
+			// clash for a code that takes digits.
+			{pickup, "*31", forwarding.ErrFeatureCodeTaken},
 			{away, "*31#112", forwarding.ErrFeatureCodeInvalid},
 			{away, "*31#110", forwarding.ErrFeatureCodeInvalid},
 			{away, "#31#112", forwarding.ErrFeatureCodeInvalid},
@@ -376,10 +379,12 @@ func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
 			{pickup, "#31", forwarding.ErrFeatureCodeInvalid},
 			{pickup, "*31#1", forwarding.ErrFeatureCodeInvalid},
 			{pickup, "*22*", nil},
-			{away, "#3", nil},
-			// Another feature's code is taken first, also when it would
-			// clash for a code that takes digits.
-			{pickup, "#3", forwarding.ErrFeatureCodeTaken},
+			// The start of the code that hides the number, whatever the
+			// code takes: a digit map cannot tell #31 from the start of
+			// #31#.
+			{away, "#3", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31", forwarding.ErrFeatureCodeInvalid},
+			{away, "#30", nil},
 		} {
 			r := c.row
 			r.Code = c.code

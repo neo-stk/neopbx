@@ -159,7 +159,9 @@ another one. The engine reads emergency numbers and the codes that hide or show 
 - is an emergency number of the server's country in any of its forms (`*31#112`, for instance);
 - takes digits after it (pickup, park, voicemail, listening in, hot desking) and the start of such
   a form: pickup on `#3` would read `#31#112` as a pickup of extension `1#112`;
-- is `#31#` or `*31#`, or starts with one of them.
+- is `#31#` or `*31#`, or starts with one of them;
+- is the start of `#31#` (`#3`, `#31`), whatever it takes: a phone's digit map cannot tell a
+  finished `#31` from the start of `#31#`.
 
 A code saved before these checks, or one a server holds when it starts, never runs as itself: the
 emergency number wins. `GET /api/feature-codes` marks it with `emergency_clash`, the Emergency calls

@@ -498,7 +498,7 @@
     "fax_upload_too_large": "Filen er for stor til å sendes som faks.",
     "fax_upload_too_many_pages": "Filen har for mange sider, eller en for stor side, til å sendes som faks.",
     "fax_upload_unsupported": "Send en pdf eller et bilde: PNG, JPEG, GIF, WebP, BMP eller TIFF.",
-    "feature_code_invalid": "En ringekode starter med * eller # og har 2 til 8 tegn, og den kan ikke være starten på en annen kode. Den kan ikke være et nødnummer, danne et sammen med sifrene som slås etter den, eller starte med #31# eller *31#.",
+    "feature_code_invalid": "En ringekode starter med * eller # og har 2 til 8 tegn, og den kan ikke være starten på en annen kode. Den kan ikke være et nødnummer, danne et sammen med sifrene som slås etter den, eller starte med #31# eller *31#. Den kan heller ikke være starten på #31# (#3, #31).",
     "feature_code_not_found": "Denne ringekoden finnes ikke.",
     "feature_code_taken": "En annen funksjon bruker allerede denne ringekoden.",
     "field_required": "Et obligatorisk felt mangler.",

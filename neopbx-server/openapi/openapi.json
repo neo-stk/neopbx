@@ -25716,7 +25716,7 @@
           "statuses"
         ],
         "summary": "Change a dial code",
-        "description": "Codes: feature_code_invalid (the form, a code that starts another one, an emergency number in any form, the start of one for a code that takes digits after it, or a code that starts with #31# or *31#), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "Codes: feature_code_invalid (the form, a code that starts another one, an emergency number in any form, the start of one for a code that takes digits after it, a code that starts with #31# or *31#, or the start of #31# such as #3), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "server.config",
         "security": [
           {
