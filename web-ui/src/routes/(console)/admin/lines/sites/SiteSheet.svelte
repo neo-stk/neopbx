@@ -8,14 +8,15 @@
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
 		createSite,
+		listSites,
 		siteCountries,
 		updateSite,
 		type Site,
 		type SiteCountries,
 		type SiteSettings
 	} from '#lib/api/sites.ts';
-	import { regionName } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { formatWords, regionName } from '#lib/i18n/format.ts';
+	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { LOG_LEVEL_KEY, settingsErrors } from '#lib/sites/sites.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -117,6 +118,53 @@
 				]
 			: []
 	);
+	// Every site of a department has its country (P156a): the select sets
+	// it for all of them, and a site moved into a department takes the
+	// department's.
+	let allSites = $state.raw<Site[]>([]);
+	$effect(() => {
+		const ctrl = new AbortController();
+		listSites(ctrl.signal).then(
+			(list) => (allSites = list),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+	const others = $derived(
+		form.values.department_id
+			? allSites.filter((x) => x.department_id === form.values.department_id && x.id !== initial?.id)
+			: []
+	);
+	let lastDepartment = initial?.department_id ?? '';
+	$effect(() => {
+		const dep = form.values.department_id;
+		if (dep === lastDepartment) return;
+		lastDepartment = dep;
+		form.values.country = others[0]?.country ?? (dep ? form.values.country : '');
+	});
+	const countryHint = $derived.by(() => {
+		const parts = [t('sites.country_hint')];
+		if (others.length) {
+			parts.push(
+				t('sites.country_applies', {
+					sites: formatWords([form.values.name.trim() || t('sites.this_site'), ...others.map((x) => x.name)])
+				})
+			);
+		}
+		const picked = countries?.items.find((c) => c.country === form.values.country);
+		if (countries && picked && form.values.country) {
+			const shared = picked.emergency_numbers.filter((n) => countries!.server_emergency_numbers.includes(n));
+			parts.push(
+				shared.length
+					? tn('lines.emergency_site_down_one', 'lines.emergency_site_down_other', shared.length, {
+							numbers: formatWords(shared),
+							country: regionName(countries.server_country, countries.server_country)
+						})
+					: t('lines.emergency_site_down_none')
+			);
+		}
+		return parts.join(' ');
+	});
 	const departmentOptions = $derived([
 		{ value: '', label: t('sites.department_all') },
 		...departments.map((d) => ({ value: d.id, label: d.name }))
@@ -154,7 +202,7 @@
 			</Field>
 		{/if}
 		{#if countryOptions.length}
-			<Field label={t('sites.country')} hint={t('sites.country_hint')} width="medium">
+			<Field label={t('sites.country')} hint={countryHint} width="medium">
 				{#snippet children(f)}<Select
 						{...f}
 						options={countryOptions}

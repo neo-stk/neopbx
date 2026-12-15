@@ -296,7 +296,11 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: tn('home.att_site_line_title_one', 'home.att_site_line_title_other', item.count, {
 					site: d.site ?? ''
 				}),
-				detail: t('home.att_site_line_detail'),
+				detail: t(`home.att_site_line_detail_${d.line_state || 'none'}`, {
+					department: d.department ?? '',
+					line: d.line ?? '',
+					numbers: d.numbers ?? ''
+				}),
 				actionLabel: t('home.att_emergency_action')
 			};
 		case 'rtp_blocked_port':

@@ -297,7 +297,11 @@ export const Emergency = v.object({
 			country: v.string(),
 			numbers: v.array(v.string()),
 			department_id: v.nullable(v.string()),
-			trunk_id: v.string()
+			trunk_id: v.string(),
+			/** The site's numbers the server's country does not share */
+			unreached: v.array(v.string()),
+			/** Whether the department's line carries the site's emergency calls */
+			line: v.picklist(['ok', 'none', 'off', 'down'])
 		})
 	)
 });

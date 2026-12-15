@@ -110,13 +110,20 @@
 	function siteRow(s: Emergency['sites'][number], e: Emergency): SiteRow {
 		const country = regionName(s.country, s.country);
 		const site = s.name;
-		if (!s.trunk_id) {
-			const department = s.department_id ? deptName(s.department_id) : '';
+		if (s.line !== 'ok') {
+			// The department's line is gone, off or not signed in: the
+			// site's own numbers reach nobody (P156a).
 			return {
 				id: s.site_id,
 				text: '',
 				down: '',
-				off: t('lines.emergency_site_no_line', { site, country, department })
+				off: t(`lines.emergency_site_line_${s.line}`, {
+					site,
+					country,
+					department: s.department_id ? deptName(s.department_id) : '',
+					line: s.trunk_id ? trunkName(s.trunk_id) : '',
+					numbers: formatWords(s.unreached)
+				})
 			};
 		}
 		const shared = s.numbers.filter((n) => e.numbers.includes(n));
