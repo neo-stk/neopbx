@@ -217,7 +217,8 @@ test('a printout the print system kept until the printer program ran is offered 
 	const job = receipt.split(/\s+/).find((word) => new RegExp(`^${queue}-\\d+$`).test(word));
 	if (!job) throw new Error('lp did not return the submitted job ID');
 	const heldJobs = () => jobs().split('\n').map((line) => line.split(/\s+/)[0]);
-	await phone.waitForTimeout(3000);
+	// The app is closed: its page with it
+	await new Promise((r) => setTimeout(r, 3000));
 	expect(heldJobs()).toContain(job);
 	await launch();
 	await phone.getByRole('link', { name: 'Team', exact: true }).first().click();
