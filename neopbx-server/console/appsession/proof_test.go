@@ -14,11 +14,8 @@ import (
 )
 
 func TestDPoPChecksTargetTimeTokenAndReplay(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		now := time.Now()
 		s := appsession.New(db, func() time.Time { return now })
 		key, err := apptest.NewKey()
