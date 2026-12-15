@@ -1159,10 +1159,16 @@ Who else can use the install key and the session on the same computer:
     itself (a phone's call system plays its own).
   - macOS lists the devices with output channels by name and UID (CoreAudio) and keeps the UID.
     It plays through an AVAudioEngine whose output unit is set to that device
-    (`kAudioOutputUnitProperty_CurrentDevice`). An output that is not there rings on the default.
-    When the engine stops because the output went during a ring, the ring goes on on the default
-    and the row says so. Where the system lists no outputs the row is not shown. A preview whose
-    sound is still being prepared when a call rings does not start.
+    (`kAudioOutputUnitProperty_CurrentDevice`); the engine has no input, so a ring never makes
+    macOS ask for the microphone. An output that is not there rings on the default. When the
+    engine stops during a ring (the chosen output went, the default changed), the ring goes on, on
+    the chosen output while it is there, else on the default, and the row says so. When the engine
+    cannot play at all (an error, a build without the player), the same sound plays through
+    `just_audio` on the default (`BackedSoundPlayer`), the log says so with the system's code
+    (`ring_fallback`) and the row says it rings on the computer's output. Where the system lists
+    no outputs the row is not shown. A preview whose sound is still being prepared when a call
+    rings does not start. The macOS job plays all of this on two virtual outputs and measures it
+    in recordings of both (`tool/ci_desktop_sound_macos.sh`).
 - **The incoming-call window** (`incomingPopupProvider`, `IncomingPopup`): while the app is in the
   tray, a ringing call turns the window into concept C's small window, 360 by 104, at the lower
   corner on the strip's side, on top of other programs and without taking the keyboard: who
