@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "De afdeling mag deze trunk niet gebruiken. Wijs de trunk eerst toe.",
     "trunk_not_found": "Deze trunk bestaat niet.",
     "trunk_not_registering": "Deze trunk registreert niet: hij staat uit, verbindt via een adres, of Asterisk heeft hem nog niet overgenomen.",
+    "trunk_sign_in_under_way": "Deze lijn meldt zich nu aan bij de provider. Probeer het opnieuw zodra de provider heeft geantwoord, uiterlijk over een minuut.",
     "trunk_test_running": "Deze lijn wordt getest. Wacht op het antwoord.",
     "trunk_test_too_soon": "Deze lijn is net getest. Probeer het over een paar seconden opnieuw.",
     "update_bad_file": "Dit is geen NeoPBX-updatebestand voor deze server, of het bestand is gewijzigd.",

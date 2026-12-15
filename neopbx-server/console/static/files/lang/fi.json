@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Osasto ei voi käyttää tätä runkolinjaa. Määritä runkolinja ensin osastolle.",
     "trunk_not_found": "Tätä runkolinjaa ei ole.",
     "trunk_not_registering": "Tämä trunk ei rekisteröidy: se on pois päältä, yhdistää osoitteella, tai Asterisk ei ole vielä ottanut sitä käyttöön.",
+    "trunk_sign_in_under_way": "Tämä linja kirjautuu parhaillaan palveluntarjoajalle. Yritä uudelleen, kun palveluntarjoaja on vastannut, viimeistään minuutin kuluttua.",
     "trunk_test_running": "Tätä linjaa testataan. Odota vastausta.",
     "trunk_test_too_soon": "Tämä linja testattiin hetki sitten. Yritä uudelleen muutaman sekunnin päästä.",
     "update_bad_file": "Tämä ei ole NeoPBX-päivitystiedosto tälle palvelimelle, tai tiedostoa on muutettu.",

@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Bölüm bu trunk'ı kullanamaz. Önce trunk'ı ona ata.",
     "trunk_not_found": "Bu trunk yok.",
     "trunk_not_registering": "Bu trunk kayıt olmuyor: kapalı, adresle bağlanıyor ya da Asterisk onu henüz almadı.",
+    "trunk_sign_in_under_way": "Bu hat şu anda sağlayıcısında oturum açıyor. Sağlayıcı yanıt verdikten sonra, en geç bir dakika içinde yeniden deneyin.",
     "trunk_test_running": "Bu hat şu anda test ediliyor. Yanıtı bekleyin.",
     "trunk_test_too_soon": "Bu hat az önce test edildi. Birkaç saniye sonra yeniden deneyin.",
     "update_bad_file": "Bu, bu sunucu için bir NeoPBX güncelleme dosyası değil ya da dosya değiştirilmiş.",

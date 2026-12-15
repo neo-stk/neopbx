@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Departamentul nu poate folosi acest trunchi. Atribuie-i mai întâi trunchiul.",
     "trunk_not_found": "Acest trunchi nu există.",
     "trunk_not_registering": "Acest trunk nu se înregistrează: este oprit, se conectează prin adresă sau Asterisk nu l-a preluat încă.",
+    "trunk_sign_in_under_way": "Această linie se autentifică acum la furnizor. Încearcă din nou după ce furnizorul a răspuns, cel târziu peste un minut.",
     "trunk_test_running": "Această linie se testează acum. Așteaptă răspunsul.",
     "trunk_test_too_soon": "Această linie a fost testată acum o clipă. Încearcă din nou peste câteva secunde.",
     "update_bad_file": "Acesta nu este un fișier de actualizare NeoPBX pentru acest server, sau fișierul a fost modificat.",

@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "The department may not use this trunk. Assign the trunk to it first.",
     "trunk_not_found": "This trunk does not exist.",
     "trunk_not_registering": "This trunk does not register: it is off, connects by address, or Asterisk has not taken it in yet.",
+    "trunk_sign_in_under_way": "This line is signing in with its provider. Try again once the provider has answered, in a minute at the latest.",
     "trunk_test_running": "This line is being tested. Wait for the answer.",
     "trunk_test_too_soon": "This line was tested a moment ago. Try again in a few seconds.",
     "update_bad_file": "This is no NeoPBX update file for this server, or the file was changed.",

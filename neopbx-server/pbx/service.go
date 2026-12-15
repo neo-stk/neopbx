@@ -308,6 +308,12 @@ type Service struct {
 	// ends those watches (Start sets it).
 	watching map[string]bool
 	life     context.Context
+	// sendMu lets one sign-in through at a time; signIns holds the
+	// sign-ins still waiting for their answer, by endpoint name, under
+	// signMu (register.go, #1867).
+	sendMu  sync.Mutex
+	signMu  sync.Mutex
+	signIns map[string]*signIn
 
 	// Counters for the tests.
 	applies  atomic.Int64

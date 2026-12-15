@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Dział nie może używać tego trunka. Najpierw mu go przypisz.",
     "trunk_not_found": "Ten trunk nie istnieje.",
     "trunk_not_registering": "Ten trunk się nie rejestruje: jest wyłączony, łączy się przez adres albo Asterisk jeszcze go nie przejął.",
+    "trunk_sign_in_under_way": "Ta linia właśnie loguje się u dostawcy. Spróbuj ponownie, gdy dostawca odpowie, najpóźniej za minutę.",
     "trunk_test_running": "Ta linia jest właśnie testowana. Poczekaj na odpowiedź.",
     "trunk_test_too_soon": "Ta linia była przed chwilą testowana. Spróbuj ponownie za kilka sekund.",
     "update_bad_file": "To nie jest plik aktualizacji NeoPBX dla tego serwera albo plik został zmieniony.",

@@ -20594,7 +20594,7 @@
           "trunks"
         ],
         "summary": "Test a line's connection",
-        "description": "Tries the line: the phone engine, the line being on, the provider's address (looked up unless it is an IP address), then the sign-in, which Asterisk sends again now, or for a line that does not sign in whether the provider answers. It asks the provider with an OPTIONS request first. A line that signs in is held while Asterisk sends the sign-in again (Asterisk drops the registration first): its state reads testing, the engine keeps using it, and the drop is no outage in its state, since or history. The test waits for the provider's answer to the new sign-in, up to 30 seconds, and names the first thing that failed (result). One test of a line runs at a time (409 trunk_test_running); a line is tested again 10 seconds after its last test started at the earliest, and at most 4 tests run at once (429 trunk_test_too_soon, with Retry-After). Nothing is dialled.",
+        "description": "Tries the line: the phone engine, the line being on, the provider's address (looked up unless it is an IP address), then the sign-in, which Asterisk sends again now, or for a line that does not sign in whether the provider answers. It asks the provider with an OPTIONS request first. A line that signs in is held while Asterisk sends the sign-in again (Asterisk drops the registration first): its state reads testing, the engine keeps using it, and the drop is no outage in its state, since or history. The test waits for the provider's answer to the new sign-in, up to 30 seconds, and names the first thing that failed (result). One test of a line runs at a time (409 trunk_test_running); a line is tested again 10 seconds after its last test started at the earliest, and at most 4 tests run at once (429 trunk_test_too_soon, with Retry-After). While the line's last sign-in (a test's, Register again's or the watch's) still waits for its answer, the test starts none (409 trunk_sign_in_under_way, with Retry-After: the seconds until it is let go at the latest, 70 after it was sent). Nothing is dialled.",
         "x-permission": "trunk.edit",
         "security": [
           {
@@ -20916,7 +20916,7 @@
           "trunks"
         ],
         "summary": "Send a trunk's registration again",
-        "description": "Asterisk sends the trunk's REGISTER now. The answer comes before the provider's; GET /api/trunks/{id}/status shows the result once Asterisk has it. The server then watches the sign-in for up to 3 minutes and sends it again when Asterisk dropped it. A trunk that is off or does not register is refused (trunk_not_registering).",
+        "description": "Asterisk sends the trunk's REGISTER now. The answer comes before the provider's; GET /api/trunks/{id}/status shows the result once Asterisk has it. The server then watches the sign-in for up to 3 minutes and sends it again when Asterisk dropped it. A trunk that is off or does not register is refused (trunk_not_registering). One sign-in of a trunk is under way at a time: until Asterisk shows the answer to the last one (a test's, Register again's or the watch's), or 70 seconds after it was sent, another is refused (409 trunk_sign_in_under_way, with Retry-After: the seconds until it is let go at the latest).",
         "x-permission": "trunk.edit",
         "security": [
           {

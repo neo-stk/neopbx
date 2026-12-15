@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Phòng ban không được dùng trunk này. Hãy gán trunk cho nó trước.",
     "trunk_not_found": "Trunk này không tồn tại.",
     "trunk_not_registering": "Trunk này không đăng ký: nó đang tắt, kết nối theo địa chỉ, hoặc Asterisk chưa nhận nó.",
+    "trunk_sign_in_under_way": "Đường dây này đang đăng nhập với nhà cung cấp. Hãy thử lại khi nhà cung cấp đã trả lời, chậm nhất là sau một phút.",
     "trunk_test_running": "Đường dây này đang được kiểm tra. Hãy chờ câu trả lời.",
     "trunk_test_too_soon": "Đường dây này vừa được kiểm tra. Hãy thử lại sau vài giây.",
     "update_bad_file": "Đây không phải tệp cập nhật NeoPBX cho máy chủ này, hoặc tệp đã bị thay đổi.",

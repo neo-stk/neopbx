@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Oddělení nesmí tento trunk používat. Nejdřív mu ho přiřaď.",
     "trunk_not_found": "Tento trunk neexistuje.",
     "trunk_not_registering": "Tento trunk se neregistruje: je vypnutý, připojuje se přes adresu, nebo ho Asterisk ještě nepřevzal.",
+    "trunk_sign_in_under_way": "Tato linka se právě přihlašuje u poskytovatele. Zkuste to znovu, až poskytovatel odpoví, nejpozději za minutu.",
     "trunk_test_running": "Tato linka se právě testuje. Počkejte na odpověď.",
     "trunk_test_too_soon": "Tato linka byla právě testována. Zkuste to znovu za pár sekund.",
     "update_bad_file": "Toto není soubor aktualizace NeoPBX pro tento server, nebo byl soubor změněn.",

@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Departemen tidak boleh memakai trunk ini. Tetapkan trunk untuknya dulu.",
     "trunk_not_found": "Trunk ini tidak ada.",
     "trunk_not_registering": "Trunk ini tidak mendaftar: sedang mati, terhubung lewat alamat, atau Asterisk belum mengambilnya.",
+    "trunk_sign_in_under_way": "Saluran ini sedang masuk ke penyedianya. Coba lagi setelah penyedia menjawab, paling lambat dalam satu menit.",
     "trunk_test_running": "Saluran ini sedang diuji. Tunggu jawabannya.",
     "trunk_test_too_soon": "Saluran ini baru saja diuji. Coba lagi dalam beberapa detik.",
     "update_bad_file": "Ini bukan berkas pembaruan NeoPBX untuk server ini, atau berkasnya telah diubah.",

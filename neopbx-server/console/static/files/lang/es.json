@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "El departamento no puede usar esta troncal. Asígnasela primero.",
     "trunk_not_found": "Esta troncal no existe.",
     "trunk_not_registering": "Este trunk no se registra: está apagado, se conecta por dirección o Asterisk aún no lo ha tomado.",
+    "trunk_sign_in_under_way": "Esta línea se está registrando con su proveedor. Vuelve a intentarlo cuando el proveedor haya respondido, en un minuto como mucho.",
     "trunk_test_running": "Esta línea se está probando. Espera la respuesta.",
     "trunk_test_too_soon": "Esta línea se probó hace un momento. Inténtalo de nuevo en unos segundos.",
     "update_bad_file": "No es un archivo de actualización de NeoPBX para este servidor, o el archivo se modificó.",

@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Avdelningen får inte använda trunken. Tilldela den trunken först.",
     "trunk_not_found": "Trunken finns inte.",
     "trunk_not_registering": "Den här trunken registrerar sig inte: den är avstängd, ansluter via adress, eller så har Asterisk inte tagit in den än.",
+    "trunk_sign_in_under_way": "Den här linjen loggar in hos leverantören just nu. Försök igen när leverantören har svarat, senast om en minut.",
     "trunk_test_running": "Den här linjen testas just nu. Vänta på svaret.",
     "trunk_test_too_soon": "Den här linjen testades nyss. Försök igen om några sekunder.",
     "update_bad_file": "Det här är ingen NeoPBX-uppdateringsfil för den här servern, eller så har filen ändrats.",

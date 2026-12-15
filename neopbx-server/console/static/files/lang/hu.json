@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "Az osztály nem használhatja ezt a trönköt. Előbb rendeld hozzá.",
     "trunk_not_found": "Ez a trönk nem létezik.",
     "trunk_not_registering": "Ez a trönk nem regisztrál: ki van kapcsolva, cím alapján kapcsolódik, vagy az Asterisk még nem vette át.",
+    "trunk_sign_in_under_way": "Ez a vonal éppen bejelentkezik a szolgáltatónál. Próbáld újra, amint a szolgáltató válaszolt, legkésőbb egy perc múlva.",
     "trunk_test_running": "Ezt a vonalat éppen teszteljük. Várd meg a választ.",
     "trunk_test_too_soon": "Ezt a vonalat az imént tesztelték. Próbáld újra néhány másodperc múlva.",
     "update_bad_file": "Ez nem NeoPBX-frissítőfájl ehhez a szerverhez, vagy a fájlt módosították.",

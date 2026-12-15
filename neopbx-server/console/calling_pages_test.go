@@ -1,12 +1,16 @@
 package console
 
 import (
+	"context"
 	"fmt"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // The routes the console pages of trunks, numbers and call rules use
@@ -243,6 +247,65 @@ func TestTrunkRegisterNeedsAsterisk(t *testing.T) {
 		if a := owner.do("POST", "/api/trunks/999999/register", nil); a.status != 404 {
 			t.Errorf("register of no trunk: %d %s", a.status, a.raw)
 		}
+	})
+}
+
+// signInControl shows one registered line and counts the sign-ins sent.
+type signInControl struct {
+	mu    sync.Mutex
+	shows string
+	sent  int
+}
+
+func (c *signInControl) Command(_ context.Context, cmd string) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case cmd == "pjsip show registrations":
+		return c.shows, nil
+	case strings.HasPrefix(cmd, "pjsip send register "):
+		c.sent++
+	}
+	return "", nil
+}
+
+func (c *signInControl) Send(ctx context.Context, cmd string) error {
+	_, err := c.Command(ctx, cmd)
+	return err
+}
+
+// While a line's sign-in waits for Asterisk's answer, Register again and
+// the connection test send none and say when to try again (#1867).
+func TestASecondSignInWaitsForTheFirst(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		control := &signInControl{}
+		s := newServerWith(t, db, nil, func(o *Options) { o.PBX = pbx.NewControlOnly(control, nil) })
+		owner := s.setup()
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"password": "test-only-trunk-password", "settings": map[string]any{"mode": "register", "host": "192.0.2.10", "username": "acct-1"}}).
+			want(t, 201, "trunk").data()["id"].(string)
+		control.mu.Lock()
+		control.shows = " trk-" + trunk + "/sip:192.0.2.10   trk-" + trunk + "   Registered   (exp. 3500s)\n"
+		control.mu.Unlock()
+		owner.do("POST", "/api/trunks/"+trunk+"/register", nil).want(t, 200, "register")
+		for _, path := range []string{"/register", "/test"} {
+			a := owner.do("POST", "/api/trunks/"+trunk+path, nil)
+			if a.status != 409 || a.code() != "trunk_sign_in_under_way" {
+				t.Errorf("%s while the sign-in waits: %d %s", path, a.status, a.raw)
+			}
+			if after, _ := strconv.Atoi(a.header.Get("Retry-After")); after < 60 || after > 70 {
+				t.Errorf("%s: Retry-After %q", path, a.header.Get("Retry-After"))
+			}
+		}
+		control.mu.Lock()
+		sent := control.sent
+		control.shows = " trk-" + trunk + "/sip:192.0.2.10   trk-" + trunk + "   Registered   (exp. 3600s)\n"
+		control.mu.Unlock()
+		if sent != 1 {
+			t.Errorf("%d sign-ins sent, want 1", sent)
+		}
+		// Asterisk shows the answer: the next one goes through
+		owner.do("POST", "/api/trunks/"+trunk+"/register", nil).want(t, 200, "register after the answer")
 	})
 }
 

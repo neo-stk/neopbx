@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "O departamento não pode usar este tronco. Atribua-lhe primeiro o tronco.",
     "trunk_not_found": "Este tronco não existe.",
     "trunk_not_registering": "Este trunk não se regista: está desligado, liga-se por endereço, ou o Asterisk ainda não o assumiu.",
+    "trunk_sign_in_under_way": "Esta linha está a iniciar sessão no fornecedor. Tente novamente quando o fornecedor tiver respondido, no máximo dentro de um minuto.",
     "trunk_test_running": "Esta linha está a ser testada. Aguarde a resposta.",
     "trunk_test_too_soon": "Esta linha foi testada há instantes. Tente de novo dentro de alguns segundos.",
     "update_bad_file": "Não é um ficheiro de atualização do NeoPBX para este servidor, ou o ficheiro foi alterado.",

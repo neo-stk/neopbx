@@ -1073,6 +1073,7 @@
     "trunk_not_assigned": "這個部門不能使用此中繼。請先將中繼指派給它。",
     "trunk_not_found": "這條中繼不存在。",
     "trunk_not_registering": "此中繼不註冊：它已關閉、透過位址連線，或 Asterisk 尚未載入它。",
+    "trunk_sign_in_under_way": "此線路正在向供應商登入。請在供應商回應後再試一次，最遲一分鐘後。",
     "trunk_test_running": "這條線路正在測試中，請等候回應。",
     "trunk_test_too_soon": "這條線路剛剛測試過，請過幾秒再試。",
     "update_bad_file": "這不是適用於此伺服器的 NeoPBX 更新檔，或檔案已被修改。",
