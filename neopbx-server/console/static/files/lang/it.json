@@ -1049,7 +1049,7 @@
     "token_permission": "Puoi assegnare a un token solo i permessi di cui disponi.",
     "token_purpose": "Questo token serve a un solo scopo e non può usare questo indirizzo.",
     "token_read_only": "Questo token API è di sola lettura.",
-    "token_sign_in_settings_off": "I token API non possono modificare il single sign-on, la directory, il server di posta o i testi delle email di accesso. Consentilo in Impostazioni > Server > Token API oppure fai la modifica nella console.",
+    "token_sign_in_settings_off": "I token API non possono modificare le impostazioni di accesso: single sign-on, la directory, il server di posta, i testi delle email di accesso, il nome host del certificato, le impostazioni di accesso delle app o la destinazione di backup di un server di riserva. Consentilo in Impostazioni > Server > Token API, oppure fai la modifica nella console.",
     "token_too_many": "Il tuo account ha raggiunto il numero massimo di token. Revocane uno per continuare.",
     "too_many_accounts": "Indica al massimo 200 account alla volta.",
     "too_many_exceptions": "Un interno può avere fino a 50 eccezioni.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "La tua chat con {name}",
         "you": "Tu"
       },
+      "name_left_out": "(nome omesso: contiene un link)",
       "new_sign_in": {
         "lead": "Qualcuno ha effettuato l'accesso a {username} da un browser mai usato prima con questo account.",
         "subject": "Nuovo accesso al tuo account"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "Il token API {name} di {username} ha modificato: {setting}. Queste impostazioni decidono dove vanno gli accessi e i ripristini della password.",
         "not_you": "Se non ti aspettavi questa modifica, revoca il token e controlla l’impostazione nella console.",
+        "setting_app_sign_in": "impostazioni di accesso delle app per telefono e desktop",
         "setting_directory": "connessione alla directory",
         "setting_mail_server": "server di posta",
         "setting_mail_texts": "testi delle email di accesso",
         "setting_public_host": "nome host del certificato, che l'indirizzo della console segue",
         "setting_single_sign_on": "provider di single sign-on",
+        "setting_standby_target": "destinazione di backup del server di riserva",
         "subject": "Un token API ha cambiato dove vanno gli accessi"
       },
       "system_alert": {

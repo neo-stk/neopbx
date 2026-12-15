@@ -1049,7 +1049,7 @@
     "token_permission": "Je kunt een token alleen machtigingen geven die je zelf hebt.",
     "token_purpose": "Dit token is voor één doel gemaakt en kan dit adres niet gebruiken.",
     "token_read_only": "Dit API-token biedt alleen leestoegang.",
-    "token_sign_in_settings_off": "API-tokens mogen single sign-on, de directory, de mailserver en de teksten van aanmeldmails niet wijzigen. Sta het toe onder Instellingen > Server > API-tokens, of maak de wijziging in de console.",
+    "token_sign_in_settings_off": "API-tokens mogen geen aanmeldinstellingen wijzigen: single sign-on, de directory, de mailserver, de teksten van aanmeldmails, de hostnaam van het certificaat, de aanmeldinstellingen van de apps of het back-updoel van een standby-server. Sta het toe onder Instellingen > Server > API-tokens, of doe de wijziging in de console.",
     "token_too_many": "Je account heeft het maximale aantal tokens bereikt. Trek eerst een token in.",
     "too_many_accounts": "Noem hoogstens 200 accounts tegelijk.",
     "too_many_exceptions": "Een toestel kan tot 50 uitzonderingen hebben.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Je chat met {name}",
         "you": "Jij"
       },
+      "name_left_out": "(naam weggelaten: die bevat een link)",
       "new_sign_in": {
         "lead": "Iemand heeft zich bij {username} aangemeld vanuit een browser die nog niet met dit account is gebruikt.",
         "subject": "Nieuwe aanmelding bij je account"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "Het API-token {name} van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
         "not_you": "Als je deze wijziging niet verwachtte, trek het token in en controleer de instelling in de console.",
+        "setting_app_sign_in": "aanmeldinstellingen van de telefoon- en desktop-apps",
         "setting_directory": "directoryverbinding",
         "setting_mail_server": "mailserver",
         "setting_mail_texts": "teksten van aanmeldmails",
         "setting_public_host": "hostnaam van het certificaat, die het consoleadres volgt",
         "setting_single_sign_on": "single-sign-on-providers",
+        "setting_standby_target": "back-updoel van de standby-server",
         "subject": "Een API-token heeft gewijzigd waar aanmeldingen naartoe gaan"
       },
       "system_alert": {

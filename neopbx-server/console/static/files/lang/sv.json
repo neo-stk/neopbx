@@ -1049,7 +1049,7 @@
     "token_permission": "Du kan bara ge en token behörigheter som du själv har.",
     "token_purpose": "Den här token är gjord för ett enda syfte och kan inte använda den här adressen.",
     "token_read_only": "Den här API-tokenen ger bara läsåtkomst.",
-    "token_sign_in_settings_off": "API-token får inte ändra enkel inloggning, katalogen, e-postservern eller texterna i inloggningsmejl. Tillåt det under Inställningar > Server > API-token, eller gör ändringen i konsolen.",
+    "token_sign_in_settings_off": "API-token får inte ändra inloggningsinställningar: enkel inloggning, katalogen, e-postservern, texterna i inloggningsmejl, certifikatets värdnamn, apparnas inloggningsinställningar eller en reservservers mål för säkerhetskopior. Tillåt det under Inställningar > Server > API-token, eller gör ändringen i konsolen.",
     "token_too_many": "Ditt konto har nått gränsen för antal token. Återkalla en först.",
     "too_many_accounts": "Ange högst 200 konton åt gången.",
     "too_many_exceptions": "En anknytning kan ha upp till 50 undantag.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Din chatt med {name}",
         "you": "Du"
       },
+      "name_left_out": "(namnet utelämnat: det innehåller en länk)",
       "new_sign_in": {
         "lead": "Någon loggade in på {username} från en webbläsare som inte har använts med det här kontot förut.",
         "subject": "Ny inloggning på ditt konto"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "API-token {name} från {username} har ändrat: {setting}. De här inställningarna bestämmer vart inloggningar och återställningar av lösenord går.",
         "not_you": "Om du inte väntade dig ändringen, återkalla token och kontrollera inställningen i konsolen.",
+        "setting_app_sign_in": "inloggningsinställningar för telefon- och datorapparna",
         "setting_directory": "katalogkoppling",
         "setting_mail_server": "e-postserver",
         "setting_mail_texts": "texterna i inloggningsmejl",
         "setting_public_host": "certifikatets värdnamn, som konsoladressen följer",
         "setting_single_sign_on": "leverantörer för enkel inloggning",
+        "setting_standby_target": "reservserverns mål för säkerhetskopior",
         "subject": "En API-token har ändrat vart inloggningar går"
       },
       "system_alert": {

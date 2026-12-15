@@ -83,14 +83,15 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 // checkError answers a refusal of pbxmail.Check; false for other errors.
 func checkError(w http.ResponseWriter, r *http.Request, err error) bool {
 	m := map[error][2]string{
-		pbxmail.ErrHost:     {"api_errors.mail_host_invalid", "mail_host_invalid"},
-		pbxmail.ErrPort:     {"api_errors.mail_port_invalid", "mail_port_invalid"},
-		pbxmail.ErrSecurity: {"api_errors.mail_security_invalid", "mail_security_invalid"},
-		pbxmail.ErrPlainPW:  {"api_errors.mail_login_needs_tls", "mail_login_needs_tls"},
-		pbxmail.ErrFrom:     {"api_errors.mail_from_invalid", "mail_from_invalid"},
-		pbxmail.ErrFromName: {"api_errors.mail_from_name_invalid", "mail_from_name_invalid"},
-		pbxmail.ErrUsername: {"api_errors.mail_username_invalid", "mail_username_invalid"},
-		pbxmail.ErrNotice:   {"api_errors.mail_notice_invalid", "mail_notice_invalid"},
+		pbxmail.ErrHost:         {"api_errors.mail_host_invalid", "mail_host_invalid"},
+		pbxmail.ErrPort:         {"api_errors.mail_port_invalid", "mail_port_invalid"},
+		pbxmail.ErrSecurity:     {"api_errors.mail_security_invalid", "mail_security_invalid"},
+		pbxmail.ErrPlainPW:      {"api_errors.mail_login_needs_tls", "mail_login_needs_tls"},
+		pbxmail.ErrFrom:         {"api_errors.mail_from_invalid", "mail_from_invalid"},
+		pbxmail.ErrFromName:     {"api_errors.mail_from_name_invalid", "mail_from_name_invalid"},
+		pbxmail.ErrFromNameLink: {"api_errors.name_has_link", "name_has_link"},
+		pbxmail.ErrUsername:     {"api_errors.mail_username_invalid", "mail_username_invalid"},
+		pbxmail.ErrNotice:       {"api_errors.mail_notice_invalid", "mail_notice_invalid"},
 	}
 	for e, v := range m {
 		if errors.Is(err, e) {

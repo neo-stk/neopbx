@@ -1049,7 +1049,7 @@
     "token_permission": "Du kan bare gi et token tillatelser du selv har.",
     "token_purpose": "Dette tokenet er laget for ett formål og kan ikke bruke denne adressen.",
     "token_read_only": "Dette API-tokenet gir bare lesetilgang.",
-    "token_sign_in_settings_off": "API-tokener kan ikke endre enkel pålogging, katalogen, e-postserveren eller tekstene i påloggings-e-poster. Tillat det under Innstillinger > Server > API-tokener, eller gjør endringen i konsollen.",
+    "token_sign_in_settings_off": "API-tokener kan ikke endre påloggingsinnstillinger: enkel pålogging, katalogen, e-postserveren, tekstene i påloggings-e-poster, sertifikatets vertsnavn, appenes påloggingsinnstillinger eller en standby-servers sikkerhetskopimål. Tillat det under Innstillinger > Server > API-tokener, eller gjør endringen i konsollen.",
     "token_too_many": "Kontoen din har nådd grensen for antall tokener. Tilbakekall ett først.",
     "too_many_accounts": "Oppgi høyst 200 kontoer om gangen.",
     "too_many_exceptions": "Et internnummer kan ha opptil 50 unntak.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Chatten din med {name}",
         "you": "Du"
       },
+      "name_left_out": "(navn utelatt: det inneholder en lenke)",
       "new_sign_in": {
         "lead": "Noen logget inn på {username} fra en nettleser som ikke er brukt med denne kontoen før.",
         "subject": "Ny innlogging på kontoen din"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "API-tokenet {name} fra {username} har endret: {setting}. Disse innstillingene bestemmer hvor pålogginger og tilbakestilling av passord går.",
         "not_you": "Hvis du ikke ventet denne endringen, trekk tilbake tokenet og kontroller innstillingen i konsollen.",
+        "setting_app_sign_in": "påloggingsinnstillinger for telefon- og skrivebordsappene",
         "setting_directory": "katalogtilkobling",
         "setting_mail_server": "e-postserver",
         "setting_mail_texts": "tekstene i påloggings-e-poster",
         "setting_public_host": "sertifikatets vertsnavn, som konsolladressen følger",
         "setting_single_sign_on": "leverandører av enkel pålogging",
+        "setting_standby_target": "standby-serverens sikkerhetskopimål",
         "subject": "Et API-token har endret hvor pålogginger går"
       },
       "system_alert": {

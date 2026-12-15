@@ -1049,7 +1049,7 @@
     "token_permission": "您只能将自己拥有的权限授予令牌。",
     "token_purpose": "此令牌只用于一个用途，不能使用此地址。",
     "token_read_only": "此 API 令牌仅允许读取。",
-    "token_sign_in_settings_off": "API 令牌不能更改单点登录、目录、邮件服务器或登录邮件的文字。请在“设置 > 服务器 > API 令牌”中允许，或在控制台中进行更改。",
+    "token_sign_in_settings_off": "API 令牌不能更改登录设置：单点登录、目录、邮件服务器、登录邮件文本、证书的主机名、应用的登录设置或备用服务器的备份目标。请在 设置 > 服务器 > API 令牌 中允许，或在控制台中更改。",
     "token_too_many": "您的账户已达到令牌数量上限。请先撤销一个令牌。",
     "too_many_accounts": "一次最多指定 200 个账户。",
     "too_many_exceptions": "一个分机最多可有 50 条例外。",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "你与 {name} 的聊天",
         "you": "你"
       },
+      "name_left_out": "（名称已省略：其中含有链接）",
       "new_sign_in": {
         "lead": "有人使用此前未在此账户上用过的浏览器登录了 {username}。",
         "subject": "你的账户有新的登录"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "{username} 的 API 令牌 {name} 更改了：{setting}。这些设置决定登录和密码重置的去向。",
         "not_you": "如果你没有预料到此更改，请撤销该令牌并在控制台中检查该设置。",
+        "setting_app_sign_in": "手机和桌面应用的登录设置",
         "setting_directory": "目录连接",
         "setting_mail_server": "邮件服务器",
         "setting_mail_texts": "登录邮件的文字",
         "setting_public_host": "证书的主机名（控制台地址随之变化）",
         "setting_single_sign_on": "单点登录提供方",
+        "setting_standby_target": "备用服务器的备份目标",
         "subject": "一个 API 令牌更改了登录的去向"
       },
       "system_alert": {

@@ -1049,7 +1049,7 @@
     "token_permission": "Bạn chỉ có thể cấp cho token các quyền mà bạn có.",
     "token_purpose": "Token này chỉ dùng cho một mục đích và không thể dùng địa chỉ này.",
     "token_read_only": "Token API này chỉ có quyền đọc.",
-    "token_sign_in_settings_off": "Mã API không được thay đổi đăng nhập một lần, thư mục, máy chủ thư hoặc nội dung thư đăng nhập. Hãy cho phép trong Cài đặt > Máy chủ > Mã API, hoặc thực hiện thay đổi trong bảng điều khiển.",
+    "token_sign_in_settings_off": "Token API không được thay đổi cài đặt đăng nhập: đăng nhập một lần, thư mục, máy chủ thư, nội dung thư đăng nhập, tên máy chủ của chứng chỉ, cài đặt đăng nhập của ứng dụng hoặc đích sao lưu của máy chủ dự phòng. Hãy cho phép tại Cài đặt > Máy chủ > Token API, hoặc thay đổi trong bảng điều khiển.",
     "token_too_many": "Tài khoản của bạn đã đạt giới hạn số token. Hãy thu hồi một token trước.",
     "too_many_accounts": "Mỗi lần nêu tối đa 200 tài khoản.",
     "too_many_exceptions": "Một máy nhánh có tối đa 50 ngoại lệ.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Cuộc trò chuyện của bạn với {name}",
         "you": "Bạn"
       },
+      "name_left_out": "(đã bỏ tên: tên có chứa liên kết)",
       "new_sign_in": {
         "lead": "Có người đã đăng nhập vào {username} từ một trình duyệt chưa từng dùng với tài khoản này.",
         "subject": "Đăng nhập mới vào tài khoản của bạn"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "Mã API {name} của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
         "not_you": "Nếu bạn không mong đợi thay đổi này, hãy thu hồi mã và kiểm tra cài đặt trong bảng điều khiển.",
+        "setting_app_sign_in": "cài đặt đăng nhập của ứng dụng điện thoại và máy tính",
         "setting_directory": "kết nối thư mục",
         "setting_mail_server": "máy chủ thư",
         "setting_mail_texts": "nội dung thư đăng nhập",
         "setting_public_host": "tên máy chủ của chứng chỉ, mà địa chỉ bảng điều khiển đi theo",
         "setting_single_sign_on": "nhà cung cấp đăng nhập một lần",
+        "setting_standby_target": "đích sao lưu của máy chủ dự phòng",
         "subject": "Một mã API đã thay đổi nơi các lần đăng nhập được gửi đến"
       },
       "system_alert": {

@@ -160,6 +160,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, admintoken.ErrName):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.token_name_invalid", "token_name_invalid")
 		return
+	case errors.Is(err, admintoken.ErrNameLink):
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.name_has_link", "name_has_link")
+		return
 	case errors.Is(err, admintoken.ErrExpiry):
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.token_expiry_invalid", "token_expiry_invalid")
 		return

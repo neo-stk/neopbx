@@ -1049,7 +1049,7 @@
     "token_permission": "Vous ne pouvez accorder à un jeton que les autorisations dont vous disposez.",
     "token_purpose": "Ce jeton est fait pour un seul usage et ne peut pas utiliser cette adresse.",
     "token_read_only": "Ce jeton d’API est en lecture seule.",
-    "token_sign_in_settings_off": "Les jetons d’API ne peuvent pas modifier l’authentification unique, l’annuaire, le serveur de messagerie ni les textes des e-mails de connexion. Autorisez-le dans Paramètres > Serveur > Jetons d’API, ou faites la modification dans la console.",
+    "token_sign_in_settings_off": "Les jetons d'API ne peuvent pas modifier les réglages de connexion : l'authentification unique, l'annuaire, le serveur de messagerie, les textes des e-mails de connexion, le nom d'hôte du certificat, les réglages de connexion des applis ou la cible de sauvegarde d'un serveur de secours. Autorise-le sous Paramètres > Serveur > Jetons d'API, ou fais la modification dans la console.",
     "token_too_many": "Votre compte a atteint le nombre maximal de jetons. Révoquez-en un pour continuer.",
     "too_many_accounts": "Indique au plus 200 comptes à la fois.",
     "too_many_exceptions": "Un poste peut avoir jusqu'à 50 exceptions.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Votre chat avec {name}",
         "you": "Vous"
       },
+      "name_left_out": "(nom omis : il contient un lien)",
       "new_sign_in": {
         "lead": "Quelqu'un s'est connecté à {username} depuis un navigateur qui n'avait jamais été utilisé avec ce compte.",
         "subject": "Nouvelle connexion à votre compte"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "Le jeton d’API {name} de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
         "not_you": "Si vous n’attendiez pas cette modification, révoquez le jeton et vérifiez le paramètre dans la console.",
+        "setting_app_sign_in": "réglages de connexion des applis téléphone et bureau",
         "setting_directory": "connexion à l’annuaire",
         "setting_mail_server": "serveur de messagerie",
         "setting_mail_texts": "textes des e-mails de connexion",
         "setting_public_host": "nom d'hôte du certificat, que suit l'adresse de la console",
         "setting_single_sign_on": "fournisseurs d’authentification unique",
+        "setting_standby_target": "cible de sauvegarde du serveur de secours",
         "subject": "Un jeton d’API a modifié la destination des connexions"
       },
       "system_alert": {

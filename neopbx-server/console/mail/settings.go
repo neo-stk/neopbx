@@ -35,6 +35,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"net"
 	"net/mail"
 	"strings"
@@ -103,8 +104,11 @@ var (
 	ErrPlainPW  = errors.New("mail: a user name needs STARTTLS or TLS")
 	ErrFrom     = errors.New("mail: the sender is not an email address")
 	ErrFromName = errors.New("mail: the sender's name is at most 100 characters without line breaks")
-	ErrUsername = errors.New("mail: the user name is at most 200 characters without line breaks")
-	ErrNotice   = errors.New("mail: not a notice")
+	// ErrFromNameLink refuses a sender's name that holds a link: it is in
+	// the From of every mail, sign-in mails too (decision P151a).
+	ErrFromNameLink = errors.New("mail: the sender's name may not hold a web or mail address")
+	ErrUsername     = errors.New("mail: the user name is at most 200 characters without line breaks")
+	ErrNotice       = errors.New("mail: not a notice")
 )
 
 // DefaultPort is the port of a security.
@@ -159,6 +163,9 @@ func Check(s Settings) (Settings, error) {
 	}
 	if utf8.RuneCountInString(s.FromName) > 100 || strings.ContainsAny(s.FromName, "\r\n") {
 		return s, ErrFromName
+	}
+	if linktext.Has(s.FromName) {
+		return s, ErrFromNameLink
 	}
 	return s, checkNotices(s.Off)
 }

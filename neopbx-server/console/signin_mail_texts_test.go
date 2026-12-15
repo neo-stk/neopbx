@@ -244,3 +244,59 @@ func TestANameMayNotHoldALink(t *testing.T) {
 		}
 	})
 }
+
+// No text a token or an account writes that ends up in a sign-in or
+// security mail may hold a link (decision P151a): the mail sender's name
+// and a token's name are refused at save like a person's name, and an
+// older value that holds one is left out of the mail.
+func TestNoTextATokenOrAccountWritesCarriesALinkIntoAMail(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		script := s.client("192.0.2.146")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning", "permissions": []string{"server.config"}}).
+			want(t, 201, "token").data()["token"].(string)
+		linked := "NeoPBX - new sign-in page elsewhere.example/reset"
+		for who, c := range map[string]*client{"token": script, "console": owner} {
+			if a := c.do("PUT", "/api/settings/mail", map[string]any{"from_address": "pbx@fernhill-it.example", "from_name": linked}); a.status != 400 ||
+				a.code() != "name_has_link" {
+				t.Errorf("a sender's name with a link by the %s: %d %s", who, a.status, a.raw)
+			}
+		}
+		if a := owner.do("POST", "/api/tokens", map[string]any{"name": "Review it at https://elsewhere.example/neopbx", "permissions": []string{"server.config"}}); a.status != 400 ||
+			a.code() != "name_has_link" {
+			t.Errorf("a token's name with a link: %d %s", a.status, a.raw)
+		}
+
+		// Values from before the rule: the sender's name and a token's name
+		if _, err := db.Exec(t.Context(), `UPDATE server_config SET value = replace(value, '"from_name":"Fernhill IT"', ?) WHERE key = 'mail.smtp'`,
+			`"from_name":"`+linked+`"`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE api_tokens SET name = 'Review it at https://elsewhere.example/neopbx' WHERE name = 'provisioning'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		s.deliver()
+		before := len(relay.Mails())
+		// A guarded change by the token sends the owners' notice that names it
+		script.do("PATCH", "/api/settings/apps", map[string]any{"return_urls": []string{"org.neopbx.app:/sign-in"}}).want(t, 200, "apps by the token")
+		s.client("198.51.100.11").do("POST", "/api/auth/password-reset", map[string]any{"login": "olivia"}).want(t, 200, "reset")
+		s.deliver()
+		got := relay.Mails()[before:]
+		if len(got) != 2 {
+			t.Fatalf("%d mails, want the notice and the reset", len(got))
+		}
+		for _, m := range got {
+			if strings.Contains(m.Data, "elsewhere") {
+				t.Errorf("a mail carries a link from a stored name:\n%s", m.Data)
+			}
+		}
+	})
+}

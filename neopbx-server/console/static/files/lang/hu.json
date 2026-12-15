@@ -1049,7 +1049,7 @@
     "token_permission": "A tokennek csak olyan jogosultságot adhatsz, amellyel te is rendelkezel.",
     "token_purpose": "Ez a token egyetlen célra készült, és nem használhatja ezt a címet.",
     "token_read_only": "Ez az API-token csak olvasásra használható.",
-    "token_sign_in_settings_off": "Az API-tokenek nem módosíthatják az egyszeri bejelentkezést, a címtárat, a levelezőszervert és a bejelentkezési levelek szövegét. Engedélyezze a Beállítások > Szerver > API-tokenek alatt, vagy végezze el a módosítást a konzolban.",
+    "token_sign_in_settings_off": "Az API-tokenek nem módosíthatják a bejelentkezési beállításokat: az egyszeri bejelentkezést, a címtárat, a levelezőszervert, a bejelentkezési levelek szövegeit, a tanúsítvány gazdanevét, az alkalmazások bejelentkezési beállításait vagy egy tartalék szerver biztonsági mentési célját. Engedélyezd a Beállítások > Szerver > API-tokenek alatt, vagy végezd el a módosítást a konzolban.",
     "token_too_many": "A fiókod elérte a tokenek megengedett számát. Először vonj vissza egyet.",
     "too_many_accounts": "Egyszerre legfeljebb 200 fiókot adj meg.",
     "too_many_exceptions": "Egy mellékállomásnak legfeljebb 50 kivétele lehet.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Csevegése: {name}",
         "you": "Ön"
       },
+      "name_left_out": "(név kihagyva: linket tartalmaz)",
       "new_sign_in": {
         "lead": "Valaki bejelentkezett ebbe: {username}, egy olyan böngészőből, amelyet ezzel a fiókkal még nem használtak.",
         "subject": "Új bejelentkezés a fiókodba"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "{username} {name} nevű API-tokenje módosította: {setting}. Ezek a beállítások döntik el, hová mennek a bejelentkezések és a jelszó-visszaállítások.",
         "not_you": "Ha nem számított erre a módosításra, vonja vissza a tokent, és ellenőrizze a beállítást a konzolban.",
+        "setting_app_sign_in": "a telefonos és asztali alkalmazások bejelentkezési beállításai",
         "setting_directory": "címtárkapcsolat",
         "setting_mail_server": "levelezőszerver",
         "setting_mail_texts": "bejelentkezési levelek szövege",
         "setting_public_host": "a tanúsítvány gazdaneve, amelyet a konzol címe követ",
         "setting_single_sign_on": "egyszeri bejelentkezési szolgáltatók",
+        "setting_standby_target": "a tartalék szerver biztonsági mentési célja",
         "subject": "Egy API-token módosította, hová mennek a bejelentkezések"
       },
       "system_alert": {

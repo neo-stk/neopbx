@@ -1049,7 +1049,7 @@
     "token_permission": "Tokenu můžete přidělit pouze oprávnění, která máte i vy.",
     "token_purpose": "Tento token slouží jedinému účelu a nemůže použít tuto adresu.",
     "token_read_only": "Tento token API umožňuje pouze čtení.",
-    "token_sign_in_settings_off": "Tokeny API nesmí měnit jednotné přihlášení, adresář, poštovní server ani texty přihlašovacích e-mailů. Povolte to v části Nastavení > Server > Tokeny API, nebo změnu proveďte v konzoli.",
+    "token_sign_in_settings_off": "API tokeny nesmí měnit nastavení přihlášení: jednotné přihlášení, adresář, poštovní server, texty přihlašovacích e-mailů, název hostitele certifikátu, nastavení přihlášení aplikací ani cíl zálohy záložního serveru. Povolte to v Nastavení > Server > API tokeny, nebo změnu proveďte v konzoli.",
     "token_too_many": "Váš účet dosáhl maximálního počtu tokenů. Nejprve jeden zneplatněte.",
     "too_many_accounts": "Uveď najednou nejvýš 200 účtů.",
     "too_many_exceptions": "Linka může mít až 50 výjimek.",
@@ -9291,6 +9291,7 @@
         "transcript_subject": "Váš chat s {name}",
         "you": "Vy"
       },
+      "name_left_out": "(jméno vynecháno: obsahuje odkaz)",
       "new_sign_in": {
         "lead": "Někdo se přihlásil k {username} z prohlížeče, který s tímto účtem dosud nebyl použit.",
         "subject": "Nové přihlášení k vašemu účtu"
@@ -9346,11 +9347,13 @@
       "settings_by_token": {
         "lead": "Token API {name} uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
         "not_you": "Pokud jste tuto změnu nečekali, odvolejte token a zkontrolujte nastavení v konzoli.",
+        "setting_app_sign_in": "nastavení přihlášení telefonních a desktopových aplikací",
         "setting_directory": "připojení k adresáři",
         "setting_mail_server": "poštovní server",
         "setting_mail_texts": "texty přihlašovacích e-mailů",
         "setting_public_host": "název hostitele certifikátu, kterým se řídí adresa konzole",
         "setting_single_sign_on": "poskytovatele jednotného přihlášení",
+        "setting_standby_target": "cíl zálohy záložního serveru",
         "subject": "Token API změnil, kam jdou přihlášení"
       },
       "system_alert": {

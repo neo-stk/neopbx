@@ -1049,7 +1049,7 @@
     "token_permission": "자신에게 있는 권한만 토큰에 부여할 수 있습니다.",
     "token_purpose": "이 토큰은 한 가지 용도로만 만들어져 이 주소를 사용할 수 없습니다.",
     "token_read_only": "이 API 토큰은 읽기 전용입니다.",
-    "token_sign_in_settings_off": "API 토큰으로는 싱글 사인온, 디렉터리, 메일 서버, 로그인 메일 문구를 바꿀 수 없습니다. 설정 > 서버 > API 토큰에서 허용하거나 콘솔에서 변경하세요.",
+    "token_sign_in_settings_off": "API 토큰은 로그인 설정을 변경할 수 없습니다: 통합 로그인, 디렉터리, 메일 서버, 로그인 메일 문구, 인증서의 호스트 이름, 앱의 로그인 설정 또는 대기 서버의 백업 대상. 설정 > 서버 > API 토큰에서 허용하거나 콘솔에서 변경하세요.",
     "token_too_many": "계정의 토큰 개수가 한도에 도달했습니다. 먼저 토큰 하나를 취소하세요.",
     "too_many_accounts": "한 번에 최대 200개 계정까지 지정하세요.",
     "too_many_exceptions": "내선 하나에 예외는 최대 50개까지입니다.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "{name}와(과)의 채팅",
         "you": "나"
       },
+      "name_left_out": "(이름 생략: 링크가 들어 있음)",
       "new_sign_in": {
         "lead": "이 계정에서 사용된 적 없는 브라우저로 누군가 {username}에 로그인했습니다.",
         "subject": "계정에 새 로그인"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "{username}의 API 토큰 {name}이(가) 다음을 변경했습니다: {setting}. 이 설정은 로그인과 비밀번호 재설정이 어디로 가는지 결정합니다.",
         "not_you": "예상하지 못한 변경이라면 토큰을 취소하고 콘솔에서 설정을 확인하세요.",
+        "setting_app_sign_in": "휴대폰 및 데스크톱 앱의 로그인 설정",
         "setting_directory": "디렉터리 연결",
         "setting_mail_server": "메일 서버",
         "setting_mail_texts": "로그인 메일 문구",
         "setting_public_host": "콘솔 주소가 따르는 인증서의 호스트 이름",
         "setting_single_sign_on": "싱글 사인온 제공자",
+        "setting_standby_target": "대기 서버의 백업 대상",
         "subject": "API 토큰이 로그인 대상을 변경했습니다"
       },
       "system_alert": {

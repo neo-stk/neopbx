@@ -1049,7 +1049,7 @@
     "token_permission": "Anda hanya dapat memberikan izin yang juga Anda miliki kepada token.",
     "token_purpose": "Token ini dibuat untuk satu tujuan dan tidak bisa memakai alamat ini.",
     "token_read_only": "Token API ini hanya memiliki akses baca.",
-    "token_sign_in_settings_off": "Token API tidak boleh mengubah masuk tunggal, direktori, server email, atau teks email masuk. Izinkan di Pengaturan > Server > Token API, atau lakukan perubahan di konsol.",
+    "token_sign_in_settings_off": "Token API tidak boleh mengubah pengaturan masuk: single sign-on, direktori, server email, teks email masuk, nama host sertifikat, pengaturan masuk aplikasi, atau target cadangan server cadangan. Izinkan di Pengaturan > Server > Token API, atau lakukan perubahan di konsol.",
     "token_too_many": "Akun Anda telah mencapai batas jumlah token. Cabut salah satu token terlebih dahulu.",
     "too_many_accounts": "Sebutkan paling banyak 200 akun sekaligus.",
     "too_many_exceptions": "Satu ekstensi bisa punya hingga 50 pengecualian.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Chat Anda dengan {name}",
         "you": "Anda"
       },
+      "name_left_out": "(nama dihilangkan: berisi tautan)",
       "new_sign_in": {
         "lead": "Seseorang masuk ke {username} dari peramban yang belum pernah dipakai dengan akun ini.",
         "subject": "Masuk baru ke akun Anda"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "Token API {name} milik {username} mengubah: {setting}. Pengaturan ini menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan.",
         "not_you": "Jika Anda tidak mengharapkan perubahan ini, cabut token dan periksa pengaturannya di konsol.",
+        "setting_app_sign_in": "pengaturan masuk aplikasi ponsel dan desktop",
         "setting_directory": "koneksi direktori",
         "setting_mail_server": "server email",
         "setting_mail_texts": "teks email masuk",
         "setting_public_host": "nama host sertifikat, yang diikuti alamat konsol",
         "setting_single_sign_on": "penyedia masuk tunggal",
+        "setting_standby_target": "target cadangan server cadangan",
         "subject": "Token API mengubah ke mana proses masuk diarahkan"
       },
       "system_alert": {

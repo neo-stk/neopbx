@@ -1049,7 +1049,7 @@
     "token_permission": "Możesz nadać tokenowi tylko te uprawnienia, które masz na swoim koncie.",
     "token_purpose": "Ten token służy jednemu celowi i nie może używać tego adresu.",
     "token_read_only": "Ten token API ma dostęp tylko do odczytu.",
-    "token_sign_in_settings_off": "Tokeny API nie mogą zmieniać logowania jednokrotnego, katalogu, serwera poczty ani treści e-maili logowania. Zezwól na to w sekcji Ustawienia > Serwer > Tokeny API albo wprowadź zmianę w konsoli.",
+    "token_sign_in_settings_off": "Tokeny API nie mogą zmieniać ustawień logowania: logowania jednokrotnego, katalogu, serwera poczty, treści e-maili logowania, nazwy hosta certyfikatu, ustawień logowania aplikacji ani miejsca kopii zapasowych serwera zapasowego. Zezwól na to w Ustawienia > Serwer > Tokeny API albo wprowadź zmianę w konsoli.",
     "token_too_many": "Twoje konto ma już maksymalną liczbę tokenów. Najpierw unieważnij jeden z nich.",
     "too_many_accounts": "Podaj naraz najwyżej 200 kont.",
     "too_many_exceptions": "Numer wewnętrzny może mieć do 50 wyjątków.",
@@ -9292,6 +9292,7 @@
         "transcript_subject": "Twój czat z {name}",
         "you": "Ty"
       },
+      "name_left_out": "(nazwa pominięta: zawiera link)",
       "new_sign_in": {
         "lead": "Ktoś zalogował się na {username} z przeglądarki, której wcześniej nie używano z tym kontem.",
         "subject": "Nowe logowanie na Twoje konto"
@@ -9347,11 +9348,13 @@
       "settings_by_token": {
         "lead": "Token API {name} użytkownika {username} zmienił: {setting}. Te ustawienia decydują, dokąd trafiają logowania i resetowanie haseł.",
         "not_you": "Jeśli nie spodziewasz się tej zmiany, unieważnij token i sprawdź ustawienie w konsoli.",
+        "setting_app_sign_in": "ustawienia logowania aplikacji na telefon i komputer",
         "setting_directory": "połączenie z katalogiem",
         "setting_mail_server": "serwer poczty",
         "setting_mail_texts": "treści e-maili logowania",
         "setting_public_host": "nazwa hosta certyfikatu, za którą podąża adres konsoli",
         "setting_single_sign_on": "dostawców logowania jednokrotnego",
+        "setting_standby_target": "miejsce kopii zapasowych serwera zapasowego",
         "subject": "Token API zmienił, dokąd trafiają logowania"
       },
       "system_alert": {

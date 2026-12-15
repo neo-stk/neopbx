@@ -1049,7 +1049,7 @@
     "token_permission": "Du kan kun give et token tilladelser, du selv har.",
     "token_purpose": "Dette token er lavet til ét formål og kan ikke bruge denne adresse.",
     "token_read_only": "Dette API-token giver kun læseadgang.",
-    "token_sign_in_settings_off": "API-tokens må ikke ændre single sign-on, kataloget, mailserveren eller teksterne i login-mails. Tillad det under Indstillinger > Server > API-tokens, eller foretag ændringen i konsollen.",
+    "token_sign_in_settings_off": "API-tokens må ikke ændre logonindstillinger: single sign-on, kataloget, mailserveren, teksterne i logonmails, certifikatets værtsnavn, appenes logonindstillinger eller en standby-servers backupmål. Tillad det under Indstillinger > Server > API-tokens, eller foretag ændringen i konsollen.",
     "token_too_many": "Din konto har nået grænsen for antal tokens. Tilbagekald først et token.",
     "too_many_accounts": "Angiv højst 200 konti ad gangen.",
     "too_many_exceptions": "Et lokalnummer kan have op til 50 undtagelser.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Din chat med {name}",
         "you": "Dig"
       },
+      "name_left_out": "(navn udeladt: det indeholder et link)",
       "new_sign_in": {
         "lead": "Nogen loggede ind på {username} fra en browser, der ikke er brugt med denne konto før.",
         "subject": "Nyt login på din konto"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "API-tokenet {name} fra {username} har ændret: {setting}. Disse indstillinger bestemmer, hvor logins og nulstillinger af adgangskoder går hen.",
         "not_you": "Hvis du ikke ventede denne ændring, så tilbagekald tokenet og kontrollér indstillingen i konsollen.",
+        "setting_app_sign_in": "logonindstillinger for telefon- og desktopapps",
         "setting_directory": "katalogforbindelse",
         "setting_mail_server": "mailserver",
         "setting_mail_texts": "teksterne i login-mails",
         "setting_public_host": "certifikatets værtsnavn, som konsoladressen følger",
         "setting_single_sign_on": "single sign-on-udbydere",
+        "setting_standby_target": "standby-serverens backupmål",
         "subject": "Et API-token har ændret, hvor logins går hen"
       },
       "system_alert": {

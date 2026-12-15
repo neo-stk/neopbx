@@ -1049,7 +1049,7 @@
     "token_permission": "Ein Token kann nur Berechtigungen haben, die du selbst hast.",
     "token_purpose": "Dieses Token ist für einen einzigen Zweck gemacht und kann diese Adresse nicht nutzen.",
     "token_read_only": "Dieses API-Token kann nur lesen.",
-    "token_sign_in_settings_off": "API-Tokens dürfen Single Sign-on, das Verzeichnis, den Mailserver und die Texte der Anmelde-Mails nicht ändern. Erlaube es unter Einstellungen > Server > API-Tokens oder nimm die Änderung in der Konsole vor.",
+    "token_sign_in_settings_off": "API-Tokens dürfen keine Anmeldeeinstellungen ändern: Single Sign-on, das Verzeichnis, den Mailserver, die Texte der Anmeldemails, den Hostnamen des Zertifikats, die Anmeldeeinstellungen der Apps oder das Sicherungsziel eines Standby-Servers. Erlaube es unter Einstellungen > Server > API-Tokens oder nimm die Änderung in der Konsole vor.",
     "token_too_many": "Dein Konto hat schon die meisten erlaubten Tokens. Widerrufe zuerst eines.",
     "too_many_accounts": "Nenne höchstens 200 Konten auf einmal.",
     "too_many_exceptions": "Eine Nebenstelle kann bis zu 50 Ausnahmen haben.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Dein Chat mit {name}",
         "you": "Du"
       },
+      "name_left_out": "(Name ausgelassen: Er enthält einen Link)",
       "new_sign_in": {
         "lead": "Jemand hat sich bei {username} mit einem Browser angemeldet, der mit diesem Konto noch nicht benutzt wurde.",
         "subject": "Neue Anmeldung bei deinem Konto"

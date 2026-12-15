@@ -1049,7 +1049,7 @@
     "token_permission": "A token can hold only permissions you hold.",
     "token_purpose": "This token is made for one purpose and cannot use this address.",
     "token_read_only": "This API token can only read.",
-    "token_sign_in_settings_off": "API tokens may not change single sign-on, the directory, the mail server or the texts of sign-in mails. Allow it under Settings > Server > API tokens, or make the change in the console.",
+    "token_sign_in_settings_off": "API tokens may not change sign-in settings: single sign-on, the directory, the mail server, the texts of sign-in mails, the certificate's host name, the apps' sign-in settings or a standby's backup target. Allow it under Settings > Server > API tokens, or make the change in the console.",
     "token_too_many": "Your account holds the most tokens it may. Revoke one first.",
     "too_many_accounts": "Name at most 200 accounts at once.",
     "too_many_exceptions": "An extension can have up to 50 exceptions.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Your chat with {name}",
         "you": "You"
       },
+      "name_left_out": "(name left out: it holds a link)",
       "new_sign_in": {
         "lead": "Someone signed in to {username} from a browser that was not used with this account before.",
         "subject": "New sign-in to your account"

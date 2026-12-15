@@ -1049,7 +1049,7 @@
     "token_permission": "Bir belirtece yalnızca sende olan izinleri verebilirsin.",
     "token_purpose": "Bu token tek bir amaç için yapıldı ve bu adresi kullanamaz.",
     "token_read_only": "Bu API belirteci salt okunur erişim sağlar.",
-    "token_sign_in_settings_off": "API anahtarları tek oturum açmayı, dizini, posta sunucusunu veya oturum açma e-postalarının metinlerini değiştiremez. Buna Ayarlar > Sunucu > API anahtarları bölümünde izin verin veya değişikliği konsolda yapın.",
+    "token_sign_in_settings_off": "API belirteçleri oturum açma ayarlarını değiştiremez: tek oturum açma, dizin, posta sunucusu, oturum açma postalarının metinleri, sertifikanın ana bilgisayar adı, uygulamaların oturum açma ayarları veya bir yedek sunucunun yedekleme hedefi. Buna Ayarlar > Sunucu > API belirteçleri altında izin ver ya da değişikliği konsolda yap.",
     "token_too_many": "Hesabın belirteç sınırına ulaştı. Önce bir belirteci iptal et.",
     "too_many_accounts": "Tek seferde en fazla 200 hesap belirt.",
     "too_many_exceptions": "Bir dahilinin en fazla 50 istisnası olabilir.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "{name} ile sohbetiniz",
         "you": "Siz"
       },
+      "name_left_out": "(ad atlandı: bir bağlantı içeriyor)",
       "new_sign_in": {
         "lead": "Birisi {username} hesabında, bu hesapla daha önce kullanılmamış bir tarayıcıdan oturum açtı.",
         "subject": "Hesabınızda yeni oturum açma"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "{username} kullanıcısının {name} API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
         "not_you": "Bu değişikliği beklemiyorsanız anahtarı iptal edin ve ayarı konsolda kontrol edin.",
+        "setting_app_sign_in": "telefon ve masaüstü uygulamalarının oturum açma ayarları",
         "setting_directory": "dizin bağlantısı",
         "setting_mail_server": "posta sunucusu",
         "setting_mail_texts": "oturum açma e-postalarının metinleri",
         "setting_public_host": "konsol adresinin izlediği sertifika ana bilgisayar adı",
         "setting_single_sign_on": "tek oturum açma sağlayıcıları",
+        "setting_standby_target": "yedek sunucunun yedekleme hedefi",
         "subject": "Bir API anahtarı oturum açmaların nereye gideceğini değiştirdi"
       },
       "system_alert": {

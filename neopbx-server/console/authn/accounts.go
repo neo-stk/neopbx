@@ -14,8 +14,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
-	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
 )
 
 // The identity sources of an account. Local accounts sign in with the
@@ -81,10 +81,7 @@ type Account struct {
 // display name, or its username when the name holds a link, which an
 // account saved before names were checked may still have (P151).
 func (a Account) MailName() string {
-	if n := a.DisplayName(); !mailtemplates.HasLink(n) {
-		return n
-	}
-	return a.Username
+	return linktext.Free(a.DisplayName(), a.Username)
 }
 
 // DisplayName is the first and last name, else the username.
@@ -209,7 +206,7 @@ func (p Profile) Check() error {
 	if utf8.RuneCountInString(p.FirstName) > 100 || utf8.RuneCountInString(p.LastName) > 100 {
 		return ErrName
 	}
-	if mailtemplates.HasLink(p.FirstName) || mailtemplates.HasLink(p.LastName) {
+	if linktext.Has(p.FirstName) || linktext.Has(p.LastName) {
 		return ErrNameLink
 	}
 	if p.Language != "" && !i18n.Known(p.Language) {

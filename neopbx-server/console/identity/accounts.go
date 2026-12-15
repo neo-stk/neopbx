@@ -15,9 +15,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
-	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
 )
 
 // Person is someone a directory or a provider signed in, as the account
@@ -185,7 +185,7 @@ func names(display string) (string, string) {
 	display = strings.TrimSpace(display)
 	// A name with a link is never stored: it would reach sign-in mails
 	// (P151). The account keeps the name it has.
-	if mailtemplates.HasLink(display) {
+	if linktext.Has(display) {
 		return "", ""
 	}
 	if utf8.RuneCountInString(display) > 200 {

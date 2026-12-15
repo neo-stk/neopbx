@@ -1049,7 +1049,7 @@
     "token_permission": "Voit myöntää tunnukselle vain oikeuksia, jotka sinulla itselläsi on.",
     "token_purpose": "Tämä tunnus on tehty yhteen tarkoitukseen eikä voi käyttää tätä osoitetta.",
     "token_read_only": "Tällä API-tunnuksella on vain lukuoikeus.",
-    "token_sign_in_settings_off": "API-tunnukset eivät saa muuttaa kertakirjautumista, hakemistoa, sähköpostipalvelinta eivätkä kirjautumisviestien tekstejä. Salli se kohdassa Asetukset > Palvelin > API-tunnukset tai tee muutos konsolissa.",
+    "token_sign_in_settings_off": "API-tunnukset eivät saa muuttaa kirjautumisasetuksia: kertakirjautumista, hakemistoa, sähköpostipalvelinta, kirjautumisviestien tekstejä, varmenteen isäntänimeä, sovellusten kirjautumisasetuksia tai varapalvelimen varmuuskopiokohdetta. Salli se kohdassa Asetukset > Palvelin > API-tunnukset tai tee muutos konsolissa.",
     "token_too_many": "Tililläsi on jo enimmäismäärä tunnuksia. Peruuta ensin yksi.",
     "too_many_accounts": "Anna enintään 200 tiliä kerralla.",
     "too_many_exceptions": "Alanumerolla voi olla enintään 50 poikkeusta.",
@@ -9290,6 +9290,7 @@
         "transcript_subject": "Chattisi: {name}",
         "you": "Sinä"
       },
+      "name_left_out": "(nimi jätetty pois: se sisältää linkin)",
       "new_sign_in": {
         "lead": "Joku kirjautui tilille {username} selaimella, jota ei ole aiemmin käytetty tämän tilin kanssa.",
         "subject": "Uusi kirjautuminen tilillesi"
@@ -9345,11 +9346,13 @@
       "settings_by_token": {
         "lead": "Käyttäjän {username} API-tunnus {name} muutti kohdetta: {setting}. Nämä asetukset ratkaisevat, minne kirjautumiset ja salasanojen palautukset menevät.",
         "not_you": "Jos et odottanut tätä muutosta, peruuta tunnus ja tarkista asetus konsolissa.",
+        "setting_app_sign_in": "puhelin- ja työpöytäsovellusten kirjautumisasetukset",
         "setting_directory": "hakemistoyhteys",
         "setting_mail_server": "sähköpostipalvelin",
         "setting_mail_texts": "kirjautumisviestien tekstit",
         "setting_public_host": "varmenteen isäntänimi, jota konsolin osoite seuraa",
         "setting_single_sign_on": "kertakirjautumisen palveluntarjoajat",
+        "setting_standby_target": "varapalvelimen varmuuskopiokohde",
         "subject": "API-tunnus muutti, minne kirjautumiset menevät"
       },
       "system_alert": {

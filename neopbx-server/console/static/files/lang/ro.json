@@ -1049,7 +1049,7 @@
     "token_permission": "Poți acorda unui token doar permisiuni pe care le ai și tu.",
     "token_purpose": "Acest token este făcut pentru un singur scop și nu poate folosi această adresă.",
     "token_read_only": "Acest token API permite doar citirea.",
-    "token_sign_in_settings_off": "Tokenurile API nu pot modifica autentificarea unică, directorul, serverul de e-mail sau textele e-mailurilor de conectare. Permite acest lucru în Setări > Server > Tokenuri API sau fă modificarea în consolă.",
+    "token_sign_in_settings_off": "Tokenurile API nu pot modifica setările de autentificare: autentificarea unică, directorul, serverul de e-mail, textele e-mailurilor de autentificare, numele de gazdă al certificatului, setările de autentificare ale aplicațiilor sau destinația copiilor de rezervă a unui server de rezervă. Permite asta la Setări > Server > Tokenuri API sau fă modificarea în consolă.",
     "token_too_many": "Contul tău a atins limita de tokenuri. Revocă mai întâi un token.",
     "too_many_accounts": "Indică cel mult 200 de conturi odată.",
     "too_many_exceptions": "Un interior poate avea până la 50 de excepții.",
@@ -9291,6 +9291,7 @@
         "transcript_subject": "Chatul dvs. cu {name}",
         "you": "Dvs."
       },
+      "name_left_out": "(nume omis: conține un link)",
       "new_sign_in": {
         "lead": "Cineva s-a conectat la {username} dintr-un browser care nu a mai fost folosit cu acest cont.",
         "subject": "Conectare nouă la contul tău"
@@ -9346,11 +9347,13 @@
       "settings_by_token": {
         "lead": "Tokenul API {name} al lui {username} a modificat: {setting}. Aceste setări decid unde ajung conectările și resetările parolelor.",
         "not_you": "Dacă nu te așteptai la această modificare, revocă tokenul și verifică setarea în consolă.",
+        "setting_app_sign_in": "setările de autentificare ale aplicațiilor de telefon și desktop",
         "setting_directory": "conexiunea la director",
         "setting_mail_server": "serverul de e-mail",
         "setting_mail_texts": "textele e-mailurilor de conectare",
         "setting_public_host": "numele de gazdă al certificatului, pe care îl urmează adresa consolei",
         "setting_single_sign_on": "furnizorii de autentificare unică",
+        "setting_standby_target": "destinația copiilor de rezervă a serverului de rezervă",
         "subject": "Un token API a modificat unde ajung conectările"
       },
       "system_alert": {
