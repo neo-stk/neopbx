@@ -50,7 +50,7 @@ export interface FaxDeps {
 	settingOn: () => boolean;
 	policyAllows: () => boolean;
 	quiet: () => boolean;
-	/** "Take printouts while NeoPBX is closed" (P94); undefined where the printer at sign-in is not offered */
+	/** "Open NeoPBX when something is printed" (P94); undefined where the printer at sign-in is not offered */
 	background?: () => boolean;
 	/**
 	 * Linux and macOS: the queue's port stays the account's for the whole

@@ -589,7 +589,7 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
 	case path == "/agent/mode" && r.Method == http.MethodPost && s.Quit != nil:
-		// The app's setting "Take printouts while NeoPBX is closed": open the app for a print, or take it
+		// The app's setting "Open NeoPBX when something is printed": open the app for a print, or take it
 		var in struct {
 			OpenApp *bool `json:"open_app"`
 		}

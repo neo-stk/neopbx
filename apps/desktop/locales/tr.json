@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Kullanılabilir ekran veya pencere yok.",
 	"desktop.screen_share": "Paylaş",
 	"desktop.badge_description": "{count} cevapsız arama veya okunmamış mesaj",
-	"desktop.fax_background_switch": "NeoPBX kapalıyken de çıktıları al",
+	"desktop.fax_background_switch": "Bir şey yazdırıldığında NeoPBX'i aç",
 	"desktop.fax_unreadable": "Çıktı okunamadı. Yeniden yazdır.",
 	"desktop.fax_signed_out": "Bu faksı göndermek için {system} sisteminde oturum aç. Sayfalar burada kalır.",
 	"desktop.fax_offline": "{system} şu anda erişilemiyor.",

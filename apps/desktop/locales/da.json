@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Ingen skærme eller vinduer er tilgængelige.",
 	"desktop.screen_share": "Del",
 	"desktop.badge_description": "{count} ubesvarede opkald eller ulæste beskeder",
-	"desktop.fax_background_switch": "Modtag udskrifter, mens NeoPBX er lukket",
+	"desktop.fax_background_switch": "Åbn NeoPBX, når noget udskrives",
 	"desktop.fax_unreadable": "Udskriften kunne ikke læses. Udskriv den igen.",
 	"desktop.fax_signed_out": "Log ind på {system} for at sende denne fax. Siderne bliver her.",
 	"desktop.fax_offline": "{system} kan ikke nås lige nu.",

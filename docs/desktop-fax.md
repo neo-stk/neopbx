@@ -14,7 +14,7 @@ printouts directly to its own sender; only Electron needs a bridge to the web ca
 ships the program next to itself and starts it. In the installed Electron app on Linux and macOS
 the program runs from the account's sign-in for as long as the account has a fax queue, and every
 print waits held in the queue until that program releases it to itself for an app (P149);
-**Take printouts while NeoPBX is closed** (on by default) decides whether a print opens the app.
+**Open NeoPBX when something is printed** (on by default) decides whether a print opens it.
 On Windows that setting decides whether the program runs from sign-in at all. With it
 off on Windows, and in the native app, the program stops on a normal quit once the app has dealt
 with every printout it accepted.
@@ -58,7 +58,7 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `GET /app/proof?nonce=<32 to 128 hex digits>` | Without the token: `{"proof": <hex HMAC-SHA256 of "neopbx-fax-printer proof\n" + nonce, keyed with the token>}`. Send the token only to a program that answered it. |
 | `POST /app/lost` | The sign-in program: the app took the count of lost printouts (`lost` in `GET /app/printer`). |
 
-For **Take printouts while NeoPBX is closed**, register the fixed link `neopbx-fax://printouts`
+For **Open NeoPBX when something is printed**, register the fixed link `neopbx-fax://printouts`
 to show the app. It has no document, number or other arguments. In the account's printer folder,
 look for `agent.json` (`port`, `token`, `pid`, `version`). Before sending the token anywhere, ask
 the port for `/app/proof` with a fresh random nonce and compare the answer with the HMAC you compute
@@ -333,9 +333,9 @@ on its way when the app went) is held again. A print the person held for later i
 `lp -H hold` is released like the rest. With no app there, a print opens the app (at most once a
 minute), and the print that opened it opens the sender once the app takes it, when the page of the
 signed-in system listens within two minutes; prints that waited from before are offered. On
-Windows the spooler holds the jobs the same way until an app shows them. The setting **Take
-printouts while NeoPBX is closed** (Settings, **Fax printer**, on by default) turns opening the
-app off. On Windows the program then ends with the app and the printout waits until the app
+Windows the spooler holds the jobs the same way until an app shows them. The setting **Open
+NeoPBX when something is printed** (Settings, **Fax printer**, on by default) turns that off. On
+Windows the program then ends with the app and the printout waits until the app
 runs. On Linux and macOS the program stays and prints wait held in the queue, offered at the
 app's next start. Signed out of every phone system, prints wait in the queue and nothing opens the
 app until the next sign-in.
@@ -488,7 +488,7 @@ All of this is NeoPBX's own code under AGPL-3.0; no tool of the computer is call
 
 In the native app, **Settings → Fax → Fax printer** is on by default. In Electron, **Settings →
 Fax printer** offers **Send faxes from any program with the printer NeoPBX Fax** and, in an
-installed app with its default profile, **Take printouts while NeoPBX is closed**. Both switches
+installed app with its default profile, **Open NeoPBX when something is printed**. Both switches
 are on by default. Below the settings one
 sentence says how the printer is (ready, not set up, needs an
 administrator once, no print system, waits for a sign-in, turned off by the administrator) and,

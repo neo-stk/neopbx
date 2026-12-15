@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Không có màn hình hoặc cửa sổ nào khả dụng.",
 	"desktop.screen_share": "Chia sẻ",
 	"desktop.badge_description": "{count} cuộc gọi nhỡ hoặc tin nhắn chưa đọc",
-	"desktop.fax_background_switch": "Nhận bản in khi NeoPBX đang đóng",
+	"desktop.fax_background_switch": "Mở NeoPBX khi có tài liệu được in",
 	"desktop.fax_unreadable": "Không đọc được bản in. Hãy in lại.",
 	"desktop.fax_signed_out": "Đăng nhập vào {system} để gửi fax này. Các trang vẫn ở đây.",
 	"desktop.fax_offline": "Hiện không thể kết nối tới {system}.",

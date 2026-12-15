@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Nejsou k dispozici žádné obrazovky ani okna.",
 	"desktop.screen_share": "Sdílet",
 	"desktop.badge_description": "{count} zmeškaných hovorů nebo nepřečtených zpráv",
-	"desktop.fax_background_switch": "Přijímat výtisky, i když je NeoPBX zavřený",
+	"desktop.fax_background_switch": "Otevřít NeoPBX, když se něco tiskne",
 	"desktop.fax_unreadable": "Výtisk se nepodařilo přečíst. Vytiskněte ho znovu.",
 	"desktop.fax_signed_out": "Přihlaste se do {system}, abyste mohli odeslat tento fax. Stránky tu zůstanou.",
 	"desktop.fax_offline": "{system} teď není dostupný.",

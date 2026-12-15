@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Geen schermen of vensters beschikbaar.",
 	"desktop.screen_share": "Delen",
 	"desktop.badge_description": "{count} gemiste oproepen of ongelezen berichten",
-	"desktop.fax_background_switch": "Afdrukken ontvangen terwijl NeoPBX gesloten is",
+	"desktop.fax_background_switch": "NeoPBX openen als er iets wordt afgedrukt",
 	"desktop.fax_unreadable": "De afdruk kon niet worden gelezen. Druk hem opnieuw af.",
 	"desktop.fax_signed_out": "Meld je aan bij {system} om deze fax te versturen. De pagina's blijven hier.",
 	"desktop.fax_offline": "{system} is nu niet bereikbaar.",
