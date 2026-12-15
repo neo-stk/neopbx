@@ -259,5 +259,10 @@ func (h *handlers) audit(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "audit", err)
 		return
 	}
+	if !scope.All {
+		for i := range items {
+			items[i] = items[i].ForDepartment()
+		}
+	}
 	kit.OK(w, r, kit.Page[auditlog.Row]{Items: items, Total: total, Limit: limit, Offset: offset})
 }

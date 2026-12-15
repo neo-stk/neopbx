@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -270,3 +271,31 @@ func idText(id *int64) *string {
 
 // RetentionDays is how long entries are kept by default.
 const RetentionDays = 365
+
+// directoryNames are the details that name entries of the directory: DNs
+// everywhere, and the directory's entry ids in its own entries.
+var directoryNames = []string{"dn", "previous_dn", "account_dn", "sign_in_dn"}
+
+var directoryIDs = []string{"entry_id", "entry_id_now", "previous_entry_id", "account_entry_id", "sign_in_entry_id"}
+
+// ForDepartment is the row as someone sees it whose audit permission
+// reaches only some departments, such as a department's manager: who did
+// what to whom, when and with which stated reason, but not the address
+// the change came from and no names or ids of directory entries, which
+// may be another department's people (decision P151).
+func (r Row) ForDepartment() Row {
+	r.IP = ""
+	if len(r.Details) == 0 {
+		return r
+	}
+	directory := strings.Contains(r.Action, "directory_entry")
+	out := make(map[string]any, len(r.Details))
+	for k, v := range r.Details {
+		if slices.Contains(directoryNames, k) || (directory && slices.Contains(directoryIDs, k)) {
+			continue
+		}
+		out[k] = v
+	}
+	r.Details = out
+	return r
+}

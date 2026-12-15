@@ -566,10 +566,15 @@ address), what (the action, a target, details) and where (the department). Detai
 password, secret, token, code, hash or key are stored as `[redacted]`. `GET /api/audit-log` lists
 entries with filters, `limit`, `offset` and `total`: everything for a system role with audit.view,
 else the entries of the departments audit.view reaches. When an administrator changes an account,
-each department the person belongs to gets an entry. The same holds for the directory check's
-entries about an account, for local commands such as `neopbx-server reset-password`, and for an
-administrator signing in as someone (`impersonation.started`, `.extended`, `.stopped`), so the
-person's managers see that too. Deletion uses the memberships before removal.
+each department the person belongs to gets an entry. The same holds for the directory entries
+about an account, whether the directory check or the person's sign-in notices the change, for
+local commands such as `neopbx-server reset-password`, and for an administrator signing in as
+someone (`impersonation.started`, `.extended`, `.stopped`), so the person's managers see that too.
+Deletion uses the memberships before removal. Someone whose audit.view reaches only some
+departments reads who did what to their members, when, and the stated reason, but not the address
+the change came from (`ip` is empty) and no names or ids of directory entries (`dn`,
+`previous_dn` and the entry ids are left out), which may be another department's people (decision
+P151).
 An account without a department gets one server-wide entry. Entries are kept 365 days.
 
 ## Local commands

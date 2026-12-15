@@ -91,3 +91,92 @@ func TestDirectoryCheckEntriesReachTheMembersDepartment(t *testing.T) {
 		}
 	})
 }
+
+// Every directory entry about a member reaches its department, whichever
+// of them writes it (#1714): the entry that came back, the gone entry of
+// an account whose DN now holds another person's entry, and the moved
+// entry a sign-in notices before the job. The manager reads who, what and
+// when, but no address and no directory names (decision P151); the owner
+// reads both.
+func TestEveryDirectoryEntryAboutAMemberReachesItsDepartment(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		const ou = "ou=people,dc=fernhill,dc=test"
+		app := newServer(t, db, nil)
+		owner := app.setup()
+		owner.stepUp(ownerPassword)
+		directory, err := fakeldap.Start("127.0.0.1", fakeldap.Entry{DN: dirService, Password: dirPassword})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(directory.Close)
+		owner.do("PATCH", "/api/settings/ldap", directorySettings(t, owner, directory, map[string]any{"group_map": []any{}})).want(t, 200, "directory")
+		directoryAccounts(t, db, app.clock.Now(), 3, func(int) string { return ou })
+		sales := app.department(owner, "Sales")
+		app.addUser(owner, "salesboss", sales, "manager")
+		for _, name := range []string{"u0000", "u0001", "u0002"} {
+			var id int64
+			if err := db.QueryRow(t.Context(), `SELECT id FROM accounts WHERE username = ?`, name).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.InTx(context.Background(), func(tx *store.Tx) error {
+				return access.SetMembership(context.Background(), tx, id, mustID(t, sales), auth.RoleUser)
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		directory.Put(person("uid=u0000,"+ou, "u0000", "", "entryUUID", uuidOf(1)))
+		directory.Put(person("uid=u0001,"+ou, "u0001", "", "", ""))
+		directory.Put(person("uid=u0002,"+ou, "u0002", "u0002-pass", "entryUUID", uuidOf(2)))
+		run := entryJob(t, app, db)
+		run("learn the ids")
+		// u0000's entry goes, the job disables it, then another person's
+		// entry is made at its DN; u0001's entry goes and comes back
+		directory.Remove("uid=u0000," + ou)
+		directory.Remove("uid=u0001," + ou)
+		run("gone")
+		run("confirmed gone")
+		directory.Put(person("uid=u0000,"+ou, "u0000", "", "entryUUID", uuidOf(9)))
+		directory.Put(person("uid=u0001,"+ou, "u0001", "", "", ""))
+		run("replaced and back")
+		// u0002's entry moves and u0002 signs in before the job notices
+		directory.Rename("uid=u0002,"+ou, "uid=u0002,ou=staff,"+ou)
+		app.client("192.0.2.153").do("POST", "/api/auth/login", map[string]any{"username": "u0002", "password": "u0002-pass"}).want(t, 200, "u0002 signs in")
+
+		seen := func(c *client) map[string]map[string]any {
+			out := map[string]map[string]any{}
+			for _, raw := range c.do("GET", "/api/audit-log?action=account.", nil).want(t, 200, "audit").items() {
+				row := raw.(map[string]any)
+				details, _ := row["details"].(map[string]any)
+				key := row["action"].(string)
+				if key == "account.directory_entry_gone" {
+					key += "/" + details["reason"].(string)
+				}
+				if strings.HasPrefix(key, "account.directory_entry_") && row["department_id"] == sales {
+					out[key] = row
+				}
+			}
+			return out
+		}
+		manager := app.login("salesboss", "salesboss-password", "192.0.2.154")
+		got := seen(manager)
+		for _, want := range []string{"account.directory_entry_back", "account.directory_entry_gone/replaced", "account.directory_entry_moved"} {
+			row, ok := got[want]
+			if !ok {
+				t.Errorf("the manager does not see %s: %v", want, got)
+				continue
+			}
+			details, _ := row["details"].(map[string]any)
+			for _, name := range []string{"dn", "previous_dn", "entry_id", "entry_id_now"} {
+				if _, has := details[name]; has {
+					t.Errorf("the manager reads %s in %s: %v", name, want, details)
+				}
+			}
+			if row["ip"] != "" || details["username"] == nil {
+				t.Errorf("the manager's %s: ip %q, details %v", want, row["ip"], details)
+			}
+		}
+		if moved := seen(app.login("olivia", ownerPassword, "192.0.2.155"))["account.directory_entry_moved"]; moved == nil || moved["details"].(map[string]any)["dn"] == nil {
+			t.Errorf("the owner does not read the DN of the moved entry: %v", moved)
+		}
+	})
+}
