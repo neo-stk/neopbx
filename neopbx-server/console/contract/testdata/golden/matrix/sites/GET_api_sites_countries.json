@@ -1,0 +1,181 @@
+{
+ "id": "GET /api/sites/countries",
+ "request": {
+  "method": "GET",
+  "path": "/api/sites/countries"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission trunk.view.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "group_admin",
+    "manager",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "country": "AT",
+        "emergency_numbers": [
+         "112",
+         "122",
+         "128",
+         "133",
+         "140",
+         "141",
+         "142",
+         "144",
+         "147"
+        ]
+       },
+       {
+        "country": "CH",
+        "emergency_numbers": [
+         "112",
+         "117",
+         "118",
+         "142",
+         "143",
+         "144",
+         "145",
+         "147",
+         "1414",
+         "1415"
+        ]
+       },
+       {
+        "country": "DE",
+        "emergency_numbers": [
+         "110",
+         "112"
+        ]
+       },
+       {
+        "country": "FR",
+        "emergency_numbers": [
+         "112",
+         "15",
+         "17",
+         "18",
+         "114",
+         "115",
+         "119",
+         "191",
+         "196",
+         "197",
+         "116000",
+         "116117"
+        ]
+       },
+       {
+        "country": "IT",
+        "emergency_numbers": [
+         "112",
+         "113",
+         "114",
+         "115",
+         "118",
+         "1530"
+        ]
+       },
+       {
+        "country": "LU",
+        "emergency_numbers": [
+         "112",
+         "113"
+        ]
+       }
+      ],
+      "server_country": "DE",
+      "server_emergency_numbers": [
+       "110",
+       "112"
+      ]
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

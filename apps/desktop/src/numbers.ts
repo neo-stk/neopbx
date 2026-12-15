@@ -90,11 +90,18 @@ const EMERGENCY_NUMBERS = new Set([
 	'10111'
 ]);
 
+/**
+ * Calling codes of the server's countries whose numbers have no national
+ * prefix (Italy, Luxembourg): a 0 after them belongs to the number.
+ */
+const KEEP_ZERO = new Set(PLAN_FILES.filter((p) => !p.national_prefix).map((p) => p.country_code));
+
 /** What people write numbers with goes; null when what is left is no number. */
 export function cleanNumber(text: string): string | null {
 	let t = text.trim();
-	// "+49 (0)30 ...": the national prefix in parentheses is not dialled
-	t = t.replace(/^(\+\d{1,3})\s*\(0\)/, '$1');
+	// "+49 (0)30 ...": the national prefix in parentheses is not dialled,
+	// where the country has one ("+39 (0)6 ..." keeps it, as the server does)
+	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all, cc: string) => (KEEP_ZERO.has(cc) ? all : `+${cc}`));
 	t = t.replace(/[\s\u00a0()./-]/g, '');
 	return NUMBER.test(t) ? t : null;
 }

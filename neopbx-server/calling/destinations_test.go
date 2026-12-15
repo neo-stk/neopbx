@@ -39,7 +39,7 @@ func (f *fixture) pointAtExtension(x int64) (trunk, did, rule int64) {
 }
 
 func TestDeletingADestinationReleasesEveryReference(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		x := f.extension("201", f.main)
 		other := f.extension("202", f.main)
@@ -81,7 +81,7 @@ func TestDeletingADestinationReleasesEveryReference(t *testing.T) {
 }
 
 func TestARefusingReferenceKeepsTheDestination(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		x := f.extension("201", f.main)
 		_, did, rule := f.pointAtExtension(x)
@@ -116,7 +116,7 @@ func TestARefusingReferenceKeepsTheDestination(t *testing.T) {
 }
 
 func TestALaterKindIsCheckedThroughTheRegistry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		trunk := f.genericTrunk("Carrier")
 		did := DID{Number: "+493023125000", TrunkID: trunk, DepartmentID: f.main, Destination: &Destination{Kind: "queue", ID: "7"}}
@@ -145,11 +145,8 @@ func TestALaterKindIsCheckedThroughTheRegistry(t *testing.T) {
 // pair of destination columns that no RegisterDestinationColumns names,
 // so deleting a destination would leave its rows pointing at nothing.
 func TestEveryDestinationColumnIsRegistered(t *testing.T) {
-	db := storetest.SQLite(t)
+	db := storetest.Migrated(t)
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	tables, err := db.Tables(ctx)
 	if err != nil {
 		t.Fatal(err)

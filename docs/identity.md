@@ -68,6 +68,37 @@ change it in their own entry. As a guard against one they can change, an id foun
 counts as the account's entry only when the entry's name attribute still gives the account's name.
 Otherwise a sign-in goes on as without the id (by DN, then by name), and the job treats the answer
 as unclear and changes nothing. An entry renamed and moved at once is then not found by its id.
+If the directory gives two people the same id, the account that already has it keeps it. The
+other person can still sign in at their own DN, but the account does not take the shared id.
+An account the job follows by its DN alone is gone when another account's entry, found by its id,
+now sits at its DN: its own entry left and another person's entry moved into its place. The job
+disables it like any account whose entry is gone, which ends its sessions, tokens and SIP logins.
+An id value that a colleague's entry carries too disables nobody: the owner's entry is still at
+its own DN.
+
+A DN belongs to one directory account, in every spelling of it: the server keeps
+`accounts.directory_dn_key`, the one spelling `ldap.SameDN` reduces a DN to, unique (migration
+0072), and the job's follow, the sign-in and `forget-directory-entry` compare by it. The job does not
+move an account to a DN another account has, and a sign-in that would do so is refused with
+`account_signs_in_otherwise`. When the account that holds the DN is disabled (the gone account
+above), an admin whose `account.edit` reaches the whole server (a system role, not a department
+manager, since only the server's local command binds the account again) lets its entry go: on the
+person's page, **Let the directory entry go** (a step-up),
+or on the server `neopbx-server forget-directory-entry USERNAME --release`. The account's DN and id
+are cleared, it stays disabled, the audit log says `account.directory_entry_released`, and the next
+sign-in of the person whose entry moved there takes the DN. An active account keeps its entry
+(`directory_release_needs_disabled`).
+
+The server fills the keys when it starts, before it serves a sign-in. A DN that one account holds
+gets its key at once. Where two directory accounts already held one DN before the key, the
+directory's own entry at that DN decides at the next directory check, never the accounts' age
+(decision P151): the account whose entry id is the entry's keeps it, else the one whose name is the
+entry's name. The others let it go, and when no account or more than one matches, or the DN holds
+no entry, all of them do. Until that check, such a DN has no key and every sign-in onto it is
+refused. Each account that lets its DN go gets an audit entry `account.directory_entry_released`
+with reason `shared_dn`, and the directory settings list it under **Released directory entries**. An account without a DN is gone for the job,
+waits and is disabled like any other, until an admin gives it an entry with
+`forget-directory-entry`.
 
 Another entry that the user filter finds for a name and whose name attribute gives the same account
 name never signs into the account: the sign-in is refused with `account_signs_in_otherwise` and the
@@ -153,7 +184,8 @@ also without the password:
   directory password.
 - When the directory says of too many entries at once that they are gone (all of two or more, or
   at least three and **Hold back from (%)** of them, `hold_back_percent`, 50 by default), the job
-  takes that for a fault of the directory or its settings and disables nobody. The Admin home
+  takes that for a fault of the directory or its settings and disables nobody. Only clear answers
+  for active accounts count towards that share. The Admin home
   shows **The directory check held back** to those who see the sign-in settings, and the event log
   says `accounts.directory_check_held` once. With ids this is a second net; without them it is the
   only one against a renamed OU, so set it lower than the share of people in your largest OU.

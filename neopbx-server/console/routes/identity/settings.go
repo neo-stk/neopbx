@@ -566,6 +566,9 @@ type directoryView struct {
 	DefaultRole         string      `json:"default_role"`
 	GroupMap            []groupRule `json:"group_map"`
 	LinkedAccounts      int         `json:"linked_accounts"`
+	// ReleasedAccounts are the accounts whose entry the server let go
+	// last, and why (identity.FillDNKeys, identity.ReleaseEntry).
+	ReleasedAccounts []identity.Released `json:"released_accounts"`
 }
 
 func directoryOut(d identity.Directory, linked int) directoryView {
@@ -593,7 +596,12 @@ func (h *handlers) answerDirectory(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "directory", err)
 		return
 	}
-	kit.OK(w, r, directoryOut(d, n))
+	out := directoryOut(d, n)
+	if out.ReleasedAccounts, err = identity.ReleasedEntries(ctx, h.d.Store); err != nil {
+		routeutil.Internal(w, r, "directory", err)
+		return
+	}
+	kit.OK(w, r, out)
 }
 
 func (h *handlers) getDirectory(w http.ResponseWriter, r *http.Request) { h.answerDirectory(w, r) }

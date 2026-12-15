@@ -300,6 +300,13 @@ export function withdrawAppInvitation(id: string, invitationId: string): Promise
 	});
 }
 
+/** A disabled directory account lets its entry go; needs a step-up */
+export function releaseDirectoryEntry(id: string): Promise<User> {
+	return api(wrapped(User), `/api/users/${encodeURIComponent(id)}/directory-entry/release`, {
+		method: 'POST'
+	});
+}
+
 /** Needs a step-up (the admin's own password) within five minutes */
 export function removeSecondFactor(id: string): Promise<User> {
 	return api(wrapped(User), `/api/users/${encodeURIComponent(id)}/second-factor`, { method: 'DELETE' });

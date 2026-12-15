@@ -30,9 +30,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	calls, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +70,7 @@ func newSlot(number string, dept int64) Slot {
 }
 
 func TestASlotTakesItsNumberMovesItAndGivesItBack(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		id, err := f.slot(newSlot("701", f.main))
 		if err != nil {
@@ -113,7 +110,7 @@ func TestASlotTakesItsNumberMovesItAndGivesItBack(t *testing.T) {
 }
 
 func TestASlotIsChecked(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	cases := map[string]struct {
 		change func(*Slot)
 		want   error
@@ -137,7 +134,7 @@ func TestASlotIsChecked(t *testing.T) {
 }
 
 func TestTheSettingsKeepTheCodesApart(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	got, err := GetSettings(f.ctx, f.db)
 	if err != nil || got.ParkCode != "*00*" || got.RetrieveCode != "*10*" || got.MaxParkedCalls != 0 {
 		t.Fatalf("defaults %+v %v", got, err)
@@ -185,7 +182,7 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 }
 
 func TestTheEngineSeesSlotsAndCodesAfterEachWrite(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	dir := f.s.Directory(engine.NewMemoryDirectory())
 	if _, err := dir.ResolveNumber(f.ctx, "701"); !errors.Is(err, engine.ErrUnknown) {
 		t.Fatalf("701 before the slot: %v", err)

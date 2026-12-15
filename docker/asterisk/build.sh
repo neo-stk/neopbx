@@ -58,12 +58,35 @@ ldconfig
 tar -xzf "/src/asterisk-$ASTERISK_VERSION.tar.gz"
 cd "asterisk-$ASTERISK_VERSION"
 
+# A patch applies exactly where it was made or the build stops: --fuzz=0
+# refuses changed context, and a hunk that still applies at an offset (the
+# file moved under it) stops the build too, so a new Asterisk version gets
+# its patches looked at again.
+apply() {
+	local out
+	if ! out=$(LC_ALL=C patch --forward --fuzz=0 -p1 < "$recipe/$1" 2>&1); then
+		printf '%s\n' "$out" >&2
+		echo "build.sh: $1 does not apply to Asterisk $ASTERISK_VERSION" >&2
+		exit 1
+	fi
+	printf '%s\n' "$out"
+	if grep -qE 'offset|fuzz' <<<"$out"; then
+		echo "build.sh: $1 applies to Asterisk $ASTERISK_VERSION only at an offset or with fuzz; check it again" >&2
+		exit 1
+	fi
+}
+
 # The XML generator must visit the same source files in the same order on
 # every build filesystem.
-patch --fuzz=0 -p1 < "$recipe/sort-xml-docs.patch"
+apply sort-xml-docs.patch
 
 # Name the bundled LGPL libraries wherever Asterisk prints its copyright.
-patch --fuzz=0 -p1 < "$recipe/lgpl-notices.patch"
+apply lgpl-notices.patch
+
+# Keep a scheduled sign-in until the unregister before it has its final
+# answer (A2 in the Asterisk notes, #1314). On an upgrade, read the header of
+# the patch: a clean apply is not enough.
+apply defer-register.patch
 
 # The open-source Opus codec builds as one more module of the codecs folder.
 cp /src/opus/codec_opus_open_source.c /src/opus/ex_opus.h codecs/
@@ -158,6 +181,16 @@ make -j"$(nproc)" "${dirs[@]}" > /build/make.log 2>&1 || {
 	tail -120 /build/make.log >&2
 	exit 1
 }
+# The C files our patches change compile without a warning: what the
+# compiler says about them is printed, and any warning stops the build.
+patched=$(sed -n 's|^+++ b/\(.*\.c\)$|\1|p' "$recipe"/*.patch | sort -u)
+for f in $patched; do
+	if grep -F "$f:" /build/make.log | grep -E 'warning|error' >&2; then
+		echo "build: the compiler warns about $f, which a patch changes" >&2
+		exit 1
+	fi
+done
+echo "build: no compiler warning in the patched files:" $patched
 make "${dirs[@]}" DESTDIR=/stage install > /build/install.log 2>&1 || {
 	tail -40 /build/install.log
 	exit 1

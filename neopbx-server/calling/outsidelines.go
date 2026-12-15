@@ -17,10 +17,14 @@ import (
 // would turn into a call to the police with an outside-line 9.
 
 // numberReader reads internal numbers through the outside lines of every
-// company's rules (P153a): the failsafe reads them so for every caller,
-// because with the server down nothing knows the caller's company.
+// company's rules (P153a), with the emergency numbers of every country in
+// use: the server's and each site's own (P156). The failsafe reads them so
+// for every caller, because with the server down nothing knows the
+// caller's company or site.
 type numberReader struct {
+	// plan is the server's; plans it and those of the sites' countries.
 	plan  *numbering.Plan
+	plans []*numbering.Plan
 	rules []engine.OutboundRule
 	read  func(string) (string, bool)
 }
@@ -50,8 +54,8 @@ func outsideRules(ctx context.Context, q store.Querier) ([]engine.OutboundRule, 
 	return out, rows.Err()
 }
 
-// newNumberReader reads with the plan and the rules given, or the
-// server's when nil.
+// newNumberReader reads with the server's plan and the rules given, or
+// the server's when nil, and the sites' own countries.
 func newNumberReader(ctx context.Context, q store.Querier, plan *numbering.Plan, rules []engine.OutboundRule) (*numberReader, error) {
 	var err error
 	if plan == nil {
@@ -64,7 +68,52 @@ func newNumberReader(ctx context.Context, q store.Querier, plan *numbering.Plan,
 			return nil, err
 		}
 	}
-	return &numberReader{plan: plan, rules: rules, read: plan.EmergencyReading(engine.AllOutsideLines(rules))}, nil
+	countries, err := SiteCountries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	return numberReaderFor(plan, countries, rules)
+}
+
+// numberReaderFor reads with the server's plan, the plans of the countries
+// given (the server's own is left out) and the rules.
+func numberReaderFor(plan *numbering.Plan, countries []string, rules []engine.OutboundRule) (*numberReader, error) {
+	plans, err := plansOf(plan, countries)
+	if err != nil {
+		return nil, err
+	}
+	lines := engine.AllOutsideLines(rules)
+	reads := make([]func(string) (string, bool), len(plans))
+	for i, p := range plans {
+		reads[i] = p.EmergencyReading(lines)
+	}
+	read := func(number string) (string, bool) {
+		for _, r := range reads {
+			if n, ok := r(number); ok {
+				return n, true
+			}
+		}
+		return "", false
+	}
+	return &numberReader{plan: plan, plans: plans, rules: rules, read: read}, nil
+}
+
+// plansOf is the server's plan first, then those of the other countries.
+func plansOf(plan *numbering.Plan, countries []string) ([]*numbering.Plan, error) {
+	plans := []*numbering.Plan{plan}
+	for _, c := range countries {
+		if c == plan.Country || c == "" {
+			continue
+		}
+		p, err := numbering.Get(c)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.ContainsFunc(plans, func(x *numbering.Plan) bool { return x.Country == p.Country }) {
+			plans = append(plans, p)
+		}
+	}
+	return plans, nil
 }
 
 // emergency reports whether an internal number reads as an emergency
@@ -167,11 +216,11 @@ func newClashes(ctx context.Context, q store.Querier, before, after *numberReade
 		numbers = append(numbers, c.Number)
 	}
 	if codes {
-		codesBefore, err := featureCodeClashes(ctx, q, before.plan, before.rules)
+		codesBefore, err := featureCodeClashes(ctx, q, before.plans, before.rules)
 		if err != nil {
 			return err
 		}
-		codesAfter, err := featureCodeClashes(ctx, q, after.plan, after.rules)
+		codesAfter, err := featureCodeClashes(ctx, q, after.plans, after.rules)
 		if err != nil {
 			return err
 		}
@@ -207,23 +256,28 @@ func numbersProblem(code string, numbers []string) error {
 // number for some caller, also behind an outside line of any rule: no
 // caller could run it (P153).
 func DialCodeIsEmergency(ctx context.Context, q store.Querier, code string) (bool, error) {
-	plan, err := Plan(ctx, q)
+	nr, err := newNumberReader(ctx, q, nil, nil)
 	if err != nil {
 		return false, err
 	}
-	rules, err := outsideRules(ctx, q)
-	if err != nil {
-		return false, err
-	}
-	_, ok := plan.EmergencyVia(code, engine.AllOutsideLines(rules))
+	_, ok := nr.emergency(code)
 	return ok, nil
 }
 
-// featureCodeClashes lists the saved dial codes that clash with the plan's
-// emergency numbers (numbering.Plan.CodeClash), also behind the outside
-// lines of every company's rules, by feature.
-func featureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Plan, rules []engine.OutboundRule) ([]DialCodeClash, error) {
-	via := plan.EmergencyReading(engine.AllOutsideLines(rules))
+// featureCodeClashes lists the saved dial codes that clash with the
+// emergency numbers of the plans (numbering.Plan.CodeClash), also behind
+// the outside lines of every company's rules, by feature.
+func featureCodeClashes(ctx context.Context, q store.Querier, plans []*numbering.Plan, rules []engine.OutboundRule) ([]DialCodeClash, error) {
+	nr, err := numberReaderFor(plans[0], countriesOf(plans), rules)
+	if err != nil {
+		return nil, err
+	}
+	clash := func(code, feature string) bool {
+		if _, emergency := nr.emergency(code); emergency {
+			return true
+		}
+		return slices.ContainsFunc(plans, func(p *numbering.Plan) bool { return p.CodeClash(code, FeatureTakesDigits(feature)) })
+	}
 	rows, err := q.Query(ctx, `SELECT feature, code FROM feature_codes WHERE code <> '' ORDER BY feature`)
 	if err != nil {
 		return nil, err
@@ -235,7 +289,7 @@ func featureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Pl
 		if err := rows.Scan(&c.Feature, &c.Code); err != nil {
 			return nil, err
 		}
-		if _, emergency := via(c.Code); emergency || plan.CodeClash(c.Code, FeatureTakesDigits(c.Feature)) {
+		if clash(c.Code, c.Feature) {
 			out = append(out, c)
 		}
 	}
@@ -250,9 +304,19 @@ func outsideLineCount(rules []engine.OutboundRule) int {
 	return len(engine.AllOutsideLines(rules))
 }
 
+// countriesOf is the countries of the plans.
+func countriesOf(plans []*numbering.Plan) []string {
+	out := make([]string, len(plans))
+	for i, p := range plans {
+		out[i] = p.Country
+	}
+	return out
+}
+
 // EmergencyNumberFor reports whether a number a caller of the department
 // dials reads as an emergency number, also behind the outside lines of
-// the rules that apply to them, as the engine reads it (engine.Decide).
+// the rules that apply to them, as the engine reads it (engine.Decide):
+// of the server's country or of the department's sites (P156a).
 func EmergencyNumberFor(ctx context.Context, q store.Querier, number string, department int64) (bool, error) {
 	plan, err := Plan(ctx, q)
 	if err != nil {
@@ -262,6 +326,18 @@ func EmergencyNumberFor(ctx context.Context, q store.Querier, number string, dep
 	if err != nil {
 		return false, err
 	}
-	_, ok := plan.EmergencyVia(number, engine.OutsideLines(rules, idText(department)))
+	lines := engine.OutsideLines(rules, idText(department))
+	if _, ok := plan.EmergencyVia(number, lines); ok {
+		return true, nil
+	}
+	c, err := DepartmentSiteCountry(ctx, q, department)
+	if err != nil || c == "" || c == plan.Country {
+		return false, err
+	}
+	site, err := numbering.Get(c)
+	if err != nil {
+		return false, nil
+	}
+	_, ok := site.EmergencyVia(number, lines)
 	return ok, nil
 }

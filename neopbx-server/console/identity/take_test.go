@@ -15,11 +15,8 @@ import (
 // Two callbacks with one state that both read the sign-in before either
 // removed it: only the one whose removal took the row goes on.
 func TestTwoCallbacksWithOneStateTakeItOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		now := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 		sealer, err := auth.NewSealer("a-test-secret-of-length")
 		if err != nil {

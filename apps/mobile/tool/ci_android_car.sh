@@ -20,6 +20,9 @@ echo "=== Configuring emulator audio and permissions ==="
 echo "=== Keep calls on emulator Wi-Fi when Android drops the temporary cellular network ==="
 adb shell svc wifi enable
 adb shell svc data disable
+# Wi-Fi may still be connecting: without a route the app's first request to
+# the host fails with "Network is unreachable" (#1728)
+"$repo_root/.github/emulator/route.sh" 10.0.2.2 60
 adb reverse "tcp:${NEOPBX_PORT}" "tcp:${NEOPBX_PORT}"
 adb emu avd hostmicon || true
 adb shell settings put system sound_effects_enabled 0 || true
@@ -91,6 +94,7 @@ cd "$MOBILE_DIR"
 
 (timeout 60 adb shell am wait-for-broadcast-idle || true)
 adb reverse "tcp:${NEOPBX_PORT}" "tcp:${NEOPBX_PORT}"
+"$REPO_ROOT/.github/emulator/route.sh" 10.0.2.2 60
 
 echo "=== Running car_test.dart on Android emulator ==="
 flutter drive \
@@ -101,6 +105,7 @@ DRIVER
 chmod +x "$driver_script"
 
 export MOBILE_DIR="$mobile_dir"
+export REPO_ROOT="$repo_root"
 export NEOPBX_PORT
 export NEOPBX_SIP_ADDR="${NEOPBX_SIP_ADDR:-127.0.0.1:5060}"
 export CALL_ENGINE_CONTROL_LISTEN="0.0.0.0:${control_port}"

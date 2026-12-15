@@ -13,7 +13,7 @@ import (
 // A change of core calling (an extension deleted, a destination cleared)
 // makes the running service read the queues again (#361).
 func TestTheQueuesFollowCoreCallingsChanges(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		cs, err := calling.New(db, "test-only-server-secret-of-some-length")
 		if err != nil {

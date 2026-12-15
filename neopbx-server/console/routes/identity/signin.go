@@ -22,6 +22,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
 type handlers struct {
@@ -36,6 +37,14 @@ type handlers struct {
 func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete func(http.ResponseWriter, *http.Request, identity.Finished, error)) {
 	if d.Housekeeping != nil {
 		id.Housekeeping(d.Housekeeping)
+	}
+	if d.Store != nil {
+		// Every directory account's DN key before the first sign-in: a DN
+		// that two accounts hold waits for the job, which asks the
+		// directory (decision P151)
+		if err := identity.FillDNKeys(context.Background(), d.Store, id.Now(), nil); err != nil {
+			logging.Logf("identity", "WARN: directory DN keys: %v", err)
+		}
 	}
 	if d.Jobs != nil {
 		d.Job("directory entries", id.RunEntryChecks)

@@ -14,12 +14,9 @@ import (
 )
 
 func TestProviderIconStore(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
 		now := time.Now()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		var id int64
 		if err := db.InTx(ctx, func(tx *store.Tx) error {
 			var err error

@@ -117,10 +117,7 @@ func TestTheWatcherWaitsForTheFirstAnswerOfANewLine(t *testing.T) {
 }
 
 func TestTheWatcherWritesTheStartAndTheStop(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		if _, err := db.Migrate(context.Background()); err != nil {
-			t.Fatal(err)
-		}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx, cancel := context.WithCancel(context.Background())
 		bus := events.NewBus()
 		w := &Watcher{DB: db, Bus: bus, Version: "0.0.66"}

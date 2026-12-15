@@ -32,7 +32,7 @@ func faxCalls(p played) []engine.CallRecord {
 // person's calls or answer times. The lines count it, as it used them.
 func TestAFaxCallCountsAsAFaxInTheReports(t *testing.T) {
 	p := play(t)
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		seed(t, db, p)
 		ctx := context.Background()
 		if err := db.InTx(ctx, func(tx *store.Tx) error { return calling.WriteCalls(ctx, tx, faxCalls(p)) }); err != nil {
@@ -76,7 +76,7 @@ func TestAFaxCallCountsAsAFaxInTheReports(t *testing.T) {
 // it a voice call too.
 func TestACallMissedAsAFaxIsAMissedCallInTheReports(t *testing.T) {
 	p := play(t)
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		seed(t, db, p)
 		ctx := context.Background()
 		at := p.end.Add(-20 * time.Minute)
@@ -111,7 +111,7 @@ func TestACallMissedAsAFaxIsAMissedCallInTheReports(t *testing.T) {
 // brought no page and is a missed call for the agents' phones (#1488).
 func TestAFaxMachineInAQueueIsNoQueueCaller(t *testing.T) {
 	p := play(t)
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		seed(t, db, p)
 		ctx := context.Background()
 		var visit engine.Segment
