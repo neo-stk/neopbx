@@ -356,9 +356,9 @@ describe('attentionCopy describes each condition', () => {
 				href: '/admin/settings/network#phone-engine',
 				details: { since: '2026-12-15T10:00:00.000Z' }
 			},
-			title: "The phone system's configuration could not be loaded",
+			title: 'The phone system could not load its new dialling rules',
 			detail:
-				'Asterisk refused the new configuration, its dialplan among it, and runs the one before. The server tries again on its own.',
+				'Calls keep running on the dialling rules from before, and the server tries again on its own. If this stays, open the phone engine, read the last error and restart Asterisk there.',
 			action: 'Open phone engine'
 		},
 		{
