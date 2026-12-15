@@ -24,6 +24,8 @@
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencyStatement } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
+	import { STATUS_KEY } from '#lib/forwarding/forwarding.ts';
+	import type { StatusValue } from '#lib/api/forwarding.ts';
 	import { toE164 } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -41,6 +43,13 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import TryNumber from './TryNumber.svelte';
+
+	// A dial code as people know it: with the console's word for its
+	// feature where there is one (Away), else the code alone.
+	function dialCode(c: { code: string; feature: string }): string {
+		const status = c.feature.startsWith('status.') ? c.feature.slice('status.'.length) : '';
+		return status in STATUS_KEY ? `${c.code} (${t(STATUS_KEY[status as StatusValue])})` : c.code;
+	}
 
 	let { trunks, departments }: { trunks: Trunk[]; departments: Department[] } = $props();
 
@@ -259,7 +268,7 @@
 					'lines.emergency_dial_code_clashes_other',
 					emergency.dial_code_clashes.length,
 					{
-						codes: firstTen(emergency.dial_code_clashes.map((c) => `${c.code} (${c.feature})`))
+						codes: firstTen(emergency.dial_code_clashes.map(dialCode))
 					}
 				)}
 			/>

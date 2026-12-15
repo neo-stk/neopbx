@@ -174,13 +174,6 @@ func (r *Routing) EmergencyNumber(dialled, department string, dev Device) (strin
 	return r.Plan.EmergencyVia(dialled, lines)
 }
 
-// isEmergencyNumber is emergencyNumber with its own deadline.
-func (e *Engine) isEmergencyNumber(number, department string, dev Device) bool {
-	ctx, cancel := e.command()
-	defer cancel()
-	return e.emergencyNumber(ctx, number, department, dev)
-}
-
 // featureCall runs a dialled feature code. It reports false when the
 // number is no feature code: an emergency number or a number after a code
 // that hides or shows the caller's number never is.

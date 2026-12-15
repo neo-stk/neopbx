@@ -312,3 +312,32 @@ func countriesOf(plans []*numbering.Plan) []string {
 	}
 	return out
 }
+
+// EmergencyNumberFor reports whether a number a caller of the department
+// dials reads as an emergency number, also behind the outside lines of
+// the rules that apply to them, as the engine reads it (engine.Decide):
+// of the server's country or of the department's sites (P156a).
+func EmergencyNumberFor(ctx context.Context, q store.Querier, number string, department int64) (bool, error) {
+	plan, err := Plan(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	rules, err := outsideRules(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	lines := engine.OutsideLines(rules, idText(department))
+	if _, ok := plan.EmergencyVia(number, lines); ok {
+		return true, nil
+	}
+	c, err := DepartmentSiteCountry(ctx, q, department)
+	if err != nil || c == "" || c == plan.Country {
+		return false, err
+	}
+	site, err := numbering.Get(c)
+	if err != nil {
+		return false, nil
+	}
+	_, ok := site.EmergencyVia(number, lines)
+	return ok, nil
+}
