@@ -194,8 +194,18 @@ func TestBridgePrefixInACountryWithoutANationalPrefix(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
-				f.mustCreate(berlin(), "")
-				for _, p := range []string{"0", "00", "06", "1", "11"} {
+				b := berlin()
+				b.Prefix = "7"
+				f.mustCreate(b, "")
+				// 3 and 38: Italy's mobile numbers; 6: Luxembourg's; 8 and
+				// 80: freephone in both
+				refused := []string{"0", "00", "06", "1", "11", "8", "80"}
+				if country == "IT" {
+					refused = append(refused, "3", "38")
+				} else {
+					refused = append(refused, "6", "69", "691")
+				}
+				for _, p := range refused {
 					other := Bridge{Name: "Other " + p, Mode: ModeAddress, Host: "198.51.100.20", Prefix: p}
 					if _, err := f.create(other, ""); err == nil {
 						t.Fatalf("prefix %s was taken", p)
