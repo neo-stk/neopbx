@@ -139,6 +139,69 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 	}
 }
 
+// A phone at a site in Austria on a German server (P156): Austria's
+// emergency numbers in their forms reach the emergency sink as the bare
+// number with the engine and through the failsafe, and so do the server's
+// own 110 and 112. A phone of the head office that dials 133 makes an
+// ordinary call with the engine (here blocked); through the failsafe,
+// which reads the numbers of every country in use for every phone, it
+// reaches the emergency sink too.
+func TestASitesOwnEmergencyNumbersReachTheEmergencySink(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(mode == "failsafe")
+			setup.Extensions[0].Devices[0].Country = "AT"
+			setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"110", "112", "122", "133", "144"}}
+			setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+				cfg.Emergency.Countries = append(cfg.Emergency.Countries, "AT")
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+			seen := 0
+			for _, c := range []struct{ dialled, want string }{
+				{"133", "133"}, {"+43133", "133"}, {"0043133", "133"}, {"#31#144", "144"}, {"122", "122"}, {"112", "112"}, {"110", "110"},
+			} {
+				out, err := a1.Dial(ctx, c.dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%s from the site: %v", c.dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				seen++
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != seen || !r.Emergency() || r.Number != c.want {
+					t.Errorf("%s from the site reached the carrier as %+v", c.dialled, recs)
+				}
+			}
+			out, err := b1.Dial(ctx, "133")
+			must(t, err)
+			if mode == "engine" {
+				if _, err := out.WaitFailed(ctx); err != nil {
+					t.Fatalf("133 from the head office: %v", err)
+				}
+			} else {
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("133 from the head office through the failsafe: %v", err)
+				}
+				must(t, out.Hangup(ctx))
+				seen++
+			}
+			recs, err := pbx.Carrier.Records(ctx)
+			must(t, err)
+			if len(recs) != seen {
+				t.Errorf("the carrier saw %d calls, want %d: %+v", len(recs), seen, recs)
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
 // outsideLineConfig gives the failsafe the outside lines of every
 // company's rules, as the server's directory does (calling.Directory).
 func outsideLineConfig(rules []engine.OutboundRule) func(*calls.PBX, *astconf.Config) error {
