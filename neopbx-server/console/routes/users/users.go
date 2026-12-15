@@ -65,34 +65,10 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 	routeutil.Fail(w, r, http.StatusNotFound, "api_errors.account_not_found", "account_not_found")
 }
 
+// auditAccount writes an entry about an account for each of its
+// departments (auditlog.WriteForAccount).
 func auditAccount(r *http.Request, tx *store.Tx, account int64, entry auditlog.Entry) error {
-	ctx := r.Context()
-	rows, err := tx.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, account)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	var departments []int64
-	for rows.Next() {
-		var department int64
-		if err := rows.Scan(&department); err != nil {
-			return err
-		}
-		departments = append(departments, department)
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if len(departments) == 0 {
-		departments = []int64{0}
-	}
-	for _, department := range departments {
-		entry.DepartmentID = department
-		if err := auditlog.Write(ctx, tx, authn.Actor(r), entry); err != nil {
-			return err
-		}
-	}
-	return nil
+	return auditlog.WriteForAccount(r.Context(), tx, authn.Actor(r), account, entry)
 }
 
 // target reads the account of the path that the permission reaches; it

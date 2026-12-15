@@ -27,6 +27,7 @@ import {
 	ENGLISH_TEXTS,
 	isAppPage,
 	notificationFor,
+	shownInPage,
 	readPush
 } from '../../../src/lib/webcaller/sw-logic.ts';
 
@@ -478,8 +479,40 @@ describe('the service worker', () => {
 		// The tag of the page's own notice of it (caller/fax.svelte.ts): one replaces the other
 		expect(fax.options.tag).toBe('neopbx-fax-41');
 		expect((fax.options.data as { url: string }).url).toBe('/phone/fax?fax=41');
+		// A new voicemail message (#1531): no caller, and the Voicemail tab
+		const voicemail = notificationFor(
+			readPush({ type: 'voicemail', message_id: '77', at: '2026-12-05T09:00:00.000Z' })!,
+			ENGLISH_TEXTS,
+			'/',
+			'/i.png'
+		);
+		expect(voicemail.title).toBe('New voicemail');
+		expect(voicemail.options.body).toBe('Open NeoPBX to listen to it.');
+		expect(voicemail.options.tag).toBe('neopbx-voicemail-77');
+		expect((voicemail.options.data as { url: string }).url).toBe('/phone/voicemail');
 		expect(readPush({ type: 'other' })).toBeNull();
 		expect(readPush('nonsense')).toBeNull();
+	});
+
+	test('a chat or fax push goes again at once while a web caller tab shows it in the page (#1564)', () => {
+		const at = '2026-12-05T09:00:00.000Z';
+		const fax = readPush({ type: 'fax', fax_id: '41', at })!;
+		const chat = readPush({ type: 'chat', conversation_id: '5', at })!;
+		const call = readPush({ type: 'call', call_id: 'c1', at })!;
+		const visibleCaller = [{ url: 'https://pbx.example/phone/fax', visibilityState: 'visible' }];
+		const hiddenCaller = [{ url: 'https://pbx.example/phone', visibilityState: 'hidden' }];
+		const visibleConsole = [{ url: 'https://pbx.example/admin/people', visibilityState: 'visible' }];
+		expect(shownInPage(fax, visibleCaller, '/')).toBe(true);
+		expect(shownInPage(chat, visibleCaller, '/')).toBe(true);
+		// A ringing call keeps its notification; a hidden tab or a console tab says nothing in the page
+		expect(shownInPage(call, visibleCaller, '/')).toBe(false);
+		expect(shownInPage(fax, hiddenCaller, '/')).toBe(false);
+		expect(shownInPage(fax, visibleConsole, '/')).toBe(false);
+		expect(shownInPage(fax, [], '/')).toBe(false);
+		// Under a path prefix
+		expect(
+			shownInPage(fax, [{ url: 'https://pbx.example/pbx/phone', visibilityState: 'visible' }], '/pbx/')
+		).toBe(true);
 	});
 });
 

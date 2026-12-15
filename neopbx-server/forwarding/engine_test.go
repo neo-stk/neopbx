@@ -632,3 +632,32 @@ func TestASilentRegisteredAppRingsAndIsWoken(t *testing.T) {
 	h.c1.HangUp()
 	h.assertClean()
 }
+
+// A leg that went stops counting against the trunk's call limit at once,
+// while its call goes on (#1236): Alice's mobile rang beside her desk
+// phone for a call from outside, the desk phone took it, and with a limit
+// of two Bob's outside call goes out beside it.
+func TestTheMobilesLegFreesTheTrunkWhenTheDeskPhoneAnswers(t *testing.T) {
+	h := newHarness(t)
+	h.state("alice", func(st *forwarding.State) {
+		st.MobileNumber = mobileAlice
+		profile(st, forwarding.Available, func(p *forwarding.Profile) { p.RingMobile = true })
+	})
+	h.carrier.SetNumber(mobileAlice, fake.Behaviour{})
+	h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(time.Second)
+	if !h.a1.Ringing() || len(h.carrier.Dials()) != 1 {
+		t.Fatalf("a1 %v, dials %v", h.a1.Ringing(), h.carrier.Dials())
+	}
+	h.a1.Answer()
+	h.advance(time.Second)
+	tr := h.routing.Trunks["1"]
+	tr.CallLimit = 2
+	h.routing.Trunks["1"] = tr
+	h.carrier.SetNumber(outsideNum, fake.Behaviour{AnswerAfter: time.Second})
+	h.b1.Dial("040 66969123")
+	h.advance(2 * time.Second)
+	if d := h.carrier.Dials(); len(d) != 2 || d[1].Number != outsideNum {
+		t.Fatalf("Bob's call did not go out beside Alice's: %+v", d)
+	}
+}

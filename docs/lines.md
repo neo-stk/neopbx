@@ -171,3 +171,16 @@ has a line at all: `none` (critical) to everyone with route.view, a gap of the s
 to someone with trunk.edit of a system role (the only one who can change it), and
 `department_trunk_off` (with the first department's name and the count) to someone with
 route.edit in a department whose own line is off.
+
+`dial_code_clashes` lists the saved dial codes that call the emergency services when dialled
+(feature and code), so their feature never runs ([forwarding.md](forwarding.md#dial-codes)). The
+page names them in one line (up to ten, and how many more), and Admin home shows them to everyone
+with route.view as the attention item `dial_code_emergency` (up to three codes in `codes`, the
+first code and feature, and the count).
+
+`number_clashes` lists the internal numbers in the departments the person sees that call the
+emergency services when dialled, also behind an outside line of an outbound rule (number, kind,
+department and the emergency number; [calling.md](calling.md#emergency-calls)). The page names them
+in one line (up to ten, and how many more), and Admin home shows them to everyone with route.view
+as the attention item `number_emergency` (up to three numbers in `numbers`, the first number, its
+emergency number and the count).

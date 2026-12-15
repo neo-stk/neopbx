@@ -282,7 +282,13 @@ export const Emergency = v.object({
 	/** The route of calls without one of their own first, then each department's own the person sees */
 	routes: v.array(EmergencyRoute),
 	callers: v.array(EmergencyCaller),
-	callers_total: v.number()
+	callers_total: v.number(),
+	/** Saved dial codes that call the emergency services when dialled */
+	dial_code_clashes: v.array(v.object({ feature: v.string(), code: v.string() })),
+	/** Internal numbers that call the emergency services when dialled */
+	number_clashes: v.array(
+		v.object({ number: v.string(), kind: v.string(), department_id: v.string(), emergency: v.string() })
+	)
 });
 export type Emergency = v.InferOutput<typeof Emergency>;
 

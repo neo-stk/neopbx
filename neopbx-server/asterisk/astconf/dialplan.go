@@ -28,6 +28,21 @@ const safeExten = `${REPLACE(EXTEN,\,:,x)}`
 // replacements, so no comma splits a function's arguments.
 const failsafeVar = "NPBX_FAILSAFE_EXTEN"
 
+// lineRestVar is the clean dialled string the failsafe's outside lines
+// read, lineNextVar the step of FailsafeLinesContext to go on with when a
+// rest is no form.
+const (
+	lineRestVar = "NPBX_LINE_REST"
+	lineNextVar = "NPBX_LINE_NEXT"
+	// lineCodeVar is set once a code that hides or shows the number was
+	// taken off: the failsafe takes one, as the engine does.
+	lineCodeVar = "NPBX_LINE_CODE"
+)
+
+// linesPattern matches the clean strings the outside lines read: digits,
+// "*", "#" and "+" (numbering.EmergencyDigits).
+const linesPattern = "_[0-9*#+]!"
+
 // filterChars writes bytes for FILTER's list of allowed characters, each
 // as \xHH, so none reads as a range ("-"), a separator (",") or a bracket.
 func filterChars(s string) string {
@@ -167,14 +182,10 @@ func renderHints(w *confWriter, cfg Config) {
 	}
 }
 
-func renderFailsafe(w *confWriter, cfg Config) {
-	e := cfg.Emergency
-	numbers := emergencyNumberSet(e)
-	routes := len(e.Route) > 0
-	for _, d := range cfg.Devices {
-		routes = routes || len(d.EmergencyRoute) > 0
-	}
-	emergency := routes && len(numbers) > 0
+// renderFailsafeDevices writes the failsafe's device context, and its
+// outside lines when it has any.
+func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergency bool) {
+	lines := emergency && len(e.OutsideLines) > 0
 
 	w.section(FailsafeDeviceContext,
 		"Failsafe for calls from devices: emergency numbers go out through the",
@@ -202,9 +213,90 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(%s,${%s})})", dialledVar, digits, failsafeVar))
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s})})} != ${LEN(${%s})}]?refuse)",
 		digits+filterChars(numbering.EmergencySeparators), failsafeVar, failsafeVar))
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0 | ${LEN(${%s})} = ${LEN(${%s})}]?refuse)", dialledVar, dialledVar, failsafeVar))
-	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, dialledVar))
+	if !lines {
+		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0 | ${LEN(${%s})} = ${LEN(${%s})}]?refuse)", dialledVar, dialledVar, failsafeVar))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, dialledVar))
+		w.dialplan(" same => n(refuse),Hangup(34)")
+		return
+	}
+	// With outside lines (P152, P153a) a clean string that is no form
+	// goes on to them: from the first line, or from the one after the line
+	// whose rest was no form either.
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0]?refuse)", dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} != ${LEN(${%s})}]?%s,${%s},1)", dialledVar, failsafeVar, FailsafeDeviceContext, dialledVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?%s,${%s},${%s})`, lineNextVar, FailsafeLinesContext, lineRestVar, lineNextVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", lineRestVar))
+	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN},1)", FailsafeLinesContext))
 	w.dialplan(" same => n(refuse),Hangup(34)")
+	renderOutsideLines(w, e)
+}
+
+// renderOutsideLines writes the failsafe's outside lines (P152, P153a):
+// one context with one step per different line, in the rules' order,
+// that takes the line's digits off and tries the rest, then the rest
+// after the line's prepend, as a form of the device context. A rest that
+// is no form comes back through the device context's last step and goes
+// on with the next step. After the last line one code that hides or
+// shows the caller's number is taken off and the lines tried again. Its
+// size is the number of lines, never the forms.
+func renderOutsideLines(w *confWriter, e Emergency) {
+	w.section(FailsafeLinesContext,
+		"Failsafe: an emergency number after the outside line of an outbound rule, of",
+		"any company, goes out as the number (the rest after the line is a form of the",
+		FailsafeDeviceContext+"). Each step names where to go on when the rest is no form.",
+	)
+	type step struct{ cond, rest string }
+	var steps []step
+	for _, l := range e.OutsideLines {
+		var conds []string
+		if l.Prefix != "" {
+			conds = append(conds, fmt.Sprintf(`"${EXTEN:0:%d}" = "%s"`, len(l.Prefix), l.Prefix))
+		}
+		if l.Digits > 0 {
+			conds = append(conds, fmt.Sprintf("${LEN(${FILTER(0123456789,${EXTEN:%d:%d})})} = %d", len(l.Prefix), l.Digits, l.Digits))
+		}
+		n := len(l.Prefix) + l.Digits
+		conds = append(conds, fmt.Sprintf("${LEN(${EXTEN})} > %d", n))
+		cond := strings.Join(conds, " & ")
+		steps = append(steps, step{cond, fmt.Sprintf("${EXTEN:%d}", n)})
+		if l.Prepend != "" {
+			steps = append(steps, step{cond, l.Prepend + fmt.Sprintf("${EXTEN:%d}", n)})
+		}
+	}
+	w.dialplan(fmt.Sprintf("exten => %s,1,NoOp(outside lines)", linesPattern))
+	for i, s := range steps {
+		next := fmt.Sprintf("s%d", i+2)
+		if i == len(steps)-1 {
+			next = "codes"
+		}
+		w.dialplan(fmt.Sprintf(" same => n(s%d),Set(%s=%s)", i+1, lineNextVar, next))
+		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?%s,%s,1)", s.cond, FailsafeDeviceContext, s.rest))
+	}
+	codes := presentationCodes(e.Countries)
+	// One code, as the engine reads it: after a code is taken off, the
+	// lines are read again and nothing more is taken off.
+	w.dialplan(" same => n(codes),NoOp(codes that hide or show the number)")
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?none)`, lineCodeVar))
+	for i, c := range codes {
+		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${EXTEN:0:%d}" = "%s" & ${LEN(${EXTEN})} > %d]?code%d)`, len(c), c, len(c), i+1))
+	}
+	w.dialplan(" same => n(none),Hangup(34)")
+	for i, c := range codes {
+		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=1)", i+1, lineCodeVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN:%d})", lineRestVar, len(c)))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},s1)", FailsafeLinesContext, lineRestVar))
+	}
+}
+
+func renderFailsafe(w *confWriter, cfg Config) {
+	e := cfg.Emergency
+	numbers := emergencyNumberSet(e)
+	routes := len(e.Route) > 0
+	for _, d := range cfg.Devices {
+		routes = routes || len(d.EmergencyRoute) > 0
+	}
+	emergency := routes && len(numbers) > 0
+	renderFailsafeDevices(w, e, numbers, emergency)
 
 	if emergency {
 		w.section(FailsafeEmergencyContext,

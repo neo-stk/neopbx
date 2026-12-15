@@ -95,6 +95,12 @@ function diskDetail(d: Record<string, string>): string {
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 	const d = item.details;
 	switch (item.kind) {
+		case 'phone_config_not_loaded':
+			return {
+				title: t('home.att_config_title'),
+				detail: t('home.att_config_detail'),
+				actionLabel: t('home.att_engine_action')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),
@@ -271,10 +277,30 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_mail_action')
 			};
 		}
+		case 'number_emergency':
+			return {
+				title: tn('home.att_number_emergency_title_one', 'home.att_number_emergency_title_other', item.count),
+				detail: t('home.att_number_emergency_detail', { numbers: d.numbers ?? d.number ?? '' }),
+				actionLabel: t('home.att_emergency_action')
+			};
+		case 'dial_code_emergency':
+			return {
+				title: tn('home.att_dial_code_title_one', 'home.att_dial_code_title_other', item.count),
+				detail: tn('home.att_dial_code_detail_one', 'home.att_dial_code_detail_other', item.count, {
+					codes: d.codes ?? d.code ?? ''
+				}),
+				actionLabel: t('home.att_emergency_action')
+			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
+				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'rtp_too_small':
+			return {
+				title: t('home.att_rtp_small_title'),
+				detail: t('home.att_rtp_small_detail', { calls: d.calls ?? '', limits: d.limits ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
 			};
 		case 'update_ready':

@@ -223,6 +223,23 @@ class _FakeVoicemailServer {
       });
     }
 
+    // The forwarding directory of a mailbox: any signed-in person, with or
+    // without an extension or voicemail.view; the source itself is left out
+    if (r.method == 'GET' && path == '/api/voicemail/forward-targets') {
+      final source = r.uri.queryParameters['source_box_id'];
+      final offset = int.parse(r.uri.queryParameters['offset'] ?? '0');
+      final all = [
+        {'id': 'box-200', 'kind': 'extension', 'number': '200', 'name': 'Clara Fernhill'},
+        {'id': 'box-201', 'kind': 'extension', 'number': '201', 'name': 'Jonas Weber'},
+        {'id': 'box-700', 'kind': 'shared', 'number': '700', 'name': 'Support'},
+      ].where((t) => t['id'] != source).toList();
+      // Two pages, as a directory larger than one page answers
+      final page = all.skip(offset).take(1).toList();
+      return _json(r, 200, {
+        'success': true,
+        'data': {'items': page, 'total': all.length, 'limit': 500, 'offset': offset},
+      });
+    }
     if (r.method == 'GET' && path == '/api/voicemail/boxes') {
       if (!allowAllBoxes) {
         return _json(r, 403, {'success': false, 'error': 'Forbidden.', 'code': 'forbidden'});
@@ -502,17 +519,22 @@ void main() {
     expect(fake.requests, contains('GET /api/voicemail/boxes/box-200/messages?heard=new&limit=50&offset=0'));
   });
 
-  test('marks heard, deletes, forwards, and falls back when /api/voicemail/boxes returns 403', () async {
+  test('marks heard, deletes, and forwards to the forwarding directory of the mailbox', () async {
     final boxes = await repo.listMyBoxes();
     final updated = await repo.markHeard('v1', heard: true);
     expect(updated.heard, isTrue);
 
+    // The person's own mailboxes the directory lists come first, then the rest
     final allTargets = await repo.listForwardTargets('box-200', boxes);
     expect(allTargets.map((t) => t.id), ['box-700', 'box-201']);
+    expect(fake.requests, contains('GET /api/voicemail/forward-targets?source_box_id=box-200&limit=500&offset=0'));
 
+    // Without voicemail.view, and with no extension, the directory still answers (#1625)
     fake.allowAllBoxes = false;
     final restrictedTargets = await repo.listForwardTargets('box-200', boxes);
-    expect(restrictedTargets.map((t) => t.id), ['box-700']);
+    expect(restrictedTargets.map((t) => t.id), ['box-700', 'box-201']);
+    final noOwnBoxes = await repo.listForwardTargets('box-200', const []);
+    expect(noOwnBoxes.map((t) => t.id), ['box-201', 'box-700']);
 
     await repo.forwardMessage('v1', 'box-700');
     expect(fake.lastForwardBoxId, 'box-700');

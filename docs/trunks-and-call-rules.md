@@ -71,7 +71,7 @@ once it reserves numbers.
 ## Call rules
 
 - **Outbound**: the rules in the order the engine tries them, each as a line ("Numbers starting
-  with 01 go out over Plusnet main line, then Fernhill backup line") with its name, department, the
+  with 01 go out over Main line, then Fernhill backup line") with its name, department, the
   other conditions and what it does to the number below. The order changes by dragging a rule or with its
   arrow buttons; the buttons keep the keyboard focus on the moved rule and a status line says
   where it went. `PUT /api/outbound-rules/order` takes the ids of every rule the person sees; an
@@ -139,7 +139,10 @@ plan and its emergency numbers. A site in another country needs a server of its 
 A new country is refused with `country_numbers_taken` (409) while an internal number (an
 extension, a ring group, a queue, anything in the number space) is one of its emergency numbers:
 the engine sends an emergency number to the emergency services before it looks for an extension,
-so a colleague at 144 would become a call for an ambulance. Give those numbers others first.
+so a colleague at 144 would become a call for an ambulance. Give those numbers others first. It is
+refused with `country_feature_codes` (409) when a saved dial code would clash with the new
+country's emergency numbers ([forwarding.md](forwarding.md#dial-codes)); a clash the server
+already holds does not block the change.
 Asterisk takes the new country at once; phones take its tones at their next fetch of their file.
 
 ## Command line and audit

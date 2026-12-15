@@ -23,6 +23,8 @@
 			}
 		],
 		"callers": [],
-		"callers_total": 0
+		"callers_total": 0,
+		"dial_code_clashes": [],
+		"number_clashes": []
 	}
 }

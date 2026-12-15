@@ -159,9 +159,18 @@ left out. A person controls the calls of their own extension without a permissio
 another extension needs `call.control` in its department. A call the person cannot see (not their
 own, no `call.view` in its department) answers 404. Every change writes an audit entry:
 `call.held`, `call.resumed`, `call.transferred`, `call.joined`, `call.merged`,
-`calling.call_handling_updated`. The command line has `neopbx calls hold`, `resume`, `transfer` and
+`calling.call_handling_updated`, `call.declined`. The command line has `neopbx calls hold`, `resume`, `transfer` and
 `merge`. The live call list (`GET /api/calls/live`) names the parties that talk now (`parties`) and
-whether the call is held.
+whether the call is held. A call is someone's own, in every view and on every channel (the live
+list, the control routes and DTMF, the presence board, the switchboard, the status's "on a call",
+the console socket, API tokens), while they are on it or it rings for them (decision P144). The
+person a call rings for and who is not on it yet may decline it: `POST /api/calls/{id}/hangup`
+stops their phones and the call goes on, as when they let it ring out (audit `call.declined`).
+Hold and resume answer 409 `call_not_answered` for them until they answer. The caller who stays on the line keeps
+it, with its controls, while the new extension rings, while it rings back to the person who
+transferred, and inside a queue or a call flow. Whoever hands a call on loses it everywhere: their
+console gets `call.ended` with the call as they last saw it, and nothing after that. It stays in
+their call log. `call.view` in the call's department still shows it to everyone who holds it.
 
 ## Tests
 

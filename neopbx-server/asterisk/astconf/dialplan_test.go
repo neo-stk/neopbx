@@ -1,6 +1,7 @@
 package astconf
 
 import (
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -86,11 +87,17 @@ func TestFailsafeEmergencyNumbersComeFromTheCountries(t *testing.T) {
 // every other line.
 func failsafeDevices(t *testing.T, conf string) (map[string]string, []string) {
 	t.Helper()
-	i := strings.Index(conf, "["+FailsafeDeviceContext+"]")
+	return failsafeContext(t, conf, FailsafeDeviceContext)
+}
+
+// failsafeContext is failsafeDevices for any failsafe device context.
+func failsafeContext(t *testing.T, conf, context string) (map[string]string, []string) {
+	t.Helper()
+	i := strings.Index(conf, "["+context+"]")
 	if i < 0 {
-		t.Fatal("no failsafe device context")
+		t.Fatalf("no context %s", context)
 	}
-	sec := conf[i+len(FailsafeDeviceContext)+2:]
+	sec := conf[i+len(context)+2:]
 	if j := strings.Index(sec, "\n["); j >= 0 {
 		sec = sec[:j]
 	}
@@ -350,5 +357,106 @@ func TestAHintWithoutDevicesFollowsTheCustomState(t *testing.T) {
 	cfg.Hints[len(cfg.Hints)-1].CustomState = false
 	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "device_ids") {
 		t.Errorf("a hint without devices and custom state passed: %v", err)
+	}
+}
+
+// sectionOf returns the lines of a context of extensions.conf.
+func sectionOf(t *testing.T, conf, context string) []string {
+	t.Helper()
+	i := strings.Index(conf, "["+context+"]\n")
+	if i < 0 {
+		t.Fatalf("no context %s", context)
+	}
+	sec := conf[i+len(context)+3:]
+	if j := strings.Index(sec, "\n["); j >= 0 {
+		sec = sec[:j]
+	}
+	var out []string
+	for _, l := range strings.Split(sec, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, ";") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// With outbound rules that take an outside line off, the failsafe holds
+// the plain forms once and one step per line, in the rules' order, that
+// takes the line off and tries the rest, then the rest after the line's
+// prepend, as a form (P152, P153a). Its size is the number of lines, the
+// same in every country, and the device context lists no form twice.
+func TestFailsafeReadsTheOutsideLinesInOneSmallContext(t *testing.T) {
+	lines := []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}, {Digits: 2}, {Prefix: "*7", Digits: 1}}
+	render := func(country string, lines []numbering.OutsideLine) string {
+		cfg := sampleConfig()
+		cfg.Emergency.Countries = []string{country}
+		cfg.Emergency.Numbers, cfg.Emergency.Aliases = nil, nil
+		cfg.Emergency.OutsideLines = lines
+		return extensionsOf(t, cfg)
+	}
+	var size int
+	for _, country := range numbering.Countries() {
+		plain, _ := failsafeDevices(t, render(country, nil))
+		conf := render(country, lines)
+		lit, _ := failsafeDevices(t, conf)
+		if !maps.Equal(lit, plain) {
+			t.Errorf("%s: the device context has %d forms with lines, %d without", country, len(lit), len(plain))
+		}
+		steps := sectionOf(t, conf, FailsafeLinesContext)
+		// The steps up to the codes that hide or show the number, which
+		// are the country's own (France adds 3651).
+		lineSteps := slices.IndexFunc(steps, func(l string) bool { return strings.Contains(l, "(codes)") })
+		if size == 0 {
+			size = lineSteps
+		} else if lineSteps != size {
+			t.Errorf("%s: %d lines of steps, %d elsewhere", country, lineSteps, size)
+		}
+		for _, want := range []string{
+			`same => n(s1),Set(NPBX_LINE_NEXT=s2)`,
+			`same => n,GotoIf($["${EXTEN:0:1}" = "9" & ${LEN(${EXTEN})} > 1]?neopbx-failsafe-devices,${EXTEN:1},1)`,
+			`same => n,GotoIf($["${EXTEN:0:1}" = "8" & ${LEN(${EXTEN})} > 1]?neopbx-failsafe-devices,${EXTEN:1},1)`,
+			`same => n,GotoIf($["${EXTEN:0:1}" = "8" & ${LEN(${EXTEN})} > 1]?neopbx-failsafe-devices,030${EXTEN:1},1)`,
+			`same => n,GotoIf($[${LEN(${FILTER(0123456789,${EXTEN:0:2})})} = 2 & ${LEN(${EXTEN})} > 2]?neopbx-failsafe-devices,${EXTEN:2},1)`,
+			`same => n,GotoIf($["${EXTEN:0:2}" = "*7" & ${LEN(${FILTER(0123456789,${EXTEN:2:1})})} = 1 & ${LEN(${EXTEN})} > 3]?neopbx-failsafe-devices,${EXTEN:3},1)`,
+			`same => n(s5),Set(NPBX_LINE_NEXT=codes)`,
+			`same => n,GotoIf($["${EXTEN:0:4}" = "#31#" & ${LEN(${EXTEN})} > 4]?code1)`,
+			`same => n,Goto(neopbx-failsafe-lines,${NPBX_LINE_REST},s1)`,
+			`same => n,GotoIf($["${NPBX_LINE_CODE}" != ""]?none)`,
+			`same => n(code1),Set(NPBX_LINE_CODE=1)`,
+		} {
+			if !slices.Contains(steps, want) {
+				t.Errorf("%s: no %q in\n%s", country, want, strings.Join(steps, "\n"))
+			}
+		}
+		// The device context hands a clean string that is no form to the
+		// lines, and comes back to the step after the last one tried.
+		devices := strings.Join(sectionOf(t, conf, FailsafeDeviceContext), "\n")
+		for _, want := range []string{
+			`same => n,GotoIf($["${NPBX_LINE_NEXT}" != ""]?neopbx-failsafe-lines,${NPBX_LINE_REST},${NPBX_LINE_NEXT})`,
+			`same => n,Goto(neopbx-failsafe-lines,${EXTEN},1)`,
+		} {
+			if !strings.Contains(devices, want) {
+				t.Errorf("%s: no %q in the device context", country, want)
+			}
+		}
+	}
+	// The plan with the most forms and the cap of different lines: the
+	// file stays small.
+	var many []numbering.OutsideLine
+	for i := 0; i < MaxOutsideLines; i++ {
+		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
+	}
+	if conf := render("FR", many); len(conf) > 64<<10 {
+		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
+	}
+}
+
+// Without an outside line the failsafe is as it always was: no context of
+// lines, and the device context refuses a clean string that is no form.
+func TestFailsafeWithoutOutsideLinesHasNoLineContext(t *testing.T) {
+	cfg := sampleConfig()
+	conf := extensionsOf(t, cfg)
+	if strings.Contains(conf, "["+FailsafeLinesContext+"]") || strings.Contains(conf, "NPBX_LINE") {
+		t.Errorf("a failsafe without lines:\n%s", conf)
 	}
 }

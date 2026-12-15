@@ -299,7 +299,7 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	names := h.trunkNames(r)
 	for _, c := range calls {
-		if !h.mayRead(r, c.DepartmentID, callExtensions(c)...) {
+		if !h.mayRead(r, c.DepartmentID, c.Audience()...) {
 			continue
 		}
 		if c.Monitor != nil && !h.mayReadMonitor(r, c) {
@@ -442,11 +442,29 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 	own, isOwn := h.ownExtension(r)
 	mine := false
 	if isOwn {
-		for _, e := range ownedBy(*call) {
+		for _, e := range call.PresentExtensions() {
 			mine = mine || e == idText(own.ID)
 		}
 	}
 	dept, _ := routeutil.ParseID(call.DepartmentID)
+	// The person a call rings for (after a transfer, in a group or a
+	// queue) declines it: their devices stop ringing, the call goes on
+	if isOwn && !mine && slices.Contains(call.RingsFor(), idText(own.ID)) {
+		if err := h.d.PBX.Engine().HangUpRinging(r.Context(), id, idText(own.ID)); err != nil {
+			if errors.Is(err, engine.ErrCallNotFound) || errors.Is(err, engine.ErrNotParty) {
+				notFound()
+				return
+			}
+			routeutil.Internal(w, r, "decline", err)
+			return
+		}
+		routeutil.AuditAfter(r, h.d, "call.declined", id, func(tx *store.Tx) error {
+			return audit(r, tx, auditlog.Entry{Action: "call.declined", TargetType: "call", TargetID: id, DepartmentID: dept,
+				Details: map[string]any{"extension": own.Number}})
+		})
+		kit.OK(w, r, nil)
+		return
+	}
 	if !mine {
 		if !h.mayRead(r, call.DepartmentID) {
 			notFound()

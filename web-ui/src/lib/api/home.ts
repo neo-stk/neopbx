@@ -36,7 +36,11 @@ export const ATTENTION_KINDS = [
 	'directory_check_held',
 	'directory_accounts_unchecked',
 	'rtp_blocked_port',
-	'call_flow_messages_capped'
+	'rtp_too_small',
+	'call_flow_messages_capped',
+	'dial_code_emergency',
+	'number_emergency',
+	'phone_config_not_loaded'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 

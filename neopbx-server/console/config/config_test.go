@@ -390,3 +390,15 @@ func TestConsoleAddressAndPublicHostAreOneAddress(t *testing.T) {
 		t.Error("CheckConsoleAddress")
 	}
 }
+
+// A call takes two legs, each with an even RTP port and the odd RTCP port
+// above it, so a range carries a quarter of its ports in calls (P96).
+func TestTheRTPRangeCarriesAQuarterOfItsPortsInCalls(t *testing.T) {
+	for _, c := range []struct{ start, end, calls int }{
+		{10082, 10999, 229}, {10082, 10085, 1}, {10082, 10084, 0}, {10083, 10090, 1}, {10000, 10001, 0}, {10000, 10003, 1}, {20000, 19000, 0},
+	} {
+		if got := RTPCallsCarried(c.start, c.end); got != c.calls {
+			t.Errorf("%d-%d carries %d calls, want %d", c.start, c.end, got, c.calls)
+		}
+	}
+}

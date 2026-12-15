@@ -13,7 +13,11 @@
 // ARI application and user are both "neopbx".
 package astconf
 
-import "net/netip"
+import (
+	"net/netip"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+)
 
 // Names shared with the call engine and the tests (decision P8).
 const (
@@ -48,6 +52,9 @@ const (
 	MessageContext = "neopbx-messages"
 	// FailsafeDeviceContext takes calls from devices when Stasis fails.
 	FailsafeDeviceContext = "neopbx-failsafe-devices"
+	// FailsafeLinesContext reads an emergency number after the outside
+	// line of an outbound rule (Emergency.OutsideLines).
+	FailsafeLinesContext = "neopbx-failsafe-lines"
 	// FailsafeEmergencyContext sends emergency calls to the emergency trunk.
 	FailsafeEmergencyContext = "neopbx-failsafe-emergency"
 	// FailsafeInboundContext rings the fallback destination for inbound
@@ -544,7 +551,19 @@ type Emergency struct {
 	// plans ("0112", "+49112" and the rest of numbering.Plan.EmergencyForms
 	// for Germany).
 	Aliases map[string]string
+	// OutsideLines are the different outside lines of the outbound rules
+	// of every company, in the rules' order (engine.AllOutsideLines): with
+	// the server down nothing knows a caller's company, so the failsafe
+	// reads the widest (P153a). An emergency number after any of them is
+	// an emergency number. At most MaxOutsideLines.
+	OutsideLines []numbering.OutsideLine
 }
+
+// MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:
+// a prefix, the digits it takes off and what a rule puts in front), so the
+// failsafe stays small (P153a, P153b); a rule that would add one more is
+// refused.
+const MaxOutsideLines = 32
 
 // EmergencyHop is one trunk of an emergency route, with the caller ID
 // that goes out on it, in the format the trunk expects. An empty CallerID

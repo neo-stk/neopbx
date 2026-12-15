@@ -112,7 +112,8 @@ test.describe('Network', () => {
 
 				// The seed gives accounts without formats German ones (de-DE): 10082 to 11999
 				await page.getByLabel('Last port').fill('11999');
-				await expect(page.getByText('Ports in the range: 1.918.')).toBeVisible();
+				// 959 port pairs, two legs a call (P96)
+				await expect(page.getByText(/The range carries 479 calls at once/)).toBeVisible();
 				// A range that holds 10080, which browsers never send to, is named at the field (#1201)
 				await page.getByLabel('First port').fill('10000');
 				await expect(

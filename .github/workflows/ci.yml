@@ -6,11 +6,11 @@
 # A pull request runs the jobs its changes can affect, and a nightly run on
 # main runs them all again. A merge to main runs the few jobs that find
 # what breaks when two pull requests meet, and that run always finishes: a
-# newer merge waits for it (and replaces a run still waiting). A failed
-# nightly run opens an issue "Nightly CI failed"; in the run of a merge,
-# every check that fails opens "CI on main: <check> fails" with the range of
-# its first bad commit, and closes it when it passes again
-# (.github/ci/main_issues.py).
+# newer merge waits for it (and replaces a run still waiting). Every check
+# that fails on main opens an issue named after it, "CI on main: <check>
+# fails" from the run of a merge and "Nightly CI: <check> fails" from the
+# nightly run, with the step that failed and the range since it last
+# passed, and closes it when it passes again (.github/ci/main_issues.py).
 #
 # Which jobs a pull request runs: the job "changes" asks .github/ci/jobs.py,
 # which holds the rules; its tests run in the repo checks, and a test there
@@ -970,6 +970,40 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      # The image of a recipe change is built with the registry's layer
+      # cache first: get.sh alone builds cold, 23 to 35 minutes (#1807)
+      - name: Pull the Asterisk image
+        id: pull
+        run: |
+          . docker/asterisk/versions.env
+          image=$(docker/asterisk/ref.sh --image)
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "ref=$(docker/asterisk/ref.sh)" >> "$GITHUB_OUTPUT"
+          echo "version=$ASTERISK_VERSION" >> "$GITHUB_OUTPUT"
+          if docker pull --quiet "$image"; then
+            echo "pulled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pulled=false" >> "$GITHUB_OUTPUT"
+            echo "The registry has no $image yet; building it."
+          fi
+
+      - if: steps.pull.outputs.pulled != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build the Asterisk image
+        if: steps.pull.outputs.pulled != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/asterisk
+          target: image
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.pull.outputs.image }}
+          build-args: |
+            RECIPE_REF=${{ steps.pull.outputs.ref }}
+            ASTERISK_VERSION=${{ steps.pull.outputs.version }}
+          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+
       - name: Get the Asterisk image
         id: asterisk
         run: echo "image=$(docker/asterisk/get.sh)" >> "$GITHUB_OUTPUT"
@@ -1152,6 +1186,7 @@ jobs:
       contents: read
       packages: read
     env:
+      DOCKER_BUILD_RECORD_UPLOAD: false
       GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1172,6 +1207,40 @@ jobs:
       - uses: ./.github/actions/ghcr
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      # The image of a recipe change is built with the registry's layer
+      # cache first: get.sh alone builds cold, 23 to 35 minutes (#1807)
+      - name: Pull the Asterisk image
+        id: pull
+        run: |
+          . docker/asterisk/versions.env
+          image=$(docker/asterisk/ref.sh --image)
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "ref=$(docker/asterisk/ref.sh)" >> "$GITHUB_OUTPUT"
+          echo "version=$ASTERISK_VERSION" >> "$GITHUB_OUTPUT"
+          if docker pull --quiet "$image"; then
+            echo "pulled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pulled=false" >> "$GITHUB_OUTPUT"
+            echo "The registry has no $image yet; building it."
+          fi
+
+      - if: steps.pull.outputs.pulled != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build the Asterisk image
+        if: steps.pull.outputs.pulled != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/asterisk
+          target: image
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.pull.outputs.image }}
+          build-args: |
+            RECIPE_REF=${{ steps.pull.outputs.ref }}
+            ASTERISK_VERSION=${{ steps.pull.outputs.version }}
+          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
 
       - name: Get Asterisk and build the server for this checkout
         id: images
@@ -3845,6 +3914,7 @@ jobs:
     timeout-minutes: 40
     env:
       NATIVE: apps/mobile/packages/sip_core/native
+      DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
       contents: read
       packages: read
@@ -3858,6 +3928,40 @@ jobs:
       - uses: ./.github/actions/ghcr
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      # The image of a recipe change is built with the registry's layer
+      # cache first: get.sh alone builds cold, 23 to 35 minutes (#1807)
+      - name: Pull the Asterisk image
+        id: pull
+        run: |
+          . docker/asterisk/versions.env
+          image=$(docker/asterisk/ref.sh --image)
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "ref=$(docker/asterisk/ref.sh)" >> "$GITHUB_OUTPUT"
+          echo "version=$ASTERISK_VERSION" >> "$GITHUB_OUTPUT"
+          if docker pull --quiet "$image"; then
+            echo "pulled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pulled=false" >> "$GITHUB_OUTPUT"
+            echo "The registry has no $image yet; building it."
+          fi
+
+      - if: steps.pull.outputs.pulled != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build the Asterisk image
+        if: steps.pull.outputs.pulled != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/asterisk
+          target: image
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.pull.outputs.image }}
+          build-args: |
+            RECIPE_REF=${{ steps.pull.outputs.ref }}
+            ASTERISK_VERSION=${{ steps.pull.outputs.version }}
+          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
 
       - name: The Asterisk image of this checkout
         run: docker/asterisk/get.sh
@@ -3890,6 +3994,7 @@ jobs:
           bin="$RUNNER_TEMP/trixie/prefix/bin"
           $NATIVE/selftest.sh docker run --rm --network none --entrypoint /b/sipcore-cli -v "$bin:/b:ro" neopbx-asterisk:dev
           docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev mwi
+          docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev hears
 
       # TLS without a CA file trusts the system's store (src/trust.c): a
       # throwaway authority is refused until it is in the image's store,
@@ -4231,32 +4336,19 @@ jobs:
       contents: read
       issues: write
     steps:
-      - name: Open or update the issue of a failed nightly run
-        if: github.event_name == 'schedule' && needs.passed.result != 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          title="Nightly CI failed"
-          n=$(gh issue list --state open --search "\"$title\" in:title" --json number,title -q ".[] | select(.title == \"$title\") | .number" | head -n1)
-          if [ -n "$n" ]; then
-            gh issue comment "$n" --body "Failed again: $RUN"
-          else
-            gh issue create --title "$title" --body "The nightly run of CI on main failed: $RUN"
-          fi
-
       # The script comes from the run's own commit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
           sparse-checkout: .github/ci
 
-      # The run of a merge: one issue per failing check, with the range of
-      # its first bad commit; a passing check closes its issue
+      # The run of a merge and the nightly run: one issue per failing check,
+      # named after it, with the step that failed and the range since the
+      # check last passed; a passing check closes its issue
       - name: Open, update or close the issues of failing checks on main
-        if: github.event_name == 'push' && !cancelled()
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && !cancelled()
         env:
+          EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}

@@ -267,6 +267,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", bridges.ErrMode)
 		return
 	}
+	if routeutil.CallLimitPastRTP(w, r, h.d, b.Enabled, b.CallLimit, 0, 0) {
+		return
+	}
 	// The code needs this server's address; refuse before anything is
 	// stored when there is none.
 	if _, err := h.address(r.Context()); err != nil {
@@ -369,6 +372,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	before := b
 	if err := in.apply(&b); err != nil {
 		fail(w, r, "", err)
+		return
+	}
+	// A limit already past the range stays until it changes (P96)
+	if (b.CallLimit != before.CallLimit || b.Enabled != before.Enabled) &&
+		routeutil.CallLimitPastRTP(w, r, h.d, b.Enabled, b.CallLimit, 0, b.ID) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
