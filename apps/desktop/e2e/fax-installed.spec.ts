@@ -687,6 +687,46 @@ test('documents printed while the app is closed wait for the app, which starts w
 });
 
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
+/** A script that deletes the running account's jobs on a printer through winspool (OpenPrinter, EnumJobs, SetJob). */
+function deleteOwnJobs(printer: string): string {
+	return [
+		"Add-Type -TypeDefinition @'",
+		'using System;',
+		'using System.ComponentModel;',
+		'using System.Runtime.InteropServices;',
+		'public static class E2eOwnJobs {',
+		'  [StructLayout(LayoutKind.Sequential)] struct Defaults { public IntPtr Datatype; public IntPtr DevMode; public int Access; }',
+		'  [StructLayout(LayoutKind.Sequential)] struct JobInfo1 { public int JobId; public IntPtr Printer, Machine, User, Document, Datatype, Status; public int StatusCode, Priority, Position, TotalPages, PagesPrinted; public long Submitted1, Submitted2; }',
+		'  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string name, out IntPtr h, ref Defaults d);',
+		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);',
+		'  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool EnumJobs(IntPtr h, int first, int count, int level, IntPtr buf, int size, out int needed, out int returned);',
+		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool SetJob(IntPtr h, int id, int level, IntPtr job, int command);',
+		'  public static int DeleteAll(string name) {',
+		'    var d = new Defaults { Access = 8 };',
+		'    IntPtr h;',
+		'    if (!OpenPrinter(name, out h, ref d)) throw new Win32Exception();',
+		'    try {',
+		'      int needed, count;',
+		'      EnumJobs(h, 0, 100, 1, IntPtr.Zero, 0, out needed, out count);',
+		'      if (needed == 0) return 0;',
+		'      IntPtr buf = Marshal.AllocHGlobal(needed);',
+		'      try {',
+		'        if (!EnumJobs(h, 0, 100, 1, buf, needed, out needed, out count)) throw new Win32Exception();',
+		'        int size = Marshal.SizeOf(typeof(JobInfo1));',
+		'        for (int i = 0; i < count; i++) {',
+		'          var job = (JobInfo1)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + i * size), typeof(JobInfo1));',
+		'          if (!SetJob(h, job.JobId, 0, IntPtr.Zero, 5)) throw new Win32Exception();',
+		'        }',
+		'        return count;',
+		'      } finally { Marshal.FreeHGlobal(buf); }',
+		'    } finally { ClosePrinter(h); }',
+		'  }',
+		'}',
+		"'@",
+		`'deleted ' + [E2eOwnJobs]::DeleteAll('${printer.replace(/'/g, "''")}')`
+	].join('\r\n');
+}
+
 async function asAccount(name: string, pw: string, body: string): Promise<string> {
 	const id = Math.random().toString(36).slice(2, 10);
 	const out = path.join('C:\\Users\\Public', `neopbx-${id}.txt`);
@@ -835,8 +875,12 @@ if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'sign-in entry 
 		expect(wake).toContain('opened: neopbx-fax://printouts');
 		expect(wake).toContain('"background":"off"');
 		expect(wake).toContain('background stopped');
-		// The job that waited goes as an administrator: a standard account may not remove print jobs through CIM
-		ps(`Get-PrintJob -PrinterName '${name}' | Remove-PrintJob`);
+		// The job that waited goes, deleted by its own account through winspool as the program does: the
+		// account's descriptor leaves administrators no right to print, which CIM's Remove-PrintJob needs,
+		// and CIM refuses a standard account
+		const deleted = await asAccount('faxstd', pw, deleteOwnJobs(name));
+		console.log(deleted);
+		expect(deleted).toContain('deleted 1');
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
