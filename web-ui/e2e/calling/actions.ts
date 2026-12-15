@@ -2,8 +2,8 @@
  * Steps of the trunk, number and call rule pages for the browser tests,
  * by role and name as a screen reader finds them, and the API calls a
  * test uses to set up and clean up its own records. The seed is the
- * sample company Fernhill IT (cmd/devseed): Plusnet main line and Telekom
- * sales line (off), Fernhill backup line (on, by address), the outbound
+ * sample company Fernhill IT (cmd/devseed): Main line and Sales line
+ * (off), Fernhill backup line (on, by address), the outbound
  * rules Sales calls, Mobile numbers and Everyone else.
  */
 import { expect, type Page } from '@playwright/test';

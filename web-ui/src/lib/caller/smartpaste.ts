@@ -89,12 +89,23 @@ function dialDigits(value: string): string {
 	return raw.startsWith('+') ? `+${raw.replaceAll('+', '')}` : raw.replaceAll('+', '');
 }
 
+/**
+ * The codes before a pasted number as one code the server reads: #31#
+ * hides the caller's number and *31# shows it (3GPP). North America's *67
+ * (hide) becomes #31#, its *82 (show) is dropped, and when the codes
+ * disagree the number stays hidden.
+ */
+function presentation(codes: string): string {
+	if (codes.includes('#31#') || codes.includes('*67')) return '#31#';
+	return codes.includes('*31#') ? '*31#' : '';
+}
+
 function cleanChunk(text: string): string {
 	let body = text.trim();
 	let prefix = '';
 	const service = SERVICE_CODE.exec(body);
 	if (service) {
-		prefix = body.slice(0, service[0].length);
+		prefix = presentation(service[0]);
 		body = body.slice(service[0].length).trimStart();
 	}
 	if (DOUBLE_ZERO.test(body)) body = `+${body.slice(2)}`;

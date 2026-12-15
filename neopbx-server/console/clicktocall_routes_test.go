@@ -319,6 +319,23 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 				}
 			}
 		}
+		// Behind an outside line that starts with *, an emergency number
+		// is one for the caller, as the engine reads it: placed, never a
+		// dial code. The rest after the line that is no emergency number
+		// still is one.
+		if _, err := db.Exec(context.Background(), `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length,
+			extensions, strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Star line', '*9', 0, 0, '', 2, '', '[]', ?, ?)`,
+			store.TimeValue(time.Now()), store.TimeValue(time.Now())); err != nil {
+			t.Fatal(err)
+		}
+		if a := benC.do("POST", "/api/clicktocall/call", map[string]any{"number": "*9112"}); a.status != 201 {
+			t.Errorf("click to call *9112 behind an outside line *9: %d %s", a.status, a.raw)
+		} else {
+			handedOn(a.data()["id"].(string), benPhone)
+		}
+		if a := benC.do("POST", "/api/clicktocall/call", map[string]any{"number": "*9300"}); a.code() != "click_to_call_dial_code" {
+			t.Errorf("click to call *9300: %d %s", a.status, a.raw)
+		}
 	})
 }
 

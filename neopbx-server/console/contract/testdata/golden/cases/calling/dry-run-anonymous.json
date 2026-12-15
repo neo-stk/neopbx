@@ -39,7 +39,7 @@
       "destination": null,
       "dialled": "03023125999",
       "emergency": false,
-      "kind": "no_route",
+      "kind": "outbound",
       "number": "+493023125999",
       "rule_id": "<id>",
       "trunks": [
@@ -51,7 +51,17 @@
         "number": "",
         "skipped": "disabled",
         "trunk_id": "{ext200}",
-        "trunk_name": "Plusnet main line"
+        "trunk_name": "Main line"
+       },
+       {
+        "caller_id": "",
+        "caller_id_e164": "",
+        "carries_caller_id": true,
+        "last_resort": false,
+        "number": "+493023125999",
+        "skipped": "",
+        "trunk_id": "{inbound}",
+        "trunk_name": "Fernhill backup line"
        }
       ]
      },

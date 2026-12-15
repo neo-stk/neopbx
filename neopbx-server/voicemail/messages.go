@@ -73,6 +73,12 @@ func (s *Service) saveRecorded(ctx context.Context, r recorded) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	// Asterisk ends a recording at its maximum only to the whole second, so
+	// it can run up to a second over (#573); the message keeps no more than
+	// the limit
+	if set.MaxMessageSeconds > 0 {
+		data = wavTrim(data, time.Duration(set.MaxMessageSeconds)*time.Second)
+	}
 	duration, ok := wavDuration(data)
 	if !ok {
 		return 0, errors.New("the recording is no WAV file this server reads")
@@ -228,6 +234,30 @@ func wavDuration(data []byte) (time.Duration, bool) {
 		return 0, false
 	}
 	return time.Duration(int64(size) * int64(time.Second) / int64(byteRate)), true
+}
+
+// wavTrim cuts a PCM WAV file after max: the audio ends there, whole
+// sample frames, and the sizes of the RIFF and data chunks say so. A file
+// no longer than max, or one it cannot read, comes back as it is.
+func wavTrim(data []byte, max time.Duration) []byte {
+	f, fsize, ok := wavChunk(data, "fmt ")
+	if !ok || fsize < 16 || f+16 > len(data) {
+		return data
+	}
+	byteRate := int64(binary.LittleEndian.Uint32(data[f+8 : f+12]))
+	block := int64(binary.LittleEndian.Uint16(data[f+12 : f+14]))
+	start, size, ok := wavChunk(data, "data")
+	if !ok || byteRate <= 0 || block <= 0 || start+size > len(data) {
+		return data
+	}
+	keep := byteRate * int64(max) / int64(time.Second) / block * block
+	if keep >= int64(size) {
+		return data
+	}
+	out := append([]byte(nil), data[:start+int(keep)]...)
+	binary.LittleEndian.PutUint32(out[start-4:start], uint32(keep))
+	binary.LittleEndian.PutUint32(out[4:8], uint32(len(out)-8))
+	return out
 }
 
 // full reports whether a box takes no more messages: it holds as many as

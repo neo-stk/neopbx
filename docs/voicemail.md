@@ -69,7 +69,11 @@ The engine's application `voicemail`:
    written its header, drops one shorter than the shortest message, writes it into the media folder
    (`voicemail/messages/<box>/<token>.wav`, mode 0640, folders 2750 like the rest of the media
    folder, #136), stores the row, queues the mails, writes the audit entry
-   `voicemail.message_received` and deletes the recording from Asterisk's folder. The call ends
+   `voicemail.message_received` and deletes the recording from Asterisk's folder. The message
+   names the caller on the line: after a transfer or a join, the one who was transferred to the
+   box, not whoever started the call. A colleague who took the call on their own mobile is named by
+   their extension, an outside party in E.164, and a caller who hid their number by no number and
+   no name, however they reached the box. The call ends
    with the outcome `voicemail`.
 
 On a number that listens for fax machines, a call whose fax machine is heard during the greeting,
@@ -202,7 +206,7 @@ in the message's sheet.
 |---|---|
 | `GET /api/voicemail/my-boxes` | any signed-in account: its own box and the shared boxes its extension is a member of |
 | `GET /api/voicemail/forward-targets` | any signed-in account with voicemail access (a personal mailbox, an extension, or `voicemail.view`/`voicemail.edit`): enabled mailboxes (`id`, `number`, `name`, `kind`) in its visible directory (own departments, `presence.view`, `voicemail.view`/`voicemail.edit`, and published departments outside multi-company mode) plus its own mailbox and, outside multi-company mode, the specific shared mailboxes its extension is a member of; accounts without voicemail access receive an empty list |
-| `GET /api/voicemail/forward-targets?source_box_id={id}` | the console sends the source mailbox to exclude it and, in multi-company mode, limit the choices to its company even for a system administrator. A missing mailbox or one the caller cannot listen to returns 404 |
+| `GET /api/voicemail/forward-targets?source_box_id={id}` | the console and the phone app send the source mailbox to exclude it and, in multi-company mode, limit the choices to its company even for a system administrator. A missing mailbox or one the caller cannot listen to returns 404 |
 | `GET /api/voicemail/boxes`, `POST` | voicemail.view (list), voicemail.edit (a shared box) |
 | `GET`, `PATCH /api/voicemail/boxes/{id}`, `PUT .../pin`, `POST .../unlock` | the owner; members read; voicemail.view reads, voicemail.edit changes; name, number, operator, size and members need voicemail.edit |
 | `DELETE /api/voicemail/boxes/{id}` | voicemail.edit, shared boxes only |

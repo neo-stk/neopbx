@@ -23,9 +23,18 @@ import (
 type Problem struct {
 	Status int
 	Code   string
+	// Vars fill the text's placeholders, such as {numbers}.
+	Vars map[string]string
 }
 
 func (p *Problem) Error() string { return "calling: " + p.Code }
+
+// Is matches a refusal with the same status and code, also one that
+// carries Vars.
+func (p *Problem) Is(target error) bool {
+	t, ok := target.(*Problem)
+	return ok && t.Status == p.Status && t.Code == p.Code
+}
 
 func invalid(code string) error  { return &Problem{Status: http.StatusBadRequest, Code: code} }
 func conflict(code string) error { return &Problem{Status: http.StatusConflict, Code: code} }
@@ -74,6 +83,15 @@ var (
 	ErrLimitInvalid         = invalid("limit_invalid")
 	ErrCountryUnknown       = invalid("country_unknown")
 	ErrCountryNumbersTaken  = conflict("country_numbers_taken")
+	// ErrNumberEmergency: the number reads as an emergency number behind
+	// an outside line of an outbound rule for those who can dial it.
+	ErrNumberEmergency = invalid("number_emergency")
+	// ErrServerNumbersEmergency: a rule would make a number elsewhere on
+	// the server read as an emergency number (P153a).
+	ErrServerNumbersEmergency = conflict("rule_server_numbers_emergency")
+	// ErrTooManyOutsideLines: the rule would add a different outside line
+	// past astconf.MaxOutsideLines.
+	ErrTooManyOutsideLines = conflict("outside_lines_full")
 	// ErrCountryFeatureCodes: a saved dial code clashes with the new
 	// country's emergency numbers.
 	ErrCountryFeatureCodes = conflict("country_feature_codes")

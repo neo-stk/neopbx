@@ -272,6 +272,28 @@ describe('EmergencyTab', () => {
 		expect(screen.queryByText(/No line is chosen/)).toBeNull();
 	});
 
+	test('an internal number that calls the emergency services is named', async () => {
+		serve(
+			at('GET', '/api/emergency', () => ({
+				...emergency,
+				data: {
+					...emergency.data,
+					number_clashes: [
+						{ number: '9112', kind: 'extension', department_id: '1', emergency: '112' },
+						{ number: '9110', kind: 'queue', department_id: '1', emergency: '110' }
+					]
+				}
+			})),
+			at('GET', '/api/destinations', () => destinations)
+		);
+		render(EmergencyTab, { trunks, departments: [] });
+		expect(
+			await screen.findByText(
+				'Dialling these internal numbers calls the emergency services, so nobody reaches what has them: 9112 (112), 9110 (110). Give them other numbers.'
+			)
+		).toBeInTheDocument();
+	});
+
 	test('a saved dial code that calls the emergency services is named', async () => {
 		serve(
 			at('GET', '/api/emergency', () => ({
@@ -283,11 +305,32 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'Dialling *31#5 calls the emergency services, so this dial code for status.away never runs. Give it another code with neopbx dial-codes set.'
+				'The dial code *31#5 (Away) calls the emergency services, so its feature never runs. Give it another code with neopbx dial-codes set.'
 			)
 		).toBeInTheDocument();
 	});
 
+	test("two dial codes are named, with the console's word for a feature that has one", async () => {
+		serve(
+			at('GET', '/api/emergency', () => ({
+				...emergency,
+				data: {
+					...emergency.data,
+					dial_code_clashes: [
+						{ feature: 'status.away', code: '*31#5' },
+						{ feature: 'voicemail.leave', code: '*4' }
+					]
+				}
+			})),
+			at('GET', '/api/destinations', () => destinations)
+		);
+		render(EmergencyTab, { trunks, departments: [] });
+		expect(
+			await screen.findByText(
+				'These dial codes call the emergency services, so their features never run: *31#5 (Away), *4. Give them other codes with neopbx dial-codes set.'
+			)
+		).toBeInTheDocument();
+	});
 	test('without a chosen line it says the calls go out on whichever line is on', async () => {
 		const on = trunks.map((x) => ({ ...x, enabled: true, outbound: true }));
 		serve(

@@ -1377,8 +1377,12 @@ The CI job `desktop app` proves it on each system:
   the app's ring-back while B rings) and takes a call
   from it, with two-way audio checked by frequency through PulseAudio's virtual microphone and
   speaker, hold with music on hold, DTMF and hang-up; then 112, which the phone system journals
-  as an emergency call from the desktop device (the test stack's trunks are off, so it goes no
-  further). The harness takes the window's pictures
+  as an emergency call from the desktop device and sends over its emergency route. That route is a
+  line to the carrier simulator (`neopbx-server/carriersim`), which the harness starts on an
+  internal Docker network (`NEOPBX_CARRIER_NETWORK`, no route out; `sandbox.Outside` refuses any
+  other) and sets up through the API; the test checks that the simulator's emergency sink took the
+  call with the caller ID the journal shows (`/step/carrier-emergency`). Without the network the
+  stack's lines are off and the call ends at the phone system. The harness takes the window's pictures
   (`/step/desktop-shot`); they are the artifact `desktop-screenshots`. The session has a login
   keyring (`gnome-keyring-daemon --login`), as a desktop login makes one.
 - **Every system**: `integration_test/desktop_smoke_test.dart` (`tool/ci_desktop_smoke.sh`)

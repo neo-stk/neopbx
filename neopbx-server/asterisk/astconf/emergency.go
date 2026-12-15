@@ -60,13 +60,34 @@ func emergencyAliases(e Emergency) map[string]string {
 	out := map[string]string{}
 	for _, c := range e.Countries {
 		if p := emergencyPlan(c); p != nil {
-			for a, n := range p.EmergencyAliases() {
-				out[a] = n
+			for a, n := range p.EmergencyForms() {
+				if a != n {
+					out[a] = n
+				}
 			}
 		}
 	}
 	for a, n := range e.Aliases {
 		out[a] = n
 	}
+	return out
+}
+
+// presentationCodes are the codes that hide or show the caller's number
+// in the countries' plans, longest first, without repeats.
+func presentationCodes(countries []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, c := range countries {
+		if p := emergencyPlan(c); p != nil {
+			for _, code := range p.PresentationCodes() {
+				if !seen[code] {
+					seen[code] = true
+					out = append(out, code)
+				}
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
 	return out
 }

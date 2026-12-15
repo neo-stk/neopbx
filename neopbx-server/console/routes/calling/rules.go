@@ -711,18 +711,31 @@ func (h *handlers) getEmergency(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "emergency plan", err)
 		return
 	}
+	// Internal numbers that call the emergency services, in the
+	// departments the person sees (P153)
+	all, err := calling.NumberClashes(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "number clashes", err)
+		return
+	}
+	clashes := []calling.NumberClash{}
+	for _, c := range all {
+		if scope.Contains(c.DepartmentID) {
+			clashes = append(clashes, c)
+		}
+	}
 	numbers, err := calling.Plan(r.Context(), h.d.Store)
 	if err != nil {
 		routeutil.Internal(w, r, "number plan", err)
 		return
 	}
-	clashes, err := calling.FeatureCodeClashes(r.Context(), h.d.Store, numbers)
+	codes, err := calling.FeatureCodeClashes(r.Context(), h.d.Store, numbers)
 	if err != nil {
 		routeutil.Internal(w, r, "dial code clashes", err)
 		return
 	}
 	kit.OK(w, r, emergencyAnswer{EmergencySettings: e, EmergencyPlanAnswer: plan.Answer, CallersTotal: plan.CallersTotal,
-		DialCodeClashes: clashes})
+		NumberClashes: clashes, DialCodeClashes: codes})
 }
 
 // emergencyNumbers is what every signed-in person learns of the server's
@@ -764,6 +777,9 @@ type emergencyAnswer struct {
 	calling.EmergencySettings
 	lines.EmergencyPlanAnswer
 	CallersTotal int `json:"callers_total"`
+	// NumberClashes are internal numbers that call the emergency services
+	// when dialled, so nobody reaches what they belong to.
+	NumberClashes []calling.NumberClash `json:"number_clashes"`
 	// DialCodeClashes are saved dial codes that call the emergency
 	// services when dialled, so their feature never runs.
 	DialCodeClashes []calling.DialCodeClash `json:"dial_code_clashes"`

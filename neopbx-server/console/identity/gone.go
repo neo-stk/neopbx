@@ -412,7 +412,7 @@ func follow(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAns
 			return err
 		}
 		done = true
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_moved", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_moved", TargetType: "account",
 			TargetID: itoa(a.id), Details: map[string]any{"username": a.name, "previous_dn": a.dn, "dn": ans.DN}})
 	}()
 	return done, err
@@ -463,7 +463,7 @@ func entryBack(ctx context.Context, db *store.DB, a entryAccount, actor auditlog
 			}
 			details = endedDetails(details, ended)
 		}
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_back", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_back", TargetType: "account",
 			TargetID: itoa(a.id), Details: details})
 	})
 	return enabled, err
@@ -497,7 +497,7 @@ func disableGone(ctx context.Context, db *store.DB, a entryAccount, ans ldap.Ent
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
 			TargetID: itoa(a.id), Details: details})
 	})
 	return disabled, err
@@ -516,7 +516,7 @@ func replacedWhileDisabled(ctx context.Context, db *store.DB, a entryAccount, an
 		if err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
 			TargetID: itoa(a.id), Details: details})
 	})
 }

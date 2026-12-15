@@ -98,6 +98,10 @@
       "asterisk": null,
       "config": null,
       "emergency": null,
+      "emergency_clashes": {
+       "dial_codes": [],
+       "numbers": []
+      },
       "enabled": false,
       "link": null,
       "registered_devices": 0,

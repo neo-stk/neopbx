@@ -11,7 +11,7 @@
 		"trunks": [
 			{
 				"trunk_id": "1",
-				"trunk_name": "Plusnet main line",
+				"trunk_name": "Main line",
 				"number": "",
 				"caller_id": "",
 				"caller_id_e164": "",

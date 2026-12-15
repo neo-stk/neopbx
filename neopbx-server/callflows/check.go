@@ -156,18 +156,19 @@ type Env struct {
 
 // Builtins are the variables every flow can read, with their types.
 var Builtins = map[string]expr.Type{
-	"caller.number": expr.String,
-	"caller.name":   expr.String,
-	"call.id":       expr.String,
-	"call.did":      expr.String,
-	"call.language": expr.String,
-	"flow.id":       expr.String,
-	"flow.version":  expr.Number,
-	"call.seconds":  expr.Number,
+	"caller.number":   expr.String,
+	"caller.name":     expr.String,
+	"caller.original": expr.String,
+	"call.id":         expr.String,
+	"call.did":        expr.String,
+	"call.language":   expr.String,
+	"flow.id":         expr.String,
+	"flow.version":    expr.Number,
+	"call.seconds":    expr.Number,
 }
 
 // BuiltinNames lists the built-in variables in a fixed order.
-var BuiltinNames = []string{"caller.number", "caller.name", "call.id", "call.did", "call.language", "call.seconds", "flow.id",
+var BuiltinNames = []string{"caller.number", "caller.name", "caller.original", "call.id", "call.did", "call.language", "call.seconds", "flow.id",
 	"flow.version"}
 
 var (

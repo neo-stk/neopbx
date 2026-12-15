@@ -526,7 +526,8 @@ func heardOf(ctx context.Context, tx *store.Tx, a authn.Account, p Person, actor
 		return nil
 	}
 	actor.ID, actor.Name = a.ID, a.Username
-	return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_moved", TargetType: "account",
+	// In each of the person's departments, as the job writes it (#1714)
+	return auditlog.WriteForAccount(ctx, tx, actor, a.ID, auditlog.Entry{Action: "account.directory_entry_moved", TargetType: "account",
 		TargetID: itoa(a.ID), Details: map[string]any{"username": a.Username, "previous_dn": a.ExternalID, "dn": p.ExternalID}})
 }
 

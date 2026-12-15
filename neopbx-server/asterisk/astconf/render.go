@@ -245,6 +245,9 @@ func renderPJSIP(cfg Config) *confWriter {
 	w.set("type", "global")
 	w.set("user_agent", orDefault(s.UserAgent, "NeoPBX"))
 	w.set("default_realm", orDefault(s.Realm, "neopbx"))
+	// A dialled number ends at a semicolon: "112;phone-context=+49"
+	// reaches the engine and the failsafe as 112 (numbering.NumberEnds).
+	w.setBool("ignore_uri_user_options", true)
 	// A request whose From user names a device is that device's and gets
 	// a challenge, even when it comes from a trunk's address. Only then
 	// does the address count. Asterisk sorts its identifiers when their

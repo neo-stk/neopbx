@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	link "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -62,6 +64,15 @@ type statusAnswer struct {
 	RegisteredDevices int              `json:"registered_devices"`
 	ActiveCalls       int              `json:"active_calls"`
 	Emergency         *emergencyAnswer `json:"emergency"`
+	// EmergencyClashes are the internal numbers and dial codes that call
+	// the emergency services when dialled, as Admin Home lists them, for
+	// administrators who use the command line (P153b).
+	EmergencyClashes clashesAnswer `json:"emergency_clashes"`
+}
+
+type clashesAnswer struct {
+	Numbers   []calling.NumberClash   `json:"numbers"`
+	DialCodes []calling.DialCodeClash `json:"dial_codes"`
 }
 
 // emergencyAnswer is the first trunk the failsafe tries for an emergency
@@ -121,12 +132,18 @@ type restartAnswer struct {
 // status answers GET /api/pbx/status.
 func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 	st := h.d.PBX.Status(r.Context())
+	clashes, err := h.emergencyClashes(r)
+	if err != nil {
+		routeutil.Internal(w, r, "emergency clashes", err)
+		return
+	}
 	if !st.Enabled {
-		kit.OK(w, r, statusAnswer{})
+		kit.OK(w, r, statusAnswer{EmergencyClashes: clashes})
 		return
 	}
 	out := statusAnswer{
-		Enabled: true,
+		EmergencyClashes: clashes,
+		Enabled:          true,
 		Link: &linkAnswer{
 			Connected:  st.Connected,
 			Since:      httpx.TimeOf(st.Since),
@@ -322,4 +339,24 @@ func (h *handlers) restart(w http.ResponseWriter, r *http.Request) {
 	}
 	h.audit(r, "pbx.restart_requested", map[string]any{"when": string(when)})
 	kit.JSON(w, r, http.StatusAccepted, accepted{Success: true, Data: restartRequested{When: string(when), RequestedAt: httpx.TimeOf(at)}})
+}
+
+// emergencyClashes reads the server's internal numbers and dial codes
+// that call the emergency services when dialled.
+func (h *handlers) emergencyClashes(r *http.Request) (clashesAnswer, error) {
+	ctx := r.Context()
+	q := h.d.Store
+	numbers, err := calling.NumberClashes(ctx, q)
+	if err != nil {
+		return clashesAnswer{}, err
+	}
+	plan, err := calling.Plan(ctx, q)
+	if err != nil {
+		return clashesAnswer{}, err
+	}
+	codes, err := calling.FeatureCodeClashes(ctx, q, plan)
+	if err != nil {
+		return clashesAnswer{}, err
+	}
+	return clashesAnswer{Numbers: numbers, DialCodes: codes}, nil
 }

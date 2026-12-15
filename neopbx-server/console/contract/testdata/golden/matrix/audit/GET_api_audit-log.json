@@ -138,7 +138,7 @@
         "id": "<id>",
         "impersonator_id": null,
         "impersonator_name": "",
-        "ip": "<client-ip>",
+        "ip": "",
         "target_id": "<id>",
         "target_type": "device",
         "via": "session"
@@ -156,7 +156,7 @@
         "id": "<id>",
         "impersonator_id": null,
         "impersonator_name": "",
-        "ip": "<client-ip>",
+        "ip": "",
         "target_id": "<id>",
         "target_type": "meeting",
         "via": "session"

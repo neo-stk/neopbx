@@ -1,6 +1,7 @@
 package astconf
 
 import (
+	"fmt"
 	"maps"
 	"regexp"
 	"slices"
@@ -86,11 +87,17 @@ func TestFailsafeEmergencyNumbersComeFromTheCountries(t *testing.T) {
 // every other line.
 func failsafeDevices(t *testing.T, conf string) (map[string]string, []string) {
 	t.Helper()
-	i := strings.Index(conf, "["+FailsafeDeviceContext+"]")
+	return failsafeContext(t, conf, FailsafeDeviceContext)
+}
+
+// failsafeContext is failsafeDevices for any failsafe device context.
+func failsafeContext(t *testing.T, conf, context string) (map[string]string, []string) {
+	t.Helper()
+	i := strings.Index(conf, "["+context+"]")
 	if i < 0 {
-		t.Fatal("no failsafe device context")
+		t.Fatalf("no context %s", context)
 	}
-	sec := conf[i+len(FailsafeDeviceContext)+2:]
+	sec := conf[i+len(context)+2:]
 	if j := strings.Index(sec, "\n["); j >= 0 {
 		sec = sec[:j]
 	}
@@ -172,22 +179,35 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		digits := filterChars(numbering.EmergencyDigits)
 		seps := filterChars(numbering.EmergencySeparators)
 		raw := "${" + failsafeVar + "}"
+		num := "${" + dialledVar + "}"
 		want := []string{
-			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:,x)})",
-			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + raw + ")})",
-			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + raw + ")})} != ${LEN(" + raw + ")}]?refuse)",
-			"same => n,GotoIf($[${LEN(${" + dialledVar + "})} = 0 | ${LEN(${" + dialledVar + "})} = ${LEN(" + raw + ")}]?refuse)",
-			"same => n,Goto(" + FailsafeDeviceContext + ",${" + dialledVar + "},1)",
+			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:X,x)})",
+			"same => n,Set(" + dialledVar + "=" + raw + ")",
+			"same => n,Set(" + dialledVar + "=${SHIFT(" + dialledVar + ",x)})",
+			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + num + ")})} != ${LEN(" + num + ")}]?refuse)",
+			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + num + ")})",
+			`same => n,Set(` + dialledVar + `=${` + dialledVar + `:0:$[${LEN(` + num + `)} - ${REGEX("[0-9]#$" ` + num + `)}]})`,
+			"same => n,GotoIf($[${LEN(" + num + ")} = 0 | ${LEN(" + num + ")} = ${LEN(" + raw + ")}]?refuse)",
+			"same => n,Goto(" + FailsafeDeviceContext + "," + num + ",1)",
 			"same => n(refuse),Hangup(34)",
 		}
 		if !slices.Equal(rest, want) {
 			t.Errorf("%s: the failsafe's second try is\n%s\nwant\n%s", country, strings.Join(rest, "\n"), strings.Join(want, "\n"))
 		}
 		// A comma or colon would split Goto's arguments ("112,1" to 112):
-		// both become an x, which the failsafe refuses.
-		if strings.ContainsAny(numbering.EmergencyDigits+numbering.EmergencySeparators, "x,:") ||
-			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:,x)},1)") {
+		// both become an x, as does an X, and the failsafe ends the number
+		// at the first x. Asterisk drops what follows a semicolon
+		// (ignore_uri_user_options). So the number ends at exactly the
+		// bytes where the engine ends it (numbering.NumberEnds).
+		if strings.ContainsAny(numbering.EmergencyDigits+numbering.EmergencySeparators, "x,:X;") ||
+			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:X,x)},1)") {
 			t.Errorf("%s: the device context hands a dialled string with a comma to the failsafe as it is", country)
+		}
+		if ends := ",:X" + "x" + ";"; len(ends) != len(numbering.NumberEnds) || strings.Trim(numbering.NumberEnds, ends) != "" {
+			t.Errorf("the engine ends a number at %q, the failsafe at %q", numbering.NumberEnds, ends)
+		}
+		if !strings.Contains(renderPJSIP(cfg).b.String(), "\nignore_uri_user_options = yes\n") {
+			t.Error("Asterisk keeps URI parameters after a semicolon in the dialled number")
 		}
 		if decodeFilter(t, digits) != numbering.EmergencyDigits || decodeFilter(t, seps) != numbering.EmergencySeparators {
 			t.Errorf("%s: FILTER keeps other bytes than numbering", country)
@@ -198,14 +218,24 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 			b := byte(c)
 			kept := strings.IndexByte(numbering.EmergencyDigits, b) >= 0
 			dropped := strings.IndexByte(numbering.EmergencySeparators, b) >= 0
+			ends := strings.IndexByte(numbering.NumberEnds, b) >= 0
 			key, ok := numbering.EmergencyKey("1" + string([]byte{b}) + "2")
 			switch {
 			case kept && (!ok || key != "1"+string([]byte{b})+"2"):
 				t.Errorf("byte %#x is kept by FILTER, not by EmergencyKey", b)
 			case dropped && (!ok || key != "12"):
 				t.Errorf("byte %#x is dropped by the failsafe, not by EmergencyKey", b)
-			case !kept && !dropped && ok:
+			case ends && (!ok || key != "1"):
+				t.Errorf("byte %#x ends the number in the failsafe, not in EmergencyKey", b)
+			case !kept && !dropped && !ends && ok:
 				t.Errorf("byte %#x is refused by the failsafe, not by EmergencyKey", b)
+			}
+		}
+		// The failsafe drops a # after the last digit, and only there, as
+		// EmergencyKey does.
+		for in, want := range map[string]string{"12#": "12", "*#": "*#", "12##": "12##", "#": "#", "1#2": "1#2"} {
+			if key, ok := numbering.EmergencyKey(in); !ok || key != want {
+				t.Errorf("EmergencyKey(%q) = %q, want %q as the failsafe's REGEX [0-9]#$ reads it", in, key, want)
 			}
 		}
 	}
@@ -350,5 +380,106 @@ func TestAHintWithoutDevicesFollowsTheCustomState(t *testing.T) {
 	cfg.Hints[len(cfg.Hints)-1].CustomState = false
 	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "device_ids") {
 		t.Errorf("a hint without devices and custom state passed: %v", err)
+	}
+}
+
+// sectionOf returns the lines of a context of extensions.conf.
+func sectionOf(t *testing.T, conf, context string) []string {
+	t.Helper()
+	i := strings.Index(conf, "["+context+"]\n")
+	if i < 0 {
+		t.Fatalf("no context %s", context)
+	}
+	sec := conf[i+len(context)+3:]
+	if j := strings.Index(sec, "\n["); j >= 0 {
+		sec = sec[:j]
+	}
+	var out []string
+	for _, l := range strings.Split(sec, "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, ";") {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// With outbound rules that take an outside line off, the failsafe holds
+// the plain forms once and one step per line, in the rules' order, that
+// takes the line off and tries the rest, then the rest after the line's
+// prepend, as a form (P152, P153a). Its size is the number of lines, the
+// same in every country, and the device context lists no form twice.
+func TestFailsafeReadsTheOutsideLinesInOneSmallContext(t *testing.T) {
+	lines := []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}, {Digits: 2}, {Prefix: "*7", Digits: 1}}
+	render := func(country string, lines []numbering.OutsideLine) string {
+		cfg := sampleConfig()
+		cfg.Emergency.Countries = []string{country}
+		cfg.Emergency.Numbers, cfg.Emergency.Aliases = nil, nil
+		cfg.Emergency.OutsideLines = lines
+		return extensionsOf(t, cfg)
+	}
+	var size int
+	for _, country := range numbering.Countries() {
+		plain, _ := failsafeDevices(t, render(country, nil))
+		conf := render(country, lines)
+		lit, _ := failsafeDevices(t, conf)
+		if !maps.Equal(lit, plain) {
+			t.Errorf("%s: the device context has %d forms with lines, %d without", country, len(lit), len(plain))
+		}
+		steps := sectionOf(t, conf, FailsafeLinesContext)
+		// The steps up to the codes that hide or show the number, which
+		// are the country's own (France adds 3651).
+		lineSteps := slices.IndexFunc(steps, func(l string) bool { return strings.Contains(l, "(codes)") })
+		if size == 0 {
+			size = lineSteps
+		} else if lineSteps != size {
+			t.Errorf("%s: %d lines of steps, %d elsewhere", country, lineSteps, size)
+		}
+		for _, want := range []string{
+			`same => n(s1),Set(NPBX_LINE_NEXT=s2)`,
+			`same => n,GotoIf($["${EXTEN:0:1}" = "9" & ${LEN(${EXTEN})} > 1]?neopbx-failsafe-devices,${EXTEN:1},1)`,
+			`same => n,GotoIf($["${EXTEN:0:1}" = "8" & ${LEN(${EXTEN})} > 1]?neopbx-failsafe-devices,${EXTEN:1},1)`,
+			`same => n,GotoIf($["${EXTEN:0:1}" = "8" & ${LEN(${EXTEN})} > 1]?neopbx-failsafe-devices,030${EXTEN:1},1)`,
+			`same => n,GotoIf($[${LEN(${FILTER(0123456789,${EXTEN:0:2})})} = 2 & ${LEN(${EXTEN})} > 2]?neopbx-failsafe-devices,${EXTEN:2},1)`,
+			`same => n,GotoIf($["${EXTEN:0:2}" = "*7" & ${LEN(${FILTER(0123456789,${EXTEN:2:1})})} = 1 & ${LEN(${EXTEN})} > 3]?neopbx-failsafe-devices,${EXTEN:3},1)`,
+			`same => n(s5),Set(NPBX_LINE_NEXT=codes)`,
+			`same => n,GotoIf($["${EXTEN:0:4}" = "#31#" & ${LEN(${EXTEN})} > 4]?code1)`,
+			`same => n,Goto(neopbx-failsafe-lines,${NPBX_LINE_REST},s1)`,
+			`same => n,GotoIf($["${NPBX_LINE_CODE}" != ""]?none)`,
+			`same => n(code1),Set(NPBX_LINE_CODE=1)`,
+		} {
+			if !slices.Contains(steps, want) {
+				t.Errorf("%s: no %q in\n%s", country, want, strings.Join(steps, "\n"))
+			}
+		}
+		// The device context hands a clean string that is no form to the
+		// lines, and comes back to the step after the last one tried.
+		devices := strings.Join(sectionOf(t, conf, FailsafeDeviceContext), "\n")
+		for _, want := range []string{
+			`same => n,GotoIf($["${NPBX_LINE_NEXT}" != ""]?neopbx-failsafe-lines,${NPBX_LINE_REST},${NPBX_LINE_NEXT})`,
+			`same => n,Goto(neopbx-failsafe-lines,${EXTEN},1)`,
+		} {
+			if !strings.Contains(devices, want) {
+				t.Errorf("%s: no %q in the device context", country, want)
+			}
+		}
+	}
+	// The plan with the most forms and the cap of different lines: the
+	// file stays small.
+	var many []numbering.OutsideLine
+	for i := 0; i < MaxOutsideLines; i++ {
+		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
+	}
+	if conf := render("FR", many); len(conf) > 64<<10 {
+		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
+	}
+}
+
+// Without an outside line the failsafe is as it always was: no context of
+// lines, and the device context refuses a clean string that is no form.
+func TestFailsafeWithoutOutsideLinesHasNoLineContext(t *testing.T) {
+	cfg := sampleConfig()
+	conf := extensionsOf(t, cfg)
+	if strings.Contains(conf, "["+FailsafeLinesContext+"]") || strings.Contains(conf, "NPBX_LINE") {
+		t.Errorf("a failsafe without lines:\n%s", conf)
 	}
 }

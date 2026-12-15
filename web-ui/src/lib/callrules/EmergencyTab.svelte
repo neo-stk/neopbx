@@ -24,6 +24,8 @@
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencyStatement } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
+	import { STATUS_KEY } from '#lib/forwarding/forwarding.ts';
+	import type { StatusValue } from '#lib/api/forwarding.ts';
 	import { toE164 } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -41,6 +43,13 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import TryNumber from './TryNumber.svelte';
+
+	// A dial code as people know it: with the console's word for its
+	// feature where there is one (Away), else the code alone.
+	function dialCode(c: { code: string; feature: string }): string {
+		const status = c.feature.startsWith('status.') ? c.feature.slice('status.'.length) : '';
+		return status in STATUS_KEY ? `${c.code} (${t(STATUS_KEY[status as StatusValue])})` : c.code;
+	}
 
 	let { trunks, departments }: { trunks: Trunk[]; departments: Department[] } = $props();
 
@@ -99,6 +108,9 @@
 	);
 	const serverRoute = $derived(emergency?.routes.find((r) => r.department_id === '') ?? null);
 	const gap = $derived(serverRoute?.gap ?? '');
+	/** Up to ten items and how many more, for the grouped clash lines */
+	const firstTen = (items: string[]) =>
+		items.length > 10 ? `${items.slice(0, 10).join(', ')}, +${items.length - 10}` : items.join(', ');
 	const moreCallers = $derived(emergency ? emergency.callers_total - emergency.callers.length : 0);
 
 	/* ── Departments ── */
@@ -173,12 +185,32 @@
 {:else}
 	<section class="section what" aria-labelledby="emergency-what-title">
 		<h2 id="emergency-what-title">{t('lines.emergency_what_title')}</h2>
-		{#each emergency.dial_code_clashes as c (c.feature)}
+		{#if emergency.number_clashes.length}
 			<Notice
 				tone="warning"
-				message={t('lines.emergency_dial_code_clash', { code: c.code, feature: c.feature })}
+				message={tn(
+					'lines.emergency_number_clashes_one',
+					'lines.emergency_number_clashes_other',
+					emergency.number_clashes.length,
+					{
+						numbers: firstTen(emergency.number_clashes.map((c) => `${c.number} (${c.emergency})`))
+					}
+				)}
 			/>
-		{/each}
+		{/if}
+		{#if emergency.dial_code_clashes.length}
+			<Notice
+				tone="warning"
+				message={tn(
+					'lines.emergency_dial_code_clashes_one',
+					'lines.emergency_dial_code_clashes_other',
+					emergency.dial_code_clashes.length,
+					{
+						codes: firstTen(emergency.dial_code_clashes.map(dialCode))
+					}
+				)}
+			/>
+		{/if}
 		{#if gap === 'none' || !statement?.top}
 			<Notice tone="danger" title={t('callrules.gap_none_title')} message={t('lines.emergency_none')} />
 		{:else}

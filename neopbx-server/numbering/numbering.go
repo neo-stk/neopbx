@@ -114,6 +114,11 @@ type Plan struct {
 	// are placed like any other, but the number is stored and shown
 	// nowhere (HelpLine).
 	HelpLines []HelpLineEntry `json:"help_lines"`
+	// ShortNumbers are the country's short service numbers that are
+	// neither emergency numbers nor help lines (directory enquiries, a
+	// public authorities' number): they go out as dialled, never after the
+	// area code (#1283).
+	ShortNumbers []ShortNumber `json:"short_numbers,omitempty"`
 	// AnonymousPrefixes hide the caller's number for one call when dialled
 	// before the number ("#31#03023125000").
 	AnonymousPrefixes []string `json:"anonymous_prefixes"`
@@ -130,6 +135,31 @@ type Plan struct {
 // dialled in the country, a short code ("116123", "147") or a national
 // number with the national prefix ("08001110111"), and the regulator's or
 // the service's document that names it.
+// ShortNumber is a range of short service numbers: every number of Digits
+// digits that starts with Prefix ("118" and 5: 11800 to 11899).
+type ShortNumber struct {
+	Prefix string `json:"prefix"`
+	Digits int    `json:"digits"`
+	Note   string `json:"note"`
+}
+
+// ShortNumber reports whether dialled digits are a short service number of
+// the plan; an emergency number never is one.
+func (p *Plan) ShortNumber(d string) bool {
+	if !reDigits.MatchString(d) {
+		return false
+	}
+	if _, emergency := p.Emergency(d); emergency {
+		return false
+	}
+	for _, s := range p.ShortNumbers {
+		if len(d) == s.Digits && strings.HasPrefix(d, s.Prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 type HelpLineEntry struct {
 	Number string `json:"number"`
 	// Emergency says the help line is also an emergency number of the
@@ -350,10 +380,60 @@ const (
 	EmergencySeparators = " \t\n\v\f\r-./() "
 )
 
+// NumberEnds are the bytes that end the number in a dialled string. A
+// semicolon starts URI user parameters (";phone-context=+49"), which
+// Asterisk drops itself (ignore_uri_user_options in pjsip.conf). A comma,
+// the pause of phones, a colon or an x ("+49 30 23125000 x 5", the
+// extension of a number written down) starts the tones for after the
+// answer. The failsafe dialplan ends the number at the same bytes
+// (package astconf).
+const NumberEnds = ";,:xX"
+
+// SplitDialled reads a dialled string the way phones, links and the API
+// write it. The number ends at the first byte of NumberEnds. What follows
+// a comma, colon or x, up to any semicolon, are tones for after the
+// answer, written with a comma for each of these pauses and without
+// separators ("+49 30 23125000,,5" gives ",,5", "+49 30 23125000 x 5"
+// gives ",5"); ok is false when that part holds anything but pauses,
+// separators, 0-9, A-D, * and #. A
+// # after the number's last digit is the send key of a phone and is
+// dropped ("112#" gives "112").
+func SplitDialled(dialled string) (number, tones string, ok bool) {
+	number, ok = dialled, true
+	if i := strings.IndexAny(number, NumberEnds); i >= 0 {
+		number = dialled[:i]
+		tones, _, _ = strings.Cut(dialled[i:], ";")
+		tones = strings.NewReplacer(":", ",", "X", ",").Replace(strings.ToUpper(tones))
+		tones = strings.Map(func(r rune) rune {
+			if strings.ContainsRune(EmergencySeparators, r) {
+				return -1
+			}
+			return r
+		}, tones)
+		ok = strings.Trim(tones, ",0123456789ABCD*#") == ""
+		if !ok || strings.Trim(tones, ",") == "" {
+			tones = ""
+		}
+	}
+	t := strings.TrimRight(number, EmergencySeparators)
+	if rest, found := strings.CutSuffix(t, "#"); found {
+		rest = strings.TrimRight(rest, EmergencySeparators)
+		if rest != "" && rest[len(rest)-1] >= '0' && rest[len(rest)-1] <= '9' {
+			number = rest
+		}
+	}
+	return number, tones, ok
+}
+
 // EmergencyKey is a dialled string without separators, as Emergency
 // compares it with the forms; false when it holds a byte that is neither a
-// separator nor in EmergencyDigits. It works on bytes, as FILTER does.
+// separator nor in EmergencyDigits. It reads the number as SplitDialled
+// does: it ends at the first byte of NumberEnds, and a # after its last
+// digit is dropped. It works on bytes, as FILTER does.
 func EmergencyKey(dialled string) (string, bool) {
+	if i := strings.IndexAny(dialled, NumberEnds); i >= 0 {
+		dialled = dialled[:i]
+	}
 	var b strings.Builder
 	for i := 0; i < len(dialled); i++ {
 		c := dialled[i]
@@ -365,14 +445,20 @@ func EmergencyKey(dialled string) (string, bool) {
 			return "", false
 		}
 	}
-	return b.String(), true
+	key := b.String()
+	if rest, ok := strings.CutSuffix(key, "#"); ok && rest != "" && rest[len(rest)-1] >= '0' && rest[len(rest)-1] <= '9' {
+		key = rest
+	}
+	return key, true
 }
 
 // Emergency reports whether a dialled string is an emergency number of the
 // plan in any form EmergencyForms lists, written with or without
 // separators (EmergencySeparators), and returns the number to send
-// ("0112", "+49 (0) 112", "#31#0049-112" give "112"). Only whole forms
-// match: "1120", "112 5", "112,1" or "11x2" is no emergency number.
+// ("0112", "+49 (0) 112", "#31#0049-112" give "112"), also with tones
+// after it, URI parameters or a send key ("112,1", "112;user=phone",
+// "112#"). Only whole forms match: "1120", "112 5" or "11x2" is no
+// emergency number.
 func (p *Plan) Emergency(dialled string) (string, bool) {
 	key, ok := EmergencyKey(dialled)
 	if !ok {
@@ -553,6 +639,23 @@ func (p *Plan) StripAnonymous(dialled string) (string, bool) {
 	return dialled, false
 }
 
+// StripPresentation takes a code off a dialled string that hides or shows
+// the caller's number for this one call, and reports whether there was
+// one with something after it. The plan's anonymous prefixes ("3651" in
+// France) and 3GPP's #31# hide the number (hide is true); 3GPP's *31#
+// shows it. Only one code is taken off.
+func (p *Plan) StripPresentation(dialled string) (rest string, hide, ok bool) {
+	if rest, ok := p.StripAnonymous(dialled); ok {
+		return rest, true, true
+	}
+	for _, pre := range clirCodes {
+		if rest, ok := strings.CutPrefix(dialled, pre); ok && rest != "" {
+			return rest, pre == "#31#", true
+		}
+	}
+	return dialled, false, false
+}
+
 // PlusPrefixes are the codes after which a dialled string may carry a
 // number in international form, plus and all ("#31#+49112", "3651+3317"):
 // clirCodes and every plan's anonymous prefixes, sorted. Emergency takes an
@@ -592,6 +695,11 @@ func (p *Plan) Dialled(s, areaCode string) (string, error) {
 		}
 	}
 	d := clean(s)
+	if p.ShortNumber(d) {
+		// A short service number goes out as dialled, never after the area
+		// code (#1283)
+		return "+" + p.CountryCode + d, nil
+	}
 	var e string
 	switch {
 	case strings.HasPrefix(d, "+"):
@@ -694,6 +802,13 @@ func (p *Plan) Format(e164 string, f Format) string {
 	case FormatNational:
 		if code, ok := p.helpLineShortCode(e164); ok {
 			return code
+		}
+		if p.Domestic(e164) {
+			// A short service number goes out bare, never after the
+			// national prefix ("0115")
+			if nsn := digits[len(p.CountryCode):]; p.ShortNumber(nsn) {
+				return nsn
+			}
 		}
 		if p.Domestic(e164) {
 			return p.NationalPrefix + digits[len(p.CountryCode):]
