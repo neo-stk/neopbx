@@ -197,8 +197,31 @@ func TestTheCallerKeepsATransferredCallAndTheTransferrerLosesItEverywhere(t *tes
 	if a := alice.do("POST", path+"/hold", nil); a.status == 404 {
 		t.Errorf("Alice lost the call's controls while Kim rings: %d %s", a.status, a.code())
 	}
-	if a := ben.do("POST", path+"/hold", nil); a.status != 404 {
-		t.Errorf("Ben still reaches the call: %d %s", a.status, a.code())
+	for _, action := range []string{"hold", "hangup", "dtmf"} {
+		var body any
+		if action == "dtmf" {
+			body = map[string]any{"digits": "1"}
+		}
+		if a := ben.do("POST", path+"/"+action, body); a.status != 404 || a.code() != "call_not_found" {
+			t.Errorf("Ben still reaches the call by %s: %d %s", action, a.status, a.code())
+		}
+	}
+	// Ben's status no longer says he is on a call; Alice's still does
+	onCall := func(person *client) bool {
+		return person.do("GET", "/api/me/status", nil).want(t, 200, "status").data()["on_call"] == true
+	}
+	if !onCall(alice) || onCall(ben) {
+		t.Errorf("status while Kim rings: Alice on a call %v, Ben %v", onCall(alice), onCall(ben))
+	}
+	// The call rings for Kim: it is on her switchboard, and the controls
+	// she may not use before she answers say so
+	if !onSwitchboard(t, kim, id) || onSwitchboard(t, ben, id) {
+		t.Errorf("switchboard while Kim rings: Kim %v, Ben %v", onSwitchboard(t, kim, id), onSwitchboard(t, ben, id))
+	}
+	for _, action := range []string{"hold", "resume"} {
+		if a := kim.do("POST", path+"/"+action, nil); a.status != 409 || a.code() != "call_not_answered" {
+			t.Errorf("Kim's %s while her phone rings: %d %s", action, a.status, a.code())
+		}
 	}
 	kimPhone.Answer()
 	waitLive(t, kim, func(call map[string]any) bool { return call["id"] == id && call["state"] == "talking" })
@@ -223,6 +246,84 @@ func TestTheCallerKeepsATransferredCallAndTheTransferrerLosesItEverywhere(t *tes
 	}
 	if !taken {
 		t.Error("Ben's socket did not take the call off his views")
+	}
+	owner.do("POST", path+"/hangup", nil).want(t, 200, "hang up")
+}
+
+// onSwitchboard reports whether the call is on the person's switchboard.
+func onSwitchboard(t *testing.T, person *client, id string) bool {
+	t.Helper()
+	for _, row := range person.do("GET", "/api/switchboard", nil).want(t, 200, "switchboard").data()["extensions"].([]any) {
+		for _, call := range row.(map[string]any)["calls"].([]any) {
+			if call.(map[string]any)["call_id"] == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Ben hands Alice's call on to Kim, whose phone rings. Kim hangs up from
+// the console: her phone stops ringing and Alice keeps the call (P144).
+func TestThePersonATransferRingsForDeclinesOnlyTheirPart(t *testing.T) {
+	db := storetest.Migrated(t)
+	source := &controlSource{dir: t.TempDir()}
+	phones := fake.New(intclock.Real(), fake.Options{})
+	service, err := pbx.New(pbx.Options{ConfigDir: source.dir, Source: source, Control: &pbxControl{}, Link: controlLink{phones},
+		Journal: calling.NewJournal(db)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.Start(t.Context())
+	t.Cleanup(service.Stop)
+	server := newServerWith(t, db, nil, func(options *Options) { options.PBX = service })
+	owner := server.setup()
+	department := defaultDepartment(t, owner)
+	desk := func(name, number, address string, b fake.Behaviour) (*client, *fake.Phone) {
+		t.Helper()
+		account := server.addUser(owner, name, department, "user")
+		body := map[string]any{"number": number, "name": name, "department_id": department, "account_id": account}
+		id := owner.do("POST", "/api/extensions", body).want(t, 201, "extension").data()["id"].(string)
+		source.mu.Lock()
+		source.users = append(source.users, engine.Extension{ID: id, Number: number, DepartmentID: department})
+		source.devices = append(source.devices, engine.Device{ID: number, ExtensionID: id})
+		source.mu.Unlock()
+		return server.login(name, name+"-password", address), phones.AddPhone("dev-"+number, asterisk.Party{Number: number}, b)
+	}
+	alice, caller := desk("alice", "201", "192.0.2.63", fake.Behaviour{})
+	ben, benPhone := desk("ben", "202", "192.0.2.64", fake.Behaviour{AnswerAfter: time.Millisecond})
+	kim, kimPhone := desk("kim", "203", "192.0.2.65", fake.Behaviour{})
+	if _, err := service.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	caller.Dial("202")
+	id := waitLive(t, ben, func(call map[string]any) bool { return call["state"] == "talking" })["id"].(string)
+	path := "/api/calls/" + id
+	ben.do("POST", path+"/transfer", map[string]any{"number": "203"}).want(t, 200, "blind transfer")
+	for deadline := time.Now().Add(5 * time.Second); !kimPhone.Ringing(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Kim's phone does not ring")
+		}
+	}
+	benPhone.SetBehaviour(fake.Behaviour{})
+	kim.do("POST", path+"/hangup", nil).want(t, 200, "Kim declines")
+	for deadline := time.Now().Add(5 * time.Second); kimPhone.Ringing(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Kim's phone still rings after she declined")
+		}
+	}
+	if caller.Calls() != 1 {
+		t.Errorf("Alice's phone has %d calls after Kim declined, want 1", caller.Calls())
+	}
+	found := false
+	for _, raw := range alice.do("GET", "/api/calls/live", nil).want(t, 200, "live calls").items() {
+		found = found || raw.(map[string]any)["id"] == id
+	}
+	if !found {
+		t.Error("Alice lost the call when Kim declined")
+	}
+	if a := kim.do("POST", path+"/hangup", nil); a.status != 404 {
+		t.Errorf("Kim's second hang-up: %d %s", a.status, a.code())
 	}
 	owner.do("POST", path+"/hangup", nil).want(t, 200, "hang up")
 }

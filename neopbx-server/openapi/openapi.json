@@ -24057,7 +24057,7 @@
         "operationId": "hangUpCall",
         "tags": ["calls"],
         "summary": "End a live call",
-        "description": "One's own calls, or any call of a department where call.control is held.",
+        "description": "One's own calls, or any call of a department where call.control is held. The person a call rings for and who is not on it yet declines it: their phones stop ringing and the call goes on (audit call.declined).",
         "security": [
           { "session": [] },
           { "apiToken": [] }

@@ -105,9 +105,11 @@ func (c CallSnapshot) RingsFor() []string {
 	return compact(c.RingingForIDs)
 }
 
-// PresentExtensions lists the extensions that may act on the call as
-// their own (hold, transfer, hang up): its two sides until it is answered,
-// then those on it now.
+// PresentExtensions lists the extensions that may end the call as their
+// own (POST /api/calls/{id}/hangup): its two sides until it is answered,
+// then those on it now. Whoever else the call rings for declines only
+// their part (Engine.HangUpRinging); every other view and control route
+// finds the call by Audience.
 func (c CallSnapshot) PresentExtensions() []string {
 	if c.AnsweredBy == nil {
 		return compact([]string{c.From.ExtensionID, c.To.ExtensionID}, c.OnCallIDs...)
