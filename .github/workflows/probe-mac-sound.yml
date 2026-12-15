@@ -40,14 +40,14 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           ffmpeg -hide_banner -f avfoundation -list_devices true -i "" 2>&1 | tail -n 20 || true
-          ( timeout 20 ffmpeg -hide_banner -loglevel error -f avfoundation -i ":BlackHole 16ch" -t 6 -y rec16.wav; echo "ffmpeg exit $?" ) &
+          ( ffmpeg -hide_banner -loglevel error -nostdin -f avfoundation -i ":BlackHole 16ch" -t 6 -ac 1 -ar 16000 -c:a pcm_s16le -y rec16.wav; echo "ffmpeg exit $?" ) &
           rec=$!
           sleep 1.5
           for i in 1 2 3; do afplay /System/Library/Sounds/Ping.aiff; done
           wait "$rec"
           ls -la rec16.wav || true
           sox rec16.wav -n stat 2>&1 | grep -E 'RMS +amplitude|Maximum amplitude|Length' || true
-          ( timeout 20 ffmpeg -hide_banner -loglevel error -f avfoundation -i ":BlackHole 2ch" -t 4 -y rec2.wav; echo "ffmpeg exit $?" ) &
+          ( ffmpeg -hide_banner -loglevel error -nostdin -f avfoundation -i ":BlackHole 2ch" -t 4 -ac 1 -ar 16000 -c:a pcm_s16le -y rec2.wav; echo "ffmpeg exit $?" ) &
           rec=$!
           sleep 1
           afplay /System/Library/Sounds/Ping.aiff
@@ -66,6 +66,12 @@ jobs:
           agg=$!
           sleep 20
           cat "$RUNNER_TEMP/agg.log"
+          ( ffmpeg -hide_banner -loglevel error -nostdin -f avfoundation -i ":BlackHole 2ch" -t 5 -ac 1 -ar 16000 -c:a pcm_s16le -y "$RUNNER_TEMP/agg2.wav"; echo "ffmpeg exit $?" ) &
+          rec=$!
+          SwitchAudioSource -t output -s "NeoPBX probe output" && afplay /System/Library/Sounds/Ping.aiff && afplay /System/Library/Sounds/Ping.aiff
+          SwitchAudioSource -t output -s "BlackHole 16ch"
+          wait "$rec"
+          sox "$RUNNER_TEMP/agg2.wav" -n stat 2>&1 | grep -E 'RMS +amplitude' || true
           SwitchAudioSource -a -t output
           kill -TERM "$agg"
           wait "$agg" || true
@@ -75,6 +81,6 @@ jobs:
       - name: Microphone requests in TCC's log
         if: always()
         run: |
-          log show --last 15m --style compact --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS[c] "microphone"' 2>/dev/null | tail -n 30 || true
+          log show --last 20m --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -E 'AUTHREQ_(RESULT|ATTRIBUTION|SUBJECT)|kTCCServiceMicrophone|Microphone' | grep -v '^\s' | tail -n 60 || true
           sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where service like '%Microphone%'" 2>&1 | head -n 20 || true
           sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where service like '%Microphone%'" 2>&1 | head -n 20 || true
