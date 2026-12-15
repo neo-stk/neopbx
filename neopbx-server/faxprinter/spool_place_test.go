@@ -113,6 +113,10 @@ func TestAfterTheMoveTheOldFolderSettles(t *testing.T) {
 	if b, err := os.ReadFile(place.New); err != nil || string(b) != "%PDF waiting" {
 		t.Fatalf("the printout in the new folder: %q, %v", b, err)
 	}
+	// Marked as released when it was written: the next start takes it, never deletes it (P149a)
+	if !(&Spool{File: place.New}).leftByRelease() {
+		t.Fatal("the printout that came along would not be taken at the next start")
+	}
 	for _, gone := range []string{"spool", "taken"} {
 		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
 			t.Fatalf("the old %s folder stayed: %v", gone, err)

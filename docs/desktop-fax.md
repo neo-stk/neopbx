@@ -517,7 +517,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   (`released`, next to the spool folder, with the job and the time) before it releases a job and
   deletes it once the job's file is taken. At the next start a file in the folder is taken only
   when the mark is there and the file was written between that release and the five minutes a
-  released job has to land; any other file is deleted and said to the app once it connects.
+  released job has to land; any other file is deleted and said to the app once it connects. A
+  printout that waited in the folder from before the move (P140b) comes along marked as released
+  when it was written, and is offered.
 - What this leaves: the spool folder, and so the file the printer writes into, is there while a
   released job is written, while its printout waits for the person to sign in, and after the
   program ended with a job on its way. A program running as the system that prints to this printer
