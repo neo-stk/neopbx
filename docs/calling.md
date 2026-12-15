@@ -514,7 +514,9 @@ The tables:
 - `calls`: direction, department (for scoping), from and to (number, name, extension, device),
   who answered on which device, trunk, DID, outbound rule, the caller ID as received and as
   presented, anonymous, emergency, start, answer and end (RFC 3339 UTC with milliseconds),
-  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause;
+  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause, and `emergency_ms`, the part of
+  `talk_ms` with the emergency service, which no daily minutes count
+  ([security.md](security.md#limits-of-outside-calls));
 - `call_legs`: every channel with its role, extension, device, trunk, number, times, result and
   cause;
 - `call_segments`: the stretches of a call (ring, talk; queues and the rest add theirs) with

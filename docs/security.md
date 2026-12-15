@@ -218,8 +218,14 @@ gives the admission back: it no longer counts and has no longest duration.
 No limit refuses an emergency call, and an emergency call never counts against the calls at once.
 An outside call that becomes an emergency call (transferred or merged to an emergency number) keeps
 its `outside_for` in the journal but stops counting for the calls at once and loses its longest
-duration while the emergency service is on it; once the service has left and two people stay, it
-counts again (P138b).
+duration while the emergency service is on it. Once the service has left and two people stay, it
+counts again and its longest duration runs from that moment, whichever of the two calls was merged
+into the other. The talk with the emergency service counts toward no daily minutes: the journal
+keeps it as `emergency_ms`, and the minutes of the day sum `talk_ms` without it.
+
+An attended transfer or a merge that moves an outside party into another call carries the
+admission with it: the call counts for whom the outside leg went out, and its longest duration runs
+from the transfer.
 
 | Limit | Per | What happens |
 |---|---|---|
@@ -294,8 +300,10 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
   a running server; feeds; notices at most once per interval; the ACL written for Asterisk; the
   password rules; the call limits from the journal (SQLite and PostgreSQL).
 - `engine/guard_test.go`: the guard against the fake Asterisk: countries refused before any trunk,
-  calls at once and daily minutes, the maximum duration, emergency calls past every limit, and an
-  outside call sent to 112 that no longer counts against the calls at once.
+  calls at once and daily minutes, the maximum duration, emergency calls past every limit, an
+  outside call sent to 112 that no longer counts against the calls at once, a merged call that
+  counts again once the service leaves (in both orders), and a transferred outside call that keeps
+  counting.
 - `console/security_routes_test.go`: through the whole pipeline: the address list cannot lock the
   admin out, blocked addresses get 403 everywhere, failed sign-ins block an address, the routes need
   server.config and a step-up, and the password rules on every path that sets a password.
