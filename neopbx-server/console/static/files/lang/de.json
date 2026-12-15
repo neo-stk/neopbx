@@ -1149,7 +1149,8 @@
     "widget_session_not_found": "Dieser Chat ist beendet oder existiert nicht. Starte einen neuen.",
     "widget_texts_invalid": "Ein Text ist zu lang oder in einer Sprache, die das Widget nicht kennt.",
     "widget_transcript_off": "Dieser Chat kann nicht per Mail geschickt werden.",
-    "widget_visitor_not_found": "Diesen Besucher gibt es nicht."
+    "widget_visitor_not_found": "Diesen Besucher gibt es nicht.",
+    "standby_needs_console": "Ein API-Token kann den Standby-Server nicht ändern und keine Übernahme starten, denn beides stellt eine Sicherung wieder her. Mach das in der Konsole unter Einstellungen > Sicherung und Updates."
   },
   "api_page": {
     "base": "API-Adresse",

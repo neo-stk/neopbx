@@ -294,7 +294,7 @@
     },
     {
       "name": "standby",
-      "summary": "The standby server: the role, the settings, a sync and a takeover."
+      "summary": "The standby server: its role, settings and state, and a sync."
     },
     {
       "name": "discord",
@@ -21828,103 +21828,12 @@
       ]
     },
     {
-      "name": "standby update",
-      "summary": "Change the role and the standby's settings. Give only what changes.",
-      "route": "PUT /api/system/standby",
-      "permission": "backup.restore",
-      "flags": [
-        {
-          "name": "role",
-          "in": "body",
-          "type": "string",
-          "help": "active or standby",
-          "enum": [
-            "active",
-            "standby"
-          ],
-          "field": "role"
-        },
-        {
-          "name": "active-url",
-          "in": "body",
-          "type": "string",
-          "help": "the active server's console address",
-          "field": "active_url"
-        },
-        {
-          "name": "target",
-          "in": "body",
-          "type": "string",
-          "help": "the backup target the active server copies to, from neopbx backups targets",
-          "field": "target_id"
-        },
-        {
-          "name": "sync-minutes",
-          "in": "body",
-          "type": "int",
-          "help": "how often to look for a backup, 5 to 1440",
-          "field": "sync_minutes"
-        },
-        {
-          "name": "probe-seconds",
-          "in": "body",
-          "type": "int",
-          "help": "how often to ask the active server, 10 to 600",
-          "field": "probe_seconds"
-        },
-        {
-          "name": "failures",
-          "in": "body",
-          "type": "int",
-          "help": "failed checks in a row that count as down, 2 to 100",
-          "field": "failures_to_take_over"
-        },
-        {
-          "name": "auto",
-          "in": "body",
-          "type": "bool",
-          "help": "take over by itself once the active server is down",
-          "field": "auto_take_over"
-        },
-        {
-          "name": "hook",
-          "in": "body",
-          "type": "string",
-          "help": "absolute path of a script run before a takeover",
-          "field": "hook"
-        },
-        {
-          "name": "passphrase",
-          "in": "body",
-          "type": "string",
-          "help": "the passphrase of the active server's backups; prefer --passphrase-stdin",
-          "field": "passphrase",
-          "secret": true
-        }
-      ],
-      "changes_access": true,
-      "examples": [
-        "neopbx standby update --role standby --active-url https://pbx.example.com --target 2 --passphrase-stdin < pass.txt"
-      ]
-    },
-    {
       "name": "standby sync",
       "summary": "Take and check the newest backup of the active server now.",
       "route": "POST /api/system/standby/sync",
       "permission": "server.config",
       "examples": [
         "neopbx standby sync"
-      ]
-    },
-    {
-      "name": "standby take-over",
-      "summary": "Take over from the active server: restore its newest backup and restart.",
-      "route": "POST /api/system/standby/take-over",
-      "permission": "backup.restore",
-      "destructive": true,
-      "exec": true,
-      "examples": [
-        "neopbx standby take-over --yes"
       ]
     },
     {
@@ -22442,6 +22351,14 @@
     {
       "route": "POST /api/backups/{id}/restore",
       "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
+    },
+    {
+      "route": "PUT /api/system/standby",
+      "reason": "A standby with automatic takeover restores the newest backup by itself, so an API token cannot change the standby's settings: change them in the console (Settings, Backup)."
+    },
+    {
+      "route": "POST /api/system/standby/take-over",
+      "reason": "A takeover restores the newest backup, so an API token cannot start one: take over in the console (Settings, Backup)."
     },
     {
       "route": "GET /api/faxes/{id}/pages/{page}",

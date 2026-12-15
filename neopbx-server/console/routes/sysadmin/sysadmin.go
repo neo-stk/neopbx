@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -67,9 +68,9 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 	d.Router.Post("/api/mail-templates/{name}/preview", h.previewMailTemplate, view)
 
 	d.Router.Get("/api/system/standby", h.getStandby, view)
-	d.Router.Put("/api/system/standby", h.saveStandby, restore, step)
+	d.Router.Put("/api/system/standby", h.saveStandby, restore, routeutil.RestoreNeedsConsole(a, "api_errors.standby_needs_console", "standby_needs_console"))
 	d.Router.Post("/api/system/standby/sync", h.syncStandby, view)
-	d.Router.Post("/api/system/standby/take-over", h.takeOver, restore, step)
+	d.Router.Post("/api/system/standby/take-over", h.takeOver, restore, routeutil.RestoreNeedsConsole(a, "api_errors.standby_needs_console", "standby_needs_console"))
 
 	if d.Store == nil {
 		return h.updates

@@ -153,3 +153,41 @@ func TestARestoreIsNeverStartedByAToken(t *testing.T) {
 		}
 	})
 }
+
+// A standby with automatic take-over restores the newest backup of its
+// target by itself, and a take-over restores it at once: neither is open
+// to an API token, even a full one (P151).
+func TestAStandbyIsNeverSetUpByAToken(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		script := s.client("192.0.2.143")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "full", "full": true}).want(t, 201, "token").data()["token"].(string)
+		target := script.do("POST", "/api/backup-targets", map[string]any{"name": "Elsewhere", "kind": "folder", "path": t.TempDir()}).
+			want(t, 201, "backup target by a token").data()["id"].(string)
+		standby := map[string]any{"role": "standby", "active_url": "https://pbx.elsewhere.example", "target_id": target,
+			"sync_minutes": 5, "probe_seconds": 10, "failures_to_take_over": 2, "auto_take_over": true}
+		for _, c := range []struct {
+			what, method, path string
+			body               map[string]any
+		}{
+			{"standby settings", "PUT", "/api/system/standby", standby},
+			{"only the hook", "PUT", "/api/system/standby", map[string]any{"hook": "/usr/local/bin/move-address"}},
+			{"take-over", "POST", "/api/system/standby/take-over", nil},
+		} {
+			a := script.do(c.method, c.path, c.body)
+			if a.status != 403 || a.code() != "standby_needs_console" || !strings.Contains(a.body["error"].(string), "console") {
+				t.Errorf("%s by a token: %d %s", c.what, a.status, a.raw)
+			}
+		}
+		if got := owner.do("GET", "/api/system/standby", nil).data(); got["role"] == "standby" || got["auto_take_over"] == true {
+			t.Errorf("a token's standby settings were saved: %v", got)
+		}
+		// The console still sets it up, after a step-up
+		if a := owner.do("PUT", "/api/system/standby", standby); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("standby settings without a step-up: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PUT", "/api/system/standby", standby).want(t, 200, "standby settings in the console")
+	})
+}

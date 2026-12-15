@@ -1149,7 +1149,8 @@
     "widget_session_not_found": "This chat has ended or does not exist. Start a new one.",
     "widget_texts_invalid": "A text is too long or in a language the widget does not know.",
     "widget_transcript_off": "This chat cannot be mailed.",
-    "widget_visitor_not_found": "This visitor does not exist."
+    "widget_visitor_not_found": "This visitor does not exist.",
+    "standby_needs_console": "An API token cannot change the standby server or start a takeover, since both restore a backup. Do it in the console under Settings > Backup and updates."
   },
   "api_page": {
     "base": "API address",
