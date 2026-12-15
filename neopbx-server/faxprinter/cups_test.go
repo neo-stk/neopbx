@@ -3,6 +3,7 @@ package faxprinter
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -321,6 +322,53 @@ func TestWindowsReportsRedirectedProfileBeforeCheckingFolders(t *testing.T) {
 	}
 }
 
+// psBalanced reports whether a PowerShell script's brackets pair up outside
+// its quoted strings: a script that does not parse runs nothing at all.
+func psBalanced(script string) error {
+	var stack []rune
+	pairs := map[rune]rune{')': '(', '}': '{', ']': '['}
+	var quote rune
+	for i, r := range script {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '\'' || r == '"':
+			quote = r
+		case r == '(' || r == '{' || r == '[':
+			stack = append(stack, r)
+		case pairs[r] != 0:
+			if len(stack) == 0 || stack[len(stack)-1] != pairs[r] {
+				return fmt.Errorf("unpaired %q at %d: %q", r, i, script[max(0, i-60):min(len(script), i+20)])
+			}
+			stack = stack[:len(stack)-1]
+		}
+	}
+	if len(stack) != 0 || quote != 0 {
+		return fmt.Errorf("%d brackets open, quote %q", len(stack), quote)
+	}
+	return nil
+}
+
+func TestTheWindowsScriptsParse(t *testing.T) {
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	reg := Registration{SID: "S-1-5-21-1", User: "o'brien"}
+	add, err := WindowsAddScript("NeoPBX Fax", "NeoPBX Fax (o'brien)", spool, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remove, err := windowsRemoveScript(spool, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, script := range map[string]string{"add": add, "remove": remove, "list": windowsListScript} {
+		if err := psBalanced(script); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	sddl, err := PrinterSDDL("S-1-5-21-1-2-3-1001")
 	// The account prints and may delete its printer (SD), nothing more; nobody else prints
@@ -347,7 +395,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		t.Fatalf("where the elevated step lets the printer write: %s", script)
 	}
 	// The port of the printer from before goes with the set-up, once no printer uses it
-	if !strings.Contains(script, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(script, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
+	if !strings.Contains(script, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(script, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
 		t.Fatal(script)
 	}
 	for what, s := range map[string]string{"add": script, "remove": remove} {

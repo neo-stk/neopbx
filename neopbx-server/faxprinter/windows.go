@@ -176,7 +176,7 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  }",
 		// The port of the account's printer from before the move goes once no printer uses it
 		// (the spooler lets go of a port a moment after its printer moved off it)
-		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })); $i++) {",
+		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {",
 		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
 		"  }",
 		"  Write-Output 'OK'",
