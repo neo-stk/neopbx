@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
@@ -201,6 +202,20 @@ func (h *handlers) saveNetwork(w http.ResponseWriter, r *http.Request) {
 	if rangeChanged && config.RTPRangeHoldsBlockedPort(next.RTPPortStart, next.RTPPortEnd) {
 		fail(w, r, http.StatusBadRequest, "api_errors.network_rtp_blocked_port", "rtp_range_holds_blocked_port", nil)
 		return
+	}
+	// A new range must carry the calls the trunks' and bridges' limits
+	// allow at once (decision P96); one already too small stays until it
+	// changes, and Admin Home names it.
+	if rangeChanged {
+		limits, err := calling.CallLimitsTotal(r.Context(), h.d.Store, 0, 0)
+		if err != nil {
+			routeutil.Internal(w, r, "call limits", err)
+			return
+		}
+		if carried := config.RTPCallsCarried(next.RTPPortStart, next.RTPPortEnd); carried < limits {
+			fail(w, r, http.StatusBadRequest, "api_errors.network_rtp_too_small", "rtp_range_too_small", kit.Vars{"calls": carried, "limits": limits})
+			return
+		}
 	}
 	// The last word is the configuration writer's: the system part of
 	// Asterisk's configuration must pass its check.

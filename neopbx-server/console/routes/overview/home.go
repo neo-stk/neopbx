@@ -110,6 +110,9 @@ const (
 	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
 	// never send to, so a browser call that gets it has no sound (#1201).
 	AttentionRTPBlockedPort = "rtp_blocked_port"
+	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
+	// the trunks' and bridges' call limits add up to (decision P96).
+	AttentionRTPTooSmall = "rtp_too_small"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -320,6 +323,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 
 		if item, ok, err := h.rtpAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio ports", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.rtpSizeAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home audio port range", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -668,7 +677,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionRTPTooSmall, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -829,6 +838,27 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"start": strconv.Itoa(cfg.RTPPortStart),
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
+	}, true, nil
+}
+
+// rtpSizeAttention names an audio port range that carries fewer calls at
+// once than the trunks' and bridges' call limits add up to: one saved
+// before such a range was refused, or the limits of a restored backup. It
+// is never refused at start nor changed by itself (decision P96); the row
+// leads to the audio ports.
+func (h *homeHandlers) rtpSizeAttention(ctx context.Context) (AttentionItem, bool, error) {
+	carried, ok, err := routeutil.RTPCallsCarried(ctx, h.d)
+	if err != nil || !ok {
+		return AttentionItem{}, false, err
+	}
+	limits, err := calling.CallLimitsTotal(ctx, h.d.Store, 0, 0)
+	if err != nil || carried >= limits {
+		return AttentionItem{}, false, err
+	}
+	return AttentionItem{
+		Kind: AttentionRTPTooSmall, Severity: SeverityWarning, Count: 1,
+		Href:    "/admin/settings/network#rtp-group",
+		Details: map[string]string{"calls": strconv.Itoa(carried), "limits": strconv.Itoa(limits)},
 	}, true, nil
 }
 

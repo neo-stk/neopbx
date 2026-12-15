@@ -297,6 +297,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
 			};
+		case 'rtp_too_small':
+			return {
+				title: t('home.att_rtp_small_title'),
+				detail: t('home.att_rtp_small_detail', { calls: d.calls ?? '', limits: d.limits ?? '' }),
+				actionLabel: t('home.att_rtp_blocked_action')
+			};
 		case 'update_ready':
 			return {
 				title: t('home.att_update_title', { available: d.available ?? '' }),

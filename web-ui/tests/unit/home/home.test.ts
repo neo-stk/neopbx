@@ -411,6 +411,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'rtp_too_small',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/network#rtp-group',
+				details: { calls: '5', limits: '30' }
+			},
+			title: 'The audio ports are too few for the call limits',
+			detail: "The audio ports carry 5 calls at once; the trunks' and bridges' call limits add up to 30.",
+			action: 'Change the audio ports'
+		},
+		{
+			item: {
 				kind: 'mail_failing',
 				severity: 'critical',
 				count: 3,
