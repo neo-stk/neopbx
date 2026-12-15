@@ -423,7 +423,7 @@ test('a printout made while Ben is signed out waits, and is offered at his sign-
 	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125944', body: 'Waiting to be sent.' });
 });
 
-test('the end of the computer session quits the app at once without asking; a printout it took is said lost at the next start, one still queued is offered', async () => {
+test('the end of the computer session quits the app at once without asking, also with a page that holds its unload; a printout it took is said lost at the next start, one still queued is offered', async () => {
 	// A question would hold the quit for good: the person never answers
 	await app.evaluate(({ dialog }) => {
 		dialog.showMessageBox = () => new Promise(() => undefined);
@@ -449,6 +449,15 @@ test('the end of the computer session quits the app at once without asking; a pr
 			return true;
 		}
 	};
+	// A page that holds its unload, as the console's call flow editor does with unsaved changes: once a person
+	// worked on it (a key), Chromium asks the app before leaving it
+	await phone.evaluate(() =>
+		addEventListener('beforeunload', (e) => {
+			e.preventDefault();
+			e.returnValue = '';
+		})
+	);
+	await phone.keyboard.press('Shift');
 	// What logind sends every process of the session at sign-out and shutdown, here to the app first
 	const log = path.join(profile, 'logs', 'desktop.log');
 	process.kill(pid, 'SIGTERM');
@@ -457,6 +466,8 @@ test('the end of the computer session quits the app at once without asking; a pr
 	// Without the app the printer program takes nothing more and ends
 	await expect.poll(() => gone(programPid), { timeout: 15_000 }).toBe(true);
 	expect(fs.readFileSync(log, 'utf8')).toContain('session.ending source=SIGTERM');
+	// The page did not hold the quit: the app did not have to end itself after it
+	expect(fs.readFileSync(log, 'utf8')).not.toContain('session.quit_held');
 	// Printed while NeoPBX is closed: the print system keeps it
 	lp(path.join(docs, 'letter-2.pdf'));
 	await new Promise((r) => setTimeout(r, 3000));
