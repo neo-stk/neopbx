@@ -706,6 +706,14 @@ test("Windows: a standard account's printer from before keeps working until an a
 		expect(printers()).not.toContain(old);
 		// The job that waited through the move prints into the local folder
 		await expect.poll(() => fs.existsSync(local), { timeout: 180_000 }).toBe(true);
+		// An elevated step cut off after taking the rights leaves the administrators able to print: the next
+		// administrator's step finds that and puts the account's descriptor back
+		setPrinterAccess(name, account + '(A;;LCSWSDRCWDWO;;;BA)');
+		const again = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		console.log(again);
+		expect(again).toContain('"state":"ready"');
+		expect(adminPrint(name)).toMatch(/^refused/);
+		expect(printers()).toContain(local);
 	} finally {
 		removeTestPrinters('NeoPBX Fax (faxold)*');
 		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');
