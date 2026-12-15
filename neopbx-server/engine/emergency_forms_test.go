@@ -26,6 +26,9 @@ func TestInternationalFormsOfAnEmergencyNumberAreEmergencyCalls(t *testing.T) {
 		// Tones after the number, URI parameters and a phone's send key
 		// (#1234).
 		"112,1": "112", "112,,5": "112", "112x5": "112", "112;phone-context=+49": "112", "112#": "112", "*31#110#": "110",
+		// The emergency reading comes before the check of the tones:
+		// tones no phone can send still make an emergency call.
+		"112,p": "112", "112x5p": "112", "112,zz": "112",
 	} {
 		d, err := h.eng.Route(ctx, "alice", "a1", in, false)
 		if err != nil || d.Kind != DecideEmergency || d.Number != want || len(d.Trunks) == 0 || d.Anonymous || d.Tones != "" {

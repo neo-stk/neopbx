@@ -207,7 +207,8 @@ func (c *Call) sendTones(leg *Leg, tones string) {
 		digits, rest = digits[:i], digits[i:]
 	}
 	c.e.after(wait, func() {
-		if c.ended || leg.Gone || !slices.Contains(c.parties, leg) {
+		// A call that became an emergency call sends no more tones.
+		if c.ended || c.rec.Emergency || leg.Gone || !slices.Contains(c.parties, leg) {
 			return
 		}
 		ch := leg.Channel

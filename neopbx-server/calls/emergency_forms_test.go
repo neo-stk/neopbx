@@ -51,6 +51,11 @@ var emergencyForms = map[string]string{
 	"112;phone-context=+49": "112",
 	"112%23":                "112",
 	"*31#110%23":            "110",
+	"112X5":                 "112",
+	"112%23x5":              "112",
+	"112x":                  "112",
+	"112,p":                 "112",
+	"112x5p":                "112",
 }
 
 func emergencyFormsSetup(noEngine bool) calls.Setup {
