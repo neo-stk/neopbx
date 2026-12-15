@@ -508,12 +508,24 @@ test('Windows: a print of the system that lands in the spool folder is deleted a
 		fs.mkdirSync(ownSpool(), { recursive: true });
 		systemPrint();
 		try {
-			await expect.poll(() => fs.existsSync(own), { timeout: 120_000 }).toBe(true);
+			// A job that found no folder waits in "Error, Printing" for the spooler's next try (up to 150 s):
+			// the folder is kept and the job tried again at once, as the spooler would
+			await expect
+				.poll(
+					() => {
+						if (fs.existsSync(own)) return true;
+						fs.mkdirSync(ownSpool(), { recursive: true });
+						ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Where-Object { "$($_.JobStatus)" -like '*Error*' } | Restart-PrintJob -ErrorAction SilentlyContinue`);
+						return false;
+					},
+					{ timeout: 120_000, intervals: [10_000] }
+				)
+				.toBe(true);
 		} catch (e) {
 			// Whether the system's print reached the queue, and what the spooler did with it
 			console.log(
 				ps(
-					`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; schtasks /query /tn neopbx-system-print /v /fo list | Select-String 'Last Result|Status'; Get-ChildItem -Force '${ownSpool()}' | Out-String; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 25 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`
+					`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; schtasks /query /tn neopbx-system-print /v /fo list | Select-String 'Last Result|Status'; 'folder there: ' + (Test-Path -LiteralPath '${ownSpool()}'); Get-ChildItem -Force '${ownSpool()}' -ErrorAction SilentlyContinue | Out-String; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 25 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`
 				)
 			);
 			throw e;
