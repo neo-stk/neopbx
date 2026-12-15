@@ -198,8 +198,10 @@ async function main(): Promise<void> {
 
 	/** The fax printer's state in one sentence, and the one action that fixes it */
 	const FAX_STATE_KEY = {
+		'background-elevated': 'desktop.fax_state_background_elevated',
 		missing: 'desktop.fax_state_missing',
 		'needs-admin': 'desktop.fax_state_needs_admin',
+		'port-taken': 'desktop.fax_state_port_taken',
 		'no-spooler': 'desktop.fax_state_no_spooler',
 		'profile-mismatch': 'desktop.fax_state_profile_mismatch',
 		'signed-out': 'desktop.fax_state_signed_out',
@@ -213,11 +215,15 @@ async function main(): Promise<void> {
 		if (st.state === 'policy-off') box.checked = false;
 		const text =
 			st.state === 'ready'
-				? tr(st.move ? 'desktop.fax_state_move' : 'desktop.fax_state_ready', { name: st.name })
+				? tr(st.move ? 'desktop.fax_state_move' : st.background ? 'desktop.fax_state_background_ready' : 'desktop.fax_state_ready', { name: st.name })
+				: st.state === 'set-up-again'
+					? tr('desktop.fax_state_move', { name: st.name })
 				: st.state === 'stuck'
 					? tr('desktop.fax_state_stuck', { name: st.name })
 					: st.state === 'kept'
 						? tr('desktop.fax_state_kept', { name: st.name })
+						: st.state === 'elsewhere'
+							? tr('desktop.fax_state_elsewhere', { host: st.host })
 						: st.state === 'failed'
 							? tr('desktop.fax_state_failed', { reason: st.message || '-' })
 							: st.state === 'off'
@@ -250,6 +256,9 @@ async function main(): Promise<void> {
 		$<HTMLInputElement>('call-page').value = s.callPage;
 		$<HTMLSelectElement>('call-page-trigger').value = s.callPageTrigger;
 		$<HTMLInputElement>('fax-printer').checked = s.faxPrinter;
+		$('fax-background-row').hidden = s.faxBackground === undefined;
+		$<HTMLInputElement>('fax-background').checked = !!s.faxBackground;
+		$<HTMLInputElement>('fax-background').disabled = !s.faxPrinter;
 		renderFax(s.faxPrinterStatus);
 	};
 
@@ -317,7 +326,13 @@ async function main(): Promise<void> {
 	$<HTMLInputElement>('confirm-links').onchange = (e) =>
 		void saved({ confirmLinks: (e.target as HTMLInputElement).checked }, true);
 	$<HTMLInputElement>('fax-printer').onchange = async (e) => {
-		const r = await saved({ faxPrinter: (e.target as HTMLInputElement).checked }, true);
+		const on = (e.target as HTMLInputElement).checked;
+		$<HTMLInputElement>('fax-background').disabled = !on;
+		const r = await saved({ faxPrinter: on }, true);
+		if (r.faxPrinterStatus) renderFax(r.faxPrinterStatus);
+	};
+	$<HTMLInputElement>('fax-background').onchange = async (e) => {
+		const r = await saved({ faxBackground: (e.target as HTMLInputElement).checked }, true);
 		if (r.faxPrinterStatus) renderFax(r.faxPrinterStatus);
 	};
 	$<HTMLButtonElement>('fax-setup').onclick = async (e) => {
