@@ -26,6 +26,7 @@ import (
 // unregister (a REGISTER with Expires: 0, and the same again with the
 // password) it holds for unregisterDelay.
 type slowRelay struct {
+	t               testing.TB
 	front, back     *net.UDPConn
 	delay           time.Duration
 	unregisterDelay time.Duration
@@ -49,7 +50,7 @@ func newSlowRelay(t *testing.T, ip, target string, delay, unregisterDelay time.D
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &slowRelay{front: front, back: back, delay: delay, unregisterDelay: unregisterDelay, unregisters: map[string]bool{}}
+	r := &slowRelay{t: t, front: front, back: back, delay: delay, unregisterDelay: unregisterDelay, unregisters: map[string]bool{}}
 	r.wg.Add(2)
 	go r.forward()
 	go r.backward()
@@ -89,6 +90,9 @@ func (r *slowRelay) forward() {
 			return
 		}
 		msg := string(buf[:n])
+		if strings.HasPrefix(msg, "REGISTER ") {
+			r.t.Logf("A2RELAY %s -> REGISTER cseq=%q expires=%q auth=%v", time.Now().Format("15:04:05.000"), sipHeader(msg, "CSeq"), sipHeader(msg, "Expires"), strings.Contains(msg, "\nAuthorization:"))
+		}
 		r.mu.Lock()
 		r.peer = from
 		if strings.HasPrefix(msg, "REGISTER ") && sipHeader(msg, "Expires") == "0" {
@@ -122,6 +126,9 @@ func (r *slowRelay) backward() {
 			peer := r.peer
 			r.mu.Unlock()
 			if peer != nil {
+				if line, _, _ := strings.Cut(string(pkt), "\r\n"); strings.HasPrefix(line, "SIP/2.0 ") {
+					r.t.Logf("A2RELAY %s <- %s cseq=%q", time.Now().Format("15:04:05.000"), line, sipHeader(string(pkt), "CSeq"))
+				}
 				_, _ = r.front.WriteToUDP(pkt, peer)
 			}
 		})
@@ -151,6 +158,18 @@ func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T)
 		},
 	})
 	ctx := p.WaitRegistered()
+	t.Cleanup(func() {
+		full, err := p.Asterisk.ReadFile(context.Background(), sandbox.LogDir+"/full.log")
+		if err != nil {
+			t.Logf("full.log: %v", err)
+			return
+		}
+		for _, l := range strings.Split(full, "\n") {
+			if strings.Contains(l, "A2PROBE") {
+				t.Log(l)
+			}
+		}
+	})
 	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
 	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
@@ -218,6 +237,18 @@ func TestChangingThePasswordWhileTheUnregisterWaits(t *testing.T) {
 		},
 	})
 	ctx := p.WaitRegistered()
+	t.Cleanup(func() {
+		full, err := p.Asterisk.ReadFile(context.Background(), sandbox.LogDir+"/full.log")
+		if err != nil {
+			t.Logf("full.log: %v", err)
+			return
+		}
+		for _, l := range strings.Split(full, "\n") {
+			if strings.Contains(l, "A2PROBE") {
+				t.Log(l)
+			}
+		}
+	})
 	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
 	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
@@ -304,6 +335,18 @@ func TestAnExplicitUnregisterCancelsTheDeferredSignIn(t *testing.T) {
 		},
 	})
 	ctx := p.WaitRegistered()
+	t.Cleanup(func() {
+		full, err := p.Asterisk.ReadFile(context.Background(), sandbox.LogDir+"/full.log")
+		if err != nil {
+			t.Logf("full.log: %v", err)
+			return
+		}
+		for _, l := range strings.Split(full, "\n") {
+			if strings.Contains(l, "A2PROBE") {
+				t.Log(l)
+			}
+		}
+	})
 	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
 	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
@@ -385,6 +428,18 @@ func TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister(t *testing.T
 		},
 	})
 	ctx := p.WaitRegistered()
+	t.Cleanup(func() {
+		full, err := p.Asterisk.ReadFile(context.Background(), sandbox.LogDir+"/full.log")
+		if err != nil {
+			t.Logf("full.log: %v", err)
+			return
+		}
+		for _, l := range strings.Split(full, "\n") {
+			if strings.Contains(l, "A2PROBE") {
+				t.Log(l)
+			}
+		}
+	})
 	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
 	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
 	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration

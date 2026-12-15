@@ -1,7 +1,7 @@
-name: "repeat: slow registration"
+name: "repeat: slow registration with A2 probe logs"
 on:
   push:
-    branches: [fix-asterisk-deferred-register-repeat, fix-asterisk-deferred-register-red]
+    branches: [fix-asterisk-deferred-register-debug]
 concurrency:
   group: repeat
   queue: max
@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       max-parallel: 2        # 1 for a macOS runner
       matrix:
-        rep: [1, 2]
+        rep: [1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -72,7 +72,7 @@ jobs:
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
         run: |
-          go test -tags calls -timeout 32m -count=10 -v -run '^TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying$' ./calls
+          go test -tags calls -timeout 32m -count=2 -v -run '^TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying$' ./calls
 
       - name: Check cancellations, changed settings and the original twelve-second delay
         if: success() || failure()
