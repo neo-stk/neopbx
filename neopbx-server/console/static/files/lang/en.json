@@ -9399,6 +9399,7 @@
         "setting_mail_server": "mail server",
         "setting_mail_texts": "texts of sign-in mails",
         "setting_public_host": "certificate's host name, which the console address follows",
+        "setting_roles": "system roles, which decide who may change server settings, integrations and roles",
         "setting_single_sign_on": "single sign-on providers",
         "setting_standby_target": "backup target of the standby server",
         "subject": "An API token changed where sign-ins go"

@@ -9399,6 +9399,7 @@
         "setting_mail_server": "郵件伺服器",
         "setting_mail_texts": "登入郵件的文字",
         "setting_public_host": "憑證的主機名稱（主控台位址隨之變更）",
+        "setting_roles": "系統角色（決定誰可以變更伺服器設定、整合與角色）",
         "setting_single_sign_on": "單一登入提供者",
         "setting_standby_target": "備援伺服器的備份目標",
         "subject": "一個 API 權杖變更了登入的去向"

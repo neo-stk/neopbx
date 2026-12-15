@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -31,7 +32,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/roles/{key}", h.get, d.RequirePermission("role.view"))
 	d.Router.Patch("/api/roles/{key}", h.update, d.RequirePermission("role.edit"))
 	d.Router.Delete("/api/roles/{key}", h.remove, d.RequirePermission("role.edit"))
-	d.Router.Put("/api/roles/{key}/permissions", h.setPermissions, d.RequirePermission("role.edit"))
+	// What a system role holds is a sign-in setting (P151c)
+	d.Router.Put("/api/roles/{key}/permissions", h.setPermissions, d.RequirePermission("role.edit"),
+		signinsettings.ChangesPart(d, a, signinsettings.AreaRoles))
 	d.Router.Get("/api/roles/{key}/panel-access", h.panelAccess, d.RequirePermission("role.view"))
 	d.Router.Put("/api/roles/{key}/panel-access", h.setPanelAccess, d.RequirePermission("role.edit"))
 }
@@ -245,6 +248,9 @@ func (h *handlers) setPermissions(w http.ResponseWriter, r *http.Request) {
 		Permissions []string `json:"permissions"`
 	}
 	if !kit.Bind(w, r, &in) {
+		return
+	}
+	if info.System() && !signinsettings.ChangeRoles(w, r) {
 		return
 	}
 	ctx := r.Context()

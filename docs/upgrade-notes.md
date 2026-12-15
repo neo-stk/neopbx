@@ -6,7 +6,7 @@ release notes of each version repeat its paragraph.
 ## API tokens and the settings that decide where a sign-in goes
 
 API tokens no longer change the settings that decide where a sign-in, a password reset or a sign-in
-mail goes, unless the server allows it (decisions P148, P148a, P151, P151a, P151b). Scripts that set
+mail goes, unless the server allows it (decisions P148, P148a, P151, P151a, P151b, P151c). Scripts that set
 up servers have to allow it once; the rest notice little. What changes:
 
 - A new setting, **API tokens may change sign-in and mail server settings** under Settings,
@@ -14,10 +14,13 @@ up servers have to allow it once; the rest notice little. What changes:
   step-up. While it is off, a token gets 403 `token_sign_in_settings_off` for a change of single
   sign-on providers, the directory connection, the mail server (host, port, connection type, user
   name, password), the texts of sign-in mails, the certificate's host name, the phone and desktop
-  apps' sign-in settings, and the backup target of a standby server with automatic take-over.
+  apps' sign-in settings, and the backup target of a standby server with automatic take-over. The
+  same goes for system roles: giving or taking one, changing what `system_admin` or a custom role
+  based on it holds, and disabling, enabling or deleting an account that has one. In the console
+  these now ask for the password again (a step-up).
 - While it is on, the owners with an email address are mailed of each such change by a token. Of a
-  change of the mail server, which decides where mail goes, they are told before it, through the
-  mail server as it is; when that mail cannot go out (mail is off, no owner has an address, the
+  change of the mail server, which decides where mail goes, or of a system role, which decides who
+  the owners are, they are told before it, through the mail server as it is; when that mail cannot go out (mail is off, no owner has an address, the
   server refuses it), the change is refused with 409 `relay_notice_not_sent`. Of every other
   change they are told after it. The one exception is a server on which no mail server was ever
   saved: a token may set the first one, and the owners are told through it afterwards. A server

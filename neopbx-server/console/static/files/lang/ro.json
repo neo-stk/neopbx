@@ -9400,6 +9400,7 @@
         "setting_mail_server": "serverul de e-mail",
         "setting_mail_texts": "textele e-mailurilor de conectare",
         "setting_public_host": "numele de gazdă al certificatului, pe care îl urmează adresa consolei",
+        "setting_roles": "rolurile de sistem, care decid cine poate modifica setările serverului, integrările și rolurile",
         "setting_single_sign_on": "furnizorii de autentificare unică",
         "setting_standby_target": "destinația copiilor de rezervă a serverului de rezervă",
         "subject": "Un token API a modificat unde ajung conectările"

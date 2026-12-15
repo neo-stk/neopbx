@@ -9399,6 +9399,7 @@
         "setting_mail_server": "server di posta",
         "setting_mail_texts": "testi delle email di accesso",
         "setting_public_host": "nome host del certificato, che l'indirizzo della console segue",
+        "setting_roles": "ruoli di sistema, che decidono chi può modificare le impostazioni del server, le integrazioni e i ruoli",
         "setting_single_sign_on": "provider di single sign-on",
         "setting_standby_target": "destinazione di backup del server di riserva",
         "subject": "Un token API ha cambiato dove vanno gli accessi"

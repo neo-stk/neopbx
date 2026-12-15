@@ -9399,6 +9399,7 @@
         "setting_mail_server": "servidor de email",
         "setting_mail_texts": "textos dos emails de início de sessão",
         "setting_public_host": "nome de anfitrião do certificado, que o endereço da consola segue",
+        "setting_roles": "funções de sistema, que decidem quem pode alterar as definições do servidor, as integrações e as funções",
         "setting_single_sign_on": "fornecedores de início de sessão único",
         "setting_standby_target": "destino de cópias do servidor de reserva",
         "subject": "Um token de API alterou para onde vão os inícios de sessão"

@@ -9399,6 +9399,7 @@
         "setting_mail_server": "serveur de messagerie",
         "setting_mail_texts": "textes des e-mails de connexion",
         "setting_public_host": "nom d'hôte du certificat, que suit l'adresse de la console",
+        "setting_roles": "rôles système, qui décident qui peut modifier les paramètres du serveur, les intégrations et les rôles",
         "setting_single_sign_on": "fournisseurs d’authentification unique",
         "setting_standby_target": "cible de sauvegarde du serveur de secours",
         "subject": "Un jeton d’API a modifié la destination des connexions"

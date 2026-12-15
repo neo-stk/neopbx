@@ -9399,6 +9399,7 @@
         "setting_mail_server": "メールサーバー",
         "setting_mail_texts": "サインインメールの文面",
         "setting_public_host": "証明書のホスト名 (コンソールのアドレスはこれに従います)",
+        "setting_roles": "システムロール (サーバー設定、連携、ロールを変更できる人を決めます)",
         "setting_single_sign_on": "シングルサインオンのプロバイダー",
         "setting_standby_target": "スタンバイサーバーのバックアップ先",
         "subject": "API トークンがサインインの行き先を変更しました"

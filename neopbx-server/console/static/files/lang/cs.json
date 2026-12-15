@@ -9400,6 +9400,7 @@
         "setting_mail_server": "poštovní server",
         "setting_mail_texts": "texty přihlašovacích e-mailů",
         "setting_public_host": "název hostitele certifikátu, kterým se řídí adresa konzole",
+        "setting_roles": "systémové role, které určují, kdo smí měnit nastavení serveru, integrace a role",
         "setting_single_sign_on": "poskytovatele jednotného přihlášení",
         "setting_standby_target": "cíl zálohy záložního serveru",
         "subject": "Token API změnil, kam jdou přihlášení"

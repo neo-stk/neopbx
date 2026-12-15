@@ -9401,6 +9401,7 @@
         "setting_mail_server": "serwer poczty",
         "setting_mail_texts": "treści e-maili logowania",
         "setting_public_host": "nazwa hosta certyfikatu, za którą podąża adres konsoli",
+        "setting_roles": "role systemowe, które decydują, kto może zmieniać ustawienia serwera, integracje i role",
         "setting_single_sign_on": "dostawców logowania jednokrotnego",
         "setting_standby_target": "miejsce kopii zapasowych serwera zapasowego",
         "subject": "Token API zmienił, dokąd trafiają logowania"

@@ -9399,6 +9399,7 @@
         "setting_mail_server": "e-postserver",
         "setting_mail_texts": "texterna i inloggningsmejl",
         "setting_public_host": "certifikatets värdnamn, som konsoladressen följer",
+        "setting_roles": "systemroller, som avgör vem som får ändra serverinställningar, integrationer och roller",
         "setting_single_sign_on": "leverantörer för enkel inloggning",
         "setting_standby_target": "reservserverns mål för säkerhetskopior",
         "subject": "En API-token har ändrat vart inloggningar går"

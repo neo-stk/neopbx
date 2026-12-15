@@ -9399,6 +9399,7 @@
         "setting_mail_server": "servidor de correo",
         "setting_mail_texts": "textos de los correos de inicio de sesión",
         "setting_public_host": "nombre de host del certificado, que sigue la dirección de la consola",
+        "setting_roles": "roles del sistema, que deciden quién puede cambiar los ajustes del servidor, las integraciones y los roles",
         "setting_single_sign_on": "proveedores de inicio de sesión único",
         "setting_standby_target": "destino de copias del servidor de reserva",
         "subject": "Un token de API cambió adónde van los inicios de sesión"

@@ -30,6 +30,10 @@ var (
 	// written finds the table an SQL statement writes, quoted or not
 	written      = regexp.MustCompile("(?is)\\b(?:INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO|MERGE\\s+INTO|TRUNCATE(?:\\s+TABLE)?)\\s+(?:ONLY\\s+)?[\"`\\[]?(\\w+)")
 	signInTables = map[string]bool{"oidc_providers": true, "backup_targets": true}
+	// holderWrite finds SQL that changes who holds a system role or what
+	// a role holds: an account's system role or status, an account
+	// deleted, a role's permissions (P151c)
+	holderWrite = regexp.MustCompile("(?is)\\bUPDATE\\s+[\"`]?accounts[\"`]?\\s+SET\\b.*\\b(system_role|status)\\s*=|\\bDELETE\\s+FROM\\s+[\"`]?accounts\\b|\\b(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+[\"`]?role_permissions\\b")
 )
 
 // configWriters are the store's functions that write server_config.
@@ -69,15 +73,26 @@ var stateOnly = map[string]string{
 	"(*" + modulePath + "/console/identity.Service).noteAuthTime": "when a provider's sign-in last answered",
 }
 
+// mappedRoles give the system role that the declared directory or single
+// sign-on settings map a person's groups to, as the person signs in.
+var mappedRoles = map[string]string{
+	modulePath + "/console/identity.apply": "a sign-in gives the role the directory's or provider's group mapping names",
+}
+
 // controller is the declaration's own handler: a call of an
 // http.Handler reaches it in the graph, and its notice to the owners sends
 // mail, but it is no store. The walk does not go into it.
-var controller = map[string]bool{"(*" + modulePath + "/console/signinsettings.declared).ServeHTTP": true}
+var controller = map[string]bool{
+	"(*" + modulePath + "/console/signinsettings.declared).ServeHTTP": true,
+	"(*" + modulePath + "/console/signinsettings.change).apply":       true,
+}
 
 // undeclared touch these stores and need no declaration.
 var undeclared = map[string]string{
 	"POST /api/setup":          "makes the first owner and its settings, only while the server has no account",
 	"POST /api/backup-targets": "a new target is never a standby's: target ids are never used again",
+	"POST /api/roles":          "a new role has no holders; giving it to an account is declared",
+	"DELETE /api/roles/{key}":  "a role with holders is not deleted (role_in_use)",
 }
 
 // Every route that writes or tests a sign-in setting declares it where it
@@ -90,12 +105,12 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 	g := loadCodeGraph(t)
 	s := newServer(t, storetest.Migrated(t), nil)
 	running := map[string]bool{}
-	declared := map[string]string{}
+	declared, areas := map[string]string{}, map[string]string{}
 	for _, rt := range s.srv.Deps().Router.Routes() {
 		key := rt.Method + " " + rt.Path
 		running[key] = true
 		if rt.SignInKind != "" {
-			declared[key] = rt.SignInKind
+			declared[key], areas[key] = rt.SignInKind, rt.SignInSetting
 		}
 	}
 
@@ -183,12 +198,21 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		return false
 	}
 	writes, sessionWrites := map[string]bool{}, map[string]bool{}
+	holders := map[string]bool{}
 	for fn := range g.calls {
+		if g.holds(fn, holderWrite) && mappedRoles[fn] == "" {
+			holders[fn] = true
+		}
 		if (direct(fn, holds(signInKeys)) && direct(fn, writesConfig)) || writesTable(fn) {
 			writes[fn] = true
 		}
 		if direct(fn, holds(sessionKeys)) && direct(fn, writesConfig) {
 			sessionWrites[fn] = true
+		}
+	}
+	for fn, why := range mappedRoles {
+		if !g.holds(fn, holderWrite) {
+			t.Errorf("%s is listed as giving a mapped role (%s), but changes no system role", fn, why)
 		}
 	}
 	for fn, why := range stateOnly {
@@ -216,8 +240,11 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 			continue
 		}
 		from := g.reach(r.handler, controller)
-		var wrote, tested, session []string
+		var wrote, tested, session, held []string
 		for fn := range from {
+			if holders[fn] {
+				held = append(held, trail(from, fn))
+			}
 			if writes[fn] {
 				wrote = append(wrote, trail(from, fn))
 			}
@@ -231,12 +258,21 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		sort.Strings(wrote)
 		sort.Strings(tested)
 		sort.Strings(session)
+		sort.Strings(held)
 		kind := declared[key]
 		switch {
 		case undeclared[key] != "":
-			if kind != "" || len(wrote)+len(tested)+len(session) == 0 {
+			if kind != "" || len(wrote)+len(tested)+len(session)+len(held) == 0 {
 				t.Errorf("%s is listed as needing no declaration (%s), but it is declared or touches no store", key, undeclared[key])
 			}
+		case len(held) > 0 && (kind != signinsettings.KindPart || areas[key] != signinsettings.AreaRoles):
+			t.Errorf("%s changes who holds a system role, or what one holds, without declaring it (signinsettings.ChangesPart with AreaRoles where it is registered):\n  %s",
+				key, strings.Join(held, "\n  "))
+		case areas[key] == signinsettings.AreaRoles && len(held) == 0:
+			t.Errorf("%s is declared as changing system roles, but reaches none of their stores", key)
+		case areas[key] == signinsettings.AreaRoles && len(wrote)+len(tested)+len(session) > 0:
+			t.Errorf("%s changes system roles and a sign-in setting: split the route", key)
+		case areas[key] == signinsettings.AreaRoles:
 		case len(session) > 0 && kind != signinsettings.KindSessionOnly:
 			t.Errorf("%s writes the console address or the setting for tokens without declaring it (signinsettings.SessionOnly where it is registered):\n  %s",
 				key, strings.Join(session, "\n  "))

@@ -9399,6 +9399,7 @@
         "setting_mail_server": "mailserver",
         "setting_mail_texts": "teksterne i login-mails",
         "setting_public_host": "certifikatets værtsnavn, som konsoladressen følger",
+        "setting_roles": "systemroller, som bestemmer, hvem der må ændre serverindstillinger, integrationer og roller",
         "setting_single_sign_on": "single sign-on-udbydere",
         "setting_standby_target": "standby-serverens backupmål",
         "subject": "Et API-token har ændret, hvor logins går hen"

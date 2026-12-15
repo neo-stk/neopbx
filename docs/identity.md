@@ -471,14 +471,31 @@ phone and desktop apps' sign-in settings (`PATCH /api/settings/apps`: return add
 bundle ID, package name, fingerprints), and the backup target of a standby server with automatic
 take-over ([failover.md](failover.md)).
 
-The owners are told of a token's change of the mail server before it, through the mail server as it
-is, because it decides where mail goes; of every other change after it. None of the other settings
-changes where mail goes or who the owners are.
+Who holds a system role follows the same rules, because a system role carries the right to change
+server settings, integrations and roles (decision P151c): giving or taking one
+(`PUT /api/users/{id}/system-role`), changing what one holds (`PUT /api/roles/{key}/permissions` of
+`system_admin` or a custom role based on it), and disabling, enabling or deleting an account that
+has one. A browser session needs a step-up for these; a token needs the setting on. Department roles
+and accounts without a system role are not affected. A new role has no holders, and a role with
+holders cannot be deleted, so creating and deleting roles stay as they are.
+
+The owners are told of a token's change of the mail server or of a system role before it takes
+effect, through the mail server as it is: the first decides where mail goes, the second who the
+owners are. Every other change is told after it. When the owners cannot be told first (mail off, no
+owner with an address, the mail server refusing), the change does not happen (409
+`relay_notice_not_sent`, with the reason).
+
+The console address (`public_url`) and the setting for tokens itself change only in a browser
+session after a step-up, never by a token.
 
 Every route that writes or tests one of these settings says so where it is registered
-(`signinsettings.Changes`, `ChangesPart` or `Tests`), and one piece of code applies the setting for
-tokens, the step-up and the notice to all of them (decision P151b). A test of the server's code
-fails for a route that reaches the stores of these settings without saying so.
+(`signinsettings.Changes`, `ChangesPart`, `Tests`, or `SessionOnly` for the console address and the
+setting for tokens), and one piece of code applies the setting for tokens, the step-up and the
+notice to all of them (decisions P151b, P151c). A test of the server's code fails for a route that
+reaches the stores of these settings or of the system roles without saying so, for a route it finds
+in the code but the test server does not run (`GET /metrics`, which needs a metrics token, is named
+with its reason), for a handler it cannot read as a function, and for SQL outside the store that
+writes the settings table or a provider table.
 
 A person's name, a token's name and the mail sender's name may not hold what a mail program turns
 into a link: anything with a scheme such as `https://` or `mailto:`, with `www.`, or a host name

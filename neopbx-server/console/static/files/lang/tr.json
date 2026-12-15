@@ -9399,6 +9399,7 @@
         "setting_mail_server": "posta sunucusu",
         "setting_mail_texts": "oturum açma e-postalarının metinleri",
         "setting_public_host": "konsol adresinin izlediği sertifika ana bilgisayar adı",
+        "setting_roles": "sunucu ayarlarını, entegrasyonları ve rolleri kimin değiştirebileceğini belirleyen sistem rolleri",
         "setting_single_sign_on": "tek oturum açma sağlayıcıları",
         "setting_standby_target": "yedek sunucunun yedekleme hedefi",
         "subject": "Bir API anahtarı oturum açmaların nereye gideceğini değiştirdi"

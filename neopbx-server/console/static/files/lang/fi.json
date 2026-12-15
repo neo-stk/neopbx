@@ -9399,6 +9399,7 @@
         "setting_mail_server": "sähköpostipalvelin",
         "setting_mail_texts": "kirjautumisviestien tekstit",
         "setting_public_host": "varmenteen isäntänimi, jota konsolin osoite seuraa",
+        "setting_roles": "järjestelmäroolit, jotka ratkaisevat, kuka saa muuttaa palvelimen asetuksia, integraatioita ja rooleja",
         "setting_single_sign_on": "kertakirjautumisen palveluntarjoajat",
         "setting_standby_target": "varapalvelimen varmuuskopiokohde",
         "subject": "API-tunnus muutti, minne kirjautumiset menevät"

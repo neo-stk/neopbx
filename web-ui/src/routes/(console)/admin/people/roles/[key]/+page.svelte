@@ -35,7 +35,8 @@
 	import { NO_SECTION_KEY, PERMISSION_KEY, ROLE_ABOUT_KEY, SECTION_KEY } from '#lib/people/labels.ts';
 	import { groupPermissions, rankOf, roleName, undoPermissions } from '#lib/people/people.ts';
 	import PanelAccessEditor from '#lib/people/PanelAccessEditor.svelte';
-	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import StepUpHost from '#lib/people/StepUpHost.svelte';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
@@ -125,11 +126,15 @@
 				const list = Object.entries(draft.values)
 					.filter(([, on]) => on)
 					.map(([p]) => p);
-				fill(await setRolePermissions(target, list));
+				fill(await withStepUp(() => setRolePermissions(target, list)));
 			},
 			{
 				undo: async (changes) => {
-					fill(await setRolePermissions(target, undoPermissions(role?.permissions ?? [], changes)));
+					fill(
+						await withStepUp(() =>
+							setRolePermissions(target, undoPermissions(role?.permissions ?? [], changes))
+						)
+					);
 				}
 			}
 		);
@@ -288,6 +293,7 @@
 			/>
 		{/if}
 	</div>
+	<StepUpHost />
 {/if}
 
 <style>

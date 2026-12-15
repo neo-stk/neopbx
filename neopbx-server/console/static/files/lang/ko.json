@@ -9399,6 +9399,7 @@
         "setting_mail_server": "메일 서버",
         "setting_mail_texts": "로그인 메일 문구",
         "setting_public_host": "콘솔 주소가 따르는 인증서의 호스트 이름",
+        "setting_roles": "시스템 역할(서버 설정, 연동, 역할을 변경할 수 있는 사람을 정함)",
         "setting_single_sign_on": "싱글 사인온 제공자",
         "setting_standby_target": "대기 서버의 백업 대상",
         "subject": "API 토큰이 로그인 대상을 변경했습니다"

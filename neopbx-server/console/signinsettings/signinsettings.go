@@ -2,7 +2,8 @@
 // or a password reset goes and what its mails say: single sign-on
 // providers, the directory connection, the mail relay (decision P148), the
 // texts of sign-in mails (P148a), the certificate's host name, the apps'
-// sign-in settings and a standby's backup target (P151, P151a).
+// sign-in settings and a standby's backup target (P151, P151a), and who
+// holds a system role (P151c).
 //
 // Every route that writes or tests one of them says so where it is
 // registered (Changes, ChangesPart, Tests, and SessionOnly for the console
@@ -52,6 +53,10 @@ const (
 	// AreaStandbyTarget is the backup target of a standby server with
 	// automatic take-over, which it restores from (P151a).
 	AreaStandbyTarget = "standby_target"
+	// AreaRoles are the system roles: who holds them, and so the right to
+	// change server settings, integrations and roles, and what a system
+	// role holds (P151c). Changing them is told to the owners first.
+	AreaRoles = "roles"
 	// AreaSessionOnly are the settings only a signed-in person changes,
 	// after a step-up, whatever the server setting for tokens says: the
 	// console address, which every link of a sign-in mail follows, and
@@ -167,6 +172,27 @@ func ChangeTellingFirst(w http.ResponseWriter, r *http.Request, through pbxmail.
 	if !ok || c.h.kind != KindPart {
 		routeutil.Internal(w, r, "sign-in settings", errors.New("the route changes a sign-in setting without declaring it"))
 		return false
+	}
+	return c.apply(w, r, &through)
+}
+
+// ChangeRoles is ChangeTellingFirst for a route of AreaRoles: a token's
+// change of who holds a system role, or of what one holds, is told to the
+// owners through the mail settings as they are, before it takes effect.
+func ChangeRoles(w http.ResponseWriter, r *http.Request) bool {
+	c, ok := r.Context().Value(changeKey{}).(*change)
+	if !ok || c.h.kind != KindPart || c.h.area != AreaRoles {
+		routeutil.Internal(w, r, "sign-in settings", errors.New("the route changes a system role without declaring it"))
+		return false
+	}
+	var through pbxmail.Settings
+	if byToken(r) && c.h.d.Mail != nil {
+		set, err := c.h.d.Mail.Settings(r.Context())
+		if err != nil {
+			routeutil.Internal(w, r, "mail settings", err)
+			return false
+		}
+		through = set
 	}
 	return c.apply(w, r, &through)
 }

@@ -294,7 +294,7 @@
 		});
 		if (!ok) return;
 		try {
-			await deleteUser(p.user.id);
+			await withStepUp(() => deleteUser(p.user.id));
 			toast.success(t('users.deleted_done', { name: p.user.display_name }));
 			void load();
 		} catch (err) {

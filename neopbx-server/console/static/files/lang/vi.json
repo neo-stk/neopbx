@@ -9399,6 +9399,7 @@
         "setting_mail_server": "máy chủ thư",
         "setting_mail_texts": "nội dung thư đăng nhập",
         "setting_public_host": "tên máy chủ của chứng chỉ, mà địa chỉ bảng điều khiển đi theo",
+        "setting_roles": "vai trò hệ thống, quyết định ai được thay đổi cài đặt máy chủ, tích hợp và vai trò",
         "setting_single_sign_on": "nhà cung cấp đăng nhập một lần",
         "setting_standby_target": "đích sao lưu của máy chủ dự phòng",
         "subject": "Một mã API đã thay đổi nơi các lần đăng nhập được gửi đến"

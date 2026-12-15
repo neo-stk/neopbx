@@ -9399,6 +9399,7 @@
         "setting_mail_server": "mailserver",
         "setting_mail_texts": "teksten van aanmeldmails",
         "setting_public_host": "hostnaam van het certificaat, die het consoleadres volgt",
+        "setting_roles": "systeemrollen, die bepalen wie serverinstellingen, integraties en rollen mag wijzigen",
         "setting_single_sign_on": "single-sign-on-providers",
         "setting_standby_target": "back-updoel van de standby-server",
         "subject": "Een API-token heeft gewijzigd waar aanmeldingen naartoe gaan"

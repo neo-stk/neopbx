@@ -9399,6 +9399,7 @@
         "setting_mail_server": "server email",
         "setting_mail_texts": "teks email masuk",
         "setting_public_host": "nama host sertifikat, yang diikuti alamat konsol",
+        "setting_roles": "peran sistem, yang menentukan siapa yang boleh mengubah pengaturan server, integrasi, dan peran",
         "setting_single_sign_on": "penyedia masuk tunggal",
         "setting_standby_target": "target cadangan server cadangan",
         "subject": "Token API mengubah ke mana proses masuk diarahkan"

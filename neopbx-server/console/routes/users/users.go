@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -43,10 +44,13 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/users/email-confirmations", h.confirmEmails, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Get("/api/users/{id}", h.get, d.RequirePermission("account.view"))
 	d.Router.Patch("/api/users/{id}", h.update, d.RequirePermission("account.edit"))
-	d.Router.Delete("/api/users/{id}", h.remove, d.RequirePermission("account.delete"))
-	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"))
-	d.Router.Post("/api/users/{id}/enable", h.enable, d.RequirePermission("account.edit"))
-	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"))
+	// Who holds a system role is a sign-in setting (P151c): the handlers
+	// call signinsettings.ChangeRoles for an account with one
+	roles := signinsettings.ChangesPart(d, a, signinsettings.AreaRoles)
+	d.Router.Delete("/api/users/{id}", h.remove, d.RequirePermission("account.delete"), roles)
+	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"), roles)
+	d.Router.Post("/api/users/{id}/enable", h.enable, d.RequirePermission("account.edit"), roles)
+	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"), roles)
 	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp)
 	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp)
@@ -531,7 +535,7 @@ func (h *handlers) answer(w http.ResponseWriter, r *http.Request, id int64) {
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.manageable(w, r, "account.delete")
-	if !ok {
+	if !ok || (a.SystemRole != "" && !signinsettings.ChangeRoles(w, r)) {
 		return
 	}
 	ctx := r.Context()
@@ -557,7 +561,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.manageable(w, r, "account.edit")
-	if !ok {
+	if !ok || (a.SystemRole != "" && !signinsettings.ChangeRoles(w, r)) {
 		return
 	}
 	ctx := r.Context()
@@ -582,7 +586,7 @@ func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.manageable(w, r, "account.edit")
-	if !ok {
+	if !ok || (a.SystemRole != "" && !signinsettings.ChangeRoles(w, r)) {
 		return
 	}
 	ctx := r.Context()
@@ -658,6 +662,9 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.role_not_system", "role_invalid")
 			return
 		}
+	}
+	if in.Role != a.SystemRole && !signinsettings.ChangeRoles(w, r) {
+		return
 	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := lifecycle.SetSystemRole(ctx, tx, a.ID, in.Role, h.a.Now()); err != nil {

@@ -9399,6 +9399,7 @@
         "setting_mail_server": "邮件服务器",
         "setting_mail_texts": "登录邮件的文字",
         "setting_public_host": "证书的主机名（控制台地址随之变化）",
+        "setting_roles": "系统角色（决定谁可以更改服务器设置、集成和角色）",
         "setting_single_sign_on": "单点登录提供方",
         "setting_standby_target": "备用服务器的备份目标",
         "subject": "一个 API 令牌更改了登录的去向"

@@ -9399,6 +9399,7 @@
         "setting_mail_server": "levelezőszerver",
         "setting_mail_texts": "bejelentkezési levelek szövege",
         "setting_public_host": "a tanúsítvány gazdaneve, amelyet a konzol címe követ",
+        "setting_roles": "rendszerszerepkörök, amelyek eldöntik, ki módosíthatja a szerver beállításait, az integrációkat és a szerepköröket",
         "setting_single_sign_on": "egyszeri bejelentkezési szolgáltatók",
         "setting_standby_target": "a tartalék szerver biztonsági mentési célja",
         "subject": "Egy API-token módosította, hová mennek a bejelentkezések"
