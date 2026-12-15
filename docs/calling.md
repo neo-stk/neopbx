@@ -359,8 +359,10 @@ format keep a help line's short code bare). Short service numbers that are neith
 numbers nor help lines are data in the plan too (`short_numbers`: a prefix and a length): they go
 out as dialled the same way, never after the area code and never refused for being short, and the
 national dial format keeps them bare (`Plan.ShortNumber`). An emergency number is never one of
-them. Germany: 115 and the directory enquiries 118xy and 1180xy; France: 118 XYZ and the 3BPQ
-numbers; Italy: the 1XY and 1XYZ numbers (117, 187, 1515). The engine marks the call
+them. Germany: 115 and the directory enquiries 118xy and 1180xy, which a new server refuses by
+default (`refused_by_default`, +49118) until an admin allows them; France: 118 XYZ and the 3BPQ
+numbers; Italy: only the assigned 117, 187 and 1515, so an unassigned number such as 150 inside
+the default internal number space stays an unknown extension. The engine marks the call
 (`engine.Call.HelpLine`, `CallRecord.HelpLine`) when the number is dialled from a phone, the web
 caller or an app, placed by click-to-call, reached by a blind transfer, a forward or a call flow,
 also when an outbound rule's digits to strip or prepend make the number that goes out a help line,

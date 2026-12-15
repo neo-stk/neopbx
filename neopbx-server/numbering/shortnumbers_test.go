@@ -1,6 +1,9 @@
 package numbering
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // A short service number that is no emergency number and no help line
 // goes out as dialled, never after the area code, and is no longer refused
@@ -22,6 +25,31 @@ func TestShortServiceNumbersGoOutAsDialled(t *testing.T) {
 		p := plan(t, tc.country)
 		if e, err := p.Dialled(tc.dialled, tc.area); err != nil || e != tc.want {
 			t.Errorf("%s %s (area %q): %q %v, want %s", tc.country, tc.dialled, tc.area, e, err, tc.want)
+		}
+	}
+	// Only the assigned numbers are short numbers: an unassigned one in
+	// the default internal number space (100 to 999) is no number of the
+	// outside world, so with nobody at it it is an unknown extension.
+	for _, tc := range []struct{ country, dialled string }{
+		{"IT", "150"}, {"IT", "199"}, {"IT", "1254"}, {"IT", "1000"},
+	} {
+		p := plan(t, tc.country)
+		if p.ShortNumber(tc.dialled) {
+			t.Errorf("%s %s reads as a short service number", tc.country, tc.dialled)
+		}
+		if e, err := p.Dialled(tc.dialled, ""); err == nil {
+			t.Errorf("%s %s goes out as %s", tc.country, tc.dialled, e)
+		}
+	}
+	// Germany's directory enquiries read as numbers of the outside world,
+	// and a new server refuses them (refused_by_default).
+	for _, n := range []string{"+4911833", "+49118000"} {
+		refused := false
+		for _, r := range plan(t, "DE").RefusedByDefault {
+			refused = refused || strings.HasPrefix(n, r.Prefix)
+		}
+		if !refused {
+			t.Errorf("%s is not refused by default", n)
 		}
 	}
 	for _, tc := range []struct{ country, dialled string }{

@@ -31,8 +31,9 @@
     {"number": "116123", "note": "Emotional support helpline (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"}
   ],
   "short_numbers": [
-    {"prefix": "1", "digits": 3, "note": "Short service numbers (1XY), such as 117 and 187"},
-    {"prefix": "1", "digits": 4, "note": "Short service numbers (1XYZ), such as 1515"}
+    {"prefix": "117", "digits": 3, "note": "Guardia di Finanza (117)"},
+    {"prefix": "187", "digits": 3, "note": "Telecom Italia customer service (187)"},
+    {"prefix": "1515", "digits": 4, "note": "Environmental emergencies of the Carabinieri (1515)"}
   ],
   "anonymous_prefixes": [],
   "refused_by_default": [
