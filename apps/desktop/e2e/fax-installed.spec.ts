@@ -571,7 +571,9 @@ test("Windows: a standard account's printer from before keeps working until an a
 	ps(
 		[
 			`New-LocalUser -Name faxold -Password (ConvertTo-SecureString '${pw}' -AsPlainText -Force) -PasswordNeverExpires | Out-Null`,
-			"Add-LocalGroupMember -Group 'Users' -Member faxold -ErrorAction SilentlyContinue"
+			"Add-LocalGroupMember -Group 'Users' -Member faxold -ErrorAction SilentlyContinue",
+			// The group's right to log on as a batch job lets the scheduled tasks run as the account
+			"Add-LocalGroupMember -Group 'Performance Log Users' -Member faxold"
 		].join('\n')
 	);
 	const name = 'NeoPBX Fax (faxold)';
