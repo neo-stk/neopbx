@@ -13,11 +13,8 @@ import (
 // Office hours that a DID of one company follows do not move to another
 // company in multi-company mode (#384).
 func TestOfficeHoursInUseDoNotMoveToAnotherCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		main, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

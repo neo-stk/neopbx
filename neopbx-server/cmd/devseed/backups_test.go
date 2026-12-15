@@ -34,7 +34,10 @@ func TestSeedMakesATargetAScheduleAndTwoBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	migrated(t, db)
+	// Its own database file, as the backups need one: migrated here
+	if _, err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := mark(ctx, db); err != nil {
 		t.Fatal(err)
 	}

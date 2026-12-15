@@ -230,11 +230,8 @@ func TestDPoPVectorsMatchServerVerifier(t *testing.T) {
 		}
 	}
 
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		at := time.Unix(vf.ClockUnix, 0).UTC()
 		s := appsession.New(db, func() time.Time { return at })
 		for _, v := range vf.Vectors {

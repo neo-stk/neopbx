@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.390"
+VERSION="0.0.396"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,13 +28,13 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.390"
-PIN_COMMIT="f0f5baac388869afb7c732b5871e70c1e980d4d8"
-PIN_SERVER_AMD64="sha256:d92b9858ca59d3ec948137c13871fe7e69f18426957f200d6b4e11782781fd6c"
-PIN_SERVER_ARM64="sha256:189423b575119259bc719349a641e6fcae9102a18199cc92483da73712807da6"
-PIN_ASTERISK_REF="24.0.0-c934711dd5b0"
-PIN_ASTERISK_AMD64="sha256:ca28d51444fa50c7fa189ef98a22b44068b20a637552927a1c9ddfeacc27eae5"
-PIN_ASTERISK_ARM64="sha256:6197df15d9e494ce1cde01842ebba077d6ff10d584333c3cfeb29d01e99014b4"
+PIN_VERSION="0.0.396"
+PIN_COMMIT="24cac758c2ccce28f92f3a6ae06de107930f72b7"
+PIN_SERVER_AMD64="sha256:b7384aeef1fe375655bc6513c3c53e81626a2ea73308b8f446e9b39a9482d9eb"
+PIN_SERVER_ARM64="sha256:dd770e3cf74d28285e3f616cd635cf706904e322a1e7f6205b2c5712f5d74a22"
+PIN_ASTERISK_REF="24.0.0-6ab355b03308"
+PIN_ASTERISK_AMD64="sha256:97564abbf33e1bad33ffc25a4bca1d97ce2f314e9ce34d495804494656159e87"
+PIN_ASTERISK_ARM64="sha256:b891fb1f18be634e950860fb955a8b13f974d9b8018629884c3acd19e32dff91"
 # ---- End of the pinned build ----
 
 REGISTRY=ghcr.io

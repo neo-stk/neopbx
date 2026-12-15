@@ -11664,6 +11664,73 @@
         }
       }
     },
+    "/api/users/{id}/directory-entry/release": {
+      "post": {
+        "operationId": "releaseUserDirectoryEntry",
+        "tags": [
+          "users"
+        ],
+        "summary": "Let a disabled directory account's entry go",
+        "description": "Clears the DN and the entry id of a disabled directory account, so the person whose entry is at that DN now (one whose entry moved there) signs in and takes it. The account stays disabled; neopbx-server forget-directory-entry gives it an entry again. Writes account.directory_entry_released. A browser session with a step-up only; 409 `directory_release_needs_disabled` for an account that is not disabled, 409 `not_directory_account` for one that does not sign in through the directory.",
+        "x-permission": "account.edit",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The account's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/users/{id}/panel-access": {
       "get": {
         "operationId": "getUserPanelAccess",
@@ -69042,7 +69109,7 @@
           "default_role",
           "group_map",
           "bind_password_set",
-          "linked_accounts"
+          "linked_accounts", "released_accounts"
         ],
         "properties": {
           "enabled": { "type": "boolean" },
@@ -69114,6 +69181,7 @@
             "type": "boolean",
             "description": "Whether a bind password is stored. The password itself is never answered."
           },
+          "released_accounts": { "type": "array", "description": "The accounts whose directory entry the server let go last, newest first: reason shared_dn when an older account held the same DN, admin when an administrator let a disabled account's entry go.", "items": { "type": "object", "required": ["username", "dn", "reason", "at"], "additionalProperties": false, "properties": { "username": { "type": "string" }, "dn": { "type": "string" }, "reason": { "type": "string", "enum": ["shared_dn", "admin"] }, "at": { "type": "string", "format": "date-time" } } } },
           "linked_accounts": { "type": "integer", "description": "Accounts that sign in through the directory." }
         }
       },

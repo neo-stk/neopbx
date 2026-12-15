@@ -28,9 +28,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	calls, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -82,7 +79,7 @@ func (f *fixture) update(id int64, in Input) error {
 func str(s string) *string { return &s }
 
 func TestPINsAreKeptAsKeyedHashesAndGiveTheirRoles(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		id, err := f.create(Input{Number: str("800"), Name: str("Weekly call"), ParticipantPIN: str("4711"), ModeratorPIN: str("8264")})
 		if err != nil {
@@ -133,7 +130,7 @@ func TestPINsAreKeptAsKeyedHashesAndGiveTheirRoles(t *testing.T) {
 }
 
 func TestARoomIsChecked(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	ext := func() string {
 		var id int64
 		_ = f.try(func(tx *store.Tx) error {
@@ -182,7 +179,7 @@ func TestARoomIsChecked(t *testing.T) {
 func intp(n int) *int { return &n }
 
 func TestARoomIsADestinationWithANumberUntilItGoes(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	id, err := f.create(Input{Number: str("800"), Name: str("Weekly call")})
 	if err != nil {
 		t.Fatal(err)

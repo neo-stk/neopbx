@@ -230,10 +230,12 @@ country-specific is data in `numbering/countries/<country>.json`:
   caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
-  `#`. Many phones dial on `#` out of the box (Yealink and Grandstream, among others), and
-  provisioning does not change a phone's dial key; the web caller, the apps and click to call
-  send the whole string. A plain emergency number has no `#` and is not affected; a hiding or
-  showing prefix before one (`#31#112`) is, on such a phone, as on any phone system;
+  `#`. Every desk phone that dials on `#` cuts `#31#` and `*31#` short this way, and Yealink and
+  Grandstream phones do out of the box; provisioning leaves a phone's dial key as it is. From
+  such a phone, hide or show the number for one call from the web caller or the phone app, which
+  send the whole string, as click to call does. A plain emergency number has no `#` and is not
+  affected; a hiding or showing prefix before one (`#31#112`) is, on such a phone, as on any
+  phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
   Luxembourg's 0);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),
@@ -255,7 +257,7 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
   `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`);
 - each with something after it that ends the number (below): `112,1`, `112;user=phone`,
-  `112#`.
+  `112#`, `112##`.
 
 A dialled number ends at the first comma, colon, x or semicolon (`numbering.SplitDialled`). URI
 parameters after a semicolon (`112;phone-context=+49`) are dropped; Asterisk drops them itself
@@ -264,8 +266,9 @@ comma, colon or x are tones the engine sends to an outside number once it answer
 for each of these pauses: `+49 30 23125000,,5` dials the number, waits four seconds after the
 answer and sends 5. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
 unknown. An emergency call and a call that stays inside NeoPBX never send tones. A `#` after the
-last digit is the send key of a phone and is dropped (`112#`); a dial code is matched with it
-first, then without it (`*30#`).
+last digit is the send key of a phone and is dropped, also a run of them, since an app, a
+softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
+a dial code is matched with it first, then without it (`*30#`).
 
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:

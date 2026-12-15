@@ -64,7 +64,7 @@ func seedCalling(f *fixture) (ext, dev1, trunk int64) {
 }
 
 func TestDirectoryAnswersFromTheStoreAndForgetsOnChange(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		ext, dev1, trunk := seedCalling(f)
 		dir := f.s.Directory()
@@ -117,7 +117,7 @@ func TestDirectoryAnswersFromTheStoreAndForgetsOnChange(t *testing.T) {
 }
 
 func TestPartWritesWhatAsteriskNeeds(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		ext, dev1, trunk := seedCalling(f)
 		var t2, salesDev int64
@@ -217,7 +217,7 @@ func TestPartWritesWhatAsteriskNeeds(t *testing.T) {
 // A department with its own emergency trunk on a server without one still
 // gets a failsafe route, and so does every other device (#238).
 func TestPartRoutesEmergencyCallsWithoutAServerTrunk(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		b := f.genericTrunk("Carrier B")
@@ -274,7 +274,7 @@ func TestPartRoutesEmergencyCallsWithoutAServerTrunk(t *testing.T) {
 // keeps Asterisk's configuration valid and is tried after the trunks that
 // can carry it, in the failsafe and in the engine (decision P42).
 func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		ppi := func(name string) int64 {
 			var id int64
@@ -402,7 +402,7 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 }
 
 func TestJournalWritesInBatchesAndKeepsTheNewestVersion(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		j := NewJournal(db)
 		start := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
@@ -474,7 +474,7 @@ func TestJournalWritesInBatchesAndKeepsTheNewestVersion(t *testing.T) {
 // the server's route, which ends on the other companies' trunks (decision
 // P71, #884).
 func TestFailsafeEmergencyRoutesTryTheCompanysOwnTrunksFirst(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		b := f.genericTrunk("Carrier B")
@@ -685,7 +685,7 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 // call by the whole tag without case, the search by a part of it, and
 // another tag or a call without one does not match (#955).
 func TestTheCallLogFindsCallsByTheirTags(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		j := NewJournal(db)
 		start := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
@@ -736,7 +736,7 @@ func TestTheCallLogFindsCallsByTheirTags(t *testing.T) {
 // registration go to the engine's trunk, so To naming one of them on a
 // call to the registered contact is no called number.
 func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var id int64
 		f.tx(func(tx *store.Tx) error {
@@ -770,7 +770,7 @@ func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 // outside lines; with the server down nothing knows a caller's company
 // (P153a).
 func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		f.extension("201", f.main)

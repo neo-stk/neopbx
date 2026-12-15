@@ -14,11 +14,8 @@ import (
 // deleted, and in multi-company mode they do not move to another company
 // (#627).
 func TestOfficeHoursALiveChatWidgetFollowsAreInUse(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		main, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

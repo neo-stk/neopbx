@@ -19,8 +19,7 @@ import (
 // a log whose requests carry real signatures, and route points.
 func TestTheSeedHasWebhooksAndRoutePoints(t *testing.T) {
 	t.Parallel()
-	db := storetest.SQLite(t)
-	migrated(t, db)
+	db := storetest.Migrated(t)
 	ctx := context.Background()
 	if err := mark(ctx, db); err != nil {
 		t.Fatal(err)

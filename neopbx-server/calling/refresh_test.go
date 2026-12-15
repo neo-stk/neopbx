@@ -60,7 +60,7 @@ func runDirectory(t *testing.T, dir *Directory) {
 }
 
 func TestTheDirectoryKeepsTheLastReadingWhileTheStoreHangs(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		ext, _, _ := seedCalling(f)
 		dir := f.s.Directory()
@@ -108,7 +108,7 @@ func TestTheDirectoryKeepsTheLastReadingWhileTheStoreHangs(t *testing.T) {
 }
 
 func TestTheDirectorySaysWhenItWasNeverRead(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	seedCalling(f)
 	dir := f.s.Directory()
 	hangingStore(t, dir)
@@ -138,7 +138,7 @@ func TestTheDirectorySaysWhenItWasNeverRead(t *testing.T) {
 // An emergency call goes out while the database hangs: the engine answers
 // from the directory's last reading and never waits for the store (#239).
 func TestAnEmergencyCallGoesOutWhileTheStoreHangs(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	ext, dev1, trunk := seedCalling(f)
 	dir := f.s.Directory()
 	runDirectory(t, dir)

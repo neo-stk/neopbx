@@ -28,9 +28,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	calls, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +86,7 @@ func wantProblem(t *testing.T, err, want error) {
 }
 
 func TestRingGroupsInTheStore(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a, b, c := f.extension("201", f.main), f.extension("202", f.main), f.extension("301", f.sales)
 		id, err := f.ringGroup(RingGroup{Number: "600", Name: "Support line", DepartmentID: f.main,
@@ -190,7 +187,7 @@ func TestRingGroupsInTheStore(t *testing.T) {
 }
 
 func TestRingGroupsRefuseNoAnswerLoops(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a, err := f.ringGroup(RingGroup{Number: "600", Name: "A", DepartmentID: f.main})
 		if err != nil {
@@ -212,7 +209,7 @@ func TestRingGroupsRefuseNoAnswerLoops(t *testing.T) {
 }
 
 func TestMultiCompanyRingGroupsTakeMembersOfTheirOwnDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		own, other := f.extension("201", f.main), f.extension("301", f.sales)
 		if _, err := f.ringGroup(RingGroup{Number: "600", Name: "Shared", DepartmentID: f.main, Members: members(own, other)}); err != nil {
@@ -227,7 +224,7 @@ func TestMultiCompanyRingGroupsTakeMembersOfTheirOwnDepartment(t *testing.T) {
 }
 
 func TestPagingGroupsInTheStore(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a, b := f.extension("201", f.main), f.extension("202", f.main)
 		var id int64
@@ -273,7 +270,7 @@ func TestPagingGroupsInTheStore(t *testing.T) {
 }
 
 func TestIntercomSettings(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		set, err := GetIntercom(f.ctx, db)
 		if err != nil || set.Code != "*9" || set.Scope != IntercomDepartment {

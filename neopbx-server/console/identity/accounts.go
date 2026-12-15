@@ -274,10 +274,19 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 			}
 		}
 	}
-	id, ok, err := accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND external_id <> '' AND lower(external_id) = lower(?)`,
-		p.ExternalID)
+	holders, err := dnHolders(ctx, q, p.ExternalID)
 	if err != nil {
 		return authn.Account{}, false, err
+	}
+	if len(holders) > 1 {
+		// Two accounts hold the DN, from before the keys: a sign-in never
+		// picks one of them. The directory job or an administrator settles
+		// it first (decision P151a)
+		return authn.Account{}, false, &EntryError{AccountID: holders[0], SignInDN: p.ExternalID, SignInID: p.EntryID}
+	}
+	id, ok := int64(0), len(holders) == 1
+	if ok {
+		id = holders[0]
 	}
 	if !ok {
 		if id, ok, err = accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND username = ?`, p.Username); !ok {
@@ -293,6 +302,34 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 			StoredID: a.DirectoryEntryID, SignInID: p.EntryID}
 	}
 	return a, true, nil
+}
+
+// dnHolders are the directory accounts that hold the DN: by its key, or
+// without a key with the same DN in any spelling. More than one is a DN
+// two accounts held before the keys (FillDNKeys).
+func dnHolders(ctx context.Context, q store.Querier, dn string) ([]int64, error) {
+	key := ldap.DNKey(dn)
+	if key == "" {
+		return nil, nil
+	}
+	rows, err := q.Query(ctx, `SELECT id, external_id, directory_dn_key FROM accounts WHERE identity_source = 'ldap' AND external_id <> ''
+		AND (directory_dn_key = ? OR directory_dn_key = '') ORDER BY id`, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		var ext, k string
+		if err := rows.Scan(&id, &ext, &k); err != nil {
+			return nil, err
+		}
+		if k == key || (k == "" && ldap.DNKey(ext) == key) {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
 }
 
 // Outcome says what Account did, for the audit entry of the sign-in.
@@ -399,6 +436,19 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 			first, last = a.FirstName, a.LastName
 		}
 		if p.Source == authn.SourceLDAP {
+			// The entry moved to a DN another directory account has: the
+			// nightly check leaves such a move alone (follow), and so does
+			// the sign-in, so two accounts never share a DN
+			if !ldap.SameDN(a.ExternalID, p.ExternalID) {
+				taken, err := dnTaken(ctx, tx, a.ID, p.ExternalID)
+				if err != nil {
+					return authn.Account{}, out, err
+				}
+				if taken {
+					return authn.Account{}, out, &EntryError{AccountID: a.ID, Username: a.Username, StoredDN: a.ExternalID,
+						SignInDN: p.ExternalID, StoredID: a.DirectoryEntryID, SignInID: p.EntryID}
+				}
+			}
 			if err := heardOf(ctx, tx, a, p, actor, now); err != nil {
 				return authn.Account{}, out, err
 			}
@@ -417,6 +467,11 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET first_name = ?, last_name = ?, external_id = ?, updated_at = ? WHERE id = ?`,
 				first, last, ext, store.TimeValue(now), a.ID); err != nil {
 				return authn.Account{}, out, err
+			}
+			if p.Source == authn.SourceLDAP {
+				if err := setDNKey(ctx, tx, a.ID, ext); err != nil {
+					return authn.Account{}, out, err
+				}
 			}
 			if email != a.Email || confirmed != a.EmailConfirmed {
 				if err := authn.SetEmail(ctx, tx, a.ID, email, confirmed, now); err != nil {
@@ -462,10 +517,13 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 	if err != nil {
 		return authn.Account{}, out, err
 	}
-	if p.EntryID != "" {
-		if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ?`, p.EntryID, id); err != nil {
+	if p.Source == authn.SourceLDAP {
+		if err := setDNKey(ctx, tx, id, p.ExternalID); err != nil {
 			return authn.Account{}, out, err
 		}
+	}
+	if err := learnEntryID(ctx, tx, id, "", p.EntryID); err != nil {
+		return authn.Account{}, out, err
 	}
 	if p.Source == authn.SourceOIDC {
 		if err := SignedInAtProvider(ctx, tx, id, now); err != nil {
@@ -508,12 +566,11 @@ func SignedInAtProvider(ctx context.Context, q store.Querier, id int64, now time
 // which the audit log says (account.directory_entry_moved). The DN itself
 // is written by Account.
 func heardOf(ctx context.Context, tx *store.Tx, a authn.Account, p Person, actor auditlog.Actor, now time.Time) error {
-	id := a.DirectoryEntryID
-	if p.EntryID != "" {
-		id = p.EntryID
+	if err := learnEntryID(ctx, tx, a.ID, a.DirectoryEntryID, p.EntryID); err != nil {
+		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ?, directory_gone_since = NULL, directory_unchecked_since = NULL,
-		directory_unchecked_late = 0 WHERE id = ?`, id, a.ID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_gone_since = NULL, directory_unchecked_since = NULL,
+		directory_unchecked_late = 0 WHERE id = ?`, a.ID); err != nil {
 		return err
 	}
 	if ldap.SameDN(a.ExternalID, p.ExternalID) {

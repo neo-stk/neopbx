@@ -26,7 +26,7 @@ COPY versions.env /recipe/
 COPY keys/ /recipe/keys/
 COPY fetch.sh /recipe/
 RUN /recipe/fetch.sh /recipe
-COPY modules.txt build.sh asterisk-launcher.sh openssl.cnf sort-xml-docs.patch lgpl-notices.patch /recipe/
+COPY modules.txt build.sh asterisk-launcher.sh openssl.cnf sort-xml-docs.patch lgpl-notices.patch defer-register.patch /recipe/
 RUN /recipe/build.sh /recipe
 COPY bundle.sh manifest.sh manifest.txt /recipe/
 RUN /recipe/bundle.sh /recipe && /recipe/manifest.sh /recipe

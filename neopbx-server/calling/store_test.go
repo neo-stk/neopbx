@@ -25,12 +25,11 @@ type fixture struct {
 	sales int64
 }
 
+// newFixture takes a migrated database: storetest.EachMigrated or
+// storetest.Migrated, a copy of the migrated template.
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	s, err := New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +92,7 @@ func wantProblem(t *testing.T, err, want error) {
 }
 
 func TestNumberSpaceKeepsEveryNumberOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.extension("201", f.main)
 		wantProblem(t, f.try(func(tx *store.Tx) error {
@@ -142,7 +141,7 @@ func TestNumberSpaceKeepsEveryNumberOnce(t *testing.T) {
 }
 
 func TestMultiCompanyNumbersStayInTheirRange(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			d, _, _ := access.GetDepartment(f.ctx, tx, f.main)
@@ -165,7 +164,7 @@ func TestMultiCompanyNumbersStayInTheirRange(t *testing.T) {
 }
 
 func TestListsAreScopedByDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.extension("201", f.main)
 		s := f.extension("301", f.sales)
@@ -189,7 +188,7 @@ func TestListsAreScopedByDepartment(t *testing.T) {
 }
 
 func TestAnAccountHasAtMostOneExtensionInItsDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		ben := f.account("ben", f.main)
 		x := Extension{Number: "201", DepartmentID: f.main, AccountID: &ben, Name: "Ben", Enabled: true}
@@ -206,7 +205,7 @@ func TestAnAccountHasAtMostOneExtensionInItsDepartment(t *testing.T) {
 }
 
 func TestPublicationAcknowledgesOnlyItsOwnGeneration(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		fixture := newFixture(t, db)
 		extension := fixture.extension("201", fixture.main)
 		var device int64
@@ -246,7 +245,7 @@ func TestPublicationAcknowledgesOnlyItsOwnGeneration(t *testing.T) {
 }
 
 func TestDevicePasswordsAreSealedAndShownOnRequest(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		x := f.extension("201", f.main)
 		var id int64
@@ -319,7 +318,7 @@ func (f *fixture) genericTrunk(name string) int64 {
 }
 
 func TestTrunksDIDsAndRules(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		wantProblem(t, f.try(func(tx *store.Tx) error {
@@ -426,7 +425,7 @@ func TestTrunksDIDsAndRules(t *testing.T) {
 }
 
 func TestRefusedRangesAndEmergencySettings(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		if err := f.s.SeedRefusedRanges(f.ctx); err != nil {
 			t.Fatal(err)
@@ -471,7 +470,7 @@ func TestRefusedRangesAndEmergencySettings(t *testing.T) {
 // to no department is open to every department in single-company mode and
 // to none in multi-company mode.
 func TestTrunkAccessFollowsOneRule(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		open := f.genericTrunk("Unassigned")
 		mainOnly := f.genericTrunk("Main only")

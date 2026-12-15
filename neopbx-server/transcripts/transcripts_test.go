@@ -646,10 +646,7 @@ func TestTheKeyIsSealed(t *testing.T) {
 // TestTranscriptsGoWithWhatTheyWereMadeOf: deleting a message or a
 // recording deletes its transcript, segments and summary.
 func TestTranscriptsGoWithWhatTheyWereMadeOf(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		if _, err := db.Migrate(context.Background()); err != nil {
-			t.Fatal(err)
-		}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		e := newEnv(t, db, func(s *speech.Settings) { s.TranscribeRecordings = true })
 		b := e.box(e.extension("201", 1), 1, voicemail.DeliveryNone)
 		m := e.message(b, 300, "")
@@ -682,10 +679,7 @@ func TestTranscriptsGoWithWhatTheyWereMadeOf(t *testing.T) {
 }
 
 func TestSearchKeepsToWhatThePersonMaySee(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		if _, err := db.Migrate(context.Background()); err != nil {
-			t.Fatal(err)
-		}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		e := newEnv(t, db, nil)
 		sales := e.department("Sales")
 		anna := e.extension("201", 1)

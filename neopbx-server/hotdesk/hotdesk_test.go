@@ -42,9 +42,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	calls, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +106,7 @@ func (f *fixture) allow(ext int64, pin string) {
 }
 
 func TestOnlyDeskPhonesAreSharedAndALoginNeedsThePermission(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		if err := f.try(func(tx *store.Tx) error { _, err := f.s.Enable(f.ctx, tx, f.aliceWeb, ""); return err }); !errors.Is(err, ErrDeviceKindRefused) {
 			t.Fatalf("a web caller was shared: %v", err)
@@ -161,7 +158,7 @@ func TestOnlyDeskPhonesAreSharedAndALoginNeedsThePermission(t *testing.T) {
 }
 
 func TestALoggedInPhoneRingsAndCallsForItsPersonInTheEngineAndInAsterisk(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	f.share(f.desk, "")
 	f.allow(f.alice, "4711")
 	f.tx(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, f.desk, f.alice); return err })
@@ -228,7 +225,7 @@ type engineWorld struct {
 }
 
 func newEngineWorld(t *testing.T) *engineWorld {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	w := &engineWorld{fixture: f, clk: clock.NewManual(time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC))}
 	w.ast = fake.New(w.clk, fake.Options{})
 	dests := engine.NewDestinations(30 * time.Second)
@@ -394,7 +391,7 @@ func TestTheLogoutTimeLogsThePhoneOutOnceADay(t *testing.T) {
 		t.Error("a login after today's logout time was logged out the same evening")
 	}
 
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	f.share(f.desk, "18:00")
 	f.allow(f.alice, "4711")
 	f.tx(func(tx *store.Tx) error { _, err := f.s.Login(f.ctx, tx, f.desk, f.alice); return err })
@@ -411,7 +408,7 @@ func TestTheLogoutTimeLogsThePhoneOutOnceADay(t *testing.T) {
 // another there is refused, "" switches it off, and the engine's directory
 // follows the table.
 func TestTheDialCodeFollowsTheFeatureCodeTable(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	if code, err := GetCode(f.ctx, f.db); err != nil || code != DefaultCode {
 		t.Fatalf("default %q %v", code, err)
 	}
