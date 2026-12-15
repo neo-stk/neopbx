@@ -196,6 +196,52 @@ windows() {
     [ ! -f "$(cygpath -u "$printer_data")/state.json" ] || fail "$1 left the printer state"
   }
 
+  # An update of the running app as the app starts it (P155): the helper waits until the app and a fax
+  # printer program from the install folder have ended, installs the next version, writes its result
+  # and starts the app again, in the tray as it was.
+  update_running() {
+    local dir="$1" next home pid winpid work fax
+    next="${version%.*}.$((${version##*.} + 1))"
+    bash tool/package_windows.sh "$next" >/dev/null
+    work="$(mktemp -d)"
+    cp "$packages/neopbx-desktop-$next-windows-x64.exe" "$work/"
+    home="$(mktemp -d)"
+    LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$dir/neopbx.exe" >"$home/out.log" 2>&1 &
+    pid=$!
+    started "$home/NeoPBX/logs" "$pid" "app before the update" "$home/out.log"
+    winpid="$(cat "/proc/$pid/winpid")"
+    # A fax printer program of the install folder that ends a while after the app
+    "$dir/neopbx-fax-printer.exe" serve --port=18698 --secret=updatewaitupdatewaitupdatewait00 >/dev/null 2>&1 &
+    fax=$!
+    local result
+    result="$(cygpath -w "$home")\\update-result"
+    dart run tool/update_install_script.dart "$winpid" "$(cygpath -w "$dir")" \
+      "$(cygpath -w "$work/neopbx-desktop-$next-windows-x64.exe")" "$next" "$result" --hidden >"$home/update.ps1"
+    ask_windows "Start-Process -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','$(cygpath -w "$home/update.ps1")'"
+    sleep 5
+    reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the update did not wait for the running app"
+    taskkill //PID "$winpid" >/dev/null 2>&1 || true
+    sleep 5
+    [ ! -f "$(cygpath -u "$result")" ] || fail "the update did not wait for the fax printer program: $(cat "$(cygpath -u "$result")")"
+    reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the update did not wait for the fax printer program"
+    taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
+    wait "$fax" 2>/dev/null || true
+    for _ in $(seq 1 180); do [ -f "$(cygpath -u "$result")" ] && break; sleep 1; done
+    [ -f "$(cygpath -u "$result")" ] || fail "the update left no result"
+    grep -q "^ok $next" "$(cygpath -u "$result")" || fail "the update ended with: $(cat "$(cygpath -u "$result")")"
+    reg query "$uninstall_key" //v DisplayVersion | grep "$next" >/dev/null || fail "Apps & features does not list $next after the update"
+    local back=0
+    for _ in $(seq 1 30); do
+      back="$(ask_windows "@(Get-CimInstance Win32_Process -Filter \"Name='neopbx.exe'\" | Where-Object { \$_.CommandLine -like '*--hidden*' }).Count")"
+      [ "${back//[$'\r\n ']/}" -gt 0 ] && break
+      sleep 1
+    done
+    [ "${back//[$'\r\n ']/}" -gt 0 ] || fail "the app did not come back in the tray after the update"
+    taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
+    taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
+    echo "installer: a running app updated to $next and came back in the tray"
+  }
+
   # The installer for one person, silently.
   local dir="$local_app_data/Programs/NeoPBX"
   MSYS_NO_PATHCONV=1 "$exe" /S
@@ -205,6 +251,7 @@ windows() {
   reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "Apps & features does not list $version"
   start "$dir/neopbx.exe" installer
   add_printer "$dir"
+  update_running "$dir"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
   [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"

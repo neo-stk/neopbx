@@ -15,6 +15,7 @@ import '../strip/strip_state.dart';
 import '../tray/tray_providers.dart';
 import 'desktop_updater.dart';
 import 'release_key.dart';
+import 'windows_install.dart';
 
 /// The version this build is, as its package was built
 /// (`--dart-define=NEOPBX_VERSION=1.2.3`); empty in a build that was not
@@ -39,22 +40,40 @@ String? installKind({String? executable, Map<String, String>? environment}) {
   return null;
 }
 
-typedef PackageInstaller = Future<bool> Function(File package, String kind);
+typedef PackageInstaller = Future<bool> Function(File package, String kind, AppVersion version);
 
 /// The command that starts the AppImage at [target] once the process [app]
-/// has ended: a small shell that waits for it.
-(String, List<String>) appImageRestart(int app, String target) => (
+/// has ended: a small shell that waits for it. [hidden]: in the tray, as
+/// the app was.
+(String, List<String>) appImageRestart(int app, String target, {bool hidden = false}) => (
   '/bin/sh',
-  ['-c', r'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$2"', 'neopbx-update', '$app', target],
+  [
+    '-c',
+    r'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; t="$2"; shift 2; exec "$t" "$@"',
+    'neopbx-update',
+    '$app',
+    target,
+    if (hidden) '--hidden',
+  ],
 );
 
 /// Starts a downloaded package the way its kind installs, and answers
-/// whether the app should quit for it.
-Future<bool> installPackage(File package, String kind) async {
+/// whether the app should quit for it. [hidden]: the app comes back in the
+/// tray, as it was.
+Future<bool> installPackage(File package, String kind, AppVersion version, {bool hidden = false}) async {
   switch (kind) {
     case 'exe':
-      // The installer replaces the app once it has quit, then starts it.
-      await Process.start(package.path, const ['/S', '--updated'], mode: ProcessStartMode.detached);
+      // A helper waits until the app and its fax printer program have ended, installs, and starts the
+      // app again (P155)
+      final script = windowsInstallScript(
+        app: pid,
+        dir: File(Platform.resolvedExecutable).parent.path,
+        package: package.path,
+        version: '$version',
+        result: windowsUpdateResult(),
+        hidden: hidden,
+      );
+      await Process.start(powershellExe, powershellArgs(script), mode: ProcessStartMode.detached);
       return true;
     case 'msi':
       await Process.start('msiexec', ['/i', package.path, '/qb', 'AUTOSTART=1'], mode: ProcessStartMode.detached);
@@ -80,7 +99,7 @@ Future<bool> installPackage(File package, String kind) async {
         rethrow;
       }
       // Started once this app has quit: started before, it would hand its start to the app still running
-      final (shell, args) = appImageRestart(pid, target);
+      final (shell, args) = appImageRestart(pid, target, hidden: hidden);
       await Process.start(shell, args, mode: ProcessStartMode.detached);
       return true;
     default:
@@ -269,7 +288,11 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
   );
 });
 
-final packageInstallerProvider = Provider<PackageInstaller>((ref) => installPackage);
+final packageInstallerProvider = Provider<PackageInstaller>(
+  (ref) =>
+      (package, kind, version) async =>
+          installPackage(package, kind, version, hidden: !await ref.read(desktopWindowProvider).visible()),
+);
 
 /// Whether the account may replace the running AppImage: its folder takes a
 /// new file (one in /opt or /usr/local/bin that root put there does not).
@@ -287,6 +310,12 @@ Future<bool> appImageReplaceable({Map<String, String>? environment}) async {
 }
 
 final appImageReplaceableProvider = Provider<Future<bool> Function()>((ref) => appImageReplaceable);
+
+/// Where the Windows install helper leaves its result for the next start;
+/// null elsewhere.
+final updateResultFileProvider = Provider<String?>(
+  (ref) => defaultTargetPlatform == TargetPlatform.windows ? windowsUpdateResult() : null,
+);
 
 /// Whether this Windows account is an administrator (also one whose rights
 /// wait behind the system's prompt): Windows' own whoami by its full path.
@@ -349,6 +378,10 @@ class Updates extends Notifier<UpdateState> {
   static const firstCheck = Duration(minutes: 1);
   static const between = Duration(hours: 6);
 
+  /// The version whose install did not go through in this run, or in the
+  /// helper's run before this start: not offered again until a newer one.
+  AppVersion? _failed;
+
   @override
   UpdateState build() {
     ref.onDispose(() {
@@ -356,6 +389,15 @@ class Updates extends Notifier<UpdateState> {
       unawaited(_afterCall?.cancel());
     });
     if (ref.watch(updaterProvider) != null) _timer = Timer(firstCheck, _tick);
+    // The install helper ran before this start: what did not go through is said in Settings
+    final file = ref.watch(updateResultFileProvider);
+    final left = file == null ? null : takeWindowsUpdateResult(file);
+    final failed = left == null ? null : AppVersion.parse(left.version);
+    if (left != null && failed != null) {
+      _failed = failed;
+      _log('install_failed', version: failed, reason: left.reason);
+      return UpdateState(failed: failed);
+    }
     return const UpdateState();
   }
 
@@ -401,6 +443,11 @@ class Updates extends Notifier<UpdateState> {
         return;
       }
       final ready = state.ready;
+      // The version that did not install stays said, and is not offered again
+      if (update != null && update.version == _failed) {
+        state = UpdateState(ready: ready, failed: _failed, checkedAt: DateTime.now());
+        return;
+      }
       if (ready != null && update != null && update.version == ready.update.version) {
         state = UpdateState(ready: ready, checkedAt: DateTime.now());
         return;
@@ -478,10 +525,11 @@ class Updates extends Notifier<UpdateState> {
       }
       final bool quit;
       try {
-        quit = await ref.read(packageInstallerProvider)(ready.file, updater.kind);
+        quit = await ref.read(packageInstallerProvider)(ready.file, updater.kind, ready.update.version);
       } on Object catch (e) {
         // Nothing replaced: the app and the fax printer go on, Settings says so, Quit quits
         await gate.resume();
+        _failed = ready.update.version;
         state = UpdateState(ready: ready, failed: ready.update.version, checkedAt: state.checkedAt);
         _log('install_failed', version: ready.update.version, reason: e.runtimeType.toString());
         return InstallOutcome.failed;

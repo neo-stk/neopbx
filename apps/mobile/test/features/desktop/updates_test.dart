@@ -585,7 +585,7 @@ void main() {
           updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
           desktopWindowProvider.overrideWithValue(window),
           callStateSourceProvider.overrideWithValue(calls),
-          packageInstallerProvider.overrideWithValue((file, kind) => installer(file, kind)),
+          packageInstallerProvider.overrideWithValue((file, kind, version) => installer(file, kind)),
           installGateProvider.overrideWithValue(gate),
           desktopPolicyProvider.overrideWith((ref) async => policy),
         ],
@@ -839,11 +839,12 @@ void main() {
     final dir = await Directory.systemTemp.createTemp('neopbx-appimage');
     addTearDown(() => dir.delete(recursive: true));
     final started = File('${dir.path}/started');
-    final target = File('${dir.path}/NeoPBX.AppImage')..writeAsStringSync('#!/bin/sh\ntouch "${started.path}"\n');
+    // It writes what it was started with: in the tray (--hidden), as the app was
+    final target = File('${dir.path}/NeoPBX.AppImage')..writeAsStringSync('#!/bin/sh\necho "\$@" > "${started.path}"\n');
     await Process.run('chmod', ['755', target.path]);
     // The app being replaced, still running
     final app = await Process.start('sleep', ['30']);
-    final (shell, args) = appImageRestart(app.pid, target.path);
+    final (shell, args) = appImageRestart(app.pid, target.path, hidden: true);
     await Process.start(shell, args, mode: ProcessStartMode.detached);
     await Future<void>.delayed(const Duration(seconds: 1));
     expect(started.existsSync(), isFalse, reason: 'started while the old app still runs');
@@ -853,6 +854,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     expect(started.existsSync(), isTrue, reason: 'not started after the old app ended');
+    for (var i = 0; i < 20 && started.readAsStringSync().trim().isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(started.readAsStringSync().trim(), '--hidden');
   }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
 }
 
