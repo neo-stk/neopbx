@@ -62,6 +62,7 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 			t.Errorf("fax events added to her webhook: %d %s", a.status, a.raw)
 		}
 		ines.do("PATCH", "/api/webhooks/"+calls, map[string]any{"name": "Call log"}).want(t, 200, "rename her webhook")
+		ines.do("PATCH", "/api/webhooks/"+calls, map[string]any{"url": recv.URL + "/calls"}).want(t, 200, "her webhook's new address")
 
 		// Max reads faxes in Sales only: a fax webhook of Sales, yes; of
 		// Support or of every department, no
@@ -89,6 +90,24 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 		faxes := owner.do("POST", "/api/webhooks", hook([]string{"fax.received"}, "")).want(t, 201, "owner's fax webhook").
 			data()["webhook"].(map[string]any)["id"].(string)
 		ines.do("PATCH", "/api/webhooks/"+faxes, map[string]any{"name": "Fax archive (old)"}).want(t, 200, "rename the owner's webhook")
+		// Where its fax events go is decided only by someone who may read
+		// faxes: the address, the networks, the secret (P151)
+		mine := newHookReceiver(t)
+		for _, c := range []struct {
+			what, method, path string
+			body               map[string]any
+		}{
+			{"address", "PATCH", "/api/webhooks/" + faxes, map[string]any{"url": mine.URL + "/hook"}},
+			{"networks", "PATCH", "/api/webhooks/" + faxes, map[string]any{"allowed_networks": []string{"127.0.0.0/8"}}},
+			{"secret", "POST", "/api/webhooks/" + faxes + "/secret", nil},
+		} {
+			if a := ines.do(c.method, c.path, c.body); a.status != 403 || a.code() != "webhook_events_not_allowed" {
+				t.Errorf("the %s of the owner's fax webhook by someone who may not read faxes: %d %s", c.what, a.status, a.raw)
+			}
+		}
+		if got := owner.do("GET", "/api/webhooks/"+faxes, nil).data(); got["url"] != recv.URL+"/hook" {
+			t.Errorf("the owner's fax webhook points elsewhere: %v", got["url"])
+		}
 		hooks.Emit(t.Context(), webhooks.TypeFaxReceived, sales, map[string]any{"subject": "Contract for Fernhill IT", "remote_number": "+493023125102"})
 		var delivery string
 		for deadline := time.Now().Add(10 * time.Second); delivery == ""; time.Sleep(20 * time.Millisecond) {
@@ -108,8 +127,14 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 		}
 		seen := ines.do("GET", "/api/webhooks/"+faxes+"/deliveries", nil).want(t, 200, "her list")
 		one := ines.do("GET", path, nil).want(t, 200, "her delivery")
-		again := ines.do("POST", path+"/redeliver", nil).want(t, 200, "her redelivery")
-		for what, a := range map[string]answer{"list": seen, "delivery": one, "redelivery": again} {
+		if a := ines.do("POST", path+"/redeliver", nil); a.status != 403 || a.code() != "webhook_events_not_allowed" {
+			t.Errorf("her redelivery of a fax: %d %s", a.status, a.raw)
+		}
+		owner.do("POST", path+"/redeliver", nil).want(t, 200, "the owner's redelivery")
+		if n := mine.count(); n != 0 {
+			t.Errorf("her receiver got %d requests", n)
+		}
+		for what, a := range map[string]answer{"list": seen, "delivery": one} {
 			if strings.Contains(string(a.raw), "Fernhill IT") || strings.Contains(string(a.raw), "23125102") {
 				t.Errorf("her %s shows the fax: %s", what, a.raw)
 			}
@@ -121,4 +146,11 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 			t.Errorf("her delivery does not say it happened: %v", d)
 		}
 	})
+}
+
+// count is how many requests the receiver got.
+func (h *hookReceiver) count() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.body)
 }

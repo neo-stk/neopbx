@@ -52,10 +52,16 @@ a webhook of every department needs it from the system role, one of a department
 | Security (sign-ins, tokens), audit entries | `audit.view` |
 | The link to Asterisk, `webhook.paused`, `webhook.test` | none |
 
-Without it, a new webhook or an added event type answers 403 `webhook_events_not_allowed`; moving a
-webhook to another department checks all its event types again. The delivery log still shows such
-deliveries, with their status, attempts, times and the receiver's status, but without the bodies
-(`body_hidden`), and the console says why.
+A webhook belongs to its department, not to the person who made it: it keeps its events when that
+person loses a permission, leaves the department or is deleted, and whoever has the integration
+permission there may change it. Deciding where its events go needs the permission over every event
+type it carries, checked at that moment (decision P151): changing its address or allowed networks,
+moving it to another department, making a new secret and redelivering a delivery. A new webhook or
+an added event type needs it for the types it names. Without it the change answers 403
+`webhook_events_not_allowed`. A new name, switching it on or off and the test button need only the
+integration permission. The delivery log still shows deliveries of a type the person may not read,
+with their status, attempts, times and the receiver's status, but without the bodies
+(`body_hidden`); the console says why and offers no redelivery for them.
 
 ## The request
 
@@ -228,11 +234,11 @@ event.
 | `GET /api/webhooks/{id}` | `neopbx webhooks show` | integration.view |
 | `PATCH /api/webhooks/{id}` | `neopbx webhooks update` | integration.edit and the events' permission, step-up for sessions |
 | `DELETE /api/webhooks/{id}` | `neopbx webhooks delete` | integration.edit, step-up for sessions |
-| `POST /api/webhooks/{id}/secret` | `neopbx webhooks rotate-secret` | integration.edit, step-up for sessions |
+| `POST /api/webhooks/{id}/secret` | `neopbx webhooks rotate-secret` | integration.edit and the permission over all its events, step-up for sessions |
 | `POST /api/webhooks/{id}/test` | `neopbx webhooks test` | integration.edit |
 | `GET /api/webhooks/{id}/deliveries` | `neopbx webhooks deliveries` | integration.view; the bodies need the events' permission |
 | `GET /api/webhooks/{id}/deliveries/{delivery_id}` | `neopbx webhooks delivery` | integration.view; the bodies need the events' permission |
-| `POST /api/webhooks/{id}/deliveries/{delivery_id}/redeliver` | `neopbx webhooks redeliver` | integration.edit |
+| `POST /api/webhooks/{id}/deliveries/{delivery_id}/redeliver` | `neopbx webhooks redeliver` | integration.edit and the permission over all its events |
 
 ```sh
 neopbx webhooks create --name "Ticket system" --target https://tickets.example.com/neopbx --events call.record,signin.failed

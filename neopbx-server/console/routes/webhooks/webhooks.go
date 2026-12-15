@@ -6,7 +6,10 @@
 // no step-up. The events carry people's data, so subscribing a webhook to
 // a group of events and reading the request bodies of its deliveries also
 // need the permission over that group's data in every department the
-// webhook reaches (decision P130, webhooks.ViewPermission).
+// webhook reaches (decision P130, webhooks.ViewPermission). A webhook
+// belongs to its department, not to whoever made it: changing where its
+// deliveries go (address, allowed networks, secret) and redelivering need
+// that permission for every event type it carries, at that moment (P151).
 package webhooks
 
 import (
@@ -293,10 +296,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return errAnswered
 		}
-		// Every event type when the webhook reaches another department,
-		// else the ones added
+		// Every event type when the webhook reaches another department or
+		// its deliveries go elsewhere (address, networks), else the ones
+		// added: whoever decides where the events go must be allowed to
+		// read all of them, now (P151)
 		check := input.Events
-		if input.DepartmentID == old.Department() {
+		if input.DepartmentID == old.Department() && input.URL == old.URL && slices.Equal(input.AllowedNetworks, old.AllowedNetworks) {
 			check = nil
 			for _, typ := range input.Events {
 				if !slices.Contains(old.Events, typ) {
@@ -354,13 +359,24 @@ func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 	}
 	var out WithSecret
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-		var err error
+		// A new secret lets its holder take the events as the receiver:
+		// only for whoever may read all of them (P151)
+		old, err := webhooks.Get(r.Context(), tx, id)
+		if err != nil {
+			return err
+		}
+		if !mayEvents(w, r, old.Events, old.Department()) {
+			return errAnswered
+		}
 		if out.Webhook, out.Secret, err = h.s.RotateSecret(r.Context(), tx, id); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "webhook.secret_rotated", TargetType: "webhook", TargetID: out.Webhook.ID,
 			DepartmentID: out.Webhook.Department(), Details: map[string]any{"name": out.Webhook.Name}})
 	})
+	if errors.Is(err, errAnswered) {
+		return
+	}
 	if err != nil {
 		problem(w, r, "rotate secret", err)
 		return
@@ -464,6 +480,16 @@ func (h *handlers) shown(r *http.Request, d webhooks.Delivery) webhooks.Delivery
 func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 	hook, id, ok := deliveryID(w, r)
 	if !ok {
+		return
+	}
+	// A redelivery sends the event again to wherever the webhook points
+	// now: only for whoever may read every event the webhook carries (P151)
+	wh, err := webhooks.Get(r.Context(), h.d.Store, hook)
+	if err != nil {
+		problem(w, r, "read webhook", err)
+		return
+	}
+	if !mayEvents(w, r, wh.Events, wh.Department()) {
 		return
 	}
 	d, err := h.s.Redeliver(r.Context(), hook, id)

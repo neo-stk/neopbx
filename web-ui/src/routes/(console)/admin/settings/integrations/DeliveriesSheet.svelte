@@ -10,7 +10,13 @@
 	import { listDeliveries, redeliver, type Delivery, type Webhook } from '#lib/api/webhooks.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { DELIVERY_KEY, DELIVERY_TONE, headerLines, prettyJSON } from '#lib/integrations/webhooks.ts';
+	import {
+		DELIVERY_KEY,
+		DELIVERY_TONE,
+		headerLines,
+		mayRedeliver,
+		prettyJSON
+	} from '#lib/integrations/webhooks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -140,7 +146,7 @@
 					{ label: t('webhooks.fact_error'), value: open.error }
 				]}
 			/>
-			{#if canRedeliver}
+			{#if mayRedeliver(canRedeliver, open)}
 				<div class="again">
 					<Button icon={ICONS.retry} busy={sending} onclick={() => open && void sendAgain(open)}
 						>{t('webhooks.redeliver')}</Button
