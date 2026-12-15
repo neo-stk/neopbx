@@ -478,6 +478,16 @@ func TestAttendedTransferByThePhone(t *testing.T) {
 	if got := s.b1.TransferStates(); !reflect.DeepEqual(got, []asterisk.TransferState{asterisk.TransferAnswered}) {
 		t.Errorf("bob's phone was told %v", got)
 	}
+	// The phone hears how the transfer went while the call it replaced
+	// is still up; that call ends after replacedLegGrace (#1270)
+	if s.b1.Calls() != 1 {
+		t.Errorf("right after the transfer bob has %d calls, want the replaced one", s.b1.Calls())
+	}
+	s.advance(replacedLegGrace - time.Millisecond)
+	if s.b1.Calls() != 1 {
+		t.Errorf("bob's replaced call ended before the grace: %d calls", s.b1.Calls())
+	}
+	s.advance(time.Millisecond)
 	if s.b1.Calls() != 0 {
 		t.Errorf("bob still has %d calls", s.b1.Calls())
 	}

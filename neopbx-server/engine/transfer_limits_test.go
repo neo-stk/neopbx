@@ -40,6 +40,8 @@ func joinRingingOutside(t *testing.T, h *routingHarness, byPhone bool, before fu
 	if got := h.b1.TransferStates(); reflect.DeepEqual(got, []asterisk.TransferState{asterisk.TransferDeclined}) {
 		return ErrTransferRefused
 	}
+	// The phone's replaced call ends after replacedLegGrace
+	h.advance(replacedLegGrace)
 	return nil
 }
 

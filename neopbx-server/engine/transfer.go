@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -366,6 +367,34 @@ func (c *Call) ringBack(u Extension, r *Leg) Application {
 	return NewRingExtension(u, t)
 }
 
+// replacedLegGrace is how long the call a phone's transfer replaced (the
+// call its REFER's Replaces names) stays up after the engine took the
+// transfer. Asterisk tells the phone how the transfer went in NOTIFYs it
+// sends on its own schedule after the engine reported the progress, and
+// phones end the replaced call themselves after the final one. Hanging
+// it up at once, while those were still going out, sometimes left the
+// transferring phone's dialog without answers (#1270).
+const replacedLegGrace = 2 * time.Second
+
+// hangUpReplacedLater takes y, the call a phone's transfer replaced, out
+// of the call's parties with result and hangs it up after
+// replacedLegGrace, unless the phone ended it first. The call's clean-up
+// leaves it alone until then.
+func (c *Call) hangUpReplacedLater(y *Leg, result LegResult) {
+	c.dropParty(y)
+	if c.holder == y {
+		c.holder = nil
+	}
+	y.Result = result
+	c.syncLeg(y)
+	y.heldBack = true
+	c.e.after(replacedLegGrace, func() {
+		y.heldBack = false
+		c.Hangup(y, asterisk.CauseNormal, result)
+		c.e.maybeRemove(c)
+	})
+}
+
 // letGo takes x out of the call's parties and hangs it up with result.
 func (c *Call) letGo(x *Leg, result LegResult) {
 	c.dropParty(x)
@@ -425,8 +454,14 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 			return err
 		}
 		t.guarded = true
-		y.Result = LegTransferred
-		c2.syncLeg(y)
+		if phone {
+			// The phone hears how the transfer went before its other
+			// call ends
+			c2.hangUpReplacedLater(y, LegTransferred)
+		} else {
+			y.Result = LegTransferred
+			c2.syncLeg(y)
+		}
 		c2.End(OutcomeCancelled, EndedByCaller, asterisk.CauseNormal)
 		return t.carryOut(phone)
 	}
@@ -536,7 +571,11 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 			c1.caller = r1
 		}
 		c1.parties = []*Leg{r1, r2}
-		c2.letGo(y, LegTransferred)
+		if phone {
+			c2.hangUpReplacedLater(y, LegTransferred)
+		} else {
+			c2.letGo(y, LegTransferred)
+		}
 	}
 	c1.openTalk()
 	c1.app = &Talk{Callee: r2}
