@@ -84,6 +84,9 @@ type Leg struct {
 	// hangupAsked is set when something other than the engine hung a
 	// callee leg up softly (see apply).
 	hangupAsked bool
+	// emergency: the leg goes to an emergency number (the emergency
+	// service); the call is an emergency call while one is on it.
+	emergency bool
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
@@ -190,6 +193,9 @@ func (l *Leg) gone(now time.Time) {
 	}
 	if l.Result == "" {
 		l.Result = resultFor(l)
+	}
+	if l.emergency && l.call != nil {
+		l.call.emergencyLegLeft(l)
 	}
 }
 
@@ -469,7 +475,8 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	switch d.Kind {
 	case DecideInternal:
 	case DecideEmergency:
-		c.rec.Direction, c.rec.Emergency, c.rec.Anonymous = DirectionEmergency, true, false
+		c.rec.Direction, c.rec.Anonymous = DirectionEmergency, false
+		c.becomeEmergency()
 		c.helpLineFor(d)
 		if !c.helpLine {
 			c.rec.To = Party{Number: d.Number}

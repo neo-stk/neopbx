@@ -59,8 +59,11 @@ When the call is answered the recorder applies the rules (below). When they say 
    A stop Asterisk refuses is asked once more the same way. Either way the span ends in the
    journal at the moment the stop was asked for, and its file is cut there, measured from the
    moment Asterisk started the file, so nothing it writes after that is kept. The cut goes into
-   the recording's row (`limit_ms`) at once, so a server that restarts while Asterisk still
-   writes cuts the file there too. A track that never reported its start has no place in the
+   the recording's row (`limit_ms`) in the same step that asks for the stop, before anything
+   else runs (the row itself is written in the step that starts the span), so a server that
+   stops right after, or restarts while Asterisk still writes, cuts the file there too. Only
+   when the database does not answer within two seconds does the service's queue write it
+   later. A track that never reported its start has no place in the
    file and is left out. While the answer is out, and when the stop still fails:
    - A party who leaves: the others go on talking. No second recording starts next to the one
      Asterisk may still be writing; a new one starts only once the stop worked.
@@ -70,7 +73,9 @@ When the call is answered the recorder applies the rules (below). When they say 
      stop was asked for. The next stop, by `*1` again or through the API, asks Asterisk again; no
      new recording starts while the old one runs (a `start` answers `recording_stop_failed`).
    - A transfer, park, join or merge waits for Asterisk's answer without holding up anything
-     else, and asks once more for a recording whose stop failed before. If the recording still
+     else, and asks once more for a recording whose stop failed before. The wait belongs to the
+     request: an API request that ends or times out before the wait is over gets its error and
+     nothing is carried out, and a phone that hangs up has its transfer refused. If the recording still
      runs, the change is refused (`recording_not_stopped` through the API, a declined transfer
      on a phone), both sides hear `recording.not_stopped`, and the call goes on with the parties
      it had, a consultation that still rings included; the rules then record them again in a
@@ -79,9 +84,13 @@ When the call is answered the recorder applies the rules (below). When they say 
      call never wait and are never refused or ended because of a recording: the stop is asked
      for, the call goes on at once, and the file is cut at that moment. The server logs a
      recording that could not be stopped as an error. A call that reaches an emergency number
-     by a transfer, a join or a merge is an emergency call from then on, recorded only by rules
-     with the direction `emergency`, as one dialled directly; their recording starts once the
-     old one has stopped.
+     by a transfer, a join or a merge is an emergency call while the emergency service is on
+     it, as one dialled directly: recorded only by rules with the direction `emergency`, and its
+     maximum duration and the other call limits stop. Their recording starts once the old one
+     has stopped; with a stop that never works, it never starts. When the emergency service
+     leaves a call that people stay on (a merge of three), it is an ordinary call again from
+     then on: the ordinary rules record it, and the call limits and a maximum duration apply,
+     counted from then.
 
 Asterisk writes 16-bit PCM WAV files at 8 kHz (`format=wav`) into the spool folder's `recording/`.
 When a span ended and every track finished, the service fetches the tracks over ARI
@@ -170,8 +179,11 @@ start again, and on-demand recording answers `call_is_fax`
   number ([own-devices.md](own-devices.md)): whoever answers there was not asked, also when the
   person who moved it gave the yes. The recording the yes started stops before they are bridged
   (`engine.MoveGuard`), the move waits for Asterisk's answer, and a stop that fails refuses the
-  move: the person at the number is hung up, the move ends `failed`, the call stays where it was
-  and hears `recording.not_stopped`. A recording by a rule or on demand goes on across the move.
+  move: the person at the number hears `unavailable.try_later` and is hung up, the move ends
+  `failed` (the record's move segment says `recording_not_stopped`), and the call stays where it
+  was and hears `recording.not_stopped`. Hanging up the old device while the move waits leaves
+  the call to the move. An emergency call's move never waits. A recording by a rule or on demand
+  goes on across the move as one recording.
 - A supervisor who barges in is recorded only if the rules record them, taken alone, without
   asking ([supervisor.md](supervisor.md)). A barge the recording refuses is told to the supervisor
   only.
