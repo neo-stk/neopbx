@@ -69,7 +69,11 @@ The engine's application `voicemail`:
    written its header, drops one shorter than the shortest message, writes it into the media folder
    (`voicemail/messages/<box>/<token>.wav`, mode 0640, folders 2750 like the rest of the media
    folder, #136), stores the row, queues the mails, writes the audit entry
-   `voicemail.message_received` and deletes the recording from Asterisk's folder. The call ends
+   `voicemail.message_received` and deletes the recording from Asterisk's folder. The message
+   names the caller on the line: after a transfer or a join, the one who was transferred to the
+   box, not whoever started the call. A colleague who took the call on their own mobile is named by
+   their extension, an outside party in E.164, and a caller who hid their number by no number and
+   no name, however they reached the box. The call ends
    with the outcome `voicemail`.
 
 On a number that listens for fax machines, a call whose fax machine is heard during the greeting,
@@ -97,8 +101,9 @@ What sends a call to a box:
 
 The dial code `*97` (feature `voicemail.menu` in the feature code table, changed under the dial
 codes) opens the menu at the caller's own box: without the PIN from its own devices when the box
-allows it, else after the PIN. From another phone, or through a DID that points at
-`voicemail_menu`, the caller enters the box's number and the PIN, each ended by #. An unknown box
+allows it, else after the PIN. From another phone, through a DID that points at `voicemail_menu`,
+or on a call that someone transferred, diverted, forwarded or parked there, the caller enters the box's
+number and the PIN, each ended by #. An unknown box
 is asked for its PIN all the same, so nobody learns which numbers have a box.
 
 - The PIN: digits only, the server's minimum length (4) to 12, nothing trivial (one digit repeated,

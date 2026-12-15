@@ -44,6 +44,7 @@ func sampleFlow() Document {
 		node("back", TypeGoBack, GoBackConfig{}).
 		node("german", TypeSetLanguage, SetLanguageConfig{Language: "de"}).
 		node("queue", TypeQueueStatus, QueueStatusConfig{QueueID: "1", WaitingVariable: "waiting"}).
+		node("agent", TypeAgentLogin, AgentLoginConfig{Action: "logout", QueueID: "1"}).
 		node("sales", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: "extension", ID: "1"}}).
 		node("outside", TypeTransfer, TransferConfig{Target: "number", Number: "+49302312{{5000 + 17}}"}).
 		node("bye", TypeDisconnect, DisconnectConfig{Prompts: []Item{{Prompt: "general.goodbye"}}}).
@@ -53,7 +54,7 @@ func sampleFlow() Document {
 		edge("xmas", "match", "rec").edge("xmas", "no_match", "menu").
 		edge("menu", "1", "ext").edge("menu", "2", "pin").edge("menu", "3", "voice").edge("menu", "timeout", "bye").edge("menu", "invalid", "bye").
 		edge("ext", "next", "tag").edge("tag", "next", "vip").edge("vip", "next", "consent").edge("consent", "next", "german").edge("german", "next", "queue").
-		edge("queue", "available", "sales").edge("queue", "busy", "sales").edge("queue", "nobody", "bye").edge("queue", "error", "bye").
+		edge("queue", "available", "agent").edge("agent", "done", "sales").edge("agent", "not_agent", "sales").edge("queue", "busy", "sales").edge("queue", "nobody", "bye").edge("queue", "error", "bye").
 		edge("pin", "valid", "lookup").edge("pin", "invalid", "count").edge("pin", "timeout", "bye").
 		edge("count", "next", "again").edge("again", "repeat", "pin").edge("again", "done", "bye").
 		edge("lookup", "ok", "known").edge("lookup", "error", "phonebook").

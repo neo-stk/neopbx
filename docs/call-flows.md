@@ -111,6 +111,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `show_caller_as` | phone system | `next` | Sets the caller's name the phones show from here, a template such as `VIP {{caller.name}}`: in the record, on the live call, on the phones of the call and on those it rings later. Whitespace folds to one space and other control characters are dropped, at most 80 characters. A lookup provider's name that arrives afterwards does not replace it |
 | `record_call` | phone system | `next` | `yes` records each answered conversation separately, subject to the parties' recording protections. Recording stops before a survey. `no` overrides automatic recording and stays in force across flows until the caller agrees to a new question. Leaving a message (`record`) and speaking to a `speech_input` step make separate recordings. The check warns (`record_without_yes`) when a path from silence or a wrong key leads to a recording step |
 | `queue_status` | phone system | `available`, `busy`, `nobody`, `error` | Goes on by a queue's agents: one free, all logged-in ones busy, or nobody logged in; keeps the callers waiting and the longest wait in seconds. A queue out of the flow's reach (another company's in multi-company mode) takes `error` without being read, also on a draft called from one's own phone |
+| `agent_login` | phone system | `done`, `not_agent` | Logs an extension in to a queue (`action` `login`) or out of it (`logout`), or of every queue it is an agent of when `queue_id` is empty, as the agent codes `*62` and `*63` do; the change counts as `call_flow` in the queue's history, and the audit entry names the extension, the call and the flow. It acts only for the extension whose own phone dialled the flow, on a call that came there directly: a call that was transferred, diverted, forwarded, picked up or parked on the way, or that the server placed for someone, changes nobody's log-in and takes `not_agent` (its trace says the call was handed on), as do a caller from outside, an extension that is no agent there, and a queue out of the flow's reach. A try in the designer logs nobody in or out |
 | `extension_status` | phone system | `next` | Keeps what an extension is doing in a variable |
 
 Prompts come from the catalogue group `flow` (`flow.say_number`, `flow.say_digits`,
@@ -129,9 +130,16 @@ the server's state, and it cannot loop.
   `\t`), numbers, `true`, `false`.
 - Operators: `+` (adds numbers, joins strings), `-`, `*`, `/`, `%`, comparisons, `&&`, `||`, `!`
   with the usual precedence and short-circuiting.
-- Names: the flow's variables and the built-in `caller.number`, `caller.name`, `call.id`,
-  `call.did`, `call.language`, `call.seconds` (how long the call has been going, waits included),
-  `flow.id`, `flow.version`.
+- Names: the flow's variables and the built-in `caller.number`, `caller.name`,
+  `caller.original`, `call.id`, `call.did`, `call.language`, `call.seconds` (how long the call has
+  been going, waits included), `flow.id`, `flow.version`. `caller.number` and `caller.name` are
+  the person on the line now: after a transfer or a join, the one who was transferred in, never
+  whoever started the call. A person of the phone system is named by their extension's number,
+  also one who took the call on their own mobile; a party from outside by the number in E.164
+  (`+493023125017`), however the line writes it; a caller who hid their number by no number and no
+  name, however they reached the flow. `caller.original` is the number the call started from; a
+  flow cannot set it. The webhook event of a flow carries the same caller as `caller.number` and
+  `caller.name`.
 - Functions: `len`, `upper`, `lower`, `trim`, `digits`, `contains`, `starts_with`, `ends_with`,
   `substr`, `replace`, `number`, `is_number`, `string`, `round`, `floor`, `ceil`, `abs`, `min`,
   `max`, `if`, and for the call's time in the flow's zone `hour`, `minute`, `weekday`, `day`,

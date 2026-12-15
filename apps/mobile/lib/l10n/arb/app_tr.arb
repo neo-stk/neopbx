@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "Faks yazıcısı",
   "desktopFaxSetup": "Yazıcıyı kur",
   "desktopFaxStateBusy": "Yazıcı kuruluyor",
+  "desktopFaxStateMove": "{name} eskisi gibi çalışıyor. Bir güncellemeyi tamamlamak için bir yönetici onu bir kez daha kurar.",
   "desktopFaxStateNeedsAdmin": "Hesabın yazıcı ekleyemez. Bir yönetici buna bir kez izin verebilir.",
   "desktopFaxStateNoSpooler": "Bu bilgisayarda yazdırma sistemi yok. Faks yazıcısını kullanmak için CUPS kur.",
   "desktopFaxStatePolicyOff": "Yöneticin faks yazıcısını kapattı.",

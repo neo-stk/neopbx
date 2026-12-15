@@ -97,7 +97,10 @@ func (m *menu) Enter(c *engine.Call) {
 		return
 	}
 	rec := c.Record()
-	if id, ok := parseID(rec.From.ExtensionID); ok {
+	// The own box and its rights only for the extension whose own phone
+	// dialled the menu, on a call that came here directly (P147a). A
+	// transferred, forwarded or parked call asks for the box and its PIN.
+	if id, ok := parseID(c.DialledBy()); ok {
 		m.callerExt = id
 		m.callerDev = c.Caller().Device
 	}

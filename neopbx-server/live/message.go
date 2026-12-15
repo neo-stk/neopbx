@@ -10,6 +10,7 @@ package live
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -166,6 +167,10 @@ type Audience struct {
 	// OwnOnly excludes sockets where an admin is viewing the account via
 	// "sign in as".
 	OwnOnly bool
+	// UnlessPermission, when set, skips accounts that hold it in
+	// Department: a call that leaves someone's own view is taken off it
+	// only where the department's calls are not shown anyway.
+	UnlessPermission string
 	// Reach, when set, also reaches every non-restricted account whose
 	// grants it accepts: a feature's own rule of who may see the thing
 	// (a fax box's, fax.Reaches).
@@ -288,6 +293,11 @@ type Call struct {
 	// says which box, which way and how far the fax got.
 	Kind string   `json:"kind"`
 	Fax  *CallFax `json:"fax"`
+
+	// onCall and ringsFor are who is on the call now and who it rings for
+	// (engine.CallSnapshot.OnCall and RingsFor): the call's audience and
+	// what the presence counts. They are not sent.
+	onCall, ringsFor []string
 }
 
 // The kinds of a call.
@@ -332,26 +342,24 @@ func KindOf(f *engine.FaxCall) string {
 	return KindVoice
 }
 
-// Extensions are the extensions taking part in the call.
+// Extensions are the extensions that see the call as their own: those on
+// it now and those it rings for (decision P144, engine.CallSnapshot.Audience).
+// A call event goes to them and to whoever may see calls of its department.
 func (c *Call) Extensions() []string {
-	var out []string
-	add := func(id string) {
-		for _, have := range out {
-			if have == id {
-				return
-			}
-		}
-		if id != "" {
+	out := []string{}
+	for _, id := range append(append([]string{}, c.onCall...), c.ringsFor...) {
+		if id != "" && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
-	add(c.From.ExtensionID)
-	add(c.To.ExtensionID)
-	if c.AnsweredBy != nil {
-		add(c.AnsweredBy.ExtensionID)
-	}
 	return out
 }
+
+// OnCall reports whether the extension is on the call now.
+func (c *Call) OnCall(ext string) bool { return slices.Contains(c.onCall, ext) }
+
+// RingsFor reports whether the call rings for the extension now.
+func (c *Call) RingsFor(ext string) bool { return slices.Contains(c.ringsFor, ext) }
 
 // Department is the call's department as a number, 0 for none.
 func (c *Call) Department() int64 { return parseID(c.DepartmentID) }
@@ -463,6 +471,7 @@ func CallOf(s engine.CallSnapshot, trunkName func(id string) string) Call {
 		TrunkID: s.TrunkID, Emergency: s.Emergency, HelpLine: s.HelpLine, OnHold: s.Held, From: partyOf(s.From), To: partyOf(s.To),
 		Ringing: s.Ringing, StartedAt: httpx.TimeOf(s.StartedAt), AnsweredAt: timeOrNil(s), EndedAt: endOrNil(s),
 		Outcome: string(s.Outcome), EndedBy: string(s.EndedBy), Kind: KindOf(s.Fax), Fax: CallFaxOf(s.Fax),
+		onCall: s.OnCall(), ringsFor: s.RingsFor(),
 	}
 	if s.State != engine.CallEnded {
 		c.Outcome, c.EndedBy = "", ""

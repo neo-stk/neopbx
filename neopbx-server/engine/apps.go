@@ -76,8 +76,9 @@ func (c *Call) StringValue(key string) string {
 // the call with no_route.
 func (c *Call) SendTo(ref Ref) { c.sendTo(ref) }
 
-// CallerNumber is the caller's number: E.164 for a call from the outside
-// world ("" when it was hidden), the extension for an internal call.
+// CallerNumber is the number of whoever started the call: E.164 for a
+// call from the outside world ("" when it was hidden), the extension for
+// an internal call. LineCaller is who is on the line now.
 func (c *Call) CallerNumber() string {
 	if c.rec.Direction == DirectionInbound {
 		if c.rec.Anonymous {
@@ -89,6 +90,47 @@ func (c *Call) CallerNumber() string {
 		return c.rec.From.Extension
 	}
 	return c.rec.From.Number
+}
+
+// LineParty is who is on the line now as the caller (Call.LineCaller).
+type LineParty struct {
+	// Number is the extension's number for a person of the phone system,
+	// also one who answered on their own mobile; E.164 for a party from
+	// outside; "" when the caller hid it, wherever they came from. Name is
+	// "" then too.
+	Number, Name string
+	// ExtensionID is set for a person of the phone system.
+	ExtensionID string
+	// Original: the one who started the call, no transfer since.
+	Original bool
+}
+
+// LineCaller is who is on the line now as the caller: after a transfer
+// the party who was transferred in, never whoever started the call (P147);
+// otherwise the one who started it.
+func (c *Call) LineCaller() LineParty {
+	l := c.caller
+	if l == nil || len(c.legs) == 0 || l == c.legs[0] {
+		name := c.rec.From.Name
+		if c.rec.Anonymous {
+			name = ""
+		}
+		return LineParty{Number: c.CallerNumber(), Name: name, ExtensionID: c.rec.From.ExtensionID, Original: true}
+	}
+	switch {
+	case l.anonymous:
+		return LineParty{}
+	case l.mobileOf.ID != "":
+		return LineParty{Number: l.mobileOf.Number, Name: l.mobileOf.Name, ExtensionID: l.mobileOf.ID}
+	}
+	p := c.partyOf(l)
+	if p.Extension != "" {
+		return LineParty{Number: p.Extension, Name: p.Name, ExtensionID: p.ExtensionID}
+	}
+	if l.e164 != "" {
+		p.Number = l.e164
+	}
+	return LineParty{Number: p.Number, Name: p.Name}
 }
 
 // DepartmentID is the department the call belongs to: the DID's for a
