@@ -538,6 +538,12 @@ func TestAMenuSendsACallOnOnlyWithinItsCompany(t *testing.T) {
 				t.Fatalf("Bob in the %s rings: %v", where, h.bob.Ringing())
 			}
 			if where == "another company" {
+				// The menu answered the caller: they hear why before the
+				// end, as a queue's caller does (#1484)
+				h.advance(5 * time.Second)
+				if !strings.Contains(strings.Join(h.ast.Actions(), "\n"), "tone:congestion") {
+					t.Errorf("the refused caller heard nothing: %v", h.plays())
+				}
 				if rec := h.record("c1"); rec.EndedAt.IsZero() || rec.Outcome != engine.OutcomeNoRoute {
 					t.Fatalf("the call did not end: %s", rec.Outcome)
 				}
