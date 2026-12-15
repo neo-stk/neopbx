@@ -278,6 +278,26 @@ var directoryNames = []string{"dn", "previous_dn", "account_dn", "sign_in_dn"}
 
 var directoryIDs = []string{"entry_id", "entry_id_now", "previous_entry_id", "account_entry_id", "sign_in_entry_id"}
 
+// ForViewer is the row as a viewer sees it: in full when their audit
+// permission reaches every department, else as ForDepartment. The audit
+// list, the audit report and its export all go by it (decision P151a).
+func ForViewer(r Row, all bool) Row {
+	if all {
+		return r
+	}
+	return r.ForDepartment()
+}
+
+// AddressSQL is the audit row's address column as a viewer may see it, for
+// a query: the column itself when their audit permission reaches every
+// department, else an empty text, as ForDepartment leaves the address out.
+func AddressSQL(col string, all bool) string {
+	if all {
+		return col
+	}
+	return "''"
+}
+
 // ForDepartment is the row as someone sees it whose audit permission
 // reaches only some departments, such as a department's manager: who did
 // what to whom, when and with which stated reason, but not the address

@@ -180,3 +180,48 @@ func TestEveryDirectoryEntryAboutAMemberReachesItsDepartment(t *testing.T) {
 		}
 	})
 }
+
+// What a department's manager may not see in the audit list, the audit
+// report and its export hide the same way (decision P151a): the address
+// an administrator signed in as a member from.
+func TestTheAuditReportAndItsExportHideWhatTheListHides(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, nil)
+		owner := server.setup()
+		sales := server.department(owner, "Sales")
+		server.addUser(owner, "salesboss", sales, "manager")
+		member := server.addUser(owner, "lena", sales, "user")
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/impersonation/start", map[string]any{"user_id": member, "reason": "Check her voicemail"}).want(t, 200, "sign in as")
+		owner.do("POST", "/api/impersonation/stop", nil).want(t, 200, "stop")
+		query := "?action=impersonation&from=2026-06-01&to=2027-06-30&time_zone=UTC"
+		addresses := func(c *client) []string {
+			var out []string
+			for _, raw := range c.do("GET", "/api/reports/audit"+query, nil).want(t, 200, "audit report").items() {
+				out = append(out, raw.(map[string]any)["address"].(string))
+			}
+			return out
+		}
+		ownerAddresses := addresses(owner)
+		if len(ownerAddresses) != 2 || ownerAddresses[0] == "" {
+			t.Fatalf("the owner's report: %v", ownerAddresses)
+		}
+		manager := server.login("salesboss", "salesboss-password", "192.0.2.156")
+		got := addresses(manager)
+		if len(got) != 2 {
+			t.Fatalf("the manager's report: %v", got)
+		}
+		for _, a := range got {
+			if a != "" {
+				t.Errorf("the manager's report shows the address %q", a)
+			}
+		}
+		csv := manager.do("GET", "/api/reports/audit/export"+query, nil)
+		if csv.status != 200 || !strings.Contains(string(csv.raw), "impersonation.started") {
+			t.Fatalf("the manager's export: %d %s", csv.status, csv.raw)
+		}
+		if strings.Contains(string(csv.raw), ownerAddresses[0]) {
+			t.Errorf("the manager's export shows the address %s:\n%s", ownerAddresses[0], csv.raw)
+		}
+	})
+}

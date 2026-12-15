@@ -574,7 +574,8 @@ Deletion uses the memberships before removal. Someone whose audit.view reaches o
 departments reads who did what to their members, when, and the stated reason, but not the address
 the change came from (`ip` is empty) and no names or ids of directory entries (`dn`,
 `previous_dn` and the entry ids are left out), which may be another department's people (decision
-P151).
+P151). The audit report and its export (`GET /api/reports/audit`, `/export`) leave the address out
+for them the same way; `auditlog.ForViewer` decides it for all three (P151a).
 An account without a department gets one server-wide entry. Entries are kept 365 days.
 
 ## Local commands
