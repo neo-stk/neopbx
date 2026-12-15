@@ -211,6 +211,23 @@ class AppVersion implements Comparable<AppVersion> {
 
 // ---- Releases ---------------------------------------------------------------
 
+/// Whether a package built for [packageArch] runs on this computer's
+/// [arch] (x64 or arm64): the package scripts write x86_64 or amd64 for
+/// x64, aarch64 for arm64, and one universal disk image for both on macOS.
+bool archFits(String packageArch, String arch, String os) {
+  final a = switch (packageArch.toLowerCase()) {
+    'x64' || 'x86_64' || 'amd64' => 'x64',
+    'arm64' || 'aarch64' => 'arm64',
+    'universal' when os == 'macos' => arch,
+    _ => '',
+  };
+  return a == arch;
+}
+
+/// Whether a package's file name is of this install's kind (exe, msi, dmg,
+/// deb, rpm, appimage), whatever the case of its ending (.AppImage).
+bool kindFits(String name, String kind) => name.toLowerCase().endsWith('.${kind.toLowerCase()}');
+
 /// One package of a release, as the manifest names it.
 @immutable
 class UpdatePackage {
@@ -366,7 +383,7 @@ class DesktopUpdater {
     final m = _parseManifest(manifest);
     if (m.$1 != bestVersion) throw UpdateException(UpdateProblem.badManifest, 'version ${m.$1} in ${best['tag_name']}');
     if (m.$3 && !prerelease) throw UpdateException(UpdateProblem.badManifest, 'pre-release ${m.$1}');
-    final package = m.$2.where((p) => p.os == os && p.arch == arch && p.name.endsWith('.$kind')).firstOrNull;
+    final package = m.$2.where((p) => p.os == os && archFits(p.arch, arch, os) && kindFits(p.name, kind)).firstOrNull;
     if (package == null) throw UpdateException(UpdateProblem.noPackage, '$os $arch $kind');
     final url = asset(package.name);
     if (url == null) throw UpdateException(UpdateProblem.noPackage, package.name);
@@ -374,7 +391,9 @@ class DesktopUpdater {
     return AvailableUpdate(version: bestVersion, package: package, url: url, notes: notes is String ? notes : '');
   }
 
-  /// The manifest's version, packages and whether it is a pre-release.
+  /// The manifest's version, packages and whether it is a pre-release. A
+  /// package entry the app cannot use (a name, size or hash of another
+  /// shape) is left out; the others stay (P155).
   (AppVersion, List<UpdatePackage>, bool) _parseManifest(Uint8List data) {
     final Object? raw;
     try {
@@ -393,10 +412,10 @@ class DesktopUpdater {
     }
     final out = <UpdatePackage>[];
     for (final f in files) {
-      if (f is! Map<String, Object?>) throw const UpdateException(UpdateProblem.badManifest, 'file');
+      if (f is! Map<String, Object?>) continue;
       final name = f['name'], os = f['os'], arch = f['arch'], size = f['size_bytes'], sum = f['sha256'];
       if (name is! String ||
-          !RegExp(r'^neopbx-desktop-[a-z0-9.-]{1,120}$').hasMatch(name) ||
+          !RegExp(r'^neopbx-desktop-[A-Za-z0-9._-]{1,120}$').hasMatch(name) ||
           os is! String ||
           arch is! String ||
           size is! int ||
@@ -404,7 +423,7 @@ class DesktopUpdater {
           size > 1024 * 1024 * 1024 ||
           sum is! String ||
           !RegExp(r'^[0-9a-f]{64}$').hasMatch(sum)) {
-        throw const UpdateException(UpdateProblem.badManifest, 'file');
+        continue;
       }
       out.add(UpdatePackage(name: name, os: os, arch: arch, size: size, sha256: sum));
     }

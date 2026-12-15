@@ -304,6 +304,89 @@ void main() {
       expect(await _problem(() => unsaid.updater().check(prerelease: true)), UpdateProblem.badManifest);
     });
 
+    test(
+      'the packages main builds are found on each system, and an entry the app cannot use leaves the rest',
+      () async {
+        // The names the package scripts write (tool/package_windows.sh, package_macos.sh, package_linux.sh)
+        final names = {
+          ('windows', 'x64', 'exe'): 'neopbx-desktop-1.1.0-windows-x64.exe',
+          ('windows', 'x64', 'msi'): 'neopbx-desktop-1.1.0-windows-x64.msi',
+          ('macos', 'universal', 'dmg'): 'neopbx-desktop-1.1.0-macos-universal.dmg',
+          ('linux', 'amd64', 'deb'): 'neopbx-desktop-1.1.0-linux-amd64.deb',
+          ('linux', 'x86_64', 'rpm'): 'neopbx-desktop-1.1.0-linux-x86_64.rpm',
+          ('linux', 'x86_64', 'appimage'): 'neopbx-desktop-1.1.0-linux-x86_64.AppImage',
+          ('linux', 'aarch64', 'appimage'): 'neopbx-desktop-1.1.0-linux-aarch64.AppImage',
+        };
+        final files = <String, Uint8List>{};
+        final manifest = utf8.encode(
+          jsonEncode({
+            'schema_version': 1,
+            'product': 'neopbx-desktop',
+            'version': '1.1.0',
+            'prerelease': false,
+            'files': [
+              // One the app cannot use: it is left out, the others are not
+              {'name': '../evil', 'os': 'windows', 'arch': 'x64', 'size_bytes': 1, 'sha256': 'x'},
+              for (final MapEntry(key: (os, arch, _), value: name) in names.entries)
+                {
+                  'name': name,
+                  'os': os,
+                  'arch': arch,
+                  'size_bytes': (files[name] = Uint8List.fromList(utf8.encode(name))).length,
+                  'sha256': '${sha256.convert(files[name]!)}',
+                },
+            ],
+          }),
+        );
+        const base = 'https://objects.githubusercontent.com/desktop-v1.1.0';
+        source.files['$base/manifest.json'] = Uint8List.fromList(manifest);
+        source.files['$base/manifest.json.sig'] = Uint8List.fromList(
+          ed.sign(source.keys.privateKey, Uint8List.fromList(manifest)),
+        );
+        for (final e in files.entries) {
+          source.files['$base/${e.key}'] = e.value;
+        }
+        source.releases.add({
+          'tag_name': 'desktop-v1.1.0',
+          'draft': false,
+          'prerelease': false,
+          'assets': [
+            for (final n in ['manifest.json', 'manifest.json.sig', ...files.keys])
+              {'name': n, 'browser_download_url': '$base/$n'},
+          ],
+        });
+        Future<String?> found(String os, String arch, String kind) async => (await DesktopUpdater(
+          current: AppVersion.parse('1.0.0')!,
+          os: os,
+          arch: arch,
+          kind: kind,
+          fetch: source.fetch,
+          open: source.open,
+          key: source.publicKey,
+        ).check())?.package.name;
+        expect(await found('windows', 'x64', 'exe'), names[('windows', 'x64', 'exe')]);
+        expect(await found('windows', 'x64', 'msi'), names[('windows', 'x64', 'msi')]);
+        expect(await found('macos', 'arm64', 'dmg'), names[('macos', 'universal', 'dmg')]);
+        expect(await found('macos', 'x64', 'dmg'), names[('macos', 'universal', 'dmg')]);
+        expect(await found('linux', 'x64', 'deb'), names[('linux', 'amd64', 'deb')]);
+        expect(await found('linux', 'x64', 'rpm'), names[('linux', 'x86_64', 'rpm')]);
+        expect(await found('linux', 'x64', 'appimage'), names[('linux', 'x86_64', 'appimage')]);
+        expect(await found('linux', 'arm64', 'appimage'), names[('linux', 'aarch64', 'appimage')]);
+        // Nothing for another system: the universal image is macOS's alone
+        expect(await _problem(() => found('linux', 'arm64', 'dmg')), UpdateProblem.noPackage);
+        expect(await _problem(() => found('windows', 'arm64', 'exe')), UpdateProblem.noPackage);
+        // The system is checked too: the Windows installer is nothing for Linux on the same processor
+        expect(await _problem(() => found('linux', 'x64', 'exe')), UpdateProblem.noPackage);
+        // A list signed for another product (the server's) is refused
+        final server = utf8.encode(utf8.decode(manifest).replaceFirst('"neopbx-desktop"', '"neopbx-server"'));
+        source.files['$base/manifest.json'] = Uint8List.fromList(server);
+        source.files['$base/manifest.json.sig'] = Uint8List.fromList(
+          ed.sign(source.keys.privateKey, Uint8List.fromList(server)),
+        );
+        expect(await _problem(() => found('windows', 'x64', 'exe')), UpdateProblem.badManifest);
+      },
+    );
+
     test('a changed manifest, another key, a wrong version, another system, a changed package: refused', () async {
       source.release('1.1.0');
       final manifestUrl = source.files.keys.firstWhere((k) => k.endsWith('manifest.json'));
