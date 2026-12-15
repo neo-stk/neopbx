@@ -145,7 +145,10 @@ It is asked on every internal call path:
   ring group overflows and every later destination resolve: `ErrUnreachable`;
 - `Call.Forward`: the forward is refused with the segment result `refused`;
 - ring groups, paging groups and queues leave out members and agents of another company, and a
-  paging group or intercom scope "everyone" means everyone of the company.
+  paging group or intercom scope "everyone" means everyone of the company;
+- a queue sends a caller on (maximum wait, full, no agents) only to a destination of its own
+  company, also a call without a company of its own, such as one a call flow handed over; else
+  the call ends as without a destination.
 - a fax sent to the internal number of another company's fax box is refused
   (`fax_recipient_invalid`).
 

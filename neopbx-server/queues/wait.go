@@ -145,7 +145,7 @@ func (a *waitApp) leaveAt(c *engine.Call, ref engine.Ref, why string) {
 	c.OpenSegmentFor(SegmentWait, a.cl.q.ref(), "", "")
 	c.CloseSegment(why)
 	a.m.publish(a.cl.q)
-	if ref.IsZero() || a.m.dests == nil {
+	if ref.IsZero() || a.m.dests == nil || !reaches(c, a.cl.q, ref) {
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
 	}
