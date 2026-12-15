@@ -97,7 +97,9 @@ func (m *menu) Enter(c *engine.Call) {
 		return
 	}
 	rec := c.Record()
-	if id, ok := parseID(rec.From.ExtensionID); ok {
+	// The person on the line now, also after a transfer (P147): their
+	// extension's box and rights, never those of whoever started the call
+	if id, ok := parseID(c.LineExtensionID()); ok {
 		m.callerExt = id
 		m.callerDev = c.Caller().Device
 	}
