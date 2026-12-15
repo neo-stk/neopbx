@@ -449,7 +449,7 @@ describe('attentionCopy describes each condition', () => {
 			},
 			title: 'Callers on hold hear no music',
 			detail:
-				"Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.",
+				'Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.',
 			action: 'Open music on hold'
 		},
 		{
