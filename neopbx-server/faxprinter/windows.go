@@ -183,13 +183,18 @@ var windowsSpoolOfAccount = []string{
 	"  }",
 	"  $port",
 	"}",
-	// Whether a printer's descriptor gives the account print (0x8) and delete (0x10000) rights directly.
-	// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text
-	// (as numbers: -band on AceFlags, an enum of bytes, fails with "Specified cast is not valid";
-	// AccessAllowed is 0, InheritOnly 8)
+	// Whether a printer's descriptor is the account's: it gives the account print (0x8) and delete
+	// (0x10000) rights directly, and no other account the print right. Besides the account only the
+	// system, the account's app containers (AC) and the administrators (whom an interrupted elevated
+	// step leaves with full rights, TakeRights) may print. A printer whose descriptor cannot be read is
+	// not the account's. Windows writes a descriptor's rights in its own order, so the ACEs are read,
+	// not matched as text (as numbers: -band on AceFlags, an enum of bytes, fails with "Specified cast
+	// is not valid"; AccessAllowed is 0, InheritOnly 8)
 	"function IsAccounts($name, $sid) {",
-	"  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor([NeoPbxPrinterRights]::Get($name))",
-	"  @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq $sid -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count -gt 0",
+	"  try { $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor([NeoPbxPrinterRights]::Get($name)) } catch { return $false }",
+	"  $direct = @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and ([int]$_.AceFlags -band 8) -eq 0 })",
+	"  $others = @($direct | Where-Object { ([int64]$_.AccessMask -band 0x8) -ne 0 -and @($sid, 'S-1-5-18', 'S-1-15-2-1', 'S-1-5-32-544') -notcontains $_.SecurityIdentifier.Value })",
+	"  $others.Count -eq 0 -and @($direct | Where-Object { $_.SecurityIdentifier.Value -eq $sid -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count -gt 0",
 	"}",
 	// The account's descriptor leaves administrators no right but to read and change it (P146a): an
 	// elevated step on such a printer first adds full rights for the administrators to it, and sets the
@@ -257,8 +262,9 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  $oldPort = OldPortOf "+PSQuote(r.SID),
 		// The account's printer from before the move (P140b), on its roaming AppData's spool file (the
 		// profile's, or a redirected one), is pointed at the local folder, not replaced: its queue and
-		// whatever waits in it stay. Only a printer whose descriptor is the account's
-		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_.Name "+PSQuote(r.SID)+" }) | Select-Object -First 1",
+		// whatever waits in it stay. Only a printer whose descriptor is the account's, and never one on
+		// a local AppData's spool file, which is where every account's printer is set up now
+		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and $_.PortName -notlike '*\\AppData\\Local\\NeoPBX\\fax-printer\\spool\\printout.pdf' -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_.Name "+PSQuote(r.SID)+" }) | Select-Object -First 1",
 		"  $added = $false",
 		"  if ($moving) {",
 		"    TakeRights $moving.Name",

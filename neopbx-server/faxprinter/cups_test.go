@@ -446,7 +446,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	// #1722 A6: the move takes only a NeoPBX Fax printer, and an inherit-only ACE of the account does not make
 	// a printer the account's
 	if !strings.Contains(script, "$moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ") ||
-		!strings.Contains(script, "-and ([int]$_.AceFlags -band 8) -eq 0 -and") {
+		!strings.Contains(script, "[int]$_.AceType -eq 0 -and ([int]$_.AceFlags -band 8) -eq 0 }") {
 		t.Fatalf("the move's choice of printer: %s", script)
 	}
 	if !strings.Contains(remove, "    TakeRights $p.Name\n    Remove-Printer -Name $p.Name") {
@@ -457,8 +457,13 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	repoint := "  if ($moving) {\n    TakeRights $moving.Name\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
 		"    Set-Printer -Name $moving.Name -PortName $port\n    $name = $moving.Name"
 	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_.Name 'S-1-5-21-1' }) | Select-Object -First 1") ||
-		!strings.Contains(script, "$_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf'") {
+		!strings.Contains(script, "$_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf'") ||
+		!strings.Contains(script, "$_.PortName -notlike '*\\AppData\\Local\\NeoPBX\\fax-printer\\spool\\printout.pdf'") {
 		t.Fatalf("the move: %s", script)
+	}
+	// A descriptor that cannot be read, or that lets another account print, is not the account's
+	if !strings.Contains(script, "} catch { return $false }") || !strings.Contains(script, "@($sid, 'S-1-5-18', 'S-1-15-2-1', 'S-1-5-32-544') -notcontains $_.SecurityIdentifier.Value") {
+		t.Fatalf("the descriptor check: %s", script)
 	}
 	if i, j := strings.Index(script, "if ($moving) {"), strings.Index(script, "Remove-Printer -Name $name"); i < 0 || j < i || !strings.Contains(script[i:j], "} else {") {
 		t.Fatalf("the moved printer could be removed: %s", script)
