@@ -16969,7 +16969,7 @@
           "name": "country",
           "in": "body",
           "type": "string",
-          "help": "the site's own country for emergency numbers and tones, such as AT; empty for the server's (neopbx sites countries)"
+          "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
         },
         {
           "name": "enabled",
@@ -17018,7 +17018,7 @@
           "name": "country",
           "in": "body",
           "type": "string",
-          "help": "the site's own country for emergency numbers and tones, such as AT; empty for the server's (neopbx sites countries)"
+          "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
         },
         {
           "name": "enabled",
