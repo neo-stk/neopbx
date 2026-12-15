@@ -888,7 +888,29 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 			return
 		}
 	}
+	if c.giveUpWithTone(outcome) {
+		c.refusalTone = true
+		c.Enter(&refusalTone{outcome: outcome, cause: cause})
+		return
+	}
 	c.End(outcome, EndedBySystem, cause)
+}
+
+// giveUpWithTone reports whether a call that GiveUp ends hears why first:
+// a caller whose channel a voice menu, a call flow or a queue answered,
+// whom nobody took and nobody told why. An answered call that ends in
+// silence tells the caller nothing, because their network plays no tone
+// for it (#1484). They hear the same as a caller of a listening line:
+// that the person or nobody is available, or the busy or congestion tone.
+func (c *Call) giveUpWithTone(outcome Outcome) bool {
+	if c.refusalTone || c.saidWhy || c.fax || !c.rec.AnsweredAt.IsZero() || !refusalSounds(outcome) {
+		return false
+	}
+	if c.caller == nil || c.caller.Gone || c.caller.left || c.caller.State != LegUp {
+		return false
+	}
+	_, refusing := c.app.(*refusalTone)
+	return !refusing
 }
 
 // PickedUp reports whether a call pickup took this call while it rang.

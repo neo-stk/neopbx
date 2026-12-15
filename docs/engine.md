@@ -332,6 +332,12 @@ congestion tone, and then ends the call with the outcome and cause it was given,
 the listening. An application that told the caller why the call ends (the goodbye of a meeting's
 dial-in) calls `Call.SaidWhy` first, and the call then ends without `refusalTone`.
 
+The same goes for a caller whose channel an application answered (a voice menu, a call flow, a
+queue) and whom nobody took: when `Call.GiveUp` ends such a call (no answer, busy, unavailable,
+no route), the caller hears why through `refusalTone` first, because an answered call that ends in
+silence tells them nothing (#1484). A caller nobody answered still gets their network's tone, and
+an application that told them why itself (`Call.SaidWhy`) adds nothing.
+
 An application that records the caller (voicemail, a call flow's record step, a conference name)
 drops what it recorded when the call turns into a fax (`Call.FaxCall` in its `Leave`) with
 `Call.DiscardRecording`, which cancels a live recording, removes the stored file (Asterisk ends and

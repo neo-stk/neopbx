@@ -23,7 +23,7 @@ func TestTheQueueSaysAnAgentIsFreeOnceTheCallIsOver(t *testing.T) {
 	if !ag[0].Ringing() {
 		t.Fatal("the agent does not ring")
 	}
-	h.advance(11 * time.Second)
+	h.advance(15 * time.Second)
 	if k[0].Calls() != 0 {
 		t.Fatal("the caller still waits")
 	}
