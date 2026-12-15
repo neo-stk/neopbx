@@ -395,3 +395,25 @@ func TestSecondFactorLimitFollowsItsOption(t *testing.T) {
 		}
 	}
 }
+
+func TestForgiveTakesBackOneCountedRequest(t *testing.T) {
+	l := New(Config{Name: "jobs", WindowMs: 60_000, Max: 2, Key: func(r *http.Request) string { return "one" }})
+	handler := func() int {
+		w := httptest.NewRecorder()
+		if !l.Allow(w, httptest.NewRequest("POST", "/", nil)) {
+			return w.Code
+		}
+		return 200
+	}
+	for range 5 {
+		if code := handler(); code != 200 {
+			t.Fatalf("a forgiven request still counted: %d", code)
+		}
+		l.Forgive(httptest.NewRequest("POST", "/", nil))
+	}
+	handler()
+	handler()
+	if code := handler(); code != 429 {
+		t.Fatalf("over the limit: %d, want 429", code)
+	}
+}

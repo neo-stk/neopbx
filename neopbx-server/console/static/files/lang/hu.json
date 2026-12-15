@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Az egyik értesítés nem létezik.",
     "mail_password_required": "Írd be újra a jelszót, ha a gazdagépet, a portot vagy a felhasználónevet módosítod. A tárolt jelszó csak ahhoz a szerverhez megy, amelyhez megadták.",
     "mail_port_invalid": "A port 1 és 65535 közötti szám legyen.",
+    "mail_relay_needs_console": "Egy API-token csak a feladót és az értesítéseket módosíthatja. A levelezőszervert, a portot, a kapcsolat típusát, a felhasználónevet és a jelszót a konzolban módosítsa.",
     "mail_security_invalid": "A kapcsolat STARTTLS, TLS vagy semmi lehet.",
     "mail_template_key_invalid": "Ez a szöveg nem tartozik ehhez a levélhez.",
     "mail_template_no_variables": "Ez a szöveg nem használhat változókat.",
