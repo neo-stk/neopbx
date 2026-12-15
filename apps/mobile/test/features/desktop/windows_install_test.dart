@@ -74,4 +74,53 @@ void main() {
     expect(takeWindowsUpdateResult(file.path), isNull, reason: 'a done install is nothing to say');
     expect(takeWindowsUpdateResult(file.path), isNull, reason: 'gone');
   });
+
+  test('the administrator\'s raised step checks a copy in a folder only administrators can write, then installs', () {
+    final first = windowsRaisedInstallScript(
+      app: 4242,
+      dir: r'C:\Program Files\NeoPBX',
+      source: r'C:\Users\clara\AppData\Local\Temp\neopbx-update-1',
+      name: 'neopbx-desktop-1.1.0-windows-x64.msi',
+      version: '1.1.0',
+      result: r'C:\ProgramData\NeoPBX\update-result-7',
+    );
+    int at(String what) {
+      final i = first.indexOf(what);
+      expect(i, greaterThan(0), reason: what);
+      return i;
+    }
+
+    // In this order: the folder made administrators' only, the copy, the check by the installed program,
+    // the other sessions, and only then the part that installs
+    final lock = at(r"/inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'");
+    final copy = at('Copy-Item -LiteralPath');
+    final check = at(r"& (Join-Path 'C:\Program Files\NeoPBX' 'neopbx-fax-printer.exe') check-update --dir $work");
+    final others = at(r'Where-Object { $_.SessionId -ne $mine }');
+    final second = at('Start-Process -WindowStyle Hidden');
+    expect(lock < copy && copy < check && check < others && others < second, isTrue);
+    expect(first, contains('if (\$LASTEXITCODE -ne 0) { Remove-Item -LiteralPath \$work -Recurse -Force; exit 3 }'));
+    expect(first, contains('Remove-Item -LiteralPath \$work -Recurse -Force; exit 4 }'));
+    // The second part: the app and the fax printer programs first, Windows' own msiexec on the checked copy
+    final wait = at('Get-Process -Id 4242');
+    final fax = at("Get-Process -Name ''neopbx-fax-printer''");
+    final msi = at(r'System32\msiexec.exe');
+    expect(wait < fax && fax < msi, isTrue);
+    expect(first, contains("Join-Path \$work ''neopbx-desktop-1.1.0-windows-x64.msi''"));
+    expect(first, isNot(contains('Temp\\neopbx-update-1\\neopbx-desktop')), reason: 'never the account\'s copy');
+    // The system's prompt, and its decline
+    final elevate = windowsElevateScript(first);
+    expect(elevate, contains('-Verb RunAs'));
+    expect(elevate, contains('catch { exit 2 }'));
+    expect([0, 2, 3, 4, 5].map(raisedStepRefusal), [null, 'cancelled', 'refused', 'others_open', 'failed']);
+    // The account's side starts the app again, hidden when it was, and keeps a failure for the next start
+    final after = windowsAfterRaisedScript(
+      app: 4242,
+      dir: r'C:\Program Files\NeoPBX',
+      machineResult: r'C:\ProgramData\NeoPBX\update-result-7',
+      result: r'C:\Users\clara\AppData\Local\NeoPBX\update-result',
+      hidden: true,
+    );
+    expect(after, contains("-ArgumentList '--hidden'"));
+    expect(after, contains(r"if ($text -like 'failed*')"));
+  });
 }

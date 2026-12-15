@@ -84,6 +84,7 @@ class DesktopSettingsSection extends ConsumerWidget {
               UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),
               UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),
               UpdateState(cannotReplace: true) => l10n.desktopUpdateNotWritable,
+              UpdateState(othersOpen: true) => l10n.desktopUpdateOthersOpen,
               _ => null,
             }
             case final note?)

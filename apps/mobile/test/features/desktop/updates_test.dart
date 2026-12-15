@@ -18,6 +18,7 @@ import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
 import 'package:neopbx/features/desktop/updates/release_key.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/desktop/updates/windows_install.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 
 /// A release source in memory: GitHub's release list, the signed manifest,
@@ -261,6 +262,10 @@ void main() {
       expect(update.notes, 'Notes of 1.2.0');
       final file = await source.updater().download(update, dir);
       expect(file.readAsStringSync(), 'installer 1.2.0');
+      // The signed list and its signature beside it, for the administrator's step to check again
+      const base = 'https://objects.githubusercontent.com/desktop-v1.2.0';
+      expect(File('${dir.path}/manifest.json').readAsBytesSync(), source.files['$base/manifest.json']);
+      expect(File('${dir.path}/manifest.json.sig').readAsBytesSync(), source.files['$base/manifest.json.sig']);
       expect(await source.updater().verify(file, update), isTrue);
 
       expect((await source.updater().check(prerelease: true))!.version, AppVersion.parse('1.2.0'));
@@ -684,6 +689,31 @@ void main() {
       expect(window.events, ['quit']);
     });
 
+    test('a declined prompt or another person with NeoPBX open changes nothing and keeps the update', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async => true,
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      var reason = 'cancelled';
+      installer = (file, kind) async => throw UpdateInstallRefused(reason);
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.cancelled);
+      expect(c.read(updatesProvider).ready, isNotNull);
+      expect(c.read(updatesProvider).failed, isNull);
+      reason = 'others_open';
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.cancelled);
+      expect(c.read(updatesProvider).othersOpen, isTrue);
+      expect(steps, ['resume', 'resume']);
+      expect(window.events, isEmpty);
+      // A package the raised step refused is said as a failed install
+      reason = 'refused';
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.failed);
+      expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+    });
+
     test('a fax being sent holds the install back', () async {
       final c = start();
       await c.read(updatesProvider.notifier).check();
@@ -840,7 +870,8 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final started = File('${dir.path}/started');
     // It writes what it was started with: in the tray (--hidden), as the app was
-    final target = File('${dir.path}/NeoPBX.AppImage')..writeAsStringSync('#!/bin/sh\necho "\$@" > "${started.path}"\n');
+    final target = File('${dir.path}/NeoPBX.AppImage')
+      ..writeAsStringSync('#!/bin/sh\necho "\$@" > "${started.path}"\n');
     await Process.run('chmod', ['755', target.path]);
     // The app being replaced, still running
     final app = await Process.start('sleep', ['30']);

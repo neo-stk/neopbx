@@ -1,0 +1,131 @@
+package main
+
+import (
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/x509"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// releaseKeyPEM is the release key, a copy of neopbx-server/updater/release-key.pub
+// (the server's package does not build for Windows); TestTheReleaseKeyIsTheServers
+// keeps the two equal.
+//
+//go:embed release-key.pub
+var releaseKeyPEM []byte
+
+// releaseKeys reads the release keys of releaseKeyPEM; none when the build has none.
+func releaseKeys(text []byte) []ed25519.PublicKey {
+	var keys []ed25519.PublicKey
+	for {
+		var block *pem.Block
+		block, text = pem.Decode(text)
+		if block == nil {
+			return keys
+		}
+		if block.Type != "PUBLIC KEY" {
+			continue
+		}
+		if k, err := x509.ParsePKIXPublicKey(block.Bytes); err == nil {
+			if pub, ok := k.(ed25519.PublicKey); ok {
+				keys = append(keys, pub)
+			}
+		}
+	}
+}
+
+// checkUpdateCmd checks a desktop update package against its signed list
+// for the administrator's raised update step of an app installed for the
+// whole computer (P155): this program runs from the install folder, which
+// only administrators can change, so the release key it carries is the
+// computer's, not the account's. The step copies the list, its signature
+// and the package into a folder only administrators can write and has them
+// checked there before it starts the installer. Exit 0: the package is the
+// one the signed list names for that version; 3: it is not.
+func checkUpdateCmd(args []string) int {
+	fs := flag.NewFlagSet("check-update", flag.ExitOnError)
+	dir := fs.String("dir", "", "the folder with manifest.json, manifest.json.sig and the package")
+	name := fs.String("name", "", "the package's file name in the list")
+	version := fs.String("version", "", "the version it must be")
+	_ = fs.Parse(args)
+	if *dir == "" || *name == "" || *version == "" {
+		usage()
+	}
+	if err := checkUpdate(*dir, *name, *version, releaseKeys(releaseKeyPEM)); err != nil {
+		fmt.Fprintln(os.Stderr, "check-update:", err)
+		return 3
+	}
+	return 0
+}
+
+// desktopManifest is what the check reads of a desktop release's signed list.
+type desktopManifest struct {
+	Schema  int    `json:"schema_version"`
+	Product string `json:"product"`
+	Version string `json:"version"`
+	Files   []struct {
+		Name   string `json:"name"`
+		Size   int64  `json:"size_bytes"`
+		SHA256 string `json:"sha256"`
+	} `json:"files"`
+}
+
+func checkUpdate(dir, name, version string, keys []ed25519.PublicKey) error {
+	if name != filepath.Base(name) || strings.ContainsAny(name, `\/:`) {
+		return errors.New("not a file name")
+	}
+	manifest, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return err
+	}
+	sig, err := os.ReadFile(filepath.Join(dir, "manifest.json.sig"))
+	if err != nil {
+		return err
+	}
+	signed := false
+	for _, k := range keys {
+		if len(sig) == ed25519.SignatureSize && ed25519.Verify(k, manifest, sig) {
+			signed = true
+		}
+	}
+	if !signed {
+		return errors.New("the list is not signed with the release key")
+	}
+	var m desktopManifest
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		return err
+	}
+	if m.Schema != 1 || m.Product != "neopbx-desktop" || m.Version != version {
+		return fmt.Errorf("the list is for %s %s", m.Product, m.Version)
+	}
+	for _, f := range m.Files {
+		if f.Name != name {
+			continue
+		}
+		file, err := os.Open(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		h := sha256.New()
+		n, err := io.Copy(h, io.LimitReader(file, f.Size+1))
+		if err != nil {
+			return err
+		}
+		if n != f.Size || hex.EncodeToString(h.Sum(nil)) != strings.ToLower(f.SHA256) {
+			return errors.New("the package is not the one the list names")
+		}
+		return nil
+	}
+	return errors.New("the list names no such package")
+}

@@ -249,12 +249,24 @@ class UpdatePackage {
 /// A newer release whose manifest checked.
 @immutable
 class AvailableUpdate {
-  const AvailableUpdate({required this.version, required this.package, required this.url, required this.notes});
+  const AvailableUpdate({
+    required this.version,
+    required this.package,
+    required this.url,
+    required this.notes,
+    required this.manifest,
+    required this.signature,
+  });
 
   final AppVersion version;
   final UpdatePackage package;
   final Uri url;
   final String notes;
+
+  /// The signed list and its signature, as checked: kept beside the package
+  /// for a step that checks it again (the administrator's, P155).
+  final Uint8List manifest;
+  final Uint8List signature;
 }
 
 /// Reads at most [maxBytes] of [url] (only allowed hosts, every redirect
@@ -388,7 +400,14 @@ class DesktopUpdater {
     final url = asset(package.name);
     if (url == null) throw UpdateException(UpdateProblem.noPackage, package.name);
     final notes = best['body'];
-    return AvailableUpdate(version: bestVersion, package: package, url: url, notes: notes is String ? notes : '');
+    return AvailableUpdate(
+      version: bestVersion,
+      package: package,
+      url: url,
+      notes: notes is String ? notes : '',
+      manifest: manifest,
+      signature: sig,
+    );
   }
 
   /// The manifest's version, packages and whether it is a pre-release. A
@@ -442,6 +461,16 @@ class DesktopUpdater {
       await file.create(exclusive: true);
       out = await file.open(mode: FileMode.writeOnly);
     } on Object catch (e) {
+      throw UpdateException(UpdateProblem.badDownload, '$e');
+    }
+    try {
+      // The signed list beside the package, for a step that checks it again
+      await File('${folder.path}${Platform.pathSeparator}manifest.json').writeAsBytes(update.manifest, flush: true);
+      await File('${folder.path}${Platform.pathSeparator}manifest.json.sig')
+          .writeAsBytes(update.signature, flush: true);
+    } on Object catch (e) {
+      await out.close();
+      await file.delete();
       throw UpdateException(UpdateProblem.badDownload, '$e');
     }
     final digest = _DigestSink();
@@ -511,10 +540,16 @@ class DesktopUpdater {
         // Closed already.
       }
       if (!ok) {
-        try {
-          await file.delete();
-        } on Object {
-          // Gone already.
+        for (final name in [
+          file.path,
+          '${folder.path}${Platform.pathSeparator}manifest.json',
+          '${folder.path}${Platform.pathSeparator}manifest.json.sig',
+        ]) {
+          try {
+            await File(name).delete();
+          } on Object {
+            // Gone already.
+          }
         }
       }
     }

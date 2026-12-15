@@ -76,7 +76,31 @@ Future<bool> installPackage(File package, String kind, AppVersion version, {bool
       await Process.start(powershellExe, powershellArgs(script), mode: ProcessStartMode.detached);
       return true;
     case 'msi':
-      await Process.start('msiexec', ['/i', package.path, '/qb', 'AUTOSTART=1'], mode: ProcessStartMode.detached);
+      // Installed for the whole computer: an administrator's raised step checks the package again in a
+      // folder only administrators can write, and installs once the app has ended (P155). A person
+      // without those rights is never offered it (Updates.check).
+      final programData = Platform.environment['ProgramData'] ?? r'C:\ProgramData';
+      final machineResult = '$programData\\NeoPBX\\update-result-${DateTime.now().microsecondsSinceEpoch}';
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      final raised = windowsRaisedInstallScript(
+        app: pid,
+        dir: dir,
+        source: package.parent.path,
+        name: package.uri.pathSegments.last,
+        version: '$version',
+        result: machineResult,
+      );
+      final run = await Process.run(powershellExe, powershellArgs(windowsElevateScript(raised)));
+      final refusal = raisedStepRefusal(run.exitCode);
+      if (refusal != null) throw UpdateInstallRefused(refusal);
+      final after = windowsAfterRaisedScript(
+        app: pid,
+        dir: dir,
+        machineResult: machineResult,
+        result: windowsUpdateResult(),
+        hidden: hidden,
+      );
+      await Process.start(powershellExe, powershellArgs(after), mode: ProcessStartMode.detached);
       return true;
     case 'appimage':
       // The new AppImage takes the old one's place; the next start runs it.
@@ -104,7 +128,10 @@ Future<bool> installPackage(File package, String kind, AppVersion version, {bool
       return true;
     default:
       // A disk image, deb or rpm: the system's installer asks the person.
-      await Process.start(Platform.isMacOS ? 'open' : 'xdg-open', [package.path], mode: ProcessStartMode.detached);
+      // The system's own opener by its full path, never one a folder on the PATH could stand in for
+      await Process.start(Platform.isMacOS ? '/usr/bin/open' : '/usr/bin/xdg-open', [
+        package.path,
+      ], mode: ProcessStartMode.detached);
       return false;
   }
 }
@@ -118,6 +145,7 @@ class UpdateState {
     this.failed,
     this.byAdministrator,
     this.cannotReplace = false,
+    this.othersOpen = false,
   });
 
   /// A checked update, downloaded and waiting to be installed.
@@ -137,6 +165,10 @@ class UpdateState {
   /// The AppImage is in a folder the account cannot change: Settings says
   /// so instead of offering the update.
   final bool cannotReplace;
+
+  /// The administrator's install waits: someone else on the computer has
+  /// NeoPBX open.
+  final bool othersOpen;
 }
 
 /// Whether an install can start now and what it does to the fax printer, as
@@ -527,11 +559,23 @@ class Updates extends Notifier<UpdateState> {
       try {
         quit = await ref.read(packageInstallerProvider)(ready.file, updater.kind, ready.update.version);
       } on Object catch (e) {
-        // Nothing replaced: the app and the fax printer go on, Settings says so, Quit quits
         await gate.resume();
+        // The administrator declined the prompt, or someone else has NeoPBX open: nothing changed
+        if (e is UpdateInstallRefused && (e.reason == 'cancelled' || e.reason == 'others_open')) {
+          _log('install_refused', version: ready.update.version, reason: e.reason);
+          if (e.reason == 'others_open') {
+            state = UpdateState(ready: ready, othersOpen: true, checkedAt: state.checkedAt);
+          }
+          return InstallOutcome.cancelled;
+        }
+        // Nothing replaced: the app and the fax printer go on, Settings says so, Quit quits
         _failed = ready.update.version;
         state = UpdateState(ready: ready, failed: ready.update.version, checkedAt: state.checkedAt);
-        _log('install_failed', version: ready.update.version, reason: e.runtimeType.toString());
+        _log(
+          'install_failed',
+          version: ready.update.version,
+          reason: e is UpdateInstallRefused ? e.reason : '${e.runtimeType}',
+        );
         return InstallOutcome.failed;
       }
       if (!quit) {
