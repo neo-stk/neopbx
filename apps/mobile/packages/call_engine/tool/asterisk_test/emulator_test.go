@@ -54,6 +54,14 @@ func TestTheEmulatorRuleTakesDropsAndWobbleButNotABrokenApp(t *testing.T) {
 		want   bool
 	}{
 		{"clean tone", 2700, func(int) []int16 { return synthBlock(2700, toneAmp) }, true},
+		{"microphone cuts out five milliseconds into a block", engineToneHz, func(index int) []int16 {
+			block := synthBlock(engineToneHz, toneAmp)
+			if index%5 == 0 {
+				clear(block[blockSamples/4:])
+			}
+			return block
+		}, true},
+		{"phone B under the microphone", engineToneHz, func(int) []int16 { return mixed(engineToneHz, phoneBToneHz, 0.5) }, false},
 		// The microphone of run 48156188395: tone blocks, then silence
 		{"tone with dropouts", 2700, func(i int) []int16 {
 			if i%5 >= 3 {

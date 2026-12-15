@@ -531,6 +531,22 @@ func (h *handlers) recordingResult(w http.ResponseWriter, r *http.Request) {
 }
 
 // failRequest answers a refused request for a transcript or summary.
+// admitted runs a manual request after the account's limit let it through.
+// Only a request that queued a new job keeps its count: one the queue
+// refused (no engine, a full queue), or that found the same job already
+// waiting or running, costs nothing. It answers the refusal itself.
+func (h *handlers) admitted(w http.ResponseWriter, r *http.Request, ask func() (bool, error)) bool {
+	added, err := ask()
+	if err != nil || !added {
+		h.requests.Forgive(r)
+	}
+	if err != nil {
+		failRequest(w, r, err)
+		return false
+	}
+	return true
+}
+
 func failRequest(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, recording.ErrDecrypt):
@@ -581,8 +597,7 @@ func (h *handlers) voicemailTranscribe(w http.ResponseWriter, r *http.Request) {
 	if !ok || !h.requests.Allow(w, r) {
 		return
 	}
-	if err := h.svc.RequestTranscript(r.Context(), transcripts.SourceVoicemail, id); err != nil {
-		failRequest(w, r, err)
+	if !h.admitted(w, r, func() (bool, error) { return h.svc.AskTranscript(r.Context(), transcripts.SourceVoicemail, id) }) {
 		return
 	}
 	h.requested(w, r, "speech.transcript_requested", transcripts.SourceVoicemail, id, dept)
@@ -593,8 +608,7 @@ func (h *handlers) voicemailSummarize(w http.ResponseWriter, r *http.Request) {
 	if !ok || !h.requests.Allow(w, r) {
 		return
 	}
-	if err := h.svc.RequestSummary(r.Context(), transcripts.SourceVoicemail, id, deptText); err != nil {
-		failRequest(w, r, err)
+	if !h.admitted(w, r, func() (bool, error) { return h.svc.AskSummary(r.Context(), transcripts.SourceVoicemail, id, deptText) }) {
 		return
 	}
 	h.requested(w, r, "speech.summary_requested", transcripts.SourceVoicemail, id, dept)
@@ -606,8 +620,7 @@ func (h *handlers) recordingTranscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := strconv.ParseInt(row.DepartmentID, 10, 64)
-	if err := h.svc.RequestTranscript(r.Context(), transcripts.SourceRecording, row.ID); err != nil {
-		failRequest(w, r, err)
+	if !h.admitted(w, r, func() (bool, error) { return h.svc.AskTranscript(r.Context(), transcripts.SourceRecording, row.ID) }) {
 		return
 	}
 	h.requested(w, r, "speech.transcript_requested", transcripts.SourceRecording, row.ID, dept)
@@ -619,8 +632,9 @@ func (h *handlers) recordingSummarize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := strconv.ParseInt(row.DepartmentID, 10, 64)
-	if err := h.svc.RequestSummary(r.Context(), transcripts.SourceRecording, row.ID, row.DepartmentID); err != nil {
-		failRequest(w, r, err)
+	if !h.admitted(w, r, func() (bool, error) {
+		return h.svc.AskSummary(r.Context(), transcripts.SourceRecording, row.ID, row.DepartmentID)
+	}) {
 		return
 	}
 	h.requested(w, r, "speech.summary_requested", transcripts.SourceRecording, row.ID, dept)
