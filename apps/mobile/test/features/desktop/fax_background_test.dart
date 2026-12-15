@@ -15,6 +15,9 @@ class _Commands implements BackgroundCommands {
   final calls = <String>[];
 
   @override
+  String elsewhereHost = 'pc-2';
+
+  @override
   Future<BackgroundStart> on() async {
     calls.add('on');
     return result;
@@ -47,6 +50,10 @@ class _Link implements PrinterLink {
     return !holds;
   }
 
+  final modes = <bool>[];
+  @override
+  Future<void> setMode({required bool openApp}) async => modes.add(openApp);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -74,6 +81,7 @@ void main() {
       bool wanted = true,
       bool backgroundOn = true,
       bool hasState = true,
+      bool keepsPort = false,
       ({PrinterLink link, String version})? running,
       PrinterLink? afterStart,
     }) async {
@@ -84,6 +92,7 @@ void main() {
         wanted: wanted,
         backgroundOn: backgroundOn,
         hasState: hasState,
+        keepsPort: keepsPort,
         background: commands,
         attach: () async {
           attaches++;
@@ -155,6 +164,71 @@ void main() {
       expect(r.link?.background, isFalse);
     });
 
+    test('on Linux and macOS the setting off keeps the program at sign-in and only stops it opening the app', () async {
+      final agent = _Link();
+      final r = await choose(
+        result: BackgroundStart.started,
+        backgroundOn: false,
+        keepsPort: true,
+        running: (link: agent, version: 'b2'),
+      );
+      expect(r.link, same(agent));
+      expect(agent.quits, 0);
+      expect(r.calls, isEmpty);
+      expect(agent.modes, [false]);
+      // None running: it is started all the same
+      final fresh = _Link();
+      final started = await choose(
+        result: BackgroundStart.started,
+        backgroundOn: false,
+        keepsPort: true,
+        afterStart: fresh,
+      );
+      expect(started.link, same(fresh));
+      expect(started.calls, ['on']);
+      expect(fresh.modes, [false]);
+    });
+
+    test('a program at sign-in that runs but does not prove itself is said, and stays on', () async {
+      await expectLater(choose(result: BackgroundStart.started), throwsA(isA<PrinterPortTaken>()));
+      final commands = _Commands(BackgroundStart.started);
+      await expectLater(
+        choosePrinter(
+          wanted: true,
+          backgroundOn: true,
+          hasState: true,
+          background: commands,
+          attach: () async => null,
+          start: ({required elevated}) async => _Link(background: false),
+        ),
+        throwsA(isA<PrinterPortTaken>()),
+      );
+      expect(commands.calls, ['on']);
+    });
+
+    test('another computer running the printer is named, and nothing is turned off', () async {
+      final commands = _Commands(BackgroundStart.elsewhere);
+      await expectLater(
+        choosePrinter(
+          wanted: true,
+          backgroundOn: true,
+          hasState: true,
+          background: commands,
+          attach: () async => null,
+          start: ({required elevated}) async => _Link(background: false),
+        ),
+        throwsA(isA<PrinterElsewhere>().having((e) => e.host, 'host', 'pc-2')),
+      );
+      expect(commands.calls, ['on']);
+    });
+
+    test("code 6's answer names the other computer, and nothing else does", () {
+      expect(BackgroundPrinter.elsewhere('{"background":"elsewhere","host":"pc-2"}\n'), 'pc-2');
+      expect(BackgroundPrinter.elsewhere('not the program\n'), isNull);
+      expect(BackgroundPrinter.elsewhere('{"background":"elsewhere","host":""}\n'), isNull);
+      expect(BackgroundPrinter.elsewhere('{"background":"off"}\n'), isNull);
+    });
+
     test('signed out with no printer and nothing running: no program', () async {
       final r = await choose(result: BackgroundStart.started, wanted: false, hasState: false);
       expect(r.link, isNull);
@@ -171,19 +245,25 @@ void main() {
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
-    Future<(HttpServer, List<String>)> serve(bool knows) async {
+    Future<(HttpServer, List<String>)> serve(
+      bool knows, {
+      String wrong = '00',
+      int port = 0,
+      String token = 'tok',
+    }) async {
       final seen = <String>[];
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
       server.listen((request) async {
         seen.add('${request.method} ${request.uri} ${request.headers.value('authorization') ?? ''}');
         final nonce = request.uri.queryParameters['nonce'] ?? '';
         final body = switch (request.uri.path) {
           '/app/proof' => jsonEncode({
             'proof': knows
-                ? Hmac(sha256, utf8.encode('tok')).convert(utf8.encode('neopbx-fax-printer proof\n$nonce')).toString()
-                : '00',
+                ? Hmac(sha256, utf8.encode(token)).convert(utf8.encode('neopbx-fax-printer proof\n$nonce')).toString()
+                : wrong,
           }),
           '/app/printer' => '{"state":"ready","lost":2}',
+          '/app/printouts' => '[]',
           _ => '{}',
         };
         request.response
@@ -192,9 +272,46 @@ void main() {
         await request.response.close();
       });
       File('${dir.path}/agent.json')
-          .writeAsStringSync(jsonEncode({'pid': 1, 'port': server.port, 'token': 'tok', 'version': 'b2'}));
+          .writeAsStringSync(jsonEncode({'pid': 1, 'port': server.port, 'token': token, 'version': 'b2'}));
       return (server, seen);
     }
+
+    test('a proof of the right length that is wrong is refused', () async {
+      final (server, seen) = await serve(false, wrong: '0' * 64);
+      addTearDown(server.close);
+      expect(await LocalPrinter.attach(directory: dir.path, handshake: PrinterHandshake(_MemoryStore())), isNull);
+      expect(seen.where((line) => line.contains('tok')), isEmpty);
+    });
+
+    test('proves the program at sign-in before every use, and follows nothing else on its port', () async {
+      final (server, _) = await serve(true);
+      final link = await LocalPrinter.attach(directory: dir.path, handshake: PrinterHandshake(_MemoryStore()));
+      expect(link, isNotNull);
+      final port = server.port;
+      // The program ends (a crash, a kill); another program takes its port and answers everything
+      await server.close(force: true);
+      final (other, seen) = await serve(false, wrong: '0' * 64, port: port);
+      addTearDown(other.close);
+      await expectLater(link!.printouts(), throwsA(isA<PrinterFailure>()));
+      await expectLater(link.apply(want: true, admin: false, keep: false), throwsA(isA<PrinterFailure>()));
+      expect(await link.events.toList(), [isA<PrinterEvent>().having((e) => e.type, 'type', 'ended')]);
+      expect(seen.where((line) => !line.startsWith('GET /app/proof?nonce=')), isEmpty);
+      expect(await link.proven(), isFalse);
+    });
+
+    test('a program restarted with a new token is let go, and the new one is followed', () async {
+      final (server, _) = await serve(true);
+      final link = await LocalPrinter.attach(directory: dir.path, handshake: PrinterHandshake(_MemoryStore()));
+      final port = server.port;
+      await server.close(force: true);
+      final (again, _) = await serve(true, port: port, token: 'tok2');
+      addTearDown(again.close);
+      expect(await link!.proven(), isFalse);
+      final next = await LocalPrinter.attach(directory: dir.path, handshake: PrinterHandshake(_MemoryStore()));
+      expect(next, isNotNull);
+      expect(await next!.proven(), isTrue);
+      await next.stop();
+    });
 
     test('sends the token from an agent.json to nothing that cannot prove it knows it', () async {
       final (server, seen) = await serve(false);

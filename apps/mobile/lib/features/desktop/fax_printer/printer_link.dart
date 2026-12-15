@@ -169,6 +169,20 @@ class PrinterInterrupted implements Exception {
   const PrinterInterrupted();
 }
 
+/// What answers on the port of the program at sign-in does not prove
+/// itself (P149): nothing is sent there, and the program at sign-in stays on.
+class PrinterPortTaken implements Exception {
+  const PrinterPortTaken();
+}
+
+/// Another computer of the account runs the printer at sign-in with this
+/// folder (a roaming home): the app says which one.
+class PrinterElsewhere implements Exception {
+  const PrinterElsewhere(this.host);
+
+  final String host;
+}
+
 enum PrinterQuit { pause, resume, discard }
 
 abstract interface class PrinterLink {
@@ -185,6 +199,15 @@ abstract interface class PrinterLink {
   /// Ends the program at sign-in when it holds no printout; false when it
   /// holds some. A program that ends with the app: true.
   Future<bool> quitAgent();
+
+  /// Whether the program still answers: the program at sign-in proves itself
+  /// unless its event stream is open (P149); one that does not is let go.
+  Future<bool> proven();
+
+  /// Tells the program at sign-in whether a print opens the app (the
+  /// setting "Open NeoPBX when something is printed"); nothing for one that
+  /// ends with the app.
+  Future<void> setMode({required bool openApp});
   PrinterWaiting? get waiting;
 
   /// Printouts the program before this one held when it ended without a decision.
@@ -304,6 +327,30 @@ class LocalPrinter implements PrinterLink {
   }
 
   @override
+  Future<bool> proven() async {
+    if (_ended) return false;
+    if (_child != null || _streaming) return true;
+    if (await provesToken(_port, _token)) return true;
+    _letGo();
+    return false;
+  }
+
+  /// Lets go of a program at sign-in that no longer proves itself: nothing of it is used again.
+  void _letGo() {
+    _gone = true;
+    _ended = true;
+    _streaming = false;
+    cancelPending();
+    _events?.close(force: true);
+  }
+
+  @override
+  Future<void> setMode({required bool openApp}) async {
+    if (_child != null) return;
+    await _read('agent/mode', (response) => response.drain<void>(), method: 'POST', body: {'open_app': openApp});
+  }
+
+  @override
   Future<bool> quitAgent() async {
     if (_child != null) return true;
     try {
@@ -409,6 +456,12 @@ class LocalPrinter implements PrinterLink {
   final _pending = <Completer<Never>>{};
   HttpClient? _events;
   bool _ended = false;
+
+  /// The event stream of the program at sign-in is open: the program answers on its port while it lasts
+  bool _streaming = false;
+
+  /// The program at sign-in stopped proving itself: the events end with 'ended'
+  bool _gone = false;
   bool? _supportsQuit;
 
   HttpClient _client() => HttpClient()
@@ -474,6 +527,9 @@ class LocalPrinter implements PrinterLink {
     Map<String, Object>? body,
   }) async {
     if (_ended) throw const PrinterFailure();
+    // The program at sign-in proves itself before every use while no event stream of it is open: it may
+    // have ended, and another program may answer on its port (P149)
+    if (!await proven()) throw const PrinterFailure();
     final client = _client();
     final pending = Completer<Never>();
     _pending.add(pending);
@@ -499,9 +555,13 @@ class LocalPrinter implements PrinterLink {
   @override
   Stream<PrinterEvent> get events async* {
     while (!_ended) {
+      // Before the first request and before each reconnect: once it ended, another program may answer
+      // on its port, and nothing is asked of or taken from that one. The app finds the program again.
+      if (!await proven()) break;
       final client = _events = _client();
       try {
         final response = await _request(client, 'events').timeout(_timeout);
+        if (_child == null) _streaming = true;
         final lines = response.transform(utf8.decoder).transform(const LineSplitter());
         await for (final line in lines.timeout(_timeout)) {
           if (!line.startsWith('data:')) continue;
@@ -509,8 +569,10 @@ class LocalPrinter implements PrinterLink {
           yield PrinterEvent.fromJson(event);
         }
       } on Object {
-        if (_ended) return;
+        if (_ended) break;
       } finally {
+        // Unproven from here on: nothing is read from the port until it proves itself again
+        _streaming = false;
         client.close(force: true);
         _events = null;
       }
@@ -519,6 +581,7 @@ class LocalPrinter implements PrinterLink {
         await Future<void>.delayed(const Duration(seconds: 2));
       }
     }
+    if (_gone) yield const PrinterEvent('ended');
   }
 
   Future<PrinterStatus> _status([Map<String, bool>? body]) async {
@@ -539,7 +602,7 @@ class LocalPrinter implements PrinterLink {
   @override
   Future<int?> quit(PrinterQuit action) async {
     if (_supportsQuit == false) return null;
-    if (_ended) throw const PrinterFailure();
+    if (_ended || !await proven()) throw const PrinterFailure();
     final client = _client();
     try {
       final response = _request(client, 'quit', method: 'POST', body: {'action': action.name});
@@ -597,7 +660,7 @@ class LocalPrinter implements PrinterLink {
   Future<void> delete(String id) => _read('printouts/$id', (response) => response.drain<void>(), method: 'DELETE');
 }
 
-enum BackgroundStart { started, elevated, notInstalled, failed }
+enum BackgroundStart { started, elevated, notInstalled, elsewhere, failed }
 
 /// The commands of the fax printer program for its start at the computer's
 /// sign-in (#1720, docs/desktop-fax.md): the program itself writes the
@@ -606,15 +669,21 @@ enum BackgroundStart { started, elevated, notInstalled, failed }
 /// What [choosePrinter] needs of the program's sign-in commands.
 abstract interface class BackgroundCommands {
   Future<BackgroundStart> on();
+
+  /// The computer that runs the printer at sign-in, after [on] said elsewhere.
+  String get elsewhereHost;
   Future<bool> off();
   String version();
 }
 
 /// Which printer program the app uses (#1720, docs/desktop-fax.md): the
-/// one at sign-in when it runs; one of another build or with the setting
-/// off goes when it holds nothing, else the app follows it still. With the
-/// setting on the app starts one at sign-in; elevated, or on macOS from
-/// outside Applications, the printer ends with the app instead.
+/// one at sign-in when it runs; one of another build goes when it holds
+/// nothing, else the app follows it still. On Linux and macOS ([keepsPort])
+/// the program at sign-in runs whenever the account has a queue, whatever
+/// the setting says, and the setting only decides whether a print opens the
+/// app (P145, P149); elsewhere the setting decides whether it runs, and one
+/// with the setting off goes when it holds nothing. Elevated, or on macOS
+/// from outside Applications, the printer ends with the app instead.
 Future<PrinterLink?> choosePrinter({
   required bool wanted,
   required bool backgroundOn,
@@ -622,27 +691,38 @@ Future<PrinterLink?> choosePrinter({
   required BackgroundCommands background,
   required Future<({PrinterLink link, String version})?> Function() attach,
   required Future<PrinterLink> Function({required bool elevated}) start,
+  bool keepsPort = false,
 }) async {
+  final atSignIn = backgroundOn || keepsPort;
+  Future<PrinterLink> follow(PrinterLink link) async {
+    if (keepsPort) await link.setMode(openApp: backgroundOn);
+    return link;
+  }
+
   final attached = await attach();
   if (attached != null) {
     final own = background.version();
-    final replace = !backgroundOn || (wanted && own.isNotEmpty && attached.version != own);
-    if (!replace || !await attached.link.quitAgent()) return attached.link;
-    if (!backgroundOn) await background.off();
+    final replace = !atSignIn || (wanted && own.isNotEmpty && attached.version != own);
+    if (!replace || !await attached.link.quitAgent()) return follow(attached.link);
+    if (!atSignIn) await background.off();
   }
   if (!wanted && !hasState) return null;
   var elevated = false;
-  if (wanted && backgroundOn) {
+  if (wanted && atSignIn) {
     switch (await background.on()) {
       case BackgroundStart.started:
         final started = await attach();
-        if (started != null) return started.link;
-        await background.off();
+        if (started != null) return follow(started.link);
+        // It runs, and what answers on its port does not prove itself: nothing is sent there, and the
+        // program at sign-in stays on (P149)
+        throw const PrinterPortTaken();
       case BackgroundStart.elevated:
         elevated = true;
       case BackgroundStart.notInstalled:
         // macOS: the entry comes at a start from Applications
         break;
+      case BackgroundStart.elsewhere:
+        throw PrinterElsewhere(background.elsewhereHost);
       case BackgroundStart.failed:
         await background.off();
     }
@@ -660,6 +740,9 @@ class BackgroundPrinter implements BackgroundCommands {
   /// The paper and the icons, as the app starts the program itself.
   final List<String> args;
 
+  @override
+  String elsewhereHost = '';
+
   /// Adds the start at sign-in and starts the program now.
   @override
   Future<BackgroundStart> on() async {
@@ -669,7 +752,7 @@ class BackgroundPrinter implements BackgroundCommands {
     } on Object {
       return BackgroundStart.failed;
     }
-    unawaited(child.stdout.drain<void>());
+    final output = child.stdout.transform(utf8.decoder).join();
     unawaited(child.stderr.drain<void>());
     try {
       await handshake.start(child.stdin);
@@ -686,6 +769,13 @@ class BackgroundPrinter implements BackgroundCommands {
     } on Object {
       child.kill();
       return BackgroundStart.failed;
+    }
+    if (code == 6) {
+      final host = elsewhere(await output.timeout(const Duration(seconds: 5), onTimeout: () => ''));
+      if (host != null) {
+        elsewhereHost = host;
+        return BackgroundStart.elsewhere;
+      }
     }
     return switch (code) {
       0 => BackgroundStart.started,
@@ -709,6 +799,18 @@ class BackgroundPrinter implements BackgroundCommands {
       return result.exitCode == 0;
     } on Object {
       return false;
+    }
+  }
+
+  /// The computer the program's answer with exit code 6 names, or null.
+  static String? elsewhere(String output) {
+    try {
+      final answer = jsonDecode(const LineSplitter().convert(output).first) as Map<String, Object?>;
+      final host = answer['host'];
+      if (answer['background'] != 'elsewhere' || host is! String || host.isEmpty) return null;
+      return host.length > 253 ? host.substring(0, 253) : host;
+    } on Object {
+      return null;
     }
   }
 
