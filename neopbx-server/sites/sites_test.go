@@ -32,9 +32,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	s, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +87,7 @@ func (f *fixture) setDevices(s Site, ids ...int64) error {
 }
 
 func TestSitesKeepTheirDevicesApart(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var other int64
 		if err := f.tx(func(tx *store.Tx) error {
@@ -134,7 +131,7 @@ func TestSitesKeepTheirDevicesApart(t *testing.T) {
 		// Moving Munich into the default department would strand Sales'
 		// device there.
 		munich.DepartmentID = &f.dept
-		if err := f.tx(func(tx *store.Tx) error { return Update(f.ctx, tx, munich) }); !errors.Is(err, ErrDeviceDepartment) {
+		if err := f.tx(func(tx *store.Tx) error { _, err := Update(f.ctx, tx, munich); return err }); !errors.Is(err, ErrDeviceDepartment) {
 			t.Fatalf("moving a site away from its devices' department: %v", err)
 		}
 		as, err := Assignments(f.ctx, f.db)
@@ -167,7 +164,7 @@ func TestSitesKeepTheirDevicesApart(t *testing.T) {
 }
 
 func TestPairingCodesWorkOnceAndANewPairingCutsTheOldGatewayOff(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		s := f.site("Hamburg office", nil)
 		now := time.Now()
@@ -256,7 +253,7 @@ type relayFixture struct {
 }
 
 func newRelay(t *testing.T) *relayFixture {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	ast, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)
@@ -365,7 +362,7 @@ func TestRefusedGatewaysNeverStartTheTunnel(t *testing.T) {
 	site := relay.site("Branch", nil)
 	secret := relay.pair(site)
 	site.Enabled = false
-	if err := relay.tx(func(tx *store.Tx) error { return Update(relay.ctx, tx, site) }); err != nil {
+	if err := relay.tx(func(tx *store.Tx) error { _, err := Update(relay.ctx, tx, site); return err }); err != nil {
 		t.Fatal(err)
 	}
 	for reason, value := range map[string]string{"site_auth_failed": "unknown", "site_off": secret} {

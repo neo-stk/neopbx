@@ -16,11 +16,8 @@ import (
 // also after the extensions were changed (PostgreSQL then reads the
 // changed rows last). The sample data and the contract goldens rely on it.
 func TestBoxesAreMadeInTheOrderOfTheExtensions(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		now := store.TimeValue(start)
 		var ids []int64
 		for i := 0; i < 6; i++ {
@@ -63,11 +60,8 @@ func TestBoxesAreMadeInTheOrderOfTheExtensions(t *testing.T) {
 // TestWrongPINsAtTheSameTimeAllCount: wrong PINs entered in several calls
 // at once each count, so parallel calls get no more tries than the limit.
 func TestWrongPINsAtTheSameTimeAllCount(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		now := store.TimeValue(start)
 		ext, err := db.Insert(ctx, `INSERT INTO extensions (number, department_id, name, created_at, updated_at) VALUES ('200', 1, 'Clara', ?, ?)`, now, now)
 		if err != nil {

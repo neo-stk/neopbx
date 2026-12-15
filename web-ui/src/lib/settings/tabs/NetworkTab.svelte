@@ -98,6 +98,17 @@
 	// Browsers never send to port 10080: a new range must leave it out. A
 	// range that holds it already may stay until it is changed.
 	const BROWSER_BLOCKED_PORT = 10080;
+	/**
+	 * How many calls the range carries at once (decision P96): each call
+	 * leg takes an even port for RTP and the odd one above it for RTCP, and
+	 * a call through the PBX has two legs. config.RTPCallsCarried counts the same.
+	 */
+	function rtpCalls(start: number, end: number): number {
+		if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
+		const first = start % 2 === 0 ? start : start + 1;
+		if (end <= first) return 0;
+		return Math.floor(Math.floor((end - first + 1) / 2) / 2);
+	}
 	const rtpError = $derived.by(() => {
 		const start = Number(draft.values.rtp_port_start);
 		const end = Number(draft.values.rtp_port_end);
@@ -181,9 +192,7 @@
 			title={t('settings.network.rtp_title')}
 			facts
 			description={t('settings.network.rtp_desc', {
-				count: formatNumber(
-					Math.max(0, Number(draft.values.rtp_port_end) - Number(draft.values.rtp_port_start) + 1)
-				)
+				calls: formatNumber(rtpCalls(Number(draft.values.rtp_port_start), Number(draft.values.rtp_port_end)))
 			})}
 			consequence={t('settings.network.new_calls')}
 		>

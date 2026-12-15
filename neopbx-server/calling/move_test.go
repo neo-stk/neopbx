@@ -14,7 +14,7 @@ import (
 // another company in multi-company mode; once nothing of the old company
 // points at it, it may (#384).
 func TestARecordInUseDoesNotMoveToAnotherCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			d, _, _ := access.GetDepartment(f.ctx, tx, f.main)
@@ -75,7 +75,7 @@ func TestARecordInUseDoesNotMoveToAnotherCompany(t *testing.T) {
 // An SMS number of the chat that sends its messages to an extension keeps
 // the extension in its company like a DID does.
 func TestAnExtensionAnSMSNumberUsesDoesNotMoveToAnotherCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			d, _, _ := access.GetDepartment(f.ctx, tx, f.main)

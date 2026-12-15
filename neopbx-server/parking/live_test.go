@@ -10,7 +10,7 @@ import (
 )
 
 func TestAParkedCallTellsTheConsolesSockets(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	bus := events.NewBus()
 	sub := bus.SubscribeBuffered(live.BusType, 4)
 	p := f.s.Engine(bus, nil)

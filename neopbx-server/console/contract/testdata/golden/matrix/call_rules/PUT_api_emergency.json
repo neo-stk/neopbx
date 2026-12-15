@@ -108,6 +108,7 @@
        }
       ],
       "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -140,6 +141,7 @@
         ]
        }
       ],
+      "sites": [],
       "trunk_id": "<id>"
      },
      "success": true

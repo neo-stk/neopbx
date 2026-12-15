@@ -28,9 +28,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	dept, err := access.DefaultDepartment(ctx, db)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +58,7 @@ func (f *fixture) extension(number string) int64 {
 }
 
 func TestSnapshotGivesTheEngineEverySetting(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a, b := f.extension("201"), f.extension("202")
 		x := Defaults()
@@ -116,7 +113,7 @@ func TestSnapshotGivesTheEngineEverySetting(t *testing.T) {
 }
 
 func TestTheEnginesLogoutIsStoredWithAnAuditEntry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.extension("201")
 		var ids []int64
@@ -172,7 +169,7 @@ func TestTheEnginesLogoutIsStoredWithAnAuditEntry(t *testing.T) {
 }
 
 func TestMusicOnHoldKeepsTheClassAQueuePlays(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		classes := music.New(db, consolemedia.New(t.TempDir(), nil, nil))
 		f.tx(func(tx *store.Tx) error { return classes.CreateClass(f.ctx, tx, "queue-music", music.SortAlpha) })

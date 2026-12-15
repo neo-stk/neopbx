@@ -17,7 +17,7 @@ import (
 
 // CheckInternalNumber checks that number can be an internal number in the
 // department: 2 to 8 digits, not starting with 0, not an emergency number
-// of the server's country, and in multi-company mode within the
+// of the server's country or a site's own, and in multi-company mode within the
 // department's number range.
 func CheckInternalNumber(ctx context.Context, q store.Querier, number string, departmentID int64) error {
 	if !reInternal.MatchString(number) {
@@ -27,12 +27,32 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 	if err != nil {
 		return err
 	}
-	if _, emergency := plan.Emergency(number); emergency {
-		return ErrNumberInvalid
+	// Nor an emergency number of a site's own country (P156).
+	nr, err := newNumberReader(ctx, q, plan, nil)
+	if err != nil {
+		return err
+	}
+	for _, p := range nr.plans {
+		if _, emergency := p.Emergency(number); emergency {
+			return ErrNumberInvalid
+		}
 	}
 	if _, help := plan.HelpLine(number); help {
 		// Dialling a help line must reach the help line (decision P86).
 		return ErrNumberInvalid
+	}
+	// Nor may it read as one behind an outside line of a rule (P153). A
+	// number the space holds already is left to its owner: an extension
+	// whose number clashes since a rule came stays editable (P153b), and
+	// another owner's number is taken anyway.
+	held, err := count(ctx, q, `SELECT COUNT(*) FROM numbers WHERE number = ?`, number)
+	if err != nil {
+		return err
+	}
+	if held == 0 {
+		if _, emergency := nr.emergency(number); emergency {
+			return ErrNumberEmergency
+		}
 	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
@@ -89,6 +109,16 @@ func Reserve(ctx context.Context, tx *store.Tx, number, kind string, ownerID, de
 	if err := checkNumber(ctx, tx, number); err != nil {
 		return err
 	}
+	// Checked again under the lock a rule's save takes, so the two cannot
+	// pass their checks at the same moment (P153).
+	if err := lockNumbering(ctx, tx); err != nil {
+		return err
+	}
+	if nr, err := newNumberReader(ctx, tx, nil, nil); err != nil {
+		return err
+	} else if _, emergency := nr.emergency(number); emergency {
+		return ErrNumberEmergency
+	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM numbers WHERE number = ?`, number)
 	if err != nil {
 		return err
@@ -118,6 +148,22 @@ func Move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number 
 func move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number string, departmentID int64) (MoveEffect, error) {
 	if err := checkNumber(ctx, tx, number); err != nil {
 		return MoveEffect{}, err
+	}
+	// Checked again under the lock a rule's save takes, so the two cannot
+	// pass their checks at the same moment (P153).
+	if err := lockNumbering(ctx, tx); err != nil {
+		return MoveEffect{}, err
+	}
+	// A number it holds already stays, also one that clashes: the clash
+	// is listed and blocks no other change.
+	var held string
+	_ = tx.QueryRow(ctx, `SELECT number FROM numbers WHERE kind = ? AND owner_id = ?`, kind, ownerID).Scan(&held)
+	if held != number {
+		if nr, err := newNumberReader(ctx, tx, nil, nil); err != nil {
+			return MoveEffect{}, err
+		} else if _, emergency := nr.emergency(number); emergency {
+			return MoveEffect{}, ErrNumberEmergency
+		}
 	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM numbers WHERE number = ? AND NOT (kind = ? AND owner_id = ?)`, number, kind, ownerID)
 	if err != nil {
@@ -257,11 +303,15 @@ func FreeNumbers(ctx context.Context, q store.Querier, departmentID int64, n int
 	if err != nil {
 		return nil, err
 	}
+	nr, err := newNumberReader(ctx, q, plan, nil)
+	if err != nil {
+		return nil, err
+	}
 	out := []string{}
 	for i := lo; i <= hi && len(out) < n; i++ {
 		s := fmt.Sprintf("%0*d", len(start), i)
 		_, help := plan.HelpLine(s)
-		if _, emergency := plan.Emergency(s); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
+		if _, emergency := nr.emergency(s); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
 			continue
 		}
 		out = append(out, s)

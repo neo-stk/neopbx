@@ -137,7 +137,8 @@ func TestVCardUnfoldsAFileOfTinyFoldsQuickly(t *testing.T) {
 	if len(rows) != 1 || rows[0].Input.LastName != "Lang" {
 		t.Fatalf("rows %+v", rows)
 	}
-	if d := time.Since(start); d > 2*time.Second {
+	// Linear takes a few seconds under -race on a busy runner; joining one fold at a time takes minutes
+	if d := time.Since(start); d > 30*time.Second {
 		t.Errorf("reading a folded file of %d bytes took %v", b.Len(), d)
 	}
 }

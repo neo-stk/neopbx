@@ -350,6 +350,8 @@ func (c *Call) decideMoveNumber(u Extension, dev Device, e164 string) (Decision,
 	if _, ok := plan.Emergency(e164); ok {
 		return Decision{}, "emergency"
 	}
+	// Decide reads the emergency numbers of the device's site too, and
+	// answers an emergency decision for them (P156a).
 	d, err := Decide(ctx, c.Directory(), routing, u, dev, dialled, false)
 	if err != nil {
 		return d, string(DecideNoRoute)

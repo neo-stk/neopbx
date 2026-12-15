@@ -1595,6 +1595,12 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Tipăririle așteaptă în coada de imprimare până când deschizi NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Deschide NeoPBX când se tipărește ceva';
+
+  @override
   String get desktopFaxNotSaved => 'Nu s-au putut salva setările imprimantei. Configurează din nou imprimanta.';
 
   @override
@@ -1660,7 +1666,21 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxSetup => 'Configurează imprimanta';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Pentru a imprima în fundal, repornește NeoPBX fără drepturi de administrator.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name este gata.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Se configurează imprimanta';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Imprimanta fax este folosită pe $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1677,6 +1697,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administratorul a dezactivat imprimanta de fax.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Un alt program folosește portul imprimantei fax. Configurează imprimanta pentru a o muta pe un port liber.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1711,6 +1735,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Rămâi activ în zona de notificare când închizi fereastra';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spațiu';
 
   @override
   String get desktopLinkEmergency => 'Acesta este un număr de urgență. Verifică-l înainte să suni.';

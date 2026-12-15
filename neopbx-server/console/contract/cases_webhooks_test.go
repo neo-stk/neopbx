@@ -32,7 +32,9 @@ func init() {
 		},
 		contract.Case{
 			Name: "token", Method: "POST", Path: "/api/tokens",
-			Body:  map[string]any{"name": "Webhook script", "permissions": []string{"integration.view", "integration.edit"}},
+			// call.view: the events of a webhook need the permission over
+			// their data too (decision P130)
+			Body:  map[string]any{"name": "Webhook script", "permissions": []string{"integration.view", "integration.edit", "call.view"}},
 			Roles: owner, Capture: map[string]string{"token_id": "data.item.id"},
 			CaptureSecret: map[string]string{"token": "data.token"},
 		},
@@ -44,6 +46,11 @@ func init() {
 		contract.Case{
 			Name: "create-bad-event", Method: "POST", Path: "/api/webhooks",
 			Body:  map[string]any{"name": "Contract hook", "url": "https://hooks.example.com", "events": []string{"webhook.test"}},
+			Roles: owner, Headers: bearer, NoCookies: true,
+		},
+		contract.Case{
+			Name: "create-without-data-permission", Method: "POST", Path: "/api/webhooks",
+			Body:  map[string]any{"name": "Contract hook", "url": "http://127.0.0.1:9/hook", "events": []string{"call.record", "fax.received"}},
 			Roles: owner, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{

@@ -70,3 +70,44 @@ func TestAFaxThatArrivedIsPushedToBrowsersWithoutItsSender(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 }
+
+// A new voicemail message goes to the browsers of the box's people, also
+// with no tab open, as a "voicemail" push that names the message and no
+// caller (#1531).
+func TestANewVoicemailIsPushedToTheBoxsPeoplesBrowsers(t *testing.T) {
+	n := &Notifier{web: &webpush.Service{}, chat: make(chan browserNotice, 4)}
+	n.browsersOn = func(context.Context) bool { return true }
+	n.boxReaders = func(_ context.Context, box int64) ([]int64, error) {
+		if box == 12 {
+			return []int64{3, 4}, nil
+		}
+		return nil, nil
+	}
+	got := make(chan browserNotice, 1)
+	n.sendBrowsers = func(_ context.Context, accounts []int64, m webpush.Message) (int, int, error) {
+		got <- browserNotice{accounts: accounts, message: m}
+		return len(accounts), 0, nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go n.Run(ctx)
+
+	at := time.Date(2026, 12, 15, 8, 0, 0, 0, time.UTC)
+	n.Voicemail(12, 77, at)
+	select {
+	case b := <-got:
+		raw, _ := json.Marshal(b.message)
+		if !slices.Equal(b.accounts, []int64{3, 4}) || string(raw) != `{"type":"voicemail","at":"2026-12-15T08:00:00.000Z","message_id":"77"}` {
+			t.Fatalf("pushed %s to %v", raw, b.accounts)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no push for the new message")
+	}
+	// A box nobody reads: nothing goes
+	n.Voicemail(13, 78, at)
+	select {
+	case b := <-got:
+		t.Fatalf("pushed %+v for a box nobody reads", b)
+	case <-time.After(200 * time.Millisecond):
+	}
+}

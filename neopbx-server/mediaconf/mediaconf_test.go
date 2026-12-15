@@ -120,9 +120,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	s, err := calling.New(db, "test-only-server-secret-of-some-length")
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +179,7 @@ func device(m pbx.Model, id int64) astconf.Device {
 }
 
 func TestPartHoldsADeviceThatCannotMeetARequiredSettingToEmergencyCalls(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		phone := f.device("201", calling.DeviceDeskPhone, "udp")
 		secure := f.device("202", calling.DeviceDeskPhone, "tls")
@@ -213,7 +210,7 @@ func TestPartHoldsADeviceThatCannotMeetARequiredSettingToEmergencyCalls(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The held phone sits in the failsafe's context.
+		// The held phone sits in the failsafe.
 		if !strings.Contains(string(files[astconf.FilePJSIPDevices]), "[dev-"+itoa(phone)+"]\ntype = endpoint\ncontext = neopbx-failsafe-devices") {
 			t.Errorf("the held phone's endpoint:\n%s", files[astconf.FilePJSIPDevices])
 		}
@@ -255,7 +252,7 @@ func TestPartHoldsADeviceThatCannotMeetARequiredSettingToEmergencyCalls(t *testi
 }
 
 func TestToneZoneFollowsTheCountryUntilOneIsChosen(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	if z := ToneZone(f.ctx, f.db, Settings{}); z != "de" {
 		t.Fatalf("zone of Germany: %q", z)
 	}
@@ -274,7 +271,7 @@ func TestToneZoneFollowsTheCountryUntilOneIsChosen(t *testing.T) {
 }
 
 func TestRestrictionsKeepHeldTrunksAndDevicesForEmergencyCallsOnly(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	phone := f.device("201", calling.DeviceDeskPhone, "udp")
 	ok := f.device("202", calling.DeviceDeskPhone, "udp")
 	var trunk int64

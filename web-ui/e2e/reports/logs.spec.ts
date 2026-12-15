@@ -24,7 +24,7 @@ test('the event log filters by level and source and searches the values', async 
 
 	await page.getByRole('combobox', { name: 'Level' }).selectOption({ label: 'All levels' });
 	await page.getByRole('combobox', { name: 'Source' }).selectOption({ label: 'Trunks' });
-	await expect(rows(page).filter({ hasText: 'Plusnet main line is down' })).toBeVisible();
+	await expect(rows(page).filter({ hasText: 'Main line is down' })).toBeVisible();
 	await page.getByRole('button', { name: 'Clear filters' }).click();
 	await expect(page).toHaveURL(/\/admin\/settings\/logs\?log=events$/);
 

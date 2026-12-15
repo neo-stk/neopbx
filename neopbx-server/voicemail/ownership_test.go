@@ -226,11 +226,8 @@ func TestAccountDeletionAuditsOnlyTheCommittedBox(t *testing.T) {
 }
 
 func TestDetachedBoxKeepsItsMailAndMessages(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := t.Context()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		now := store.TimeValue(start)
 		account, err := db.Insert(ctx, `INSERT INTO accounts (username, email, created_at, updated_at) VALUES ('ben', 'ben@example.org', ?, ?)`, now, now)
 		if err != nil {

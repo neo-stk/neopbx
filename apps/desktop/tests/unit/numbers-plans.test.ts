@@ -66,3 +66,18 @@ describe('cleanNumber and the number plans (#1325)', () => {
 		expect(numberOfLink('tel:3651+33-17')).toBe('3651+3317');
 	});
 });
+
+describe('cleanNumber keeps the 0 of countries without a national prefix', () => {
+	it('drops "(0)" after +49, keeps it after +39 and +352', () => {
+		expect(cleanNumber('+49 (0)30 23125000')).toBe('+493023125000');
+		expect(cleanNumber('+39 (0)6 1234567')).toBe('+39061234567');
+		expect(cleanNumber('+352 (0) 113')).toBe('+3520113');
+		expect(
+			new Set(
+				plans
+					.filter((p) => !(p as unknown as { national_prefix?: string }).national_prefix)
+					.map((p) => p.country)
+			)
+		).toEqual(new Set(['IT', 'LU']));
+	});
+});

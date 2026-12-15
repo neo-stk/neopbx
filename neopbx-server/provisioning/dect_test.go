@@ -125,3 +125,25 @@ func TestADeviceIsOnOnePhoneOrHandset(t *testing.T) {
 		t.Errorf("handsets on a desk phone: %v", err)
 	}
 }
+
+// A phone plays the tones of its own country setting, else those of its
+// device's site (P156), else the server's.
+func TestAPhoneAtASitePlaysTheSitesTones(t *testing.T) {
+	e := newTestEnv(t)
+	e.set.Country = "DE"
+	e.store.AddDevice(Device{ID: "30", DepartmentID: 1, Username: "dev-30", Password: "sip-pass-30", Name: "Lena Huber", Extension: "230",
+		Country: "AT", Enabled: true})
+	ph := e.phone("00005e005330", "grandstream-dp752", "30")
+	p, err := e.svc.Profile(context.Background(), e.set, ph)
+	if err != nil || p.Country != "AT" {
+		t.Fatalf("the site's phone: %q %v", p.Country, err)
+	}
+	ph.Settings.Country = "CH"
+	if p, err := e.svc.Profile(context.Background(), e.set, ph); err != nil || p.Country != "CH" {
+		t.Fatalf("the phone's own country: %q %v", p.Country, err)
+	}
+	office := e.phone("00005e005317", "grandstream-dp752", "17")
+	if p, err := e.svc.Profile(context.Background(), e.set, office); err != nil || p.Country != "DE" {
+		t.Fatalf("the head office's phone: %q %v", p.Country, err)
+	}
+}

@@ -292,6 +292,12 @@ after all:
   fax's own answer does not end that push, its end decides (`FaxDiverted`, `MissedAsFax` on the
   live call).
 
+The phones' own call lists do not show it: a desk phone, and the SIP stack of the phone app, got
+the cancel with "answered elsewhere" (`Reason: SIP;cause=200`) while the outcome was not known yet,
+and keep no missed call. NeoPBX's lists, the badge and the pushes above are where such a call shows.
+A plain cancel would instead leave a missed call on every phone for every fax that arrives on a
+listening number, the common case, so the cancel stays as it is (decision P111).
+
 The same holds for a call the detection takes from a voicemail box while the caller hears its
 greeting or leaves a message (`engine.ForAPerson`): the message is discarded
 ([below](#fax-calls-are-not-recorded)), and when no page began the call is a missed call. It counts

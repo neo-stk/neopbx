@@ -25,6 +25,7 @@ import '../desktop_providers.dart';
 import '../desktop_settings_section.dart';
 import '../fax_printer/printer_controller.dart';
 import '../shortcuts/global_shortcuts.dart';
+import '../shortcuts/hotkey.dart';
 import '../strip/strip_state.dart';
 import '../system_do_not_disturb.dart';
 import '../updates/update_providers.dart';
@@ -133,7 +134,10 @@ Future<String?> _gtkTheme() async {
 /// while there is none, or the desktop gives apps no shortcuts.
 final showShortcutLabelProvider = Provider<String>(
   (ref) => ref.watch(globalShortcutsSupportedProvider).value ?? false
-      ? showShortcutLabel(ref.watch(hotkeySettingsProvider).value)
+      ? showShortcutLabel(
+          ref.watch(hotkeySettingsProvider).value,
+          HotkeyWords.of(pushL10n(ref.watch(localeProvider).value)),
+        )
       : '',
 );
 

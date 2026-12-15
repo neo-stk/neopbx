@@ -175,6 +175,15 @@ func run() error {
 		}
 		ctl.push = rig
 	}
+	// The carrier simulator behind the server, the emergency route's line
+	if network := os.Getenv("NEOPBX_CARRIER_NETWORK"); network != "" {
+		rig, err := startCarrier(ctx, api, network)
+		if err != nil {
+			return fmt.Errorf("carrier simulator: %w", err)
+		}
+		defer rig.close()
+		ctl.carrier = rig
+	}
 	ctlURL, ctlPort, closeCtl, err := ctl.start(controlListen)
 	if err != nil {
 		return fmt.Errorf("control server: %w", err)
@@ -288,6 +297,9 @@ type controlServer struct {
 	// without NEOPBX_PUSH_RELAY_ADDR; appDeviceID is the app's calling device.
 	push        *pushRig
 	appDeviceID string
+	// carrier is the carrier simulator behind the server (carrier_steps.go),
+	// nil without NEOPBX_CARRIER_NETWORK.
+	carrier *carrierRig
 }
 
 func (c *controlServer) start(listenAddr string) (string, int, func(), error) {
@@ -307,6 +319,7 @@ func (c *controlServer) start(listenAddr string) (string, int, func(), error) {
 	c.addPushSteps(mux)
 	c.addCarSteps(mux)
 	c.addDesktopSteps(mux)
+	c.addCarrierSteps(mux)
 
 	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {

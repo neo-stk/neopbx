@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -260,8 +261,32 @@ func (s *Service) Update(ctx context.Context, tx *store.Tx, id int64, in Input) 
 		if err := s.cancelPending(ctx, tx, id); err != nil {
 			return old, err
 		}
+	} else if in.URL != old.URL || !slices.Equal(in.AllowedNetworks, old.AllowedNetworks) || in.DepartmentID != old.Department() {
+		// What waits for a retry was meant for the old receiver: it never
+		// goes to a new one (decision P151a)
+		if err := s.cancelPending(ctx, tx, id); err != nil {
+			return old, err
+		}
+	} else if err := s.cancelPendingNotIn(ctx, tx, id, in.Events); err != nil {
+		return old, err
 	}
 	return Get(ctx, tx, id)
+}
+
+// cancelPendingNotIn cancels the waiting deliveries of event types the
+// webhook no longer carries; a test delivery stays.
+func (s *Service) cancelPendingNotIn(ctx context.Context, q store.Querier, id int64, events []string) error {
+	args := []any{store.TimeValue(s.o.Now()), id, TypeWebhookTest}
+	cond := ""
+	if len(events) > 0 {
+		cond = ` AND event_type NOT IN (` + strings.TrimSuffix(strings.Repeat("?,", len(events)), ",") + `)`
+		for _, e := range events {
+			args = append(args, e)
+		}
+	}
+	_, err := q.Exec(ctx, `UPDATE webhook_deliveries SET status = 'cancelled', locked_until = NULL, updated_at = ?
+		WHERE webhook_id = ? AND status = 'pending' AND event_type <> ?`+cond, args...)
+	return err
 }
 
 // Delete removes a webhook with its delivery log.
@@ -385,11 +410,11 @@ func loadEvent(ctx context.Context, q store.Querier, id int64) (storedEvent, err
 	return e, err
 }
 
-// inScope reports whether an event lies in a webhook's department: every
-// event for a webhook of all departments, else only the events of that
-// department.
-func inScope(w Webhook, ev Event) bool {
-	return w.departmentID == 0 || ev.DepartmentID == w.DepartmentID
+// department is the event's department as a number, 0 for an event of the
+// whole server.
+func (ev Event) department() int64 {
+	id, _ := ParseID(ev.DepartmentID)
+	return id
 }
 
 // fanOut hands up to 50 new events to the webhooks that want them.
@@ -423,7 +448,7 @@ func (s *Service) fanOut(ctx context.Context) (int, error) {
 		}
 		n := 0
 		for _, w := range hooks {
-			if !w.Wants(e.ev.Type) || !inScope(w, e.ev) {
+			if !w.Reaches(e.ev.Type, e.ev.department()) {
 				continue
 			}
 			if _, err := s.o.DB.Exec(ctx, `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, status, next_attempt_at,
@@ -510,9 +535,14 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 		a = attemptResult{err: "the webhook is switched off", final: true}
 	default:
 		e, err := loadEvent(ctx, s.o.DB, eventID)
-		if err != nil {
+		switch {
+		case err != nil:
 			a = attemptResult{err: "the event is gone", final: true}
-		} else {
+		case e.ev.Type != TypeWebhookTest && !w.Reaches(e.ev.Type, e.ev.department()):
+			// The webhook stopped carrying the event's type or reaching its
+			// department since the delivery was queued (P151a, P151b)
+			a = attemptResult{err: "the webhook no longer carries this event", final: true}
+		default:
 			a = s.send(ctx, w, id, e.ev)
 		}
 	}

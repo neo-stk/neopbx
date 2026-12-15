@@ -245,12 +245,16 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   route (`Emergency.Route`), which the dialplan sets. A route names at most 16 trunks. When no
   trunk answers the call is refused with cause 34. The other forms of an emergency number, those of
   the countries' number plans (`0112`, `+49112`, `0049112` and the rest of calling.md's list) and
-  any in `Emergency.Aliases`, go out as the number itself. A number written with the separators
-  the engine drops (`numbering.EmergencySeparators`: spaces, hyphens, dots, slashes, brackets) is
-  tried once more without them; one with any other character is not, so the failsafe takes exactly
-  the strings the engine takes. A comma or colon in the dialled string becomes an `x` before it is
-  handed to the failsafe, since Goto would split at it. Every other number is refused with cause
-  34 (no circuit available).
+  any in `Emergency.Aliases`, go out as the number itself. A comma, colon or `X` in the dialled
+  string becomes an `x` before it is handed to the failsafe, since Goto would split at a comma or
+  colon. The failsafe then reads the number as the engine does (`numbering.EmergencyKey`): it ends
+  at the first `x` (SHIFT), the separators the engine drops (`numbering.EmergencySeparators`:
+  spaces, hyphens, dots, slashes, brackets) are taken out, then a `#` after the last digit, and
+  the result is tried once more. A number with any other character is not, so the failsafe takes
+  exactly the strings the engine takes. URI parameters never reach it:
+  `ignore_uri_user_options = yes` in `pjsip.conf` ends the dialled number at a semicolon. These
+  string functions make `func_strings` a required module. Every other number is refused with
+  cause 34 (no circuit available).
 - From a device while the engine is connected but has no directory to route with (the store
   could not be read since the start): the engine sends the call to `neopbx-failsafe-devices`
   itself, so emergency calls go out the same way.

@@ -14,7 +14,7 @@ import (
 // status with its message, do not disturb, and nothing for an extension
 // that is available or whose temporary status ended.
 func TestPresenceReadsTheStatusesPeopleSet(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		svc := presence.New(presence.Options{DB: db, Statuses: forwarding.PresenceStatuses{S: f.s}, Now: func() time.Time { return f.now }})
 		status := func(id int64) string {

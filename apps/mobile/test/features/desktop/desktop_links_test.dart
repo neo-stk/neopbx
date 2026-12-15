@@ -152,8 +152,8 @@ void main() {
       expect(
         entry,
         contains(
-          'MimeType=x-scheme-handler/neopbx;x-scheme-handler/org.neopbx.app;x-scheme-handler/tel;'
-          'x-scheme-handler/callto;x-scheme-handler/sip;',
+          'MimeType=x-scheme-handler/neopbx;x-scheme-handler/org.neopbx.app;x-scheme-handler/neopbx-fax;'
+          'x-scheme-handler/tel;x-scheme-handler/callto;x-scheme-handler/sip;',
         ),
       );
       expect(ran, contains('xdg-mime default org.neopbx.app.desktop x-scheme-handler/tel'));
@@ -165,6 +165,8 @@ void main() {
       expect(ran, [
         'xdg-mime default org.neopbx.app.desktop x-scheme-handler/neopbx',
         'xdg-mime default org.neopbx.app.desktop x-scheme-handler/org.neopbx.app',
+        // The fax printer's link stays the app's with phone links off (#1720)
+        'xdg-mime default org.neopbx.app.desktop x-scheme-handler/neopbx-fax',
       ]);
     });
 

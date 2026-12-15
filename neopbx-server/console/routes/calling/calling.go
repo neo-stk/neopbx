@@ -59,7 +59,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 // else as 500.
 func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 	if p, ok := calling.AsProblem(err); ok {
-		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
+		vars := kit.Vars{}
+		for k, v := range p.Vars {
+			vars[k] = v
+		}
+		kit.FailCode(w, r, p.Status, kit.T(r, "api_errors."+p.Code, vars), p.Code)
 		return
 	}
 	routeutil.Internal(w, r, where, err)
