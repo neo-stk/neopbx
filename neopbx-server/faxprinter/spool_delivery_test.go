@@ -2,6 +2,7 @@ package faxprinter
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -75,7 +76,7 @@ func TestWindowsWaitingCountsAllJobsAndTheExistingFile(t *testing.T) {
 	if waiting := control.Waiting(); waiting == nil || waiting.Count != 0 {
 		t.Errorf("a file that was not released: %+v", waiting)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("7"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte(fmt.Sprintf("%d %d", 7, time.Now().UnixNano())), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if waiting := control.Waiting(); waiting == nil || waiting.Count != 1 || waiting.Since == "" {
@@ -108,7 +109,7 @@ func TestWindowsOffersExistingAndLateJobsButNotTheNextPrint(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Released by the program before it ended
-	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("6"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte(fmt.Sprintf("%d %d", 6, time.Now().UnixNano())), 0600); err != nil {
 		t.Fatal(err)
 	}
 	before := time.Now().UTC().Truncate(time.Millisecond)
@@ -165,7 +166,7 @@ func TestWindowsHoldsNewPrintsWhileAnOldFileWaitsForSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Released by the program before it ended
-	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("6"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte(fmt.Sprintf("%d %d", 6, time.Now().UnixNano())), 0600); err != nil {
 		t.Fatal(err)
 	}
 	queue := &fakeSpooler{file: file, content: map[uint32]string{}, submitted: map[uint32]time.Time{}}

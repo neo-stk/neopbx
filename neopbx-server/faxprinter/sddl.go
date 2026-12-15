@@ -1,52 +1,98 @@
 package faxprinter
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 )
 
-// The access rights of SDDL's two-letter tokens that a printer's
-// descriptor uses, as ConvertSecurityDescriptorToStringSecurityDescriptor
-// writes them.
+// The access rights of SDDL's two-letter tokens, as
+// ConvertSecurityDescriptorToStringSecurityDescriptor writes them: the
+// standard and directory-service rights, the generic ones, and the file and
+// registry shorthands Windows writes when an entry's mask equals one of them
+// exactly.
 var sddlRights = map[string]uint32{
 	"CC": 0x1, "DC": 0x2, "LC": 0x4, "SW": 0x8, "RP": 0x10, "WP": 0x20, "DT": 0x40, "LO": 0x80, "CR": 0x100,
 	"SD": 0x10000, "RC": 0x20000, "WD": 0x40000, "WO": 0x80000,
 	"GA": 0x10000000, "GX": 0x20000000, "GW": 0x40000000, "GR": 0x80000000,
+	"FA": 0x1F01FF, "FR": 0x120089, "FW": 0x120116, "FX": 0x1200A0,
+	"KA": 0xF003F, "KR": 0x20019, "KW": 0x20006, "KX": 0x20019,
 }
 
 // The rights that let a printer's holder print: PRINTER_ACCESS_USE (SW),
 // and generic all or execute, which map to it.
 const sddlPrints = 0x8 | 0x10000000 | 0x20000000
 
-var sddlACE = regexp.MustCompile(`\(([^;()]*);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]*)\)`)
-
 type sddlEntry struct {
-	allow       bool
+	kind        string
 	inheritOnly bool
-	objects     bool
 	rights      uint32
 	sid         string
 }
 
-func parseSDDL(sddl string) []sddlEntry {
+// parseSDDL reads the DACL of a descriptor in SDDL: its entries, and false
+// when any part of it cannot be read (a reader that fails closed).
+func parseSDDL(sddl string) ([]sddlEntry, bool) {
+	i := strings.Index(sddl, "D:")
+	if i < 0 {
+		return nil, false
+	}
+	rest := sddl[i+2:]
+	// The DACL's flags (P, AI, AR, NO_ACCESS_CONTROL) come before its first entry
+	for len(rest) > 0 && rest[0] != '(' {
+		if strings.HasPrefix(rest, "S:") {
+			break
+		}
+		rest = rest[1:]
+	}
 	var out []sddlEntry
-	for _, m := range sddlACE.FindAllStringSubmatch(sddl, -1) {
-		e := sddlEntry{allow: m[1] == "A", inheritOnly: strings.Contains(m[2], "IO"), objects: strings.Contains(m[2], "OI"), sid: m[4]}
-		if rest, ok := strings.CutPrefix(strings.ToLower(m[3]), "0x"); ok {
-			v, err := strconv.ParseUint(rest, 16, 32)
+	for strings.HasPrefix(rest, "(") {
+		// An entry ends at its own closing parenthesis; a conditional entry holds more inside
+		depth, end := 0, -1
+		for j, c := range rest {
+			if c == '(' {
+				depth++
+			} else if c == ')' {
+				depth--
+				if depth == 0 {
+					end = j
+					break
+				}
+			}
+		}
+		if end < 0 {
+			return nil, false
+		}
+		fields := strings.SplitN(rest[1:end], ";", 7)
+		if len(fields) < 6 {
+			return nil, false
+		}
+		e := sddlEntry{kind: fields[0], inheritOnly: strings.Contains(fields[1], "IO"), sid: fields[5]}
+		mask := fields[2]
+		if hex, ok := strings.CutPrefix(strings.ToLower(mask), "0x"); ok {
+			v, err := strconv.ParseUint(hex, 16, 32)
 			if err != nil {
-				continue
+				return nil, false
 			}
 			e.rights = uint32(v)
 		} else {
-			for i := 0; i+2 <= len(m[3]); i += 2 {
-				e.rights |= sddlRights[m[3][i:i+2]]
+			if len(mask)%2 != 0 {
+				return nil, false
+			}
+			for k := 0; k < len(mask); k += 2 {
+				r, known := sddlRights[mask[k:k+2]]
+				if !known {
+					return nil, false
+				}
+				e.rights |= r
 			}
 		}
 		out = append(out, e)
+		rest = rest[end+1:]
 	}
-	return out
+	if rest != "" && !strings.HasPrefix(rest, "S:") {
+		return nil, false
+	}
+	return out, true
 }
 
 // OnlyAccountPrints reports whether a printer's descriptor is the
@@ -54,19 +100,43 @@ func parseSDDL(sddl string) []sddlEntry {
 // and delete it, and nobody may print but the account, the system and the
 // account's app containers (ALL APPLICATION PACKAGES). Windows' default
 // descriptor (every account prints) and one that leaves the administrators
-// their rights after a cut-off elevated step are not (P149a).
+// their rights after a cut-off elevated step are not (P149a). A descriptor
+// it cannot read whole, and any entry other than a plain allow or deny
+// (an object or conditional entry) for anyone else, count as "another may
+// print".
 func OnlyAccountPrints(sddl, sid string) bool {
+	entries, ok := parseSDDL(sddl)
+	if !ok {
+		return false
+	}
+	others := func(s string) bool {
+		switch s {
+		case sid, "SY", "S-1-5-18", "AC", "S-1-15-2-1":
+			return false
+		}
+		return true
+	}
 	account := false
-	for _, e := range parseSDDL(sddl) {
-		if !e.allow || e.inheritOnly || e.rights&sddlPrints == 0 {
+	for _, e := range entries {
+		if e.inheritOnly {
 			continue
 		}
-		switch e.sid {
-		case sid:
-			account = account || e.rights&0x10008 == 0x10008
-		case "SY", "S-1-5-18", "AC", "S-1-15-2-1":
+		switch e.kind {
+		case "D":
+			continue
+		case "A":
+			if e.rights&sddlPrints == 0 {
+				continue
+			}
+			if e.sid == sid {
+				account = account || e.rights&0x10008 == 0x10008
+			} else if others(e.sid) {
+				return false
+			}
 		default:
-			return false
+			if others(e.sid) {
+				return false
+			}
 		}
 	}
 	return account

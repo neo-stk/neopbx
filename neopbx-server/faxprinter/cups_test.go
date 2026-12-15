@@ -1164,7 +1164,7 @@ func TestWindowsHoldsNewPrintsWhileAFileWaitsForTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Released by the program for one of the account's jobs: a file nobody released is deleted (P149a)
-	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("4"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte(fmt.Sprintf("%d %d", 4, time.Now().UnixNano())), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	queue := &fakeSpooler{file: file}

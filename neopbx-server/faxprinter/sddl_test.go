@@ -29,6 +29,19 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		{"another account prints", account + "(A;;SWRC;;;S-1-5-21-9)", false},
 		{"the descriptor from before", before, false},
 		{"the account may not delete it", "O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;;SWRC;;;" + sid + ")", false},
+		// Windows writes a mask that equals a file or registry shorthand as that shorthand
+		{"every account with KR", account + "(A;;KR;;;WD)", false},
+		{"the users with KX", account + "(A;;KX;;;BU)", false},
+		{"every account with FA", account + "(A;;FA;;;WD)", false},
+		// Entries the check does not read as plain allow or deny count as letting another print
+		{"an object entry", account + "(OA;;SW;;;;WD)", false},
+		{"a conditional entry", account + "(XA;;SW;;;WD;(Member_of {SID(BA)}))", false},
+		{"a right it does not know", account + "(A;;ZZ;;;WD)", false},
+		{"cut off", account[:len(account)-4], false},
+		{"no DACL", "O:BAG:SY", false},
+		// A deny for others takes nothing away from the account's
+		{"a deny for every account", account + "(D;;SW;;;WD)", true},
+		{"the system with FA", account + "(A;;FA;;;SY)", true},
 	} {
 		if got := OnlyAccountPrints(c.sddl, sid); got != c.ok {
 			t.Errorf("%s: %v", c.name, got)
@@ -57,10 +70,16 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 			t.Errorf("%s: %s", c.name, st)
 		}
 	}
-	// A printer from before on its earlier port works as before until the administrator's move
+	// A printer from before on its earlier port: ready with the account's descriptor (it works until the
+	// administrator's move), set up again with the descriptor from before, which lets the administrators print
 	rows = []winPrinter{{Name: "NeoPBX Fax", Port: old}}
-	sddl, readErr = before, nil
-	if st, _ := (Windows{Spool: old, Target: spool, lister: w.lister, descriptor: w.descriptor}).State(Registration{SID: sid}); st != StateReady {
-		t.Errorf("the printer from before: %s", st)
+	moving := Windows{Spool: old, Target: spool, lister: w.lister, descriptor: w.descriptor}
+	sddl, readErr = account, nil
+	if st, _ := moving.State(Registration{SID: sid}); st != StateReady {
+		t.Errorf("the printer from before with the account's descriptor: %s", st)
+	}
+	sddl = before
+	if st, _ := moving.State(Registration{SID: sid}); st != StateMissing {
+		t.Errorf("the printer from before with the descriptor from before: %s", st)
 	}
 }

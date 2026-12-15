@@ -514,10 +514,16 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   of the account's jobs is written, or while the app is closed and the account made the folder) is
   deleted and said once, with the same notice as a print of another account. When the queue takes
   that print out as it is written as well, it is still said once. The program writes a mark
-  (`released`, next to the spool folder) before it releases a job and deletes it once the job's
-  file is taken, so a file of the account's that a program which ended in between left behind is
-  still taken at the next start; any other file there at start is deleted and said to the app once
-  it connects.
+  (`released`, next to the spool folder, with the job and the time) before it releases a job and
+  deletes it once the job's file is taken. At the next start a file in the folder is taken only
+  when the mark is there and the file was written between that release and the five minutes a
+  released job has to land; any other file is deleted and said to the app once it connects.
+- What this leaves: the spool folder, and so the file the printer writes into, is there while a
+  released job is written, while its printout waits for the person to sign in, and after the
+  program ended with a job on its way. A program running as the system that prints to this printer
+  in that time can replace the account's file before the program takes it, and its document is then
+  shown as the account's printout. That needs such a program installed by an administrator; the
+  system can read the account's files anyway, so nothing of the account's goes anywhere.
 - The account's descriptor leaves administrators the right to read and change it, and to manage
   documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
   them. An administrator removes the printer by uninstalling NeoPBX or with
@@ -528,9 +534,12 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   leave the administrators able to print, or Windows' default, which lets every account print. The
   program reads its printer's descriptor (the account may read it) and calls the printer ready only
   when that works and nobody but the account, the system and the account's app containers may
-  print; anything else needs setting up, and the next elevated set-up step puts the account's
-  descriptor back. A printer with the descriptor from before, on its earlier port, is changed by
-  the step of P140b.
+  print, also a printer from before on its earlier port; anything else needs setting up, and the
+  next elevated set-up step puts the account's descriptor back (and moves a printer from before,
+  P140b). The descriptor is read entry by entry: Windows' shorthands for a mask (`FA`, `KR`, `KX`
+  and the like) count with the rights they stand for, and a descriptor it cannot read whole, a right
+  it does not know, or an object or conditional entry for anyone else counts as letting another
+  print.
 - Besides the account, two others may print to its printer, each for a reason: the system, without
   whose print right Windows does not create the printer (a print of the system is taken out and
   said once, never offered), and the account's own app containers (`AC`, Windows' default for

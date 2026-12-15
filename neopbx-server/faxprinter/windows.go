@@ -419,13 +419,11 @@ func (w Windows) State(r Registration) (string, error) {
 	if p == nil {
 		return StateMissing, nil
 	}
-	// A printer from before on its earlier port works as before until the administrator's move (P140b)
-	if !strings.EqualFold(p.Port, w.target()) {
-		return StateReady, nil
-	}
 	// Ready only with a descriptor that can be read and lets nobody but the account, the system and the
-	// account's app containers print (P149a): anything else (Windows' default after a cut-off step, the
-	// administrators left with their rights) is set up again, which sets the account's descriptor
+	// account's app containers print (P149a), also a printer from before on its earlier port: anything
+	// else (Windows' default after a cut-off step, the administrators left with their rights, the
+	// descriptor from before) is set up again, which sets the account's descriptor (and makes the move
+	// of P140b)
 	read := w.descriptor
 	if read == nil {
 		read = printerDescriptor

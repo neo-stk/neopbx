@@ -201,7 +201,7 @@ func TestAFileLeftAtStartIsTakenOnlyWhenItWasReleased(t *testing.T) {
 			t.Fatal(err)
 		}
 		if released {
-			if err := os.WriteFile(filepath.Join(dir, "released"), []byte("4"), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, "released"), []byte(fmt.Sprintf("%d %d", 4, time.Now().UnixNano())), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -243,5 +243,111 @@ func TestAFileLeftAtStartIsTakenOnlyWhenItWasReleased(t *testing.T) {
 		if want := map[bool]int{false: 1, true: 0}[released]; said != want {
 			t.Fatalf("released %v: said %d times", released, said)
 		}
+	}
+}
+
+// markingSpooler checks at each release that the spool noted the job first.
+type markingSpooler struct {
+	*fakeSpooler
+	mark  string
+	marks chan string
+}
+
+func (m *markingSpooler) Release(id uint32) error {
+	b, _ := os.ReadFile(m.mark)
+	m.marks <- string(b)
+	return m.fakeSpooler.Release(id)
+}
+
+// The spool notes a job, with its id and the time, before it releases it,
+// and forgets it once the job's file is taken: a next start can tell the
+// account's file from another (P149a).
+func TestTheSpoolNotesAJobBeforeItReleasesIt(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	q := &markingSpooler{
+		fakeSpooler: &fakeSpooler{file: file, jobs: []uint32{7}, content: map[uint32]string{7: "%PDF seven"}, submitted: map[uint32]time.Time{}, done: map[uint32]bool{}, printed: map[uint32]bool{}},
+		mark:        filepath.Join(dir, "released"),
+		marks:       make(chan string, 4),
+	}
+	drawn := make(chan string, 4)
+	jobs := NewJobs()
+	jobs.pause(false, false)
+	spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond, Queue: q,
+		Render: func(pdf, _ string) ([]string, error) { drawn <- pdf; return nil, errors.New("nothing to draw") }}
+	before := time.Now()
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	select {
+	case m := <-q.marks:
+		var id uint32
+		var at int64
+		if n, _ := fmt.Sscanf(m, "%d %d", &id, &at); n != 2 || id != 7 || time.Unix(0, at).Before(before) {
+			t.Fatalf("the mark at the release: %q", m)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("nothing released")
+	}
+	select {
+	case <-drawn:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the released job's file was not taken")
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if _, err := os.Stat(q.mark); os.IsNotExist(err) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the mark stayed after the file was taken")
+		}
+	}
+}
+
+// A file left in the folder is taken at the next start only when it was
+// written while its released job could still land: one written later (a
+// print of the system into the folder the ended program left) is deleted.
+func TestAFileWrittenLongAfterItsReleaseIsNotTakenAtStart(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		released time.Duration
+		taken    bool
+	}{{"a minute after its release", -time.Minute, true}, {"ten minutes after its release", -10 * time.Minute, false}} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			file := filepath.Join(dir, "spool", "printout.pdf")
+			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, []byte("%PDF left"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			mark := fmt.Sprintf("%d %d", 4, time.Now().Add(c.released).UnixNano())
+			if err := os.WriteFile(filepath.Join(dir, "released"), []byte(mark), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			q := &fakeSpooler{submitted: map[uint32]time.Time{}, done: map[uint32]bool{}, printed: map[uint32]bool{}, content: map[uint32]string{}}
+			drawn := make(chan string, 4)
+			jobs := NewJobs()
+			jobs.pause(false, false)
+			spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond, Queue: q,
+				Render: func(pdf, _ string) ([]string, error) { drawn <- pdf; return nil, errors.New("nothing to draw") }}
+			stop, stopped := make(chan struct{}), make(chan struct{})
+			go func() { spool.Run(stop); close(stopped) }()
+			defer func() { close(stop); <-stopped }()
+			select {
+			case <-drawn:
+				if !c.taken {
+					t.Fatal("a file written long after its release was taken")
+				}
+			case <-time.After(500 * time.Millisecond):
+				if c.taken {
+					t.Fatal("the released job's file was not taken")
+				}
+				if _, err := os.Stat(file); !os.IsNotExist(err) {
+					t.Fatalf("the file stayed: %v", err)
+				}
+			}
+		})
 	}
 }

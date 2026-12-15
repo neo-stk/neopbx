@@ -60,8 +60,38 @@ func (s *Spool) Tidy() { s.tidy.Store(true) }
 
 // releasedMark is the file that says the spool released a job whose file it
 // has not taken yet: beside the spool folder, in the account's own folder.
+// It holds the job's id and when it was released.
 func (s *Spool) releasedMark() string {
 	return filepath.Join(filepath.Dir(filepath.Dir(s.File)), "released")
+}
+
+// markRelease notes a job as released, now.
+func (s *Spool) markRelease(id uint32, now time.Time) error {
+	return os.WriteFile(s.releasedMark(), []byte(fmt.Sprintf("%d %d", id, now.UnixNano())), 0o600)
+}
+
+// leftByRelease reports whether the file in the spool folder is the one a
+// job an earlier run released wrote: there is a mark, and the file was
+// written in the time that job had to land (from its release until
+// spoolGiveUp after). A file written later (a print of the system into the
+// folder that stayed after the program ended) is not the account's.
+func (s *Spool) leftByRelease() bool {
+	file, err := os.Stat(s.File)
+	if err != nil || !file.Mode().IsRegular() {
+		return false
+	}
+	b, err := os.ReadFile(s.releasedMark())
+	if err != nil {
+		return false
+	}
+	var id uint32
+	var at int64
+	if n, _ := fmt.Sscanf(string(b), "%d %d", &id, &at); n != 2 || id == 0 {
+		return false
+	}
+	released := time.Unix(0, at)
+	// The file system keeps times in steps of up to 2 s
+	return !file.ModTime().Before(released.Add(-2*time.Second)) && !file.ModTime().After(released.Add(spoolGiveUp))
 }
 
 // unreleasedSaid is how close a file nobody released and a print of
@@ -92,7 +122,7 @@ func (c *Control) spoolWaiting() *Waiting {
 	}
 	count := len(entries)
 	file, err := os.Stat(c.spool.File)
-	if _, marked := os.Stat(c.spool.releasedMark()); err == nil && marked != nil {
+	if err == nil && !c.spool.leftByRelease() {
 		// Not released: it is deleted, never a printout
 		err = os.ErrNotExist
 	}
@@ -214,8 +244,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			s.log("spool: %d jobs waited while the app was closed", len(w))
 		}
 		_, err := os.Stat(s.File)
-		_, marked := os.Stat(s.releasedMark())
-		left = err == nil && marked == nil
+		left = s.leftByRelease()
 		if !left {
 			if err == nil {
 				s.log("spool: deleted a print that was not released")
@@ -440,7 +469,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		s.control.spoolSeen(entries)
 		submitted = entries[waiting[0]]
-		if err := os.WriteFile(s.releasedMark(), []byte(strconv.FormatUint(uint64(waiting[0]), 10)), 0o600); err != nil {
+		if err := s.markRelease(waiting[0], time.Now()); err != nil {
 			if msg := err.Error(); msg != lastErr {
 				lastErr = msg
 				s.log("spool: %v", err)
