@@ -241,6 +241,22 @@ func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) 
 	return false
 }
 
+var _ engine.MoveGuard = (*recorder)(nil)
+
+// BeforeMove ends a recording a caller's yes started before a move to a
+// phone number bridges whoever answers there (engine.MoveGuard): they were
+// not asked (P139), so nothing of them may be recorded on that yes. It
+// answers as BeforePartyChange: the move waits for the stop, and a stop
+// that fails refuses it. A recording by a rule or on demand goes on across
+// the move and changes nothing here.
+func (r *recorder) BeforeMove(c *engine.Call, from, to *engine.Leg, change engine.PartyChange) bool {
+	flow := (r.span != nil && r.reason == ReasonFlow) || (r.pending != nil && r.pending.reason == ReasonFlow)
+	if !flow && !change.Again {
+		return true
+	}
+	return r.BeforePartyChange(c, change)
+}
+
 // stopLater asks Asterisk to stop a recording without waiting for the
 // answer, which stopAnswered handles; a stop that fails is asked once
 // more the same way.

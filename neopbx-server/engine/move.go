@@ -456,12 +456,34 @@ func (c *Call) moveEvent(leg *Leg, ev asterisk.Event) {
 // one up.
 func (c *Call) completeMove() {
 	m := c.move
+	// The move may wait for a recording to stop; it then runs again
+	// (guarded). A move a recording refuses fails, and the call stays
+	// where it was.
+	c.e.guarded(func() error {
+		if c.move != m || m == nil {
+			return nil
+		}
+		return c.completeMoveNow()
+	}, func(err error) {
+		if err == nil || c.move != m || m == nil {
+			return
+		}
+		c.Logger().Info("a move was refused", "err", err)
+		c.Hangup(m.leg, asterisk.CauseNormal, LegFailed)
+		c.failMove(MoveError)
+		c.saveIfDirty()
+	})
+}
+
+// completeMoveNow bridges the answered new leg of a move.
+func (c *Call) completeMoveNow() error {
+	m := c.move
 	x, nl := m.from, m.leg
 	now := c.e.now()
 	if x.Gone || c.ended {
 		c.Hangup(nl, asterisk.CauseNormal, LegCancelled)
 		c.failMove(MoveCallEnded)
-		return
+		return nil
 	}
 	conf, inRoom := c.app.(*confApp)
 	var room *confRoom
@@ -470,7 +492,7 @@ func (c *Call) completeMove() {
 		if room == nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
-			return
+			return nil
 		}
 		opts := asterisk.BridgeOptions{AbsorbDTMF: !conf.room.DTMFPassthrough}
 		if err := c.Do("join conference", func(ctx context.Context, p asterisk.Port) error {
@@ -478,7 +500,7 @@ func (c *Call) completeMove() {
 		}); err != nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
-			return
+			return nil
 		}
 		nl.bridge = room.bridge
 		c.Do("talk detection", func(ctx context.Context, p asterisk.Port) error {
@@ -489,11 +511,17 @@ func (c *Call) completeMove() {
 			c.Do("mute", func(ctx context.Context, p asterisk.Port) error { return p.Mute(ctx, id, asterisk.DirectionIn) })
 		}
 	} else {
+		// A move to a phone number: what must not go on with the person
+		// there ends before they are bridged (MoveGuard)
+		if err := c.beforeMove(x, nl); err != nil {
+			refusedChange(err, c)
+			return err
+		}
 		c.presentAs(nl)
 		if err := c.addToBridge(nl); err != nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
-			return
+			return nil
 		}
 	}
 	c.cancelMoveTimers(m)
@@ -554,6 +582,7 @@ func (c *Call) completeMove() {
 	st.At = now
 	c.publishMove(st)
 	c.save()
+	return nil
 }
 
 // failMove ends a move that did not happen; the call stays where it was.
