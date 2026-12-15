@@ -312,6 +312,10 @@ func TestAQueueWithWaitingPrintsStaysAtSignOutForAnyAccount(t *testing.T) {
 		t.Fatalf("in: %+v", st)
 	}
 	queue := c.Reg.Queue
+	// Every print is held from the moment it is made (P149)
+	if got := f.queues[queue]["job-hold-until-default"]; got != "indefinite" {
+		t.Fatalf("the queue holds no print by default: %q", got)
+	}
 	f.jobs = map[string][]int32{queue: {1796900000, 1796800000}}
 	if st := c.Leave(false); st.State != StateKept || f.queues[queue] == nil {
 		t.Fatalf("sign-out with two prints waiting: %+v, queue %v", st, f.queues[queue])
@@ -345,5 +349,29 @@ func TestAQueueThatCannotBeReadGoesAtSignOut(t *testing.T) {
 	f.mu.Unlock()
 	if st := c.Leave(false); st.State != StateOff || f.queues[queue] != nil {
 		t.Fatalf("sign-out with an unreadable queue: %+v, queue %v", st, f.queues[queue])
+	}
+}
+
+// Another program took the queue's port, and the program moved to another
+// (P149): a standard account learns that only the set-up step with the
+// admin prompt points the queue there, and its queue and prints stay at
+// sign-out. An account that may manage printers points it there itself.
+func TestAMovedPortIsSaidAndItsQueueKept(t *testing.T) {
+	f, sock := startCUPSD(t)
+	delete(f.admins, "clara")
+	f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara"}
+	c := &Control{Setup: &CUPS{Socket: sock, IsAdmin: func(string) bool { return false }},
+		Reg: Registration{User: "clara", Port: 34567, Secret: testSecret, Queue: "NeoPBX_Fax"}, Manage: true, PortMoved: true}
+	if st := c.Apply(true, false); st.State != StatePortTaken {
+		t.Fatalf("in: %+v", st)
+	}
+	f.jobs = map[string][]int32{"NeoPBX_Fax": {1796900000}}
+	if st := c.Leave(false); st.State != StateKept || f.queues["NeoPBX_Fax"] == nil {
+		t.Fatalf("sign-out with a print waiting: %+v, queue %v", st, f.queues["NeoPBX_Fax"])
+	}
+	f.admins["clara"] = true
+	c.Setup = adminsOf(f, sock)
+	if st := c.Apply(true, false); st.State != StateReady || !strings.Contains(f.queues["NeoPBX_Fax"]["device-uri"], ":34567/") {
+		t.Fatalf("an account that manages printers: %+v, %v", st, f.queues["NeoPBX_Fax"])
 	}
 }

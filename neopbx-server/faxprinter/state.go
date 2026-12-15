@@ -81,7 +81,7 @@ func HasState(dir string) bool {
 // Forget deletes the printer's state and the Windows printer's spool from
 // its folder once the printer is out of the system: the secret goes with it.
 func Forget(dir string) error {
-	for _, name := range []string{"state.json", "state.json.tmp", heldFile, heldFile + ".tmp", agentModeFile, heldJobsFile} {
+	for _, name := range []string{"state.json", "state.json.tmp", heldFile, heldFile + ".tmp", agentModeFile} {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("faxprinter: %w", err)
 		}
