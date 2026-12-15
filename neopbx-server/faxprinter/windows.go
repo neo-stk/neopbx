@@ -197,7 +197,7 @@ var windowsSpoolOfAccount = []string{
 	"function IsAccounts($name, $sid) {",
 	"  try { $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor([NeoPbxPrinterRights]::Get($name)) } catch { return $false }",
 	"  $direct = @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and ([int]$_.AceFlags -band 8) -eq 0 })",
-	"  $others = @($direct | Where-Object { ([int64]$_.AccessMask -band 0x8) -ne 0 -and @($sid, 'S-1-5-18', 'S-1-15-2-1', 'S-1-5-32-544') -notcontains $_.SecurityIdentifier.Value })",
+	"  $others = @($direct | Where-Object { ([int64]$_.AccessMask -band 0x8) -ne 0 -and @($sid, 'S-1-5-18', 'S-1-15-2-1', 'S-1-5-32-544') -notcontains $_.SecurityIdentifier.Value -and $_.SecurityIdentifier.Value -notmatch '^S-1-15-[23]-' })",
 	"  $others.Count -eq 0 -and @($direct | Where-Object { $_.SecurityIdentifier.Value -eq $sid -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count -gt 0",
 	"}",
 	// The account's descriptor leaves administrators no right but to read and change it (P146a): an

@@ -551,7 +551,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - Besides the account, two others may print to its printer, each for a reason: the system, without
   whose print right Windows does not create the printer (a print of the system is taken out and
   said once, never offered), and the account's own app containers (`AC`, Windows' default for
-  printers, which grants nothing beyond what the account itself may). The elevated move of P140b
+  printers, and the printing capability Windows adds to a new printer, `S-1-15-3-1024-…`; within an
+  app container Windows also checks the account's own rights, so these grant nothing beyond what
+  the account itself may). The elevated move of P140b
   takes a printer from before only when no other account may print to it, these and the
   administrators of a cut-off step aside.
 - On Windows the printouts go into the account's own local AppData folder, and the program moves each one away

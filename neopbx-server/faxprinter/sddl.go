@@ -99,7 +99,8 @@ func parseSDDL(sddl string) ([]sddlEntry, bool) {
 // OnlyAccountPrints reports whether a printer's descriptor is the
 // account's of P146a as far as printing goes: the account may print to it
 // and delete it, and nobody may print but the account, the system and the
-// account's app containers (ALL APPLICATION PACKAGES). Windows' default
+// account's app containers (ALL APPLICATION PACKAGES, a package or one of
+// its capabilities). Windows' default
 // descriptor (every account prints) and one that leaves the administrators
 // their rights after a cut-off elevated step are not (P149a). A descriptor
 // it cannot read whole, and any entry other than a plain allow or deny
@@ -115,7 +116,10 @@ func OnlyAccountPrints(sddl, sid string) bool {
 		case sid, "SY", "S-1-5-18", "AC", "S-1-15-2-1":
 			return false
 		}
-		return true
+		// An app container (S-1-15-2-) or one of its capabilities (S-1-15-3-; Windows adds its printing
+		// capability to new printers) counts only within an app container, whose access Windows also
+		// checks against its account: it lets no other account print
+		return !strings.HasPrefix(s, "S-1-15-2-") && !strings.HasPrefix(s, "S-1-15-3-")
 	}
 	account := false
 	for _, e := range entries {

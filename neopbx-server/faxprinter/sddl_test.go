@@ -43,6 +43,10 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		// A deny for others takes nothing away from the account's
 		{"a deny for every account", account + "(D;;SW;;;WD)", true},
 		{"the system with FA", account + "(A;;FA;;;SY)", true},
+		// Windows adds its printing capability to a new printer: it counts only within an app container
+		{"the printing capability", account + "(A;;0x20008;;;S-1-15-3-1024-4044835139-2658482041-3127973164-329287231-3865880861-1938685643-461067658-1087000422)", true},
+		{"an app container", account + "(A;;SWRC;;;S-1-15-2-1-2-3)", true},
+		{"a SID that only starts the same", account + "(A;;SWRC;;;S-1-15-31)", false},
 	} {
 		if got := OnlyAccountPrints(c.sddl, sid); got != c.ok {
 			t.Errorf("%s: %v", c.name, got)
@@ -179,6 +183,18 @@ func TestTheComputersAdministratorsDescriptorIsReadByFullSID(t *testing.T) {
 	}
 	if d := build(entries); !OnlyAccountPrints(d, sid) {
 		t.Fatalf("the account's descriptor by full SIDs is not the account's: %s", d)
+	}
+	// As a runner's Windows keeps a standard account's printer from before with the account's descriptor:
+	// Windows added its printing capability
+	const standard = "S-1-5-21-305700462-3032579219-2959144209-1005"
+	kept := "D:(A;;0x20008;;;S-1-15-3-1024-4044835139-2658482041-3127973164-329287231-3865880861-1938685643-461067658-1087000422)(A;OIIO;0xf0030;;;S-1-15-3-1024-4044835139-2658482041-3127973164-329287231-3865880861-1938685643-461067658-1087000422)(A;;0xf000c;;;S-1-5-21-305700462-3032579219-2959144209-500)(A;OIIO;0xf0030;;;S-1-5-21-305700462-3032579219-2959144209-500)(A;;0xf000c;;;S-1-5-18)(A;OIIO;0xf0030;;;S-1-5-18)(A;;0xf0004;;;S-1-5-32-544)(A;OIIO;0xf0030;;;S-1-5-32-544)(A;OIIO;0x10000000;;;S-1-3-0)(A;OIIO;0x10000000;;;S-1-15-2-1)(A;;0x30008;;;" + standard + ")(A;CIIO;0x20000000;;;" + standard + ")(A;OIIO;0x30030;;;" + standard + ")(A;;0x20008;;;S-1-15-2-1)(A;CIIO;0x20000000;;;S-1-15-2-1)"
+	// The administrator who added it with Add-Printer alone prints to it as well (Windows adds them):
+	// not the account's until a step sets the account's descriptor whole
+	if OnlyAccountPrints(kept, standard) {
+		t.Error("the administrator who added the printer prints to it, and it counts as the account's")
+	}
+	if !OnlyAccountPrints(strings.Replace(kept, "(A;;0xf000c;;;S-1-5-21-305700462-3032579219-2959144209-500)", "", 1), standard) {
+		t.Errorf("the account's descriptor as Windows keeps it, with its printing capability: %s", kept)
 	}
 	// Another account that prints, and an entry whose SID is not read, are not the account's
 	for name, extra := range map[string]ace{
