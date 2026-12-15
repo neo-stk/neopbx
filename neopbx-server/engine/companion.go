@@ -260,8 +260,9 @@ func (e *Engine) guardRound(ctx context.Context, op func() error, report func(er
 // supervisor who barges in), as the engine runs its own (guarded): when a
 // recording stop holds it back, op runs again once the stop is answered,
 // and report gets op's last error. Loop only.
-func (c *Call) Guarded(op func() error, report func(error)) {
-	c.e.guarded(context.Background(), op, report)
+// The wait belongs to ctx: once it ends, nothing more is carried out.
+func (c *Call) Guarded(ctx context.Context, op func() error, report func(error)) {
+	c.e.guarded(ctx, op, report)
 }
 
 // afterStops runs fn in the loop once none of calls has a stop out.

@@ -673,6 +673,7 @@
     "model_not_found": "Dieses Telefonmodell gibt es nicht.",
     "monitor_emergency": "Bei Notrufen kann nie mitgehört werden.",
     "monitor_mode_invalid": "Der Modus muss listen, whisper oder barge sein.",
+    "monitor_mode_replaced": "Eine spätere Änderung des Mithörmodus hat diese ersetzt.",
     "monitor_no_device": "Deine Nebenstelle hat kein verbundenes Gerät, das klingeln kann.",
     "monitor_no_extension": "Dein Konto hat keine Nebenstelle, deshalb kannst du nicht mithören.",
     "monitor_not_allowed": "Du darfst bei diesem Anruf nicht mithören.",

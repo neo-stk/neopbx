@@ -673,6 +673,7 @@
     "model_not_found": "Model telepon ini tidak ada.",
     "monitor_emergency": "Panggilan darurat tidak pernah bisa didengarkan.",
     "monitor_mode_invalid": "Mode harus listen, whisper, atau barge.",
+    "monitor_mode_replaced": "Perubahan mode mendengarkan yang lebih baru menggantikan yang ini.",
     "monitor_no_device": "Ekstensi Anda tidak punya perangkat daring yang bisa berdering.",
     "monitor_no_extension": "Akun Anda tidak punya ekstensi untuk mendengarkan.",
     "monitor_not_allowed": "Anda tidak diizinkan mendengarkan panggilan ini.",

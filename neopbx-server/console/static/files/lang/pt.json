@@ -673,6 +673,7 @@
     "model_not_found": "Este modelo de telefone não existe.",
     "monitor_emergency": "As chamadas de emergência nunca são ouvidas.",
     "monitor_mode_invalid": "O modo tem de ser listen, whisper ou barge.",
+    "monitor_mode_replaced": "Uma alteração posterior do modo de escuta substituiu esta.",
     "monitor_no_device": "O seu ramal não tem nenhum dispositivo ligado que possa tocar.",
     "monitor_no_extension": "A sua conta não tem ramal para ouvir.",
     "monitor_not_allowed": "Não pode ouvir esta chamada.",

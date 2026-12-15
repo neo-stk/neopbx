@@ -673,6 +673,7 @@
     "model_not_found": "طراز الهاتف هذا غير موجود.",
     "monitor_emergency": "لا يمكن الاستماع إلى مكالمات الطوارئ أبدًا.",
     "monitor_mode_invalid": "الوضع يجب أن يكون listen أو whisper أو barge.",
+    "monitor_mode_replaced": "استبدل تغيير لاحق لوضع الاستماع هذا التغيير.",
     "monitor_no_device": "لا يوجد جهاز متصل لتحويلتك يمكنه أن يرن.",
     "monitor_no_extension": "حسابك ليس له تحويلة، لذا لا يمكنك الاستماع.",
     "monitor_not_allowed": "لا يُسمح لك بالاستماع إلى هذه المكالمة.",

@@ -59,11 +59,17 @@ of its own:
   recording, without holding up anything else. When the recording cannot be stopped, the barge
   is refused: only the supervisor hears `status.monitor_refused` (the API answers
   `recording_not_stopped`), the call hears nothing, and a supervisor who was listening or
-  whispering goes on doing so ([recording.md](recording.md)). Listening and whispering put no
-  voice into the call or its recording and change nothing.
+  whispering goes on doing so ([recording.md](recording.md)). While a barge waits, the last
+  request wins: a switch to listening or whispering replaces it (the API answers the barge's
+  request `monitor_mode_replaced`), and a barge whose API request ends or times out during the
+  wait is not carried out. Listening and whispering put no voice into the call or its recording
+  and change nothing. A stereo recording holds each party's own voice only, so it never holds a
+  supervisor, also one whose own rule records the barge; a mixed recording holds them then.
 - **Never an emergency call**, and never a call the supervisor takes part in or another listen-in
   call. The engine refuses them in `Call.TargetOf` and again when it makes the snoop channel, so a
-  call that became an emergency call in between is refused too.
+  call that became an emergency call in between is refused too. A session whose call becomes an
+  emergency call while it runs (a transfer or a merge with one) ends at once: the snoop channel
+  goes and the supervisor hears `status.monitor_refused` (`Engine.OnEmergency`).
 - **The session ends** when the supervisor hangs up, when the call listened to ends or the agent
   leaves it (Asterisk destroys the snoop channel with the channel it snoops on), or with
   `DELETE /api/monitor/sessions/{id}`.
@@ -242,11 +248,13 @@ API's session that rings first, and that the call listened to never changes. `ca
 places the calls through the real Asterisk with the phone farm and checks by frequency that in
 listen the supervisor hears both and nobody hears the supervisor, in whisper only the agent hears
 the supervisor, and in barge all three hear each other; each test fails when the snoop directions
-are wrong; `TestAWhisperIsNotInTheRecording` records a whispered call, mixed and stereo, and finds
-the supervisor's tone in neither file. `recording/barge_test.go` and `recording/bargestop_test.go`
-check who a barge records, a barge the recording refuses (only the supervisor hears it, the
-listening goes on), a pause that lasts through a barge and that nothing starts on demand during
-one. The route tests check the rights of supervisors and departments, the kiosk token and
+are wrong; `TestAWhisperIsNotInTheRecording` records a whispered call mixed and does not find the
+supervisor's tone in the file. `recording/barge_test.go`, `recording/bargestop_test.go` and
+`recording/bargewait_test.go` check who a barge records, a barge the recording refuses (only the
+supervisor hears it, the listening goes on), a pause that lasts through a barge, that nothing
+starts on demand during one, that the last mode change wins while a barge waits, that a barge
+whose request gave up is not carried out, and that a session ends when its call becomes an
+emergency call. The route tests check the rights of supervisors and departments, the kiosk token and
 the step-ups; the contract group `supervision` records every route's answers.
 
 ## Not built yet

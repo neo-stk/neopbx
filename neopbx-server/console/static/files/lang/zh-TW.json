@@ -673,6 +673,7 @@
     "model_not_found": "此電話型號不存在。",
     "monitor_emergency": "緊急電話一律不可監聽。",
     "monitor_mode_invalid": "模式必須是 listen、whisper 或 barge。",
+    "monitor_mode_replaced": "之後的監聽模式變更已取代此變更。",
     "monitor_no_device": "你的分機沒有可響鈴的線上裝置。",
     "monitor_no_extension": "你的帳號沒有可用來監聽的分機。",
     "monitor_not_allowed": "你無權監聽此通話。",

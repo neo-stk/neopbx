@@ -673,6 +673,7 @@
     "model_not_found": "Mẫu điện thoại này không tồn tại.",
     "monitor_emergency": "Không bao giờ được nghe các cuộc gọi khẩn cấp.",
     "monitor_mode_invalid": "Chế độ phải là listen, whisper hoặc barge.",
+    "monitor_mode_replaced": "Một thay đổi chế độ nghe sau đó đã thay thế thay đổi này.",
     "monitor_no_device": "Máy nhánh của bạn không có thiết bị trực tuyến nào có thể đổ chuông.",
     "monitor_no_extension": "Tài khoản của bạn không có máy nhánh để nghe.",
     "monitor_not_allowed": "Bạn không được phép nghe cuộc gọi này.",

@@ -174,6 +174,13 @@ func (e *Engine) OnMove(fn func(c *Call, from, to *Leg)) {
 	e.moveWatchers = append(e.moveWatchers, fn)
 }
 
+// OnEmergency adds fn to what runs in the loop when a call becomes an
+// emergency call by a transfer, a join or a merge (P138b); the monitor
+// ends its sessions on it.
+func (e *Engine) OnEmergency(fn func(c *Call)) {
+	e.emergencyWatchers = append(e.emergencyWatchers, fn)
+}
+
 // EachCall runs fn for every live call, oldest first. Loop only.
 func (e *Engine) EachCall(fn func(c *Call)) {
 	for _, c := range append([]*Call(nil), e.order...) {

@@ -673,6 +673,7 @@
     "model_not_found": "Tätä puhelinmallia ei ole.",
     "monitor_emergency": "Hätäpuheluita ei voi koskaan kuunnella.",
     "monitor_mode_invalid": "Tilan on oltava listen, whisper tai barge.",
+    "monitor_mode_replaced": "Myöhempi kuuntelutilan muutos korvasi tämän.",
     "monitor_no_device": "Alanumerollasi ei ole verkossa laitetta, joka voisi soida.",
     "monitor_no_extension": "Tililläsi ei ole alanumeroa, jolla kuunnella.",
     "monitor_not_allowed": "Sinulla ei ole oikeutta kuunnella tätä puhelua.",

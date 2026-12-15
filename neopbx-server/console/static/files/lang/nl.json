@@ -673,6 +673,7 @@
     "model_not_found": "Dit telefoonmodel bestaat niet.",
     "monitor_emergency": "Bij noodoproepen wordt nooit meegeluisterd.",
     "monitor_mode_invalid": "De modus moet listen, whisper of barge zijn.",
+    "monitor_mode_replaced": "Een latere wijziging van de meeluistermodus heeft deze vervangen.",
     "monitor_no_device": "Je toestel heeft geen verbonden apparaat dat kan overgaan.",
     "monitor_no_extension": "Je account heeft geen toestel om mee te luisteren.",
     "monitor_not_allowed": "Je mag niet meeluisteren met dit gesprek.",

@@ -159,6 +159,25 @@ func New(o Options) *Service {
 func (s *Service) Attach(e *engine.Engine) {
 	s.eng = e
 	e.OnMove(s.moved)
+	e.OnEmergency(s.emergency)
+}
+
+// emergency ends every session that listens to a call that became an
+// emergency call, as such a call is refused at the start (P138b): the
+// snoop channel goes at once, and the supervisor hears why.
+func (s *Service) emergency(c *engine.Call) {
+	s.eng.EachCall(func(mc *engine.Call) {
+		a, ok := mc.App().(*app)
+		if !ok || a.refused || a.target.CallID != c.ID {
+			return
+		}
+		a.changes++
+		if a.snoop != nil {
+			mc.Hangup(a.snoop, asterisk.CauseNormal, engine.LegResult("emergency"))
+			a.snoop = nil
+		}
+		a.refuse(mc, ReasonEmergency)
+	})
 }
 
 // moved follows a party that moved its call to another of its devices
@@ -170,7 +189,7 @@ func (s *Service) moved(c *engine.Call, from, to *engine.Leg) {
 		if !ok || !a.active || a.target.CallID != c.ID || a.target.Party.ExtensionID != from.Device.ExtensionID {
 			return
 		}
-		a.resnoop(mc, a.mode, "moved", func(err error) {
+		a.resnoop(context.Background(), mc, a.mode, "moved", a.changes, func(err error) {
 			if err != nil {
 				mc.Logger().Warn("could not follow the party listened to after it moved", "err", err)
 			}
@@ -183,6 +202,10 @@ var (
 	ErrNotRunning = errors.New("monitor: the call engine does not run")
 	ErrNotSession = errors.New("monitor: this call listens to no other call")
 	ErrMode       = errors.New("monitor: unknown mode")
+	// ErrReplaced answers a mode change that waited for the call's
+	// recording to stop when a later change of the same session came
+	// first: the last request wins.
+	ErrReplaced = errors.New("monitor: a later mode change replaced this one")
 )
 
 // RegisterFeatures adds the dial codes to the engine's features.
@@ -246,7 +269,7 @@ func (s *Service) SetMode(ctx context.Context, callID string, mode Mode) error {
 		if !ok || !a.active {
 			return ErrNotSession
 		}
-		a.setMode(c, mode, func(err error) { out <- err })
+		a.setMode(ctx, c, mode, func(err error) { out <- err })
 		return nil
 	}); err != nil {
 		return err
@@ -255,7 +278,15 @@ func (s *Service) SetMode(ctx context.Context, callID string, mode Mode) error {
 	case err := <-out:
 		return err
 	case <-ctx.Done():
-		return ctx.Err()
+		// The request ended: no later round carries the change out. One
+		// the loop ran meanwhile has its answer in out.
+		_ = s.eng.WithCall(context.Background(), callID, func(*engine.Call) error { return nil })
+		select {
+		case err := <-out:
+			return err
+		default:
+			return ctx.Err()
+		}
 	}
 }
 
@@ -302,6 +333,10 @@ type app struct {
 	refused  bool
 	playback asterisk.PlaybackID
 	started  time.Time
+	// changes counts the supervisor's mode changes: one that waits for
+	// the call's recording to stop goes ahead only while no later one
+	// came (P138b: the last request wins).
+	changes int
 }
 
 // The application's timers.
@@ -402,7 +437,7 @@ func (a *app) record(c *engine.Call, ch Change) {
 func (a *app) connect(c *engine.Call) {
 	spy, whisper := a.mode.Directions()
 	// A barge may wait for the call's recording to stop (Guarded).
-	c.Guarded(func() error {
+	c.Guarded(context.Background(), func() error {
 		if c.Ended() || c.App() != a {
 			return nil
 		}
@@ -480,13 +515,19 @@ func (a *app) tone(c *engine.Call) {
 // done with the result, at once or, for a barge that waits for the call's
 // recording to stop, once that is answered. A barge the recording refuses
 // keeps the session as it was and is told to the supervisor only.
-func (a *app) setMode(c *engine.Call, mode Mode, done func(error)) {
+//
+// The last request wins (P138b): a change replaces one that still waits,
+// which then answers ErrReplaced and makes no snoop channel. The wait
+// belongs to ctx: once it ends, the change is not carried out.
+func (a *app) setMode(ctx context.Context, c *engine.Call, mode Mode, done func(error)) {
+	a.changes++
 	if mode == a.mode {
+		// Back to the mode the session has: a change that waits is off
 		done(nil)
 		return
 	}
 	from := a.mode
-	a.resnoop(c, mode, "mode_changed", func(err error) {
+	a.resnoop(ctx, c, mode, "mode_changed", a.changes, func(err error) {
 		if err != nil {
 			if errors.Is(err, engine.ErrRecordingNotStopped) && !c.Ended() {
 				a.tell(c, PromptRefused)
@@ -515,11 +556,14 @@ func (a *app) modeChanged(c *engine.Call, mode, from Mode) {
 // stops) leaves the supervisor listening as before. Bridging waits for the
 // new snoop channel's StasisStart. done gets the result; when the snoop
 // fails for any other reason the session ends.
-func (a *app) resnoop(c *engine.Call, mode Mode, result string, done func(error)) {
+func (a *app) resnoop(ctx context.Context, c *engine.Call, mode Mode, result string, change int, done func(error)) {
 	spy, whisper := mode.Directions()
-	c.Guarded(func() error {
+	c.Guarded(ctx, func() error {
 		if c.Ended() || c.App() != a {
 			return engine.ErrCallNotFound
+		}
+		if change != a.changes {
+			return ErrReplaced
 		}
 		leg, err := c.Snoop(a.target, spy, whisper)
 		if err != nil {
@@ -532,7 +576,8 @@ func (a *app) resnoop(c *engine.Call, mode Mode, result string, done func(error)
 		}
 		return nil
 	}, func(err error) {
-		if err != nil && !errors.Is(err, engine.ErrRecordingNotStopped) && !c.Ended() {
+		if err != nil && !errors.Is(err, engine.ErrRecordingNotStopped) && !errors.Is(err, ErrReplaced) &&
+			!errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !c.Ended() {
 			c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
 		}
 		done(err)
@@ -566,7 +611,7 @@ func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	case asterisk.ChannelDTMF:
 		if a.active && leg == c.Caller() {
 			if m, ok := modeKeys[ev.Digit]; ok {
-				a.setMode(c, m, func(err error) {
+				a.setMode(context.Background(), c, m, func(err error) {
 					if err != nil {
 						c.Logger().Warn("could not change the monitoring mode", "err", err)
 					}

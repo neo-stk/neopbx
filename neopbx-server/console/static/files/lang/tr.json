@@ -673,6 +673,7 @@
     "model_not_found": "Bu telefon modeli yok.",
     "monitor_emergency": "Acil durum aramaları asla dinlenemez.",
     "monitor_mode_invalid": "Mod listen, whisper veya barge olmalıdır.",
+    "monitor_mode_replaced": "Dinleme modunda daha sonraki bir değişiklik bunun yerini aldı.",
     "monitor_no_device": "Dahilinizin çalabilecek çevrimiçi bir cihazı yok.",
     "monitor_no_extension": "Hesabınızın dinlemek için bir dahilisi yok.",
     "monitor_not_allowed": "Bu görüşmeyi dinleme izniniz yok.",

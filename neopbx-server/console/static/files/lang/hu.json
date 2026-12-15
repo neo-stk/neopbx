@@ -673,6 +673,7 @@
     "model_not_found": "Ez a telefonmodell nem létezik.",
     "monitor_emergency": "Segélyhívásokba soha nem lehet belehallgatni.",
     "monitor_mode_invalid": "A mód csak listen, whisper vagy barge lehet.",
+    "monitor_mode_replaced": "A hallgatási mód egy későbbi módosítása felváltotta ezt.",
     "monitor_no_device": "A melléked nem rendelkezik csengethető, online eszközzel.",
     "monitor_no_extension": "A fiókodhoz nem tartozik mellék, amellyel belehallgathatnál.",
     "monitor_not_allowed": "Ezt a hívást nem hallgathatod bele.",

@@ -673,6 +673,7 @@
     "model_not_found": "이 전화기 모델은 없습니다.",
     "monitor_emergency": "긴급 전화는 청취할 수 없습니다.",
     "monitor_mode_invalid": "모드는 listen, whisper 또는 barge여야 합니다.",
+    "monitor_mode_replaced": "이후의 청취 모드 변경이 이 변경을 대신했습니다.",
     "monitor_no_device": "내 내선에 울릴 수 있는 온라인 기기가 없습니다.",
     "monitor_no_extension": "계정에 청취에 쓸 내선이 없습니다.",
     "monitor_not_allowed": "이 통화를 청취할 권한이 없습니다.",

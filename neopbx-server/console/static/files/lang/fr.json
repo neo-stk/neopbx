@@ -673,6 +673,7 @@
     "model_not_found": "Ce modèle de téléphone n'existe pas.",
     "monitor_emergency": "Les appels d'urgence ne sont jamais écoutés.",
     "monitor_mode_invalid": "Le mode doit être listen, whisper ou barge.",
+    "monitor_mode_replaced": "Un changement plus récent du mode d'écoute a remplacé celui-ci.",
     "monitor_no_device": "Votre poste n'a aucun appareil connecté qui puisse sonner.",
     "monitor_no_extension": "Votre compte n'a pas de poste pour écouter.",
     "monitor_not_allowed": "Vous n'êtes pas autorisé à écouter cet appel.",
