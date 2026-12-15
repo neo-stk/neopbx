@@ -23,7 +23,7 @@ func (f *fixture) schedule(name string, dept int64) string {
 }
 
 func TestDIDsAndInboundRulesKeepTheirOfficeHours(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		alice := f.extension("201", f.main)
 		bob := f.extension("202", f.main)
@@ -90,7 +90,7 @@ func TestDIDsAndInboundRulesKeepTheirOfficeHours(t *testing.T) {
 }
 
 func TestTheDirectoryResolvesNumbersOfOtherKinds(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error { return Reserve(f.ctx, tx, "500", "ivr_menu", 7, f.main, time.Now) })
 		f.s.Changed()
