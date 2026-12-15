@@ -46,6 +46,15 @@ type PartyGuard interface {
 	BeforePartyChange(c *Call, change PartyChange) bool
 }
 
+// MoveGuard is an optional part of a Companion. The engine calls
+// BeforeMove when a party's call moves to a phone number (to is a leg on
+// a trunk), before the person who answered there is bridged, so what must
+// not go on with them ends first. It answers as BeforePartyChange does,
+// and is held back for stops the same way.
+type MoveGuard interface {
+	BeforeMove(c *Call, from, to *Leg, change PartyChange) bool
+}
+
 // PartyChange is what BeforePartyChange is told about a change of parties.
 type PartyChange struct {
 	// Emergency: the call is an emergency call or goes to an emergency
@@ -125,6 +134,36 @@ func (c *Call) beforePartyChange(emergency bool) error {
 	change := PartyChange{Emergency: emergency, Again: c.e.guardAgain}
 	for _, companion := range c.companions {
 		if guard, is := companion.(PartyGuard); is && !guard.BeforePartyChange(c, change) {
+			ok = false
+		}
+	}
+	if c.ended {
+		return ErrCallNotFound
+	}
+	if emergency {
+		return nil
+	}
+	if c.stopsOut > 0 {
+		c.e.guardWaits = append(c.e.guardWaits, c)
+		return errStopPending
+	}
+	if !ok {
+		return ErrRecordingNotStopped
+	}
+	return nil
+}
+
+// beforeMove asks the call's MoveGuards before the new leg of a move to a
+// phone number is bridged; it answers as beforePartyChange does.
+func (c *Call) beforeMove(from, to *Leg) error {
+	if to.Trunk == "" {
+		return nil
+	}
+	emergency := c.rec.Emergency
+	ok := true
+	change := PartyChange{Emergency: emergency, Again: c.e.guardAgain}
+	for _, companion := range c.companions {
+		if guard, is := companion.(MoveGuard); is && !guard.BeforeMove(c, from, to, change) {
 			ok = false
 		}
 	}

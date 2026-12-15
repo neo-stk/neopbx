@@ -252,6 +252,22 @@ func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) 
 	return false
 }
 
+var _ engine.MoveGuard = (*recorder)(nil)
+
+// BeforeMove ends a recording a caller's yes started before a move to a
+// phone number bridges whoever answers there (engine.MoveGuard): they were
+// not asked (P139), so nothing of them may be recorded on that yes. It
+// answers as BeforePartyChange: the move waits for the stop, and a stop
+// that fails refuses it. A recording by a rule or on demand goes on across
+// the move and changes nothing here.
+func (r *recorder) BeforeMove(c *engine.Call, from, to *engine.Leg, change engine.PartyChange) bool {
+	flow := (r.span != nil && r.reason == ReasonFlow) || (r.pending != nil && r.pending.reason == ReasonFlow)
+	if !flow && !change.Again {
+		return true
+	}
+	return r.BeforePartyChange(c, change)
+}
+
 // stopLater asks Asterisk to stop a recording without waiting for the
 // answer, which stopAnswered handles; a stop that fails is asked once
 // more the same way.
@@ -349,7 +365,7 @@ func (r *recorder) Changed(c *engine.Call) {
 	}
 	if r.span != nil || r.continuing {
 		r.continuing = false
-		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
+		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || (r.decision.MayStart("") && consentCovers(c))) {
 			return
 		}
 		r.endSpan(c, "parties_changed")
@@ -915,12 +931,21 @@ func (r *recorder) finishedTrack(name string) {
 	r.unstuck(name)
 }
 
-// Moved follows a party to its new device (engine.Mover). A mixed
+// Moved follows a party to its new device (engine.Mover). A recording a
+// caller's yes started does not follow a move to a phone number: whoever
+// answers there is a new party for the consent. A mixed
 // recording of the bridge goes on by itself; a stereo track ends its
 // piece on the old leg and starts the next on the new one, so the file
 // has the party in its channel before and after, with silence only for
 // the moment the move took.
 func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
+	if to.Trunk != "" {
+		// A call moved to a phone number: whoever answers there was not
+		// asked, also when the person who moved it was (P139). Changed
+		// then decides about the recording as for a new party.
+		asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+		c.SetValue(engine.ValueRecordingAsked, slices.DeleteFunc(slices.Clone(asked), func(s string) bool { return s == from.Seat() }))
+	}
 	sp := r.span
 	if sp == nil || !sp.stereo {
 		return

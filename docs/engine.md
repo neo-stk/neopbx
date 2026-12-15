@@ -310,7 +310,8 @@ once every answer is in (`Engine.guarded`), up to three times; the loop serves e
 meanwhile, and the API request or the phone's transfer waits for the result. An API request
 whose context ends during the wait gets its error and the change is not carried out. A guard that answers
 false refuses the change. An emergency call, a transfer to an emergency number and a join or merge
-with an emergency call are never held back or refused.
+with an emergency call are never held back or refused. A companion that is an `engine.MoveGuard` is asked the
+same way when a call moves to a phone number, before the person who answered there is bridged.
 
 ### Listening for fax machines
 
