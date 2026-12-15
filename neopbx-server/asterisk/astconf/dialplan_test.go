@@ -192,7 +192,7 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		// A comma or colon would split Goto's arguments ("112,1" to 112):
 		// both become an x, which the failsafe refuses.
 		if strings.ContainsAny(numbering.EmergencyDigits+numbering.EmergencySeparators, "x,:") ||
-			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:,x)},1)") {
+			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDispatchContext+",${REPLACE(EXTEN,\\,:,x)},1)") {
 			t.Errorf("%s: the device context hands a dialled string with a comma to the failsafe as it is", country)
 		}
 		if decodeFilter(t, digits) != numbering.EmergencyDigits || decodeFilter(t, seps) != numbering.EmergencySeparators {
