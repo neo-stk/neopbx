@@ -51,7 +51,7 @@
 		const sent = await send.send();
 		if (!sent) return;
 		// The printouts in it went out: the app lets them go
-		callerPrintouts.done(true, sent.id);
+		callerPrintouts.done(true, sent.id, send.files);
 		callerFax.draft = null;
 		// To another box's internal number it arrived at once, without a call
 		ui.say(
