@@ -12,7 +12,7 @@ import type {
 	HomeSetupStep,
 	SetupStepKey
 } from '#lib/api/home.ts';
-import { formatBytes, formatDateTime, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+import { formatBytes, formatDateTime, formatNumber, formatPercent, formatWords } from '#lib/i18n/format.ts';
 import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 import { lineWords, sinceKey } from '#lib/lines/lines.ts';
 import { AUDIT_AREA_KEY } from '#lib/people/labels.ts';
@@ -305,7 +305,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t(SITE_LINE_DETAIL[d.line_state as keyof typeof SITE_LINE_DETAIL] ?? SITE_LINE_DETAIL.none, {
 					department: d.department ?? '',
 					line: d.line ?? '',
-					numbers: d.numbers ?? ''
+					numbers: formatWords((d.numbers ?? '').split(', ').filter(Boolean))
 				}),
 				actionLabel: t('home.att_emergency_action')
 			};

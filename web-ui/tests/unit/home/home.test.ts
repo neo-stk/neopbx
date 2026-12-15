@@ -412,7 +412,7 @@ describe('attentionCopy describes each condition', () => {
 			},
 			title: 'Emergency calls from Vienna office may not reach anyone',
 			detail:
-				'Its emergency line A1 Telekom Austria is off. Until it is on, dialling 122, 133, 144 reaches nobody.',
+				'Its emergency line A1 Telekom Austria is off. Until it is on, dialling 122, 133, and 144 reaches nobody.',
 			action: 'Open emergency calls'
 		},
 		{
