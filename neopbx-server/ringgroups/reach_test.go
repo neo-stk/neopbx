@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
@@ -106,6 +107,32 @@ func TestRingGroupSkipsAMemberOfAnotherCompany(t *testing.T) {
 	h.advance(time.Second)
 	if segs := memberSegments(h.call("c1")); !slices.Contains(segs, "3:"+engine.ForwardRefused) {
 		t.Fatalf("segments %v", segs)
+	}
+	h.assertClean()
+}
+
+// A ring group's no-answer destination lies in its company, also for a
+// call without a company of its own (#1783): one that moved to another
+// company does not ring, and the call ends unanswered.
+func TestARingGroupsNoAnswerDestinationStaysInItsCompany(t *testing.T) {
+	h := newHarness(t, func(o *options) { o.routing = true })
+	caller := h.userIn("", "1", "201", fake.Behaviour{})[0]
+	m2 := h.user("2", "202", fake.Behaviour{})[0]
+	m4 := h.userIn("2", "4", "204", fake.Behaviour{})[0]
+	h.ringGroup(RingGroup{ID: 7, DepartmentID: 1, Number: "600", Name: "Support", Strategy: StrategyRingAll, RingSeconds: 10, Members: members(2),
+		NoAnswer: &calling.Destination{Kind: calling.KindExtension, ID: "4"}})
+	h.multiCompany()
+	caller.Dial("600")
+	h.advance(5 * time.Second)
+	if !m2.Ringing() {
+		t.Fatal("the member does not ring")
+	}
+	h.advance(6 * time.Second)
+	if m4.Ringing() || m4.Calls() != 0 {
+		t.Fatal("the no-answer destination of another company rings")
+	}
+	if rec := h.call("c1"); rec.EndedAt.IsZero() || rec.Outcome != engine.OutcomeNoAnswer {
+		t.Fatalf("the call: %s, ended %v", rec.Outcome, !rec.EndedAt.IsZero())
 	}
 	h.assertClean()
 }

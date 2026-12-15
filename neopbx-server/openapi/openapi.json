@@ -10500,6 +10500,10 @@
                   "last_name": { "type": "string" },
                   "language": { "type": "string" },
                   "department_name": { "type": "string" },
+                  "public_url": {
+                    "type": "string",
+                    "description": "Console address for links in mail and QR codes. An HTTP or HTTPS origin, or empty to leave it unset. An already configured address wins."
+                  },
                   "setup_code": {
                     "type": "string",
                     "description": "The code the VM image shows on its console; case, spaces and dashes do not count. Needed when the state says setup_code_required."
@@ -67145,6 +67149,10 @@
         "additionalProperties": false,
         "properties": {
           "setup_needed": { "type": "boolean" },
+          "setup_public_url": {
+            "type": "boolean",
+            "description": "Present and true only during first-run setup when no console address is configured."
+          },
           "signed_in": { "type": "boolean" },
           "must_enrol": {
             "type": "boolean",
@@ -67623,6 +67631,7 @@
               { "type": "null" }
             ]
           },
+          "mail_ready": { "type": "boolean", "description": "The server can send mail. The console offers to send links by mail only then." },
           "server_name": { "type": "string", "description": "Settings › General's server name, \"\" for none." },
           "default_formats": {
             "type": "string",
@@ -79136,6 +79145,23 @@
           }
         }
       },
+      "CallFlowConfigAgentLogin": {
+        "additionalProperties": false,
+        "description": "The settings of an agent login component.",
+        "properties": {
+          "action": {
+            "enum": [
+              "login",
+              "logout"
+            ]
+          },
+          "queue_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "CallFlowConfigChatPost": {
         "additionalProperties": false,
         "description": "The settings of a chat post component.",
@@ -79204,7 +79230,7 @@
       },
       "CallFlowConfigEmail": {
         "additionalProperties": false,
-        "description": "The settings of a email component.",
+        "description": "The settings of an email component.",
         "properties": {
           "body": {
             "type": "string"
@@ -79221,7 +79247,7 @@
       },
       "CallFlowConfigExtensionStatus": {
         "additionalProperties": false,
-        "description": "The settings of a extension status component.",
+        "description": "The settings of an extension status component.",
         "properties": {
           "extension_id": {
             "type": "string"
@@ -79302,7 +79328,7 @@
       },
       "CallFlowConfigInput": {
         "additionalProperties": false,
-        "description": "The settings of a input component.",
+        "description": "The settings of an input component.",
         "properties": {
           "digit_timeout_seconds": {
             "maximum": 30,
@@ -79489,7 +79515,7 @@
       },
       "CallFlowConfigOfficeHours": {
         "additionalProperties": false,
-        "description": "The settings of a office hours component.",
+        "description": "The settings of an office hours component.",
         "properties": {
           "schedule_id": {
             "type": "string"
@@ -80249,6 +80275,9 @@
                 "$ref": "#/components/schemas/CallFlowConfigQueueStatus"
               },
               {
+                "$ref": "#/components/schemas/CallFlowConfigAgentLogin"
+              },
+              {
                 "$ref": "#/components/schemas/CallFlowConfigExtensionStatus"
               }
             ],
@@ -80292,6 +80321,7 @@
               "show_caller_as",
               "record_call",
               "queue_status",
+              "agent_login",
               "extension_status"
             ]
           },

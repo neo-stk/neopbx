@@ -24,10 +24,16 @@ func (f *Fake) Play(ctx context.Context, req asterisk.PlayRequest) error {
 	}
 	target := ""
 	if req.Channel != "" {
-		if _, err := f.controlLocked(ctx, op, req.Channel); err != nil {
+		c, err := f.controlLocked(ctx, op, req.Channel)
+		if err != nil {
 			return err
 		}
 		target = "channel:" + string(req.Channel)
+		if c.leavingHold {
+			// Asterisk takes the request and the playback never starts
+			f.recordLocked("play %s %s %s lost", req.ID, target, strings.Join(req.Media, ","))
+			return nil
+		}
 	} else {
 		if _, err := f.bridgeLocked(ctx, op, req.Bridge); err != nil {
 			return err

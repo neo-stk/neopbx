@@ -59,6 +59,13 @@ A restore runs in three steps:
    server stopped and recover the database and files together from a known good backup on a
    separate installation.
 
+   A rollback goes by the files on disk, not by the plan alone: a part's `.neopbx-before-restore`
+   copy exists until it is back in place, and its `.neopbx-restore` copy until the swap moved it
+   in. So a restart in the middle of a rollback, or right after a part was moved in but before the
+   plan said so, resumes at the next start and ends with the files from before. When a rollback
+   step fails (a folder that cannot be changed, a full disk), the plan and both sets of files are
+   kept and startup stops with the reason; fix it and start NeoPBX again, which tries again.
+
 The server swaps a prepared restore in at its start, before it opens the database. Then it brings
 the database to this release (a backup of an older release is migrated), ends every session, writes
 `backup.restored` into the audit log, writes Asterisk's configuration again and asks Asterisk to

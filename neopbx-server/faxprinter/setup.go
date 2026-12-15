@@ -92,6 +92,9 @@ type Status struct {
 	Waiting *Waiting `json:"waiting,omitempty"`
 	// Lost: printouts the program before this one held when it ended (#1566), until the app took the count
 	Lost int `json:"lost,omitempty"`
+	// Move: the printer works, and still writes into the earlier folder in the roaming AppData until an
+	// administrator points it at the local one (P140b): Settings offers Set up the printer
+	Move bool `json:"move,omitempty"`
 }
 
 // StampLayout is how the program writes every time: UTC, RFC 3339, with
@@ -120,24 +123,30 @@ type Control struct {
 	OnRegistered func(in bool, queue string) error
 	Fresh        func() string
 	SetSecret    func(string)
+	// OnMoved is told that the printer now writes into the local folder (P140b), with the set-up from now on.
+	OnMoved func(Setup)
 
 	mu          sync.Mutex
 	status      Status
 	attempted   bool
 	apply       sync.Mutex
 	activatedAt time.Time
-	offerIDs    map[int32]bool
+	// offerIDs are the CUPS jobs taken as waiting ones, by number, with the
+	// time each was made: a number CUPS gives out again is another job
+	offerIDs    map[int32]int32
 	// PortMoved: the queue's port was taken when this program started, and it listens on another
 	// (Linux, macOS): until the set-up step points the queue there, the printer says so
 	PortMoved bool
 	// woke is the CUPS job that opened the app, when (the gate, P149)
-	woke        int64
-	wokeAt      time.Time
+	woke   int64
+	wokeAt time.Time
 	spool       *Spool
 	spoolOffers map[uint32]time.Time
 	// spoolKnown: the spooler's jobs at the last activation are known
 	spoolKnown bool
 	clock      func() time.Time
+	// moveTried: this run tried the move with the account's own rights once (P140b)
+	moveTried bool
 }
 
 func (c *Control) AttachSpool(spool *Spool) {
@@ -210,13 +219,31 @@ func (c *Control) snapshot(cups *CUPS) map[int32]queuedJob {
 	now := c.now().Unix()
 	for id, job := range jobs {
 		if paused || job.created <= 0 || int64(job.created) > now {
-			if c.offerIDs == nil {
-				c.offerIDs = make(map[int32]bool)
-			}
-			c.offerIDs[id] = true
+			c.markOffer(id, job.created)
 		}
 	}
 	return jobs
+}
+
+// offerMax bounds the jobs taken as waiting ones that the program keeps in mind.
+const offerMax = 1024
+
+// markOffer notes a job as one that waited; past offerMax the oldest note goes.
+func (c *Control) markOffer(id, created int32) {
+	if c.offerIDs == nil {
+		c.offerIDs = make(map[int32]int32)
+	}
+	c.offerIDs[id] = created
+	if len(c.offerIDs) <= offerMax {
+		return
+	}
+	oldest, first := int32(0), true
+	for other, at := range c.offerIDs {
+		if other != id && (first || at < c.offerIDs[oldest] || at == c.offerIDs[oldest] && other < oldest) {
+			oldest, first = other, false
+		}
+	}
+	delete(c.offerIDs, oldest)
 }
 
 func (c *Control) accepting() bool {
@@ -270,7 +297,8 @@ func (c *Control) delivery() *Delivery {
 	if created.IsZero() || c.activatedAt.IsZero() {
 		return &Delivery{OfferOnly: true}
 	}
-	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
+	marked, known := c.offerIDs[id]
+	offer := known && int64(marked) == created.Unix() || !created.After(c.activatedAt) || created.After(c.now())
 	// The print that opened the app opens the fax window, though it was printed before the app came (P149)
 	if c.wokeByJob(int64(id)) && !created.After(c.now()) {
 		offer = false
@@ -327,6 +355,13 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	if c == nil {
 		return Status{State: StateOff}
 	}
+	// Told once the set-up lock is free: the spool it restarts takes that lock
+	var moved Setup
+	defer func() {
+		if moved != nil && c.OnMoved != nil {
+			c.OnMoved(moved)
+		}
+	}()
 	c.apply.Lock()
 	defer c.apply.Unlock()
 	if !c.Manage {
@@ -373,6 +408,7 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	if errors.Is(err, ErrNoSpooler) {
 		return c.set(Status{State: StateNoSpooler})
 	}
+	move, pending := c.Setup.(mover)
 	// The queue's address takes a new secret each time it goes in, and when
 	// the secret was lost the queue there gets the new one
 	if state != StateReady || c.Fresh != nil && c.Reg.Secret == "" {
@@ -399,6 +435,28 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		if c.SetSecret != nil {
 			c.SetSecret(candidate.Secret)
 		}
+		// A set-up while a move was pending put the printer onto the local file: the spool follows
+		if pending && move.MovePending() {
+			c.Setup = move.Moved()
+			moved = c.Setup
+		}
+	}
+	// A printer still writing into the earlier folder is pointed at the local one (P140b): with the
+	// account's own rights once a run, in the elevated step whenever asked; until then it works as before
+	if pending && move.MovePending() && state == StateReady {
+		switch {
+		case move.OnTarget(c.Reg):
+			// Moved elsewhere meanwhile (an administrator's step, the app in another session): follow it
+			c.Setup = move.Moved()
+			moved = c.Setup
+		case admin || !c.moveTried:
+			c.moveTried = c.moveTried || !admin
+			// Refused or cancelled, the printer goes on as it was, and Settings still offers the step
+			if move.Move(c.Reg, admin) == nil {
+				c.Setup = move.Moved()
+				moved = c.Setup
+			}
+		}
 	}
 	// Windows' elevated step may have named the printer itself
 	if a, ok := c.Setup.(interface{ Actual(Registration) string }); ok {
@@ -409,7 +467,23 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
 		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
-	return c.activate(c.Setup.DisplayName(c.Reg), resuming)
+	st := c.activate(c.Setup.DisplayName(c.Reg), resuming)
+	if move, ok := c.Setup.(mover); ok && move.MovePending() {
+		c.mu.Lock()
+		c.status.Move = true
+		st = c.status
+		c.mu.Unlock()
+	}
+	return st
+}
+
+// mover is a set-up whose printer may still write into an earlier folder (Windows, P140b).
+type mover interface {
+	MovePending() bool
+	// OnTarget: the account's printer already writes into the local file, moved by another step
+	OnTarget(r Registration) bool
+	Move(r Registration, admin bool) error
+	Moved() Setup
 }
 
 // Leave is the person signing out of every phone system: the printer goes

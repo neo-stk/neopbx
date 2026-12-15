@@ -31,6 +31,7 @@ const (
 	TypeExtensionGet = "extension_status"
 	TypeSetLanguage  = "set_language"
 	TypeQueueStatus  = "queue_status"
+	TypeAgentLogin   = "agent_login"
 	TypeRecordCall   = "record_call"
 	TypeSendSMS      = "send_sms"
 	TypeChatPost     = "chat_post"
@@ -241,6 +242,15 @@ type (
 		// Record is "yes" (record the call once someone answers) or "no"
 		// (record nothing on this call, whatever the rules say).
 		Record string `json:"record"`
+	}
+
+	AgentLoginConfig struct {
+		// Action is "login" or "logout": the calling extension logs in to
+		// the queue or out of it, as with the agents' codes *62 and *63.
+		Action string `json:"action"`
+		// QueueID is the queue; "" is every queue the caller is an agent
+		// of.
+		QueueID string `json:"queue_id"`
 	}
 
 	QueueStatusConfig struct {
@@ -497,6 +507,9 @@ var Components = []Component{
 		config: func() any { return &QueueStatusConfig{} },
 		Fields: []Field{{Name: "queue_id", Kind: FieldQueue, Required: true},
 			{Name: "waiting_variable", Kind: FieldVariable}, {Name: "longest_variable", Kind: FieldVariable}}},
+	{Type: TypeAgentLogin, Category: "phone_system", Ports: ports("done", "not_agent"), config: func() any { return &AgentLoginConfig{} },
+		Fields: []Field{{Name: "action", Kind: FieldChoice, Required: true, Options: []string{"login", "logout"}, Default: "login"},
+			{Name: "queue_id", Kind: FieldQueue}}},
 	{Type: TypeExtensionGet, Category: "phone_system", Ports: ports("next"), config: func() any { return &ExtensionStatusConfig{} },
 		Fields: []Field{{Name: "extension_id", Kind: FieldExtension, Required: true}, {Name: "variable", Kind: FieldVariable, Required: true}}},
 }

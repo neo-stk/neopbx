@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "Imprimantă de fax",
   "desktopFaxSetup": "Configurează imprimanta",
   "desktopFaxStateBusy": "Se configurează imprimanta",
+  "desktopFaxStateMove": "{name} funcționează ca înainte. Un administrator o configurează încă o dată pentru a finaliza o actualizare.",
   "desktopFaxStateNeedsAdmin": "Contul tău nu are voie să adauge imprimante. Un administrator poate permite asta o dată.",
   "desktopFaxStateNoSpooler": "Acest computer nu are un sistem de imprimare. Instalează CUPS ca să folosești imprimanta de fax.",
   "desktopFaxStatePolicyOff": "Administratorul a dezactivat imprimanta de fax.",

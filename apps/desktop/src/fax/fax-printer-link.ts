@@ -24,6 +24,8 @@ export interface PrinterStatus {
 	waiting?: Waiting;
 	/** The program at sign-in: printouts the program before it held when it ended, until taken */
 	lost?: number;
+	/** Windows: the printer works and still writes into the earlier folder until an administrator moves it (P140b) */
+	move?: boolean;
 }
 
 /** What waited in the system's print queue when the program started. */
