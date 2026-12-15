@@ -15,6 +15,9 @@ fi
 
 echo "=== Configuring emulator audio and permissions ==="
 (timeout 90 adb shell am wait-for-broadcast-idle || true)
+echo "=== Keep calls on emulator Wi-Fi when Android drops the temporary cellular network ==="
+adb shell svc wifi enable
+adb shell svc data disable
 adb reverse "tcp:${NEOPBX_PORT}" "tcp:${NEOPBX_PORT}"
 adb emu avd hostmicon || true
 adb shell settings put system sound_effects_enabled 0 || true
