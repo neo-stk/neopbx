@@ -612,8 +612,16 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 			t.Fatalf("the failsafe reads the emergency numbers of %v", got)
 		}
 		routes := map[string][]astconf.EmergencyHop{}
+		countries := map[string]string{}
 		for _, d := range m.Asterisk.Devices {
 			routes[d.ID] = d.EmergencyRoute
+			countries[d.ID] = d.EmergencyCountry
+		}
+		// Each device names the country the failsafe reads first (P156a)
+		for name, want := range map[string]string{"vienna": "AT", "office": "AT", "moved": "AT", "sales": "DE"} {
+			if got := countries[idText(devs[name])]; got != want {
+				t.Fatalf("%s reads %q first, want %s", name, got, want)
+			}
 		}
 		for _, name := range []string{"vienna", "office", "moved"} {
 			route := routes[idText(devs[name])]

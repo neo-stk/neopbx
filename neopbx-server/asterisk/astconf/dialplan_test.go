@@ -483,3 +483,39 @@ func TestFailsafeWithoutOutsideLinesHasNoLineContext(t *testing.T) {
 		t.Errorf("a failsafe without lines:\n%s", conf)
 	}
 }
+
+// With one country the failsafe holds no pass of its own country; with
+// Germany and Austria a form only one of them has is taken on the first
+// pass only from a device of that country, the other country being the
+// only one named in its condition, and the device carries its country
+// (P156a). A form both have (112) stays as it was.
+func TestFailsafeReadsTheDevicesOwnCountryFirst(t *testing.T) {
+	cfg := sampleConfig()
+	if conf := extensionsOf(t, cfg); strings.Contains(conf, FailsafeOtherContext) || strings.Contains(conf, "NPBX_EMERGENCY_PASS") {
+		t.Fatalf("one country:\n%s", conf)
+	}
+	cfg.Emergency.Countries = []string{"DE", "AT"}
+	cfg.Devices[0].EmergencyCountry = "AT"
+	conf := extensionsOf(t, cfg)
+	for _, want := range []string{
+		`exten => 133,1,GotoIf($["${NPBX_EMERGENCY_PASS}" != "all" & ("${NPBX_EMERGENCY_COUNTRY}" = "DE")]?other)`,
+		`exten => 110,1,GotoIf($["${NPBX_EMERGENCY_PASS}" != "all" & ("${NPBX_EMERGENCY_COUNTRY}" = "AT")]?other)`,
+		"exten => 112,1,Goto(" + FailsafeEmergencyContext + ",${EXTEN},1)",
+		"[" + FailsafeOtherContext + "]",
+	} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("missing %q in\n%s", want, conf)
+		}
+	}
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(files["pjsip_devices.conf"]), "set_var = NPBX_EMERGENCY_COUNTRY=AT") {
+		t.Errorf("the device's country is not on its endpoint")
+	}
+	cfg.Devices[0].EmergencyCountry = "at"
+	if _, err := Render(cfg); err == nil {
+		t.Error("a country in small letters was taken")
+	}
+}

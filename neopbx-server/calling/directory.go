@@ -577,6 +577,21 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The failsafe reads the emergency numbers of every country in use
+	// for every device (P156): with the server down nothing knows a
+	// caller's site. With more than one, each device says which it reads
+	// first (P156a).
+	sc, err := SiteCountries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	countries := []string{plan.Country}
+	for _, c := range sc {
+		if !slices.Contains(countries, c) {
+			countries = append(countries, c)
+		}
+	}
+
 	r.DepartmentCountry = deptCountry
 	hints := map[int64]*astconf.Hint{}
 	for _, d := range devs {
@@ -624,6 +639,12 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		if own := route(r.EmergencyDepartment(ext, ed), cid); !slices.Equal(own, serverRoute) {
 			ad.EmergencyRoute = own
 		}
+		if len(countries) > 1 {
+			ad.EmergencyCountry = plan.Country
+			if ed.Country != "" {
+				ad.EmergencyCountry = ed.Country
+			}
+		}
 		snap.model.devices = append(snap.model.devices, ad)
 		h := hints[x.ID]
 		if h == nil {
@@ -637,19 +658,6 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	for _, x := range exts {
 		if h := hints[x.ID]; h != nil {
 			snap.model.hints = append(snap.model.hints, *h)
-		}
-	}
-	// The failsafe reads the emergency numbers of every country in use
-	// for every device (P156): with the server down nothing knows a
-	// caller's site.
-	sc, err := SiteCountries(ctx, q)
-	if err != nil {
-		return nil, err
-	}
-	countries := []string{plan.Country}
-	for _, c := range sc {
-		if !slices.Contains(countries, c) {
-			countries = append(countries, c)
 		}
 	}
 	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
