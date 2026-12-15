@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -243,35 +244,94 @@ String? updaterOffReason({
 
 /// The HTTP side of the updater: only https to [updateHosts], every
 /// redirect followed by hand and checked, small answers read whole with a
-/// cap and within [bodyDeadline].
+/// cap and within [bodyDeadline], the bodies of redirects and errors too.
+/// GitHub's release list is asked with the ETag of its last answer, which a
+/// 304 answers without counting against the address's limit (P155a (8)).
+/// [proxy] finds the system's proxy for https (`host:port`, or null), once,
+/// before the first request (P155a (8)).
 class UpdateHttp {
-  UpdateHttp({bool Function(Uri url)? allowed, this.bodyDeadline = const Duration(minutes: 1)})
+  UpdateHttp({bool Function(Uri url)? allowed, this.bodyDeadline = const Duration(minutes: 1), this.proxy})
     : _allowed = allowed ?? updateUrlAllowed {
     client
       ..userAgent = 'NeoPBX desktop'
       ..connectionTimeout = const Duration(seconds: 30);
   }
 
+  final Future<String?> Function()? proxy;
+  Future<void>? _proxyFound;
+
+  Future<void> _ready() => _proxyFound ??= () async {
+    String? found;
+    try {
+      found = await proxy?.call();
+    } on Object {
+      // No proxy known: the environment's, as before
+    }
+    client.findProxy = (uri) => found != null ? 'PROXY $found' : HttpClient.findProxyFromEnvironment(uri);
+  }();
+
   final client = HttpClient();
   final bool Function(Uri url) _allowed;
   final Duration bodyDeadline;
 
-  Future<HttpClientResponse> _follow(Uri url) async {
+  /// The last answer of each list page, by its ETag.
+  final _saved = <Uri, ({String etag, Uint8List body})>{};
+
+  /// The most of a redirect's or an error's body that is read before the
+  /// connection goes.
+  static const discardCap = 64 * 1024;
+
+  Future<void> _discard(HttpClientResponse res) async {
+    final done = Completer<void>();
+    var seen = 0;
+    late final StreamSubscription<List<int>> sub;
+    final timer = Timer(const Duration(seconds: 10), () {
+      unawaited(sub.cancel());
+      if (!done.isCompleted) done.complete();
+    });
+    sub = res.listen(
+      (chunk) {
+        seen += chunk.length;
+        if (seen > discardCap) {
+          unawaited(sub.cancel());
+          if (!done.isCompleted) done.complete();
+        }
+      },
+      onError: (Object _) {
+        if (!done.isCompleted) done.complete();
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+      cancelOnError: true,
+    );
+    await done.future;
+    timer.cancel();
+  }
+
+  /// The answer of [url] after its redirects; null for 304 (not modified).
+  Future<HttpClientResponse?> _follow(Uri url, {String? etag}) async {
+    await _ready();
     var at = url;
     for (var hop = 0; hop < 5; hop++) {
       if (!_allowed(at)) throw HttpException('not fetched from ${at.host}', uri: at);
       final req = await client.getUrl(at);
       req.followRedirects = false;
+      if (etag != null && hop == 0) req.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
       final res = await req.close().timeout(const Duration(seconds: 30));
       if (res.isRedirect) {
         final location = res.headers.value(HttpHeaders.locationHeader);
-        await res.drain<void>();
+        await _discard(res);
         if (location == null) throw HttpException('redirect without a place', uri: at);
         at = at.resolve(location);
         continue;
       }
+      if (res.statusCode == HttpStatus.notModified && etag != null && hop == 0) {
+        await _discard(res);
+        return null;
+      }
       if (res.statusCode != 200) {
-        await res.drain<void>();
+        await _discard(res);
         throw HttpException('HTTP ${res.statusCode}', uri: at);
       }
       return res;
@@ -280,7 +340,9 @@ class UpdateHttp {
   }
 
   Future<Uint8List> get(Uri url, int maxBytes) async {
-    final res = await _follow(url);
+    final saved = _saved[url];
+    final res = await _follow(url, etag: saved?.etag);
+    if (res == null) return saved!.body;
     final out = BytesBuilder(copy: false);
     final done = Completer<Uint8List>();
     late final StreamSubscription<List<int>> sub;
@@ -305,18 +367,54 @@ class UpdateHttp {
       cancelOnError: true,
     );
     try {
-      return await done.future;
+      final body = await done.future;
+      final tag = res.headers.value(HttpHeaders.etagHeader);
+      if (tag != null && tag.length <= 256) _saved[url] = (etag: tag, body: body);
+      return body;
     } finally {
       timer.cancel();
     }
   }
 
-  Future<Stream<List<int>>> open(Uri url) => _follow(url);
+  Future<Stream<List<int>>> open(Uri url) async => (await _follow(url))!;
+}
+
+/// The system's proxy for https as `host:port`, or null: on macOS from
+/// `scutil --proxy`, on Windows from the account's Internet settings (the
+/// fax printer program's `proxy` step reads them through the registry's
+/// API). Elsewhere the environment's (`https_proxy`), as HttpClient reads
+/// it. A proxy found by a script (PAC) is not followed.
+Future<String?> systemProxy() async {
+  try {
+    if (Platform.isMacOS) return macProxy('${(await Process.run('/usr/sbin/scutil', const ['--proxy'])).stdout}');
+    if (Platform.isWindows) {
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      final r = await Process.run('$dir\\neopbx-fax-printer.exe', const ['proxy']);
+      final out = '${r.stdout}'.trim();
+      return r.exitCode == 0 && proxyAddress.hasMatch(out) ? out : null;
+    }
+  } on Object {
+    // None known
+  }
+  return null;
+}
+
+/// A proxy's address: a host and a port, nothing else.
+final proxyAddress = RegExp(r'^[A-Za-z0-9.\-]{1,253}:[0-9]{1,5}$|^\[[0-9A-Fa-f:.]{2,45}\]:[0-9]{1,5}$');
+
+/// The https proxy of macOS' `scutil --proxy`, or null when it is off.
+String? macProxy(String text) {
+  String? value(String key) => RegExp('^\\s*$key\\s*:\\s*(\\S+)\\s*\$', multiLine: true).firstMatch(text)?.group(1);
+  if (value('HTTPSEnable') != '1') return null;
+  final host = value('HTTPSProxy'), port = value('HTTPSPort');
+  if (host == null || port == null) return null;
+  final address = host.contains(':') ? '[$host]:$port' : '$host:$port';
+  return proxyAddress.hasMatch(address) ? address : null;
 }
 
 final updaterProvider = Provider<DesktopUpdater?>((ref) {
   if (ref.watch(updaterOffProvider) != null) return null;
-  final http = UpdateHttp();
+  final http = UpdateHttp(proxy: systemProxy);
   ref.onDispose(() => http.client.close(force: true));
   return DesktopUpdater(
     current: AppVersion.parse(buildVersion)!,
@@ -394,7 +492,13 @@ final updateFolderProvider = Provider<Future<Directory> Function()>(
       () => Directory.systemTemp.createTemp('neopbx-update-'),
 );
 
-/// Looks for an update a minute after the start and every six hours,
+/// A random wait of at most the given one.
+final updateSpreadProvider = Provider<Duration Function(Duration most)>(
+  (ref) =>
+      (most) => Duration(seconds: Random.secure().nextInt(most.inSeconds + 1)),
+);
+
+/// Looks for an update a minute or more after the start and about every six hours,
 /// downloads it, and installs it when the app quits or the person asks:
 /// never while a call runs.
 final updatesProvider = NotifierProvider<Updates, UpdateState>(Updates.new);
@@ -431,14 +535,20 @@ class Updates extends Notifier<UpdateState> {
   bool _checking = false;
   bool _installing = false;
 
-  /// How long after the start, and then between, the app looks.
+  /// How long after the start, and then between, the app looks, each
+  /// spread by up to [firstSpread] and [betweenSpread] so that the computers
+  /// behind one address do not ask GitHub at once (P155a (8)).
   static const firstCheck = Duration(minutes: 1);
-  static const between = Duration(hours: 6);
+  static const firstSpread = Duration(minutes: 30);
+  static const between = Duration(hours: 5, minutes: 30);
+  static const betweenSpread = Duration(hours: 1);
 
   @override
   UpdateState build() {
     ref.onDispose(() => _timer?.cancel());
-    if (ref.watch(updaterProvider) != null) _timer = Timer(firstCheck, _tick);
+    if (ref.watch(updaterProvider) != null) {
+      _timer = Timer(firstCheck + ref.read(updateSpreadProvider)(firstSpread), _tick);
+    }
     // The install steps ran before this start: what did not go through is said in Settings, once (the
     // file goes when read), and that version is offered again at the next check (P155a (4))
     final file = ref.watch(updateResultFileProvider);
@@ -456,7 +566,7 @@ class Updates extends Notifier<UpdateState> {
       await check();
     } finally {
       // The next look is always set, whatever this one met.
-      _timer = Timer(between, _tick);
+      _timer = Timer(between + ref.read(updateSpreadProvider)(betweenSpread), _tick);
     }
   }
 

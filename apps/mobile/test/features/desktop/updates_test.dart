@@ -1024,16 +1024,22 @@ void main() {
         updateFolderProvider.overrideWithValue(() async => throw StateError('no temp folder')),
         callStateSourceProvider.overrideWithValue(calls),
         desktopWindowProvider.overrideWithValue(window),
+        // Half the spread each time: the looks come that much later (P155a (8))
+        updateSpreadProvider.overrideWithValue((most) => most ~/ 2),
       ],
     );
     addTearDown(c.dispose);
     c.read(updatesProvider);
     await tester.pump(Updates.firstCheck);
+    expect(looks(), 0, reason: 'spread');
+    await tester.pump(Updates.firstSpread ~/ 2);
     expect(looks(), 1);
     expect(c.read(updatesProvider).problem, UpdateProblem.badDownload);
     await tester.pump(Updates.between);
+    expect(looks(), 1, reason: 'spread');
+    await tester.pump(Updates.betweenSpread ~/ 2);
     expect(looks(), 2);
-    await tester.pump(Updates.between);
+    await tester.pump(Updates.between + Updates.betweenSpread ~/ 2);
     expect(looks(), 3);
   });
 
