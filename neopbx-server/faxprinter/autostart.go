@@ -229,24 +229,27 @@ func (a *Autostart) Disable() error {
 		}
 		return a.RunKey.Delete("NeoPBX Fax")
 	case "darwin":
-		if a.Launchctl != nil {
-			_ = a.Launchctl("bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), AutostartName))
-		}
+		// The file first: the program at sign-in may be the one asking, and launchd ends it at bootout
 		if err := os.Remove(a.plistFile()); err != nil && !os.IsNotExist(err) {
 			return err
+		}
+		if a.Launchctl != nil {
+			_ = a.Launchctl("bootout", fmt.Sprintf("gui/%d/%s", os.Getuid(), AutostartName))
 		}
 		return nil
 	default:
 		if a.Systemctl != nil {
-			_ = a.Systemctl("disable", "--now", UnitName)
+			_ = a.Systemctl("disable", UnitName)
 		}
 		for _, f := range []string{a.desktopFile(), a.unitFile()} {
 			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 				return err
 			}
 		}
+		// Stopped last: the program at sign-in may be the one asking, and systemd ends it here
 		if a.Systemctl != nil {
 			_ = a.Systemctl("daemon-reload")
+			_ = a.Systemctl("stop", UnitName)
 		}
 		return nil
 	}
