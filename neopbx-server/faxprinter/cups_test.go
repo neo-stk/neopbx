@@ -70,8 +70,12 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if i, j := strings.Index(uri, "//"), strings.Index(uri, "@"); i >= 0 && j > i {
 				uri = uri[:i+2] + uri[j+1:]
 			}
-			groups = append(groups, Group{Tag: tagPrinter, Attrs: []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
-				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}})
+			attrs := []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
+				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}
+			if hold := q["job-hold-until-default"]; hold != "" {
+				attrs = append(attrs, aKw("job-hold-until-default", hold))
+			}
+			groups = append(groups, Group{Tag: tagPrinter, Attrs: attrs})
 		}
 		answer(statusOK, groups...)
 		return
@@ -166,6 +170,46 @@ func startCUPSD(t *testing.T) (*fakeCUPSD, string) {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return f, sock
+}
+
+// A printer whose state the app asks for often (the program at sign-in)
+// leaves no connection to cupsd open: cupsd takes only so many clients, and
+// then no one on the computer can print.
+func TestCUPSRequestsLeaveNoConnectionOpen(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "cups.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Skip("no Unix sockets here:", err)
+	}
+	var mu sync.Mutex
+	open := map[net.Conn]bool{}
+	f := &fakeCUPSD{queues: map[string]map[string]string{}, admins: map[string]bool{"clara": true}}
+	srv := &http.Server{Handler: f, ConnState: func(c net.Conn, state http.ConnState) {
+		mu.Lock()
+		defer mu.Unlock()
+		if state == http.StateClosed || state == http.StateHijacked {
+			delete(open, c)
+		} else {
+			open[c] = true
+		}
+	}}
+	go func() { _ = srv.Serve(ln) }()
+	defer srv.Close()
+	c := adminsOf(f, sock)
+	reg := Registration{User: "clara", Port: 23456, Secret: testSecret, Queue: "NeoPBX_Fax"}
+	for range 20 {
+		_, _ = c.State(reg)
+	}
+	left := 0
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		mu.Lock()
+		left = len(open)
+		mu.Unlock()
+		if left == 0 {
+			return
+		}
+	}
+	t.Fatalf("%d connections to cupsd still open after 20 looks", left)
 }
 
 func TestCUPSGetsTheQueueOverItsSocketWithTheSecretAsThePasswordForItsAccountOnly(t *testing.T) {
@@ -1008,6 +1052,102 @@ func TestTheProgramKnowsWhatWaitsInItsQueue(t *testing.T) {
 	}
 }
 
+// At sign-in, with no app yet: Windows' jobs stay held in the spooler,
+// the app is opened, and the jobs print once it is there.
+func TestWindowsJobsWaitInTheSpoolerUntilAnAppIsThere(t *testing.T) {
+	dir := t.TempDir()
+	page := pngPage(t, framedPage(8.27, 11.69, SpoolDPI, 1))
+	jobs := NewJobs()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	q := &fakeSpooler{file: file, jobs: []uint32{5}, content: map[uint32]string{5: "%PDF waited"}}
+	var mu sync.Mutex
+	ready, knocks := false, 0
+	sp := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: q, Tick: 5 * time.Millisecond,
+		Ready: func() bool { mu.Lock(); defer mu.Unlock(); return ready },
+		Knock: func() bool { mu.Lock(); knocks++; mu.Unlock(); return true },
+		Render: func(pdf, out string) ([]string, error) {
+			f := filepath.Join(out, "page-0000.png")
+			return []string{f}, os.WriteFile(f, page, 0o600)
+		}}
+	stop := make(chan struct{})
+	defer close(stop)
+	go sp.Run(stop)
+	time.Sleep(100 * time.Millisecond)
+	mu.Lock()
+	if knocks == 0 || len(jobs.List()) != 0 || len(q.jobs) != 1 {
+		t.Fatalf("without an app: %d knocks, %d printouts, %d held", knocks, len(jobs.List()), len(q.jobs))
+	}
+	ready = true
+	mu.Unlock()
+	for deadline := time.Now().Add(5 * time.Second); len(jobs.List()) == 0 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(jobs.List()) != 1 {
+		t.Fatal("the job did not print once the app was there")
+	}
+}
+
+func TestWindowsWakesTheAppIfItLeftWhileTheSpoolerWasWriting(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	queue := &fakeSpooler{file: file, jobs: []uint32{11}, content: map[uint32]string{11: "%PDF"}}
+	woke, rendered := make(chan struct{}), make(chan struct{})
+	spool := &Spool{Queue: queue, Jobs: NewJobs(), File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
+		Ready: func() bool {
+			queue.mu.Lock()
+			defer queue.mu.Unlock()
+			return len(queue.jobs) != 0
+		},
+		Knock: func() bool { closeOnce(woke); return true },
+		Render: func(string, string) ([]string, error) {
+			close(rendered)
+			return nil, ErrSpoolTooManyPages
+		}}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	select {
+	case <-woke:
+		if _, err := os.Stat(file); err != nil {
+			t.Fatal(err)
+		}
+	case <-rendered:
+		t.Fatal("converted a file after the app disconnected without waking it")
+	case <-time.After(5 * time.Second):
+		t.Fatal("a released job did not wake the app")
+	}
+}
+
+// A file that waits for the app at sign-in keeps every other job held, so
+// none writes over it.
+func TestWindowsHoldsNewPrintsWhileAFileWaitsForTheApp(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	if err := os.Mkdir(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("%PDF waits"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	queue := &fakeSpooler{file: file}
+	knocked := make(chan struct{})
+	spool := &Spool{Queue: queue, Jobs: NewJobs(), File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
+		Ready: func() bool { return false }, Knock: func() bool { closeOnce(knocked); return true },
+		Render: func(string, string) ([]string, error) { return nil, ErrSpoolTooManyPages }}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	<-knocked
+	before := queue.held()
+	time.Sleep(200 * time.Millisecond)
+	if holds := queue.held() - before; holds < 10 {
+		t.Fatalf("%d holds in 200 ms while the file waited for the app", holds)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("the file went without an app: %v", err)
+	}
+}
+
 func TestUndatedCUPSJobCannotMeanEmpty(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {0}}
@@ -1023,7 +1163,7 @@ func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 		for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
 			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
 		}
-		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print"}
+		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print", "job-hold-until-default": "indefinite"}
 		registered := true
 		secret := testSecret
 		cups := adminsOf(queues, socket)
@@ -1043,5 +1183,14 @@ func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 		if err != nil || len(remaining) != 1 || !remaining[0].For("bob") {
 			t.Errorf("saved %q: wrong queues left: %v, %v", saved, remaining, err)
 		}
+	}
+}
+
+// closeOnce closes a channel unless it is closed.
+func closeOnce(c chan struct{}) {
+	select {
+	case <-c:
+	default:
+		close(c)
 	}
 }

@@ -297,9 +297,10 @@ greeting or leaves a message (`engine.ForAPerson`): the message is discarded
 ([below](#fax-calls-are-not-recorded)), and when no page began the call is a missed call. It counts
 for the extension the call was for, so the box's person sees it when the call came to the box from
 their extension (busy, not answered, forwarded). A call that had no person as its target (a number
-whose destination is the person's box, also through a call flow or a voice menu) becomes the
-missed call of the box's extension: `ForAPerson` names it, and the engine makes it the call's target
-(`to_extension_id`) when the call ends missed. A shared box names nobody: its members get no missed
+whose destination is the person's box, also through a call flow, a voice menu or a ring group)
+becomes the missed call of the box's extension: `ForAPerson` names it, and the engine makes the
+person the call's whole target (`to_extension_id`, `to_extension` and `to_name`) when the call ends
+missed, so the call log does not show a ring group's name with the person's extension. A shared box names nobody: its members get no missed
 call, as the members of a ring group or a queue get none for a call nobody answered; such a call
 shows in the call log with `missed_as_fax`.
 
@@ -593,7 +594,8 @@ the words: `fax.stage.<stage>`, `fax.progress.page_of`, `fax.progress.page`,
 the same words as the API's refusals before a fax is queued ([Sending](#sending)), without `fax_`,
 and use their texts `api_errors.fax_<code>`: a number is refused with one name, whether at sending
 or when the queue dials it (the rules may change in between). The delivery report mail says the
-text.
+text, and the fax routes' answers carry it as `error_text` in the reader's language, which `neopbx
+fax show` and `neopbx fax list` print next to the code.
 
 | Code | Means | Tried again |
 |---|---|---|
@@ -698,8 +700,9 @@ last page is out: in the queue it is cancelled at once; while it dials the call 
 answered, while the machines negotiate or mid-page, the call is hung up (`Engine.CancelFax`) and
 the far end keeps the pages that went over whole. The fax ends `cancelled` with those pages in
 `pages_done`, no retry follows and no delivery report goes out; the audit log has `fax.cancelled`
-with the person, once per fax: a request repeated while the call ends waits for the same end and
-writes no second entry. The answer waits up to eight seconds for the call to end. A cancel that read
+with the person, once per fax, written with the fax's end: a request repeated while the call ends
+waits for the same end and writes no second entry, and a fax that ends `sent` or `failed` although
+someone asked to stop it (its last page went out just then) has no `fax.cancelled` entry. The answer waits up to eight seconds for the call to end. A cancel that read
 the fax in the queue just as the queue started it stops the running fax the same way. A fax whose
 last page is out ends `sent`, and the cancel then answers that. "Send again"
 (`POST /api/faxes/{id}/retry`) sends a failed or cancelled fax whole, with a new set of tries; it is

@@ -641,11 +641,13 @@ func (s *Service) sent(ctx context.Context, j job) error {
 	// every request waiting then gets the fax as it ended.
 	s.prog.mu.Lock()
 	_, cancelled := s.prog.cancelling[f.ID]
+	byPerson := s.prog.cancelAudit[f.ID]
 	s.prog.mu.Unlock()
 	defer func() {
 		s.prog.mu.Lock()
 		waiter := s.prog.cancelling[f.ID]
 		delete(s.prog.cancelling, f.ID)
+		delete(s.prog.cancelAudit, f.ID)
 		s.prog.mu.Unlock()
 		if waiter != nil {
 			close(waiter)
@@ -692,8 +694,11 @@ func (s *Service) sent(ctx context.Context, j job) error {
 		details := map[string]any{"box": f.BoxName, "to": f.RemoteNumber, "pages": pages, "pages_done": done, "attempt": f.Attempts, "error": code}
 		switch status {
 		case StatusCancelled:
-			// The person's own entry, fax.cancelled, was written when
-			// they stopped it.
+			// The person who stopped it has their own entry,
+			// fax.cancelled, written with the end it brought about
+			if byPerson != nil {
+				return byPerson(tx)
+			}
 			return nil
 		case StatusSent:
 			return auditlog.Write(ctx, tx, systemActor, auditlog.Entry{Action: "fax.sent", TargetType: "fax", TargetID: idText(f.ID), DepartmentID: f.DepartmentID, Details: details})
@@ -782,18 +787,14 @@ func (s *Service) cancelRunning(ctx context.Context, f Fax, audit func(tx *store
 	if _, ok := sb.s.(Canceller); !ok {
 		return Fax{}, ErrNotCancellable
 	}
-	// Only the request that starts stopping the fax writes the audit
-	// entry; one repeated while the call ends waits for the same end
-	// (#1518).
-	wait, first, err := s.beginCancel(ctx, f.ID)
+	// Only the request that starts stopping the fax has an audit entry;
+	// one repeated while the call ends waits for the same end (#1518).
+	// The entry is written with the fax's end, and only when it ends
+	// cancelled: a fax whose last page went out just then ends sent
+	// (#1557).
+	wait, first, err := s.beginCancel(ctx, f.ID, audit)
 	if err != nil {
 		return Fax{}, err
-	}
-	if first {
-		if err := s.o.DB.InTx(ctx, audit); err != nil {
-			s.endCancel(f.ID, wait)
-			return Fax{}, err
-		}
 	}
 	s.hangUpAndWait(ctx, sb.s, f.ID, wait, first)
 	got, err := GetFax(ctx, s.o.DB, f.ID)
@@ -807,21 +808,26 @@ func (s *Service) cancelRunning(ctx context.Context, f Fax, audit func(tx *store
 // cancelWait for its result, which ends the fax cancelled without a retry
 // (sent).
 func (s *Service) stopCall(ctx context.Context, sender Sender, id int64) {
-	if wait, first, err := s.beginCancel(ctx, id); err == nil {
+	if wait, first, err := s.beginCancel(ctx, id, nil); err == nil {
 		s.hangUpAndWait(ctx, sender, id, wait, first)
 	}
 }
 
 // beginCancel marks a running fax as being stopped and returns what its
-// end closes; first is false when someone stops it already. A fax that
+// end closes; first is false when someone stops it already. audit, the
+// person's entry, goes with the first stop and is written by the fax's
+// end when it ends cancelled; nil for a stop the server makes. A fax that
 // ended since the caller read it is ErrNotCancellable: its end was
 // written, so nothing would close wait.
-func (s *Service) beginCancel(ctx context.Context, id int64) (wait chan struct{}, first bool, err error) {
+func (s *Service) beginCancel(ctx context.Context, id int64, audit func(*store.Tx) error) (wait chan struct{}, first bool, err error) {
 	s.prog.mu.Lock()
 	wait, already := s.prog.cancelling[id]
 	if !already {
 		wait = make(chan struct{})
 		s.prog.cancelling[id] = wait
+		if audit != nil {
+			s.prog.cancelAudit[id] = audit
+		}
 	}
 	s.prog.mu.Unlock()
 	if already {
@@ -844,6 +850,7 @@ func (s *Service) endCancel(id int64, wait chan struct{}) {
 	mine := s.prog.cancelling[id] == wait
 	if mine {
 		delete(s.prog.cancelling, id)
+		delete(s.prog.cancelAudit, id)
 	}
 	s.prog.mu.Unlock()
 	if mine {

@@ -606,13 +606,15 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.jobs), 'calls')
     name: calls through Asterisk (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests have 15 minutes (their step). A pull request that changes
+    # the Asterisk recipe builds the image here first, 5 to 11 minutes.
+    timeout-minutes: 30
     # The fax tests run beside the rest: together they came close to Go's
     # ten minutes per test binary and the job's limit (#1465).
     strategy:
       fail-fast: false
       matrix:
-        part: [rest, fax, tryout]
+        part: [rest, fax, tryout, slow]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
@@ -680,6 +682,7 @@ jobs:
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
           CALLS_PART: ${{ matrix.part }}
+        timeout-minutes: 15
         run: .github/test-stack/run.sh
 
   # The web caller in Chromium against a real Asterisk: the browser call
@@ -1464,8 +1467,9 @@ jobs:
           npx electron-builder --publish never -c.extraMetadata.version="$(cat ../../VERSION)"
 
       # The installed package: two standard accounts get their queues from the
-      # admin step and cannot reach each other's (#1218), and removing the
-      # package takes the fax printers out of CUPS
+      # admin step and cannot reach each other's (#1218), the printer at
+      # sign-in keeps a printout in CUPS until an app is there (#1081), and
+      # removing the package takes the fax printers out of CUPS and sign-in
       - name: The deb's fax printer for two standard accounts, and its removal
         if: runner.os == 'Linux' && contains(fromJSON(needs.changes.outputs.jobs), 'desktop-fax')
         working-directory: apps/desktop
@@ -1473,6 +1477,10 @@ jobs:
           sudo apt-get install -y ./release/*.deb
           test -f /usr/share/polkit-1/actions/org.neopbx.fax-printer.policy
           bash e2e/fax-cups-accounts.sh /opt/NeoPBX/resources/fax-printer/neopbx-fax-printer
+          bash e2e/fax-background-cups.sh /opt/NeoPBX/resources/fax-printer/neopbx-fax-printer
+          # The printer at sign-in on again, for the removal below to take out
+          faxhome=$(getent passwd faxbg | cut -d: -f6)
+          sudo -u faxbg env HOME="$faxhome" XDG_CONFIG_HOME="$faxhome/.config" /opt/NeoPBX/resources/fax-printer/neopbx-fax-printer background on --dir "$faxhome/.config/NeoPBX/fax-printer" </dev/null
           build/fax-printer/linux-x64/neopbx-fax-printer serve --port=18632 --secret="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')" > "$RUNNER_TEMP/fax-printer-deb.log" 2>&1 &
           pid=$!
           for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:18632/ && break; sleep 1; done
@@ -1480,6 +1488,8 @@ jobs:
           lpstat -v | grep NeoPBX_Fax_ci
           sudo apt-get remove -y neopbx-desktop
           if lpstat -v 2>/dev/null | grep NeoPBX_Fax_ci; then echo "the queue is still there"; exit 1; fi
+          if sudo test -f "$faxhome/.config/autostart/org.neopbx.fax-printer.desktop"; then echo "the autostart entry is still there"; exit 1; fi
+          if pgrep -u faxbg -f "neopbx-fax-printer run --background"; then echo "the printer at sign-in still runs"; exit 1; fi
           kill "$pid"
 
       - name: Keep the installers
@@ -1555,6 +1565,11 @@ jobs:
             hdiutil attach -nobrowse -mountpoint /Volumes/NeoPBX release/*.dmg
             cp -R /Volumes/NeoPBX/NeoPBX.app /Applications/
             hdiutil detach /Volumes/NeoPBX
+            # Finder registers an app it copies with Launch Services, cp does not: the fax
+            # printer's link (neopbx-fax://) finds the app through it
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/NeoPBX.app
+            # What the backend did with each job, for the log step below when a test fails
+            sudo cupsctl --debug-logging || true
             echo "FAX_INSTALLED_APP=/Applications/NeoPBX.app/Contents/MacOS/NeoPBX" >> "$GITHUB_ENV"
           fi
 
@@ -1572,9 +1587,14 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             powershell -NoProfile -Command "Get-Printer | Format-List Name,PortName,DriverName,Shared,PrinterStatus; Get-PrintJob -PrinterName 'NeoPBX Fax' | Format-List *; Get-WinEvent -LogName Microsoft-Windows-PrintService/Admin -MaxEvents 20 | Format-List TimeCreated,Message" || true
             cat "$APPDATA/NeoPBX/logs/"* 2>/dev/null | tail -n 80 || true
+            tail -n 40 "$APPDATA/NeoPBX/fax-printer/agent.log" 2>/dev/null || true
           else
             lpstat -t || true
-            tail -n 60 /private/var/log/cups/error_log 2>/dev/null || true
+            grep -E "\[Job [0-9]+\]" /private/var/log/cups/error_log 2>/dev/null | grep -viE "debug2|Sending stdout|fd=" | tail -n 80 || true
+            grep -vE "^[dD] " /private/var/log/cups/error_log 2>/dev/null | tail -n 40 || true
+            tail -n 40 "$HOME/Library/Application Support/NeoPBX/fax-printer/agent.log" 2>/dev/null || true
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -dump 2>/dev/null | grep -i -m 3 "neopbx-fax" || echo "no handler for neopbx-fax"
+
             cat "$HOME/Library/Application Support/NeoPBX/logs/"* 2>/dev/null | tail -n 80 || true
           fi
 
@@ -3849,8 +3869,17 @@ jobs:
         run: docker/asterisk/get.sh
 
       # Built on the Asterisk image's Debian with the test audio only: the
-      # call tests run it in that image.
+      # call tests run it in that image. From the cache when native/ is
+      # unchanged (#1356).
+      - name: The engine for Debian trixie from the cache
+        id: trixie
+        uses: ./.github/actions/cache
+        with:
+          path: ${{ runner.temp }}/trixie/prefix
+          key: sipcore-trixie-${{ hashFiles('apps/mobile/packages/sip_core/native/**') }}
+
       - name: Build the engine for Debian trixie
+        if: steps.trixie.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/trixie"
           docker run --rm -e TEST_AUDIO_ONLY=1 -e JOBS=4 \
@@ -3902,6 +3931,11 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
 
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: linux
+
       - name: Dart through FFI, the engine built by the build hook
         working-directory: apps/mobile/packages/sip_core
         run: |
@@ -3934,6 +3968,11 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: macos
 
       - name: Dart through FFI, the engine built by the build hook
         working-directory: apps/mobile/packages/sip_core
@@ -3990,6 +4029,11 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
 
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: windows
+
       - name: Dart through FFI, the engine built by the build hook
         working-directory: apps/mobile/packages/sip_core
         run: |
@@ -4043,6 +4087,11 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: android
 
       - name: Gradle with retried downloads
         uses: ./.github/actions/gradle
@@ -4098,6 +4147,11 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: ios
 
       - name: Build the example app for devices, unsigned
         working-directory: apps/mobile/packages/sip_core/example
