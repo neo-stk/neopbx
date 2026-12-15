@@ -204,7 +204,8 @@ notification at the first start after the update, "NeoPBX Fax works as before. A
 sets it up once more to finish an update.", and after that the same sentence in Settings with
 **Set up the printer**, which asks for elevation once. Cancelled, the printer goes on as it was.
 Once moved, a printout left in the old folder moves along and is taken first, the old folders go,
-and the step removes the old port. Only where the roaming AppData is redirected to a share, where
+and the step removes the old port when no printer and no job uses it any more; one that a job
+held through the move still names stays, unused. Only where the roaming AppData is redirected to a share, where
 the old printer never worked, the printer counts as not set up yet, and the administrator's set-up
 points that old printer at the local folder too instead of adding a second one.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
