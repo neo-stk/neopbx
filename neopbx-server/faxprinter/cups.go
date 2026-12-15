@@ -187,6 +187,9 @@ func (c *CUPS) request(path string, op uint16, user string, operation, printer [
 type Queue struct {
 	Name, Info, DeviceURI string
 	Allowed               []string
+	// HoldDefault is the queue's job-hold-until-default: "indefinite" for
+	// a queue that holds every print until the program takes it (P149)
+	HoldDefault string
 }
 
 // For reports whether the queue takes jobs from an account.
@@ -211,7 +214,7 @@ func (q Queue) faxPortFor(user string) int {
 
 // Queues lists the fax queues of every account.
 func (c *CUPS) Queues(user string) ([]Queue, error) {
-	a, err := c.request("/", cupsGetPrinters, user, []Attr{aKw("requested-attributes", "printer-name", "printer-info", "device-uri", "requesting-user-name-allowed")}, nil)
+	a, err := c.request("/", cupsGetPrinters, user, []Attr{aKw("requested-attributes", "printer-name", "printer-info", "device-uri", "requesting-user-name-allowed", "job-hold-until-default")}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +233,7 @@ func (c *CUPS) Queues(user string) ([]Queue, error) {
 			}
 			return ""
 		}
-		q := Queue{Name: find("printer-name"), Info: find("printer-info"), DeviceURI: find("device-uri")}
+		q := Queue{Name: find("printer-name"), Info: find("printer-info"), DeviceURI: find("device-uri"), HoldDefault: find("job-hold-until-default")}
 		for _, x := range g {
 			if x.Name == "requesting-user-name-allowed" {
 				for _, v := range x.Values {
@@ -363,11 +366,7 @@ func (c *CUPS) Add(r Registration) error {
 	if c.Socket == "" {
 		return ErrNoSpooler
 	}
-	isAdmin := c.IsAdmin
-	if isAdmin == nil {
-		isAdmin = IsSystemAdmin
-	}
-	if c.AuthUser == "" && !isAdmin(r.User) {
+	if !c.mayAdd(r.User) {
 		return ErrNeedsAdmin
 	}
 	if r.Queue == "" {
@@ -391,6 +390,48 @@ func (c *CUPS) Add(r Registration) error {
 		return fmt.Errorf("faxprinter: lpadmin: %s", msg)
 	}
 	return c.addModify(r, info, false)
+}
+
+// mayAdd reports whether the account adds and changes its queue itself:
+// an administrator of the computer, or the admin step.
+func (c *CUPS) mayAdd(user string) bool {
+	isAdmin := c.IsAdmin
+	if isAdmin == nil {
+		isAdmin = IsSystemAdmin
+	}
+	return c.AuthUser != "" || isAdmin(user)
+}
+
+// ownQueue is the account's own fax queue under its name, when CUPS has it.
+func (c *CUPS) ownQueue(r Registration) (Queue, bool) {
+	if c.Socket == "" || r.Queue == "" {
+		return Queue{}, false
+	}
+	qs, err := c.Queues(r.User)
+	if err != nil {
+		return Queue{}, false
+	}
+	for _, q := range qs {
+		if q.Name == r.Queue && q.faxPortFor(r.User) != 0 {
+			return q, true
+		}
+	}
+	return Queue{}, false
+}
+
+// Moved reports the account's queue sending to another port than the
+// program's: another program took that port, and the program moved
+// (P149a). Only the set-up step points the queue at the new one.
+func (c *CUPS) Moved(r Registration) bool {
+	q, ok := c.ownQueue(r)
+	return ok && q.faxPortFor(r.User) != r.Port
+}
+
+// HoldMissing reports the account's queue made before every print was held
+// by default (P149a): the set-up step gives it the default.
+func (c *CUPS) HoldMissing(r Registration) bool {
+	q, ok := c.ownQueue(r)
+	return ok && q.HoldDefault != "indefinite"
 }
 
 // AddAsAdmin adds the account's queue through the system's admin prompt

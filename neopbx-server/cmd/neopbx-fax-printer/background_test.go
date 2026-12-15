@@ -591,8 +591,8 @@ func TestTheProgramAtSignInGoesWithItsApp(t *testing.T) {
 	if err := faxprinter.WriteOwnFile(appFile(dir), []byte(app)); err != nil {
 		t.Fatal(err)
 	}
-	// Missing at every start for 14 days
-	if err := faxprinter.WriteOwnFile(appMissingFile(dir), []byte(time.Now().Add(-appGoneAfter-time.Hour).UTC().Format(time.RFC3339))); err != nil {
+	// Starts found it missing on 13 days before: this one is the 14th
+	if err := faxprinter.WriteOwnFile(appMissingFile(dir), []byte(missingDays(13))); err != nil {
 		t.Fatal(err)
 	}
 	a := &faxprinter.Autostart{Program: os.Args[0], Dir: dir, Home: home, GOOS: runtime.GOOS}
@@ -649,8 +649,8 @@ func TestAnAppMissingAtOneStartKeepsThePrinter(t *testing.T) {
 	if err := a.Enable(); err != nil {
 		t.Fatal(err)
 	}
-	// Missing since 13 days: one more start, and it stays
-	if err := faxprinter.WriteOwnFile(appMissingFile(dir), []byte(time.Now().Add(-13*24*time.Hour).UTC().Format(time.RFC3339))); err != nil {
+	// Missing on 12 days before: this start is the 13th, and it stays
+	if err := faxprinter.WriteOwnFile(appMissingFile(dir), []byte(missingDays(12))); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(os.Args[0], "run", "--background", "--dir", dir)
@@ -683,18 +683,39 @@ func TestAnAppMissingAtOneStartKeepsThePrinter(t *testing.T) {
 	if err := os.WriteFile(app, nil, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if missing, gone := appMissingFor(dir, time.Now()); gone || missing != 0 {
-		t.Fatalf("the app is there: missing %v %v", missing, gone)
+	if days, gone := appMissingDays(dir, time.Now()); gone || days != 0 {
+		t.Fatalf("the app is there: missing %v %v", days, gone)
 	}
 	if _, err := os.Stat(appMissingFile(dir)); !os.IsNotExist(err) {
 		t.Fatalf("the count stayed: %v", err)
 	}
-	// Missing again: from now
+	// Missing again: from today; more starts on the same day count once, and a start with a clock 20 days
+	// off adds one day, not 20
 	_ = os.Remove(app)
-	if missing, gone := appMissingFor(dir, time.Now()); !gone || missing != 0 {
-		t.Fatalf("missing again: %v %v", missing, gone)
+	now := time.Now()
+	for range 3 {
+		if days, gone := appMissingDays(dir, now); !gone || days != 1 {
+			t.Fatalf("missing again today: %v %v", days, gone)
+		}
 	}
-	if missing, gone := appMissingFor(dir, time.Now().Add(appGoneAfter)); !gone || missing < appGoneAfter {
-		t.Fatalf("14 days later: %v %v", missing, gone)
+	if days, _ := appMissingDays(dir, now.AddDate(0, 0, -20)); days != 2 {
+		t.Fatalf("a start with the clock 20 days back: %d days", days)
 	}
+	for i := 1; i < appGoneDays-1; i++ {
+		if days, _ := appMissingDays(dir, now.AddDate(0, 0, i)); days != 2+i {
+			t.Fatalf("day %d: %d days", i, days)
+		}
+	}
+	if days, _ := appMissingDays(dir, now.AddDate(0, 0, appGoneDays)); days < appGoneDays {
+		t.Fatalf("on the 14th day: %d", days)
+	}
+}
+
+// missingDays is the count file of starts that found the app missing on n days before today.
+func missingDays(n int) string {
+	var b strings.Builder
+	for i := n; i >= 1; i-- {
+		b.WriteString(time.Now().AddDate(0, 0, -i).Format(time.DateOnly) + "\n")
+	}
+	return b.String()
 }
