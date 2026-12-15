@@ -1,0 +1,167 @@
+package console
+
+import (
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+)
+
+// The sign-in settings' stores, found from where the settings live, so a
+// new function that writes them is found without changing this test: a
+// function that names one of the settings' server_config keys and writes
+// server_config, itself or through a function it calls, or one that writes
+// the tables of single sign-on providers and backup targets.
+var (
+	signInKeys   = regexp.MustCompile(`^(ldap\.directory|mail\.smtp|apps\.associations|server\.public_host|mailtemplates\.)`)
+	configWrite  = regexp.MustCompile(`(?is)\b(INSERT INTO|UPDATE|DELETE FROM)\s+server_config\b`)
+	signInTables = regexp.MustCompile(`(?is)\b(INSERT INTO|UPDATE|DELETE FROM)\s+(oidc_providers|backup_targets)\b`)
+)
+
+// connectionTests connect with these settings: the directory's bind, a
+// mail sent at once through the settings given, a backup target's listing.
+var connectionTests = []string{
+	modulePath + "/auth/ldap.Test",
+	"(*" + modulePath + "/console/mail.Service).SendNow",
+	"(*" + modulePath + "/backup.Service).TestTarget",
+}
+
+// stateOnly write a store's state, not a setting: what the server notes
+// about a provider or a target as it works.
+var stateOnly = map[string]string{
+	"(*" + modulePath + "/backup.Service).noteUpload":             "the last upload's result of a backup target",
+	"(*" + modulePath + "/console/identity.Service).noteAuthTime": "when a provider's sign-in last answered",
+}
+
+// controller is the declaration's own handler: a call of an
+// http.Handler reaches it in the graph, and its notice to the owners sends
+// mail, but it is no store. The walk does not go into it.
+var controller = map[string]bool{"(*" + modulePath + "/console/signinsettings.declared).ServeHTTP": true}
+
+// undeclared touch these stores and need no declaration.
+var undeclared = map[string]string{
+	"POST /api/setup":          "makes the first owner and its settings, only while the server has no account",
+	"POST /api/backup-targets": "a new target is never a standby's: target ids are never used again",
+}
+
+// Every route that writes or tests a sign-in setting declares it where it
+// is registered, so that one piece of code applies the server setting for
+// tokens, the step-up and the owners' notice (decision P151b). The test
+// finds what each registered route can reach in the code, and fails for a
+// route that reaches these settings' stores without a declaration, and for
+// a declaration on a route that reaches none.
+func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
+	g := loadCodeGraph(t)
+	s := newServer(t, storetest.Migrated(t), nil)
+	running := map[string]bool{}
+	declared := map[string]string{}
+	for _, rt := range s.srv.Deps().Router.Routes() {
+		key := rt.Method + " " + rt.Path
+		running[key] = true
+		if rt.SignInKind != "" {
+			declared[key] = rt.SignInKind
+		}
+	}
+
+	regs, unknown := g.registrations()
+	for _, at := range unknown {
+		// kit.Router's own Get, Post, ... pass their method on
+		if !strings.Contains(at, "/console/kit/router.go:") {
+			t.Errorf("a route is added with a method or path the test cannot read: %s", at)
+		}
+	}
+	found := map[string]registration{}
+	for _, r := range regs {
+		found[r.method+" "+r.path] = r
+	}
+	for key := range running {
+		if _, ok := found[key]; !ok {
+			t.Errorf("the route %s runs, but the test does not find where it is added", key)
+		}
+	}
+
+	// The stores
+	direct := func(fn string, re *regexp.Regexp) bool {
+		if g.holds(fn, re) {
+			return true
+		}
+		for c := range g.calls[fn] {
+			if g.holds(c, re) {
+				return true
+			}
+		}
+		return false
+	}
+	writes := map[string]bool{}
+	for fn := range g.calls {
+		if (direct(fn, signInKeys) && direct(fn, configWrite)) || g.holds(fn, signInTables) {
+			writes[fn] = true
+		}
+	}
+	for fn, why := range stateOnly {
+		if !writes[fn] {
+			t.Errorf("%s is listed as writing state only (%s), but writes no sign-in setting's store", fn, why)
+		}
+		delete(writes, fn)
+	}
+	tests := map[string]bool{}
+	for _, fn := range connectionTests {
+		if _, ok := g.calls[fn]; !ok {
+			t.Errorf("the connection test %s is gone", fn)
+		}
+		tests[fn] = true
+	}
+
+	keys := make([]string, 0, len(running))
+	for key := range running {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		r, ok := found[key]
+		if !ok {
+			continue
+		}
+		from := g.reach(r.handler, controller)
+		var wrote, tested []string
+		for fn := range from {
+			if writes[fn] {
+				wrote = append(wrote, trail(from, fn))
+			}
+			if tests[fn] {
+				tested = append(tested, trail(from, fn))
+			}
+		}
+		sort.Strings(wrote)
+		sort.Strings(tested)
+		kind := declared[key]
+		switch {
+		case undeclared[key] != "":
+			if kind != "" || len(wrote)+len(tested) == 0 {
+				t.Errorf("%s is listed as needing no declaration (%s), but it is declared or touches no store", key, undeclared[key])
+			}
+		case len(wrote) > 0 && kind != signinsettings.KindChanges && kind != signinsettings.KindPart:
+			t.Errorf("%s writes a sign-in setting without declaring it (signinsettings.Changes or ChangesPart where it is registered):\n  %s",
+				key, strings.Join(wrote, "\n  "))
+		case len(wrote) == 0 && len(tested) > 0 && kind != signinsettings.KindTests:
+			t.Errorf("%s tests a sign-in setting's connection without declaring it (signinsettings.Tests where it is registered):\n  %s",
+				key, strings.Join(tested, "\n  "))
+		case kind == signinsettings.KindTests && len(tested) == 0:
+			t.Errorf("%s is declared as a test of a sign-in setting, but reaches no connection test", key)
+		case (kind == signinsettings.KindChanges || kind == signinsettings.KindPart) && len(wrote) == 0:
+			t.Errorf("%s is declared as changing a sign-in setting, but reaches none of their stores", key)
+		}
+	}
+	for key := range undeclared {
+		if !running[key] {
+			t.Errorf("%s is listed as needing no declaration, but no such route runs", key)
+		}
+	}
+	if !slices.Contains(keys, "POST /api/settings/ldap/test") || declared["POST /api/settings/ldap/test"] != signinsettings.KindTests {
+		t.Error("the directory test is not declared as a test")
+	}
+}

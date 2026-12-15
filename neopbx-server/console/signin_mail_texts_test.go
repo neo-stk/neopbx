@@ -293,6 +293,13 @@ func TestNoTextATokenOrAccountWritesCarriesALinkIntoAMail(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner.stepUp(ownerPassword)
+		// A save that keeps the stored sender name goes through; a new one
+		// with a link does not
+		owner.do("PUT", "/api/settings/mail", map[string]any{"from_address": "pbx@fernhill-it.example", "from_name": linked}).
+			want(t, 200, "a save keeping the stored sender name")
+		if a := owner.do("PUT", "/api/settings/mail", map[string]any{"from_address": "pbx@fernhill-it.example", "from_name": linked + " now"}); a.code() != "name_has_link" {
+			t.Errorf("a changed sender name with a link: %d %s", a.status, a.raw)
+		}
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
 		s.deliver()
 		before := len(relay.Mails())

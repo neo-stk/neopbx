@@ -86,9 +86,11 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backup-targets", h.targets, view)
 	d.Router.Post("/api/backup-targets", h.createTarget, run)
 	d.Router.Get("/api/backup-targets/{id}", h.target, view)
-	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, run)
-	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, run)
-	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, run)
+	// The backup target of a standby with automatic take-over is a
+	// sign-in setting (signinsettings, decision P151a)
+	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, run, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, run, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, run, signinsettings.Tests(signinsettings.AreaStandbyTarget))
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
 	d.Router.Get("/api/backups/{id}/download", h.download, run, a.StepUpForSessions)
@@ -772,10 +774,8 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 		enabled = *in.Enabled
 	}
 	// A standby with automatic take-over restores from this target by
-	// itself: a token changes it only while the server lets tokens change
-	// sign-in settings, and the owners hear of it (decision P151a)
-	standby := signinsettings.ByToken(r) && h.standbyTarget(r.Context(), id)
-	if standby && signinsettings.TokenRefused(w, r, h.a) {
+	// itself (decision P151a)
+	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
 		return
 	}
 	t, err := h.svc.UpdateTarget(r.Context(), id, in.Name, enabled, in.settings())
@@ -784,9 +784,6 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.audit(r, "backup.target_changed", "backup_target", routeutil.IDText(id), map[string]any{"name": t.Name, "kind": t.Settings.Kind})
-	if standby {
-		signinsettings.Notify(r.Context(), h.d, h.a, r, signinsettings.AreaStandbyTarget)
-	}
 	kit.OK(w, r, targetOf(t))
 }
 
@@ -808,6 +805,10 @@ func (h *handlers) standbyTarget(ctx context.Context, id int64) bool {
 func (h *handlers) deleteTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.targetID(w, r)
 	if !ok {
+		return
+	}
+	// Deleting the standby's target takes away what it restores from
+	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
 		return
 	}
 	t, err := h.svc.Target(r.Context(), id)

@@ -46,7 +46,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	h := &handlers{d: d, a: a, now: a.Now}
 	guard, step := d.RequirePermission(Permission), a.StepUpForSessions
 	d.Router.Get("/api/certificates", h.status, guard)
-	d.Router.Patch("/api/certificates/settings", h.settings, guard, step)
+	d.Router.Patch("/api/certificates/settings", h.settings, guard, step, signinsettings.ChangesPart(d, a, signinsettings.AreaPublicHost))
 	d.Router.Post("/api/certificates/source", h.source, guard, step)
 	d.Router.Post("/api/certificates/upload", h.upload, guard, step)
 	d.Router.Post("/api/certificates/self-signed", h.selfSigned, guard, step)
@@ -228,14 +228,10 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	// The console address follows the host name when it has none of its
-	// own, and with it every sign-in and reset link: a token changes it
-	// only while the server lets tokens change sign-in settings (P151)
-	hostByToken := false
-	if v, ok := save["server.public_host"]; ok && v != h.d.Certs.Status().PublicHost && signinsettings.ByToken(r) {
-		if signinsettings.TokenRefused(w, r, h.a) {
-			return
-		}
-		hostByToken = true
+	// own, and with it every sign-in and reset link: a sign-in setting
+	// (P151, signinsettings)
+	if v, ok := save["server.public_host"]; ok && v != h.d.Certs.Status().PublicHost && !signinsettings.Change(w, r) {
+		return
 	}
 	if _, ok := save["server.public_host"]; ok {
 		agree, err := routeutil.ConsoleAddressAgrees(ctx, h.d, map[string]string{"server.public_host": save["server.public_host"]})
@@ -266,9 +262,6 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 	if _, ok := save["server.public_host"]; ok {
 		// The console address follows the host name when it has none of its own
 		h.a.SettingsChanged()
-	}
-	if hostByToken {
-		signinsettings.Notify(ctx, h.d, h.a, r, signinsettings.AreaPublicHost)
 	}
 	h.applied(ctx)
 	kit.OK(w, r, h.view(r))

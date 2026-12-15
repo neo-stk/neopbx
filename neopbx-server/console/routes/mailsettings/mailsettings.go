@@ -32,8 +32,12 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 	h := &handlers{d: d, a: a}
 	d.Router.Get("/api/settings/mail", h.get, d.RequirePermission("server.config"))
-	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.StepUpForSessions)
-	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.PasswordChange.Middleware)
+	// The sender and the notices are no sign-in settings; the relay is
+	// (signinsettings, decisions P148 and P151b)
+	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.StepUpForSessions,
+		signinsettings.ChangesPart(d, a, signinsettings.AreaMail))
+	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.PasswordChange.Middleware,
+		signinsettings.Tests(signinsettings.AreaMail))
 	d.Router.Get("/api/settings/mail/outbox", h.outbox, d.RequirePermission("server.config"))
 }
 
@@ -145,6 +149,15 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	set, err = pbxmail.Check(set)
+	// A sender name stored before names were checked stays when the save
+	// keeps it; mails leave it out (pbxmail.Service.message)
+	if errors.Is(err, pbxmail.ErrFromNameLink) && strings.TrimSpace(in.FromName) == old.FromName {
+		name := set.FromName
+		set.FromName = ""
+		if set, err = pbxmail.Check(set); err == nil {
+			set.FromName = name
+		}
+	}
 	if err != nil {
 		if checkError(w, r, err) {
 			return
@@ -152,33 +165,24 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "check", err)
 		return
 	}
-	// Whoever controls the relay receives every password reset link, the
-	// owner's too, and a token carries no second factor: a token changes
-	// the relay only while the server lets tokens change sign-in and mail
-	// server settings (P142, P148)
-	relayByToken := signinsettings.ByToken(r) && relayChanged(old, set, in.Password != nil)
-	if relayByToken && signinsettings.TokenRefused(w, r, h.a) {
-		return
-	}
 	if in.Password == nil && set.Password != "" && !sameServer(old, set) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.mail_password_required", "mail_password_required")
 		return
 	}
-	// The owners hear of a token's relay change through the relay as it
-	// is, before the change takes effect, or the change does not happen
-	// (P151): a notice sent after it would go through the new relay.
-	// A server on which no relay was ever saved has none to tell the
-	// owners through: a token sets the first one, and the notice goes out
-	// through it (P151a, P151b). A server whose mail was switched off is
-	// not such a server
-	first := relayByToken && !old.RelaySaved
-	if relayByToken && !first {
-		if err := signinsettings.NotifyNow(ctx, h.d, h.a, r, signinsettings.AreaMail, old); err != nil {
-			if !errors.Is(err, signinsettings.ErrNoticeNotSent) {
-				routeutil.Internal(w, r, "notice", err)
-				return
-			}
-			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.relay_notice_not_sent", kit.Vars{"reason": oneLine(err.Error())}), "relay_notice_not_sent")
+	// Whoever controls the relay receives every password reset link, the
+	// owner's too (P142, P148). A token's relay change is told to the
+	// owners through the relay as it is, before it takes effect, or it
+	// does not happen (P151). A server on which no relay was ever saved has
+	// none to tell them through: a token sets the first one, and the
+	// notice goes out through it after the change (P151a, P151b)
+	if relayChanged(old, set, in.Password != nil) {
+		ok := false
+		if old.RelaySaved {
+			ok = signinsettings.ChangeTellingFirst(w, r, old)
+		} else {
+			ok = signinsettings.Change(w, r)
+		}
+		if !ok {
 			return
 		}
 	}
@@ -193,9 +197,6 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		routeutil.Internal(w, r, "save", err)
 		return
-	}
-	if first {
-		signinsettings.Notify(ctx, h.d, h.a, r, signinsettings.AreaMail)
 	}
 	h.d.Mail.Wake()
 	kit.OK(w, r, h.view(set))

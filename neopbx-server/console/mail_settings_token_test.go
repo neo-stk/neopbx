@@ -81,6 +81,8 @@ func TestMailSettingsTokenChangesOnlySenderAndNotices(t *testing.T) {
 						body[k] = v
 					}
 					body[field] = value
+					// With the password, so the refusal is the setting's
+					body["password"] = "relay password"
 					if reply := allowed.do("PUT", path, body); reply.status != 403 || reply.code() != "token_sign_in_settings_off" {
 						t.Errorf("token changes %s: %d %s", field, reply.status, reply.code())
 					}

@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -63,8 +64,10 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 
 	d.Router.Get("/api/mail-templates", h.listMailTemplates, view)
 	d.Router.Get("/api/mail-templates/{name}", h.getMailTemplate, view)
-	d.Router.Put("/api/mail-templates/{name}", h.saveMailTemplate, view, step)
-	d.Router.Delete("/api/mail-templates/{name}", h.resetMailTemplate, view, step)
+	// The texts of sign-in mails are sign-in settings (signinsettings,
+	// decision P148a); the other mails' are not
+	d.Router.Put("/api/mail-templates/{name}", h.saveMailTemplate, view, step, signinsettings.ChangesPart(d, a, signinsettings.AreaMailTexts))
+	d.Router.Delete("/api/mail-templates/{name}", h.resetMailTemplate, view, step, signinsettings.ChangesPart(d, a, signinsettings.AreaMailTexts))
 	d.Router.Post("/api/mail-templates/{name}/preview", h.previewMailTemplate, view)
 
 	d.Router.Get("/api/system/standby", h.getStandby, view)

@@ -62,8 +62,8 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service) func(http.Res
 	// fingerprints decide where an app's sign-in goes: a token changes
 	// them only while the server lets tokens change sign-in settings
 	// (decision P151a)
-	rt.Patch("/api/settings/apps", h.updateSettings, d.RequirePermission("server.config"), a.StepUpForSessions,
-		signinsettings.Guard(d, a, signinsettings.AreaAppSignIn))
+	rt.Patch("/api/settings/apps", h.updateSettings, d.RequirePermission("server.config"),
+		signinsettings.Changes(d, a, signinsettings.AreaAppSignIn))
 	rt.Get("/.well-known/apple-app-site-association", h.appleAssociation)
 	rt.Get("/.well-known/assetlinks.json", h.androidAssociation)
 	rt.Get(returnPath, h.returnPage)

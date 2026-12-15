@@ -173,23 +173,15 @@ func failText(w http.ResponseWriter, r *http.Request, err error) {
 	routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.language_invalid", "language_invalid")
 }
 
-// signInByToken keeps an API token from the texts of sign-in mails
-// unless the server lets tokens change sign-in settings (decision P148a).
-// It answers and reports false when refused.
-func (h *handlers) signInByToken(w http.ResponseWriter, r *http.Request, t mailtemplates.Template) bool {
-	return !mailtemplates.SignIn(t.Name) || !signinsettings.TokenRefused(w, r, h.a)
-}
-
-// notifySignIn mails the owners after a token changed a sign-in mail.
-func (h *handlers) notifySignIn(r *http.Request, t mailtemplates.Template) {
-	if mailtemplates.SignIn(t.Name) && signinsettings.ByToken(r) {
-		signinsettings.Notify(r.Context(), h.d, h.a, r, signinsettings.AreaMailTexts)
-	}
+// signIn applies the rules of sign-in settings to a change of a sign-in
+// mail's texts (decision P148a). It answers and reports false when refused.
+func signIn(w http.ResponseWriter, r *http.Request, t mailtemplates.Template) bool {
+	return !mailtemplates.SignIn(t.Name) || signinsettings.Change(w, r)
 }
 
 func (h *handlers) saveMailTemplate(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.template(w, r)
-	if !ok || !h.signInByToken(w, r, t) {
+	if !ok || !signIn(w, r, t) {
 		return
 	}
 	var in templateBody
@@ -222,13 +214,12 @@ func (h *handlers) saveMailTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.I18n.SetOverrides(lang, next)
-	h.notifySignIn(r, t)
 	kit.OK(w, r, h.templateAnswer(t, lang, next))
 }
 
 func (h *handlers) resetMailTemplate(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.template(w, r)
-	if !ok || !h.signInByToken(w, r, t) {
+	if !ok || !signIn(w, r, t) {
 		return
 	}
 	lang, ok := h.templateLang(w, r, r.URL.Query().Get("lang"))
@@ -257,7 +248,6 @@ func (h *handlers) resetMailTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.I18n.SetOverrides(lang, next)
-	h.notifySignIn(r, t)
 	kit.OK(w, r, h.templateAnswer(t, lang, next))
 }
 

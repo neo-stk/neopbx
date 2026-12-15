@@ -1,10 +1,21 @@
 // Package signinsettings guards the settings that decide where a sign-in
 // or a password reset goes and what its mails say: single sign-on
-// providers, the directory connection, the mail relay (decision P148) and
-// the texts of sign-in mails (P148a). A signed-in administrator
-// changes them after a step-up. An API token changes them only while the
-// server setting "API tokens may change sign-in and mail server settings"
-// is on, and every such change by a token is mailed to the owners.
+// providers, the directory connection, the mail relay (decision P148), the
+// texts of sign-in mails (P148a), the certificate's host name, the apps'
+// sign-in settings and a standby's backup target (P151, P151a).
+//
+// Every route that writes or tests one of them says so where it is
+// registered (Changes, ChangesPart, Tests), and the router records it
+// (kit.Route.SignInSetting). One piece of code here applies the rules to
+// all of them (decision P151b): a signed-in administrator changes them
+// after a step-up; an API token changes them only while the server setting
+// "API tokens may change sign-in and mail server settings" is on, and the
+// owners are mailed of every such change. The notice goes out before the
+// change for what changes where mail goes (the relay, through the relay as
+// it is), after it for the rest. A test of a connection is declared too; it
+// changes nothing and sends the stored password only to the saved server.
+// A test walks every route and fails for one that reaches these settings'
+// stores without a declaration (signin_settings_routes_test.go).
 package signinsettings
 
 import (
@@ -13,6 +24,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/mail"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -42,17 +54,152 @@ const (
 	AreaStandbyTarget = "standby_target"
 )
 
-// ByToken reports whether the request is an API token's.
-func ByToken(r *http.Request) bool {
+// The kinds of declaration, as kit.Route records them.
+const (
+	KindChanges = "changes"
+	KindPart    = "changes_part"
+	KindTests   = "tests"
+)
+
+// Changes declares a route every request of which changes the area: the
+// rules apply before the handler runs, and a token's change is told to the
+// owners after it.
+func Changes(d *kit.Deps, a *authn.Service, area string) kit.Middleware {
+	return declare(d, a, area, KindChanges)
+}
+
+// ChangesPart declares a route that changes the area with some requests
+// only. Its handler calls Change, or ChangeTellingFirst, once it knows the
+// request does.
+func ChangesPart(d *kit.Deps, a *authn.Service, area string) kit.Middleware {
+	return declare(d, a, area, KindPart)
+}
+
+// Tests declares a route that tests the connection of the area's settings.
+// It changes nothing, so neither the setting nor a step-up applies; the
+// handler sends a stored password only to the saved server.
+func Tests(area string) kit.Middleware {
+	return declare(nil, nil, area, KindTests)
+}
+
+func declare(d *kit.Deps, a *authn.Service, area, kind string) kit.Middleware {
+	return func(next http.Handler) http.Handler {
+		return &declared{next: next, d: d, a: a, area: area, kind: kind}
+	}
+}
+
+// declared is a declared route's handler.
+type declared struct {
+	next       http.Handler
+	d          *kit.Deps
+	a          *authn.Service
+	area, kind string
+}
+
+// SignInSetting is what kit.Router records of the declaration.
+func (h *declared) SignInSetting() (area, kind string) { return h.area, h.kind }
+
+type changeKey struct{}
+
+// change is a declared route's request: whether it changes the area and
+// what the owners must be told after it.
+type change struct {
+	h        *declared
+	answered bool
+	tell     bool
+}
+
+func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	c := &change{h: h}
+	r = r.WithContext(context.WithValue(r.Context(), changeKey{}, c))
+	if h.kind == KindTests {
+		h.next.ServeHTTP(w, r)
+		return
+	}
+	if h.kind == KindChanges && !c.apply(w, r, nil) {
+		return
+	}
+	rec := &status{ResponseWriter: w}
+	h.next.ServeHTTP(rec, r)
+	if c.tell && rec.code >= 200 && rec.code < 300 {
+		notify(r.Context(), h.d, h.a, r, h.area)
+	}
+}
+
+// Change applies the rules to a request of a route declared with
+// ChangesPart that changes the area: the step-up of a session, the server
+// setting for an API token, and the owners told after a token's change.
+// It reports false when it answered the request. On a route without the
+// declaration it refuses, so a handler never changes these settings
+// unchecked.
+func Change(w http.ResponseWriter, r *http.Request) bool {
+	c, ok := r.Context().Value(changeKey{}).(*change)
+	if !ok || c.h.kind != KindPart {
+		routeutil.Internal(w, r, "sign-in settings", errors.New("the route changes a sign-in setting without declaring it"))
+		return false
+	}
+	return c.apply(w, r, nil)
+}
+
+// ChangeTellingFirst is Change for what changes where mail goes: a
+// token's change is told to the owners before it takes effect, through
+// the mail settings as they are, or it does not happen (P151).
+func ChangeTellingFirst(w http.ResponseWriter, r *http.Request, through pbxmail.Settings) bool {
+	c, ok := r.Context().Value(changeKey{}).(*change)
+	if !ok || c.h.kind != KindPart {
+		routeutil.Internal(w, r, "sign-in settings", errors.New("the route changes a sign-in setting without declaring it"))
+		return false
+	}
+	return c.apply(w, r, &through)
+}
+
+// apply is the one place the rules are applied.
+func (c *change) apply(w http.ResponseWriter, r *http.Request, before *pbxmail.Settings) bool {
+	if c.answered {
+		return true
+	}
+	stepped := false
+	c.h.a.StepUpForSessions(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { stepped = true })).ServeHTTP(w, r)
+	if !stepped || tokenRefused(w, r, c.h.a) {
+		return false
+	}
+	if byToken(r) {
+		if before == nil {
+			c.tell = true
+		} else if err := notifyNow(r.Context(), c.h.d, c.h.a, r, c.h.area, *before); err != nil {
+			if !errors.Is(err, errNoticeNotSent) {
+				routeutil.Internal(w, r, "notice", err)
+				return false
+			}
+			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.relay_notice_not_sent", kit.Vars{"reason": oneLine(err.Error())}), "relay_notice_not_sent")
+			return false
+		}
+	}
+	c.answered = true
+	return true
+}
+
+// oneLine is an error's text on one line and at most 300 characters, for
+// a refusal.
+func oneLine(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len([]rune(s)) > 300 {
+		s = string([]rune(s)[:300])
+	}
+	return s
+}
+
+// byToken reports whether the request is an API token's.
+func byToken(r *http.Request) bool {
 	p := authn.From(r)
 	return p != nil && p.Token != nil
 }
 
-// TokenRefused answers 403 token_sign_in_settings_off and reports true
+// tokenRefused answers 403 token_sign_in_settings_off and reports true
 // for an API token's request while the server does not let tokens change
 // these settings.
-func TokenRefused(w http.ResponseWriter, r *http.Request, a *authn.Service) bool {
-	if !ByToken(r) {
+func tokenRefused(w http.ResponseWriter, r *http.Request, a *authn.Service) bool {
+	if !byToken(r) {
 		return false
 	}
 	set, err := a.Settings(r.Context())
@@ -67,30 +214,9 @@ func TokenRefused(w http.ResponseWriter, r *http.Request, a *authn.Service) bool
 	return true
 }
 
-// Guard keeps API tokens from a route that changes the area unless the
-// server lets them, and mails the owners after a token changed it.
-func Guard(d *kit.Deps, a *authn.Service, area string) kit.Middleware {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !ByToken(r) {
-				next.ServeHTTP(w, r)
-				return
-			}
-			if TokenRefused(w, r, a) {
-				return
-			}
-			rec := &status{ResponseWriter: w}
-			next.ServeHTTP(rec, r)
-			if rec.code >= 200 && rec.code < 300 {
-				Notify(r.Context(), d, a, r, area)
-			}
-		})
-	}
-}
-
-// Notify mails every active owner that an API token changed the area. The
+// notify mails every active owner that an API token changed the area. The
 // audit log has the change itself, with the token as its way in.
-func Notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) {
+func notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) {
 	notices, err := notices(ctx, d, a, r, area)
 	if err != nil {
 		logging.Logf("api", "WARN: owners for the settings notice: %v", err)
@@ -105,18 +231,18 @@ func Notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request,
 	sender.Wake()
 }
 
-// ErrNoticeNotSent is NotifyNow's answer when the owners could not be told.
-var ErrNoticeNotSent = errors.New("the owners' notice was not sent")
+// errNoticeNotSent is notifyNow's answer when the owners could not be told.
+var errNoticeNotSent = errors.New("the owners' notice was not sent")
 
-// NotifyNow mails every active owner with an address that an API token
+// notifyNow mails every active owner with an address that an API token
 // is changing the area, at once and through the mail settings given,
 // before the change takes effect. A relay change by a token must reach
 // the owners through the relay as it was (P151), so it fails with
-// ErrNoticeNotSent when mail is off there, no owner has an address, or
+// errNoticeNotSent when mail is off there, no owner has an address, or
 // the mail server refuses one of the mails.
-func NotifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string, through pbxmail.Settings) error {
+func notifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string, through pbxmail.Settings) error {
 	if !through.Configured() {
-		return fmt.Errorf("%w: mail is off", ErrNoticeNotSent)
+		return fmt.Errorf("%w: mail is off", errNoticeNotSent)
 	}
 	notices, err := notices(ctx, d, a, r, area)
 	if err != nil {
@@ -133,12 +259,12 @@ func NotifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Reque
 			return err
 		}
 		if err := d.Mail.SendNow(ctx, through, m); err != nil {
-			return fmt.Errorf("%w: %v", ErrNoticeNotSent, err)
+			return fmt.Errorf("%w: %v", errNoticeNotSent, err)
 		}
 		sent++
 	}
 	if sent == 0 {
-		return fmt.Errorf("%w: no owner has an email address", ErrNoticeNotSent)
+		return fmt.Errorf("%w: no owner has an email address", errNoticeNotSent)
 	}
 	return nil
 }
