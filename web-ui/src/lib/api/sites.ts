@@ -5,6 +5,7 @@
  *
  *   GET    /api/sites                      the list
  *   POST   /api/sites                      a new site
+ *   GET    /api/sites/countries            the countries a site can take
  *   GET    /api/sites/{id}, PATCH, DELETE
  *   POST   /api/sites/{id}/code            a one-time pairing code (step-up in the browser)
  *   POST   /api/sites/{id}/unpair          forget the gateway
@@ -48,6 +49,8 @@ export const Site = v.object({
 	id: v.string(),
 	name: v.string(),
 	department_id: v.nullable(v.string()),
+	/** The site's own country for emergency numbers and tones; '' for the server's */
+	country: v.string(),
 	enabled: v.boolean(),
 	settings: SiteSettings,
 	paired: v.boolean(),
@@ -146,6 +149,8 @@ export interface SiteFields {
 	name?: string;
 	/** '' for every department */
 	department_id?: string;
+	/** '' for the server's */
+	country?: string;
 	enabled?: boolean;
 	settings?: SiteSettings;
 }
@@ -222,4 +227,15 @@ export async function allDevices(signal?: AbortSignal): Promise<Device[]> {
 		out.push(...page.items);
 		if (!page.items.length || out.length >= page.total) return out;
 	}
+}
+
+export const SiteCountries = v.object({
+	server_country: v.string(),
+	server_emergency_numbers: v.array(v.string()),
+	items: v.array(v.object({ country: v.string(), emergency_numbers: v.array(v.string()) }))
+});
+export type SiteCountries = v.InferOutput<typeof SiteCountries>;
+
+export function siteCountries(signal?: AbortSignal): Promise<SiteCountries> {
+	return api(wrapped(SiteCountries), '/api/sites/countries', { signal });
 }

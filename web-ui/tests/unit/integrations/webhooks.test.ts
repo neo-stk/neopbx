@@ -6,6 +6,7 @@ import {
 	formatNetworks,
 	groupEvents,
 	headerLines,
+	mayRedeliver,
 	mcpURL,
 	parseNetworks,
 	prettyJSON,
@@ -21,6 +22,12 @@ const ev = (type: string, group: string, subscribable = true): EventType => ({
 });
 
 describe('webhooks', () => {
+	test('a delivery whose body the server hid offers no redelivery', () => {
+		expect(mayRedeliver(true, { body_hidden: false })).toBe(true);
+		expect(mayRedeliver(true, { body_hidden: true })).toBe(false);
+		expect(mayRedeliver(false, { body_hidden: false })).toBe(false);
+	});
+
 	test('a webhook says whether it runs, why the server paused it, or that it is off', () => {
 		expect(webhookState({ enabled: true, paused_reason: '' })).toBe('running');
 		expect(webhookState({ enabled: false, paused_reason: 'failures' })).toBe('paused_failures');

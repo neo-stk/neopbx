@@ -150,4 +150,87 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  // #1720: the same program at sign-in as the Electron app. Linux runs it from the sign-in; the Mac
+  // test program is not in Applications (foreground, no entry); the Windows runner is elevated.
+  testWidgets('with "Open NeoPBX when something is printed" the printer runs from sign-in and outlives the app', (
+    tester,
+  ) async {
+    const folder = String.fromEnvironment('NEOPBX_TEST_PRINTER');
+    final directory = printerDirectory()!;
+    final store = MemorySecretStore();
+    final handshake = PrinterHandshake(store);
+    final program = '$folder${Platform.pathSeparator}neopbx-fax-printer${Platform.isWindows ? '.exe' : ''}';
+    final commands = BackgroundPrinter(program: program, directory: directory, handshake: handshake);
+    Future<({PrinterLink link, String version})?> attach() async {
+      final link = await LocalPrinter.attach(directory: directory, handshake: handshake);
+      return link == null ? null : (link: link as PrinterLink, version: link.version);
+    }
+
+    final container = await pumpApp(
+      tester,
+      size: const Size(540, 800),
+      faxRepository: FakeFaxRepository(),
+      overrides: [
+        connectionProvider('fernhill').overrideWith((ref) async => null),
+        backgroundPrinterProvider.overrideWithValue(() => commands),
+        startPrinterProvider.overrideWithValue(
+          ({required wanted}) => choosePrinter(
+            wanted: wanted,
+            backgroundOn: true,
+            keepsPort: !Platform.isWindows,
+            hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
+            background: commands,
+            attach: attach,
+            start: ({required elevated}) async =>
+                (await LocalPrinter.start(folder: folder, directory: directory, country: 'US', handshake: handshake))
+                  ..backgroundElevated = elevated,
+          ),
+        ),
+      ],
+    );
+    PrinterView printer() => container.read(faxPrinterProvider);
+    Future<void> waitFor(String what, bool Function() ready) async {
+      final end = DateTime.now().add(const Duration(seconds: 100));
+      while (!ready()) {
+        if (DateTime.now().isAfter(end)) fail('Waiting for $what: printer ${printer().status.state}');
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    await container.read(desktopSettingsProvider.notifier).setFaxPrinter(true);
+    await waitFor('printer setup', () => printer().status.state == 'ready' && !printer().busy);
+    final agent = File('$directory${Platform.pathSeparator}agent.json');
+    debugPrint(
+      'desktop fax: ${Platform.operatingSystem} background=${printer().background} elevated=${printer().backgroundElevated}',
+    );
+    if (Platform.isMacOS) {
+      expect(printer().background, isFalse, reason: 'a program outside Applications gets no sign-in entry');
+      expect(printer().backgroundElevated, isFalse);
+    } else if (Platform.isWindows) {
+      expect(printer().background || printer().backgroundElevated, isTrue);
+    } else {
+      expect(printer().background, isTrue);
+      expect(agent.existsSync(), isTrue);
+      final entry = File(
+        '${Platform.environment['XDG_CONFIG_HOME'] ?? '${Platform.environment['HOME']}/.config'}/autostart/org.neopbx.fax-printer.desktop',
+      );
+      expect(entry.existsSync(), isTrue);
+      // Quitting the app asks nothing and leaves the program at sign-in running
+      expect(await container.read(faxPrinterProvider.notifier).confirmQuit((_) async => false), isTrue);
+      final again = await LocalPrinter.attach(directory: directory, handshake: handshake);
+      expect(again, isNotNull, reason: 'the program at sign-in ended with the app');
+      await again!.stop();
+    }
+    if (printer().background || Platform.isLinux) {
+      // Turning the printer off takes the program at sign-in and its entry away
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(await commands.off(), isTrue);
+      expect(agent.existsSync(), isFalse);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    // The printer goes too, as for the next test run on this runner
+    final removed = await Process.run(program, ['remove', '--discard', '--dir', directory]);
+    debugPrint('desktop fax: remove ${removed.exitCode} ${removed.stdout}');
+  });
 }

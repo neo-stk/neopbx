@@ -1,0 +1,42 @@
+{
+ "id": "sites/update-country-without-department",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/sites/{site}",
+  "body": {
+   "country": "AT"
+  }
+ },
+ "answers": [
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 409,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "site_country_department",
+     "error": "A site gets its own country only when its department has an emergency line of its own that reaches that country's emergency services. Give the site a department and the department its own emergency line first.",
+     "success": false
+    }
+   }
+  }
+ ]
+}

@@ -24,6 +24,13 @@ final class SignInReturnLink extends DesktopLink {
   final Uri uri;
 }
 
+/// The fax printer's link (`neopbx-fax://printouts`): something was
+/// printed while the app was closed. It carries nothing; the app comes up
+/// and the printouts come over from the program at sign-in (#1720).
+final class FaxWakeLink extends DesktopLink {
+  const FaxWakeLink();
+}
+
 /// A phone link from another program: `tel:`, `callto:` or `sip:`. It never
 /// calls by itself: the app asks first.
 final class PhoneLink extends DesktopLink {
@@ -53,6 +60,7 @@ DesktopLink? classifyDesktopLink(String raw) {
   final text = raw.trim();
   if (text.isEmpty || text.length > 4096) return null;
   final lower = text.toLowerCase();
+  if (lower == 'neopbx-fax://printouts' || lower == 'neopbx-fax://printouts/') return const FaxWakeLink();
   if (lower.startsWith('neopbx://enrol') || lower.startsWith('neopbx://invite')) return SetupLink(text);
   if (lower.startsWith('org.neopbx.app:/sign-in') || lower.startsWith('org.neopbx.app:/oauth/callback')) {
     final uri = Uri.tryParse(text);

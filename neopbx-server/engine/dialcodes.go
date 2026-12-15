@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // FeatureCode is a dial code: dialling Code starts Feature, such as "*30"
@@ -140,16 +141,37 @@ func (f *DialCodes) Lookup(ctx context.Context, dialled string) (FeatureCall, Fe
 }
 
 // emergencyNumber reports whether a number a caller of the department
-// dialled is an emergency number of the server's country in any of its
-// forms, also after an outside line that applies to them. No dial code
-// takes one.
-func (e *Engine) emergencyNumber(ctx context.Context, number, department string) bool {
+// dialled from dev is an emergency number of the server's country or the
+// device's site's (Routing.EmergencyNumber) in any of its forms, also
+// after an outside line that applies to them. No dial code takes one.
+func (e *Engine) emergencyNumber(ctx context.Context, number, department string, dev Device) bool {
 	r, err := e.routing(ctx)
 	if err != nil || r == nil || r.Plan == nil {
 		return false
 	}
-	_, ok := r.Plan.EmergencyVia(number, OutsideLines(r.Outbound, department))
+	_, ok := r.EmergencyNumber(number, department, dev)
 	return ok
+}
+
+// EmergencyNumber reports whether a number a caller of the department
+// dialled from dev is an emergency number, and which: of the server's
+// country, or of the own country of the device's site (P156), in any
+// of its forms, also after an outside line that applies to them (P152).
+// The site's reading comes first, so "+43133" from a site in Austria is
+// 133; 110 from there is the server's 110.
+func (r *Routing) EmergencyNumber(dialled, department string, dev Device) (string, bool) {
+	if r == nil || r.Plan == nil {
+		return "", false
+	}
+	lines := OutsideLines(r.Outbound, department)
+	if dev.Country != "" && dev.Country != r.Plan.Country {
+		if p, err := numbering.Get(dev.Country); err == nil {
+			if n, ok := p.EmergencyVia(dialled, lines); ok {
+				return n, true
+			}
+		}
+	}
+	return r.Plan.EmergencyVia(dialled, lines)
 }
 
 // featureCall runs a dialled feature code. It reports false when the
@@ -161,7 +183,7 @@ func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string)
 	}
 	ctx, cancel := e.command()
 	defer cancel()
-	if e.emergencyNumber(ctx, number, from.DepartmentID) {
+	if e.emergencyNumber(ctx, number, from.DepartmentID, dev) {
 		return false
 	}
 	if r, err := e.routing(ctx); err == nil && r != nil && r.Plan != nil {

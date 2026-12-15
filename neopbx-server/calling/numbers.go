@@ -17,7 +17,7 @@ import (
 
 // CheckInternalNumber checks that number can be an internal number in the
 // department: 2 to 8 digits, not starting with 0, not an emergency number
-// of the server's country, and in multi-company mode within the
+// of the server's country or a site's own, and in multi-company mode within the
 // department's number range.
 func CheckInternalNumber(ctx context.Context, q store.Querier, number string, departmentID int64) error {
 	if !reInternal.MatchString(number) {
@@ -27,8 +27,15 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 	if err != nil {
 		return err
 	}
-	if _, emergency := plan.Emergency(number); emergency {
-		return ErrNumberInvalid
+	// Nor an emergency number of a site's own country (P156).
+	nr, err := newNumberReader(ctx, q, plan, nil)
+	if err != nil {
+		return err
+	}
+	for _, p := range nr.plans {
+		if _, emergency := p.Emergency(number); emergency {
+			return ErrNumberInvalid
+		}
 	}
 	if _, help := plan.HelpLine(number); help {
 		// Dialling a help line must reach the help line (decision P86).
@@ -43,10 +50,6 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 		return err
 	}
 	if held == 0 {
-		nr, err := newNumberReader(ctx, q, plan, nil)
-		if err != nil {
-			return err
-		}
 		if _, emergency := nr.emergency(number); emergency {
 			return ErrNumberEmergency
 		}

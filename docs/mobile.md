@@ -1233,8 +1233,9 @@ Who else can use the install key and the session on the same computer:
   Every key is optional. `server` (https only) is set up on the first start without asking, as
   `--server=https://pbx.example.com` on the command line does; for the file's server the sign-in
   screen says "Your administrator set this server" with the host, while it checks the server and
-  beside the password and the second factor, and Settings says it too (a server from the command
-  line is not said to be the administrator's). The other keys are fixed: Settings shows them disabled, says the
+  beside the password and the second factor, and Settings says it too. The same holds for the
+  server the MSI keeps in `HKLM\SOFTWARE\NeoPBX` on Windows, which the file's server overrides (a
+  server from the command line is not said to be the administrator's). The other keys are fixed: Settings shows them disabled, says the
   administrator set them, and start at sign-in follows the file at every start. `fax_printer`
   fixes the switch on or off; on still requires a signed-in system with a box to send from. An empty shortcut
   means none; keys the file gives one action leave the person's other action, and keys it gives
@@ -1421,9 +1422,14 @@ turn the printer off in Settings.
   without asking; uninstalling also takes back the app's start at sign-in and the link handlers
   that point to this install), and an MSI (WiX 5) for roll-out that puts it in
   `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
-  /qn SERVER=https://pbx.example.com` makes the Start menu entry start the app with `--server=`,
-  which sets that phone system up on the first start; for a server the person cannot change, use
-  the policy file. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
+  /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
+  (`Server`), which only administrators can write. The app reads it at every start with
+  Windows' own `reg.exe` by its full path (`readMachineServer`), however it is started, and sets
+  the phone system up on the first start; the sign-in screen says the administrator set it, as for
+  the policy file. A policy file's server wins over it, and it wins over `--server=`. It is read as
+  the sign-in reads an address: plain http, credentials or a query are refused, and the
+  diagnostics say "MSI server: refused". A newer MSI without `SERVER=` keeps the value the computer
+  has; uninstalling the MSI takes it away. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
 - macOS (`tool/package_macos.sh`): a disk image with `NeoPBX.app` (both processor types) and a
   link to Applications. Its `package-kind` (`dmg`) is next to the program inside the app, which is
   then signed again ad hoc, for no developer ID: a downloaded copy needs the owner's signature and
@@ -1433,8 +1439,9 @@ turn the printer off in Settings.
   start line for the version, and removes it again, nothing left behind. The AppImage is started
   the same way; the rpm is installed and removed with dnf on Fedora. On Windows it installs the
   installer silently, checks Apps & features and starts the app with a folder of its own, then
-  uninstalls it; it installs the MSI with a preset server, checks the Start menu entry's
-  `--server=`, starts the app and removes the MSI, nothing left behind.
+  uninstalls it; it installs the MSI with a preset server, checks the value in `HKLM`, starts the
+  app, upgrades to an MSI one version newer without `SERVER=` and checks the value stayed, and
+  removes the MSI, the value too, nothing left behind.
   The macOS job `desktop-app-macos` does the same with the disk image: copies its app to
   Applications, checks its kind and signature, starts it as a new person and deletes it. On the way
   it sends the app the quit event (`tool/quit_event.swift`): a plain one is answered as cancelled

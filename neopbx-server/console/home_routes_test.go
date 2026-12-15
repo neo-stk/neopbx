@@ -1275,6 +1275,111 @@ func TestHomeNamesAnInternalNumberThatCallsTheEmergencyServices(t *testing.T) {
 	}
 }
 
+// A site with its own country (P156, P156a) through the API: refused
+// without its department's own emergency line (the text says so), saved
+// with it and given to every site of the department, also one added
+// later, and listed on the Emergency calls page with that line. When the
+// line is off or gone, Home has the critical item naming the site, the
+// line's state and the numbers that now reach nobody, the page lists the
+// site so, and the site can still be renamed and switched off.
+func TestASiteInAnotherCountryNeedsItsDepartmentsEmergencyLine(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	schema := newSchemaCheck(t)
+	deptID := firstDepartment(t, owner)
+	trunk := newTrunk(t, owner)
+	site := owner.do("POST", "/api/sites", map[string]any{"name": "Vienna office", "department_id": deptID}).want(t, 201, "site").data()
+	id := site["id"].(string)
+	if got := owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": "AT"}).want(t, 409, "country without a line").code(); got != "site_country_department" {
+		t.Fatalf("refusal %s", got)
+	}
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": trunk, "caller_id": "+431234567"}).want(t, 200, "department line")
+	saved := owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": "at"}).want(t, 200, "country").data()
+	schema.want(saved, "Site")
+	if saved["country"] != "AT" {
+		t.Fatalf("site %v", saved)
+	}
+	// A second site of the department takes its country
+	graz := owner.do("POST", "/api/sites", map[string]any{"name": "Graz office", "department_id": deptID}).want(t, 201, "second site").data()
+	if graz["country"] != "AT" {
+		t.Fatalf("the department's second site %v", graz)
+	}
+	em := owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency").data()
+	schema.want(em, "Emergency")
+	sites, _ := em["sites"].([]any)
+	if len(sites) != 2 || sites[1].(map[string]any)["trunk_id"] != trunk || sites[1].(map[string]any)["line"] != "ok" ||
+		fmt.Sprint(sites[1].(map[string]any)["unreached"]) == "[]" {
+		t.Fatalf("sites %v", em["sites"])
+	}
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionSiteEmergencyLine]; row != nil {
+		t.Fatalf("a site with its line: %v", row)
+	}
+	// The line switched off
+	owner.do("PATCH", "/api/trunks/"+trunk, map[string]any{"enabled": false}).want(t, 200, "line off")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home with the line off").data()
+	schema.want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionSiteEmergencyLine]
+	details, _ := row["details"].(map[string]any)
+	if row == nil || row["severity"] != overview.SeverityCritical || row["count"] != float64(2) || details["line_state"] != "off" ||
+		details["line"] != "Carrier" || !strings.Contains(fmt.Sprint(details["numbers"]), "133") {
+		t.Fatalf("row with the line off %v in %v", row, h["attention"])
+	}
+	// The line gone: the sites can still be renamed and switched off
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": "", "caller_id": ""}).want(t, 200, "no department line")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home without the line").data()
+	row = homeAttentionMap(t, h)[overview.AttentionSiteEmergencyLine]
+	details, _ = row["details"].(map[string]any)
+	if row == nil || details["line_state"] != "none" || details["site"] != "Graz office" || row["href"] != "/admin/lines/emergency" {
+		t.Fatalf("row without the line %v in %v", row, h["attention"])
+	}
+	em = owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency without the line").data()
+	if sites, _ := em["sites"].([]any); len(sites) != 2 || sites[0].(map[string]any)["line"] != "none" {
+		t.Fatalf("sites without the line %v", em["sites"])
+	}
+	owner.do("PATCH", "/api/sites/"+id, map[string]any{"name": "Vienna branch", "enabled": false}).want(t, 200, "rename and switch off")
+
+	// A site moved into the department takes its country; a move that
+	// names another one is refused (P156b). The move is checked, so the
+	// department gets its line back first.
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": trunk, "caller_id": ""}).want(t, 200, "department line back")
+	munich := owner.do("POST", "/api/sites", map[string]any{"name": "Munich office"}).want(t, 201, "site of no department").data()
+	mid := munich["id"].(string)
+	if got := owner.do("PATCH", "/api/sites/"+mid, map[string]any{"department_id": deptID, "country": "CH"}).want(t, 409, "move naming CH").code(); got != "site_country_move" {
+		t.Fatalf("refusal %s", got)
+	}
+	moved := owner.do("PATCH", "/api/sites/"+mid, map[string]any{"department_id": deptID, "country": ""}).want(t, 200, "move").data()
+	if moved["country"] != "AT" {
+		t.Fatalf("the moved site %v", moved)
+	}
+	// A country set on one site goes to all of them, each with an audit
+	// entry naming the numbers its phones lost (P156c).
+	owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": ""}).want(t, 200, "back to the server's country")
+	lost := map[string]string{}
+	for _, raw := range owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit log").items() {
+		m := raw.(map[string]any)
+		if m["action"] != "site.updated" {
+			continue
+		}
+		d, _ := m["details"].(map[string]any)
+		if d["emergency_numbers_lost"] == nil {
+			continue
+		}
+		if _, seen := lost[fmt.Sprint(m["target_id"])]; !seen {
+			lost[fmt.Sprint(m["target_id"])] = fmt.Sprint(d["emergency_numbers_lost"], " ", d["changed_with"])
+		}
+	}
+	for _, site := range []string{graz["id"].(string), mid} {
+		if got := lost[site]; !strings.Contains(got, "133") || !strings.HasSuffix(got, " "+id) {
+			t.Errorf("audit of site %s: %q in %v", site, got, lost)
+		}
+	}
+	if got := lost[id]; !strings.Contains(got, "133") {
+		t.Errorf("audit of the saved site: %q", got)
+	}
+}
+
 // refusingLink is the fake Asterisk that refuses every module reload.
 type refusingLink struct{ *pbxLink }
 

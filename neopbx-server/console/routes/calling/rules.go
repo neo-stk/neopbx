@@ -734,8 +734,22 @@ func (h *handlers) getEmergency(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "dial code clashes", err)
 		return
 	}
+	allSites, err := calling.SiteEmergencies(r.Context(), h.d.Store)
+	if err == nil {
+		err = lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.SiteLines(r.Context(), h.d.Store, allSites)
+	}
+	if err != nil {
+		routeutil.Internal(w, r, "site countries", err)
+		return
+	}
+	siteList := []calling.SiteEmergency{}
+	for _, s := range allSites {
+		if s.DepartmentID == nil || scope.Contains(*s.DepartmentID) {
+			siteList = append(siteList, s)
+		}
+	}
 	kit.OK(w, r, emergencyAnswer{EmergencySettings: e, EmergencyPlanAnswer: plan.Answer, CallersTotal: plan.CallersTotal,
-		NumberClashes: clashes, DialCodeClashes: codes})
+		NumberClashes: clashes, DialCodeClashes: codes, Sites: siteList})
 }
 
 // emergencyNumbers is what every signed-in person learns of the server's
@@ -783,6 +797,9 @@ type emergencyAnswer struct {
 	// DialCodeClashes are saved dial codes that call the emergency
 	// services when dialled, so their feature never runs.
 	DialCodeClashes []calling.DialCodeClash `json:"dial_code_clashes"`
+	// Sites are the sites with their own country (P156): their emergency
+	// numbers leave through their department's own line.
+	Sites []calling.SiteEmergency `json:"sites"`
 }
 
 // emergencyPlanned is lines.Plan's answer for one person, with the number

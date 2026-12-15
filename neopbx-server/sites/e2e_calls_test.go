@@ -146,7 +146,7 @@ func TestCallsThroughTheGatewayCarryAudioBothWays(t *testing.T) {
 	// The office: the gateway pairs with a code and starts.
 	sipPort := freePort(t, officeGateway.String())
 	office.Settings = sbc.Settings{SIPPort: sipPort, MediaPorts: "42000-42199"}
-	if err := f.tx(func(tx *store.Tx) error { return Update(f.ctx, tx, office) }); err != nil {
+	if err := f.tx(func(tx *store.Tx) error { _, err := Update(f.ctx, tx, office); return err }); err != nil {
 		t.Fatal(err)
 	}
 	var code string
