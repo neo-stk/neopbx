@@ -121,7 +121,13 @@
 			focusStart(el);
 			const resize = () => mode === 'popover' && measure(el, anchor);
 			window.addEventListener('resize', resize);
+			// A sheet that changes its size while open, such as the fax sender
+			// widening for its pages, is placed again: else it grows from
+			// where its smaller self began and runs out of the window
+			const grown = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+			grown?.observe(el);
 			return () => {
+				grown?.disconnect();
 				window.removeEventListener('resize', resize);
 				back.removeEventListener('pointerdown', down);
 				el.removeEventListener('keydown', key);
