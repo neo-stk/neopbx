@@ -1594,7 +1594,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Ta emot utskrifter medan NeoPBX är stängt';
+  String get desktopFaxBackgroundOff => 'Utskrifter väntar i utskriftskön tills du öppnar NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Öppna NeoPBX när något skrivs ut';
 
   @override
   String get desktopFaxNotSaved => 'Det gick inte att spara skrivarinställningarna. Ställ in skrivaren igen.';
@@ -1674,6 +1677,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopFaxStateBusy => 'Konfigurerar skrivaren';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faxskrivaren används på $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name fungerar som förut. En administratör konfigurerar den en gång till för att slutföra en uppdatering.';
   }
@@ -1688,6 +1696,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Din administratör har stängt av faxskrivaren.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Ett annat program använder faxskrivarens port. Konfigurera skrivaren för att flytta den till en ledig port.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

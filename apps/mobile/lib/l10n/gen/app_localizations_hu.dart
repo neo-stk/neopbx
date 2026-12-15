@@ -1596,7 +1596,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Nyomatok fogadása, amikor a NeoPBX be van zárva';
+  String get desktopFaxBackgroundOff => 'A nyomatok a nyomtatási sorban várnak, amíg meg nem nyitod a NeoPBX-et.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'A NeoPBX megnyitása, ha valamit nyomtatnak';
 
   @override
   String get desktopFaxNotSaved => 'A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.';
@@ -1675,6 +1678,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxStateBusy => 'A nyomtató beállítása folyamatban';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'A faxnyomtató a(z) $host gépen van használatban.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return 'A(z) $name a korábbiak szerint működik. Egy frissítés befejezéséhez egy rendszergazda még egyszer beállítja.';
   }
@@ -1689,6 +1697,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'A rendszergazda kikapcsolta a faxnyomtatót.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Egy másik program használja a faxnyomtató portját. Állítsd be a nyomtatót, hogy szabad portra kerüljön.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

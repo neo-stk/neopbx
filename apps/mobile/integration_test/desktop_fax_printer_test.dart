@@ -153,7 +153,7 @@ void main() {
 
   // #1720: the same program at sign-in as the Electron app. Linux runs it from the sign-in; the Mac
   // test program is not in Applications (foreground, no entry); the Windows runner is elevated.
-  testWidgets('with "Take printouts while NeoPBX is closed" the printer runs from sign-in and outlives the app', (
+  testWidgets('with "Open NeoPBX when something is printed" the printer runs from sign-in and outlives the app', (
     tester,
   ) async {
     const folder = String.fromEnvironment('NEOPBX_TEST_PRINTER');
@@ -178,6 +178,7 @@ void main() {
           ({required wanted}) => choosePrinter(
             wanted: wanted,
             backgroundOn: true,
+            keepsPort: !Platform.isWindows,
             hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
             background: commands,
             attach: attach,

@@ -2953,10 +2953,16 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_background_off
+  ///
+  /// In en, this message translates to:
+  /// **'Printouts wait in the print queue until you open NeoPBX.'**
+  String get desktopFaxBackgroundOff;
+
   /// Product key mobile.desktop.fax_background_switch
   ///
   /// In en, this message translates to:
-  /// **'Take printouts while NeoPBX is closed'**
+  /// **'Open NeoPBX when something is printed'**
   String get desktopFaxBackgroundSwitch;
 
   /// Product key mobile.desktop.fax_not_saved
@@ -3091,6 +3097,12 @@ abstract class AppLocalizations {
   /// **'Setting up the printer'**
   String get desktopFaxStateBusy;
 
+  /// Product key mobile.desktop.fax_state_elsewhere
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer is in use on {host}.'**
+  String desktopFaxStateElsewhere(String host);
+
   /// Product key mobile.desktop.fax_state_move
   ///
   /// In en, this message translates to:
@@ -3114,6 +3126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your administrator turned the fax printer off.'**
   String get desktopFaxStatePolicyOff;
+
+  /// Product key mobile.desktop.fax_state_port_taken
+  ///
+  /// In en, this message translates to:
+  /// **'Another program uses the fax printer\'s port. Set up the printer to move it to a free port.'**
+  String get desktopFaxStatePortTaken;
 
   /// Product key mobile.desktop.fax_state_profile_mismatch
   ///

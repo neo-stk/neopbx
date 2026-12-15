@@ -1586,7 +1586,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'รับงานพิมพ์ขณะที่ NeoPBX ปิดอยู่';
+  String get desktopFaxBackgroundOff => 'งานพิมพ์จะรออยู่ในคิวการพิมพ์จนกว่าคุณจะเปิด NeoPBX';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'เปิด NeoPBX เมื่อมีการพิมพ์';
 
   @override
   String get desktopFaxNotSaved => 'บันทึกการตั้งค่าเครื่องพิมพ์ไม่ได้ โปรดตั้งค่าเครื่องพิมพ์อีกครั้ง';
@@ -1664,6 +1667,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxStateBusy => 'กำลังตั้งค่าเครื่องพิมพ์';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'เครื่องพิมพ์แฟกซ์กำลังใช้งานอยู่บน $host';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name ทำงานได้เหมือนเดิม ผู้ดูแลระบบจะตั้งค่าอีกครั้งเพื่อให้การอัปเดตเสร็จสมบูรณ์';
   }
@@ -1676,6 +1684,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'ผู้ดูแลระบบปิดเครื่องพิมพ์แฟกซ์แล้ว';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'โปรแกรมอื่นกำลังใช้พอร์ตของเครื่องพิมพ์แฟกซ์ ตั้งค่าเครื่องพิมพ์เพื่อย้ายไปยังพอร์ตที่ว่าง';
 
   @override
   String get desktopFaxStateProfileMismatch =>

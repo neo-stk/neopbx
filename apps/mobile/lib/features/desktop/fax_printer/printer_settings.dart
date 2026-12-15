@@ -51,6 +51,8 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'ready' when view.background => l10n.desktopFaxStateBackgroundReady(name),
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
+      'port-taken' => l10n.desktopFaxStatePortTaken,
+      'elsewhere' => l10n.desktopFaxStateElsewhere(view.status.name ?? ''),
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
       'offline' => l10n.errorNetwork,
       'off' || 'kept' => l10n.desktopFaxStateSignedOut,
@@ -58,7 +60,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     };
     final admin =
         view.status.supportsAdmin &&
-        (const {'needs-admin', 'cancelled', 'stuck'}.contains(state) || state == 'ready' && view.status.move);
+        (const {'needs-admin', 'cancelled', 'stuck', 'port-taken'}.contains(state) || state == 'ready' && view.status.move);
     // Trying again cannot help while the app's folder is not the one the printer may write to
     final retry =
         const {'missing', 'failed', 'offline', 'no-spooler', 'storage'}.contains(state) && !view.status.profileMismatch;
@@ -89,6 +91,8 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
             key: const ValueKey('desktop-fax-background'),
             icon: NeoIcons.signIn,
             label: l10n.desktopFaxBackgroundSwitch,
+            // Off, NeoPBX does not open for a print; what is printed waits for it
+            subtitle: background ? null : l10n.desktopFaxBackgroundOff,
             switchValue: background,
             onPressed: view.busy
                 ? null

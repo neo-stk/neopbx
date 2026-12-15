@@ -6,6 +6,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
@@ -34,6 +35,7 @@ import 'package:neopbx/features/fax/fax_models.dart';
 import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/fax/fax_sender.dart';
+import 'package:neopbx/features/settings/app_lock_guard.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 
 import '../../support/harness.dart';
@@ -129,6 +131,13 @@ class _Printer implements PrinterLink {
     agentQuits++;
     return true;
   }
+
+  final modes = <bool>[];
+  @override
+  Future<void> setMode({required bool openApp}) async => modes.add(openApp);
+
+  @override
+  Future<bool> proven() async => true;
 
   PrinterWaiting? resuming;
   final changes = StreamController<PrinterEvent>.broadcast();
@@ -254,8 +263,12 @@ Future<ProviderContainer> _desktop(
   ContactsRepository? contacts,
   Map<String, String> extraPrefs = const {},
   BackgroundCommands? background,
+  StartPrinter? start,
+  List<Override> extra = const [],
 }) async {
-  addTearDown(printer.changes.close);
+  addTearDown(() async {
+    if (!printer.changes.isClosed) await printer.changes.close();
+  });
   return pumpApp(
     tester,
     size: const Size(416, 800),
@@ -269,10 +282,11 @@ Future<ProviderContainer> _desktop(
       desktopIntegrationProvider.overrideWithValue(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
-      startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+      startPrinterProvider.overrideWithValue(start ?? ({required wanted}) async => printer),
       backgroundPrinterProvider.overrideWithValue(() => background),
       if (policy != null) policyReaderProvider.overrideWithValue(policy),
       if (calls != null) currentCallProvider.overrideWith((ref) => calls),
+      ...extra,
     ],
   );
 }
@@ -1255,7 +1269,7 @@ void main() {
     );
     final background = find.byKey(const ValueKey('desktop-fax-background'));
     expect(
-      find.descendant(of: background, matching: find.text('Take printouts while NeoPBX is closed')),
+      find.descendant(of: background, matching: find.text('Open NeoPBX when something is printed')),
       findsOneWidget,
     );
     expect(container.read(desktopSettingsProvider).value?.faxBackground, isTrue);
@@ -1277,6 +1291,120 @@ void main() {
     await _settle(tester);
     expect(find.descendant(of: row, matching: find.text('NeoPBX Fax is ready.')), findsOneWidget);
     expect(find.textContaining('wait in the print queue'), findsNothing);
+  }, variant: linux);
+
+  testWidgets('on Linux and macOS the switch only stops NeoPBX opening for a print, and says so; the program stays', (
+    tester,
+  ) async {
+    final printer = _Printer()..background = true;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final background = find.byKey(const ValueKey('desktop-fax-background'));
+    await tester.dragUntilVisible(background, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    const off = 'Printouts wait in the print queue until you open NeoPBX.';
+    expect(find.text(off), findsNothing);
+    await tester.tap(background);
+    await _settle(tester);
+    expect(printer.modes, [false]);
+    expect(printer.agentQuits, 0);
+    expect(find.descendant(of: background, matching: find.text(off)), findsOneWidget);
+    await tester.tap(background);
+    await _settle(tester);
+    expect(printer.modes, [false, true]);
+  }, variant: linux);
+
+  testWidgets(
+    'signing out with prints kept in the queue leaves the program at sign-in on its port on Linux and macOS',
+    (tester) async {
+      for (final keepsPort in [true, false]) {
+        final printer = _Printer()
+          ..background = true
+          ..pending = 0
+          ..onSignOut = 'kept';
+        final background = _Background();
+        final container = await _desktop(
+          tester,
+          printer,
+          FakeFaxRepository(),
+          background: background,
+          extra: [faxKeepsPortProvider.overrideWithValue(keepsPort)],
+        );
+        await _settle(tester);
+        await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+        await _settle(tester);
+        expect(background.calls, keepsPort ? isEmpty : ['off'], reason: 'keepsPort $keepsPort');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _settle(tester);
+      }
+    },
+    variant: linux,
+  );
+
+  testWidgets('a program at sign-in that stopped proving itself is found again without a failure', (tester) async {
+    final first = _Printer()..background = true;
+    final second = _Printer()..background = true;
+    var starts = 0;
+    final container = await _desktop(
+      tester,
+      first,
+      FakeFaxRepository(),
+      start: ({required wanted}) async => ++starts == 1 ? first : second,
+    );
+    await _settle(tester);
+    expect(starts, 1);
+    first.changes.add(const PrinterEvent('ended'));
+    await first.changes.close();
+    for (var i = 0; i < 20 && starts < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(starts, 2);
+    expect(second.applied.last.want, isTrue);
+    expect(container.read(faxPrinterProvider).status.state, 'ready');
+    expect(find.textContaining('The fax printer is unavailable'), findsNothing);
+  }, variant: linux);
+
+  testWidgets('another program on the port is said, with Set up the printer', (tester) async {
+    final printer = _Printer()
+      ..background = true
+      ..pending = 0
+      ..result = 'port-taken';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(
+      find.descendant(of: row, matching: find.textContaining("Another program uses the fax printer's port.")),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('desktop-fax-setup')));
+    await _settle(tester);
+    expect(printer.applied.last, (want: true, admin: true, keep: false));
+  }, variant: linux);
+
+  testWidgets('while the app is locked a print that would open the popup only waits', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final container = await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      popup: popup,
+      extra: [appLockGuardProvider.overrideWith(_Locked.new)],
+    );
+    popup.mount(tester);
+    printer.items.add(Printout('new', 'new.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'listed', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.opened, 0);
+    expect(printer.previews, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'new');
   }, variant: linux);
 
   testWidgets('native quit can be cancelled with a printout in the sender', (tester) async {
@@ -2229,6 +2357,9 @@ class _Background implements BackgroundCommands {
   final calls = <String>[];
 
   @override
+  String elsewhereHost = '';
+
+  @override
   Future<BackgroundStart> on() async {
     calls.add('on');
     return BackgroundStart.started;
@@ -2242,4 +2373,11 @@ class _Background implements BackgroundCommands {
 
   @override
   String version() => '';
+}
+
+class _Locked extends AppLockGuard {
+  _Locked(super.ref);
+
+  @override
+  bool get isLocked => true;
 }

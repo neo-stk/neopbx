@@ -1592,7 +1592,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Приймати друк, коли NeoPBX закритий';
+  String get desktopFaxBackgroundOff => 'Роздруківки чекають у черзі друку, доки ви не відкриєте NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Відкривати NeoPBX, коли щось друкується';
 
   @override
   String get desktopFaxNotSaved => 'Не вдалося зберегти налаштування принтера. Налаштуйте принтер ще раз.';
@@ -1671,6 +1674,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxStateBusy => 'Налаштування принтера';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Факс-принтер використовується на $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name працює як раніше. Адміністратор налаштує його ще раз, щоб завершити оновлення.';
   }
@@ -1685,6 +1693,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Адміністратор вимкнув факсовий принтер.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Порт факс-принтера використовує інша програма. Налаштуйте принтер, щоб перенести його на вільний порт.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

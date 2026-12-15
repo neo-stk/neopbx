@@ -1590,7 +1590,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Take printouts while NeoPBX is closed';
+  String get desktopFaxBackgroundOff => 'Printouts wait in the print queue until you open NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Open NeoPBX when something is printed';
 
   @override
   String get desktopFaxNotSaved => 'The printer settings could not be saved. Set up the printer again.';
@@ -1670,6 +1673,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFaxStateBusy => 'Setting up the printer';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'The fax printer is in use on $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name works as before. An administrator sets it up once more to finish an update.';
   }
@@ -1682,6 +1690,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Your administrator turned the fax printer off.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Another program uses the fax printer\'s port. Set up the printer to move it to a free port.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

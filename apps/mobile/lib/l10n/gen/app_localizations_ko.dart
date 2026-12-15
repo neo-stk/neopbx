@@ -1581,7 +1581,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'NeoPBX가 닫혀 있을 때도 인쇄물 받기';
+  String get desktopFaxBackgroundOff => 'NeoPBX를 열 때까지 인쇄물은 인쇄 대기열에서 기다립니다.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => '무언가를 인쇄하면 NeoPBX 열기';
 
   @override
   String get desktopFaxNotSaved => '프린터 설정을 저장하지 못했습니다. 프린터를 다시 설정하세요.';
@@ -1658,6 +1661,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxStateBusy => '프린터를 설정하는 중';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return '팩스 프린터가 $host에서 사용 중입니다.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name은(는) 이전처럼 작동합니다. 업데이트를 마치려면 관리자가 한 번 더 설정합니다.';
   }
@@ -1670,6 +1678,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => '관리자가 팩스 프린터를 껐습니다.';
+
+  @override
+  String get desktopFaxStatePortTaken => '다른 프로그램이 팩스 프린터의 포트를 사용하고 있습니다. 프린터를 설정해 빈 포트로 옮기세요.';
 
   @override
   String get desktopFaxStateProfileMismatch => '팩스 프린터가 NeoPBX가 데이터를 저장하는 폴더를 사용할 수 없습니다. 관리자에게 문의하세요.';

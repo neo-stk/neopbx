@@ -1599,7 +1599,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Recevoir les impressions quand NeoPBX est fermé';
+  String get desktopFaxBackgroundOff =>
+      'Les impressions attendent dans la file d\'impression jusqu\'à ce que vous ouvriez NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Ouvrir NeoPBX quand quelque chose est imprimé';
 
   @override
   String get desktopFaxNotSaved =>
@@ -1680,6 +1684,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopFaxStateBusy => 'Installation de l\'imprimante';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'L’imprimante fax est utilisée sur $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name fonctionne comme avant. Un administrateur la configure encore une fois pour terminer une mise à jour.';
   }
@@ -1694,6 +1703,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Votre administrateur a désactivé l\'imprimante fax.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Un autre programme utilise le port de l\'imprimante fax. Configurez l\'imprimante pour la déplacer vers un port libre.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

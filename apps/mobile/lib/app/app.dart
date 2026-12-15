@@ -71,7 +71,8 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
         ref.read(desktopBrowserSignInProvider).complete(uri);
       case FaxWakeLink():
         // Something was printed while the app was closed: the window comes up, and the printouts come
-        // over from the program at sign-in and are offered (never opened or sent by themselves)
+        // over from the program at sign-in. The print that opened the app opens the popup when the app may
+        // show it (signed in, not locked); the rest are offered, and nothing is sent by itself (P149)
         unawaited(ref.read(desktopWindowProvider).show());
         ref.read(faxPrinterProvider.notifier).woken();
       case final PhoneLink link:

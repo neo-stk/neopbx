@@ -2331,7 +2331,11 @@
       }
     }
   },
-  "desktopFaxBackgroundSwitch": "Take printouts while NeoPBX is closed",
+  "desktopFaxBackgroundOff": "Printouts wait in the print queue until you open NeoPBX.",
+  "@desktopFaxBackgroundOff": {
+    "description": "Product key mobile.desktop.fax_background_off"
+  },
+  "desktopFaxBackgroundSwitch": "Open NeoPBX when something is printed",
   "@desktopFaxBackgroundSwitch": {
     "description": "Product key mobile.desktop.fax_background_switch"
   },
@@ -2443,6 +2447,15 @@
   "@desktopFaxStateBusy": {
     "description": "Product key mobile.desktop.fax_state_busy"
   },
+  "desktopFaxStateElsewhere": "The fax printer is in use on {host}.",
+  "@desktopFaxStateElsewhere": {
+    "description": "Product key mobile.desktop.fax_state_elsewhere",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "desktopFaxStateMove": "{name} works as before. An administrator sets it up once more to finish an update.",
   "@desktopFaxStateMove": {
     "description": "Product key mobile.desktop.fax_state_move",
@@ -2463,6 +2476,10 @@
   "desktopFaxStatePolicyOff": "Your administrator turned the fax printer off.",
   "@desktopFaxStatePolicyOff": {
     "description": "Product key mobile.desktop.fax_state_policy_off"
+  },
+  "desktopFaxStatePortTaken": "Another program uses the fax printer's port. Set up the printer to move it to a free port.",
+  "@desktopFaxStatePortTaken": {
+    "description": "Product key mobile.desktop.fax_state_port_taken"
   },
   "desktopFaxStateProfileMismatch": "The fax printer cannot use the folder where NeoPBX keeps its data. Ask your administrator.",
   "@desktopFaxStateProfileMismatch": {

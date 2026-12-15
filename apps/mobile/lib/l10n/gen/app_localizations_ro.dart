@@ -1595,7 +1595,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Primește tipăriturile cât timp NeoPBX este închis';
+  String get desktopFaxBackgroundOff => 'Tipăririle așteaptă în coada de imprimare până când deschizi NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Deschide NeoPBX când se tipărește ceva';
 
   @override
   String get desktopFaxNotSaved => 'Nu s-au putut salva setările imprimantei. Configurează din nou imprimanta.';
@@ -1675,6 +1678,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxStateBusy => 'Se configurează imprimanta';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Imprimanta fax este folosită pe $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name funcționează ca înainte. Un administrator o configurează încă o dată pentru a finaliza o actualizare.';
   }
@@ -1689,6 +1697,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administratorul a dezactivat imprimanta de fax.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Un alt program folosește portul imprimantei fax. Configurează imprimanta pentru a o muta pe un port liber.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

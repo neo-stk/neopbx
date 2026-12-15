@@ -66,6 +66,10 @@ final printerAccessProvider = FutureProvider<PrinterAccess>((ref) async {
 
 typedef StartPrinter = Future<PrinterLink?> Function({required bool wanted});
 
+/// Linux and macOS: the program at sign-in keeps the queue's port whenever
+/// the account has a queue, whatever the setting says (P145, P149).
+final faxKeepsPortProvider = Provider<bool>((ref) => !Platform.isWindows);
+
 /// The fax printer program's commands for its start at sign-in, for this
 /// app's install (#1720); null where the app has no printer folder.
 final backgroundPrinterProvider = Provider<BackgroundCommands? Function()>((ref) {
@@ -93,6 +97,7 @@ final startPrinterProvider = Provider<StartPrinter>((ref) {
     return choosePrinter(
       wanted: wanted,
       backgroundOn: settings.faxBackground,
+      keepsPort: ref.read(faxKeepsPortProvider),
       hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
       background: ref.read(backgroundPrinterProvider)()!,
       attach: () async {
@@ -226,6 +231,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
   /// A list read failed and set the printer failed: the next one that works asks for its real state once
   bool _listFailed = false;
   bool _disconnected = false;
+
+  /// The program at sign-in stopped proving itself: its link's end finds it again, quietly
+  bool _agentGone = false;
   bool _activating = true;
   ({_Arrival arrival, int count})? _buffered;
 
@@ -326,6 +334,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
         await action();
       } on PrinterInterrupted {
         return;
+      } on PrinterElsewhere catch (error) {
+        _status = PrinterStatus('elsewhere', name: error.host);
+      } on PrinterPortTaken {
+        if (_status.state != 'port-taken') _notice = (reason: 'port-taken', max: null);
+        _status = const PrinterStatus('port-taken');
       } on Object catch (error) {
         final reason = error is PrinterStoreFailure ? 'storage' : 'failed';
         _status = PrinterStatus(reason);
@@ -431,7 +444,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
     } else {
       _activating = true;
     }
-    if (before != _status.state && const {'stuck', 'needs-admin', 'no-spooler', 'failed'}.contains(_status.state)) {
+    if (before != _status.state &&
+        const {'stuck', 'needs-admin', 'no-spooler', 'failed', 'port-taken'}.contains(_status.state)) {
       _notice = (reason: _status.state, max: null);
     }
     // The printer from before waits for the administrator's move (P140b): said once, ever; after that
@@ -485,8 +499,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _queue = PrintoutQueue();
     unawaited(_events?.cancel());
     await link.stop();
-    // The printer is out or kept with nothing in it: its start at sign-in goes with it
-    if (link.background) await ref.read(backgroundPrinterProvider)()?.off();
+    // The printer is out, or on Windows kept with nothing in it: its start at sign-in goes with it. On Linux
+    // and macOS a kept queue keeps its program on its port (P145, P149)
+    if (link.background && !(ref.read(faxKeepsPortProvider) && paused.state == 'kept')) {
+      await ref.read(backgroundPrinterProvider)()?.off();
+    }
   }
 
   static const _moveAskedKey = 'desktop.fax_printer.move_asked';
@@ -503,12 +520,18 @@ class FaxPrinterController extends Notifier<PrinterView> {
     }
   }
 
-  /// The setting "Take printouts while NeoPBX is closed" changed: the app
-  /// changes program once nothing waits, and not before.
+  /// The setting "Open NeoPBX when something is printed" changed. On Linux
+  /// and macOS the program at sign-in stays and only stops or starts
+  /// opening the app (P149); on Windows the app changes program once
+  /// nothing waits, and not before.
   Future<void> backgroundChanged() => _run(() async {
     final link = _link;
     if (link == null || _disposed) return;
     final on = (await ref.read(desktopSettingsProvider.future)).faxBackground;
+    if (ref.read(faxKeepsPortProvider) && link.background) {
+      await link.setMode(openApp: on);
+      return;
+    }
     if (link.background == on || state.mayHavePrintouts || _queue.held != null || state.outstanding > 0) return;
     if (link.background && !await link.quitAgent()) return;
     _link = null;
@@ -546,6 +569,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   Future<void> _lost(PrinterLink link) async {
     if (_link != link) return;
+    final quiet = _agentGone;
+    _agentGone = false;
     _endDrain();
     _resumeRetry?.cancel();
     _resumeRetry = null;
@@ -562,9 +587,14 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _disconnected = false;
     _owners.clear();
     _queue = PrintoutQueue();
+    _retry?.cancel();
+    if (quiet) {
+      // A restart (a new token) or another program on its port: the app reads agent.json again now
+      refresh();
+      return;
+    }
     _status = const PrinterStatus('failed');
     _notice = (reason: 'failed', max: null);
-    _retry?.cancel();
     _retry = Timer(const Duration(seconds: 5), refresh);
   }
 
@@ -648,6 +678,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
           _notice = (reason: event.reason ?? 'unreadable', max: event.max);
         }
         if (event.jobs != null || _draining != null) await _deliver(link, arrival);
+      case 'ended':
+        // The program at sign-in no longer proves itself: the app lets go and finds it again
+        _agentGone = true;
       case 'disconnected':
         _disconnected = true;
         _recoverList = true;

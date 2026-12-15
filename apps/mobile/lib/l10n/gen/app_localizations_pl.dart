@@ -1597,7 +1597,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Przyjmuj wydruki, gdy NeoPBX jest zamknięty';
+  String get desktopFaxBackgroundOff => 'Wydruki czekają w kolejce drukowania, dopóki nie otworzysz NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Otwieraj NeoPBX, gdy coś jest drukowane';
 
   @override
   String get desktopFaxNotSaved => 'Nie udało się zapisać ustawień drukarki. Skonfiguruj drukarkę ponownie.';
@@ -1677,6 +1680,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopFaxStateBusy => 'Konfigurowanie drukarki';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Drukarka faksu jest używana na komputerze $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name działa jak wcześniej. Administrator skonfiguruje ją jeszcze raz, aby dokończyć aktualizację.';
   }
@@ -1691,6 +1699,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administrator wyłączył drukarkę faksu.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Inny program używa portu drukarki faksu. Skonfiguruj drukarkę, aby przenieść ją na wolny port.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

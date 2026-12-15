@@ -1588,7 +1588,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'استقبال المطبوعات أثناء إغلاق NeoPBX';
+  String get desktopFaxBackgroundOff => 'تنتظر المطبوعات في قائمة انتظار الطباعة حتى تفتح NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'فتح NeoPBX عند طباعة شيء';
 
   @override
   String get desktopFaxNotSaved => 'تعذّر حفظ إعدادات الطابعة. أعد إعداد الطابعة.';
@@ -1666,6 +1669,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxStateBusy => 'جارٍ إعداد الطابعة';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'طابعة الفاكس قيد الاستخدام على $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return 'يعمل $name كما كان. يُعدّه المسؤول مرة أخرى لإكمال تحديث.';
   }
@@ -1678,6 +1686,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'أوقف المسؤول طابعة الفاكس.';
+
+  @override
+  String get desktopFaxStatePortTaken => 'يستخدم برنامج آخر منفذ طابعة الفاكس. أعد إعداد الطابعة لنقلها إلى منفذ متاح.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

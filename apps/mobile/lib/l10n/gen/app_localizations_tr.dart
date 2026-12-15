@@ -1591,7 +1591,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'NeoPBX kapalıyken de çıktıları al';
+  String get desktopFaxBackgroundOff => 'Çıktılar, NeoPBX\'i açana kadar yazdırma kuyruğunda bekler.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Bir şey yazdırıldığında NeoPBX\'i aç';
 
   @override
   String get desktopFaxNotSaved => 'Yazıcı ayarları kaydedilemedi. Yazıcıyı yeniden kurun.';
@@ -1670,6 +1673,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxStateBusy => 'Yazıcı kuruluyor';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faks yazıcısı $host üzerinde kullanımda.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name eskisi gibi çalışıyor. Bir güncellemeyi tamamlamak için bir yönetici onu bir kez daha kurar.';
   }
@@ -1683,6 +1691,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Yöneticin faks yazıcısını kapattı.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Faks yazıcısının bağlantı noktasını başka bir program kullanıyor. Boş bir bağlantı noktasına taşımak için yazıcıyı kurun.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

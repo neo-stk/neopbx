@@ -1590,7 +1590,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get desktopFaxBackgroundSwitch => 'Nhận bản in khi NeoPBX đang đóng';
+  String get desktopFaxBackgroundOff => 'Bản in sẽ chờ trong hàng đợi in cho đến khi bạn mở NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Mở NeoPBX khi có tài liệu được in';
 
   @override
   String get desktopFaxNotSaved => 'Không thể lưu cài đặt máy in. Hãy thiết lập lại máy in.';
@@ -1670,6 +1673,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxStateBusy => 'Đang thiết lập máy in';
 
   @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Máy in fax đang được dùng trên $host.';
+  }
+
+  @override
   String desktopFaxStateMove(String name) {
     return '$name vẫn hoạt động như trước. Quản trị viên thiết lập lại một lần nữa để hoàn tất bản cập nhật.';
   }
@@ -1683,6 +1691,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Quản trị viên đã tắt máy in fax.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Một chương trình khác đang dùng cổng của máy in fax. Hãy thiết lập máy in để chuyển nó sang một cổng trống.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
