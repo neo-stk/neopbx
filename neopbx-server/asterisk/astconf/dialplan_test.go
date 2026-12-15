@@ -186,7 +186,8 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 			"same => n,Set(" + dialledVar + "=${SHIFT(" + dialledVar + ",x)})",
 			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + num + ")})} != ${LEN(" + num + ")}]?refuse)",
 			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + num + ")})",
-			`same => n,Set(` + dialledVar + `=${` + dialledVar + `:0:$[${LEN(` + num + `)} - ${REGEX("[0-9]#$" ` + num + `)}]})`,
+			`same => n(send),Set(` + dialledVar + `=${` + dialledVar + `:0:$[${LEN(` + num + `)} - ${REGEX("[0-9]#+$" ` + num + `)}]})`,
+			`same => n,GotoIf($[${REGEX("[0-9]#+$" ` + num + `)}]?send)`,
 			"same => n,GotoIf($[${LEN(" + num + ")} = 0 | ${LEN(" + num + ")} = ${LEN(" + raw + ")}]?refuse)",
 			"same => n,Goto(" + FailsafeDeviceContext + "," + num + ",1)",
 			"same => n(refuse),Hangup(34)",
@@ -231,14 +232,31 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 				t.Errorf("byte %#x is refused by the failsafe, not by EmergencyKey", b)
 			}
 		}
-		// The failsafe drops a # after the last digit, and only there, as
-		// EmergencyKey does.
-		for in, want := range map[string]string{"12#": "12", "*#": "*#", "12##": "12##", "#": "#", "1#2": "1#2"} {
+		// The failsafe drops the # after the last digit, a run of them one
+		// per pass, and only there, as EmergencyKey does.
+		for in, want := range map[string]string{
+			"12#": "12", "12##": "12", "12###": "12", "*#": "*#", "*##": "*##", "#": "#", "##": "##",
+			"1#2": "1#2", "1#2##": "1#2", "#31#112##": "#31#112", "1*#": "1*#",
+			"112" + strings.Repeat("#", 20): "112",
+		} {
 			if key, ok := numbering.EmergencyKey(in); !ok || key != want {
-				t.Errorf("EmergencyKey(%q) = %q, want %q as the failsafe's REGEX [0-9]#$ reads it", in, key, want)
+				t.Errorf("EmergencyKey(%q) = %q, want %q", in, key, want)
+			}
+			if got := failsafeSendKey(in); got != want {
+				t.Errorf("the failsafe reads %q as %q, want %q", in, got, want)
 			}
 		}
 	}
+}
+
+// failsafeSendKey runs the failsafe's send key passes on a clean string:
+// while REGEX [0-9]#+$ matches, the last byte goes.
+func failsafeSendKey(s string) string {
+	re := regexp.MustCompile(`[0-9]#+$`)
+	for re.MatchString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
 }
 
 // The server's route is the default of every device without its own, and

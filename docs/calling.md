@@ -257,7 +257,7 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
   `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`);
 - each with something after it that ends the number (below): `112,1`, `112;user=phone`,
-  `112#`.
+  `112#`, `112##`.
 
 A dialled number ends at the first comma, colon, x or semicolon (`numbering.SplitDialled`). URI
 parameters after a semicolon (`112;phone-context=+49`) are dropped; Asterisk drops them itself
@@ -266,8 +266,9 @@ comma, colon or x are tones the engine sends to an outside number once it answer
 for each of these pauses: `+49 30 23125000,,5` dials the number, waits four seconds after the
 answer and sends 5. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
 unknown. An emergency call and a call that stays inside NeoPBX never send tones. A `#` after the
-last digit is the send key of a phone and is dropped (`112#`); a dial code is matched with it
-first, then without it (`*30#`).
+last digit is the send key of a phone and is dropped, also a run of them, since an app, a
+softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
+a dial code is matched with it first, then without it (`*30#`).
 
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
