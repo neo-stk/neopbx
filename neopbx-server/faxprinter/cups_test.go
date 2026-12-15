@@ -372,9 +372,21 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		t.Fatal(script)
 	}
 	// Removal goes by the account's port and its own security descriptor, never by a name
-	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "$_.SecurityIdentifier.Value -eq 'S-1-5-21-1'") ||
+	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "if (-not (IsAccounts $p 'S-1-5-21-1'))") ||
+		!strings.Contains(remove, "$_.SecurityIdentifier.Value -eq $sid") ||
 		!strings.Contains(remove, "([int64]$_.AccessMask -band 0x10008) -eq 0x10008") || strings.Contains(remove, "Get-Printer -Name") {
 		t.Fatal(remove)
+	}
+	// P140b: the account's printer from before is pointed at the local folder, never deleted and added
+	// again, and only one whose descriptor is the account's; any other goes the way of a new set-up
+	repoint := "  if ($moving) {\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
+		"    Set-Printer -Name $moving.Name -PortName $port\n    Set-Printer -Name $moving.Name -PermissionSDDL "
+	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_ 'S-1-5-21-1' }) | Select-Object -First 1") ||
+		!strings.Contains(script, "$_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf'") {
+		t.Fatalf("the move: %s", script)
+	}
+	if i, j := strings.Index(script, "if ($moving) {"), strings.Index(script, "Remove-Printer -Name $name"); i < 0 || j < i || !strings.Contains(script[i:j], "} else {") {
+		t.Fatalf("the moved printer could be removed: %s", script)
 	}
 	if _, err := windowsRemoveScript(spool, Registration{SID: "S-1-5; rm"}); err == nil {
 		t.Error("a bad identifier for removal")

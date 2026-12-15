@@ -32,8 +32,44 @@ import (
 // command (reading a script from standard input it runs it line by line
 // and leaves blocks of several lines unfinished).
 type Windows struct {
-	// Spool is the file the printer writes printouts to.
+	// Spool is the file the printer writes printouts to now.
 	Spool string
+	// Target is the spool file in the local AppData (P140): when the printer
+	// still writes into the earlier folder, an administrator's step points it
+	// there (P140b). "" or Spool when there is nothing to move.
+	Target string
+}
+
+// MovePending reports a printer that still writes into the earlier folder.
+func (w Windows) MovePending() bool {
+	return w.Target != "" && !strings.EqualFold(w.Target, w.Spool)
+}
+
+// Moved is the set-up once the printer writes into the local folder.
+func (w Windows) Moved() Setup { return Windows{Spool: w.Target} }
+
+// Move points the account's printer at the local folder, with the
+// account's own rights or, with admin, in the elevated step (asking once).
+// The printer itself stays, with its queue and whatever waits in it.
+func (w Windows) Move(r Registration, admin bool) error {
+	to := Windows{Spool: w.Target}
+	to.prepare(r)
+	script, err := to.addScript(r)
+	if err != nil {
+		return err
+	}
+	if admin {
+		err = elevated(script)
+	} else {
+		err = readResult(powershell(script, 2*time.Minute))
+	}
+	if err != nil {
+		return err
+	}
+	if st, _ := to.State(r); st != StateReady {
+		return errors.New("faxprinter: the printer did not move")
+	}
+	return nil
 }
 
 // PSQuote quotes a string for PowerShell.
@@ -90,6 +126,14 @@ var windowsSpoolOfAccount = []string{
 	"  }",
 	"  $port",
 	"}",
+	// Whether a printer's descriptor gives the account print (0x8) and delete (0x10000) rights directly.
+	// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text
+	// (as numbers: -band on AceFlags, an enum of bytes, fails with "Specified cast is not valid";
+	// AccessAllowed is 0, InheritOnly 8)
+	"function IsAccounts($printer, $sid) {",
+	"  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($printer.PermissionSDDL)",
+	"  @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq $sid -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count -gt 0",
+	"}",
 }
 
 // WindowsAddScript is the PowerShell that adds the printer; it prints OK,
@@ -107,6 +151,16 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"$alt = "+PSQuote(alt),
 		"try {",
 		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $false",
+		"  $oldPort = OldPortOf "+PSQuote(r.SID),
+		// The account's printer from before the move (P140b), on its roaming AppData's spool file (the
+		// profile's, or a redirected one), is pointed at the local folder, not replaced: its queue and
+		// whatever waits in it stay. Only a printer whose descriptor is the account's
+		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_ "+PSQuote(r.SID)+" }) | Select-Object -First 1",
+		"  if ($moving) {",
+		"    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
+		"    Set-Printer -Name $moving.Name -PortName $port",
+		"    Set-Printer -Name $moving.Name -PermissionSDDL "+PSQuote(sddl),
+		"  } else {",
 		// The name is the plain one or the account's: never one from the account's state file
 		"  if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
 		"  $old = Get-Printer -Name $name -ErrorAction SilentlyContinue",
@@ -119,8 +173,8 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		// keep the administrator who adds it out (CI). A printer whose rights could not be set does not stay
 		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
 		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
+		"  }",
 		// The port of the account's printer from before the move goes once no printer uses it
-		"  $oldPort = OldPortOf "+PSQuote(r.SID),
 		"  if (-not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort })) { try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch {} }",
 		"  Write-Output 'OK'",
 		"} catch {",
@@ -142,13 +196,7 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 		"try {",
 		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $true",
 		"  foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
-		// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text:
-		// the account may print (0x8) and delete (0x10000) it
-		"    $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($p.PermissionSDDL)",
-		// (as numbers: -band on AceFlags, an enum of bytes, fails with "Specified cast is not valid";
-		// AccessAllowed is 0, InheritOnly 8)
-		"    $mine = @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq "+PSQuote(r.SID)+" -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 })",
-		"    if ($mine.Count -eq 0) { throw ('the printer ' + $p.Name + ' is not the account''s') }",
+		"    if (-not (IsAccounts $p "+PSQuote(r.SID)+")) { throw ('the printer ' + $p.Name + ' is not the account''s') }",
 		"    Remove-Printer -Name $p.Name",
 		"  }",
 		// The port goes when the spooler lets go of it; one left behind is taken again at the next set-up

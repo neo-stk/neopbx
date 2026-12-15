@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 
@@ -174,21 +175,21 @@ func account() string {
 
 func setup(dir, sid string) faxprinter.Setup {
 	if runtime.GOOS == "windows" {
-		return faxprinter.Windows{Spool: windowsSpool(dir, sid, false)}
+		current, target := windowsSpools(dir, sid)
+		return faxprinter.Windows{Spool: current, Target: target}
 	}
 	return &faxprinter.CUPS{Socket: faxprinter.FindCUPSSocket(), Darwin: runtime.GOOS == "darwin", Program: adminProgram(dir), Dir: dir}
 }
 
-// windowsSpool is the Windows printer's spool file for a printer folder
-// and an account (P140). With move it takes a printer set up under the
-// earlier folder to the local one, when nothing waits in it (P140a).
-func windowsSpool(dir, sid string, move bool) string {
+// windowsSpools are the Windows printer's spool files for a printer
+// folder and an account (P140, P140b): the one it writes to now, and the
+// one in the local AppData that an administrator's step points it at. A
+// printer set up under the earlier folder goes on writing there until then.
+func windowsSpools(dir, sid string) (current, target string) {
 	roaming, local := faxprinter.AccountAppData(sid)
-	m := faxprinter.SpoolMove{Dir: dir, New: faxprinter.LocalSpoolFile(dir, roaming, local),
-		Printers: faxprinter.Windows{}.Printers, Jobs: faxprinter.WindowsJobs,
-		Delete: func(name string) error { return faxprinter.DeleteOwnPrinter(name, sid) },
-		Log:    func(line string) { fmt.Fprintln(os.Stderr, line) }}
-	return m.Choose(move)
+	target = faxprinter.LocalSpoolFile(dir, roaming, local)
+	place := faxprinter.SpoolPlace{Dir: dir, New: target, Printers: faxprinter.Windows{}.Printers, Redirected: faxprinter.RoamingRedirected(sid)}
+	return place.Current(), target
 }
 
 // adminProgram is this program as the admin step runs it as root. An
@@ -269,10 +270,6 @@ func runCmd(args []string) int {
 	if !st.Registered {
 		secret = ""
 	}
-	if runtime.GOOS == "windows" && *manage {
-		// A printer set up under the earlier spool folder moves to the local one (P140a)
-		windowsSpool(*dir, registration(st, secret).SID, true)
-	}
 	jobs := faxprinter.NewJobs()
 	// Printouts an earlier program held when it ended are lost: the app says how many
 	lost := jobs.KeepHeld(*dir, func(err error) { fmt.Fprintln(os.Stderr, err) })
@@ -302,23 +299,45 @@ func runCmd(args []string) int {
 		// Windows' printer writes PDFs into the account's folder, one job at a time (faxprinter.Spool)
 		var name atomic.Value
 		name.Store(cmp.Or(st.Queue, faxprinter.PrinterName))
-		spool := s.Control.Setup.(faxprinter.Windows).Spool
-		sp := &faxprinter.Spool{File: spool, Dir: faxprinter.SpoolTaken(spool), Jobs: jobs,
-			Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
-			Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
-		s.Control.AttachSpool(sp)
+		var mu sync.Mutex
+		var sp *faxprinter.Spool
+		var stop, done chan struct{}
+		run := func(file string) {
+			sp = &faxprinter.Spool{File: file, Dir: faxprinter.SpoolTaken(file), Jobs: jobs,
+				Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
+				Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
+			s.Control.AttachSpool(sp)
+			stop, done = make(chan struct{}), make(chan struct{})
+			go func(sp *faxprinter.Spool, stop, done chan struct{}) { sp.Run(stop); close(done) }(sp, stop, done)
+		}
+		run(s.Control.Setup.(faxprinter.Windows).Spool)
 		told := s.Control.OnRegistered
 		s.Control.OnRegistered = func(in bool, queue string) error {
 			if queue != "" {
 				name.Store(queue)
 			}
+			mu.Lock()
 			sp.Tidy()
+			mu.Unlock()
 			return told(in, queue)
 		}
-		stop, done := make(chan struct{}), make(chan struct{})
-		go func() { sp.Run(stop); close(done) }()
+		// An administrator pointed the printer at the local folder (P140b): the spool follows it there
+		s.Control.OnMoved = func(setup faxprinter.Setup) {
+			mu.Lock()
+			defer mu.Unlock()
+			close(stop)
+			<-done
+			file := setup.(faxprinter.Windows).Spool
+			faxprinter.SettleSpool(*dir, file, func(line string) { fmt.Fprintln(os.Stderr, line) })
+			run(file)
+		}
 		// The spool folder goes when the program does, so the spooler keeps what is printed meanwhile
-		stopSpool = func() { close(stop); <-done }
+		stopSpool = func() {
+			mu.Lock()
+			defer mu.Unlock()
+			close(stop)
+			<-done
+		}
 	}
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting(), lost))
 	_, _ = io.Copy(io.Discard, stdin)
@@ -396,9 +415,15 @@ func removeCmd(args []string) int {
 		return 1
 	}
 	if w, ok := c.Setup.(faxprinter.Windows); ok {
-		if err := faxprinter.ForgetSpool(w.Spool); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
+		// Both folders: the one it wrote to, and the local one it was to move to
+		for _, spool := range []string{w.Spool, w.Target} {
+			if spool == "" {
+				continue
+			}
+			if err := faxprinter.ForgetSpool(spool); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
 		}
 	}
 	return report(out, faxprinter.StateOff)

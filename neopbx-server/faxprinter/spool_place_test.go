@@ -1,7 +1,7 @@
 package faxprinter
 
 import (
-	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,129 +32,148 @@ func TestTheSpoolFileIsInTheLocalAppDataForTheAppsOwnFolder(t *testing.T) {
 	}
 }
 
-type moveFixture struct {
-	dir, newFile string
-	printers     []WinPrinter
-	jobs         int
-	jobsErr      error
-	deleteErr    error
-	deleted      []string
-}
-
-func (f *moveFixture) move() SpoolMove {
-	return SpoolMove{Dir: f.dir, New: f.newFile,
-		Printers: func() []WinPrinter { return f.printers },
-		Jobs:     func(string) (int, error) { return f.jobs, f.jobsErr },
-		Delete: func(name string) error {
-			if f.deleteErr != nil {
-				return f.deleteErr
-			}
-			f.deleted = append(f.deleted, name)
-			return nil
-		}}
-}
-
-func newMoveFixture(t *testing.T, oldPrinter, oldFile bool) *moveFixture {
+func newPlace(t *testing.T, oldPrinter, oldFile bool) (SpoolPlace, string) {
 	t.Helper()
 	root := t.TempDir()
-	f := &moveFixture{dir: filepath.Join(root, "roaming", "fax-printer"), newFile: filepath.Join(root, "local", "fax-printer", "spool", "printout.pdf")}
-	if err := os.MkdirAll(filepath.Join(f.dir, "spool"), 0o700); err != nil {
+	dir := filepath.Join(root, "roaming", "fax-printer")
+	newFile := filepath.Join(root, "local", "fax-printer", "spool", "printout.pdf")
+	if err := os.MkdirAll(filepath.Join(dir, "spool"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if oldFile {
-		if err := os.WriteFile(SpoolFile(f.dir), []byte("%PDF waiting"), 0o600); err != nil {
+		if err := os.WriteFile(SpoolFile(dir), []byte("%PDF waiting"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
+	var printers []WinPrinter
 	if oldPrinter {
-		f.printers = []WinPrinter{{Name: PrinterName, Port: SpoolFile(f.dir)}}
+		printers = []WinPrinter{{Name: "Office", Port: "LPT1:"}, {Name: PrinterName, Port: SpoolFile(dir)}}
 	}
-	return f
+	return SpoolPlace{Dir: dir, New: newFile, Printers: func() []WinPrinter { return printers }}, dir
 }
 
-// P140a: the old printer goes only while nothing waits in it; meanwhile the
-// program keeps using it, and nothing printed is dropped.
-func TestAPrinterFromBeforeMovesOnlyWhileNothingWaitsInIt(t *testing.T) {
-	cases := []struct {
-		name            string
-		file            bool
-		jobs            int
-		jobsErr, delErr error
-		keep            bool
-	}{
-		{name: "empty queue", keep: false},
-		{name: "a printout in the old folder", file: true, keep: true},
-		{name: "jobs held in its queue", jobs: 2, keep: true},
-		{name: "queue unreadable", jobsErr: errors.New("spooler away"), keep: true},
-		{name: "not the account's to delete", delErr: ErrNeedsAdmin, keep: true},
+// P140b: a printer set up under the earlier folder goes on writing there,
+// with its folder, until an administrator's step points it at the local
+// one; the program deletes nothing and moves nothing itself. Only where the
+// roaming AppData is redirected, where it never worked, the local folder
+// is the printer's from the start.
+func TestAPrinterFromBeforeKeepsItsFolderUntilAnAdministratorMovesIt(t *testing.T) {
+	for _, waiting := range []bool{false, true} {
+		place, dir := newPlace(t, true, waiting)
+		if got := place.Current(); got != SpoolFile(dir) {
+			t.Fatalf("waiting %v: writes to %s", waiting, got)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "spool")); err != nil {
+			t.Fatalf("the old folder went: %v", err)
+		}
+		if waiting {
+			if _, err := os.Stat(SpoolFile(dir)); err != nil {
+				t.Fatalf("the waiting printout went: %v", err)
+			}
+		}
+		place.Redirected = true
+		if got := place.Current(); got != place.New {
+			t.Fatalf("redirected: writes to %s", got)
+		}
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			f := newMoveFixture(t, true, c.file)
-			f.jobs, f.jobsErr, f.deleteErr = c.jobs, c.jobsErr, c.delErr
-			got := f.move().Choose(true)
-			if c.keep {
-				if got != SpoolFile(f.dir) || len(f.deleted) != 0 {
-					t.Fatalf("kept: %s, deleted %v", got, f.deleted)
-				}
-				if c.file {
-					if _, err := os.Stat(SpoolFile(f.dir)); err != nil {
-						t.Fatalf("the waiting printout went: %v", err)
-					}
-				}
-				return
-			}
-			if got != f.newFile || len(f.deleted) != 1 || f.deleted[0] != PrinterName {
-				t.Fatalf("moved: %s, deleted %v", got, f.deleted)
-			}
-			if _, err := os.Stat(filepath.Join(f.dir, "spool")); !os.IsNotExist(err) {
-				t.Fatalf("the old folder stayed: %v", err)
-			}
-		})
+	// No printer from before: the local folder
+	place, _ := newPlace(t, false, false)
+	if got := place.Current(); got != place.New {
+		t.Fatalf("without a printer from before: %s", got)
 	}
 }
 
-func TestAPrintoutLeftInTheOldFolderComesFirst(t *testing.T) {
-	f := newMoveFixture(t, false, true)
-	if got := f.move().Choose(true); got != f.newFile {
-		t.Fatalf("spool: %s", got)
+// Once the printer writes into the local folder, a printout still in the
+// old one moves along, never over one that waits in the new folder, and
+// the old folders go.
+func TestAfterTheMoveTheOldFolderSettles(t *testing.T) {
+	place, dir := newPlace(t, true, true)
+	if err := os.MkdirAll(filepath.Join(dir, "taken"), 0o700); err != nil {
+		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(f.newFile); err != nil || string(b) != "%PDF waiting" {
+	SettleSpool(dir, place.New, nil)
+	if b, err := os.ReadFile(place.New); err != nil || string(b) != "%PDF waiting" {
 		t.Fatalf("the printout in the new folder: %q, %v", b, err)
 	}
-	if _, err := os.Stat(filepath.Join(f.dir, "spool")); !os.IsNotExist(err) {
-		t.Fatalf("the old folder stayed: %v", err)
+	for _, gone := range []string{"spool", "taken"} {
+		if _, err := os.Stat(filepath.Join(dir, gone)); !os.IsNotExist(err) {
+			t.Fatalf("the old %s folder stayed: %v", gone, err)
+		}
 	}
-	// Never over a printout that waits in the new folder already
-	g := newMoveFixture(t, false, true)
-	if err := os.MkdirAll(filepath.Dir(g.newFile), 0o700); err != nil {
+	other, odir := newPlace(t, true, true)
+	if err := os.MkdirAll(filepath.Dir(other.New), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(g.newFile, []byte("%PDF new"), 0o600); err != nil {
+	if err := os.WriteFile(other.New, []byte("%PDF new"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	g.move().Choose(true)
-	if b, _ := os.ReadFile(g.newFile); string(b) != "%PDF new" {
+	var logged []string
+	SettleSpool(odir, other.New, func(line string) { logged = append(logged, line) })
+	if b, _ := os.ReadFile(other.New); string(b) != "%PDF new" {
 		t.Fatalf("overwrote the new printout: %q", b)
 	}
-	if _, err := os.Stat(SpoolFile(g.dir)); err != nil {
-		t.Fatalf("dropped the old printout: %v", err)
+	if _, err := os.Stat(SpoolFile(odir)); err != nil || len(logged) != 1 {
+		t.Fatalf("dropped the old printout: %v %v", err, logged)
 	}
 }
 
-// Set-up and removal only look: the account's printer is the old one until
-// the program at start has moved it.
-func TestSetUpAndRemovalDoNotMoveThePrinter(t *testing.T) {
-	// Nothing waits in the old printer: still only the program at start moves it
-	f := newMoveFixture(t, true, false)
-	if got := f.move().Choose(false); got != SpoolFile(f.dir) || len(f.deleted) != 0 {
-		t.Fatalf("with the old printer: %s, deleted %v", got, f.deleted)
+// fakeMover stands in for Windows' set-up of a printer that still writes
+// into the earlier folder.
+type fakeMover struct {
+	*fakeSetup
+	pending bool
+	allow   func(admin bool) error
+	calls   *[]bool
+}
+
+func (m fakeMover) MovePending() bool { return m.pending }
+func (m fakeMover) Moved() Setup      { return fakeMover{fakeSetup: m.fakeSetup, calls: m.calls} }
+func (m fakeMover) Move(_ Registration, admin bool) error {
+	*m.calls = append(*m.calls, admin)
+	return m.allow(admin)
+}
+
+// The set-up tries the move with the account's own rights each time and
+// in the elevated step when asked; refused or cancelled, the printer works
+// as before and says a move waits. Once moved, the program is told, after
+// the set-up lock is free.
+func TestTheSetUpMovesThePrinterWhenAllowedAndOtherwiseKeepsItWorking(t *testing.T) {
+	var calls []bool
+	standard := func(admin bool) error {
+		if admin {
+			return ErrCancelled
+		}
+		return ErrNeedsAdmin
 	}
-	if _, err := os.Stat(filepath.Join(f.dir, "spool")); err != nil {
-		t.Fatalf("the old folder went: %v", err)
+	c := &Control{Manage: true, Setup: fakeMover{fakeSetup: &fakeSetup{in: true}, pending: true, allow: standard, calls: &calls}}
+	st := c.Apply(true, false)
+	if st.State != StateReady || !st.Move {
+		t.Fatalf("a standard account's start: %+v", st)
 	}
-	g := newMoveFixture(t, false, false)
-	if got := g.move().Choose(false); got != g.newFile {
-		t.Fatalf("without: %s", got)
+	if st := c.Apply(true, true); st.State != StateReady || !st.Move {
+		t.Fatalf("the prompt cancelled: %+v", st)
+	}
+	if fmt.Sprint(calls) != "[false true]" {
+		t.Fatalf("move attempts %v", calls)
+	}
+	var told Setup
+	c.OnMoved = func(s Setup) {
+		// The spool's restart takes the set-up lock
+		c.apply.Lock()
+		c.apply.Unlock()
+		told = s
+	}
+	c.Setup = fakeMover{fakeSetup: &fakeSetup{in: true}, pending: true, allow: func(bool) error { return nil }, calls: &calls}
+	if st := c.Apply(true, true); st.State != StateReady || st.Move {
+		t.Fatalf("moved: %+v", st)
+	}
+	if m, ok := told.(fakeMover); !ok || m.pending {
+		t.Fatalf("the program was told %#v", told)
+	}
+	// Nothing left to move: no attempt
+	calls = nil
+	c.Apply(true, false)
+	if len(calls) != 0 {
+		t.Fatalf("moved again: %v", calls)
 	}
 }

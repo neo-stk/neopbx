@@ -85,6 +85,9 @@ type Status struct {
 	Name    string   `json:"name,omitempty"`
 	Message string   `json:"message,omitempty"`
 	Waiting *Waiting `json:"waiting,omitempty"`
+	// Move: the printer works, and still writes into the earlier folder in the roaming AppData until an
+	// administrator points it at the local one (P140b): Settings offers Set up the printer
+	Move bool `json:"move,omitempty"`
 }
 
 // StampLayout is how the program writes every time: UTC, RFC 3339, with
@@ -113,6 +116,8 @@ type Control struct {
 	OnRegistered func(in bool, queue string) error
 	Fresh        func() string
 	SetSecret    func(string)
+	// OnMoved is told that the printer now writes into the local folder (P140b), with the set-up from now on.
+	OnMoved func(Setup)
 
 	mu          sync.Mutex
 	status      Status
@@ -288,6 +293,13 @@ func (c *Control) Apply(want, admin bool) Status {
 	if c == nil {
 		return Status{State: StateOff}
 	}
+	// Told once the set-up lock is free: the spool it restarts takes that lock
+	var moved Setup
+	defer func() {
+		if moved != nil && c.OnMoved != nil {
+			c.OnMoved(moved)
+		}
+	}()
 	c.apply.Lock()
 	defer c.apply.Unlock()
 	if !c.Manage {
@@ -356,6 +368,16 @@ func (c *Control) Apply(want, admin bool) Status {
 			c.SetSecret(candidate.Secret)
 		}
 	}
+	// A printer still writing into the earlier folder is pointed at the local one: with the account's own
+	// rights when they do, in the elevated step when asked; until then it works as before
+	move, pending := c.Setup.(mover)
+	if pending && move.MovePending() && state == StateReady {
+		// Refused or cancelled, the printer goes on as it was, and Settings still offers the step
+		if move.Move(c.Reg, admin) == nil {
+			c.Setup = move.Moved()
+			moved = c.Setup
+		}
+	}
 	// Windows' elevated step may have named the printer itself
 	if a, ok := c.Setup.(interface{ Actual(Registration) string }); ok {
 		if name := a.Actual(c.Reg); name != "" {
@@ -365,7 +387,21 @@ func (c *Control) Apply(want, admin bool) Status {
 	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
 		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
-	return c.activate(c.Setup.DisplayName(c.Reg))
+	st := c.activate(c.Setup.DisplayName(c.Reg))
+	if move, ok := c.Setup.(mover); ok && move.MovePending() {
+		c.mu.Lock()
+		c.status.Move = true
+		st = c.status
+		c.mu.Unlock()
+	}
+	return st
+}
+
+// mover is a set-up whose printer may still write into an earlier folder (Windows, P140b).
+type mover interface {
+	MovePending() bool
+	Move(r Registration, admin bool) error
+	Moved() Setup
 }
 
 // Leave is the person signing out of every phone system: the printer goes

@@ -54,74 +54,58 @@ func ForgetSpool(spool string) error {
 	return nil
 }
 
-// SpoolMove takes a printer set up under the earlier spool folder (in the
-// printer's folder, so in the roaming AppData) to the local one (P140a).
-type SpoolMove struct {
+// SpoolPlace says which spool file the account's printer uses now (P140b).
+// A printer set up under the earlier folder in the roaming AppData keeps
+// it, and the program keeps using it exactly as before, until an
+// administrator's step points that printer at the local folder (Windows'
+// Set-Printer -PortName, so its queue and anything waiting in it stay).
+// Only where the roaming AppData is redirected, where the old printer
+// never worked, the printer is the local one from the start, and the old
+// one counts as not set up.
+type SpoolPlace struct {
 	// Dir is the printer's folder; New the spool file in the local AppData.
 	Dir, New string
 	// Printers lists the NeoPBX Fax printers with their ports.
 	Printers func() []WinPrinter
-	// Jobs counts the jobs in a printer's queue.
-	Jobs func(printer string) (int, error)
-	// Delete removes a printer with the account's own right to do so.
-	Delete func(printer string) error
-	Log    func(string)
+	// Redirected: the roaming AppData is not in the account's profile on this computer.
+	Redirected bool
 }
 
 // WinPrinter is a printer of the system and its port.
 type WinPrinter struct{ Name, Port string }
 
-// Choose returns the spool file to use now. Only with move it changes
-// anything: a file waiting in the old folder is taken first, and the old
-// printer goes only while its queue is empty; with printouts in it the
-// program keeps using it and moves at a later start. Without move it only
-// says which printer is the account's (add and remove).
-func (m SpoolMove) Choose(move bool) string {
-	old := SpoolFile(m.Dir)
-	if strings.EqualFold(old, m.New) {
-		return m.New
+// Current is the spool file the printer writes to now.
+func (p SpoolPlace) Current() string {
+	old := SpoolFile(p.Dir)
+	if strings.EqualFold(old, p.New) || p.Redirected {
+		return p.New
 	}
-	var oldPrinter *WinPrinter
-	for _, p := range m.Printers() {
-		if strings.EqualFold(p.Port, old) {
-			oldPrinter = &p
-			break
-		}
-	}
-	fi, err := os.Stat(old)
-	waits := err == nil && fi.Mode().IsRegular()
-	if oldPrinter != nil {
-		if !move {
-			return old
-		}
-		n, err := m.Jobs(oldPrinter.Name)
-		if waits || err != nil || n > 0 {
-			m.log("spool: the printer moves to the local folder at a later start: printouts wait in it")
-			return old
-		}
-		if err := m.Delete(oldPrinter.Name); err != nil {
-			m.log(fmt.Sprintf("spool: the old printer stays: %v", err))
+	for _, printer := range p.Printers() {
+		if strings.EqualFold(printer.Port, old) {
 			return old
 		}
 	}
-	if !move {
-		return m.New
+	return p.New
+}
+
+// SettleSpool tidies up after the printer was pointed at the local
+// folder: a printout still waiting in the old folder moves along and is
+// taken first, and the old spool and taken folders go.
+func SettleSpool(dir, newFile string, log func(string)) {
+	old := SpoolFile(dir)
+	if strings.EqualFold(old, newFile) {
+		return
 	}
-	if waits {
-		if err := moveFile(old, m.New); err != nil {
-			m.log(fmt.Sprintf("spool: the printout in the old folder stays there: %v", err))
-			return m.New
+	if fi, err := os.Stat(old); err == nil && fi.Mode().IsRegular() {
+		if err := moveFile(old, newFile); err != nil {
+			if log != nil {
+				log(fmt.Sprintf("spool: the printout in the old folder stays there: %v", err))
+			}
+			return
 		}
 	}
 	_ = os.RemoveAll(filepath.Dir(old))
-	_ = os.RemoveAll(filepath.Join(m.Dir, "taken"))
-	return m.New
-}
-
-func (m SpoolMove) log(line string) {
-	if m.Log != nil {
-		m.Log(line)
-	}
+	_ = os.RemoveAll(filepath.Join(dir, "taken"))
 }
 
 // moveFile moves a file to another folder, also onto another drive (a

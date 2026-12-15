@@ -11,3 +11,6 @@ func AccountSID(string) (string, error) {
 
 // AccountAppData is an account's AppData folders: Windows only.
 func AccountAppData(string) (roaming, local string) { return "", "" }
+
+// RoamingRedirected reports a roaming AppData outside the profile: Windows only.
+func RoamingRedirected(string) bool { return false }

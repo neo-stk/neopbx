@@ -5,6 +5,7 @@ package faxprinter
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -17,6 +18,24 @@ func AccountSID(name string) (string, error) {
 		return "", fmt.Errorf("faxprinter: the account %q: %w", name, err)
 	}
 	return sid.String(), nil
+}
+
+// RoamingRedirected reports whether the account's roaming AppData is not
+// in its profile on this computer (folder redirection to a share): the
+// account's own only, as only its own known folders say so.
+func RoamingRedirected(sid string) bool {
+	if sid != "" && sid != WindowsSID() {
+		return false
+	}
+	roaming, err := windows.KnownFolderPath(windows.FOLDERID_RoamingAppData, 0)
+	if err != nil || roaming == "" {
+		return false
+	}
+	profile, err := windows.KnownFolderPath(windows.FOLDERID_Profile, 0)
+	if err != nil || profile == "" {
+		return false
+	}
+	return !strings.EqualFold(filepath.Clean(roaming), filepath.Join(profile, "AppData", "Roaming"))
 }
 
 // AccountAppData is an account's roaming and local AppData folders: the
