@@ -151,6 +151,13 @@ number and a number with the anonymous prefix are never dial codes.
 
 Parking and hot desking resolve their codes in the engine's directory instead of a handler, because a phone also transfers calls to them; their own settings change the same rows.
 
+The console lists them under Call rules, **Dial codes** (`/admin/lines/dial-codes`, route.view):
+each code with the feature's name, what dialling it does, and whether it is on, off or calls the
+emergency services. The status codes take the status's own name, also the names an admin gave the
+two own statuses. Someone who may change the server's settings (server.config) opens a code to
+change it or switch it off; the sheet takes what `neopbx dial-codes set` takes and shows the same
+refusals.
+
 A status code answers, plays a short tone (1400 Hz) and hangs up; the call is journalled with the
 outcome `feature`. An admin changes a code or switches it off (`PATCH /api/feature-codes/{id}`,
 server.config); a code starts with `*` or `#`, has 2 to 8 characters, and no code may start
@@ -166,8 +173,9 @@ another one. The engine reads emergency numbers and the codes that hide or show 
 
 A code saved before these checks, or one a server holds when it starts, never runs as itself: the
 emergency number wins. `GET /api/feature-codes` marks it with `emergency_clash`, the Emergency calls
-page names it, and Admin Home shows the attention item `dial_code_emergency` until the code changes
-(`neopbx dial-codes set`).
+page names it with a link to the Dial codes page, and Admin Home shows the attention item
+`dial_code_emergency`, which opens that page, until the code changes there or with `neopbx
+dial-codes set`.
 
 ## The API
 
