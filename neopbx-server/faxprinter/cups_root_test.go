@@ -32,6 +32,39 @@ func rootAt(t *testing.T, sock string, name string) (*RootSetup, string) {
 	}, dir
 }
 
+func TestAdminStepUsesTheAccountsQueueNotANameFromState(t *testing.T) {
+	cups, socket := startCUPSD(t)
+	cups.admins["root"] = true
+	add := func(name, saved, want string) {
+		t.Helper()
+		step, dir := rootAt(t, socket, name)
+		if err := SaveState(dir, State{Port: 23456 + len(name), Queue: saved}); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err := step.Add(dir, strings.NewReader(testSecret+"\n"), &out); err != nil {
+			t.Fatal(err)
+		}
+		var reply struct{ Queue string }
+		if err := json.Unmarshal(out.Bytes(), &reply); err != nil || reply.Queue != want || cups.queues[want]["requesting-user-name-allowed"] != name {
+			t.Fatalf("%s with saved queue %q got %s, want %s", name, saved, out.String(), want)
+		}
+	}
+	office := "ipp://127.0.0.1:23456/printers/office"
+	cups.queues["NeoPBX_Fax_Archive"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": office}
+	add("clara", "NeoPBX_Fax_Archive", "NeoPBX_Fax")
+	if cups.queues["NeoPBX_Fax_Archive"]["device-uri"] != office {
+		t.Fatal("setup changed the office printer")
+	}
+	add("bob", "NeoPBX_Fax_lee", "NeoPBX_Fax_bob")
+	add("lee", "", "NeoPBX_Fax_lee")
+	delete(cups.queues, "NeoPBX_Fax")
+	add("bob", "NeoPBX_Fax_bob", "NeoPBX_Fax_bob")
+	if len(cups.queues) != 3 {
+		t.Fatalf("setting up again added another queue: %d queues", len(cups.queues))
+	}
+}
+
 func TestTheAdminStepAddsTheQueueOfTheAccountAtThePromptAndNothingElse(t *testing.T) {
 	f, sock := startCUPSD(t)
 	f.admins["root"] = true

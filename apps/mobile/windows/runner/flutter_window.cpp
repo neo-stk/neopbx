@@ -59,6 +59,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  CloseDesktopFaxWindow();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

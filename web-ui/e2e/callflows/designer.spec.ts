@@ -152,6 +152,35 @@ test.describe('call flows as the owner', () => {
 		await expect(story(page).locator(':scope > li').nth(4)).toContainText('Ask shop.example (GET)');
 	});
 
+	test('a request can play a prompt while it waits', async ({ page }) => {
+		await openFlow(page, 'Order line');
+		await step(page, /^Ask shop\.example/).click();
+		await page.getByText('More settings', { exact: true }).click();
+		const prompts = page.getByRole('group', { name: 'Play while waiting' });
+		await prompts.getByRole('button', { name: 'Add something to say' }).click();
+		await prompts.getByRole('combobox', { name: 'Value of item 1' }).selectOption('general.one_moment');
+		await expect(story(page)).toContainText('While waiting, say “One moment, please.”');
+		await prompts.getByRole('button', { name: /Remove/ }).click();
+		await expect(story(page)).not.toContainText('While waiting, say');
+	});
+
+	test('on a phone a prompt gets a line of its own, below its kind', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openFlow(page, 'Order line');
+		await step(page, /^Ask shop\.example/).click();
+		await page.getByText('More settings', { exact: true }).click();
+		const prompts = page.getByRole('group', { name: 'Play while waiting' });
+		await prompts.getByRole('button', { name: 'Add something to say' }).click();
+		const value = prompts.getByRole('combobox', { name: 'Value of item 1' });
+		await value.selectOption('general.one_moment');
+		const kind = (await prompts.getByRole('combobox', { name: 'Kind of item 1' }).boundingBox())!;
+		const box = (await value.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(kind.y + kind.height);
+		expect(box.width).toBeGreaterThan(kind.width);
+		await prompts.getByRole('button', { name: /Remove/ }).click();
+		await expect(story(page)).not.toContainText('While waiting, say');
+	});
+
 	test('every seeded flow saves back through the designer unchanged', async ({ page }) => {
 		for (const name of ['Order line', 'After hours messages', 'Support triage']) {
 			await openFlow(page, name);
@@ -182,7 +211,11 @@ test.describe('call flows as the owner', () => {
 		await expect(node(page, 'Input')).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('heading', { level: 2, name: 'Input' })).toBeVisible();
+		// Opening a step puts the focus in its label a frame later: wait for it
+		// before taking the focus back to the map, or the move goes to the label (#1298)
+		await expect(page.getByRole('textbox', { name: 'Label' })).toBeFocused();
 		await node(page, 'Input').focus();
+		await expect(node(page, 'Input')).toBeFocused();
 		const save = page.getByRole('button', { name: 'Save draft' });
 		await expect(save).toBeDisabled();
 		await page.keyboard.press('Shift+ArrowRight');

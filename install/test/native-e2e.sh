@@ -283,7 +283,7 @@ systemctl is-active --quiet "$SERVER" && fail "the server still runs"
 sleep 15
 systemctl is-active --quiet "$ASTERISK" || fail "Asterisk stopped with the server"
 [ "$(pid "$ASTERISK")" = "$apid" ] || fail "Asterisk was restarted when the server stopped"
-ast 'core waitfullybooted' | grep -q 'fully booted' || fail "Asterisk does not answer without the server"
+ast 'core waitfullybooted' | grep 'fully booted' >/dev/null || fail "Asterisk does not answer without the server"
 failsafe_loaded || fail "the failsafe dialplan is gone without the server"
 grep -qw neopbx <<<"$(ast 'ari show apps')" && fail "the ARI application is still registered without the server"
 bash "$manager" start server

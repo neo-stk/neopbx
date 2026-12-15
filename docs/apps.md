@@ -18,7 +18,8 @@ from anywhere at run time.
 The native desktop app is being built in `apps/mobile` with Flutter (docs/mobile.md, "The
 desktop app"). This Electron app stays the shipped desktop app until the native one does
 everything it does. Both ship **NeoPBX Fax**. In the native app use **Settings → Fax → Fax printer**;
-printing opens the native fax sender, not the web caller. Closing it releases the current printout.
+printing opens a separate preview, even from the tray. Enter a number and press **Send fax**,
+or choose **More options** for the full native sender. Closing the preview keeps the pages in **Fax**.
 The Electron bridge described here is not part of the native app. See [Print to fax](desktop-fax.md).
 
 Electron 45, because WebRTC must behave the same on every system. The app hosts one or more

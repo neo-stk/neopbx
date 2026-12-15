@@ -585,7 +585,8 @@
             "company_variable": "company",
             "name_variable": "name",
             "number": "caller.number",
-            "provider": "phonebook"
+            "provider": "phonebook",
+            "while_waiting": []
            },
            "id": "<id>",
            "label": "",
@@ -1150,7 +1151,8 @@
             "method": "GET",
             "status_variable": "status",
             "timeout_ms": 3000,
-            "url": "https://shop.example/api/orders/{{order}}"
+            "url": "https://shop.example/api/orders/{{order}}",
+            "while_waiting": []
            },
            "id": "<id>",
            "label": "",

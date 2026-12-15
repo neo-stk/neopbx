@@ -1,9 +1,8 @@
 # Print to fax from the desktop
 
 The [native desktop app](mobile.md#the-desktop-app) and the [Electron app](apps.md) both bring a
-printer named **NeoPBX Fax**. A person prints from any program to it; the fax sender of the
-phone system on screen opens with the pages, and
-they go out as a fax through the phone system they are signed in to, over the send route of
+printer named **NeoPBX Fax**. Print from any program to see the pages and choose where they go.
+The app sends them through the phone system you are signed in to, over the send route of
 [fax.md](fax.md). No driver is
 installed: on Linux and macOS the printer is an IPP Everywhere printer on the loopback address
 that the system's own driverless printing drives; on Windows it is Windows' own Microsoft Print To
@@ -40,7 +39,8 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 
 | Route | What it does |
 |---|---|
-| `GET /app/events` | Server-sent events: `printouts` (the list changed) and `refused` with `reason` `unreadable`, `too_many_pages` or `full` |
+| `GET /app/events` | Server-sent events: `printouts` and `refused`. Each includes a complete `jobs` snapshot. |
+| `GET /app/jobs` | The same array of outstanding jobs, including documents still arriving or converting. |
 | `GET /app/printouts` | The printouts in the order they came: `id`, `name`, `pages`, `bytes` (of the TIFF) and `received_at` (UTC with milliseconds, at acceptance, before conversion). The response header `X-NeoPBX-Pending` counts accepted work not yet in the list. The native app treats `offer_only: true` as waiting even after the initial count has been reached. |
 | `GET /app/printouts/{id}/pages/{n}.png` | A page as the receiver gets it (1728 pixels wide, the fax's own resolution), drawn when asked for |
 | `GET /app/printouts/{id}/fax.tif` | The pages as the TIFF `POST /api/faxes` takes |
@@ -49,9 +49,36 @@ loopback port, under `/app/`, with `Authorization: Bearer <token>`:
 | `GET /app/printer`, `POST /app/printer {"want", "admin", "keep"}` | The printer's state in the system; put it in or take it out, `admin` with the system's admin prompt. Use `keep` only for sign-out, not when turning the printer off. At sign-out, `want: false, keep: true` returns `kept` when the queue has to stay. |
 | `POST /app/quit {"action":"pause"}` | Stop taking new jobs without removing the printer. The answer counts `listed` and `pending` together in one snapshot. The other actions are `resume` and `discard`. |
 
-The first line and printer replies include `waiting` when the program knows the CUPS queue's
+The first event on every connection is `{"type":"printouts","replay":true,"jobs":[...]}`.
+An empty array means no outstanding work. Replace the previous set on every event. Match by
+opaque `id`, never by position. A job keeps its ID and `received_at` through these states:
+
+- `receiving`: the program has admitted a request but has not accepted a document yet.
+  A request can end here. Do not open anything.
+- `pending`: the program accepted the document, before conversion. Both fresh and waiting
+  jobs get this event. For example, a fresh job can arrive as
+  `{"type":"printouts","jobs":[{"id":"0123456789abcdef","state":"pending","offer_only":false,"received_at":"2026-12-13T08:15:00.123Z"}]}`.
+  A client may open a preview in progress once for a new live `pending` ID with explicit
+  `offer_only: false`. Never do that on replay or for an unknown or waiting job.
+- `listed`: the pages are ready under the same ID in `GET /app/printouts`.
+
+A cancelled, discarded, joined-away or sent job disappears from the next set. A refusal
+also names the ID at the top level: `{"type":"refused","id":"0123456789abcdef","reason":"unreadable","jobs":[]}`.
+The other reasons are `too_many_pages` and `full`. Reconcile the whole set even on a refusal.
+A slow reader can miss intermediate sets but never a refusal, and the last event always
+carries the current set. The program sends a set only when it changed, but reconcile by ID
+anyway and never treat a known ID as a new job. A reader that stays far behind loses the stream. Reconnect
+for the current set, not a history.
+
+At a sign-in change, buffer events and read `GET /app/jobs`. Offer all IDs already present,
+including `receiving` IDs, without opening them automatically. Keep that decision when
+processing buffered events and later pages. Retry a failed read without assuming an empty
+set. This boundary does not depend on the clock. A job still in the system queue has no
+program ID until the program admits it.
+
+The first line and printer replies include `waiting` when the program knows the print queue's
 contents. `{"count":0}` means empty. A missing `waiting` means unknown, for example when CUPS is
-unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339).
+unavailable. A positive count comes with `since`, the oldest job's time in UTC (RFC 3339 with milliseconds).
 On startup and after a pause (`kept`, `stuck` or failed set-up), the program answers printer
 queries but accepts no CUPS jobs until it has checked the queue and counted the waiting jobs.
 If a delivery interrupts the count, the program counts once more before accepting jobs.
@@ -60,17 +87,26 @@ Buffer printout events until `want: true` returns `ready`, including across retr
 reply's `waiting` rather than adding it to the hello count. The count is for the notification
 only. A phone system going offline does not undo `kept`.
 
-For each managed CUPS printout, `GET /app/printouts` gives `offer_only` and, when known,
-`queued_at` (UTC, RFC 3339). Use that time for the waiting row, otherwise `received_at`.
+For each managed printout, the events, `GET /app/jobs` and `GET /app/printouts` give `offer_only` from acceptance and, when known,
+`queued_at` (UTC, RFC 3339 with milliseconds, `.000` where the print system keeps whole seconds). Use that time for the waiting row, otherwise `received_at`.
 Always offer `offer_only: true`, even after a zero count. Never open or send it automatically.
-Only `false` identifies a fresh CUPS job. At delivery the program checks the single processing
+Only `false` identifies a fresh job. On CUPS the program checks the single processing
 job in the local queue. Its creation time must be later than the last activation of the printer
 on the same computer. Any ID present at startup or activation stays an offer even if the clock
 moves back. CUPS records whole seconds, so the activation second itself, a missing or future
 time and an ambiguous job are offers too. A routine check of a ready printer does not start a
 new activation. On every system `want: false` marks all accepted work `offer_only: true`,
 including pages already listed and conversions that finish after sign-in. The app need not
-have read the list before signing out. Windows does not supply CUPS timestamps.
+have read the list before signing out.
+
+On Windows the program checks the full queue, including jobs still printing, and the account's
+spool file before taking deliveries. A file already there is offered, and every other job
+stays held until the program has taken it. If a file and jobs are
+both present, the program cannot tell whether the file belongs to one of them, so the count
+is unknown. For a released job it uses the job number and submission time from the spooler.
+Jobs present at activation, submitted no later than activation or missing a reliable time
+are offered. If the spooler cannot be read at activation, every job the program finds at its
+next successful read is offered too. A cancelled job does not change how a later print is classified.
 
 Read `GET /app/printouts` one request at a time and finish applying each answer before the
 next read. If events arrive during a read, read again. Both printer routes report `pending`:
@@ -83,14 +119,19 @@ or a missing header does not mean empty.
 Before quitting, post `pause` to `/app/quit` and wait for the answer. If `listed + pending`
 is positive, ask whether to discard that many printouts. On cancellation post `resume` to the
 same route. Retry a failed resume with backoff and do not show the printer as ready until it
-answers. A print submitted during the question and delivered after Go back is a fresh print.
+answers. A print submitted during the question and delivered after Go back is a fresh print
+and opens like any other. This is intended.
 Only after confirmation post `discard`. None of the quit actions changes the installed queue.
 
 After a quit pause or `want: false`, closing standard input ends the program once nothing
 remains or the app has confirmed discard. If the app crashes or is killed without pausing,
 the program exits within seconds to free the installed printer's port. Accepted work that
 has not reached the app is lost, including pages still converting. Jobs still in CUPS stay
-there and are offered on the next start.
+there and are offered on the next start. The program keeps how many accepted printouts it
+holds in the file `held` in its folder, a number and nothing else. When a program ends with
+printouts still held, the next start puts that number in its first line as `lost` (absent when
+nothing was lost). Tell the person once, by count only, to print them again. After a confirmed
+discard the number is zero.
 
 If removal cannot reach CUPS, the reply is `stuck`. Keep the registration and saved value and
 try again. A `failed` reply with `message: "registration_not_saved"` means the program could not
@@ -105,7 +146,7 @@ What the native app does:
 - keep the secret sealed in the system's key store (else a file of the account's only), replace it
   when the answer of `POST /app/printer` has `secret_changed` (with `secret`, missing or empty to delete it), and
   never write it into a log;
-- follow the events: hand a new printout to its fax sender, and tell the person why on `refused`;
+- follow the events: show a new printout in a separate window, and tell the person why on `refused`;
 - give its fax sender the printout's pages as a document (`GET /app/printouts/{id}/fax.tif`), the
   next waiting one when the person asks (**Add its pages to this fax**), and offer printouts that
   waited with how many and since when, never opening or sending them by itself;
@@ -113,8 +154,9 @@ What the native app does:
   system with the person signed in and a box to send from) and say so with `POST /app/printer`
   (`keep` at a sign-out: a printer an administrator added for the account stays);
 - show the printer's state in its settings (`GET /app/printer`), with **Set up the printer**
-  (`POST /app/printer` with `admin`) on Windows where the account needs an administrator once;
-- delete the printout once its sender sent it or was closed, or the person discarded it (`DELETE /app/printouts/{id}`);
+  (`POST /app/printer` with `admin`) where the account needs an administrator once;
+- delete the printout after sending or **Discard** (`DELETE /app/printouts/{id}`), not when
+  closing the preview or the full sender;
 - follow the fax with `GET /api/faxes/{id}` and say how it went;
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
@@ -144,6 +186,10 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
+Windows setup returns `state: "failed"` with `message: "profile_mismatch"` if the app's data
+folder is outside the default profile path, and Settings says what to do. Start NeoPBX without
+`--profile`. A redirected AppData folder (folder redirection by group policy) is not supported:
+ask the administrator to keep AppData local for this account.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
 ## How to print to fax
@@ -152,22 +198,22 @@ On Windows an administrator can set the printer up for another account with
    permission `fax.send` for a department's boxes, and an extension of your own.
 2. Print from any program and pick the printer **NeoPBX Fax**. Pick the paper as for a letter, A4
    or Letter, portrait or landscape.
-3. The Fax tab's sender of the phone system on screen opens with the printed pages, whatever tab
-   the app showed, and the window comes up from the tray; a call in it goes on. Type the number or
-   a contact's name, pick the box when you may send from several, and add a cover page with a
-   note if you want one. The preview shows the pages as the recipient gets them; click a page to
-   read it large, turn the pages with the arrow keys, click the page to zoom, and Escape goes back
-   to the sender with nothing lost.
-4. **Send 2 pages**. A notification says when the fax waits, went out, or failed and why, with what
+3. In the native app a preview opens in front, even while the main window stays in the tray.
+   Turn the pages with the arrows. Type the number in **To** or choose a contact's fax number or a
+   recent recipient. Choose **From** if you have more than one line. **More options** takes the
+   pages, recipient and line to the full sender, where you can add a cover page. Electron opens
+   the Fax tab's sender directly. A call in the app goes on.
+4. Choose **Send fax** or press Enter in the preview. A refusal leaves the pages there and says
+   what to change. A notification says when the fax waits, went out, or failed and why, with what
    to do about it (busy and no answer: send it again later from the list of sent faxes; not a fax
    machine; no right to call the number: ask the administrator). A click opens the fax in the
    app's Fax tab (`/phone/fax?box=…&fax=…`).
 
-A second printout while the sender is open waits: two printouts are usually two faxes. The sender
-says "1 more printout waiting" and offers **Add its pages to this fax** for a document printed in
-parts. In the native app **Send** or closing the sender releases the current printout, including
-any joined pages. The next fresh printout opens. In Electron, closing the web caller's sender
-puts its printouts back among the waiting ones. Both offer older printouts in Fax with **Open**
+A second printout waits. Choose **Add pages** in the preview, or **Add its pages to this fax** in
+the full sender, for a document printed in parts. Closing the preview or pressing Escape keeps
+the printout in **Fax**. **Open** there brings the preview back. **Send fax** or **Discard** releases
+the current printout, including joined pages. Closing the full native sender keeps it in **Fax**
+too, as closing the web caller's sender does in Electron. Both offer older printouts in Fax with **Open**
 and **Discard** (asked first).
 
 A printout that is not opened is never silent. The native app offers waiting printouts with their
@@ -183,9 +229,25 @@ are still being converted, asks first ("2
 printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
 the last phone system stops new admissions and removes the printer when the account can do so.
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
-sign-in without asking or discarding. The native app keeps the program running even if the list
-is empty, so pages still being converted are offered too. A call, Settings or a change of tab
-leaves a draft in place. Only sending, deliberately closing or discarding releases the printout.
+sign-in without asking or discarding. The native app stops the program only after a fresh list
+is empty with zero pending, so pages still being converted are offered too. A call, Settings or a change of tab
+leaves a draft in place. Only sending or discarding releases the printout.
+NeoPBX never holds or delays a shutdown, restart or sign-out of the computer (P141). When the
+session ends, both apps quit without the question and the printer program stops taking jobs at
+once: what is still in the system's print queue stays there and is offered at the next start.
+What each system tells the apps: on Linux logind's PrepareForShutdown and the session's SIGTERM
+and SIGHUP, on macOS the workspace's power-off notice and loginwindow's quit event with its
+reason (logout, restart, shutdown), on Windows WM_ENDSESSION on the Electron app's windows. The
+native app on Windows and Linux never answers the session's end with a question, so the system
+ends it. A page of the phone system that holds its unload (the console's call flow editor with
+unsaved changes) does not hold the Electron app's quit then, and should anything still hold it
+the app ends five seconds after the signal. The end of the session counts for 30 seconds: after a
+logout another program cancelled, a later Quit asks again. Printouts the program already took
+live only in memory and are not written anywhere to carry them over; the program counts a
+printout before it takes the file from the Windows spool.
+If NeoPBX ended without that question, because it crashed, was killed or the computer's session
+ended, the printouts it held are gone. At the next start the app says once how many ("2
+printouts were lost when NeoPBX closed. Print them again.").
 
 Printouts that waited are offered, never opened or sent by themselves (P93): ones printed while you
 were signed out of the phone system on screen (the printer stays while another system has you
@@ -210,9 +272,9 @@ restarts it.
 
 ## What each system needs
 
-The native app sets up a CUPS queue only if the account can already do so. Otherwise Settings
-says an administrator is needed. On Linux and macOS only Electron currently offers the administrator
-step described below. That step changes the account's fax queue, not its group memberships.
+If the account cannot add its own queue, choose **Set up the printer** in **Settings → Fax**.
+The system asks an administrator once. On Linux and macOS this changes the account's fax queue,
+not its group memberships. The native app never requests the older CUPS setup that changed groups.
 
 | System | How the printer gets there | Rights | What the installers do |
 |---|---|---|---|
@@ -269,8 +331,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - The app's channel needs a token that is new on every start and goes only through the pipe
   between the app and the program.
 - Printouts are held in the program's memory only, from the moment they arrive until they are
-  sent or cancelled; nothing of them is written to disk. The printer's settings (port, UUID,
-  name) are in `fax-printer/state.json` in the app's data, readable by the account only.
+  sent or cancelled; nothing of them is written to disk. Only their number is, in
+  `fax-printer/held`. The printer's settings (port, UUID, name) are in
+  `fax-printer/state.json` in the app's data, readable by the account only.
 
 On Windows the printer writes into the account's own folder and has no address and no secret;
 its security descriptor is what keeps other accounts out.
@@ -338,9 +401,9 @@ Electron uses the [web caller's sender](web-caller.md).
 | `neopbx-server/faxprinter` | IPP's encoding with hostile messages; the printer's operations and refusals (no secret, too large, a gzip bomb, another format, bad requests); the loopback server with the secret in the path and as the password, the Host check; the app's channel (its token, pages, TIFF, join, delete); PWG raster in three colour kinds and Apple raster read back pixel for pixel, hostile raster; A4 and Letter on the fax line with the frame at the margins intact, landscape turned upright, the TIFF read by the server's own reader, golden pages (`testdata/golden-pages.json`); CUPS against a fake cupsd on a Unix socket (PeerCred, the queue's address, its account, a second account); the Windows security descriptor and scripts; the state file and its rights; the limits of waiting pages |
 | `apps/desktop/tests/unit/fax-parts.test.ts` | The policy, finding the program, the client of the server's routes |
 | `apps/desktop/tests/unit/fax-handoff.test.ts`, `fax-bridge.test.ts` | Which page gets a printout: one made now opens the sender and brings the window up; ones that waited, also those the print system hands over right after the program started, are only offered; a second one joins when asked; sent or closed lets them go and the next comes; a page that loaded again gets the first one back and the rest wait again; another system, also one in the background, gets nothing; a frame, another origin or another window gets no answer from the main process; the bridge's values checked both ways; a printout not opened said outside the page once per burst; closing the sender keeps its printouts waiting, Discard lets only the waiting ones go; an unreadable printout reported and let go so the next one opens; one navigation listener per window, the page's own unlisten, take and discard only while the window is on screen |
-| `apps/desktop/tests/unit/fax-quit.test.ts` | Quitting while printouts wait asks once, with how many, Go back first |
+| `apps/desktop/tests/unit/fax-quit.test.ts`, `session-end.test.ts` | Quitting while printouts wait asks once, with how many, Go back first; at the end of the computer's session nothing is asked, also not for a quit held while asking, and which events count as that end |
 | `web-ui/tests/unit/fax/printouts.test.ts` | The web caller's side: nothing without the app's bridge, a printout as a TIFF file named without a path, waiting ones said once and opened only when asked, the ids the sender lets go, Discard through the app |
-| CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server (its web caller built from the branch) and a fake second system, the printer in a real CUPS, documents printed with `lp`, the web caller's sender driven like a person (pages, a page opened large enough to read and back to the sender, number refused as the server refuses it, a second printout joined, cover page), a printout opening the sender while the web caller shows another tab and the window is in the tray, the fax checked page by page in the server's PDF of it, landscape and Letter, printouts that waited offered and never opened by themselves (right after the printer started, and at sign-in after printing while signed out), signing out takes the printer away; removing the deb takes the queues out |
+| CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server (its web caller built from the branch) and a fake second system, the printer in a real CUPS, documents printed with `lp`, the web caller's sender driven like a person (pages, a page opened large enough to read and back to the sender, number refused as the server refuses it, a second printout joined, cover page), a printout opening the sender while the web caller shows another tab and the window is in the tray, the fax checked page by page in the server's PDF of it, landscape and Letter, printouts that waited offered and never opened by themselves (right after the printer started, and at sign-in after printing while signed out), the session's SIGTERM and SIGHUP quitting the app at once with a printout open while a question would never be answered, the program ending without the app, a print made meanwhile kept by CUPS and offered at the next start with the held printout said lost, signing out takes the printer away; removing the deb takes the queues out |
 | CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`, whose page stands in for the web caller's sender over the same bridge: the printer in the system, a print from Out-Printer or `lp` into the sender and to the system, three printouts joined into one fax, printouts made while the app was closed offered once it runs, a second account of the computer refused, signing out and back in, uninstalling on Windows |
 | `neopbx-server/console/fax_routes_test.go` | `sendable=true` in two departments |
 | `neopbx-server/calls/fax_printed_test.go`, CI job `calls` | A fax printed to the printer on to the carrier: an A4 letter and a Letter page on its side printed in a row and joined into one fax, the printer's TIFF sent through Asterisk to the carrier simulator's fax peer over T.38 and as audio, every page compared row by row with what the printer made ([call-tests.md](call-tests.md)) |

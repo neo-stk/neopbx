@@ -280,6 +280,11 @@ type Call struct {
 	// id of its own and a late BridgeDestroyed of the last one cannot be
 	// taken for the next.
 	holds int
+	// leavingHold is the holding bridge the caller is still leaving after
+	// ReleaseHold destroyed it, "" when they are out; enterAfterHold is
+	// the application that starts once they are (Enter).
+	leavingHold    asterisk.BridgeID
+	enterAfterHold Application
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
 	// nameShown is set once an application chose the caller's name
@@ -877,6 +882,38 @@ func (c *Call) Enter(app Application) {
 	c.dropWaits()
 	c.cancelTimers()
 	c.clearWake()
+	if c.leavingHold != "" {
+		// Asterisk lets the caller out of a destroyed holding bridge a
+		// moment after it answered: a prompt played before that is lost
+		// (#1643). The next application starts once the caller is out.
+		c.enterAfterHold = app
+		c.e.after(holdLeaveWait, func() {
+			if c.enterAfterHold == app {
+				c.leftHold()
+			}
+		})
+		return
+	}
+	c.app = app
+	app.Enter(c)
+	if !c.ended && c.dirty {
+		c.save()
+	}
+}
+
+// holdLeaveWait is how long Enter waits for the caller to leave a
+// destroyed holding bridge before it starts the next application anyway.
+const holdLeaveWait = 2 * time.Second
+
+// leftHold starts the application Enter held back once the caller left
+// the holding bridge, or once holdLeaveWait is over.
+func (c *Call) leftHold() {
+	c.leavingHold = ""
+	app := c.enterAfterHold
+	c.enterAfterHold = nil
+	if app == nil || c.ended {
+		return
+	}
 	c.app = app
 	app.Enter(c)
 	if !c.ended && c.dirty {

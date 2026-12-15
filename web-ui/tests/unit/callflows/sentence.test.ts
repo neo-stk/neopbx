@@ -45,6 +45,15 @@ const node = (type: string, config: FlowNode['config']): FlowNode => ({
 });
 
 describe('sentence', () => {
+	test('shows what the caller hears during a request or lookup', () => {
+		for (const kind of ['http_request', 'lookup']) {
+			expect(saysLine(node(kind, {}), names, t)).toBe('');
+			expect(saysLine(node(kind, { while_waiting: [{ text: 'One moment.' }] }), names, t)).toBe(
+				'While waiting, say “One moment.”'
+			);
+		}
+	});
+
 	test('puts the settings into the sentence', () => {
 		expect(sentence(node('play', { prompts: [{ prompt: 'hours.closed' }] }), names, t)).toBe(
 			'Say “Our office is closed at the moment.”'

@@ -6,6 +6,7 @@ package console
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
@@ -177,6 +178,11 @@ type Options struct {
 	// Meetings is the video meetings service; nil makes one over the
 	// store with meetings off (docs/meetings.md).
 	Meetings *meetings.Service
+	// CallFlows is the call flow store the call engine runs flows from,
+	// with its Runtime: "Call my phone" places its trial through it. With
+	// a phone system (PBX) it must be given; without one the console makes
+	// a store of its own.
+	CallFlows *callflows.Store
 	// Discord is the Discord voice channels' service; nil makes one over
 	// the store that runs no bot (docs/discord.md).
 	Discord *discordcalls.Service
@@ -480,6 +486,7 @@ func New(o Options) (*Server, error) {
 		Permitted:    o.Seams.Permitted,
 		Restart:      o.Restart,
 	}
+	d.Router.ReadJSONBodies(cfg.BodyLimitBytes)
 	var phones *provisioning.Service
 	if auth != nil {
 		store := o.PhoneStore
@@ -530,11 +537,16 @@ func New(o Options) (*Server, error) {
 			return nil, err
 		}
 	}
-	var flows *callflows.Store
-	if o.Store != nil {
+	flows := o.CallFlows
+	if flows == nil && o.Store != nil {
 		if flows, err = callflows.New(o.Store, o.Secret); err != nil {
 			return nil, err
 		}
+	}
+	if o.PBX != nil && (flows == nil || flows.Runtime == nil) {
+		// A store of the console's own would answer every trial call with
+		// "no phone system"
+		return nil, errors.New("console: a phone system needs the call engine's call flows (Options.CallFlows with its Runtime)")
 	}
 	madeMobile := false
 	if auth != nil && o.MobilePush == nil {

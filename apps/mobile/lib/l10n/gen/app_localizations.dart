@@ -2953,6 +2953,54 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_not_saved
+  ///
+  /// In en, this message translates to:
+  /// **'The printer settings could not be saved. Set up the printer again.'**
+  String get desktopFaxNotSaved;
+
+  /// Product key mobile.desktop.fax_popup_add
+  ///
+  /// In en, this message translates to:
+  /// **'Add pages'**
+  String get desktopFaxPopupAdd;
+
+  /// Product key mobile.desktop.fax_popup_another
+  ///
+  /// In en, this message translates to:
+  /// **'Another printout arrived'**
+  String get desktopFaxPopupAnother;
+
+  /// Product key mobile.desktop.fax_popup_cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'The print was cancelled.'**
+  String get desktopFaxPopupCancelled;
+
+  /// Product key mobile.desktop.fax_popup_getting
+  ///
+  /// In en, this message translates to:
+  /// **'Getting pages'**
+  String get desktopFaxPopupGetting;
+
+  /// Product key mobile.desktop.fax_popup_more
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get desktopFaxPopupMore;
+
+  /// Product key mobile.desktop.fax_printouts_lost_one
+  ///
+  /// In en, this message translates to:
+  /// **'A printout was lost when NeoPBX closed. Print it again.'**
+  String get desktopFaxPrintoutsLostOne;
+
+  /// Product key mobile.desktop.fax_printouts_lost_other
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printouts were lost when NeoPBX closed. Print them again.'**
+  String desktopFaxPrintoutsLostOther(String count);
+
   /// Product key mobile.desktop.fax_printouts_waiting_one
   ///
   /// In en, this message translates to:
@@ -3042,6 +3090,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your administrator turned the fax printer off.'**
   String get desktopFaxStatePolicyOff;
+
+  /// Product key mobile.desktop.fax_state_profile_mismatch
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer cannot use the folder where NeoPBX keeps its data. Ask your administrator.'**
+  String get desktopFaxStateProfileMismatch;
 
   /// Product key mobile.desktop.fax_state_ready
   ///

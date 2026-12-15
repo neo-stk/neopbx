@@ -41,12 +41,89 @@ type Spool struct {
 	// Tick is how often the spool looks; 0 is 100 ms.
 	Tick time.Duration
 
-	tidy atomic.Bool
+	tidy    atomic.Bool
+	control *Control
 }
 
 // Tidy has the spool take the spool folder away again once no job is
 // released: after the printer was set up, which makes it.
 func (s *Spool) Tidy() { s.tidy.Store(true) }
+
+func (c *Control) spoolWaiting() *Waiting {
+	entries, err := c.spool.Queue.Snapshot()
+	paused := c.Status().State != StateReady
+	if err != nil {
+		if paused {
+			c.spoolKnown = false
+		}
+		return nil
+	}
+	if paused {
+		c.spoolOffers, c.spoolKnown = entries, true
+	}
+	var oldest time.Time
+	for _, submitted := range entries {
+		if submitted.IsZero() {
+			return nil
+		}
+		if oldest.IsZero() || submitted.Before(oldest) {
+			oldest = submitted
+		}
+	}
+	count := len(entries)
+	file, err := os.Stat(c.spool.File)
+	switch {
+	case err == nil:
+		if count != 0 || !file.Mode().IsRegular() {
+			return nil
+		}
+		count, oldest = 1, file.ModTime()
+	case !os.IsNotExist(err):
+		return nil
+	}
+	waiting := &Waiting{Count: count}
+	if count > 0 {
+		waiting.Since = oldest.UTC().Format(StampLayout)
+	}
+	return waiting
+}
+
+func (c *Control) spoolDelivery(id uint32, submitted time.Time) *Delivery {
+	if c == nil {
+		return nil
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	if id == 0 || submitted.IsZero() || c.activatedAt.IsZero() || !c.spoolKnown {
+		return &Delivery{OfferOnly: true}
+	}
+	old, seen := c.spoolOffers[id]
+	offer := seen && (old.IsZero() || old.Equal(submitted)) || !submitted.After(c.activatedAt) || submitted.After(c.now())
+	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format(StampLayout)}
+}
+
+// spoolSeen takes the spooler's jobs when the activation could not read
+// them: every job there may have waited, so each is an offer. Until then
+// spoolDelivery offers every job.
+func (c *Control) spoolSeen(entries map[uint32]time.Time) {
+	if c == nil {
+		return
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	if c.spoolKnown || c.activatedAt.IsZero() || c.Status().State != StateReady {
+		return
+	}
+	if c.spoolOffers == nil {
+		c.spoolOffers = map[uint32]time.Time{}
+	}
+	for id, submitted := range entries {
+		if _, seen := c.spoolOffers[id]; !seen {
+			c.spoolOffers[id] = submitted
+		}
+	}
+	c.spoolKnown = true
+}
 
 // SpoolQueue is the part of the spooler's queue the spool needs.
 type SpoolQueue interface {
@@ -56,6 +133,7 @@ type SpoolQueue interface {
 	// away: done before the spool folder comes back, so none of them
 	// writes over another.
 	HoldAll() error
+	Snapshot() (map[uint32]time.Time, error)
 	// Waiting lists the jobs the spooler holds, in the order they came.
 	Waiting() ([]uint32, error)
 	// Release lets one job print.
@@ -105,19 +183,25 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		_ = os.MkdirAll(folder, 0o700)
 	}
 	_ = os.MkdirAll(s.Dir, 0o700)
-	defer os.RemoveAll(s.Dir)
 	// One printout is drawn at a time, in the order they were printed
 	type acceptedPDF struct {
-		file     string
-		received time.Time
+		file string
+		work *admission
 	}
 	taken := make(chan acceptedPDF, 64)
+	takes := make(chan struct{})
 	go func() {
 		for pdf := range taken {
-			s.take(pdf.file, pdf.received)
+			s.take(pdf.file, pdf.work)
 		}
+		close(takes)
 	}()
-	defer close(taken)
+	// The folder of the printouts being drawn goes only once the last one is drawn
+	defer func() {
+		close(taken)
+		<-takes
+		_ = os.RemoveAll(s.Dir)
+	}()
 	// Often enough to hold a job that came before the one ahead of it is done
 	tick := s.Tick
 	if tick == 0 {
@@ -127,7 +211,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	defer t.Stop()
 	seq := 0
 	var released uint32
-	var releasedAt, goneAt time.Time
+	var releasedAt, goneAt, submitted time.Time
 	var lastErr string
 	// Jobs whose printout was taken: never released again, even while the
 	// spooler still shows them
@@ -139,6 +223,18 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		if gate {
 			_ = os.Remove(folder)
 		}
+	}
+	// hold holds every job but the released one, and says an error once, not ten times a second
+	hold := func() bool {
+		if err := s.Queue.Hold(released); err != nil {
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: %v", err)
+			}
+			return false
+		}
+		lastErr = ""
+		return true
 	}
 	for {
 		select {
@@ -161,13 +257,25 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			// The spooler holds the file while it writes; the move works once it is done
 			work := s.Jobs.begin()
 			if work == nil {
+				// The file waits until the person is signed in, and the folder
+				// stays for it: every other job is held meanwhile, or the next
+				// print would write over it
+				if gate {
+					hold()
+				}
 				continue
 			}
+			// Counted before the file moves: a program ended right after the move still says it was lost
+			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			if err := os.Rename(s.File, to); err != nil {
-				s.Jobs.finish(nil)
+				s.Jobs.finish(work, nil, "", "")
 				continue
 			}
-			taken <- acceptedPDF{to, work.received}
+			select {
+			case taken <- acceptedPDF{to, work}:
+			case <-stop:
+				return
+			}
 			if released != 0 {
 				s.log("spool: took the printout of job %d", released)
 				finished[released] = true
@@ -187,15 +295,10 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			// The printer's set-up made the folder (Windows adds a port only where it is)
 			_ = os.Remove(folder)
 		}
-		if err := s.Queue.Hold(released); err != nil {
-			// The printer may be out of the system: said once, not ten times a second
-			if msg := err.Error(); msg != lastErr {
-				lastErr = msg
-				s.log("spool: %v", err)
-			}
+		// The printer may be out of the system
+		if !hold() {
 			continue
 		}
-		lastErr = ""
 		if released != 0 {
 			still, err := s.Queue.Has(released)
 			switch {
@@ -225,6 +328,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		if len(waiting) == 0 || !s.Jobs.accepting() {
 			continue
 		}
+		entries, err := s.Queue.Snapshot()
+		if err != nil {
+			continue
+		}
+		s.control.spoolSeen(entries)
+		submitted = entries[waiting[0]]
 		_ = os.MkdirAll(folder, 0o700)
 		if err := s.Queue.Release(waiting[0]); err != nil {
 			s.log("spool: job %d: %v", waiting[0], err)
@@ -242,9 +351,10 @@ func (s *Spool) log(format string, a ...any) {
 	}
 }
 
-func (s *Spool) take(pdf string, received time.Time) {
+func (s *Spool) take(pdf string, work *admission) {
 	var result *Printout
-	defer func() { s.Jobs.finish(result) }()
+	reason := "unreadable"
+	defer func() { s.Jobs.finish(work, result, reason, "") }()
 	defer os.Remove(pdf)
 	out := strings.TrimSuffix(pdf, ".pdf")
 	if err := os.MkdirAll(out, 0o700); err != nil {
@@ -254,15 +364,14 @@ func (s *Spool) take(pdf string, received time.Time) {
 	defer os.RemoveAll(out)
 	files, err := s.Render(pdf, out)
 	if errors.Is(err, ErrSpoolTooManyPages) {
-		s.Jobs.emit(Event{Type: "refused", Reason: "too_many_pages", Max: MaxPages})
+		reason = "too_many_pages"
 		return
 	}
 	if err != nil || len(files) == 0 {
 		s.log("spool: the PDF was not drawn: %v", err)
-		s.Jobs.emit(Event{Type: "refused", Reason: "unreadable"})
 		return
 	}
-	p, err := printoutOf("", received, func(each func(GrayPage) error) error {
+	p, err := printoutOf("", work, func(each func(GrayPage) error) error {
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
@@ -280,7 +389,6 @@ func (s *Spool) take(pdf string, received time.Time) {
 	})
 	if err != nil {
 		s.log("spool: %v", err)
-		s.Jobs.emit(Event{Type: "refused", Reason: "unreadable"})
 		return
 	}
 	// The files go before the app hears of the printout

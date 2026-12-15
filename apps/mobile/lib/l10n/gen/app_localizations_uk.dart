@@ -1592,6 +1592,32 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Не вдалося зберегти налаштування принтера. Налаштуйте принтер ще раз.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Додати сторінки';
+
+  @override
+  String get desktopFaxPopupAnother => 'Надійшов ще один документ';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Друк скасовано.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Завантаження сторінок';
+
+  @override
+  String get desktopFaxPopupMore => 'Інші параметри';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => 'Під час закриття NeoPBX втрачено 1 роздруківку. Надрукуйте її ще раз.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'Роздруківок втрачено під час закриття NeoPBX: $count. Надрукуйте їх ще раз.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 роздруківка чекає';
 
   @override
@@ -1642,6 +1668,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Адміністратор вимкнув факсовий принтер.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Факс-принтер не може використовувати папку, де NeoPBX зберігає дані. Зверніться до адміністратора.';
 
   @override
   String desktopFaxStateReady(String name) {

@@ -600,6 +600,9 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 	c := leg.call
 	wasHeld := leg.held
 	leg.apply(ev, e.now())
+	if left, ok := ev.(asterisk.ChannelLeftBridge); ok && leg == c.caller && c.leavingHold != "" && left.Bridge.ID == c.leavingHold {
+		defer c.leftHold()
+	}
 	if leg.held != wasHeld && !c.ended {
 		c.phoneHold(leg)
 	}

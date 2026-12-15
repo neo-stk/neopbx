@@ -1592,6 +1592,32 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'प्रिंटर की सेटिंग सेव नहीं हो सकीं। प्रिंटर को फिर से सेट अप करें।';
+
+  @override
+  String get desktopFaxPopupAdd => 'पृष्ठ जोड़ें';
+
+  @override
+  String get desktopFaxPopupAnother => 'एक और प्रिंटआउट आया है';
+
+  @override
+  String get desktopFaxPopupCancelled => 'प्रिंट रद्द कर दिया गया।';
+
+  @override
+  String get desktopFaxPopupGetting => 'पृष्ठ लाए जा रहे हैं';
+
+  @override
+  String get desktopFaxPopupMore => 'और विकल्प';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => 'NeoPBX बंद होने पर 1 प्रिंटआउट खो गया। इसे फिर से प्रिंट करें।';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'NeoPBX बंद होने पर $count प्रिंटआउट खो गए। इन्हें फिर से प्रिंट करें।';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 प्रिंटआउट इंतज़ार में';
 
   @override
@@ -1643,6 +1669,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'आपके व्यवस्थापक ने फ़ैक्स प्रिंटर बंद कर दिया है।';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'फ़ैक्स प्रिंटर उस फ़ोल्डर का उपयोग नहीं कर सकता जहाँ NeoPBX अपना डेटा रखता है। अपने व्यवस्थापक से संपर्क करें।';
 
   @override
   String desktopFaxStateReady(String name) {

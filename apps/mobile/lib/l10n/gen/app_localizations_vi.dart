@@ -1590,6 +1590,32 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Không thể lưu cài đặt máy in. Hãy thiết lập lại máy in.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Thêm trang';
+
+  @override
+  String get desktopFaxPopupAnother => 'Đã nhận thêm một bản in';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Đã hủy in.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Đang tải trang';
+
+  @override
+  String get desktopFaxPopupMore => 'Tùy chọn khác';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 bản in bị mất khi NeoPBX đóng. Hãy in lại.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count bản in bị mất khi NeoPBX đóng. Hãy in lại.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 bản in đang chờ';
 
   @override
@@ -1640,6 +1666,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Quản trị viên đã tắt máy in fax.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Máy in fax không dùng được thư mục NeoPBX lưu dữ liệu. Hãy liên hệ quản trị viên.';
 
   @override
   String desktopFaxStateReady(String name) {

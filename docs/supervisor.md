@@ -113,8 +113,8 @@ A queue has supervisors: extensions (`queue_supervisors`, `GET` and `PUT
 /api/queues/{id}/supervisors`, queue.view and queue.edit). In multi-company mode a supervisor is
 an extension of the queue's department. A supervisor, without any permission of their role:
 
-- sees the queue in the queue monitor (`GET /api/supervisor/queues`,
-  `GET /api/supervisor/queues/{id}`) and its wallboards;
+- finds Live and Wallboard in the Supervisor menu, sees the queue in the queue monitor
+  (`GET /api/supervisor/queues`, `GET /api/supervisor/queues/{id}`) and opens its wallboards;
 - logs the queue's agents in and out of it and starts or ends their break
   (`PATCH /api/supervisor/queues/{id}/agents/{extension_id}`, which queue.agents in the queue's
   department may also do). A break holds in every queue of the agent, so it changes only for an
@@ -260,7 +260,5 @@ the step-ups; the contract group `supervision` records every route's answers.
 ## Not built yet
 
 Parking a call from the switchboard is not built yet (#496), although parking itself is on main;
-the switchboard offers transfer, divert and pick up. A queue supervisor without queue.view sees the queue monitor
-and the wallboards through their routes but not in the navigation, which names pages by one
-permission. The kiosk page polls instead of a socket. Mails to supervisors and live SLA alerts
-are separate rows (QUE-21, QUE-35).
+the switchboard offers transfer, divert and pick up. The kiosk page polls instead of a socket.
+Mails to supervisors and live SLA alerts are separate rows (QUE-21, QUE-35).

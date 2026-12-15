@@ -1581,6 +1581,32 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => '프린터 설정을 저장하지 못했습니다. 프린터를 다시 설정하세요.';
+
+  @override
+  String get desktopFaxPopupAdd => '페이지 추가';
+
+  @override
+  String get desktopFaxPopupAnother => '다른 인쇄물이 도착했습니다';
+
+  @override
+  String get desktopFaxPopupCancelled => '인쇄가 취소되었습니다.';
+
+  @override
+  String get desktopFaxPopupGetting => '페이지 가져오는 중';
+
+  @override
+  String get desktopFaxPopupMore => '추가 옵션';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => 'NeoPBX가 닫힐 때 인쇄물 1개가 사라졌습니다. 다시 인쇄하세요.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'NeoPBX가 닫힐 때 인쇄물 $count개가 사라졌습니다. 다시 인쇄하세요.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '인쇄물 1개 대기 중';
 
   @override
@@ -1628,6 +1654,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => '관리자가 팩스 프린터를 껐습니다.';
+
+  @override
+  String get desktopFaxStateProfileMismatch => '팩스 프린터가 NeoPBX가 데이터를 저장하는 폴더를 사용할 수 없습니다. 관리자에게 문의하세요.';
 
   @override
   String desktopFaxStateReady(String name) {

@@ -227,11 +227,12 @@ Future<ProviderContainer> pumpApp(
     chatCacheStoreProvider.overrideWithValue(resolvedCache),
     chatLocalNotifierProvider.overrideWithValue(resolvedNotifier),
     chatPlatformProvider.overrideWithValue(resolvedPlatform),
-    chatSystemRepositoryProvider.overrideWith(
-      (ref, id) async => chatRepositoryFor != null
+    chatSystemRepositoryProvider.overrideWith((ref, id) async {
+      ref.watch(phoneSystemsProvider.select((systems) => systems.value?.byId(id)?.username));
+      return chatRepositoryFor != null
           ? chatRepositoryFor(id)
-          : defaultChatRepos.putIfAbsent(id, FakeChatRepository.empty),
-    ),
+          : defaultChatRepos.putIfAbsent(id, FakeChatRepository.empty);
+    }),
     if (includeVoicemailDefaults) ...[
       voicemailRepositoryProvider.overrideWith((ref) {
         final repo = FakeVoicemailRepository.empty();

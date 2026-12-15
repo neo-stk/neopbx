@@ -1591,6 +1591,32 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Yazıcı ayarları kaydedilemedi. Yazıcıyı yeniden kurun.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Sayfaları ekle';
+
+  @override
+  String get desktopFaxPopupAnother => 'Bir çıktı daha geldi';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Yazdırma iptal edildi.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Sayfalar alınıyor';
+
+  @override
+  String get desktopFaxPopupMore => 'Diğer seçenekler';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => 'NeoPBX kapandığında 1 çıktı kayboldu. Yeniden yazdır.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'NeoPBX kapandığında $count çıktı kayboldu. Yeniden yazdır.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 çıktı bekliyor';
 
   @override
@@ -1640,6 +1666,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Yöneticin faks yazıcısını kapattı.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Faks yazıcısı NeoPBX’in verilerini sakladığı klasörü kullanamıyor. Yöneticinize başvurun.';
 
   @override
   String desktopFaxStateReady(String name) {
