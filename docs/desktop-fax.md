@@ -211,7 +211,15 @@ What the native app does:
 - follow the events: show a new printout in a separate window, and tell the person why on `refused`;
 - give its fax sender the printout's pages as a document (`GET /app/printouts/{id}/fax.tif`), the
   next waiting one when the person asks (**Add its pages to this fax**), and offer printouts that
-  waited with how many and since when, never opening or sending them by itself;
+  waited with how many and since when, never opening or sending them by itself; the print that
+  opened the app (`offer_only: false`) opens the separate window, but only while the app is signed
+  in and not locked;
+- follow the program at sign-in through `agent.json`, prove it before every use of its port, and
+  find it again when it stops proving itself; on Linux and macOS keep it running whatever the
+  setting says, post the setting to `/app/agent/mode`, and never run `background off` at a sign-out
+  that keeps the queue; say "The fax printer is in use on <name>." for `background on`'s code 6 and
+  "Another program uses the fax printer's port. Set up the printer to move it to a free port." for
+  `port-taken`, with **Set up the printer**;
 - decide whether the printer should be there (the setting, the administrator's policy file, a phone
   system with the person signed in and a box to send from) and say so with `POST /app/printer`
   (`keep` at a sign-out: a printer an administrator added for the account stays);
@@ -542,7 +550,8 @@ All of this is NeoPBX's own code under AGPL-3.0; no tool of the computer is call
 
 In the native app, **Settings → Fax → Fax printer** is on by default, and below it **Open
 NeoPBX when something is printed**, on by default too; the administrator's `fax_printer` policy
-wins over both. In Electron, **Settings →
+wins over both. Switched off, that row says "Printouts wait in the print queue until you open
+NeoPBX.". In Electron, **Settings →
 Fax printer** offers **Send faxes from any program with the printer NeoPBX Fax** and, in an
 installed app with its default profile, **Open NeoPBX when something is printed**. Both switches
 are on by default. Below the settings one
