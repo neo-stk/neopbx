@@ -563,6 +563,49 @@ test.describe('One person', () => {
 			await expectNoAxeViolations(page);
 			expect(links).toBe(3);
 		});
+
+		// The console offers to send a link by mail only when the server can
+		// send mail; without mail the link is shown to copy (decision P143)
+		for (const mailReady of [true, false]) {
+			test(`a link goes by mail only when the server can send mail (mail ready: ${mailReady})`, async ({
+				page
+			}) => {
+				await page.route('**/api/numbers/free?*', (route) =>
+					route.fulfill({ json: { success: true, data: { department_id: '1', numbers: ['204'] } } })
+				);
+				await page.route('**/api/console/bootstrap', async (route) => {
+					const answer = await route.fetch();
+					const body = (await answer.json()) as { data: Record<string, unknown> };
+					body.data.mail_ready = mailReady;
+					await route.fulfill({ response: answer, json: body });
+				});
+				await open(page, '/admin/people/users/2', 'Jonas Becker');
+				const asked: Record<string, unknown>[] = [];
+				page.on('request', (r) => {
+					if (r.method() === 'POST' && r.url().endsWith('/api/users/2/password-link')) asked.push(bodyOf(r));
+				});
+				await moreAction(page, 'Password link…');
+				await stepUp(page, 'correct horse');
+				await expect(
+					dialog(page, 'Password link').getByText('http://localhost:3376/set-password#example-link-token')
+				).toBeVisible();
+				expect(asked.at(-1)?.send_mail === true).toBe(mailReady);
+				await dialog(page, 'Password link').getByRole('button', { name: 'Done' }).click();
+				await page
+					.getByRole('region', { name: 'App invitations' })
+					.getByRole('button', { name: 'Invite to the app' })
+					.click();
+				await expect(
+					dialog(page, 'Invite to the app').getByRole('checkbox', { name: /Send by mail/ })
+				).toHaveCount(mailReady ? 1 : 0);
+				await dialog(page, 'Invite to the app').getByRole('button', { name: 'Cancel' }).click();
+				await open(page, '/admin/people', 'People');
+				await page.getByRole('button', { name: 'Add a person' }).first().click();
+				const sheet = dialog(page, 'Add a person');
+				await sheet.getByLabel('Email', { exact: true }).fill('ida@fernhill-it.example');
+				await expect(sheet.getByRole('checkbox', { name: /Send by mail/ })).toHaveCount(mailReady ? 1 : 0);
+			});
+		}
 	});
 
 	test('disable asks first and says it worked', async ({ page }) => {
