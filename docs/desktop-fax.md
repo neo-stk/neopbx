@@ -328,7 +328,19 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   cannot print through it: CUPS takes jobs for the queue only from its account
   (`requesting-user-name-allowed`) and checks who is on its socket instead of the name a program
   claims (`printer-op-policy` `authenticated`, so `lp -U` with another account's name is
-  refused), and the Windows printer's security descriptor grants printing to its account only.
+  refused), and the Windows printer's security descriptor grants printing to its account only
+  (P146): not to the system and not to administrators, who keep managing and removing the printer.
+- On Windows the account may manage every document on its own printer. Windows' spooler says
+  nothing of a job's owner by SID (the security descriptor of `JOB_INFO_2` is empty, seen on the
+  runners), but it checks it: only the account may print to the printer, and on a printer that
+  still has the descriptor from before (until the administrator's step of P140b gives it the
+  account's) the account may manage only the jobs it printed itself. A job the account may not
+  manage is another account's. The program takes it out when it may, and says once "A print from
+  another account was removed. NeoPBX Fax takes prints from your account only."; it is never
+  taken, counted or offered as the account's. One it may not take out keeps the program from
+  letting the account's own jobs print until it is gone, so it never prints into the account's
+  spool file. The name of a job's user is never used: names differ on Entra ID and can repeat
+  across domains.
 - On Windows the printouts go into the account's own local AppData folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the
