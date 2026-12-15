@@ -61,7 +61,8 @@ the voicemail box.
 
 ## Add a person
 
-One sheet: first and last name, address, username (taken from the address or the name when left
+One sheet: first and last name (with no web or mail address in them, 400 `name_has_link`, since
+sign-in mails greet the person by name), address, username (taken from the address or the name when left
 empty), department, extension (the next free number of the department, `GET /api/numbers/free`),
 role, how they take calls (the apps, a desk phone or both), voicemail on or off and how they sign
 in. The server checks the extension's number first (`POST /api/extensions/bulk/check`): a number

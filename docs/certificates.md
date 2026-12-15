@@ -77,6 +77,11 @@ console address on another host is refused at the start and when either is saved
 `console_address_mismatch`). Behind a proxy (`NEOPBX_HTTPS` off) the two may differ: the proxy's
 name is the console address, the public host name the one phones use for SIP over TLS.
 
+Since the console address can follow it, an API token changes the public host name only while
+**API tokens may change sign-in and mail server settings** is on (403 `token_sign_in_settings_off`
+otherwise), and each such change is mailed to every active owner ([identity.md](identity.md#routes)).
+A token's save that keeps the host name, or changes only the other settings, is not affected.
+
 An order needs a host name (not an IP address) that points at this server, and port 80 or 443
 open to the internet. The account is registered once per directory and kept. The order runs in
 the background; the console and `neopbx certificates status` show it.

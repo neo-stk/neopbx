@@ -702,6 +702,7 @@
     "music_order_invalid": "Name every file of the class once, in the new order.",
     "music_sort_invalid": "A class plays shuffled or in order.",
     "music_title_invalid": "Give the file a title of up to 120 characters on one line.",
+    "name_has_link": "A name may not hold a web or mail address.",
     "name_invalid": "A name has 1 to 80 characters, without quotes, angle brackets, backslashes or semicolons.",
     "name_too_long": "A name is at most 100 characters.",
     "network_external_invalid": "The external address must be an IP address or a host name.",
@@ -895,6 +896,7 @@
     "redirect_not_set_up": "The account of this redirect service is not set up. Enter it in the provisioning settings.",
     "refused_range_not_found": "This range does not exist.",
     "refused_range_taken": "This range is refused already.",
+    "relay_notice_not_sent": "The owners could not be told of this mail server change through the current mail server, so it was not made: {reason}. Change the mail server in the console.",
     "reply_body_invalid": "Write a reply of 1 to 500 characters.",
     "reply_unavailable": "No message can be sent to this caller.",
     "report_filter_invalid": "A filter of the report does not read: {param}.",
@@ -1001,6 +1003,7 @@
     "standby_failed": "It did not work: {error}",
     "standby_failures_to_take_over_invalid": "The failed checks before a takeover must be from 2 to 100.",
     "standby_hook_invalid": "The hook must be an absolute path, such as /usr/local/bin/move-address.",
+    "standby_needs_console": "An API token cannot change the standby server or start a takeover, since both restore a backup. Do it in the console under Settings > Backup and updates.",
     "standby_no_backup": "The standby server has no checked backup of the active server yet.",
     "standby_none_found": "The backup target has no backup of the active server.",
     "standby_not_standby": "This server is not a standby server.",
@@ -1149,8 +1152,7 @@
     "widget_session_not_found": "This chat has ended or does not exist. Start a new one.",
     "widget_texts_invalid": "A text is too long or in a language the widget does not know.",
     "widget_transcript_off": "This chat cannot be mailed.",
-    "widget_visitor_not_found": "This visitor does not exist.",
-    "standby_needs_console": "An API token cannot change the standby server or start a takeover, since both restore a backup. Do it in the console under Settings > Backup and updates."
+    "widget_visitor_not_found": "This visitor does not exist."
   },
   "api_page": {
     "base": "API address",
@@ -9314,9 +9316,9 @@
         "setting_directory": "directory connection",
         "setting_mail_server": "mail server",
         "setting_mail_texts": "texts of sign-in mails",
+        "setting_public_host": "certificate's host name, which the console address follows",
         "setting_single_sign_on": "single sign-on providers",
-        "subject": "An API token changed where sign-ins go",
-        "setting_public_host": "certificate's host name, which the console address follows"
+        "subject": "An API token changed where sign-ins go"
       },
       "system_alert": {
         "action": "Open the event log",

@@ -425,7 +425,13 @@ Server, API tokens; `api_tokens_change_sign_in` in `/api/settings/accounts`), an
 `token_sign_in_settings_off`. The setting is off on a new server and is switched only in the console
 after a step-up, never by a token. With it on, each change by a token writes its usual audit entry,
 with the token as its way in, and is mailed to every active owner (decision P148). Whoever sets up
-servers by script switches it on once. A provider accounts still sign in through cannot be removed
+servers by script switches it on once. The same setting covers the mail server
+([mail.md](mail.md), whose notice goes out through the mail server as it was) and the
+certificate's host name, which the console address and so every link in a sign-in mail follow
+on a server with HTTPS and no console address of its own ([certificates.md](certificates.md)).
+A person's name may not hold a web or mail address (400 `name_has_link`), since sign-in mails greet
+the person by it; a directory or provider that sends such a name leaves the account's name as it
+was, and a mail to an account whose name still holds one greets the username (decision P151). A provider accounts still sign in through cannot be removed
 (`provider_in_use`).
 
 The directory's settings are the row `ldap.directory` of `server_config`; the providers are rows

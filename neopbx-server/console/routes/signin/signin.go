@@ -329,6 +329,7 @@ func AccountError(w http.ResponseWriter, r *http.Request, err error) bool {
 		authn.ErrUsernameTaken:        {"api_errors.username_taken", "username_taken"},
 		authn.ErrEmail:                {"api_errors.email_invalid", "email_invalid"},
 		authn.ErrName:                 {"api_errors.name_too_long", "name_too_long"},
+		authn.ErrNameLink:             {"api_errors.name_has_link", "name_has_link"},
 		authn.ErrLanguage:             {"api_errors.language_invalid", "language_invalid"},
 		authn.ErrTimeZone:             {"api_errors.time_zone_invalid", "time_zone_invalid"},
 		authn.ErrFormats:              {"api_errors.formats_invalid", "formats_invalid"},

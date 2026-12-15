@@ -702,6 +702,7 @@
     "music_order_invalid": "Nenn jede Datei der Klasse genau einmal, in der neuen Reihenfolge.",
     "music_sort_invalid": "Eine Klasse spielt gemischt oder der Reihe nach.",
     "music_title_invalid": "Gib der Datei einen Titel mit bis zu 120 Zeichen in einer Zeile.",
+    "name_has_link": "Ein Name darf keine Web- oder Mailadresse enthalten.",
     "name_invalid": "Ein Name hat 1 bis 80 Zeichen, ohne Anführungszeichen, spitze Klammern, Backslashes oder Semikolons.",
     "name_too_long": "Ein Name hat höchstens 100 Zeichen.",
     "network_external_invalid": "Die externe Adresse muss eine IP-Adresse oder ein Hostname sein.",
@@ -895,6 +896,7 @@
     "redirect_not_set_up": "Das Konto dieses Umleitungsdienstes ist nicht eingerichtet. Trage es in den Einstellungen der Telefoneinrichtung ein.",
     "refused_range_not_found": "Diesen Bereich gibt es nicht.",
     "refused_range_taken": "Dieser Bereich ist schon gesperrt.",
+    "relay_notice_not_sent": "Die Eigentümer konnten über den bisherigen Mailserver nicht über diese Änderung informiert werden, deshalb wurde sie nicht gemacht: {reason}. Ändere den Mailserver in der Konsole.",
     "reply_body_invalid": "Schreib eine Antwort mit 1 bis 500 Zeichen.",
     "reply_unavailable": "An diese Person kann keine Nachricht gesendet werden.",
     "report_filter_invalid": "Ein Filter des Berichts ist ungültig: {param}.",
@@ -1001,6 +1003,7 @@
     "standby_failed": "Das hat nicht geklappt: {error}",
     "standby_failures_to_take_over_invalid": "Die fehlgeschlagenen Prüfungen vor einer Übernahme müssen zwischen 2 und 100 liegen.",
     "standby_hook_invalid": "Das Skript muss ein absoluter Pfad sein, etwa /usr/local/bin/move-address.",
+    "standby_needs_console": "Ein API-Token kann den Standby-Server nicht ändern und keine Übernahme starten, denn beides stellt eine Sicherung wieder her. Mach das in der Konsole unter Einstellungen > Sicherung und Updates.",
     "standby_no_backup": "Der Standby-Server hat noch kein geprüftes Backup des aktiven Servers.",
     "standby_none_found": "Das Backup-Ziel hat kein Backup des aktiven Servers.",
     "standby_not_standby": "Dieser Server ist kein Standby-Server.",
@@ -1149,8 +1152,7 @@
     "widget_session_not_found": "Dieser Chat ist beendet oder existiert nicht. Starte einen neuen.",
     "widget_texts_invalid": "Ein Text ist zu lang oder in einer Sprache, die das Widget nicht kennt.",
     "widget_transcript_off": "Dieser Chat kann nicht per Mail geschickt werden.",
-    "widget_visitor_not_found": "Diesen Besucher gibt es nicht.",
-    "standby_needs_console": "Ein API-Token kann den Standby-Server nicht ändern und keine Übernahme starten, denn beides stellt eine Sicherung wieder her. Mach das in der Konsole unter Einstellungen > Sicherung und Updates."
+    "widget_visitor_not_found": "Diesen Besucher gibt es nicht."
   },
   "api_page": {
     "base": "API-Adresse",
@@ -9314,9 +9316,9 @@
         "setting_directory": "Verzeichnisverbindung",
         "setting_mail_server": "Mailserver",
         "setting_mail_texts": "Texte der Anmelde-Mails",
+        "setting_public_host": "Hostnamen des Zertifikats, dem die Konsolenadresse folgt",
         "setting_single_sign_on": "Single-Sign-on-Anbieter",
-        "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen",
-        "setting_public_host": "Hostnamen des Zertifikats, dem die Konsolenadresse folgt"
+        "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen"
       },
       "system_alert": {
         "action": "Ereignisprotokoll öffnen",

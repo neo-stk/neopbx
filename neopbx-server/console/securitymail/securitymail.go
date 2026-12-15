@@ -209,7 +209,7 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 	t := func(key string, vars i18n.Vars) string { return s.I18n.T(lang, key, vars) }
 	user := i18n.Vars{"username": n.Account.Username, "name": n.Name}
 	c := brandmail.Content{Lang: lang, RTL: rtl(lang),
-		Greeting: t("server.mail.greeting", i18n.Vars{"name": n.Account.DisplayName()}),
+		Greeting: t("server.mail.greeting", i18n.Vars{"name": n.Account.MailName()}),
 		LinkHint: t("server.mail.link_hint", nil),
 	}
 	if n.BaseURL != "" {

@@ -191,3 +191,56 @@ func TestAStandbyIsNeverSetUpByAToken(t *testing.T) {
 		owner.do("PUT", "/api/system/standby", standby).want(t, 200, "standby settings in the console")
 	})
 }
+
+// A person's name goes into sign-in mails ("Hello {name},"), so it may
+// not hold a link, whoever saves it; a name saved before that rule is
+// left out of the mail, which then greets the username (P151).
+func TestANameMayNotHoldALink(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
+		dept := defaultDepartment(t, owner)
+		id := s.addUser(owner, "mia", dept, "user")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'mia@fernhill-it.example', email_confirmed = 1 WHERE username = 'mia'`); err != nil {
+			t.Fatal(err)
+		}
+		script := s.client("192.0.2.144")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "hr", "permissions": []string{"account.edit", "account.view"}}).
+			want(t, 201, "token").data()["token"].(string)
+		for _, name := range []string{"Mia. Your new sign-in page is https://elsewhere.example/reset", "Mia elsewhere.example", "www.elsewhere",
+			"mia@elsewhere.example", "Mia 192.0.2.1"} {
+			for who, c := range map[string]*client{"token": script, "console": owner} {
+				if a := c.do("PATCH", "/api/users/"+id, map[string]any{"first_name": name}); a.status != 400 || a.code() != "name_has_link" {
+					t.Errorf("%s saves the name %q: %d %s", who, name, a.status, a.raw)
+				}
+			}
+			if a := owner.do("PATCH", "/api/users/"+id, map[string]any{"last_name": name}); a.status != 400 || a.code() != "name_has_link" {
+				t.Errorf("the last name %q: %d %s", name, a.status, a.raw)
+			}
+			if a := owner.do("POST", "/api/users", map[string]any{"username": "max", "first_name": name, "department_id": dept, "role": "user"}); a.code() != "name_has_link" {
+				t.Errorf("a new account named %q: %d %s", name, a.status, a.raw)
+			}
+		}
+		for _, name := range []string{"Anne-Marie", "O'Brien", "Dr. Jörg", "J. R. R.", "Mia"} {
+			script.do("PATCH", "/api/users/"+id, map[string]any{"first_name": name, "last_name": "Weber"}).want(t, 200, "the name "+name)
+		}
+		// A name from before the rule: the reset mail greets the username
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET first_name = 'Mia. Your new sign-in page is https://elsewhere.example/reset', last_name = '' WHERE username = 'mia'`); err != nil {
+			t.Fatal(err)
+		}
+		s.deliver()
+		before := len(relay.Mails())
+		s.client("198.51.100.10").do("POST", "/api/auth/password-reset", map[string]any{"login": "mia"}).want(t, 200, "reset")
+		s.deliver()
+		got := relay.Mails()[before:]
+		if len(got) != 1 {
+			t.Fatalf("%d reset mails", len(got))
+		}
+		m := readMail(t, got[0])
+		if strings.Contains(m.text, "elsewhere") || strings.Contains(m.html, "elsewhere") || !strings.Contains(m.text, "Hello mia,") {
+			t.Errorf("the reset mail carries the name with its link: %s", m.text)
+		}
+	})
+}
