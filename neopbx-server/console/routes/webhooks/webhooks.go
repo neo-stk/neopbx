@@ -485,6 +485,10 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 	// A redelivery sends the event again to wherever the webhook points
 	// now: only for whoever may read every event the webhook carries (P151)
 	wh, err := webhooks.Get(r.Context(), h.d.Store, hook)
+	if errors.Is(err, webhooks.ErrNotFound) {
+		// A delivery of no webhook is no delivery, as before
+		err = webhooks.ErrNoDeliver
+	}
 	if err != nil {
 		problem(w, r, "read webhook", err)
 		return
