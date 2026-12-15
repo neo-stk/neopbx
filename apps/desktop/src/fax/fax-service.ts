@@ -16,6 +16,7 @@
  */
 
 import { Notification } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
@@ -154,6 +155,20 @@ export class FaxService {
 		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
 	}
 
+	/** Says once, ever, that the move waits; the printer's folder keeps that it was said, only once it was shown. */
+	private tellMoveOnce(name: string): void {
+		const dir = path.join(this.d.dataDir, 'fax-printer');
+		const told = path.join(dir, 'move-asked');
+		if (fs.existsSync(told)) return;
+		if (!this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_move', { name }), () => this.d.openSettings())) return;
+		try {
+			fs.mkdirSync(dir, { recursive: true });
+			fs.writeFileSync(told, '');
+		} catch {
+			/* said again at the next start */
+		}
+	}
+
 	async start(): Promise<void> {
 		this.refreshTimer = setInterval(() => void this.refresh(), 10 * 60_000);
 		this.refreshTimer.unref();
@@ -168,16 +183,23 @@ export class FaxService {
 		this.link.stop();
 	}
 
-	async confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> {
+	async confirmQuit(ask: (count: number | null) => Promise<boolean>): Promise<boolean> {
 		this.quitting = true;
 		this.clearResumeRetry();
 		if (this.resumeAttempt) await this.resumeAttempt;
+		// The program at sign-in keeps its printouts when the app goes: nothing to ask
 		if (!this.link.running || this.link.background) return true;
+		let counts: { listed: number; pending: number } | null = null;
 		try {
-			const { listed, pending } = await this.link.quit('pause');
-			if (listed + pending === 0) return true;
-			if (await ask(listed + pending)) {
-				await this.link.quit('discard');
+			counts = await this.link.quit('pause');
+		} catch (err) {
+			// The program did not answer, or answers as another version does: how many wait is not known, not none
+			this.d.warn('fax.quit_failed', (err as Error).message.slice(0, 200));
+		}
+		try {
+			if (counts && counts.listed + counts.pending === 0) return true;
+			if (await ask(counts ? counts.listed + counts.pending : null)) {
+				if (counts) await this.link.quit('discard');
 				return true;
 			}
 		} catch (err) {
@@ -494,7 +516,7 @@ export class FaxService {
 		if (this.printoutsChanged) void this.readPrintouts();
 		this.status =
 			st.state === 'ready'
-				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background }
+				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background, ...(st.move ? { move: true } : {}) }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
 					: st.state === 'needs-admin' || st.state === 'no-spooler' || st.state === 'port-taken'
@@ -504,6 +526,9 @@ export class FaxService {
 			this.toldNeedsAdmin = true;
 			this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_needs_admin'), () => this.d.openSettings());
 		}
+		// The printer from before works and waits for an administrator's step (P140b): said once, ever;
+		// after that Settings has the row and its action
+		if (st.state === 'ready' && st.move && !admin) this.tellMoveOnce(st.name ?? PRINTER_NAME);
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}
 
@@ -736,12 +761,14 @@ export class FaxService {
 		this.notify(PRINTER_NAME, count === 1 ? tr('desktop.fax_printouts_lost_one') : tr('desktop.fax_printouts_lost_other', { count }));
 	}
 
-	private notify(title: string, body: string, onClick?: () => void): void {
-		if (!Notification.isSupported()) return;
+	/** Shows a notification: false where the system has none. */
+	private notify(title: string, body: string, onClick?: () => void): boolean {
+		if (!Notification.isSupported()) return false;
 		const n = new Notification({ title, body, silent: this.d.quiet(), icon: this.d.icon() });
 		this.notes.add(n);
 		n.on('click', () => onClick?.());
 		n.on('close', () => this.notes.delete(n));
 		n.show();
+		return true;
 	}
 }

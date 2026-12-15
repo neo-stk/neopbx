@@ -602,7 +602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [rest, fax]
+        part: [rest, fax, tryout]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
@@ -925,7 +925,7 @@ jobs:
   # host's ports to itself: install with --images-from, sign in, update,
   # stop the server alone, start, uninstall (install/test/e2e.sh)
   install:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'install')
     name: docker install from start to end
     # A system the installer supports (ubuntu-latest moved past them)
@@ -991,7 +991,7 @@ jobs:
   # servers of the test stack, every answer held against its golden and
   # against openapi.json, on SQLite and on PostgreSQL
   contract:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'contract')
     name: contract on ${{ matrix.db }}
     runs-on: ubuntu-latest
@@ -1027,7 +1027,7 @@ jobs:
   # server binary and the Asterisk tarball are built here as the publish
   # workflows build them, plus a second server build for the update
   native-install:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'native-install')
     name: native install on ${{ matrix.system }}
     runs-on: ubuntu-24.04
@@ -1125,7 +1125,7 @@ jobs:
 
   # The VM image, built, booted and updated (.github/workflows/vm-image.yml)
   vm-image:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vm-image')
     permissions:
       contents: read
@@ -1135,7 +1135,7 @@ jobs:
       keep-qcow2: ${{ github.event_name == 'workflow_dispatch' }}
 
   helm:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'helm')
     name: kubernetes chart and kind install
     runs-on: ubuntu-24.04
@@ -1599,7 +1599,7 @@ jobs:
   # armv7 as artifacts, its install script checked with ShellCheck and run
   # on systems that boot systemd (install/sbc/test.sh), on x86 and on ARM
   sbc:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sbc')
     name: gateway on ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
@@ -4133,11 +4133,12 @@ jobs:
 
       # Built for the booted simulator's architecture only (arm64). Most
       # runs take under 4 minutes; the slowest that passed took 13 minutes
-      # 23 seconds (Xcode alone 7 minutes on a busy runner).
+      # 23 seconds (Xcode alone 7 minutes on a busy runner). The script stops
+      # it after 17 minutes and says what it was waiting for (#1448).
       - name: The example app's call in the simulator
         working-directory: apps/mobile/packages/sip_core/example
         timeout-minutes: 20
-        run: flutter test integration_test/loopback_test.dart -d "${{ steps.sim.outputs.id }}"
+        run: ../native/sim_test.sh "${{ steps.sim.outputs.id }}" 1020
 
       # The command line tool of the hook's simulator build, run inside the
       # simulator; without the echo variants (see the macOS job).

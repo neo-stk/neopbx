@@ -4,7 +4,7 @@
  */
 
 import type { HotkeyAction, HotkeyError } from '../hotkey.ts';
-import type { FaxPrinterStatus } from '../fax/fax-view.ts';
+import { faxSetupAction, type FaxPrinterStatus } from '../fax/fax-view.ts';
 import { appApi, setUpTexts, type AppSettings, type CheckResult } from './app-api.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -215,7 +215,7 @@ async function main(): Promise<void> {
 		if (st.state === 'policy-off') box.checked = false;
 		const text =
 			st.state === 'ready'
-				? tr(st.background ? 'desktop.fax_state_background_ready' : 'desktop.fax_state_ready', { name: st.name })
+				? tr(st.move ? 'desktop.fax_state_move' : st.background ? 'desktop.fax_state_background_ready' : 'desktop.fax_state_ready', { name: st.name })
 				: st.state === 'stuck'
 					? tr('desktop.fax_state_stuck', { name: st.name })
 					: st.state === 'kept'
@@ -228,8 +228,9 @@ async function main(): Promise<void> {
 								? ''
 								: tr(FAX_STATE_KEY[st.state]);
 		$('fax-state').textContent = text;
-		$('fax-setup').hidden = !(st.state === 'missing' || st.state === 'needs-admin' || st.state === 'port-taken' || st.state === 'failed' || st.state === 'stuck' || st.state === 'storage-error');
-		$('fax-setup').textContent = st.state === 'stuck' ? tr('desktop.fax_remove') : tr('desktop.fax_setup');
+		const action = faxSetupAction(st);
+		$('fax-setup').hidden = action === null;
+		$('fax-setup').textContent = action === 'remove' ? tr('desktop.fax_remove') : tr('desktop.fax_setup');
 	};
 
 	const loadSettings = async () => {

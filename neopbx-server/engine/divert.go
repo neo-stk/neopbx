@@ -70,6 +70,15 @@ func (c *Call) divert(number, byExtensionID string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrTransferRefused, err)
 	}
+	// The destination resolves for a call someone else hands on (P147a);
+	// a refused divert leaves the call as it was.
+	was, taken := c.handedOn, false
+	c.handedOn = true
+	defer func() {
+		if !taken {
+			c.handedOn = was
+		}
+	}()
 	var app Application
 	switch d.Kind {
 	case DecideInternal:
@@ -86,6 +95,8 @@ func (c *Call) divert(number, byExtensionID string) error {
 	}
 	c.closeSegment("diverted")
 	c.state = CallRouting
+	// Someone else chose where the call goes now (P147a)
+	taken = true
 	if d.Kind == DecideInternal {
 		c.dest = d.Destination
 		if d.Destination.Kind == DestinationExtension {
@@ -149,8 +160,12 @@ func (c *Call) divertTo(dest Destination, byExtensionID string) error {
 			return ErrNotWaiting
 		}
 	}
+	// The destination resolves for a call someone else hands on (P147a)
+	was := c.handedOn
+	c.handedOn = true
 	app := c.e.cfg.Route(c, dest)
 	if app == nil {
+		c.handedOn = was
 		return ErrTransferRefused
 	}
 	if len(ownLegs) > 0 {

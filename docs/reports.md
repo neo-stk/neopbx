@@ -37,7 +37,8 @@ written from it. The call journal itself is in [calling.md](calling.md), the cal
   calls leave it out like every call a fax machine took.
 - Every other call has one of four **classes** by its outcome: answered; missed (`no_answer`,
   `busy`, `unavailable`); abandoned (`cancelled`: the caller hung up first); failed (everything
-  else, such as `no_route`, `trunks_failed`, `blocked`).
+  else, such as `no_route`, `trunks_failed`, `blocked`, and `interrupted`: the server stopped
+  while the call ran, so how it ended is not known).
 - A call belongs to its department (the caller's extension's, or the DID's for a call from outside).
   Reports by extension, queue, ring group and IVR menu belong to the department of that extension,
   queue, group or menu.

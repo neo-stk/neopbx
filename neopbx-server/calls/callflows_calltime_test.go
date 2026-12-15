@@ -228,3 +228,65 @@ func TestACallsTimeInAllItsFlowsEndsOnAsterisk(t *testing.T) {
 		t.Errorf("%d flow segments, the last %q", n, last)
 	}
 }
+
+// The agent login step through the real Asterisk (#544): Bob, an agent of
+// Support, calls a flow that logs him out of it and hears the goodbye of
+// the way for agents, and Support no longer counts him; Alice, who is no
+// agent there, takes the other way and hears its prompt.
+func TestACallFlowLogsTheCallingAgentOutOnAsterisk(t *testing.T) {
+	t.Parallel()
+	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
+	doc := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion, Limits: callflows.DefaultLimits,
+		Nodes: []callflows.Node{
+			{ID: "start", Type: callflows.TypeStart, Config: cfg(callflows.StartConfig{})},
+			{ID: "out", Type: callflows.TypeAgentLogin, Config: cfg(callflows.AgentLoginConfig{Action: "logout", QueueID: "q1"})},
+			{ID: "bye", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
+			{ID: "no", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "flow.enter_digits"}}})},
+		},
+		Edges: []callflows.Edge{{From: "start", Port: "next", To: "out"}, {From: "out", Port: "done", To: "bye"}, {From: "out", Port: "not_agent", To: "no"}}}
+	program, findings := callflows.Check(doc, callflows.Env{})
+	if callflows.HasErrors(findings) {
+		t.Fatalf("the flow has problems: %+v", findings)
+	}
+	m, attach := withQueues(t, support(nil))
+	runtime := &callflows.Runtime{Flows: flowStore{1: {Flow: callflows.Flow{ID: 1, DepartmentID: 1, PublishedVersion: 1}, Program: program}},
+		Speaker: callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{
+			"general.goodbye": flowByeTone, "flow.enter_digits": flowInputTone,
+		}}, AgentLogin: m.AgentLogin}
+	setup := internalFlowSetup()
+	setup.RunInEngine = func(config *engine.Config) func(*engine.Engine) {
+		start := attach(config)
+		config.Destinations.Register(callflows.Kind, runtime)
+		return start
+	}
+	pbx := startWith(t, setup, runtime)
+	ctx := pbx.Context()
+	state := func(ext string) queues.AgentState {
+		live, err := m.Live(ctx, "q1")
+		must(t, err)
+		for _, a := range live.Members {
+			if a.ExtensionID == ext {
+				return a.State
+			}
+		}
+		return ""
+	}
+	if s := state("bob"); s != queues.AgentAvailable {
+		t.Fatalf("bob starts %s", s)
+	}
+	bob, err := pbx.Phone("b1").Dial(ctx, "700")
+	must(t, err)
+	must(t, bob.WaitAnswered(ctx))
+	must(t, bob.Hears(ctx, flowByeTone))
+	if s := state("bob"); s != queues.AgentLoggedOut {
+		t.Errorf("after the flow bob is %s, want logged out", s)
+	}
+	alice, err := pbx.Phone("a1").Dial(ctx, "700")
+	must(t, err)
+	must(t, alice.WaitAnswered(ctx))
+	must(t, alice.Hears(ctx, flowInputTone))
+	if s := state("carol"); s != queues.AgentAvailable {
+		t.Errorf("carol is %s after alice's call, want available", s)
+	}
+	pbx.AssertIdle(ctx)
+}
