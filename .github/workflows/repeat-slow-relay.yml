@@ -1,0 +1,92 @@
+name: "repeat: slow registration"
+on:
+  push:
+    branches: [fix-asterisk-deferred-register-repeat, fix-asterisk-deferred-register-red]
+concurrency:
+  group: repeat
+  queue: max
+permissions:
+  contents: read
+  packages: read
+jobs:
+  repeat:
+    name: slow registration (rep ${{ matrix.rep }})
+    runs-on: ubuntu-latest   # the job's runner from ci.yml
+    timeout-minutes: 40      # the job's own from ci.yml
+    strategy:
+      fail-fast: false
+      max-parallel: 2        # 1 for a macOS runner
+      matrix:
+        rep: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - uses: ./.github/actions/go
+
+      - uses: ./.github/actions/ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # The image of this checkout's recipe: pulled when the build workflow
+      # published it, else built here with the registry's layer cache.
+      - name: Pull the Asterisk image
+        id: pull
+        run: |
+          . docker/asterisk/versions.env
+          image=$(docker/asterisk/ref.sh --image)
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "ref=$(docker/asterisk/ref.sh)" >> "$GITHUB_OUTPUT"
+          echo "version=$ASTERISK_VERSION" >> "$GITHUB_OUTPUT"
+          if docker pull --quiet "$image"; then
+            echo "pulled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pulled=false" >> "$GITHUB_OUTPUT"
+            echo "The registry has no $image yet; building it."
+          fi
+
+      - if: steps.pull.outputs.pulled != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build the Asterisk image
+        if: steps.pull.outputs.pulled != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/asterisk
+          target: image
+          platforms: linux/amd64
+          load: true
+          tags: ${{ steps.pull.outputs.image }}
+          build-args: |
+            RECIPE_REF=${{ steps.pull.outputs.ref }}
+            ASTERISK_VERSION=${{ steps.pull.outputs.version }}
+          cache-from: type=registry,ref=ghcr.io/neodeskapp/neopbx-asterisk:buildcache-amd64
+
+      - name: Tag the image for the tests
+        run: docker/asterisk/get.sh
+
+      - name: Hold the unregister open across the scheduled sign-in ten times
+        working-directory: neopbx-server
+        env:
+          NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+        run: |
+          go test -tags calls -timeout 32m -count=10 -v -run '^TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying$' ./calls
+
+      - name: Check cancellations, changed settings and the original twelve-second delay
+        if: success() || failure()
+        working-directory: neopbx-server
+        env:
+          NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+        run: |
+          go test -tags calls -count=1 -parallel=3 -v -run '^Test(ChangingThePasswordWhileTheUnregisterWaits|AnExplicitUnregisterCancelsTheDeferredSignIn|TheOriginalSlowUnregisterCompletesWithoutASecondUnregister)$' ./calls
+
+      - name: Test the ordinary sign-in, wrong settings and a silent provider on the patched image
+        if: github.ref_name == 'flaky-slow-relay-repeat' && (success() || failure()) && matrix.rep == 1
+        working-directory: neopbx-server
+        env:
+          NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+        run: |
+          go test -tags asterisk -count=1 -v -run '^TestRealAsteriskSendsARegisterAgain$' ./pbx
+          go test -tags calls -count=1 -v -run '^TestConnectionTestAgainstAsteriskAndTheCarrierSimulator$' ./calls

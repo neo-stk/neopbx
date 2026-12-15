@@ -636,6 +636,7 @@ func renderTrunks(cfg Config) *confWriter {
 			}
 			// Keep trying for good: a provider that refuses the login today
 			// may take it tomorrow.
+			w.setInt("max_random_initial_delay", 1)
 			w.setInt("retry_interval", 60)
 			w.setInt("forbidden_retry_interval", 300)
 			w.setInt("fatal_retry_interval", 300)

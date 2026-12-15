@@ -194,3 +194,238 @@ func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T)
 		t.Errorf("the live listener heard %v", regs)
 	}
 }
+
+func TestChangingThePasswordWhileTheUnregisterWaits(t *testing.T) {
+	t.Parallel()
+	sb := sandbox.Get(t)
+	var relay *slowRelay
+	p := calls.Start(t, calls.Setup{
+		Extensions:   outsideUsers(),
+		Carrier:      &carriersim.Options{},
+		PhoneTimeout: 10 * time.Minute,
+		Peers:        []string{sb.IP},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, nil)
+		},
+		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+			relay = newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, 12*time.Second)
+			for i := range cfg.Trunks {
+				if cfg.Trunks[i].ID == calls.TrunkRegistration {
+					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, relay.Port()
+				}
+			}
+			return nil
+		},
+	})
+	ctx := p.WaitRegistered()
+	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
+	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
+	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
+	waitRegistered := func(within time.Duration) pbx.RegistrationLine {
+		t.Helper()
+		deadline := time.Now().Add(within)
+		for {
+			reg, err := svc.RegistrationNow(ctx, resource)
+			must(t, err)
+			if reg.Status == "Registered" && reg.Next > 12 {
+				return reg
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the line is not registered after %s: %+v", within, reg)
+			}
+			time.Sleep(time.Second)
+		}
+	}
+	// The first registration, through the slow relay.
+	waitRegistered(60 * time.Second)
+
+	must(t, svc.RefreshRegistration(ctx, resource))
+	limit := time.Now().Add(25 * time.Second)
+	for {
+		relay.mu.Lock()
+		count := len(relay.unregisters)
+		relay.mu.Unlock()
+		if count == 2 {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatal("the challenge was not answered")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	change := func(password string) {
+		_, err := p.Reconfigure(ctx, func(cfg *astconf.Config) {
+			for index := range cfg.Trunks {
+				if cfg.Trunks[index].ID == calls.TrunkRegistration {
+					cfg.Trunks[index].Password = password
+				}
+			}
+		})
+		must(t, err)
+	}
+	change("test-only-wrong-password")
+	limit = time.Now().Add(45 * time.Second)
+	for {
+		reg, err := svc.RegistrationNow(ctx, resource)
+		must(t, err)
+		if reg.Status == "Rejected" && reg.Next > 12 {
+			t.Log("new settings refused as expected")
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatalf("deferred registration did not use the changed settings: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+	change(p.Carrier.RegistrationPassword())
+	must(t, svc.RefreshRegistration(ctx, resource))
+	waitRegistered(60 * time.Second)
+}
+func TestAnExplicitUnregisterCancelsTheDeferredSignIn(t *testing.T) {
+	t.Parallel()
+	sb := sandbox.Get(t)
+	var relay *slowRelay
+	p := calls.Start(t, calls.Setup{
+		Extensions:   outsideUsers(),
+		Carrier:      &carriersim.Options{},
+		PhoneTimeout: 10 * time.Minute,
+		Peers:        []string{sb.IP},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, nil)
+		},
+		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+			relay = newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, 12*time.Second)
+			for i := range cfg.Trunks {
+				if cfg.Trunks[i].ID == calls.TrunkRegistration {
+					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, relay.Port()
+				}
+			}
+			return nil
+		},
+	})
+	ctx := p.WaitRegistered()
+	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
+	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
+	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
+	waitRegistered := func(within time.Duration) pbx.RegistrationLine {
+		t.Helper()
+		deadline := time.Now().Add(within)
+		for {
+			reg, err := svc.RegistrationNow(ctx, resource)
+			must(t, err)
+			if reg.Status == "Registered" && reg.Next > 12 {
+				return reg
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the line is not registered after %s: %+v", within, reg)
+			}
+			time.Sleep(time.Second)
+		}
+	}
+	// The first registration, through the slow relay.
+	waitRegistered(60 * time.Second)
+
+	must(t, svc.RefreshRegistration(ctx, resource))
+	limit := time.Now().Add(25 * time.Second)
+	for {
+		relay.mu.Lock()
+		count := len(relay.unregisters)
+		relay.mu.Unlock()
+		if count == 2 {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatal("the challenge was not answered")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	_, err := p.Asterisk.CLI(ctx, "pjsip send unregister "+resource)
+	must(t, err)
+	limit = time.Now().Add(25 * time.Second)
+	for {
+		reg, err := svc.RegistrationNow(ctx, resource)
+		must(t, err)
+		if reg.Status == "Unregistered" {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatalf("unregister did not finish: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+	for deadline := time.Now().Add(12 * time.Second); time.Now().Before(deadline); {
+		reg, err := svc.RegistrationNow(ctx, resource)
+		must(t, err)
+		if reg.Status != "Unregistered" {
+			t.Fatalf("sign-in resumed after explicit unregister: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+}
+func TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister(t *testing.T) {
+	t.Parallel()
+	sb := sandbox.Get(t)
+	var relay *slowRelay
+	p := calls.Start(t, calls.Setup{
+		Extensions:   outsideUsers(),
+		Carrier:      &carriersim.Options{},
+		PhoneTimeout: 10 * time.Minute,
+		Peers:        []string{sb.IP},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, nil)
+		},
+		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+			relay = newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, 12*time.Second)
+			for i := range cfg.Trunks {
+				if cfg.Trunks[i].ID == calls.TrunkRegistration {
+					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, relay.Port()
+				}
+			}
+			return nil
+		},
+	})
+	ctx := p.WaitRegistered()
+	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
+	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
+	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
+	waitRegistered := func(within time.Duration) pbx.RegistrationLine {
+		t.Helper()
+		deadline := time.Now().Add(within)
+		for {
+			reg, err := svc.RegistrationNow(ctx, resource)
+			must(t, err)
+			if reg.Status == "Registered" && reg.Next > 12 {
+				return reg
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the line is not registered after %s: %+v", within, reg)
+			}
+			time.Sleep(time.Second)
+		}
+	}
+	// The first registration, through the slow relay.
+	waitRegistered(60 * time.Second)
+
+	must(t, svc.RefreshRegistration(ctx, resource))
+	limit := time.Now().Add(25 * time.Second)
+	for {
+		relay.mu.Lock()
+		count := len(relay.unregisters)
+		relay.mu.Unlock()
+		if count == 2 {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatal("the challenge was not answered")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	reg := waitRegistered(90 * time.Second)
+	relay.mu.Lock()
+	count := len(relay.unregisters)
+	relay.mu.Unlock()
+	if count != 2 {
+		t.Fatalf("extra unregister transactions: %d", count)
+	}
+	t.Logf("registered again without another CLI command: %+v", reg)
+}
