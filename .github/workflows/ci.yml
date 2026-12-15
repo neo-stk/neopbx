@@ -270,60 +270,35 @@ jobs:
           echo "jobs=$(python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))' <"$RUNNER_TEMP/jobs.txt")" >>"$GITHUB_OUTPUT"
           echo "native_systems=$(python3 -I .github/ci/jobs.py --native-systems --event "$GITHUB_EVENT_NAME" <"$RUNNER_TEMP/changed.txt")" >>"$GITHUB_OUTPUT"
 
+  static:
+    needs: changes
+    uses: ./.github/workflows/static.yml
+    with:
+      jobs: ${{ needs.changes.outputs.jobs }}
+
   checks:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'checks')
-    name: repo checks
+    name: repo tests
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      # Change both together: the SHA-256 of the linux_x64 tarball is in
-      # gitleaks_<version>_checksums.txt of the release.
-      GITLEAKS_VERSION: 8.24.3
-      GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
 
-      - name: Install Gitleaks
-        run: |
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
-          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
-          sudo install -m 0755 "$RUNNER_TEMP/gitleaks" /usr/local/bin/gitleaks
-          gitleaks version
-
-      - name: Look for secrets in the files
-        run: gitleaks detect --source . --no-git --redact --config .github/gitleaks.toml --exit-code 1
-
-      # The files every part adds to: whole, sorted where they must be, no
-      # name twice; and the merge driver for them (.github/merge)
-      - name: openapi.json, commands.json and the language files, and their merge driver
-        run: |
-          python3 -I .github/merge/check.py
-          python3 -I -m unittest discover -s .github/merge -t .github/merge
+      - name: Test the merge driver
+        run: python3 -I -m unittest discover -s .github/merge -t .github/merge
 
       # The rules of which jobs a pull request runs, the table above and
       # the verdict of "CI passed" (.github/ci)
       - name: The path rules and the verdict of CI passed
         run: python3 -I -m unittest discover -s .github/ci -t .github/ci
 
-      # Every job that runs Gradle sets it up with .github/actions/gradle
-      - name: Gradle's set-up in every job that runs it
-        run: |
-          python3 -I .github/actions/gradle/check.py
-          python3 -I -m unittest discover -s .github/actions/gradle -t .github/actions/gradle
+      - name: Test the Gradle setup checks
+        run: python3 -I -m unittest discover -s .github/actions/gradle -t .github/actions/gradle
 
       - uses: ./.github/actions/go
-
-      - name: Every version file names the version in VERSION
-        working-directory: neopbx-server
-        run: go run ./cmd/repotool bump-version --verify
-
-      - name: The parity ledger is generated from its data and names tests that exist
-        working-directory: neopbx-server
-        run: go run ./cmd/repotool parity --check
 
       # The workflows' triggers and permissions, the JavaScript allow list:
       # the repository tool's tests read .github, so a change there needs
@@ -332,27 +307,11 @@ jobs:
         working-directory: neopbx-server
         run: go test -count=1 ./cmd/repotool/...
 
-      # The phone farm (neopbx-server/phonefarm). The calls through a real
-      # Asterisk build only with the tag "calls". They skip here, but they
-      # must keep compiling.
-      - name: The phone farm's go vet with the calls tag
-        working-directory: neopbx-server
-        run: go vet -tags calls ./phonefarm/...
-
       # The self-tests use real sockets and timing. Running them several
       # times in a row shows a flaky test before it reaches main.
       - name: The phone farm's self-tests, five times in a row
         working-directory: neopbx-server
         run: go test -race -count=5 ./phonefarm/...
-
-      # The Docker install's scripts and files: ShellCheck, the scripts' own
-      # tests, and the pins the image and the compose file must agree on
-      - name: ShellCheck of the install scripts
-        run: |
-          docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
-            -x install/*.sh install/test/*.sh docker/entrypoint.sh docker/healthcheck.sh \
-            appliance/*.sh appliance/test/*.sh appliance/rootfs/usr/lib/neopbx-appliance/*
 
       - name: The install scripts' tests
         run: |
@@ -362,35 +321,11 @@ jobs:
           install/test/release.sh
           appliance/test/unit.sh
 
-      - name: The image builds the web app with the Node.js of .node-version
-        run: |
-          want=$(tr -d '[:space:]' < .node-version)
-          got=$(sed -n 's/^ARG NODE_VERSION=//p' docker/Dockerfile)
-          if [ "$got" != "$want" ]; then
-            echo "docker/Dockerfile has ARG NODE_VERSION=$got, .node-version says $want."
-            echo "Change both, and the node image's digest in the Dockerfile with them."
-            exit 1
-          fi
-
-      - name: compose.yml runs the Asterisk image of this checkout
-        run: |
-          want=$(docker/asterisk/ref.sh)
-          got=$(sed -n 's/.*ASTERISK_TAG:-\([^}]*\)}.*/\1/p' install/compose.yml)
-          if [ "$got" != "$want" ]; then
-            echo "install/compose.yml runs Asterisk $got, docker/asterisk/ref.sh says $want."
-            echo "Set the default of ASTERISK_TAG in install/compose.yml to $want."
-            exit 1
-          fi
-
-      - name: compose.yml reads
-        run: docker compose -f install/compose.yml config --quiet
-
       # The mobile push relay (relay, its own Go module)
-      - name: Build, vet and test the relay
+      - name: Build and test the relay
         working-directory: relay
         run: |
           go build ./cmd/neopbx-relay
-          go vet ./...
           go test -race ./...
 
       - name: Build the relay image
@@ -399,7 +334,7 @@ jobs:
   go:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'go')
-    name: go vet and test (${{ matrix.part }})
+    name: go test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The packages' tests with the race detector take 40 to 50 minutes of
@@ -416,22 +351,6 @@ jobs:
           fetch-depth: 1
 
       - uses: ./.github/actions/go
-
-      - name: gofmt
-        if: matrix.part == 'rest-1'
-        working-directory: neopbx-server
-        run: |
-          files=$(gofmt -l .)
-          if [ -n "$files" ]; then
-            echo "Not formatted with gofmt:"
-            echo "$files"
-            exit 1
-          fi
-
-      - name: go vet
-        if: matrix.part == 'rest-1'
-        working-directory: neopbx-server
-        run: go vet ./...
 
       # The console package runs on both databases in two halves in the job
       # "go store on PostgreSQL and checks"; alone it takes more than Go's
@@ -559,7 +478,7 @@ jobs:
           fi
 
   asterisk:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'asterisk')
     name: asterisk build and smoke test
     runs-on: ubuntu-latest
@@ -636,9 +555,6 @@ jobs:
         if: steps.changed.outputs.build == 'true'
         run: docker/asterisk/test/smoke.sh neopbx-asterisk:dev
 
-  # The web console: lint and formatting, the npm audit, svelte-check and
-  # the build in one leg, the unit tests (which read the server's language
-  # files too) in the other
   web:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'web')
@@ -649,8 +565,8 @@ jobs:
       fail-fast: false
       matrix:
         check:
-          - name: lint, audit, type check and build
-            run: npm run lint && npx -y npm@11.6.2 audit --audit-level=high && npm run check && npm run build
+          - name: audit, type check and build
+            run: npx -y npm@11.6.2 audit --audit-level=high && npm run check && npm run build
           - name: unit tests
             run: npx vitest run
     defaults:
@@ -676,7 +592,7 @@ jobs:
         run: eval "$CHECK"
 
   calls:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'calls')
     name: calls through Asterisk (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -686,7 +602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [rest, fax]
+        part: [rest, fax, tryout]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
@@ -761,7 +677,7 @@ jobs:
   # sandbox's internal network, with the engine, the console and the phone
   # farm in the test process (docs/web-caller.md)
   browser-calls:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'browser-calls')
     name: browser calls through Asterisk
     runs-on: ubuntu-latest
@@ -855,7 +771,7 @@ jobs:
   # split by Playwright's --shard, the fixture server's runs in part 1, the
   # Firefox runs in parts 2 and 3. As one job it took 17 to 20 minutes.
   e2e:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'e2e')
     name: browser tests against a seeded server (${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
@@ -1009,7 +925,7 @@ jobs:
   # host's ports to itself: install with --images-from, sign in, update,
   # stop the server alone, start, uninstall (install/test/e2e.sh)
   install:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'install')
     name: docker install from start to end
     # A system the installer supports (ubuntu-latest moved past them)
@@ -1075,7 +991,7 @@ jobs:
   # servers of the test stack, every answer held against its golden and
   # against openapi.json, on SQLite and on PostgreSQL
   contract:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'contract')
     name: contract on ${{ matrix.db }}
     runs-on: ubuntu-latest
@@ -1111,7 +1027,7 @@ jobs:
   # server binary and the Asterisk tarball are built here as the publish
   # workflows build them, plus a second server build for the update
   native-install:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'native-install')
     name: native install on ${{ matrix.system }}
     runs-on: ubuntu-24.04
@@ -1209,7 +1125,7 @@ jobs:
 
   # The VM image, built, booted and updated (.github/workflows/vm-image.yml)
   vm-image:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vm-image')
     permissions:
       contents: read
@@ -1219,7 +1135,7 @@ jobs:
       keep-qcow2: ${{ github.event_name == 'workflow_dispatch' }}
 
   helm:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'helm')
     name: kubernetes chart and kind install
     runs-on: ubuntu-24.04
@@ -1268,7 +1184,7 @@ jobs:
         run: deploy/helm/test/kind.sh "$SERVER" "$ASTERISK"
 
   meetings:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'meetings')
     name: meetings through the SFU
     runs-on: ubuntu-latest
@@ -1354,7 +1270,7 @@ jobs:
   # printer on Linux (docs/desktop-fax.md): ipptool's IPP Everywhere tests,
   # the app printing through a real CUPS, and the deb taking it out
   apps:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'apps')
     name: desktop app and browser extension on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -1575,7 +1491,7 @@ jobs:
   # fake phone system, a second account refused, signing out, and on
   # Windows uninstalling
   desktop-fax:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-fax')
     name: fax printer of the installed app on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -1666,7 +1582,7 @@ jobs:
   # armv7 as artifacts, its install script checked with ShellCheck and run
   # on systems that boot systemd (install/sbc/test.sh), on x86 and on ARM
   sbc:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sbc')
     name: gateway on ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
@@ -1722,7 +1638,7 @@ jobs:
   # seeded test stack and phonefarm. Runs on pull requests only when the package
   # or the server/stack parts it reads change.
   mobile-call-engine:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-call-engine')
     name: mobile call engine
     runs-on: ubuntu-latest
@@ -1834,7 +1750,7 @@ jobs:
   # and tests, Android Auto Kotlin unit tests (Car App Library app-testing +
   # Robolectric) and unsigned Android debug APK build.
   mobile-car-android:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-car-android')
     name: mobile car (Android)
     runs-on: ubuntu-latest
@@ -1906,7 +1822,7 @@ jobs:
   # CarPlay scene, runs Swift unit tests on an iOS Simulator, and builds the
   # unsigned example app with NEOPBX_ENABLE_CARPLAY=0 and =1.
   mobile-car-ios:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-car-ios')
     name: mobile car (iOS)
     runs-on: macos-latest
@@ -2078,7 +1994,7 @@ jobs:
   # Real two-way call inside two Electron desktop app instances through a real
   # Asterisk and seeded NeoPBX server (issue #527, docs/test-stack.md)
   desktop-calls:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-calls')
     name: desktop calls through Asterisk
     runs-on: ubuntu-latest
@@ -2251,7 +2167,7 @@ jobs:
   # instrumented tests on an Android emulator. Runs on pull requests only when
   # the package changed, and on nightly/manual runs.
   mobile-telecom-android:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-telecom-android')
     name: mobile telecom on Android
     runs-on: ubuntu-latest
@@ -2332,7 +2248,7 @@ jobs:
   # Mobile telecom plugin on iOS (docs/mobile-telecom.md): unsigned simulator
   # build of the example app and Swift unit tests on the iOS simulator.
   mobile-telecom-ios:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-telecom-ios')
     name: mobile telecom on iOS
     runs-on: macos-latest
@@ -2390,12 +2306,12 @@ jobs:
 
   # The phone app (apps/mobile, docs/mobile.md). A pull request runs it only
   # when the app or a file it reads changed; the nightly run and a run by
-  # hand always do. checks: format, analyze, the generated files, unit,
+  # hand always do. checks: the generated files, unit,
   # widget and golden tests. android: a debug build and the sign-in on an
   # emulator against a seeded server, with the screenshots. ios: a simulator
   # build without signing.
   mobile:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile')
     name: phone app (${{ matrix.part }})
     runs-on: ${{ matrix.os }}
@@ -2403,7 +2319,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # On main (after a merge) the checks part alone: format, analyzer,
+        # On main (after a merge) the checks part alone:
         # unit and golden tests
         include: ${{ fromJSON(github.event_name == 'push' && '[{"part":"checks","os":"ubuntu-latest"}]' || '[{"part":"checks","os":"ubuntu-latest"},{"part":"android","os":"ubuntu-latest"}]') }}
     defaults:
@@ -2450,13 +2366,6 @@ jobs:
       - name: The API client from openapi.json
         working-directory: apps/mobile
         run: dart run tool/gen_api.dart
-
-      - name: Formatted, and the analyzer finds nothing
-        if: matrix.part == 'checks'
-        working-directory: apps/mobile
-        run: |
-          sh tool/format.sh --check
-          flutter analyze --fatal-infos
 
       - name: The generated files are current (tokens, languages)
         working-directory: apps/mobile
@@ -2598,7 +2507,7 @@ jobs:
   # NeoPBX server, Asterisk 24 and phonefarm: checks two-way audio by frequency,
   # hold, resume, DTMF, hang up and an incoming call from a farm phone.
   mobile-calling-android:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-calling-android')
     name: mobile calling (Android)
     runs-on: ubuntu-latest
@@ -2860,7 +2769,7 @@ jobs:
   # against the fake server and carries microphone audio over WebRTC
   # (tool/ci_desktop_smoke.sh).
   desktop-app:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-app')
     name: desktop app (${{ matrix.part }})
     runs-on: ${{ matrix.os }}
@@ -3127,7 +3036,7 @@ jobs:
   # started and removed on this runner, the rpm on Fedora
   # (tool/ci_desktop_packages.sh). Beside the desktop app's job, not after it.
   desktop-packages:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-packages')
     name: desktop packages (${{ matrix.part }})
     runs-on: ${{ matrix.os }}
@@ -3222,7 +3131,7 @@ jobs:
   # room and a voicemail, each from the car's screen on an emulator, against
   # the test stack and the phone farm (apps/mobile/integration_test/car_test.dart).
   mobile-car-e2e-android:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-car-e2e-android')
     name: mobile car end to end (Android)
     runs-on: ubuntu-latest
@@ -3470,7 +3379,7 @@ jobs:
           pkill -f "Xvfb :99" >/dev/null 2>&1 || true
 
   mobile-push-android:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-push-android')
     name: mobile push (Android)
     runs-on: ubuntu-latest
@@ -3741,7 +3650,7 @@ jobs:
   # (docs/mobile-car.md): the normal build has no CarPlay scene and links
   # neither CarPlay nor Intents.
   mobile-ios:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mobile-ios')
     name: phone app (ios)
     runs-on: macos-latest
@@ -3800,7 +3709,7 @@ jobs:
   # The desktop app's smoke test on macOS against the fake NeoPBX
   # (apps/mobile/tool/ci_desktop_smoke.sh)
   desktop-app-macos:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'desktop-app-macos')
     name: desktop app (macos)
     runs-on: macos-latest
@@ -3846,7 +3755,7 @@ jobs:
 
   # The Electron desktop app's unsigned dmg (docs/apps.md)
   apps-macos:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'apps-macos')
     name: desktop app and browser extension on macos-latest
     runs-on: macos-latest
@@ -3904,7 +3813,7 @@ jobs:
   # self-test, Dart through FFI, and the example app's call over the
   # loopback with the engine the build hook built and bundled.
   sip-core-linux:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-linux')
     name: sip core on Linux
     runs-on: ubuntu-latest
@@ -3998,7 +3907,7 @@ jobs:
           xvfb-run -a flutter test integration_test -d linux
 
   sip-core-macos:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-macos')
     name: sip core on macOS
     runs-on: macos-latest
@@ -4050,7 +3959,7 @@ jobs:
           flutter test integration_test -d macos
 
   sip-core-windows:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-windows')
     name: sip core on Windows
     runs-on: windows-latest
@@ -4104,7 +4013,7 @@ jobs:
           flutter test integration_test -d windows
 
   sip-core-android:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-android')
     name: sip core on Android
     runs-on: ubuntu-latest
@@ -4164,7 +4073,7 @@ jobs:
             .github/emulator/bounded.sh 600 apps/mobile/packages/sip_core/native/test/android-trust.sh "$(find apps/mobile/packages/sip_core/example/.dart_tool -path '*sipcore-android-x86_64*/prefix' -type d | head -1)"
 
   sip-core-ios:
-    needs: changes
+    needs: [changes, static]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sip-core-ios')
     name: sip core on iOS
     runs-on: macos-latest
@@ -4207,11 +4116,12 @@ jobs:
 
       # Built for the booted simulator's architecture only (arm64). Most
       # runs take under 4 minutes; the slowest that passed took 13 minutes
-      # 23 seconds (Xcode alone 7 minutes on a busy runner).
+      # 23 seconds (Xcode alone 7 minutes on a busy runner). The script stops
+      # it after 17 minutes and says what it was waiting for (#1448).
       - name: The example app's call in the simulator
         working-directory: apps/mobile/packages/sip_core/example
         timeout-minutes: 20
-        run: flutter test integration_test/loopback_test.dart -d "${{ steps.sim.outputs.id }}"
+        run: ../native/sim_test.sh "${{ steps.sim.outputs.id }}" 1020
 
       # The command line tool of the hook's simulator build, run inside the
       # simulator; without the echo variants (see the macOS job).
@@ -4234,9 +4144,27 @@ jobs:
           $native/trusttest.sh after "$RUNNER_TEMP/trust" xcrun simctl spawn "$sim" "$PWD/$cli"
 
   passed:
-    needs: [changes, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
+    needs: [changes, static, checks, go, go-foundation, asterisk, web, calls, browser-calls, contract, e2e, install, native-install, vm-image, helm, meetings, apps, desktop-fax, sbc, mobile-call-engine, desktop-calls, mobile-telecom-android, mobile-telecom-ios, mobile-car-android, mobile-car-ios, mobile, mobile-calling-android, mobile-car-e2e-android, mobile-push-android, desktop-app, desktop-packages, mobile-ios, desktop-app-macos, apps-macos, sip-core-linux, sip-core-macos, sip-core-windows, sip-core-android, sip-core-ios]
     if: always()
     name: CI passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The script comes from the run's own commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: .github/ci
+
+      - name: Sum up the parts
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 -I .github/ci/passed.py
+
+  report:
+    needs: passed
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+    name: report CI issues on main
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -4245,7 +4173,7 @@ jobs:
       issues: write
     steps:
       - name: Open or update the issue of a failed nightly run
-        if: github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+        if: github.event_name == 'schedule' && needs.passed.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -4268,7 +4196,7 @@ jobs:
       # The run of a merge: one issue per failing check, with the range of
       # its first bad commit; a passing check closes its issue
       - name: Open, update or close the issues of failing checks on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !cancelled()
+        if: github.event_name == 'push' && !cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -4276,8 +4204,3 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
         run: python3 -I .github/ci/main_issues.py
-
-      - name: Sum up the parts
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: python3 -I .github/ci/passed.py
