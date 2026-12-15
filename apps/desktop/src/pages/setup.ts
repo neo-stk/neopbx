@@ -4,7 +4,7 @@
  */
 
 import type { HotkeyAction, HotkeyError } from '../hotkey.ts';
-import type { FaxPrinterStatus } from '../fax/fax-view.ts';
+import { faxSetupAction, type FaxPrinterStatus } from '../fax/fax-view.ts';
 import { appApi, setUpTexts, type AppSettings, type CheckResult } from './app-api.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -224,8 +224,9 @@ async function main(): Promise<void> {
 								? ''
 								: tr(FAX_STATE_KEY[st.state]);
 		$('fax-state').textContent = text;
-		$('fax-setup').hidden = !(st.state === 'missing' || st.state === 'needs-admin' || st.state === 'failed' || st.state === 'stuck' || st.state === 'storage-error' || (st.state === 'ready' && !!st.move));
-		$('fax-setup').textContent = st.state === 'stuck' ? tr('desktop.fax_remove') : tr('desktop.fax_setup');
+		const action = faxSetupAction(st);
+		$('fax-setup').hidden = action === null;
+		$('fax-setup').textContent = action === 'remove' ? tr('desktop.fax_remove') : tr('desktop.fax_setup');
 	};
 
 	const loadSettings = async () => {

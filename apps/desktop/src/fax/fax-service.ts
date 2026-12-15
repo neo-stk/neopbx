@@ -143,18 +143,18 @@ export class FaxService {
 		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
 	}
 
-	/** True the first time only: the printer's folder keeps that the move was asked for. */
-	private tellMoveOnce(): boolean {
+	/** Says once, ever, that the move waits; the printer's folder keeps that it was said, only once it was shown. */
+	private tellMoveOnce(name: string): void {
 		const dir = path.join(this.d.dataDir, 'fax-printer');
 		const told = path.join(dir, 'move-asked');
-		if (fs.existsSync(told)) return false;
+		if (fs.existsSync(told)) return;
+		if (!this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_move', { name }), () => this.d.openSettings())) return;
 		try {
 			fs.mkdirSync(dir, { recursive: true });
 			fs.writeFileSync(told, '');
 		} catch {
-			return false;
+			/* said again at the next start */
 		}
-		return true;
 	}
 
 	async start(): Promise<void> {
@@ -375,9 +375,7 @@ export class FaxService {
 		}
 		// The printer from before works and waits for an administrator's step (P140b): said once, ever;
 		// after that Settings has the row and its action
-		if (st.state === 'ready' && st.move && !admin && this.tellMoveOnce()) {
-			this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_move', { name: st.name ?? PRINTER_NAME }), () => this.d.openSettings())
-		}
+		if (st.state === 'ready' && st.move && !admin) this.tellMoveOnce(st.name ?? PRINTER_NAME);
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}
 
@@ -593,12 +591,14 @@ export class FaxService {
 		this.notify(PRINTER_NAME, count === 1 ? tr('desktop.fax_printouts_lost_one') : tr('desktop.fax_printouts_lost_other', { count }));
 	}
 
-	private notify(title: string, body: string, onClick?: () => void): void {
-		if (!Notification.isSupported()) return;
+	/** Shows a notification: false where the system has none. */
+	private notify(title: string, body: string, onClick?: () => void): boolean {
+		if (!Notification.isSupported()) return false;
 		const n = new Notification({ title, body, silent: this.d.quiet(), icon: this.d.icon() });
 		this.notes.add(n);
 		n.on('click', () => onClick?.());
 		n.on('close', () => this.notes.delete(n));
 		n.show();
+		return true;
 	}
 }

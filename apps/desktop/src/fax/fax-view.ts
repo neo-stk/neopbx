@@ -19,6 +19,15 @@ export type FaxPrinterStatus =
 	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'profile-mismatch' | 'signed-out' | 'off' | 'policy-off' | 'busy' | 'storage-error' }
 	| { state: 'failed'; message: string };
 
+/** The one action Settings offers for the printer's state, if any: set it up, or remove it. */
+export function faxSetupAction(st: FaxPrinterStatus): 'setup' | 'remove' | null {
+	if (st.state === 'stuck') return 'remove';
+	if (st.state === 'missing' || st.state === 'needs-admin' || st.state === 'failed' || st.state === 'storage-error') return 'setup';
+	// P140b: the printer works and waits for the administrator's move
+	if (st.state === 'ready' && st.move) return 'setup';
+	return null;
+}
+
 export function faxSetupFailure(message: string): FaxPrinterStatus {
 	if (message === 'registration_not_saved') return { state: 'storage-error' };
 	return message === 'profile_mismatch' ? { state: 'profile-mismatch' } : { state: 'failed', message };
