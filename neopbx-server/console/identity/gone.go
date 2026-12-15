@@ -209,6 +209,9 @@ type entryAccount struct {
 // CheckEntries runs the check once (see the top of this file).
 func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now time.Time) (Checked, error) {
 	var out Checked
+	if err := FillDNKeys(ctx, db, now); err != nil {
+		return out, err
+	}
 	set, err := LoadDirectory(ctx, db)
 	if err != nil {
 		return out, err
@@ -276,6 +279,13 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		return out, err
 	}
 	ownedElsewhere(list, answers)
+	for i, a := range list {
+		// An account without a DN (its entry was released) has no entry
+		// to ask for: it is gone until an admin binds it (BindEntry)
+		if a.dn == "" {
+			answers[i] = ldap.EntryAnswer{State: ldap.EntryMissing}
+		}
+	}
 	gone := 0
 	for index, account := range list {
 		if !account.active {
@@ -435,13 +445,11 @@ func follow(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAns
 		if !moved {
 			return nil
 		}
-		var taken int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND lower(external_id) = lower(?)`,
-			a.id, ans.DN).Scan(&taken); err != nil || taken > 0 {
+		if taken, err := dnTaken(ctx, tx, a.id, ans.DN); err != nil || taken {
 			return err
 		}
-		if ok, err := claim(ctx, tx, `UPDATE accounts SET external_id = ?, updated_at = ? WHERE id = ? AND external_id = ?`,
-			ans.DN, store.TimeValue(now), a.id, a.dn); err != nil || !ok {
+		if ok, err := claim(ctx, tx, `UPDATE accounts SET external_id = ?, directory_dn_key = ?, updated_at = ? WHERE id = ? AND external_id = ?`,
+			ans.DN, ldap.DNKey(ans.DN), store.TimeValue(now), a.id, a.dn); err != nil || !ok {
 			return err
 		}
 		done = true

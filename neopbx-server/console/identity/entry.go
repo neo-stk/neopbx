@@ -187,9 +187,9 @@ func BindEntry(ctx context.Context, db *store.DB, sealer *auth.Sealer, username,
 			}
 			return nil
 		}
-		if _, err := tx.Exec(ctx, `UPDATE accounts SET external_id = ?, directory_entry_id = ?, directory_gone_since = NULL,
+		if _, err := tx.Exec(ctx, `UPDATE accounts SET external_id = ?, directory_dn_key = ?, directory_entry_id = ?, directory_gone_since = NULL,
 			directory_unchecked_since = NULL, directory_unchecked_late = 0, updated_at = ? WHERE id = ?`,
-			dn, entryID, store.TimeValue(now), a.ID); err != nil {
+			dn, ldap.DNKey(dn), entryID, store.TimeValue(now), a.ID); err != nil {
 			return err
 		}
 		ended, err := lifecycle.EndCredentials(ctx, tx, a.ID, now)

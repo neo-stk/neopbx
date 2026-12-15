@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/auth/ldap"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -97,16 +98,115 @@ func TestAnEntryMovedOntoAGoneAccountsDNDisablesThatAccount(t *testing.T) {
 		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM accounts WHERE lower(external_id) = lower(?)`, ownershipDN(1)).Scan(&holders); err != nil || holders != 1 {
 			t.Errorf("%d accounts hold one DN: %v", holders, err)
 		}
+
+		// The way out: an admin lets the disabled account's entry go, and the
+		// moved person's next sign-in takes it
+		owner = app.login("olivia", ownerPassword, "192.0.2.215")
+		if a := owner.do("POST", fmt.Sprintf("/api/users/%d/directory-entry/release", goneID), nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("release without a step-up: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("POST", fmt.Sprintf("/api/users/%d/directory-entry/release", goneID), nil).want(t, 200, "release the gone account's entry")
+		moved.do("POST", "/api/auth/login", map[string]any{"username": "u0000", "password": dirPassword}).want(t, 200, "the moved person signs in")
+		if me := moved.do("GET", "/api/me", nil).want(t, 200, "me").data(); me["username"] != "u0000" {
+			t.Fatalf("signed in as %v", me["username"])
+		}
+		var dn, goneDN, status string
+		if err := db.QueryRow(t.Context(), `SELECT external_id FROM accounts WHERE username = 'u0000'`).Scan(&dn); err != nil || !strings.EqualFold(dn, ownershipDN(1)) {
+			t.Errorf("the moved person's DN: %q %v", dn, err)
+		}
+		if err := db.QueryRow(t.Context(), `SELECT external_id, status FROM accounts WHERE username = 'u0001'`).Scan(&goneDN, &status); err != nil ||
+			goneDN != "" || status != "disabled" {
+			t.Errorf("the gone account after the release: %q %s %v", goneDN, status, err)
+		}
+		if entries := auditActions(t, owner, "account.directory_entry_released"); len(entries) != 1 {
+			t.Errorf("%d audit entries for the release", len(entries))
+		}
+		// An active account keeps its entry
+		if a := owner.do("POST", fmt.Sprintf("/api/users/%d/directory-entry/release", ownerIDOf(t, db, "u0000")), nil); a.status != 409 ||
+			a.code() != "directory_release_needs_disabled" {
+			t.Errorf("release of an active account: %d %s", a.status, a.raw)
+		}
 	})
 }
 
-// Two directory accounts never hold one DN, whatever writes it.
+func ownerIDOf(t *testing.T, db *store.DB, name string) int64 {
+	t.Helper()
+	var id int64
+	if err := db.QueryRow(t.Context(), `SELECT id FROM accounts WHERE username = ?`, name).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// An ID value that a colleague's entry carries too (a writable attribute)
+// disables nobody: only the owner's own entry, found by its ID at an ID-less
+// account's DN, makes that account gone.
+func TestAnIDTwoEntriesShareDisablesNobody(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		app, directory := ownershipDirectory(t, db, 2)
+		directory.Put(person(ownershipDN(0), "u0000", dirPassword, "entryUUID", uuidOf(1)))
+		directory.Put(person(ownershipDN(1), "u0001", dirPassword, "entryUUID", uuidOf(1)))
+		run := entryJob(t, app, db)
+		for _, what := range []string{"first", "second", "third"} {
+			if got := run(what); len(got.Waiting)+len(got.Disabled) != 0 {
+				t.Fatalf("%s run: waiting %v, disabled %v", what, got.Waiting, got.Disabled)
+			}
+		}
+		checkDirectoryID(t, db, "u0000", "entryuuid:"+uuidOf(1))
+		checkDirectoryID(t, db, "u0001", "")
+	})
+}
+
+// Two directory accounts never hold one DN, in any spelling: the key of
+// every spelling of one entry is the same, and it is unique.
 func TestTwoDirectoryAccountsCannotHoldOneDN(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		ownershipDirectory(t, db, 2)
-		_, err := db.Exec(t.Context(), `UPDATE accounts SET external_id = ? WHERE username = 'u0000'`, strings.ToUpper(ownershipDN(1)))
+		spaced := "UID=u0001, ou=People,  dc=fernhill, dc=test"
+		if ldap.DNKey(spaced) != ldap.DNKey(ownershipDN(1)) || !ldap.SameDN(spaced, ownershipDN(1)) {
+			t.Fatal("two spellings of one DN have two keys")
+		}
+		_, err := db.Exec(t.Context(), `UPDATE accounts SET external_id = ?, directory_dn_key = ? WHERE username = 'u0000'`, spaced, ldap.DNKey(spaced))
 		if err == nil {
 			t.Fatal("a second account took a directory DN")
+		}
+	})
+}
+
+// Directory accounts that held one DN in two spellings before the key:
+// the older keeps it, the later one lets it go with an audit entry and a
+// line on the directory settings page, and the job then treats it as gone.
+func TestASharedDNGoesToTheOlderAccount(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		app, directory := ownershipDirectory(t, db, 2)
+		directory.Put(person(ownershipDN(0), "u0000", dirPassword, "", ""))
+		// u0001 holds u0000's DN in another spelling, as before the key
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET directory_dn_key = '' WHERE identity_source = 'ldap'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET external_id = ? WHERE username = 'u0001'`, "UID=u0000, OU=people, dc=fernhill, dc=test"); err != nil {
+			t.Fatal(err)
+		}
+		run := entryJob(t, app, db)
+		if got := run("first"); len(got.Waiting) != 1 || got.Waiting[0] != "u0001" {
+			t.Fatalf("the account that let its DN go is not gone: %+v", got)
+		}
+		if got := run("second"); len(got.Disabled) != 1 || got.Disabled[0] != "u0001" {
+			t.Fatalf("the account that let its DN go is not disabled: %+v", got)
+		}
+		var dn string
+		if err := db.QueryRow(t.Context(), `SELECT external_id FROM accounts WHERE username = 'u0000'`).Scan(&dn); err != nil || dn != ownershipDN(0) {
+			t.Errorf("the older account's DN: %q %v", dn, err)
+		}
+		owner := app.login("olivia", ownerPassword, "192.0.2.214")
+		entries := auditActions(t, owner, "account.directory_entry_released")
+		if len(entries) != 1 || entries[0]["details"].(map[string]any)["reason"] != "shared_dn" {
+			t.Errorf("audit of the release: %v", entries)
+		}
+		released := owner.do("GET", "/api/settings/ldap", nil).want(t, 200, "directory").data()["released_accounts"].([]any)
+		if len(released) != 1 || released[0].(map[string]any)["username"] != "u0001" || released[0].(map[string]any)["reason"] != "shared_dn" {
+			t.Errorf("the directory settings list %v", released)
 		}
 	})
 }

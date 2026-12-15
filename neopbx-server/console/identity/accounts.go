@@ -274,8 +274,8 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 			}
 		}
 	}
-	id, ok, err := accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND external_id <> '' AND lower(external_id) = lower(?)`,
-		p.ExternalID)
+	id, ok, err := accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND external_id <> ''
+		AND (directory_dn_key = ? OR (directory_dn_key = '' AND lower(external_id) = lower(?)))`, ldap.DNKey(p.ExternalID), p.ExternalID)
 	if err != nil {
 		return authn.Account{}, false, err
 	}
@@ -293,14 +293,6 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 			StoredID: a.DirectoryEntryID, SignInID: p.EntryID}
 	}
 	return a, true, nil
-}
-
-// dnTaken reports whether another directory account has the DN.
-func dnTaken(ctx context.Context, q store.Querier, account int64, dn string) (bool, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND external_id <> ''
-		AND lower(external_id) = lower(?)`, account, dn).Scan(&n)
-	return n > 0, err
 }
 
 // Outcome says what Account did, for the audit entry of the sign-in.
@@ -439,6 +431,11 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 				first, last, ext, store.TimeValue(now), a.ID); err != nil {
 				return authn.Account{}, out, err
 			}
+			if p.Source == authn.SourceLDAP {
+				if err := setDNKey(ctx, tx, a.ID, ext); err != nil {
+					return authn.Account{}, out, err
+				}
+			}
 			if email != a.Email || confirmed != a.EmailConfirmed {
 				if err := authn.SetEmail(ctx, tx, a.ID, email, confirmed, now); err != nil {
 					return authn.Account{}, out, err
@@ -482,6 +479,11 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 	}
 	if err != nil {
 		return authn.Account{}, out, err
+	}
+	if p.Source == authn.SourceLDAP {
+		if err := setDNKey(ctx, tx, id, p.ExternalID); err != nil {
+			return authn.Account{}, out, err
+		}
 	}
 	if err := learnEntryID(ctx, tx, id, "", p.EntryID); err != nil {
 		return authn.Account{}, out, err
