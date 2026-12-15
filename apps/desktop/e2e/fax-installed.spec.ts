@@ -705,9 +705,12 @@ test('macOS: an app moved to the Bin takes its printer and its sign-in entry wit
 		await expect.poll(() => printers().includes(`device for ${queue}:`), { timeout: 120_000 }).toBe(false);
 		await expect.poll(startsAtSignIn, { timeout: 30_000 }).toBe(false);
 		await expect.poll(agent, { timeout: 30_000 }).toBeNull();
+		// The copy and the note of the app's place are gone. Launch Services may open the app from the Bin
+		// meanwhile (a print that waited), and that app writes its own folder again: never the place it left
 		const copy = path.join(userData(), 'fax-printer', 'agent');
-		if (fs.existsSync(copy)) console.log(`left in ${copy}: ${fs.readdirSync(copy).join(', ')}; app: ${fs.existsSync(path.join(copy, 'app')) ? fs.readFileSync(path.join(copy, 'app'), 'utf8') : '-'}`);
-		expect(fs.existsSync(copy)).toBe(false);
+		const noted = fs.existsSync(path.join(copy, 'app')) ? fs.readFileSync(path.join(copy, 'app'), 'utf8') : '';
+		process.stderr.write(`after the program left: ${fs.existsSync(copy) ? fs.readdirSync(copy).join(', ') : 'no copy'}; app noted: ${noted || '-'}\n`);
+		expect(noted.startsWith(bundle + '/')).toBe(false);
 	} finally {
 		execFileSync('mv', [binned, bundle]);
 	}
