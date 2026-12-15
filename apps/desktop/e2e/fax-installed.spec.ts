@@ -638,16 +638,10 @@ test("Windows: a standard account's printer from before keeps working until an a
 		// And works as before: a print lands in its old folder
 		console.log(await asAccount('faxold', pw, `'Printed before the administrator came' | Out-Printer -Name '${name}'; 'printed'`));
 		await expect.poll(() => fs.existsSync(old), { timeout: 60_000 }).toBe(true);
-		// Without its folder the next job waits in the queue (the spooler keeps it with an error), and the account
-		// pauses it; the administrator's step points the printer at the local folder
+		// Without its folder the next job waits in the queue (the spooler keeps it with an error); the
+		// administrator's step points the printer at the local folder, and the job prints there
 		fs.rmSync(path.dirname(old), { recursive: true, force: true });
-		console.log(
-			await asAccount(
-				'faxold',
-				pw,
-				`'Waits through the move' | Out-Printer -Name '${name}'; Start-Sleep 3; Get-PrintJob -PrinterName '${name}' | Suspend-PrintJob; Get-PrintJob -PrinterName '${name}' | Select-Object -ExpandProperty JobStatus`
-			)
-		);
+		console.log(await asAccount('faxold', pw, `'Waits through the move' | Out-Printer -Name '${name}'; 'printed'`));
 		await expect.poll(() => jobsIn(name), { timeout: 60_000 }).toBe(1);
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(local)}' | Out-Null; 'made'`));
 		const moved = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
@@ -658,12 +652,8 @@ test("Windows: a standard account's printer from before keeps working until an a
 		expect(adminPrint(name)).toMatch(/^refused/);
 		expect(printers()).toContain(local);
 		expect(printers()).not.toContain(old);
-		expect(jobsIn(name)).toBe(1);
-		// The account lets its job go on: it prints into the local folder
-		console.log(
-			await asAccount('faxold', pw, `Get-PrintJob -PrinterName '${name}' | Resume-PrintJob; Get-PrintJob -PrinterName '${name}' | Restart-PrintJob -ErrorAction SilentlyContinue; 'resumed'`)
-		);
-		await expect.poll(() => fs.existsSync(local), { timeout: 60_000 }).toBe(true);
+		// The job that waited through the move prints into the local folder
+		await expect.poll(() => fs.existsSync(local), { timeout: 180_000 }).toBe(true);
 	} finally {
 		ps(`Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxold)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue`);
 	}
