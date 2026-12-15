@@ -3989,6 +3989,7 @@ jobs:
           bin="$RUNNER_TEMP/trixie/prefix/bin"
           $NATIVE/selftest.sh docker run --rm --network none --entrypoint /b/sipcore-cli -v "$bin:/b:ro" neopbx-asterisk:dev
           docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev mwi
+          docker run --rm --network none --entrypoint /b/sipcore-patches-test -v "$bin:/b:ro" neopbx-asterisk:dev hears
 
       # TLS without a CA file trusts the system's store (src/trust.c): a
       # throwaway authority is refused until it is in the image's store,
