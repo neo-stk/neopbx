@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
 )
@@ -92,6 +93,79 @@ func TestSignInSettingsFromATokenNeedTheServerSetting(t *testing.T) {
 		}
 		if notices != 3 {
 			t.Errorf("the owner got %d notices for three changes by a token", notices)
+		}
+	})
+}
+
+// A token's change of the mail relay is told to the owners through the
+// relay as it was, before the change takes effect, also when the token
+// turns mail off; when that notice cannot go out, the change is refused
+// and the relay stays (P151).
+func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, admins := mailServer(t, db)
+		tokens := mailtest.Start(t, mailtest.Options{NoStartTLS: true})
+		owner := s.setup()
+		configureMail(t, owner, admins)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		script := s.client("192.0.2.141")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning",
+			"permissions": []string{"server.config"}}).want(t, 201, "token").data()["token"].(string)
+		toTokens := map[string]any{"host": tokens.Host, "port": tokens.Port, "security": "none", "username": "",
+			"from_address": "pbx@fernhill-it.example"}
+		s.deliver()
+		notices := func(fake *mailtest.Server, from int) int {
+			n := 0
+			for _, m := range fake.Mails()[from:] {
+				if got := readMail(t, m); got.to == "olivia@fernhill-it.example" && got.subject == "An API token changed where sign-ins go" {
+					n++
+				}
+			}
+			return n
+		}
+		host := func() string { return owner.do("GET", "/api/settings/mail", nil).data()["host"].(string) }
+
+		// The administrator's relay refuses the notice: the change is refused
+		admins.RejectRecipients("550 5.1.1 no such user")
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+			t.Fatalf("relay change whose notice was refused: %d %s", a.status, a.raw)
+		}
+		if host() != admins.Host || len(tokens.Mails()) != 0 {
+			t.Fatalf("the relay changed although the owners were not told: %s", host())
+		}
+		admins.RejectRecipients("")
+
+		// The change itself: the notice is at the administrator's relay as
+		// soon as the answer is, and never at the token's
+		before := len(admins.Mails())
+		script.do("PUT", "/api/settings/mail", toTokens).want(t, 200, "relay by a token")
+		if got := notices(admins, before); got != 1 {
+			t.Errorf("the administrator's relay got %d notices of the change", got)
+		}
+		s.deliver()
+		if got := notices(tokens, 0); got != 0 {
+			t.Errorf("the token's relay got %d notices of its own change", got)
+		}
+
+		// Mail off by a token is told through the relay it turns off
+		owner.stepUp(ownerPassword)
+		configureMail(t, owner, admins)
+		before = len(admins.Mails())
+		script.do("PUT", "/api/settings/mail", map[string]any{"host": "", "from_address": "pbx@fernhill-it.example"}).want(t, 200, "mail off by a token")
+		if got := notices(admins, before); got != 1 {
+			t.Errorf("mail off by a token: the owners got %d notices", got)
+		}
+		// With mail off the owners cannot be told, so a token sets no relay
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+			t.Errorf("relay by a token while mail is off: %d %s", a.status, a.raw)
+		}
+		if host() != "" {
+			t.Errorf("a token set a relay while mail was off: %s", host())
 		}
 	})
 }

@@ -163,6 +163,19 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.mail_password_required", "mail_password_required")
 		return
 	}
+	// The owners hear of a token's relay change through the relay as it
+	// is, before the change takes effect, or the change does not happen
+	// (P151): a notice sent after it would go through the new relay.
+	if relayByToken {
+		if err := signinsettings.NotifyNow(ctx, h.d, h.a, r, signinsettings.AreaMail, old); err != nil {
+			if !errors.Is(err, signinsettings.ErrNoticeNotSent) {
+				routeutil.Internal(w, r, "notice", err)
+				return
+			}
+			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.relay_notice_not_sent", kit.Vars{"reason": oneLine(err.Error())}), "relay_notice_not_sent")
+			return
+		}
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := h.d.Mail.Save(ctx, tx, set); err != nil {
 			return err
@@ -176,9 +189,6 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Mail.Wake()
-	if relayByToken {
-		signinsettings.Notify(ctx, h.d, h.a, r, signinsettings.AreaMail)
-	}
 	kit.OK(w, r, h.view(set))
 }
 

@@ -9,11 +9,15 @@ package signinsettings
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
+	"net/mail"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -77,14 +81,68 @@ func Guard(d *kit.Deps, a *authn.Service, area string) kit.Middleware {
 // Notify mails every active owner that an API token changed the area. The
 // audit log has the change itself, with the token as its way in.
 func Notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) {
-	p := authn.From(r)
-	if p == nil || p.Token == nil || d.Store == nil {
-		return
-	}
-	rows, err := d.Store.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id`, auth.RoleOwner)
+	notices, err := notices(ctx, d, a, r, area)
 	if err != nil {
 		logging.Logf("api", "WARN: owners for the settings notice: %v", err)
 		return
+	}
+	sender := securitymail.New(d)
+	for _, n := range notices {
+		if _, err := sender.Queue(ctx, d.Store, n); err != nil {
+			logging.Logf("api", "WARN: queue the settings notice: %v", err)
+		}
+	}
+	sender.Wake()
+}
+
+// ErrNoticeNotSent is NotifyNow's answer when the owners could not be told.
+var ErrNoticeNotSent = errors.New("the owners' notice was not sent")
+
+// NotifyNow mails every active owner with an address that an API token
+// is changing the area, at once and through the mail settings given,
+// before the change takes effect. A relay change by a token must reach
+// the owners through the relay as it was (P151), so it fails with
+// ErrNoticeNotSent when mail is off there, no owner has an address, or
+// the mail server refuses one of the mails.
+func NotifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string, through pbxmail.Settings) error {
+	if !through.Configured() {
+		return fmt.Errorf("%w: mail is off", ErrNoticeNotSent)
+	}
+	notices, err := notices(ctx, d, a, r, area)
+	if err != nil {
+		return err
+	}
+	sender := securitymail.New(d)
+	sent := 0
+	for _, n := range notices {
+		if to, err := mail.ParseAddress(n.Account.Email); err != nil || to.Address != n.Account.Email {
+			continue
+		}
+		m, err := sender.Render(n)
+		if err != nil {
+			return err
+		}
+		if err := d.Mail.SendNow(ctx, through, m); err != nil {
+			return fmt.Errorf("%w: %v", ErrNoticeNotSent, err)
+		}
+		sent++
+	}
+	if sent == 0 {
+		return fmt.Errorf("%w: no owner has an email address", ErrNoticeNotSent)
+	}
+	return nil
+}
+
+// notices are the settings notices for every active owner, for a token's
+// request.
+func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) ([]securitymail.Notice, error) {
+	p := authn.From(r)
+	if p == nil || p.Token == nil || d.Store == nil {
+		return nil, nil
+	}
+	rows, err := d.Store.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id`, auth.RoleOwner)
+	if err != nil {
+		return nil, err
 	}
 	var owners []int64
 	for rows.Next() {
@@ -100,18 +158,16 @@ func Notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request,
 	if set, err := a.Settings(ctx); err == nil {
 		base = set.PublicURL
 	}
-	sender := securitymail.New(d)
+	var out []securitymail.Notice
 	for _, id := range owners {
 		owner, found, err := authn.GetAccount(ctx, d.Store, id)
 		if err != nil || !found {
 			continue
 		}
-		if _, err := sender.Queue(ctx, d.Store, securitymail.Notice{Kind: securitymail.KindSettingsByToken, Account: owner,
-			Name: p.Token.Name, By: p.Account.Username, Method: area, BaseURL: base, At: a.Now()}); err != nil {
-			logging.Logf("api", "WARN: queue the settings notice: %v", err)
-		}
+		out = append(out, securitymail.Notice{Kind: securitymail.KindSettingsByToken, Account: owner,
+			Name: p.Token.Name, By: p.Account.Username, Method: area, BaseURL: base, At: a.Now()})
 	}
-	sender.Wake()
+	return out, nil
 }
 
 // status remembers the answer's status code.
