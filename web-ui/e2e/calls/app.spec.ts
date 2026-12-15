@@ -270,3 +270,38 @@ test('the call screen shows the connection only when it goes bad, and how long a
 	await far.do('hangup');
 	await expectCallState(page, id, 'ended');
 });
+
+// P84 (#1883): with the microphone blocked an emergency call goes out
+// anyway; the call screen says the emergency service can't hear you, and
+// its one button turns the microphone on during the call.
+test('an emergency call goes out with the microphone blocked and the call screen turns it on', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const w = window as unknown as { micAllowed: boolean };
+		w.micAllowed = false;
+		const md = navigator.mediaDevices;
+		const open = md.getUserMedia.bind(md);
+		md.getUserMedia = (c) =>
+			w.micAllowed ? open(c) : Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+	});
+	await openApp(page);
+	const operator = phone('operator');
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.locator('.np-call-button').click();
+	const id = await newestCallId(page);
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await incoming.do('hears-silence');
+	const note = page.getByRole('status').filter({ hasText: "the emergency service can't hear you" });
+	await expect(note).toBeVisible();
+	await shot(page, 'emergency-microphone-off');
+	await page.evaluate(() => ((window as unknown as { micAllowed: boolean }).micAllowed = true));
+	await note.getByRole('button', { name: 'Turn on microphone' }).click();
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	await expect(note).toHaveCount(0);
+	await incoming.do('hangup');
+	await expectCallState(page, id, 'ended');
+});
