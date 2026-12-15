@@ -195,11 +195,18 @@ spool in its own folder, and Windows setup refuses it with `state: "failed"` and
 `message: "profile_mismatch"`; Settings says to start NeoPBX without `--profile`. With `--account`
 the program takes the other account's folders from its profile.
 
-A printer set up before the spool moved (its port in the roaming AppData) moves at the program's
-next start: a printout left in the old folder is taken first, and the old printer goes only while
-nothing waits in it. With jobs still held in it the program keeps using it and moves at a later
-start, so nothing printed is lost. The account removes the old printer with its own right to,
-then the set-up asks for the administrator once, as for a new printer, and removes the old port.
+A printer set up before the spool moved (its port in the roaming AppData) keeps working as before
+(P140b): the program goes on using it and its old folder until an administrator's step points it
+at the local folder with `Set-Printer -PortName`. The printer itself stays, with its queue and
+whatever waits in it. The program tries that step with the account's own rights at every start,
+which works for an administrator without a prompt; a standard account sees once, in a
+notification at the first start after the update, "NeoPBX Fax works as before. An administrator
+sets it up once more to finish an update.", and after that the same sentence in Settings with
+**Set up the printer**, which asks for elevation once. Cancelled, the printer goes on as it was.
+Once moved, a printout left in the old folder moves along and is taken first, the old folders go,
+and the step removes the old port. Only where the roaming AppData is redirected to a share, where
+the old printer never worked, the printer counts as not set up yet, and the administrator's set-up
+points that old printer at the local folder too instead of adding a second one.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
 ## How to print to fax
@@ -401,6 +408,6 @@ Electron uses the [web caller's sender](web-caller.md).
 | `apps/desktop/tests/unit/fax-quit.test.ts` | Quitting while printouts wait asks once, with how many, Go back first |
 | `web-ui/tests/unit/fax/printouts.test.ts` | The web caller's side: nothing without the app's bridge, a printout as a TIFF file named without a path, waiting ones said once and opened only when asked, the ids the sender lets go, Discard through the app |
 | CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server (its web caller built from the branch) and a fake second system, the printer in a real CUPS, documents printed with `lp`, the web caller's sender driven like a person (pages, a page opened large enough to read and back to the sender, number refused as the server refuses it, a second printout joined, cover page), a printout opening the sender while the web caller shows another tab and the window is in the tray, the fax checked page by page in the server's PDF of it, landscape and Letter, printouts that waited offered and never opened by themselves (right after the printer started, and at sign-in after printing while signed out), signing out takes the printer away; removing the deb takes the queues out |
-| CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`, whose page stands in for the web caller's sender over the same bridge: the printer in the system, a print from Out-Printer or `lp` into the sender and to the system, three printouts joined into one fax, printouts made while the app was closed offered once it runs, a second account of the computer refused, signing out and back in, uninstalling on Windows |
+| CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`, whose page stands in for the web caller's sender over the same bridge: the printer in the system, a print from Out-Printer or `lp` into the sender and to the system, three printouts joined into one fax, printouts made while the app was closed offered once it runs, a second account of the computer refused, signing out and back in, uninstalling on Windows; on Windows a printer from before pointed at the local folder by an administrator's app at its first start, with a job held in its queue and a printout from the old folder, and a standard account's printer from before that keeps printing into its old folder until the administrator's step moves it with a job waiting |
 | `neopbx-server/console/fax_routes_test.go` | `sendable=true` in two departments |
 | `neopbx-server/calls/fax_printed_test.go`, CI job `calls` | A fax printed to the printer on to the carrier: an A4 letter and a Letter page on its side printed in a row and joined into one fax, the printer's TIFF sent through Asterisk to the carrier simulator's fax peer over T.38 and as audio, every page compared row by row with what the printer made ([call-tests.md](call-tests.md)) |
