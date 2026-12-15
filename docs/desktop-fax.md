@@ -364,7 +364,16 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   `neopbx-fax-printer remove --dir <folder> --admin`. The elevated set-up step sets the descriptor
   once, as its last step after adding or re-pointing the printer; a later elevated step on such a
   printer first adds full rights for the administrators to its descriptor, then sets the account's
-  again at its end.
+  again at its end. A step cut off between the two (a crash, a closed window) leaves the
+  administrators able to print: the program reads its printer's descriptor (the account may read
+  it), counts such a printer as not set up, and the next elevated set-up step puts the account's
+  descriptor back. A printer with the descriptor from before is changed by the step of P140b.
+- Besides the account, two others may print to its printer, each for a reason: the system, without
+  whose print right Windows does not create the printer (a print of the system is taken out and
+  said once, never offered), and the account's own app containers (`AC`, Windows' default for
+  printers, which grants nothing beyond what the account itself may). The elevated move of P140b
+  takes a printer from before only when no other account may print to it, these and the
+  administrators of a cut-off step aside.
 - On Windows the printouts go into the account's own local AppData folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the
