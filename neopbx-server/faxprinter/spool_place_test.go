@@ -32,6 +32,12 @@ func TestTheSpoolFileIsInTheLocalAppDataForTheAppsOwnFolder(t *testing.T) {
 			t.Fatalf("another account's folder (profile's local %q): %s, want %s", local, got, want)
 		}
 	}
+	// An administrator naming another account's folder without the account: that folder's profile, never
+	// the administrator's own local folder (which would point the step at the administrator's printer)
+	adminLocal := filepath.Join("C", "Users", "admin", "AppData", "Local")
+	if got, want := LocalSpoolFile(other, filepath.Join("C", "Users", "admin", "AppData", "Roaming"), adminLocal), filepath.Join(samLocal, "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
+		t.Fatalf("another account's folder named by an administrator: %s, want %s", got, want)
+	}
 	// #1765: a roaming folder on a share, named for another account by an administrator: the account's
 	// local folder in its profile, the one the elevated step takes, never one on the share
 	shared := filepath.Join("server", "homes", "bob", "AppData", "Roaming", "NeoPBX", "fax-printer")

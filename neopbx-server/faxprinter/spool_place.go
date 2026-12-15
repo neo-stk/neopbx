@@ -24,8 +24,9 @@ func LocalSpoolFile(dir, roaming, local string) string {
 		return filepath.Join(local, "NeoPBX", "fax-printer", "spool", "printout.pdf")
 	}
 	// A profile's own roaming folder, also another account's (an administrator's
-	// set-up or removal for it) and one redirected to a share: the account's
-	// local folder in its profile when it is known, else the same profile's
+	// set-up or removal for it): the same profile's local folder. One outside the
+	// computer's profiles (redirected to a share): the account's local folder in
+	// its profile, when it is known
 	clean := filepath.Clean(dir)
 	parts := []string{"fax-printer", "NeoPBX", "Roaming", "AppData"}
 	up := clean
@@ -35,7 +36,7 @@ func LocalSpoolFile(dir, roaming, local string) string {
 		}
 		up = filepath.Dir(up)
 	}
-	if local != "" {
+	if local != "" && !strings.EqualFold(filepath.Dir(up), filepath.Dir(filepath.Dir(filepath.Dir(local)))) {
 		return filepath.Join(local, "NeoPBX", "fax-printer", "spool", "printout.pdf")
 	}
 	return filepath.Join(up, "AppData", "Local", "NeoPBX", "fax-printer", "spool", "printout.pdf")
