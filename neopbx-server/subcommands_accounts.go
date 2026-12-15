@@ -159,7 +159,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, localActor(), auditlog.Entry{Action: "account.password_reset_locally", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, localActor(), a.ID, auditlog.Entry{Action: "account.password_reset_locally", TargetType: "account",
 			TargetID: fmt.Sprint(a.ID), Details: map[string]any{"username": a.Username, "second_factor_removed": *dropFactor}})
 	})
 	if err != nil {
