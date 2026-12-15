@@ -4121,7 +4121,7 @@ jobs:
       - name: The example app's call in the simulator
         working-directory: apps/mobile/packages/sip_core/example
         timeout-minutes: 20
-        run: ../tool/sim_test.sh "${{ steps.sim.outputs.id }}" 1020
+        run: ../native/sim_test.sh "${{ steps.sim.outputs.id }}" 1020
 
       # The command line tool of the hook's simulator build, run inside the
       # simulator; without the echo variants (see the macOS job).
