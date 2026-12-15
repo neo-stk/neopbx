@@ -221,14 +221,19 @@ func (e errElsewhere) Error() string { return "the printer at sign-in runs on " 
 func stopAgent(dir string, discard bool) error {
 	a := liveAgent(dir)
 	if a == nil {
-		// Nothing answers: done, unless a program holds the folder and does not answer here
-		if held, host := lockHeldElsewhere(dir); held {
+		// Nothing answers: done, unless a program holds the folder and does not answer here. One that was
+		// just asked to quit lets go of it as it ends
+		for range 50 {
+			held, host := lockHeldElsewhere(dir)
+			if !held {
+				return nil
+			}
 			if host != "" {
 				return errElsewhere{host}
 			}
-			return errors.New("the printer at sign-in does not answer")
+			time.Sleep(100 * time.Millisecond)
 		}
-		return nil
+		return errors.New("the printer at sign-in does not answer")
 	}
 	url := fmt.Sprintf("http://127.0.0.1:%d/app/agent/quit", a.Port)
 	if discard {
@@ -247,6 +252,13 @@ func stopAgent(dir string, discard bool) error {
 	}
 	for range 100 {
 		if _, err := os.Stat(agentFile(dir)); os.IsNotExist(err) {
+			// And it lets go of the folder as it ends, so a next one can start
+			for range 50 {
+				if held, _ := lockHeldElsewhere(dir); !held {
+					break
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
 			return nil
 		}
 		time.Sleep(50 * time.Millisecond)
