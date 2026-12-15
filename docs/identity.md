@@ -78,7 +78,7 @@ its own DN.
 
 A DN belongs to one directory account, in every spelling of it: the server keeps
 `accounts.directory_dn_key`, the one spelling `ldap.SameDN` reduces a DN to, unique (migration
-0071), and the job's follow, the sign-in and `forget-directory-entry` compare by it. The job does not
+0072), and the job's follow, the sign-in and `forget-directory-entry` compare by it. The job does not
 move an account to a DN another account has, and a sign-in that would do so is refused with
 `account_signs_in_otherwise`. When the account that holds the DN is disabled (the gone account
 above), an admin whose `account.edit` reaches the whole server (a system role, not a department

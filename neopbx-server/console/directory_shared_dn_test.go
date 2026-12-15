@@ -102,7 +102,7 @@ func TestDNKeysAreFilledAtTheStart(t *testing.T) {
 		directory.Put(person(ownershipDN(0), "u0000", dirPassword, "entryUUID", uuidOf(1)))
 		directory.Put(person(ownershipDN(1), "u0001", dirPassword, "", ""))
 		entryJob(t, app, db)("learn one id")
-		// As right after migration 0071: no keys. u0002 holds u0001's DN in
+		// As right after migration 0072: no keys. u0002 holds u0001's DN in
 		// another spelling, as before the keys
 		if _, err := db.Exec(t.Context(), `UPDATE accounts SET directory_dn_key = ''`); err != nil {
 			t.Fatal(err)

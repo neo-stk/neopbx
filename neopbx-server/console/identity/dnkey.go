@@ -18,7 +18,7 @@ import (
 
 // A directory account's DN belongs to one account. accounts.directory_dn_key
 // holds ldap.DNKey of the DN, the one spelling every spelling of the same
-// entry shares, under a unique index (migration 0071): the sign-in, the
+// entry shares, under a unique index (migration 0072): the sign-in, the
 // job's follow and BindEntry compare by it, as SameDN does.
 
 // ReleasedKey is the server_config row with the directory accounts whose
