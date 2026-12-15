@@ -37,13 +37,22 @@ case "$1" in
         lpadmin -x "$q" || true
       done
     fi
-    # The fax printer at each account's sign-in goes too (P94), and the copies running now end
+    # The fax printer at each account's sign-in goes too (P94, P145): its autostart entry or systemd
+    # user service, as the account, and the copies running now end, also those of the program the
+    # account's folder keeps (NeoPBX/fax-printer/agent)
     getent passwd | while IFS=: read -r account _ uid _ _ home _; do
       [ "$uid" != 0 ] && [ -n "$home" ] || continue
       entry="$home/.config/autostart/org.neopbx.fax-printer.desktop"
-      [ -f "$entry" ] || continue
-      runuser -u "$account" -- rm -f -- "$entry"
+      unit="$home/.config/systemd/user/org.neopbx.fax-printer.service"
+      [ -f "$entry" ] && runuser -u "$account" -- rm -f -- "$entry"
+      if [ -f "$unit" ]; then
+        if [ -S "/run/user/$uid/bus" ]; then
+          runuser -u "$account" -- env XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user disable --now org.neopbx.fax-printer.service >/dev/null 2>&1 || true
+        fi
+        runuser -u "$account" -- rm -f -- "$unit"
+      fi
     done
     pkill -f '^/opt/${sanitizedProductName}/resources/fax-printer/neopbx-fax-printer run --background( |$)' || true
+    pkill -f '/NeoPBX/fax-printer/agent/neopbx-fax-printer run --background( |$)' || true
     ;;
 esac
