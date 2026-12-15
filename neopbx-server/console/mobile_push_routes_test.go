@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -250,6 +251,74 @@ func TestMobilePushThroughConsoleRelayAndProviders(t *testing.T) {
 			t.Fatalf("no pending fax item: %v", faxItems)
 		}
 		mobile.Fax(nil, 78, time.Now())
+
+		// The app's notification settings turn faxes off: the registration
+		// says so, and no fax wake leaves the server for these phones, nor
+		// a pending item; voicemail still wakes them (#1527)
+		for _, p := range []struct {
+			id, password string
+			platforms    []protocol.Platform
+		}{
+			{android, androidPassword, []protocol.Platform{protocol.Android}},
+			{ios, iosPassword, []protocol.Platform{protocol.IOSVoIP, protocol.IOSAlert}},
+		} {
+			phone.headers["X-Neopbx-Sip-Password"] = p.password
+			credential := firstCredential
+			if p.id == ios {
+				credential = protocol.Handle() + protocol.Handle()
+			}
+			for _, platform := range p.platforms {
+				token := strings.Repeat("a"+p.id, 32)
+				if platform != protocol.Android {
+					token = strings.Repeat("0a", 32)
+				}
+				body := pushRegistration(platform, token, credential)
+				for _, bad := range [][]protocol.Kind{{protocol.IncomingCall}, {protocol.Fax, protocol.Fax}, {"chat"}} {
+					body.AlertsOff = bad
+					phone.do("PUT", "/api/me/devices/"+p.id+"/push", body).want(t, 400, fmt.Sprint("alerts off ", bad))
+				}
+				body.AlertsOff = []protocol.Kind{protocol.Fax}
+				phone.do("PUT", "/api/me/devices/"+p.id+"/push", body).want(t, 200, "faxes off")
+			}
+		}
+		appleBefore, googleBefore := len(apple.Requests()), len(google.Requests())
+		mobile.Fax([]int64{benID}, 79, time.Now())
+		mobile.Voicemail(num, 2, time.Now())
+		waitMobile(t, "voicemail alert with faxes off", func() bool {
+			for _, r := range apple.Requests()[appleBefore:] {
+				if strings.Contains(string(r.Body), "push_voicemail") {
+					return true
+				}
+			}
+			return false
+		})
+		// The registered phone (online) keeps its faxes on; the two others
+		// turned them off
+		for _, r := range apple.Requests()[appleBefore:] {
+			if strings.Contains(string(r.Body), "push_fax") {
+				t.Errorf("a fax wake went to the iPhone with faxes off: %s", r.Body)
+			}
+		}
+		faxesOn := 0
+		for _, r := range google.Requests()[googleBefore:] {
+			if !strings.Contains(string(r.Body), `"fax"`) {
+				continue
+			}
+			if strings.Contains(string(r.Body), strings.Repeat("a"+android, 32)) {
+				t.Errorf("a fax wake went to the Android phone with faxes off: %s", r.Body)
+			} else {
+				faxesOn++
+			}
+		}
+		if faxesOn != 1 {
+			t.Errorf("the phone with faxes on got %d fax wakes", faxesOn)
+		}
+		device.headers["Authorization"] = "Device " + firstCredential
+		for _, it := range device.do("GET", "/api/me/devices/"+android+"/push/pending", nil).want(t, 200, "pending with faxes off").items() {
+			if m := it.(map[string]any); m["kind"] == "fax" && m["item_id"] == "79" {
+				t.Errorf("a pending fax item with faxes off: %v", m)
+			}
+		}
 		phone.do("POST", "/api/auth/logout", nil).want(t, 200, "sign out")
 		device.do("GET", path, nil).want(t, 401, "device authority ended with sign-in")
 	})

@@ -39053,6 +39053,19 @@
                   "device_credential": {
                     "type": "string",
                     "writeOnly": true
+                  },
+                  "alerts_off": {
+                    "type": "array",
+                    "description": "The alert wakes the app's notification settings turned off, each named once. The server sends none of them to this device and keeps no pending item for them. Left out, every alert is on.",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "message",
+                        "voicemail",
+                        "fax"
+                      ]
+                    }
                   }
                 }
               }

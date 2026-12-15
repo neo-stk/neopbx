@@ -1540,6 +1540,11 @@ off in the settings shows nothing.
 A fax wake (kind `fax`) reads the fax under the session: "New fax" without the sender for one
 that arrived, "The fax to <name> went out." or why it was not sent for one the person sent;
 tapping it opens Fax, and Faxes off in the settings shows nothing.
+The three switches also go to every signed-in phone system with the push registration
+(`alerts_off`, [push-relay.md](push-relay.md)), and the app registers again whenever one changes,
+so a phone system sends no wake at all for a kind that is off. On iOS that matters because the
+system shows an alert wake (`push_message`, `push_voicemail`, `push_fax`) by itself until a
+notification service extension exists (#861).
 
 ### Locked phones, Doze and Do Not Disturb
 
