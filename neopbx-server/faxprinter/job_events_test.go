@@ -166,3 +166,32 @@ func TestJobStreamEndsWhenItsReaderIsGone(t *testing.T) {
 		t.Fatalf("%d events, open %v", len(events), open)
 	}
 }
+
+// A set equal to the one the reader has is not sent again (#1678): an
+// admission that changes nothing the app sees, a finished request without
+// a document. A refusal always goes.
+func TestTheStreamSendsNoUnchangedSet(t *testing.T) {
+	jobs := NewJobs()
+	_, _, take, done := jobs.subscribe()
+	defer done()
+	jobs.emit(Event{Type: "printouts"})
+	if events, _ := take(); len(events) != 0 {
+		t.Fatalf("the replayed empty set again: %+v", events)
+	}
+	jobs.put(&Printout{ID: "one", Delivery: &Delivery{}})
+	jobs.emit(Event{Type: "printouts"})
+	jobs.emit(Event{Type: "refused", ID: "two", Reason: "unreadable"})
+	jobs.emit(Event{Type: "printouts"})
+	events, _ := take()
+	if len(events) != 2 || events[0].Type != "printouts" || len(events[0].Jobs) != 1 || events[1].Type != "refused" {
+		t.Fatalf("events: %+v", events)
+	}
+	// The same job in another state is a change
+	jobs.mu.Lock()
+	jobs.list[0] = jobs.list[0].asOffer()
+	jobs.mu.Unlock()
+	jobs.emit(Event{Type: "printouts"})
+	if events, _ := take(); len(events) != 1 {
+		t.Fatalf("a changed set: %+v", events)
+	}
+}

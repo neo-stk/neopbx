@@ -37,9 +37,7 @@ type step struct {
 //	JSON bodies        writes to /api with a body must be JSON, but the
 //	                   file of a route that takes uploads (kit.TakesUpload,
 //	                   kit.Upload for multipart/form-data)
-//	bodies             a JSON body is read once, up to its limit, when a
-//	                   route takes the request; never before the limits
-//	routes             the route table
+//	routes             the route table reads JSON after the route guards
 //	web app            the build's files and pages
 //
 // What no step answers ends in end: 404 in the answer envelope under /api,
@@ -65,10 +63,6 @@ func (s *Server) steps(o Options, protector *csrf.Protector) []step {
 		{"no-store", middleware.NoStore},
 		{"CSRF gate", s.csrfGate(protector)},
 		{"JSON bodies", middleware.RequireJSON(s.deps.Router.TakesUploadOf)},
-		{"bodies", middleware.BodiesWhen(cfg.BodyLimitBytes, func(r *http.Request) bool {
-			_, ok := s.deps.Router.Find(r)
-			return ok && !s.deps.Router.TakesUploadOf(r)
-		})},
 		{"routes", s.routes},
 		{"web app", s.webApp(o)},
 	}

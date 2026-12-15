@@ -38,12 +38,17 @@ func isActiveOwner(ctx context.Context, q store.Querier, id int64) (bool, error)
 }
 
 // guardOwner refuses a change that would take the last active owner away.
-func guardOwner(ctx context.Context, q store.Querier, id int64) error {
-	owner, err := isActiveOwner(ctx, q, id)
+func guardOwner(ctx context.Context, tx *store.Tx, id int64) error {
+	owner, err := isActiveOwner(ctx, tx, id)
 	if err != nil || !owner {
 		return err
 	}
-	n, err := otherOwners(ctx, q, id)
+	if tx.Dialect() == store.Postgres {
+		if _, err := tx.Exec(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id FOR UPDATE`, auth.RoleOwner); err != nil {
+			return err
+		}
+	}
+	n, err := otherOwners(ctx, tx, id)
 	if err != nil {
 		return err
 	}

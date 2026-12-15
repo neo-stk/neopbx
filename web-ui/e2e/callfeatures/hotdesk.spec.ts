@@ -26,7 +26,7 @@ test('lists the shared phones, who is logged in and the dial code, and axe finds
 	await expect(page.locator('main tbody tr:not(.spacer)')).toHaveCount(2);
 	const window = page.getByRole('row', { name: /Desk by the window/ });
 	await expect(window).toContainText('Mira Novak (300)');
-	await expect(window).toContainText('18:00');
+	await expect(window).toContainText('Never');
 	await expect(window).toContainText('290');
 	await expect(page.getByRole('row', { name: /Desk by the door/ })).toContainText('Nobody');
 	await expect(page.getByRole('region', { name: 'Logging in by phone' })).toContainText('*77*');
@@ -115,6 +115,11 @@ test('changes the logout time of a desk', async ({ page }) => {
 	await d.getByLabel(/^Logs out at/).fill('18:00');
 	await d.getByRole('button', { name: 'Save' }).click();
 	await expect(door).toContainText('18:00');
+
+	await rowMenu(page, 'Actions for Desk by the door', 'Change logout time…');
+	await d.getByLabel(/^Logs out at/).clear();
+	await d.getByRole('button', { name: 'Save' }).click();
+	await expect(door).toContainText('Never');
 });
 
 test('shares a new desk phone and stops sharing it', async ({ page, baseURL }) => {

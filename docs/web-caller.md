@@ -98,8 +98,8 @@ names a socket's device when it opens and closes, and why; it never logs a messa
 
 ## Credentials of a web device
 
-`POST /api/webcaller/credentials` (browser and phone app sessions, no permission: a person calls
-from their own extension) answers the device's SIP user `dev-<device_id>`, its password, the
+`POST /api/webcaller/credentials` requires the person's own browser session. An administrator
+using Sign in as cannot use it. It answers the device's SIP user `dev-<device_id>`, its password, the
 extension, the display name, the device's name and its client's kind, the host for SIP URIs and
 when the password stops working. Every browser, desktop app and phone app install is a device of
 its own: the client sends its kept client id (`client_id`, `client_kind` as `web`, `desktop` or
@@ -109,6 +109,12 @@ device or makes one (`kind = web` for browsers and desktop, `kind = app` for pho
 more than half of the password's time (12 hours) is left the same password comes back; otherwise
 the server makes a new one, writes the audit entry `webcaller.credentials_issued` and the old one
 stops working. The softphone asks again when 40 % of the time is left.
+
+The audit log shows `webcaller.credentials_issued` under the extension's department. A new
+device with a client id also gets a `device.client_added` entry there. The server saves the
+change and its audit entries together. Reusing the same login adds no entries. The phone app's
+`POST /api/app/sip-credentials` writes `app_session.sip_credentials_issued` and, for a new device,
+`device.client_added` under the extension's department too.
 
 The login works only through the server's socket. The endpoints of web and app devices take SIP
 requests only from the addresses the server connects to Asterisk from (the loopback addresses), so
@@ -120,7 +126,7 @@ them core calling's store (`calling.Store.IssueWebCredential` and `WebDevice`, w
 `console.New`); `MemoryDevices` stands in for the browser call tests, which write Asterisk's
 configuration themselves. What the store does (#214):
 
-- `Issue(ctx, accountID)`: find the account's extension and its web device (kind `web`,
+- `Issue(ctx, accountID, client, audit)`: find the account's extension and its web device (kind `web`,
   transport `ws`), and make one named "Web caller" when there is none. With more than
   `sipws.ReuseAbove` left on the current password, return it with `Issued` false. Otherwise store
   a new random password, sealed, with `credential_expires_at` = now + `sipws.CredentialTTL`, in

@@ -24,6 +24,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/limits"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/recordings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	vmroutes "github.com/neodeskapp/neopbx/neopbx-server/console/routes/voicemail"
@@ -37,8 +38,9 @@ import (
 )
 
 type handlers struct {
-	d   *kit.Deps
-	svc *transcripts.Service
+	d        *kit.Deps
+	svc      *transcripts.Service
+	requests *limits.Limiter
 }
 
 // Register adds the group's routes.
@@ -46,7 +48,14 @@ func Register(d *kit.Deps, a *authn.Service) {
 	if d.Speech == nil || d.Store == nil {
 		return
 	}
-	h := &handlers{d: d, svc: d.Speech}
+	requests := limits.New(limits.Config{
+		Name: "speech_requests", WindowMs: (5 * time.Minute).Milliseconds(), Max: 5, Now: a.Now,
+		KeyKind: "person", Key: func(r *http.Request) string { return routeutil.IDText(authn.From(r).Account.ID) },
+		MessageFor: func(r *http.Request) any {
+			return map[string]any{"success": false, "error": kit.T(r, "api_errors.speech_rate_limited", nil), "code": "speech_rate_limited"}
+		},
+	})
+	h := &handlers{d: d, svc: d.Speech, requests: requests}
 	config := d.RequirePermission("server.config")
 	auth := d.RequireAuth
 	d.Router.Get("/api/speech/settings", h.getSettings, config)
@@ -569,7 +578,7 @@ func (h *handlers) requested(w http.ResponseWriter, r *http.Request, action, sou
 
 func (h *handlers) voicemailTranscribe(w http.ResponseWriter, r *http.Request) {
 	id, _, dept, ok := h.message(w, r)
-	if !ok {
+	if !ok || !h.requests.Allow(w, r) {
 		return
 	}
 	if err := h.svc.RequestTranscript(r.Context(), transcripts.SourceVoicemail, id); err != nil {
@@ -581,7 +590,7 @@ func (h *handlers) voicemailTranscribe(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) voicemailSummarize(w http.ResponseWriter, r *http.Request) {
 	id, deptText, dept, ok := h.message(w, r)
-	if !ok {
+	if !ok || !h.requests.Allow(w, r) {
 		return
 	}
 	if err := h.svc.RequestSummary(r.Context(), transcripts.SourceVoicemail, id, deptText); err != nil {
@@ -593,7 +602,7 @@ func (h *handlers) voicemailSummarize(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) recordingTranscribe(w http.ResponseWriter, r *http.Request) {
 	row, ok := h.recording(w, r)
-	if !ok {
+	if !ok || !h.requests.Allow(w, r) {
 		return
 	}
 	dept, _ := strconv.ParseInt(row.DepartmentID, 10, 64)
@@ -606,7 +615,7 @@ func (h *handlers) recordingTranscribe(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) recordingSummarize(w http.ResponseWriter, r *http.Request) {
 	row, ok := h.recording(w, r)
-	if !ok {
+	if !ok || !h.requests.Allow(w, r) {
 		return
 	}
 	dept, _ := strconv.ParseInt(row.DepartmentID, 10, 64)

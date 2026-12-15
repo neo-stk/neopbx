@@ -99,8 +99,7 @@ type progressState struct {
 	cancelling map[int64]chan struct{}
 	wake       chan struct{}
 	// hooks are the webhooks of running faxes, in order (runHooks).
-	hooks     chan hookJob
-	hooksOnce sync.Once
+	hooks []hookJob
 }
 
 func (p *progressState) init() {
@@ -293,46 +292,58 @@ func (s *Service) hookLater(id int64, stage bool, snap running) {
 	if stage {
 		hook = EventProgress
 	}
-	s.prog.hooksOnce.Do(func() {
-		s.prog.hooks = make(chan hookJob, 1024)
-		go s.runHooks()
-	})
-	select {
-	case s.prog.hooks <- hookJob{id: id, hook: hook, snap: snap}:
-	default:
+	s.prog.mu.Lock()
+	if len(s.prog.hooks) >= 1024 {
+		s.prog.mu.Unlock()
 		logging.Logf("fax", "WARN: fax %d: too many webhooks wait; %s left out", id, hook)
+		return
+	}
+	start := s.prog.hooks == nil
+	s.prog.hooks = append(s.prog.hooks, hookJob{id: id, hook: hook, snap: snap})
+	s.prog.mu.Unlock()
+	if start {
+		go s.runHooks()
 	}
 }
 
 func (s *Service) runHooks() {
-	for j := range s.prog.hooks {
+	for {
+		s.prog.mu.Lock()
+		if len(s.prog.hooks) == 0 {
+			s.prog.hooks = nil
+			s.prog.mu.Unlock()
+			return
+		}
+		job := s.prog.hooks[0]
+		s.prog.hooks = s.prog.hooks[1:]
+		s.prog.mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		f, err := GetFax(ctx, s.o.DB, j.id)
+		f, err := GetFax(ctx, s.o.DB, job.id)
 		cancel()
 		if err != nil {
 			continue
 		}
 		if f.Status == StatusConnecting {
-			if j.snap.stage != StageReceiving {
+			if job.snap.stage != StageReceiving {
 				continue
 			}
 			// Its first page began; the row says so a moment later.
 			f.Status = StatusReceiving
 		}
-		f.Stage, f.Page = j.snap.stage, j.snap.page
-		f.PagesDone = max(f.PagesDone, j.snap.done)
-		if j.snap.rate > 0 {
-			f.RateBPS = j.snap.rate
+		f.Stage, f.Page = job.snap.stage, job.snap.page
+		f.PagesDone = max(f.PagesDone, job.snap.done)
+		if job.snap.rate > 0 {
+			f.RateBPS = job.snap.rate
 		}
-		f.T38 = f.T38 || j.snap.t38
+		f.T38 = f.T38 || job.snap.t38
 		if f.Direction == DirectionIn {
 			f.Pages = max(f.Pages, f.PagesDone)
 		}
-		if j.hook == EventPage && f.Page == 0 {
+		if job.hook == EventPage && f.Page == 0 {
 			continue
 		}
-		s.o.Bus.Publish(events.Event{Type: BusType, Data: map[string]string{"type": j.hook, "fax_id": idText(f.ID),
-			"department_id": idText(f.DepartmentID)}, Payload: Event{Type: j.hook, Fax: f}})
+		s.o.Bus.Publish(events.Event{Type: BusType, Data: map[string]string{"type": job.hook, "fax_id": idText(f.ID),
+			"department_id": idText(f.DepartmentID)}, Payload: Event{Type: job.hook, Fax: f}})
 	}
 }
 

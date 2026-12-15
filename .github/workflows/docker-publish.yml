@@ -249,10 +249,7 @@ jobs:
 
       # The remote site gateway for install/sbc/install.sh, which the
       # console's install line runs with the server's version
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: neopbx-server/go.mod
-          cache-dependency-path: neopbx-server/go.mod
+      - uses: ./.github/actions/go
 
       - name: Publish the remote site gateway
         run: |

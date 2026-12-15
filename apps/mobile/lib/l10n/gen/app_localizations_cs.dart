@@ -1608,6 +1608,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxPopupMore => 'Další možnosti';
 
   @override
+  String get desktopFaxPrintoutsLostOne => 'Při zavření NeoPBX se ztratil 1 výtisk. Vytiskněte ho znovu.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'Výtisky ztracené při zavření NeoPBX: $count. Vytiskněte je znovu.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 výtisk čeká';
 
   @override
@@ -1657,6 +1665,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Správce faxovou tiskárnu vypnul.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Faxová tiskárna nemůže použít složku, ve které NeoPBX ukládá svá data. Obraťte se na správce.';
 
   @override
   String desktopFaxStateReady(String name) {

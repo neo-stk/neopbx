@@ -13,11 +13,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
 )
 
 // The local commands for API tokens. Tokens are otherwise made only in a
@@ -188,9 +195,54 @@ func createAPIToken(args []string, now func() time.Time, stdout, stderr io.Write
 		_ = os.Remove(*out)
 		return fail("the audit entry: %v; the token is revoked", err)
 	}
+	if err := queueLocalTokenNotice(ctx, db, a, tok.Name, now()); err != nil {
+		fmt.Fprintln(stderr, "neopbx-server: the token was created but the notice could not be queued. Check the server's mail settings and notify the account owner.")
+	}
 	fmt.Fprintf(stdout, "Made the API token %s (%s) of %s, ending %s, into %s.\nIt holds: %s\n",
 		tok.ID, tok.Name, a.Username, tok.ExpiresAt.Time.UTC().Format(time.RFC3339), *out, strings.Join(tok.Permissions, ", "))
 	return exitOK
+}
+
+func queueLocalTokenNotice(ctx context.Context, db *store.DB, account authn.Account, name string, at time.Time) error {
+	if account.Email == "" {
+		return nil
+	}
+	saved, err := db.AllConfig(ctx)
+	if err != nil || saved[pbxmail.SettingsKey] == "" {
+		return err
+	}
+	cfg, err := config.Load(os.Getenv, saved)
+	if err != nil {
+		return err
+	}
+	secret, err := cfg.LoadSecret()
+	if err != nil {
+		return err
+	}
+	sealer, err := auth.NewSealer(secret)
+	if err != nil {
+		return err
+	}
+	files, err := static.Files(cfg.StaticDir)
+	if err != nil {
+		return err
+	}
+	bundle := i18n.New(static.Sub(files, "lang"))
+	bundle.SetDefault(cfg.DefaultLanguage)
+	if err := bundle.Load(); err != nil {
+		return err
+	}
+	sender := securitymail.Sender{Mail: pbxmail.New(pbxmail.Options{Store: db, Sealer: sealer}), I18n: bundle,
+		Zone: cfg.TimeZone, DefaultLanguage: func() string { return cfg.DefaultLanguage }}
+	language := sender.Language(account)
+	changed, err := mailtemplates.Changed(ctx, db, language)
+	if err != nil {
+		return err
+	}
+	bundle.SetOverrides(language, changed)
+	_, err = sender.Queue(ctx, db, securitymail.Notice{Kind: securitymail.KindTokenCreated, Account: account,
+		Name: name, At: at, BaseURL: cfg.PublicURL})
+	return err
 }
 
 // writeSecretFile writes data into a new file of mode 0600. With replace,

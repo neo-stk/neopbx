@@ -93,6 +93,18 @@ async function setUp(baseURL: string): Promise<Made> {
 
 const numberRow = (page: Page, digits: string) => page.getByRole('link', { name: new RegExp(digits) });
 
+async function openNumber(page: Page, id: string | undefined, heading: string) {
+	if (!id) throw new Error(`no number made for ${heading}`);
+	const [number, path] = await Promise.all([
+		page.waitForResponse(`**/api/dids/${id}`),
+		page.waitForResponse(`**/api/incoming-paths/${id}`),
+		page.goto(`${UI}/admin/incoming-calls/numbers/${id}`)
+	]);
+	expect(number.ok(), `number: ${number.status()}`).toBe(true);
+	expect(path.ok(), `incoming path: ${path.status()}`).toBe(true);
+	await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+}
+
 test.describe('Incoming calls as the owner', () => {
 	let made: Made;
 	test.beforeAll(async ({ baseURL }) => {
@@ -155,7 +167,7 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test("a number's page changes where calls go in place, with a preview, and saves it", async ({ page }) => {
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['1']}`, '+49 30 23125 721');
+		await openNumber(page, made.dids['1'], '+49 30 23125 721');
 		const preview = page.getByRole('region', {
 			name: /What (happens when someone calls|will happen after saving)/
 		});
@@ -183,7 +195,7 @@ test.describe('Incoming calls as the owner', () => {
 	test("a menu's keys and where a caller without a key goes are changed from the number", async ({
 		page
 	}) => {
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['0']}`, '+49 30 23125 720');
+		await openNumber(page, made.dids['0'], '+49 30 23125 720');
 		await page.getByRole('combobox', { name: 'Key 1' }).selectOption({ label: 'Extension 300, Mira Novak' });
 		await page.getByRole('spinbutton', { name: 'Seconds to wait for a key' }).fill('8');
 		const preview = page.getByRole('region', { name: 'What will happen after saving' });
@@ -208,7 +220,7 @@ test.describe('Incoming calls as the owner', () => {
 		problems
 	}) => {
 		problems.allow.push(/http 403: PATCH .*\/api\/ivr-menus\/\d+$|status of 403/);
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['0']}`, '+49 30 23125 720');
+		await openNumber(page, made.dids['0'], '+49 30 23125 720');
 		await page
 			.getByRole('combobox', { name: 'Schedule' })
 			.selectOption({ label: 'Fernhill IT office hours' });
@@ -238,7 +250,7 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('office hours on a number add the line outside them', async ({ page }) => {
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['1']}`, '+49 30 23125 721');
+		await openNumber(page, made.dids['1'], '+49 30 23125 721');
 		await page
 			.getByRole('combobox', { name: 'Schedule' })
 			.selectOption({ label: 'Fernhill IT office hours' });
@@ -254,9 +266,13 @@ test.describe('Incoming calls as the owner', () => {
 	});
 
 	test('deletes a number after asking', async ({ page }) => {
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['2']}`, '+49 30 23125 722');
+		await openNumber(page, made.dids['2'], '+49 30 23125 722');
 		await page.getByRole('button', { name: 'Delete…' }).click();
-		await confirm(page, 'Delete this number?', 'Delete');
+		const [deleted] = await Promise.all([
+			page.waitForResponse(`**/api/dids/${made.dids['2']}`),
+			confirm(page, 'Delete this number?', 'Delete')
+		]);
+		expect(deleted.ok(), `delete number: ${deleted.status()}`).toBe(true);
 		await expect(page).toHaveURL(/\/admin\/incoming-calls$/);
 		expect((await listOf(made.api, '/api/dids?q=23125722')).length).toBe(0);
 	});
@@ -277,7 +293,7 @@ test.describe('Incoming calls as the owner', () => {
 		watching = false;
 		expect([...idle.entries()]).toEqual([]);
 
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['0']}`, '+49 30 23125 720');
+		await openNumber(page, made.dids['0'], '+49 30 23125 720');
 		await expect(page.getByRole('combobox', { name: 'Key 1' })).toBeVisible();
 		watching = true;
 		await page.waitForTimeout(4000);
@@ -290,7 +306,7 @@ test.describe('Incoming calls as the owner', () => {
 		await open(page, '/admin/incoming-calls?q=2312572', 'Incoming calls');
 		await expect(numberRow(page, '\\+49 30 23125 720')).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-		await open(page, `/admin/incoming-calls/numbers/${made.dids['0']}`, '+49 30 23125 720');
+		await openNumber(page, made.dids['0'], '+49 30 23125 720');
 		await expect(page.getByRole('combobox', { name: 'Key 1' })).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	});

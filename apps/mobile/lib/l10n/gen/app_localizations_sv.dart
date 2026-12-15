@@ -1612,6 +1612,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopFaxPopupMore => 'Fler alternativ';
 
   @override
+  String get desktopFaxPrintoutsLostOne => '1 utskrift gick förlorad när NeoPBX stängdes. Skriv ut den igen.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count utskrifter gick förlorade när NeoPBX stängdes. Skriv ut dem igen.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 utskrift väntar';
 
   @override
@@ -1663,6 +1671,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Din administratör har stängt av faxskrivaren.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Faxskrivaren kan inte använda mappen där NeoPBX sparar sina data. Kontakta din administratör.';
 
   @override
   String desktopFaxStateReady(String name) {

@@ -363,13 +363,13 @@ func (j *Jobs) viewsLocked() []jobView {
 		if work.queued {
 			state = "pending"
 		}
-		views = append(views, jobView{ID: work.id, State: state, Received: work.received.UTC().Format("2006-01-02T15:04:05.000Z"), Delivery: work.marker()})
+		views = append(views, jobView{ID: work.id, State: state, Received: work.received.UTC().Format(StampLayout), Delivery: work.marker()})
 	}
 	return views
 }
 
 func viewOf(p *Printout) printoutView {
-	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z"), Delivery: p.Delivery}
+	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format(StampLayout), Delivery: p.Delivery}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
