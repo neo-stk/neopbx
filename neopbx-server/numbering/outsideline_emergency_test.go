@@ -1,7 +1,6 @@
 package numbering
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
@@ -45,41 +44,44 @@ func TestEmergencyAfterAnOutsideLine(t *testing.T) {
 }
 
 // failsafeReads models the failsafe dialplan (asterisk/astconf,
-// renderOutsideLines): the plain forms; else each line in the rules'
-// order, the rest alone, then the rest after the line's prepend, as a
-// plain form; else the first code that hides or shows the number (the
-// longest first) taken off, and the lines again, once.
+// renderFailsafeDevices and renderOutsideLines), as failsafeReading says.
 func failsafeReads(p *Plan, lines []OutsideLine, dialled string) (string, bool) {
 	return failsafeReading(p, lines)(dialled)
 }
 
 // failsafeReading is failsafeReads with the plan's forms worked out once.
+// As the dialplan does it: a form goes out; else a code that hides or
+// shows the number comes off and the rest is read again, any number of
+// them (P158); else the lines are tried in turn, each rest read again
+// with its codes but no further line.
 func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 	forms := p.EmergencyForms()
-	codes := slices.Clone(p.PresentationCodes())
-	slices.SortStableFunc(codes, func(a, b string) int { return len(b) - len(a) })
-	var viaLines func(k string, coded bool) (string, bool)
-	viaLines = func(k string, coded bool) (string, bool) {
+	codes := p.PresentationCodes()
+	var read func(k string, inLine bool) (string, bool)
+	read = func(k string, inLine bool) (string, bool) {
+		if n, ok := forms[k]; ok {
+			return n, true
+		}
+		for _, c := range codes {
+			if rest, ok := strings.CutPrefix(k, c); ok && rest != "" {
+				return read(rest, inLine)
+			}
+		}
+		if inLine {
+			return "", false
+		}
 		for _, l := range lines {
 			rest, ok := l.cut(k)
 			if !ok {
 				continue
 			}
-			if n, ok := forms[rest]; ok {
+			if n, ok := read(rest, true); ok {
 				return n, true
 			}
 			if l.Prepend != "" {
-				if n, ok := forms[l.Prepend+rest]; ok {
+				if n, ok := read(l.Prepend+rest, true); ok {
 					return n, true
 				}
-			}
-		}
-		if coded {
-			return "", false
-		}
-		for _, c := range codes {
-			if rest, ok := strings.CutPrefix(k, c); ok && rest != "" {
-				return viaLines(rest, true)
 			}
 		}
 		return "", false
@@ -89,10 +91,7 @@ func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 		if !ok {
 			return "", false
 		}
-		if n, ok := forms[key]; ok {
-			return n, true
-		}
-		return viaLines(key, false)
+		return read(key, false)
 	}
 }
 
@@ -172,11 +171,18 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 			}
 		}
 	}
-	// One code that hides or shows the number, as the engine reads it.
-	for _, in := range []string{"#31#*31#9112", "#31##31#9112", "*31##31#9112"} {
-		if n, ok := failsafeReads(p, []OutsideLine{{Prefix: "9"}}, in); ok {
-			t.Errorf("%s: the failsafe reads %q after two codes", country, in+" as "+n)
+	// Any number of codes that hide or show the number, before and after
+	// the line, as the engine reads them (P158).
+	for _, in := range []string{"#31#*31#9112", "#31##31#9112", "*31##31#9112", "9#31#*31#112", "#31#9#31#112"} {
+		e, eok := p.EmergencyVia(in, []OutsideLine{{Prefix: "9"}})
+		f, fok := failsafeReads(p, []OutsideLine{{Prefix: "9"}}, in)
+		if !eok || !fok || e != "112" || f != "112" {
+			t.Errorf("%s: %q after codes: engine %q %v, failsafe %q %v", country, in, e, eok, f, fok)
 		}
+	}
+	// Two lines stay refused in both
+	if _, ok := failsafeReads(p, []OutsideLine{{Prefix: "9"}}, "99112"); ok {
+		t.Errorf("%s: the failsafe takes two lines", country)
 	}
 	// One precedence: with a line that takes two digits before a 9,
 	// France's 9115 is 15 in both; the other way round 115 in both.

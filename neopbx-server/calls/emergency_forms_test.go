@@ -68,6 +68,16 @@ var emergencyForms = map[string]string{
 	"0112##":        "112",
 	"112%23%23":     "112",
 	"*31#110%23%23": "110",
+	// A pause, a wait or "ext" ends the number, and any number of codes
+	// may come before it (P158).
+	"112p4":         "112",
+	"112P4":         "112",
+	"112w5":         "112",
+	"112ext5":       "112",
+	"112%20EXT%205": "112",
+	"#31#*31#112":   "112",
+	"#31##31#110":   "110",
+	"*31##31#112":   "112",
 }
 
 func emergencyFormsSetup(noEngine bool) calls.Setup {
@@ -131,10 +141,11 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 	lookalikes := []string{"1120", "112112", "+491120", "+4930112", "049112", "+43112", "0043112", "+1112",
 		// E.164 without its plus is a local number with an area code.
 		"49112", "490110",
-		// Something that is no separator, and two codes before 112.
-		"11x2", "11,2", "112a", "11##2", "##112", "#31#*31#112",
-		// With an outside-line 9: two codes before it, and two lines.
-		"#31#*31#9112", "#31##31#9112", "99112"}
+		// Something that is no separator, a pause or "ext" inside the
+		// number (it ends there), a digit too many.
+		"11x2", "11,2", "112a", "11##2", "##112", "11p2", "1125", "112e5", "11ext2",
+		// With an outside-line 9: two lines, a pause before the number.
+		"99112", "9p112"}
 	rules := []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}}}
 	for _, mode := range []string{"engine", "failsafe"} {
 		t.Run(mode, func(t *testing.T) {
@@ -422,7 +433,10 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 			// failsafe cleans them off before it reads the outside lines.
 			for i, dialled := range []string{"9112", "90112", "9110", "8112", "#31#9112", "47112",
 				"9112#", "9112,5", "9112x5", "#31#9112#", "*31#9112,5", "9112##", "#31#9112###",
-				"9112" + strings.Repeat("#", 20)} {
+				"9112" + strings.Repeat("#", 20),
+				// Any number of codes before and after the line, a pause
+				// after the number (P158)
+				"#31#*31#9112", "9#31#*31#112", "#31##31#9112", "9112p4", "9112%20ext%205"} {
 				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
