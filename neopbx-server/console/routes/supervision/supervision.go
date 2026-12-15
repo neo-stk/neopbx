@@ -134,6 +134,12 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_not_waiting"
 	case errors.Is(err, engine.ErrTransferRefused):
 		code = "transfer_refused"
+	case errors.Is(err, monitor.ErrReplaced):
+		// A later change of the same session came first
+		code = "monitor_mode_replaced"
+	case errors.Is(err, engine.ErrRecordingNotStopped):
+		// A barge the call's recording refuses; the session goes on
+		code = "recording_not_stopped"
 	default:
 		routeutil.Internal(w, r, "engine", err)
 		return

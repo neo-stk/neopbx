@@ -158,9 +158,15 @@ func decideOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Dec
 	if d.Kind != engine.DecideOutbound {
 		return d, string(d.Kind)
 	}
+	// Who the call came from, also a meeting's dial-out, whose leg is no
+	// device of the extension it calls for
 	rec := c.Record()
-	if c.Caller().Trunk == "" && rec.From.ExtensionID != "" && rec.From.ExtensionID != by.ID {
-		if from, err := c.Directory().Extension(ctx, rec.From.ExtensionID); err == nil {
+	caller := rec.From.ExtensionID
+	if caller == "" {
+		caller = c.CallerExtensionID()
+	}
+	if c.Caller().Trunk == "" && caller != "" && caller != by.ID {
+		if from, err := c.Directory().Extension(ctx, caller); err == nil {
 			if k := routing.Screen(d.Number, from); k != "" {
 				return d, string(k)
 			}

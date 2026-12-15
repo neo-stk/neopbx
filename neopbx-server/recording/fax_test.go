@@ -63,10 +63,12 @@ func TestARecordedCallTakenAsAFaxKeepsTheConversationBeforeTheTake(t *testing.T)
 	if to, ok := h.ast.InDialplan(ch); !ok || to.Context != astconf.FaxReceiveContext {
 		t.Fatalf("the fax did not start: %+v", to)
 	}
-	// The recording stopped before the call went to the fax helper.
+	// The recording ended before the call went to the fax helper: the
+	// snoop channels the tracks record are gone (the stop request itself
+	// goes out without holding up the call), and the file is cut there.
 	acts := strings.Join(h.ast.Actions(), "\n")
-	if stop, cont := strings.LastIndex(acts, "stop-recording npr-"), strings.Index(acts, "continue "+string(ch)); stop < 0 || cont < 0 || stop > cont {
-		t.Fatalf("the recording did not stop before the fax started: %v", h.ast.Actions())
+	if end, cont := strings.LastIndex(acts, "hangup npr-"), strings.Index(acts, "continue "+string(ch)); end < 0 || cont < 0 || end > cont {
+		t.Fatalf("the recording did not end before the fax started: %v", h.ast.Actions())
 	}
 	h.advance(time.Second)
 	if _, err := h.svc.Control(ctx, h.eng.WithCall, "c1", ActionStart, "", 7); !errors.Is(err, engine.ErrFaxCall) {

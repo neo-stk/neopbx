@@ -176,6 +176,8 @@ type started struct {
 	Stereo                              bool
 	Extensions                          []string
 	RetentionDays                       int
+	// saved: the row was written when the span started (saveStart).
+	saved bool
 }
 
 type trackInfo struct {
@@ -193,9 +195,12 @@ type ended struct {
 	Result string
 	Tracks []trackInfo
 	// LimitMS is the longest the file may be, 0 for no limit: a span
-	// that stopped because the call became a fax ends where it stopped,
-	// also when Asterisk stopped the tracks late.
+	// that ended while the call went on (stopped, new parties, a fax)
+	// ends where it stopped, also when Asterisk stopped the tracks late
+	// or never. The row keeps it (limit_ms) for recover.
 	LimitMS int64
+	// saved: the row got the end when the stop was asked for (saveEnd).
+	saved bool
 }
 
 type trackDone struct {
@@ -487,8 +492,10 @@ func (s *Service) drain(ctx context.Context) {
 func (s *Service) handle(ctx context.Context, m any) {
 	switch m := m.(type) {
 	case started:
-		if err := insert(ctx, s.o.Store, m, s.o.Now()); err != nil {
-			s.log.Error("could not save a recording", "err", err)
+		if !m.saved {
+			if err := insert(ctx, s.o.Store, m, s.o.Now()); err != nil {
+				s.log.Error("could not save a recording", "err", err)
+			}
 		}
 		p := s.pendingFor(m.ID)
 		p.start = &m
@@ -501,14 +508,10 @@ func (s *Service) handle(ctx context.Context, m any) {
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()
-		pauses, _ := json.Marshal(m.Pauses)
-		var paused int64
-		for _, ps := range m.Pauses {
-			paused += ps.ToMS - ps.FromMS
-		}
-		if _, err := s.o.Store.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ? WHERE id = ?`,
-			store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.ID); err != nil {
-			s.log.Error("could not save the end of a recording", "recording", m.ID, "err", err)
+		if !m.saved {
+			if err := writeEnd(ctx, s.o.Store, m); err != nil {
+				s.log.Error("could not save the end of a recording", "recording", m.ID, "err", err)
+			}
 		}
 		s.maybeFinish(ctx, m.ID, p)
 	case trackDone:
@@ -736,9 +739,9 @@ func (s *Service) writeFinal(src, final string, encrypt bool) (int64, string, er
 
 // recover finishes the spans a stopped server left: recordings still in
 // the states recording or processing are made from the tracks Asterisk
-// kept, or marked failed.
+// kept, cut where their stop was asked for (limit_ms), or marked failed.
 func (s *Service) recover(ctx context.Context) bool {
-	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
+	rows, err := s.o.Store.Query(ctx, `SELECT id, tracks, started_at, limit_ms FROM recordings WHERE state IN (?, ?)`, StateRecording, StateProcessing)
 	if err != nil {
 		return false
 	}
@@ -746,13 +749,14 @@ func (s *Service) recover(ctx context.Context) bool {
 		id     string
 		tracks []string
 		at     time.Time
+		limit  int64
 	}
 	var list []left
 	for rows.Next() {
 		var l left
 		var tracks string
 		var at httpx.Time
-		if rows.Scan(&l.id, &tracks, &at) == nil {
+		if rows.Scan(&l.id, &tracks, &at, &l.limit) == nil {
 			_ = json.Unmarshal([]byte(tracks), &l.tracks)
 			l.at = at.Time
 			list = append(list, l)
@@ -773,7 +777,8 @@ func (s *Service) recover(ctx context.Context) bool {
 		for _, t := range l.tracks {
 			tracks = append(tracks, trackInfo{Name: t})
 		}
-		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, 0)
+		// A span that ended while the call went on keeps its cut
+		err := s.makeFile(ctx, l.id, tracks, -1, l.at, time.Time{}, l.limit)
 		if errors.Is(err, asterisk.ErrUnavailable) {
 			// Asterisk is not reachable yet: try again later.
 			done = false
@@ -870,8 +875,13 @@ func (s *Service) CheckStorage(ctx context.Context) StorageStatus {
 // Control runs a recording action on a live call through the engine's
 // loop. ext is the acting extension, "" for someone with call.control
 // outside the call.
+//
+// A stop answers once Asterisk answered it: ErrStopFailed when the
+// recording still runs (the file ends where the stop was asked for all
+// the same, and another stop asks again).
 func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action, ext string, account int64) (State, error) {
 	var st State
+	var wait chan struct{}
 	err := withCall(ctx, callID, func(c *engine.Call) error {
 		if c.FaxCall() {
 			// A fax is never recorded (docs/fax.md).
@@ -884,9 +894,36 @@ func (s *Service) Control(ctx context.Context, withCall WithCall, callID, action
 		if err := r.control(c, action, ext, account); err != nil {
 			return err
 		}
+		if action == ActionStop && len(r.stopping) > 0 {
+			wait = make(chan struct{})
+			r.stopWaiters = append(r.stopWaiters, wait)
+		}
 		st = r.state(c, ext)
 		return nil
 	})
+	if err != nil || wait == nil {
+		return st, err
+	}
+	select {
+	case <-wait:
+	case <-ctx.Done():
+		return st, ctx.Err()
+	}
+	err = withCall(ctx, callID, func(c *engine.Call) error {
+		r, ok := c.Companion(CompanionName).(*recorder)
+		if !ok {
+			return nil
+		}
+		st = r.state(c, ext)
+		if len(r.stuck) > 0 {
+			return ErrStopFailed
+		}
+		return nil
+	})
+	if errors.Is(err, engine.ErrCallNotFound) {
+		// The call ended meanwhile, and its recording with it.
+		return State{Announcement: st.Announcement}, nil
+	}
 	return st, err
 }
 
@@ -1035,4 +1072,54 @@ func (s *Service) transcribe(id string) {
 		return
 	}
 	b.t.Queue(row)
+}
+
+// rowWriteTimeout is how long the recorder waits for the database when it
+// writes a span's row in the step that starts or ends it.
+const rowWriteTimeout = 2 * time.Second
+
+// saveStart writes the row of a span that starts, in the engine's step
+// that starts it, so that its end can be written the same way (saveEnd).
+// A write that fails is left to the queue.
+func (s *Service) saveStart(m *started) {
+	if s.o.Store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	defer cancel()
+	if err := insert(ctx, s.o.Store, *m, s.o.Now()); err != nil {
+		s.log.Warn("could not save a recording at its start; the queue tries again", "recording", m.ID, "err", err)
+		return
+	}
+	m.saved = true
+}
+
+// saveEnd writes the end of a span, with the moment its file is cut
+// (limit_ms), in the engine's step that asks Asterisk to stop it, before
+// anything else runs (P138b): a server that stops right after still cuts
+// the file there (recover). A write that fails is left to the queue.
+func (s *Service) saveEnd(m *ended) {
+	if s.o.Store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	defer cancel()
+	if err := writeEnd(ctx, s.o.Store, *m); err != nil {
+		s.log.Warn("could not save the end of a recording at its stop; the queue tries again", "recording", m.ID, "err", err)
+		return
+	}
+	m.saved = true
+}
+
+// writeEnd stores the end of a span: when, its pauses and where its file
+// is cut.
+func writeEnd(ctx context.Context, q store.Querier, m ended) error {
+	pauses, _ := json.Marshal(m.Pauses)
+	var paused int64
+	for _, ps := range m.Pauses {
+		paused += ps.ToMS - ps.FromMS
+	}
+	_, err := q.Exec(ctx, `UPDATE recordings SET ended_at = ?, state = ?, pauses = ?, paused_ms = ?, limit_ms = ? WHERE id = ?`,
+		store.TimeValue(m.At), StateProcessing, string(pauses), paused, m.LimitMS, m.ID)
+	return err
 }

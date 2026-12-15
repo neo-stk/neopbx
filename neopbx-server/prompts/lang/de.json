@@ -203,6 +203,7 @@
  "recording.stopped": "Die Aufzeichnung wurde beendet.",
  "recording.paused": "Die Aufzeichnung ist angehalten.",
  "recording.resumed": "Die Aufzeichnung wird fortgesetzt.",
+ "recording.not_stopped": "Die Aufzeichnung konnte nicht beendet werden. Bitte versuche es gleich noch einmal.",
  "say.number.0": "null",
  "say.number.1": "eins",
  "say.number.2": "zwei",

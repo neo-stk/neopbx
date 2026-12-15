@@ -206,8 +206,11 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 	c := brandmail.Content{Lang: lang, RTL: rtl(lang),
 		Greeting: t("server.mail.greeting", i18n.Vars{"name": n.Account.DisplayName()}),
 		LinkHint: t("server.mail.link_hint", nil),
-		Footer:   []string{t("server.mail.footer_sent", i18n.Vars{"url": n.BaseURL}), t("server.mail.footer_auto", nil)},
 	}
+	if n.BaseURL != "" {
+		c.Footer = append(c.Footer, t("server.mail.footer_sent", i18n.Vars{"url": n.BaseURL}))
+	}
+	c.Footer = append(c.Footer, t("server.mail.footer_auto", nil))
 	notYou := t("server.mail.not_you", nil)
 	var subject string
 	switch n.Kind {
