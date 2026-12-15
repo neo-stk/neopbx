@@ -721,7 +721,7 @@ test("Windows: a standard account's printer from before keeps working until an a
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(old)}' | Out-Null; 'made'`));
 		oldPrinter(name, old, sid);
 		// Its app's first start after the update: the account may not change the printer, so it stays as it was
-		const first = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+		const first = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(first);
 		expect(first).toContain('"state":"ready"');
 		expect(first).toContain('"move":true');
