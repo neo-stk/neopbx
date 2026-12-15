@@ -3838,8 +3838,17 @@ jobs:
         run: docker/asterisk/get.sh
 
       # Built on the Asterisk image's Debian with the test audio only: the
-      # call tests run it in that image.
+      # call tests run it in that image. From the cache when native/ is
+      # unchanged (#1356).
+      - name: The engine for Debian trixie from the cache
+        id: trixie
+        uses: ./.github/actions/cache
+        with:
+          path: ${{ runner.temp }}/trixie/prefix
+          key: sipcore-trixie-${{ hashFiles('apps/mobile/packages/sip_core/native/**') }}
+
       - name: Build the engine for Debian trixie
+        if: steps.trixie.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/trixie"
           docker run --rm -e TEST_AUDIO_ONLY=1 -e JOBS=4 \
@@ -3891,6 +3900,11 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
 
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: linux
+
       - name: Dart through FFI, the engine built by the build hook
         working-directory: apps/mobile/packages/sip_core
         run: |
@@ -3923,6 +3937,11 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: macos
 
       - name: Dart through FFI, the engine built by the build hook
         working-directory: apps/mobile/packages/sip_core
@@ -3979,6 +3998,11 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
 
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: windows
+
       - name: Dart through FFI, the engine built by the build hook
         working-directory: apps/mobile/packages/sip_core
         run: |
@@ -4032,6 +4056,11 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: android
 
       - name: Gradle with retried downloads
         uses: ./.github/actions/gradle
@@ -4087,6 +4116,11 @@ jobs:
         with:
           flutter-version: '3.50.2'
           cache: true
+
+      - name: The build hook's engines from the cache
+        uses: ./.github/actions/sipcore
+        with:
+          job: ios
 
       - name: Build the example app for devices, unsigned
         working-directory: apps/mobile/packages/sip_core/example
