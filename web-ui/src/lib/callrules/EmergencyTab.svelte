@@ -106,6 +106,11 @@
 	// A site with its own country (P156): what its emergency numbers go
 	// out over, and which of them still reach someone when that line is
 	// down (those the server's country shares, over the other lines).
+	const SITE_LINE_KEY = {
+		none: 'lines.emergency_site_line_none',
+		off: 'lines.emergency_site_line_off',
+		down: 'lines.emergency_site_line_down'
+	} as const;
 	type SiteRow = { id: string; text: string; down: string; off: string };
 	function siteRow(s: Emergency['sites'][number], e: Emergency): SiteRow {
 		const country = regionName(s.country, s.country);
@@ -117,7 +122,7 @@
 				id: s.site_id,
 				text: '',
 				down: '',
-				off: t(`lines.emergency_site_line_${s.line}`, {
+				off: t(SITE_LINE_KEY[s.line], {
 					site,
 					country,
 					department: s.department_id ? deptName(s.department_id) : '',

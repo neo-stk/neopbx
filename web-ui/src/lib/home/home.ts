@@ -18,6 +18,12 @@ import { lineWords, sinceKey } from '#lib/lines/lines.ts';
 import { AUDIT_AREA_KEY } from '#lib/people/labels.ts';
 import { auditArea } from '#lib/people/people.ts';
 
+/** The detail of the site_emergency_line item by the line's state (P156a) */
+const SITE_LINE_DETAIL = {
+	none: 'home.att_site_line_detail_none',
+	off: 'home.att_site_line_detail_off',
+	down: 'home.att_site_line_detail_down'
+} as const;
 export interface AttentionCopy {
 	title: string;
 	detail: string;
@@ -296,7 +302,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: tn('home.att_site_line_title_one', 'home.att_site_line_title_other', item.count, {
 					site: d.site ?? ''
 				}),
-				detail: t(`home.att_site_line_detail_${d.line_state || 'none'}`, {
+				detail: t(SITE_LINE_DETAIL[d.line_state as keyof typeof SITE_LINE_DETAIL] ?? SITE_LINE_DETAIL.none, {
 					department: d.department ?? '',
 					line: d.line ?? '',
 					numbers: d.numbers ?? ''

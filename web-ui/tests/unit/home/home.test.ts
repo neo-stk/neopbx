@@ -403,11 +403,16 @@ describe('attentionCopy describes each condition', () => {
 				severity: 'critical',
 				count: 1,
 				href: '/admin/lines/emergency',
-				details: { site: 'Vienna office' }
+				details: {
+					site: 'Vienna office',
+					line_state: 'off',
+					line: 'A1 Telekom Austria',
+					numbers: '122, 133, 144'
+				}
 			},
 			title: 'Emergency calls from Vienna office may not reach anyone',
 			detail:
-				"A site with its own country needs a department with an emergency line of its own there. Without it, the site's emergency calls go out over the other lines.",
+				'Its emergency line A1 Telekom Austria is off. Until it is on, dialling 122, 133, 144 reaches nobody.',
 			action: 'Open emergency calls'
 		},
 		{

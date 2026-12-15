@@ -19,7 +19,8 @@ const api = vi.hoisted(() => ({
 	allDevices: vi.fn(),
 	allExtensions: vi.fn(),
 	allDepartments: vi.fn(),
-	siteCountries: vi.fn()
+	siteCountries: vi.fn(),
+	listSites: vi.fn()
 }));
 vi.mock('../../../src/lib/api/sites.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/sites.ts')>()),
@@ -27,7 +28,8 @@ vi.mock('../../../src/lib/api/sites.ts', async (orig) => ({
 	updateSite: api.updateSite,
 	setSiteDevices: api.setSiteDevices,
 	allDevices: api.allDevices,
-	siteCountries: api.siteCountries
+	siteCountries: api.siteCountries,
+	listSites: api.listSites
 }));
 vi.mock('../../../src/lib/api/extensions.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/extensions.ts')>()),
@@ -75,6 +77,7 @@ const site: Site = {
 beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	api.allDepartments.mockResolvedValue([]);
+	api.listSites.mockResolvedValue([]);
 	api.siteCountries.mockResolvedValue({
 		server_country: 'DE',
 		server_emergency_numbers: ['110', '112'],
@@ -127,6 +130,33 @@ describe('SiteSheet', () => {
 		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
 		await waitFor(() => expect(api.updateSite).toHaveBeenCalled());
 		expect(api.updateSite.mock.calls[0]![1]).toMatchObject({ country: 'AT' });
+	});
+
+	test("takes the country of the department's sites and says what it applies to", async () => {
+		session.isOwner = true;
+		api.allDepartments.mockResolvedValue([{ id: '7', name: 'Vienna' }]);
+		api.listSites.mockResolvedValue([
+			site,
+			{ ...site, id: '9', name: 'Graz office', department_id: '7', country: 'AT' }
+		]);
+		api.updateSite.mockResolvedValue(site);
+		render(SiteSheet, { site, onclose: () => {}, onsaved: () => {} });
+		const dept = await screen.findByRole('combobox', { name: /^Department/ });
+		await waitFor(() => expect(api.listSites).toHaveBeenCalled());
+		await fireEvent.change(dept, { target: { value: '7' } });
+		const country = screen.getByRole('combobox', { name: /^Country/ }) as HTMLSelectElement;
+		await waitFor(() => expect(country.value).toBe('AT'));
+		expect(
+			screen.getByText(/Applies to every site of this department: Potsdam and Graz office\./)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				/If that line is down, only 112 still reaches an emergency service over the other lines \(Germany\)\./
+			)
+		).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(api.updateSite).toHaveBeenCalled());
+		expect(api.updateSite.mock.calls[0]![1]).toMatchObject({ department_id: '7', country: 'AT' });
 	});
 
 	test('says what is wrong and sends nothing', async () => {

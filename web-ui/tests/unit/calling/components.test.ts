@@ -307,7 +307,9 @@ describe('EmergencyTab', () => {
 							country: 'AT',
 							numbers: ['112', '122', '133', '144'],
 							department_id: '3',
-							trunk_id: trunks[0]!.id
+							trunk_id: trunks[0]!.id,
+							unreached: [],
+							line: 'ok'
 						},
 						{
 							site_id: '6',
@@ -315,7 +317,9 @@ describe('EmergencyTab', () => {
 							country: 'CH',
 							numbers: ['117', '118', '144'],
 							department_id: '3',
-							trunk_id: trunks[0]!.id
+							trunk_id: trunks[0]!.id,
+							unreached: [],
+							line: 'ok'
 						},
 						{
 							site_id: '7',
@@ -323,7 +327,19 @@ describe('EmergencyTab', () => {
 							country: 'AT',
 							numbers: ['112', '122', '133', '144'],
 							department_id: '4',
-							trunk_id: ''
+							trunk_id: '',
+							unreached: ['122', '133', '144'],
+							line: 'none'
+						},
+						{
+							site_id: '8',
+							name: 'Linz office',
+							country: 'AT',
+							numbers: ['112', '122', '133', '144'],
+							department_id: '5',
+							trunk_id: trunks[0]!.id,
+							unreached: ['122', '133', '144'],
+							line: 'off'
 						}
 					]
 				}
@@ -348,7 +364,12 @@ describe('EmergencyTab', () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				'Emergency calls from Graz office (Austria) go out over the other lines and may reach nobody: Styria has no emergency line of its own. Give it one in that country.'
+				'Emergency calls from Graz office (Austria) go out over the other lines: Styria has no emergency line of its own. Until it has one in that country, dialling 122, 133, and 144 reaches nobody.'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				`Emergency calls from Linz office (Austria) go out over the other lines: their line ${trunks[0]!.name} is off. Until it is on, dialling 122, 133, and 144 reaches nobody.`
 			)
 		).toBeInTheDocument();
 	});
