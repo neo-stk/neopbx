@@ -243,7 +243,8 @@ export class FakeMedia implements Media {
 	/** What the next microphone() does: a stream, or an error name. */
 	next: 'ok' | 'NotAllowedError' | 'NotFoundError' | 'pending' = 'ok';
 	/** The microphone() calls left pending (next 'pending'): settle them with allow() or deny() */
-	private waiting: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void; deviceId: string }[] = [];
+	private waiting: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void; deviceId: string }[] =
+		[];
 	/** The browser allows the pending microphone requests now. */
 	allow() {
 		for (const w of this.waiting.splice(0)) {
@@ -254,7 +255,8 @@ export class FakeMedia implements Media {
 	}
 	/** The browser refuses the pending microphone requests now. */
 	deny() {
-		for (const w of this.waiting.splice(0)) w.reject(Object.assign(new Error('NotAllowedError'), { name: 'NotAllowedError' }));
+		for (const w of this.waiting.splice(0))
+			w.reject(Object.assign(new Error('NotAllowedError'), { name: 'NotAllowedError' }));
 	}
 	opened: { deviceId: string; stream: FakeStream }[] = [];
 	outputs: FakeOutput[] = [];

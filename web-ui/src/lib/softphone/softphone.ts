@@ -657,12 +657,12 @@ export class Softphone {
 		}
 	}
 
-	/** A clone of the microphone for one call, off while muted. */
-	private ownTrack(stream: MediaStream): MediaStreamTrack | null {
+	/** A clone of the microphone for one call, off while muted or while the call is on hold. */
+	private ownTrack(stream: MediaStream, c?: Call): MediaStreamTrack | null {
 		const t = stream.getAudioTracks()[0];
 		if (!t) return null;
 		const own = t.clone();
-		own.enabled = !this.muted;
+		own.enabled = !this.muted && !c?.localHold && !c?.remoteHold;
 		return own;
 	}
 
@@ -704,29 +704,36 @@ export class Softphone {
 			throw err;
 		}
 		// Each call its own clone: the SIP library switches a call's track
-		// off while that call is on hold, which must not reach the others
-		await Promise.all(this.liveCalls().map((c) => this.putMicrophone(c, stream)));
+		// off while that call is on hold, which must not reach the others.
+		// A call that ended meanwhile, or whose track could not be
+		// replaced, keeps no new clone.
+		const results = await Promise.allSettled(this.liveCalls().map((c) => this.putMicrophone(c, stream)));
+		// No call sends the old microphone's original track
 		for (const t of old?.getTracks() ?? []) t.stop();
+		if (this.liveCalls().length === 0) this.releaseMicrophone();
+		const failed = results.find((r) => r.status === 'rejected');
+		if (failed) throw failed.reason;
 	}
 
 	/**
 	 * Sends the microphone on a call from now on, in place of its old
-	 * track or its silence; the SIP library keeps it off while the call
-	 * is muted or held. A call that ended meanwhile takes nothing, and the
-	 * microphone closes when no call is left (P84a).
+	 * track or its silence; the call's own track is off while the call is
+	 * muted or held. A call that ended meanwhile takes nothing, and the
+	 * microphone closes when no call is left (P84a). A track that can't be
+	 * put on the call is stopped, and the call keeps what it sent.
 	 */
 	private async putMicrophone(c: Call, stream: MediaStream): Promise<void> {
 		if (c.state === 'ended') {
 			if (this.liveCalls().length === 0) this.releaseMicrophone();
 			return;
 		}
-		const own = this.ownTrack(stream);
+		const own = this.ownTrack(stream, c);
 		if (!own) return;
 		try {
 			await c.session.replaceTrack(own);
-		} catch {
+		} catch (err) {
 			own.stop();
-			return;
+			throw err;
 		}
 		// The call may have ended while the track was replaced
 		if ((c.state as CallState) === 'ended') {
@@ -1017,10 +1024,9 @@ export class Softphone {
 		c.silence = silence;
 		c.startedSilent = silence !== null;
 		if (late) {
-			void late.then(
-				(s) => this.putMicrophone(c, s),
-				() => undefined
-			);
+			// A microphone that can't be put on the call leaves it silent,
+			// and the note with its action stays
+			void late.then((s) => this.putMicrophone(c, s)).catch(() => undefined);
 		}
 		if (!c.remote.number) c.remote.number = target;
 		this.current = c.id;
@@ -1050,6 +1056,11 @@ export class Softphone {
 			c.session.hangup();
 			this.finish(c, 'microphone');
 			throw err;
+		}
+		// The caller may have given up while the microphone opened
+		if ((c.state as CallState) !== 'ringing_in') {
+			if (this.liveCalls().length === 0) this.releaseMicrophone();
+			return;
 		}
 		this.stopTone(c);
 		this.holdOthers(c.id);
