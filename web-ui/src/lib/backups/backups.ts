@@ -4,6 +4,7 @@
  * values, their checks and the request body, and what a target row says.
  */
 
+import { formatNumber } from '#lib/i18n/format.ts';
 import type {
 	Backup,
 	BackupOperation,
@@ -70,6 +71,14 @@ export function operationLine(op: BackupOperation): { title: string; step: strin
 }
 
 /** Whether an operation that finished went wrong somewhere: itself or a copy to a target */
+/** What a PostgreSQL restore left out, by kind: "COMMENT 3, CREATE 12"; '' for nothing */
+export function leftOut(skipped: Record<string, number>): string {
+	return Object.keys(skipped)
+		.sort()
+		.map((kind) => `${kind} ${formatNumber(skipped[kind])}`)
+		.join(', ');
+}
+
 export function operationFailed(op: BackupOperation): boolean {
 	return op.state === 'failed' || op.uploads.some((u) => !u.ok);
 }

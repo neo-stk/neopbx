@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +30,7 @@ func init() {
 		run:   func(args []string, stdout, stderr io.Writer) int { return runBackup(args, os.Stdin, stdout, stderr) },
 	}
 	subcommands["restore"] = subcommand{
-		usage: "restore FILE [--passphrase-file FILE] [--secret-file FILE] [--yes] [--at-next-start]   restore a backup",
+		usage: "restore FILE [--passphrase-file FILE] [--secret-file FILE] [--yes] [--at-next-start] | restore --status   restore a backup, or say how the latest restore ended",
 		run:   func(args []string, stdout, stderr io.Writer) int { return runRestore(args, os.Stdin, stdout, stderr) },
 	}
 }
@@ -190,6 +192,9 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	secretFile := fs.String("secret-file", "", "the old server's secret file, for a backup without keys made by another server")
 	yes := fs.Bool("yes", false, "replace a server that has accounts (a safety backup is made first)")
 	later := fs.Bool("at-next-start", false, "prepare the restore while the server runs; it swaps it in at its next start")
+	if len(args) == 1 && (args[0] == "--status" || args[0] == "-status") {
+		return restoreStatus(stdout, stderr)
+	}
 	var file string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		file, args = args[0], args[1:]
@@ -290,10 +295,62 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "Restored %s from %s. Start the server: it updates the database, ends every session and writes Asterisk's configuration.\n",
 		res.Backup.ID, res.Backup.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
+	printLeftOut(stdout, res.Backup.SkippedPostgresLines, res.Backup.AdjustedPostgresSequences)
 	if _, err := os.Stat(cfg.DataDir + "/" + backup.RestoredEnvFile); err == nil {
 		fmt.Fprintf(stdout, "The backup's settings file is in %s/%s; compare it with this server's.\n", cfg.DataDir, backup.RestoredEnvFile)
 	}
 	return exitOK
+}
+
+// printLeftOut says what a PostgreSQL restore left out of the backup, by
+// kind, and which sequences it moved past restored IDs.
+func printLeftOut(w io.Writer, skipped map[string]int, adjusted []string) {
+	if len(skipped) > 0 {
+		kinds := slices.Sorted(maps.Keys(skipped))
+		parts := make([]string, 0, len(kinds))
+		for _, k := range kinds {
+			parts = append(parts, fmt.Sprintf("%s %d", k, skipped[k]))
+		}
+		fmt.Fprintf(w, "Left out of the backup's database, by kind: %s.\n", strings.Join(parts, ", "))
+	}
+	if len(adjusted) > 0 {
+		fmt.Fprintf(w, "Moved these sequences past the restored IDs: %s.\n", strings.Join(adjusted, ", "))
+	}
+}
+
+// attemptNext is what to do after a restore that did not go through.
+var attemptNext = map[string]string{
+	"restore_interrupted":    "it was interrupted and rolled back; the server runs on its data from before. Start the restore again.",
+	"restore_failed":         "it failed while the server started and was rolled back; the server runs on its data from before. The server's log says why; fix that and start the restore again.",
+	"restore_commit_unknown": "the server could not confirm whether PostgreSQL took the restore. The plan and both sets of files are kept and the server does not start: check the database connection, then start the server again to finish it.",
+	"restore_stopped":        "it could not be finished or rolled back. The plan and both sets of files are kept and the server does not start: the server's log says why; fix that and start the server again.",
+}
+
+// restoreStatus prints how the latest restore ended, from the data
+// folder alone, so it works while the server does not start.
+func restoreStatus(stdout, stderr io.Writer) int {
+	cfg, err := config.Load(os.Getenv, nil)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	if p, _ := backup.Pending(cfg.DataDir); p != nil && backup.LastAttempt(cfg.DataDir) == nil {
+		fmt.Fprintf(stdout, "The backup %s is prepared and is swapped in at the server's next start.\n", p.Backup.ID)
+		return exitOK
+	}
+	a := backup.LastAttempt(cfg.DataDir)
+	if a == nil {
+		fmt.Fprintln(stdout, "No restore was tried on this server.")
+		return exitOK
+	}
+	when := a.At.UTC().Format("2006-01-02T15:04:05.000Z")
+	if a.Outcome == "restored" {
+		fmt.Fprintf(stdout, "The backup %s was restored at %s.\n", a.BackupID, when)
+		printLeftOut(stdout, a.SkippedPostgresLines, a.AdjustedPostgresSequences)
+		return exitOK
+	}
+	fmt.Fprintf(stdout, "The restore of the backup %s at %s did not go through (%s): %s\n", a.BackupID, when, a.Code, attemptNext[a.Code])
+	return exitFailed
 }
 
 // restoreHint adds what to do to the errors a person can act on.

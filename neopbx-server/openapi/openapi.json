@@ -69226,7 +69226,12 @@
                   "restart_pending",
                   "restored_env_file",
                   "requested_by",
-                  "backup_product_version"
+                  "backup_product_version",
+                  "outcome",
+                  "error_code",
+                  "error",
+                  "skipped_postgres_lines",
+                  "adjusted_postgres_sequences"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -69244,7 +69249,30 @@
                     "description": "Where the backup's settings file was put; it is never swapped in."
                   },
                   "requested_by": { "type": "string" },
-                  "backup_product_version": { "type": "string" }
+                  "backup_product_version": { "type": "string" },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["pending", "restored", "rolled_back", "stopped"],
+                    "description": "pending while the restore waits for the restart; restored; for a restore the start could not swap in rolled_back (the server runs on its data from before) or stopped (the plan and both sets of files are kept and the server does not start until the cause is fixed). A failed restore after a good one shows here, not the earlier success."
+                  },
+                  "error_code": {
+                    "type": ["string", "null"],
+                    "description": "restore_interrupted, restore_failed, restore_commit_unknown or restore_stopped; null when it went through."
+                  },
+                  "error": {
+                    "type": ["string", "null"],
+                    "description": "Why it did not go through and what to do next, in the request's language; never the backup's data or the database's address."
+                  },
+                  "skipped_postgres_lines": {
+                    "type": "object",
+                    "additionalProperties": {"type": "integer"},
+                    "description": "The lines of a PostgreSQL backup the restore left out, counted by kind; empty otherwise."
+                  },
+                  "adjusted_postgres_sequences": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "The sequences the restore moved past restored IDs."
+                  }
                 }
               }
             ]

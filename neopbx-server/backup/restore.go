@@ -21,6 +21,7 @@ const (
 	restoreDirName = "restore"
 	planFile       = "plan.json"
 	lastFile       = "last.json"
+	attemptFile    = "attempt.json"
 	stagedDirName  = "staged"
 	// RestoredEnvFile is where a restore puts the backup's settings file:
 	// it is never swapped in, since it holds this machine's addresses and
@@ -392,12 +393,84 @@ type Result struct {
 	RequestedByID int64          `json:"requested_by_id"`
 }
 
+// Attempt is how the latest restore a start or the local command tried
+// to swap in ended. It names the backup and a code, never the backup's
+// data or the database's address.
+type Attempt struct {
+	BackupID        string    `json:"backup_id"`
+	BackupCreatedAt time.Time `json:"backup_created_at"`
+	At              time.Time `json:"at"`
+	RequestedBy     string    `json:"requested_by"`
+	// Outcome is "restored"; "rolled_back" when the server runs on its
+	// data from before; "stopped" when the plan and both sets of files are
+	// kept and the server does not start until the cause is fixed.
+	Outcome string `json:"outcome"`
+	// Code says why a restore did not go through: restore_interrupted,
+	// restore_failed, restore_commit_unknown, restore_stopped; "" when it
+	// went through.
+	Code                      string         `json:"code"`
+	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines,omitempty"`
+	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences,omitempty"`
+}
+
+// LastAttempt is the latest restore a start tried to swap in, nil for
+// none.
+func LastAttempt(dataDir string) *Attempt {
+	raw, err := os.ReadFile(filepath.Join(restoreDir(dataDir), attemptFile))
+	if err != nil {
+		return nil
+	}
+	var a Attempt
+	if json.Unmarshal(raw, &a) != nil {
+		return nil
+	}
+	return &a
+}
+
+// recordAttempt keeps how the swap of p ended.
+func recordAttempt(env Env, p *Plan, res *Result, err error) {
+	a := Attempt{BackupID: p.Backup.ID, BackupCreatedAt: p.Backup.CreatedAt, At: env.now().UTC(), RequestedBy: p.RequestedBy}
+	pending, _ := readPlan(env.Config.DataDir)
+	switch {
+	case err == nil:
+		a.Outcome = "restored"
+		if res != nil {
+			a.SkippedPostgresLines, a.AdjustedPostgresSequences = res.Backup.SkippedPostgresLines, res.Backup.AdjustedPostgresSequences
+		}
+	case errors.Is(err, ErrInterrupted):
+		a.Outcome, a.Code = "rolled_back", "restore_interrupted"
+	case errors.Is(err, errCommitUnknown):
+		a.Outcome, a.Code = "stopped", "restore_commit_unknown"
+	case pending != nil:
+		a.Outcome, a.Code = "stopped", "restore_stopped"
+	default:
+		a.Outcome, a.Code = "rolled_back", "restore_failed"
+	}
+	raw, mErr := json.Marshal(a)
+	if mErr != nil {
+		return
+	}
+	if err := os.MkdirAll(restoreDir(env.Config.DataDir), 0o700); err == nil {
+		_ = writeFileAtomic(filepath.Join(restoreDir(env.Config.DataDir), attemptFile), raw)
+	}
+}
+
 // Apply runs the plan's swap: it must run while no server uses the data
 // folder (the caller holds the exclusive lock) and before the store is
 // opened. Without a plan it returns nil, nil. A plan whose swap a crash
 // interrupted is finished when the database part committed and rolled
-// back when it did not.
+// back when it did not. How it ended is kept for LastAttempt.
 func Apply(ctx context.Context, env Env) (*Result, error) {
+	p, err := readPlan(env.Config.DataDir)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	res, err := apply(ctx, env)
+	recordAttempt(env, p, res, err)
+	return res, err
+}
+
+func apply(ctx context.Context, env Env) (*Result, error) {
 	cfg := env.Config
 	p, err := readPlan(cfg.DataDir)
 	if err != nil || p == nil {
