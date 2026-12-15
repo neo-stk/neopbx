@@ -68,6 +68,11 @@ const (
 	// signed out, because the account may not take it out itself (an
 	// administrator added it): what they print waits there.
 	StateKept = "kept"
+	// StatePortTaken: another program listens on the port the queue sends
+	// to, and only the set-up step with the admin prompt points the queue at
+	// the port this program moved to (Linux, macOS). Nothing is released
+	// until then (P149).
+	StatePortTaken = "port-taken"
 )
 
 // The errors a Setup answers with.
@@ -122,6 +127,12 @@ type Control struct {
 	apply       sync.Mutex
 	activatedAt time.Time
 	offerIDs    map[int32]bool
+	// PortMoved: the queue's port was taken when this program started, and it listens on another
+	// (Linux, macOS): until the set-up step points the queue there, the printer says so
+	PortMoved bool
+	// woke is the CUPS job that opened the app, when (the gate, P149)
+	woke        int64
+	wokeAt      time.Time
 	spool       *Spool
 	spoolOffers map[uint32]time.Time
 	// spoolKnown: the spooler's jobs at the last activation are known
@@ -260,7 +271,26 @@ func (c *Control) delivery() *Delivery {
 		return &Delivery{OfferOnly: true}
 	}
 	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
+	// The print that opened the app opens the fax window, though it was printed before the app came (P149)
+	if c.wokeByJob(int64(id)) && !created.After(c.now()) {
+		offer = false
+	}
 	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(StampLayout)}
+}
+
+// wokeBy notes the job whose print opened the app. The caller holds no lock of the Control's.
+func (c *Control) wokeBy(id int64) {
+	if c == nil {
+		return
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	c.woke, c.wokeAt = id, c.now()
+}
+
+// wokeByJob reports whether a job opened the app a moment ago; the caller holds c.apply.
+func (c *Control) wokeByJob(id int64) bool {
+	return id != 0 && id == c.woke && c.now().Sub(c.wokeAt) < wokeFor
 }
 
 func (c *Control) set(s Status) Status {
@@ -358,6 +388,11 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		if err != nil {
 			status := statusOf(err)
 			status.Message = redact(status.Message, candidate.Secret)
+			// The queue still sends to the port another program took: the set-up step with the
+			// admin prompt points it at this program's
+			if status.State == StateNeedsAdmin && c.PortMoved {
+				status.State = StatePortTaken
+			}
 			return c.set(status)
 		}
 		c.Reg = candidate
@@ -392,11 +427,13 @@ func (c *Control) Leave(admin bool) Status {
 		c.apply.Lock()
 		in, err := c.Setup.State(c.Reg)
 		var waiting *Waiting
-		if err == nil && in == StateReady {
+		// A queue whose port another program took (PortMoved) is still the account's, with its prints
+		kept := err == nil && (in == StateReady || c.PortMoved && in == StateMissing)
+		if kept {
 			waiting = c.waiting()
 		}
 		c.apply.Unlock()
-		if err == nil && in == StateReady && waiting != nil && waiting.Count > 0 {
+		if kept && waiting != nil && waiting.Count > 0 {
 			return c.set(Status{State: StateKept, Name: c.Setup.DisplayName(c.Reg)})
 		}
 	}

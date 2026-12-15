@@ -980,7 +980,7 @@ func TestWindowsJobsWaitInTheSpoolerUntilAnAppIsThere(t *testing.T) {
 	ready, knocks := false, 0
 	sp := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: q, Tick: 5 * time.Millisecond,
 		Ready: func() bool { mu.Lock(); defer mu.Unlock(); return ready },
-		Knock: func() { mu.Lock(); knocks++; mu.Unlock() },
+		Knock: func() bool { mu.Lock(); knocks++; mu.Unlock(); return true },
 		Render: func(pdf, out string) ([]string, error) {
 			f := filepath.Join(out, "page-0000.png")
 			return []string{f}, os.WriteFile(f, page, 0o600)
@@ -1014,7 +1014,7 @@ func TestWindowsWakesTheAppIfItLeftWhileTheSpoolerWasWriting(t *testing.T) {
 			defer queue.mu.Unlock()
 			return len(queue.jobs) != 0
 		},
-		Knock: sync.OnceFunc(func() { close(woke) }),
+		Knock: func() bool { closeOnce(woke); return true },
 		Render: func(string, string) ([]string, error) {
 			close(rendered)
 			return nil, ErrSpoolTooManyPages
@@ -1048,7 +1048,7 @@ func TestWindowsHoldsNewPrintsWhileAFileWaitsForTheApp(t *testing.T) {
 	queue := &fakeSpooler{file: file}
 	knocked := make(chan struct{})
 	spool := &Spool{Queue: queue, Jobs: NewJobs(), File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
-		Ready: func() bool { return false }, Knock: sync.OnceFunc(func() { close(knocked) }),
+		Ready: func() bool { return false }, Knock: func() bool { closeOnce(knocked); return true },
 		Render: func(string, string) ([]string, error) { return nil, ErrSpoolTooManyPages }}
 	stop, stopped := make(chan struct{}), make(chan struct{})
 	go func() { spool.Run(stop); close(stopped) }()
@@ -1099,5 +1099,14 @@ func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 		if err != nil || len(remaining) != 1 || !remaining[0].For("bob") {
 			t.Errorf("saved %q: wrong queues left: %v, %v", saved, remaining, err)
 		}
+	}
+}
+
+// closeOnce closes a channel unless it is closed.
+func closeOnce(c chan struct{}) {
+	select {
+	case <-c:
+	default:
+		close(c)
 	}
 }

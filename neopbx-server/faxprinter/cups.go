@@ -30,6 +30,9 @@ import (
 //   - takes jobs from its account only (requesting-user-name-allowed), is
 //     never shared, and keeps jobs while the printer is not running
 //     (printer-error-policy retry-job);
+//   - holds every job from the moment it is printed
+//     (job-hold-until-default indefinite): the printer program releases
+//     each when it may take it (gate.go, P149);
 //   - has cupsd check who prints (printer-op-policy authenticated, from
 //     CUPS's own cupsd.conf): without it cupsd believes the account name a
 //     client claims, and another account gets in with lp -U;
@@ -343,6 +346,9 @@ func (c *CUPS) addModify(r Registration, info string, everywhere bool) error {
 		aName("requesting-user-name-allowed", r.User),
 		aName("printer-op-policy", "authenticated"),
 		aName("printer-error-policy", "retry-job"),
+		// Every job is held from the moment it is printed: the printer program releases it once it
+		// listens on the queue's port and an app takes it (P149)
+		aKw("job-hold-until-default", "indefinite"),
 	})
 	if err != nil {
 		return err
@@ -493,6 +499,9 @@ func waitingSummary(jobs map[int32]queuedJob) (int, time.Time, error) {
 
 type queuedJob struct {
 	state, created int32
+	// holdUntil is the job's job-hold-until: "indefinite" for one held
+	// by the queue's default or by the program
+	holdUntil string
 }
 
 func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
@@ -500,7 +509,7 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 		return nil, ErrNoSpooler
 	}
 	a, err := c.request("/", opGetJobs, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
-		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "job-state", "time-at-creation")}, nil)
+		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "job-state", "time-at-creation", "job-hold-until")}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -519,6 +528,8 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 				job.state, _ = at.first().(int32)
 			case "time-at-creation":
 				job.created, _ = at.first().(int32)
+			case "job-hold-until":
+				job.holdUntil = at.str()
 			}
 		}
 		if _, duplicate := jobs[id]; id <= 0 || duplicate {
@@ -553,54 +564,42 @@ const (
 	cupsReleaseJob = 0x000d
 )
 
-// HoldWaiting holds the account's jobs that wait in its queue, also one
-// CUPS is sending right now, so CUPS sends none of them while the printer
-// program is not there to answer on its port (P145). It returns the jobs
-// it held; a job that ended meanwhile is left out.
-func (c *CUPS) HoldWaiting(r Registration) ([]int32, error) {
+// HoldWaiting holds the account's jobs that wait in its queue and are
+// not held yet, also one CUPS is sending right now, so CUPS sends none of
+// them while the printer program is not there to answer on its port
+// (P149). A job held already, for any reason, is left as it is.
+func (c *CUPS) HoldWaiting(r Registration) error {
 	jobs, err := c.waitingJobs(r)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var held []int32
 	var first error
 	for id, job := range jobs {
-		if job.state == jobHeld {
+		if job.state != jobPending && job.state != jobProcessing {
 			continue
 		}
-		a, err := c.request("/jobs/", cupsHoldJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
-			aInt("job-id", id), aKw("job-hold-until", "indefinite")}, nil)
-		if err == nil {
-			err = c.refusal(a)
-		}
-		if err != nil {
-			if first == nil {
-				first = err
-			}
-			continue
-		}
-		held = append(held, id)
-	}
-	slices.Sort(held)
-	return held, first
-}
-
-// Release lets CUPS send the jobs HoldWaiting held, once the printer
-// program answers on the queue's port again. A job that is gone or no
-// longer held is left alone.
-func (c *CUPS) Release(r Registration, ids []int32) error {
-	if c.Socket == "" || r.Queue == "" {
-		return ErrNoSpooler
-	}
-	var first error
-	for _, id := range ids {
-		a, err := c.request("/jobs/", cupsReleaseJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue), aInt("job-id", id)}, nil)
-		if err == nil && a.status != statusNotFound && a.status != statusNotPossible {
-			err = c.refusal(a)
-		}
-		if err != nil && first == nil {
+		if err := c.hold(r, id); err != nil && first == nil {
 			first = err
 		}
 	}
 	return first
+}
+
+func (c *CUPS) hold(r Registration, id int32) error {
+	a, err := c.request("/jobs/", cupsHoldJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
+		aInt("job-id", id), aKw("job-hold-until", "indefinite")}, nil)
+	if err == nil && a.status != statusNotFound && a.status != statusNotPossible {
+		err = c.refusal(a)
+	}
+	return err
+}
+
+// release lets CUPS send one held job to the printer program. A job that
+// is gone or no longer held is left alone.
+func (c *CUPS) release(r Registration, id int32) error {
+	a, err := c.request("/jobs/", cupsReleaseJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue), aInt("job-id", id)}, nil)
+	if err == nil && a.status != statusNotFound && a.status != statusNotPossible {
+		err = c.refusal(a)
+	}
+	return err
 }
