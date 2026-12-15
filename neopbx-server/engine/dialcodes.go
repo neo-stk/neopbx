@@ -139,14 +139,16 @@ func (f *DialCodes) Lookup(ctx context.Context, dialled string) (FeatureCall, Fe
 	return best, bestH, found
 }
 
-// emergencyNumber reports whether a dialled number is an emergency number
-// of the server's country in any of its forms. No dial code takes one.
-func (e *Engine) emergencyNumber(ctx context.Context, number string) bool {
+// emergencyNumber reports whether a number a caller of the department
+// dialled is an emergency number of the server's country in any of its
+// forms, also after an outside line that applies to them. No dial code
+// takes one.
+func (e *Engine) emergencyNumber(ctx context.Context, number, department string) bool {
 	r, err := e.routing(ctx)
 	if err != nil || r == nil || r.Plan == nil {
 		return false
 	}
-	_, ok := r.Plan.Emergency(number)
+	_, ok := r.Plan.EmergencyVia(number, OutsideLines(r.Outbound, department))
 	return ok
 }
 
@@ -159,7 +161,7 @@ func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string)
 	}
 	ctx, cancel := e.command()
 	defer cancel()
-	if e.emergencyNumber(ctx, number) {
+	if e.emergencyNumber(ctx, number, from.DepartmentID) {
 		return false
 	}
 	if r, err := e.routing(ctx); err == nil && r != nil && r.Plan != nil {
@@ -170,6 +172,14 @@ func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string)
 	fc, h, ok := e.cfg.DialCodes.Lookup(ctx, number)
 	if !ok {
 		return false
+	}
+	if c.HandedOn() {
+		// Someone else put the call here (a call placed for the
+		// extension, a voicemail call-back on a transferred call): no
+		// dial code acts for the extension then (P147a).
+		c.rec.To = Party{Number: number}
+		c.RefuseNotFromThisCall()
+		return true
 	}
 	fc.From, fc.Device = from, dev
 	c.rec.Direction = DirectionInternal

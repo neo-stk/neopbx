@@ -62,12 +62,56 @@ func (c *Call) Refuse(outcome Outcome, cause asterisk.Cause, prompt string) {
 	c.Enter(&refusal{outcome: outcome, cause: cause, prompt: prompt, media: media})
 }
 
-// refusal plays a prompt as early media and then ends the call.
+// PromptNotFromThisCall: a call that someone else put where it is (a
+// transfer, a forward, a pick-up, a park, a call placed for the
+// extension) asked for something only the extension's own call may do
+// (P147a).
+const PromptNotFromThisCall = "error.no_permission"
+
+// RefuseNotFromThisCall ends a call that asked to change a person's
+// settings although it was handed on (Call.DialledBy is ""): nothing
+// changes, and the caller hears PromptNotFromThisCall first, also on a
+// call that was answered. The outcome is blocked, the cause 21.
+func (c *Call) RefuseNotFromThisCall() {
+	c.refuseOnTheLine(OutcomeBlocked, asterisk.CauseRejected, PromptNotFromThisCall)
+}
+
+// NotFromThisCall is an application that runs RefuseNotFromThisCall, for
+// a resolver that refuses a handed-on call.
+func NotFromThisCall() Application { return notFromThisCall{} }
+
+type notFromThisCall struct{}
+
+func (notFromThisCall) Name() string                            { return "not_from_this_call" }
+func (notFromThisCall) Enter(c *Call)                           { c.RefuseNotFromThisCall() }
+func (notFromThisCall) Event(c *Call, l *Leg, e asterisk.Event) {}
+func (notFromThisCall) Timer(c *Call, name string)              {}
+func (notFromThisCall) Leave(c *Call)                           {}
+
+// refuseOnTheLine is Refuse for a caller who may already talk: an answered
+// caller, also one from outside, hears the prompt in the call.
+func (c *Call) refuseOnTheLine(outcome Outcome, cause asterisk.Cause, prompt string) {
+	a := c.e.cfg.Announcements
+	if a == nil || c.caller == nil || c.caller.Gone || c.caller.State != LegUp {
+		c.Refuse(outcome, cause, prompt)
+		return
+	}
+	media := a.Media(c, prompt)
+	if len(media) == 0 {
+		c.End(outcome, EndedBySystem, cause)
+		return
+	}
+	c.Enter(&refusal{outcome: outcome, cause: cause, prompt: prompt, media: media, answered: true})
+}
+
+// refusal plays a prompt as early media, or in the call to an answered
+// caller, and then ends the call.
 type refusal struct {
 	outcome  Outcome
 	cause    asterisk.Cause
 	prompt   string
 	media    []string
+	answered bool
 	playback asterisk.PlaybackID
 }
 
@@ -75,9 +119,11 @@ func (r *refusal) Name() string { return "refusal" }
 
 func (r *refusal) Enter(c *Call) {
 	caller := c.caller.Channel
-	if err := c.Do("send progress", func(ctx context.Context, p asterisk.Port) error { return p.Progress(ctx, caller) }); err != nil {
-		r.end(c)
-		return
+	if !r.answered {
+		if err := c.Do("send progress", func(ctx context.Context, p asterisk.Port) error { return p.Progress(ctx, caller) }); err != nil {
+			r.end(c)
+			return
+		}
 	}
 	c.openSegment(SegmentRefusal, c.caller.Device.ExtensionID, c.caller.Device.ID)
 	id, err := c.Play(c.caller, r.media...)

@@ -48,6 +48,10 @@ type Journal struct {
 
 	dropped atomic.Int64
 	refused atomic.Int64
+	// since is when this journal was made: every call it writes started
+	// later, every open record that started earlier was left by a server
+	// that stopped (CloseInterrupted).
+	since time.Time
 }
 
 var _ engine.Journal = (*Journal)(nil)
@@ -71,7 +75,8 @@ const refuseAfter = 3
 
 // NewJournal returns the journal of the store.
 func NewJournal(db *store.DB) *Journal {
-	return &Journal{db: db, write: writeCall, pending: map[string]queued{}, wake: make(chan struct{}, 1), maxPending: MaxPending}
+	return &Journal{db: db, write: writeCall, pending: map[string]queued{}, wake: make(chan struct{}, 1), maxPending: MaxPending,
+		since: time.Now()}
 }
 
 // Dropped is how many call versions were dropped because the queue was
@@ -113,6 +118,11 @@ const batchSize = 200
 
 // Run writes queued records until ctx ends, then writes what is left.
 func (j *Journal) Run(ctx context.Context) {
+	if n, err := CloseInterrupted(ctx, j.db, j.since); err != nil && ctx.Err() == nil {
+		logging.Logf("calling", "WARN: could not end the call records a stopped server left open: %v", err)
+	} else if n > 0 {
+		logging.Logf("calling", "ended %d call records a stopped server left open", n)
+	}
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -275,11 +285,12 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 		r.To.Number, r.To.Name, r.To.ExtensionID, answered.ExtensionID, answered.DeviceID, r.TrunkID, r.DID, r.OutboundRuleID,
 		r.CallerIDReceived, presented, boolInt(r.Anonymous), boolInt(r.Emergency), store.TimeValue(r.StartedAt),
 		timeOrNil(r.AnsweredAt), timeOrNil(r.EndedAt), r.RingDuration().Milliseconds(), r.TalkDuration().Milliseconds(),
-		string(r.Outcome), string(r.EndedBy), int(r.Cause), r.OutsideFor, r.OutsideNumber, boolInt(r.HelpLine)}
+		string(r.Outcome), string(r.EndedBy), int(r.Cause), r.OutsideFor, r.OutsideNumber, boolInt(r.HelpLine),
+		r.EmergencyTime.Milliseconds()}
 	if _, err := tx.Exec(ctx, `INSERT INTO calls (id, department_id, direction, from_number, from_name, from_extension_id,
 		from_device_id, to_number, to_name, to_extension_id, answered_extension_id, answered_device_id, trunk_id, did,
 		outbound_rule_id, caller_id_received, caller_id_presented, anonymous, emergency, started_at, answered_at, ended_at,
-		ring_ms, talk_ms, outcome, ended_by, cause, outside_for, outside_number, help_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ring_ms, talk_ms, outcome, ended_by, cause, outside_for, outside_number, help_line, emergency_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET department_id = excluded.department_id, direction = excluded.direction,
 		from_number = excluded.from_number, from_name = excluded.from_name, from_extension_id = excluded.from_extension_id,
 		from_device_id = excluded.from_device_id, to_number = excluded.to_number, to_name = excluded.to_name,
@@ -290,7 +301,7 @@ func writeCall(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
 		started_at = excluded.started_at, answered_at = excluded.answered_at, ended_at = excluded.ended_at,
 		ring_ms = excluded.ring_ms, talk_ms = excluded.talk_ms, outcome = excluded.outcome, ended_by = excluded.ended_by,
 		cause = excluded.cause, outside_for = excluded.outside_for, outside_number = excluded.outside_number,
-		help_line = excluded.help_line`, args...); err != nil {
+		help_line = excluded.help_line, emergency_ms = excluded.emergency_ms`, args...); err != nil {
 		return err
 	}
 	for i, l := range r.Legs {
@@ -1432,4 +1443,119 @@ func WriteCalls(ctx context.Context, tx *store.Tx, recs []engine.CallRecord) err
 		}
 	}
 	return nil
+}
+
+// CloseInterrupted ends the call records a stopped server left open: those
+// without an end that started before the server's start (before). Their
+// calls ran on in Asterisk, which the new engine does not know, so nothing
+// else ends them (#1470). Each ends with the outcome interrupted, by the
+// system, at the last moment its record knew of the call (the latest time
+// of the call, its legs and its segments); its open legs and segments end
+// there too. It answers how many records it ended.
+func CloseInterrupted(ctx context.Context, db *store.DB, before time.Time) (int, error) {
+	type open struct {
+		id                string
+		started, answered httpx.Time
+	}
+	rows, err := db.Query(ctx, `SELECT id, started_at, answered_at FROM calls WHERE ended_at IS NULL`)
+	if err != nil {
+		return 0, err
+	}
+	var list []open
+	for rows.Next() {
+		var o open
+		if err := rows.Scan(&o.id, &o.started, &o.answered); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if !o.started.Time.IsZero() && o.started.Time.Before(before) {
+			list = append(list, o)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	done := 0
+	for _, o := range list {
+		err := db.InTx(ctx, func(tx *store.Tx) error {
+			last := latest(o.started.Time, o.answered.Time)
+			for _, q := range []string{
+				`SELECT started_at, ringing_at, answered_at, ended_at FROM call_legs WHERE call_id = ?`,
+				`SELECT started_at, ended_at, started_at, started_at FROM call_segments WHERE call_id = ?`,
+			} {
+				r, err := tx.Query(ctx, q, o.id)
+				if err != nil {
+					return err
+				}
+				for r.Next() {
+					var a, b, c, d httpx.Time
+					if err := r.Scan(&a, &b, &c, &d); err != nil {
+						r.Close()
+						return err
+					}
+					last = latest(last, a.Time, b.Time, c.Time, d.Time)
+				}
+				r.Close()
+				if err := r.Err(); err != nil {
+					return err
+				}
+			}
+			var talk int64
+			if !o.answered.Time.IsZero() {
+				talk = last.Sub(o.answered.Time).Milliseconds()
+			}
+			end := store.TimeValue(last)
+			if _, err := tx.Exec(ctx, `UPDATE calls SET ended_at = ?, outcome = ?, ended_by = ?, talk_ms = ? WHERE id = ? AND ended_at IS NULL`,
+				end, string(engine.OutcomeInterrupted), string(engine.EndedBySystem), talk, o.id); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE call_legs SET ended_at = ? WHERE call_id = ? AND ended_at IS NULL`, end, o.id); err != nil {
+				return err
+			}
+			// A segment still open ends here too; its length is filled in
+			// below, from its start
+			r, err := tx.Query(ctx, `SELECT position, started_at FROM call_segments WHERE call_id = ? AND ended_at IS NULL`, o.id)
+			if err != nil {
+				return err
+			}
+			type seg struct {
+				pos     int
+				started httpx.Time
+			}
+			var segs []seg
+			for r.Next() {
+				var s seg
+				if err := r.Scan(&s.pos, &s.started); err != nil {
+					r.Close()
+					return err
+				}
+				segs = append(segs, s)
+			}
+			r.Close()
+			for _, s := range segs {
+				if _, err := tx.Exec(ctx, `UPDATE call_segments SET ended_at = ?, duration_ms = ?, result = CASE WHEN result = '' THEN ? ELSE result END
+					WHERE call_id = ? AND position = ?`, end, max(0, last.Sub(s.started.Time).Milliseconds()), string(engine.OutcomeInterrupted), o.id, s.pos); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return done, err
+		}
+		done++
+	}
+	return done, nil
+}
+
+// latest is the latest of the times that are set.
+func latest(times ...time.Time) time.Time {
+	var out time.Time
+	for _, t := range times {
+		if t.After(out) {
+			out = t
+		}
+	}
+	return out
 }

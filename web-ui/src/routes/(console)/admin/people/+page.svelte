@@ -15,8 +15,10 @@
   (lib/people/reach.ts applyListEvent). It never asks the server in a loop.
 
   A row opens the person's page (/admin/people/users/<id>), which holds the
-  account, the extension, the devices, forwarding and voicemail. Add a
-  person (account.create) opens the sheet.
+  account, the extension, the devices, forwarding and voicemail. The row
+  menu makes a password link for a local account (account.edit) and
+  deletes an account (account.delete), as the person's page does (#1244).
+  Add a person (account.create) opens the sheet.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -32,10 +34,11 @@
 		type Person,
 		type ReachCounts
 	} from '#lib/api/people.ts';
-	import { confirmEmails } from '#lib/api/users.ts';
+	import { confirmEmails, createPasswordLink, deleteUser, type PasswordLink } from '#lib/api/users.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
 	import PersonRow from '#lib/people/PersonRow.svelte';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
 	import { skipReasons } from '#lib/people/confirm-skips.ts';
@@ -55,6 +58,10 @@
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
+	import Dialog from '#lib/ui/Dialog.svelte';
+	import MenuButton from '#lib/ui/MenuButton.svelte';
+	import MenuDivider from '#lib/ui/MenuDivider.svelte';
+	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Pagination from '#lib/ui/Pagination.svelte';
 	import SearchField from '#lib/ui/SearchField.svelte';
@@ -72,6 +79,7 @@
 	const allowed = can('account.view');
 	const canCreate = canWrite('account.create');
 	const canEdit = canWrite('account.edit');
+	const canDelete = canWrite('account.delete');
 
 	/* ── The view, from the address ── */
 
@@ -259,7 +267,58 @@
 	}
 
 	const personHref = (p: Person) => link(`/admin/people/users/${encodeURIComponent(p.user.id)}`);
+
+	/* ── The row menu (#1244) ── */
+
+	let linkFor = $state.raw<{ person: Person; link: PasswordLink } | null>(null);
+	const isSelf = (p: Person) => p.user.id === (session.user?.id ?? '');
+	const mayLink = (p: Person) => canEdit && p.user.identity_source === 'local';
+	const mayDelete = (p: Person) => canDelete && !isSelf(p);
+
+	async function makeLink(p: Person) {
+		try {
+			linkFor = { person: p, link: await withStepUp(() => createPasswordLink(p.user.id, !!p.user.email)) };
+		} catch (err) {
+			const text = failureText(err, t('users.action_failed'));
+			if (text) toast.error(text);
+		}
+	}
+
+	async function remove(p: Person) {
+		const ok = await confirm({
+			title: t('users.delete_title'),
+			message: t('users.delete_confirm', { name: p.user.display_name }),
+			confirmLabel: t('users.delete'),
+			confirmIcon: ICONS.delete,
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await deleteUser(p.user.id);
+			toast.success(t('users.deleted_done', { name: p.user.display_name }));
+			void load();
+		} catch (err) {
+			const text = failureText(err, t('users.action_failed'));
+			if (text) toast.error(text);
+		}
+	}
 </script>
+
+{#snippet rowMenu(person: Person)}
+	<MenuButton kebab label={t('people.actions_for', { name: person.user.display_name })}>
+		{#if mayLink(person)}
+			<MenuItem class="act-link" icon={ICONS.link} haspopup="dialog" onselect={() => void makeLink(person)}
+				>{t('users.password_link_menu')}</MenuItem
+			>
+		{/if}
+		{#if mayLink(person) && mayDelete(person)}<MenuDivider />{/if}
+		{#if mayDelete(person)}
+			<MenuItem class="act-delete" icon={ICONS.delete} danger onselect={() => void remove(person)}
+				>{t('users.delete_menu')}</MenuItem
+			>
+		{/if}
+	</MenuButton>
+{/snippet}
 
 {#if !allowed}
 	<NoAccess />
@@ -347,7 +406,11 @@
 			{:else}
 				<ul class="rows" aria-label={t('server.nav.entry_people')} aria-busy={loading || undefined}>
 					{#each rows as person (person.user.id)}
-						<PersonRow {person} href={personHref(person)} />
+						<PersonRow
+							{person}
+							href={personHref(person)}
+							actions={mayLink(person) || mayDelete(person) ? rowMenu : undefined}
+						/>
 					{/each}
 				</ul>
 			{/if}
@@ -363,6 +426,22 @@
 		</section>
 	</div>
 
+	{#if linkFor}
+		<Dialog
+			class="password-link-dialog"
+			title={t('users.password_link_title')}
+			onclose={() => (linkFor = null)}
+		>
+			<PasswordLinkView
+				link={linkFor.link}
+				name={linkFor.person.user.display_name}
+				email={linkFor.person.user.email}
+			/>
+			{#snippet footer()}
+				<Button variant="primary" onclick={() => (linkFor = null)}>{t('users.done')}</Button>
+			{/snippet}
+		</Dialog>
+	{/if}
 	{#if adding}
 		<AddPersonSheet {departments} onclose={() => (adding = false)} onsaved={() => void load()} />
 	{:else}

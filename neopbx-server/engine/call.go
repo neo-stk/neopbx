@@ -70,9 +70,24 @@ type Leg struct {
 	AnsweredAt time.Time
 	EndedAt    time.Time
 
-	call   *Call
-	bridge asterisk.BridgeID
-	index  int // position in the call record's Legs
+	// bargeInto is the call a snoop channel speaks into (a barge), ""
+	// for every other leg.
+	bargeInto string
+	// anonymous: the outside caller of this leg hid their number; it
+	// stays hidden wherever the leg goes (Call.LineCaller). e164 is the
+	// outside number of a trunk leg in E.164, mobileOf the extension whose
+	// own mobile the leg rang (TrunkChoice.MobileOf).
+	anonymous bool
+	e164      string
+	mobileOf  Extension
+	call      *Call
+	bridge    asterisk.BridgeID
+	index     int // position in the call record's Legs
+	// onTrunk counts the leg against its trunk's call limit, and against
+	// trunkDept's share of the trunk, while it is not gone
+	// (Engine.trunkCalls).
+	onTrunk   bool
+	trunkDept string
 	// left is set when the channel left the application, or Asterisk
 	// stopped telling the application about it. Asterisk may then send
 	// no ChannelDestroyed: it sends one after StasisEnd only for
@@ -81,6 +96,9 @@ type Leg struct {
 	// hangupAsked is set when something other than the engine hung a
 	// callee leg up softly (see apply).
 	hangupAsked bool
+	// emergency: the leg goes to an emergency number (the emergency
+	// service); the call is an emergency call while one is on it.
+	emergency bool
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
@@ -178,8 +196,18 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
+	if l.bargeInto != "" && l.call != nil && l.call.e != nil {
+		// A barge ended: the call it spoke into looks at its parties
+		// again (Barging)
+		if t := l.call.e.calls[l.bargeInto]; t != nil {
+			t.partiesChanged()
+		}
+	}
 	if l.Result == "" {
 		l.Result = resultFor(l)
+	}
+	if l.emergency && l.call != nil {
+		l.call.emergencyLegLeft(l)
 	}
 }
 
@@ -248,10 +276,17 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
-	// trunks counts the call against the trunks and departments its
-	// legs use, for the call limits.
-	trunk     string
-	trunkDept string
+	// handedOn is set once someone else put the call where it is: a
+	// transfer (also into a park slot), a join, a divert, a pick-up by
+	// another extension, or a call the server placed for the extension
+	// without its own request (DialledBy). A forward counts by forwards. A
+	// woken phone app of the called extension that answers is a plain
+	// answer, no hand-over.
+	handedOn bool
+	// callerFor is the extension the caller calls for (setCaller), also
+	// when the caller's leg is no device of it, such as a meeting's
+	// dial-out (CallerExtensionID).
+	callerFor string
 	// forget waits for the ChannelDestroyed events of legs that left the
 	// application (see Engine.maybeRemove); forgetDue is set when it
 	// fired.
@@ -264,8 +299,16 @@ type Call struct {
 	// id of its own and a late BridgeDestroyed of the last one cannot be
 	// taken for the next.
 	holds int
+	// leavingHold is the holding bridge the caller is still leaving after
+	// ReleaseHold destroyed it, "" when they are out; enterAfterHold is
+	// the application that starts once they are (Enter).
+	leavingHold    asterisk.BridgeID
+	enterAfterHold Application
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
+	// emergencyFrom is when a call that was no emergency call became one
+	// (becomeEmergency); zero for a call that was one from its start.
+	emergencyFrom time.Time
 	// nameShown is set once an application chose the caller's name
 	// (ShowCallerAs); a lookup that answers later leaves it.
 	nameShown bool
@@ -292,6 +335,10 @@ type Call struct {
 	companions      []Companion
 	companionsDue   bool
 	companionsAsked bool
+	// stopsOut counts the recording stops whose answer is not in
+	// (StopRecordingLater); stopWaiters run when it is back at zero.
+	stopsOut    int
+	stopWaiters []func()
 	// limitFor is the longest the call may last once answered, from the
 	// call guard (CallGuard.MaxDuration); limit is its timer.
 	limitFor time.Duration
@@ -326,6 +373,10 @@ type Call struct {
 	listen      *faxListen
 	fax         bool
 	refusalTone bool
+	// byService is set when a voice menu, a call flow or a queue answered
+	// the caller (AnswerAsService): only such a caller hears why GiveUp
+	// ends the call.
+	byService bool
 	// faxCall is what the fax call is and how far it got, nil for a call
 	// that is no fax (faxprogress.go).
 	faxCall *FaxCall
@@ -401,7 +452,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
 	// code ("#31#112" and a code "#3").
-	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension)
+	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID)
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
@@ -413,6 +464,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 
 // setCaller fills the caller's side of the record from its device.
 func (c *Call) setCaller(dev Device, from Extension) {
+	c.callerFor = from.ID
 	c.caller.Device = dev
 	c.rec.From.DeviceID = dev.ID
 	c.rec.From.ExtensionID = dev.ExtensionID
@@ -428,6 +480,9 @@ func (c *Call) setCaller(dev Device, from Extension) {
 // routeNumber places a call of a device to a dialled number: an internal
 // number, an emergency number or an outside number, as Decide says.
 func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string, anonymous bool) {
+	// The caller dials on their own now (a voicemail call-back from the
+	// menu): no menu, flow or queue answered this call for them.
+	c.byService = false
 	if e.isHelpLine(number) {
 		c.markHelpLine()
 	} else {
@@ -455,7 +510,8 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	switch d.Kind {
 	case DecideInternal:
 	case DecideEmergency:
-		c.rec.Direction, c.rec.Emergency, c.rec.Anonymous = DirectionEmergency, true, false
+		c.rec.Direction, c.rec.Anonymous = DirectionEmergency, false
+		c.becomeEmergency()
 		c.helpLineFor(d)
 		if !c.helpLine {
 			c.rec.To = Party{Number: d.Number}
@@ -544,6 +600,9 @@ func (c *Call) toFailsafe(number string, why error) {
 	c.End(OutcomeFailsafe, EndedBySystem, 0)
 }
 
+// countOnTrunk counts the leg against its trunk for department dept.
+func (l *Leg) countOnTrunk(dept string) { l.onTrunk, l.trunkDept = true, dept }
+
 // routing returns the current routing data; nil without a RoutingSource.
 func (e *Engine) routing(ctx context.Context) (*Routing, error) {
 	if e.cfg.Routing == nil {
@@ -580,8 +639,62 @@ func (c *Call) syncLeg(l *Leg) {
 
 // Engine-facing helpers for applications.
 
+// CallerExtensionID is the extension the caller calls for: the caller
+// device's extension, or for a caller from an endpoint that is no device
+// (a meeting's dial-out, CallFromEndpoint) the extension it was started
+// for. It is "" for a caller from outside.
+func (c *Call) CallerExtensionID() string {
+	if c.caller == nil || c.caller.Trunk != "" {
+		return ""
+	}
+	if ext := c.caller.Device.ExtensionID; ext != "" {
+		return ext
+	}
+	if c.caller.Device.ID == "" {
+		return c.callerFor
+	}
+	return ""
+}
+
 // Caller returns the caller's leg.
 func (c *Call) Caller() *Leg { return c.caller }
+
+// LineExtensionID is the extension of the person on the line now: the
+// caller's leg when it is a device of the phone system, "" for a caller
+// from outside (a provider) or none. After a transfer it is the party who
+// stayed, never whoever started the call (P147): a feature or a flow step
+// that acts for "the caller" acts for this extension.
+func (c *Call) LineExtensionID() string {
+	l := c.caller
+	if l == nil || l.Gone || l.Trunk != "" {
+		return ""
+	}
+	return l.Device.ExtensionID
+}
+
+// DialledBy is the extension whose own phone dialled the number this call
+// runs now, on a call that reached it directly (P147a): the caller's leg
+// is a device of that extension and the one that started the call, and
+// nobody transferred, forwarded, picked up or parked the call on the way.
+// It is "" for every other call, and for a caller from outside. Anything a
+// call can do to a person's settings (queue log-in and log-out, office
+// hours, forwarding, hot desk, the own voicemail box without a PIN) acts
+// only for this extension.
+func (c *Call) DialledBy() string {
+	l := c.caller
+	if l == nil || l.Gone || l.Trunk != "" || c.handedOn || c.forwards > 0 || c.precall {
+		return ""
+	}
+	if ext := l.Device.ExtensionID; ext != "" && ext == c.rec.From.ExtensionID {
+		return ext
+	}
+	return ""
+}
+
+// HandedOn reports whether someone else put the call where it is (a
+// transfer, a forward, a pick-up, a park, or a call the server placed for
+// the extension without its own request): DialledBy is "" then.
+func (c *Call) HandedOn() bool { return c.handedOn || c.forwards > 0 }
 
 // Legs returns every leg of the call, the caller's first.
 func (c *Call) Legs() []*Leg { return append([]*Leg(nil), c.legs...) }
@@ -794,6 +907,21 @@ func (c *Call) StartRecording(leg *Leg, req asterisk.RecordRequest) error {
 	return err
 }
 
+// AnswerAsService answers the caller for a voice menu, a call flow or a
+// queue. A caller it answered, whom nobody then takes, hears why GiveUp
+// ends the call (#1484). A caller who was up already (a person's own
+// click to call, a queue callback, a dial-out) is not marked.
+func (c *Call) AnswerAsService() error {
+	up := c.caller.State == LegUp
+	if err := c.Answer(); err != nil {
+		return err
+	}
+	if !up {
+		c.byService = true
+	}
+	return nil
+}
+
 // Answer answers the caller's channel if it is not up yet.
 func (c *Call) Answer() error {
 	if c.caller.State == LegUp {
@@ -856,6 +984,38 @@ func (c *Call) Enter(app Application) {
 	c.dropWaits()
 	c.cancelTimers()
 	c.clearWake()
+	if c.leavingHold != "" {
+		// Asterisk lets the caller out of a destroyed holding bridge a
+		// moment after it answered: a prompt played before that is lost
+		// (#1643). The next application starts once the caller is out.
+		c.enterAfterHold = app
+		c.e.after(holdLeaveWait, func() {
+			if c.enterAfterHold == app {
+				c.leftHold()
+			}
+		})
+		return
+	}
+	c.app = app
+	app.Enter(c)
+	if !c.ended && c.dirty {
+		c.save()
+	}
+}
+
+// holdLeaveWait is how long Enter waits for the caller to leave a
+// destroyed holding bridge before it starts the next application anyway.
+const holdLeaveWait = 2 * time.Second
+
+// leftHold starts the application Enter held back once the caller left
+// the holding bridge, or once holdLeaveWait is over.
+func (c *Call) leftHold() {
+	c.leavingHold = ""
+	app := c.enterAfterHold
+	c.enterAfterHold = nil
+	if app == nil || c.ended {
+		return
+	}
 	c.app = app
 	app.Enter(c)
 	if !c.ended && c.dirty {
@@ -888,7 +1048,31 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 			return
 		}
 	}
+	if c.giveUpWithTone(outcome) {
+		c.refusalTone = true
+		c.Enter(&refusalTone{outcome: outcome, cause: cause})
+		return
+	}
 	c.End(outcome, EndedBySystem, cause)
+}
+
+// giveUpWithTone reports whether a call that GiveUp ends hears why first:
+// a caller whose channel a voice menu, a call flow or a queue answered
+// (AnswerAsService), whom nobody took and nobody told why. Nobody else
+// does: a person's own click to call, a queue callback, a voicemail
+// call-back or a meeting's dial-out ends as before. An answered call that ends in
+// silence tells the caller nothing, because their network plays no tone
+// for it (#1484). They hear the same as a caller of a listening line:
+// that the person or nobody is available, or the busy or congestion tone.
+func (c *Call) giveUpWithTone(outcome Outcome) bool {
+	if !c.byService || c.refusalTone || c.saidWhy || c.fax || !c.rec.AnsweredAt.IsZero() || !refusalSounds(outcome) {
+		return false
+	}
+	if c.caller == nil || c.caller.Gone || c.caller.left || c.caller.State != LegUp {
+		return false
+	}
+	_, refusing := c.app.(*refusalTone)
+	return !refusing
 }
 
 // PickedUp reports whether a call pickup took this call while it rang.
@@ -1085,6 +1269,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.rec.EndedBy = by
 	c.rec.Cause = cause
 	c.rec.EndedAt = now
+	c.closeEmergencyTime(now)
 	if c.caller.Result == "" && !c.caller.Gone {
 		c.caller.Result = callerResult(outcome)
 		c.syncLeg(c.caller)
@@ -1272,6 +1457,17 @@ func (c *Call) snapshot() CallSnapshot {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)
 			}
+		}
+	}
+	for _, l := range c.legs {
+		if l.Gone || l.Device.ExtensionID == "" {
+			continue
+		}
+		switch {
+		case l.State == LegUp && c.state != CallTalking:
+			s.OnCallIDs = append(s.OnCallIDs, l.Device.ExtensionID)
+		case l.Role == RoleCallee && (l.State == LegNew || l.State == LegRinging):
+			s.RingingForIDs = append(s.RingingForIDs, l.Device.ExtensionID)
 		}
 	}
 	if c.state == CallTalking {

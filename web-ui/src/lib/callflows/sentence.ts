@@ -51,6 +51,7 @@ function clipped(text: string): string {
 const VALUE_KEY: Readonly<Record<string, string>> = {
 	'caller.number': 'callflows.story.value.caller_number',
 	'caller.name': 'callflows.story.value.caller_name',
+	'caller.original': 'callflows.story.value.caller_original',
 	'call.did': 'callflows.story.value.call_did',
 	'call.id': 'callflows.story.value.call_id',
 	'call.language': 'callflows.story.value.call_language',
@@ -267,6 +268,13 @@ export function sentence(node: FlowNode, names: Names, t: Translate): string {
 				? t('callflows.story.queue_status', { name: names.destination('queue', id) ?? id })
 				: t('callflows.story.queue_status_none');
 		}
+		case 'agent_login': {
+			const id = str(c.queue_id);
+			const name = id ? (names.destination('queue', id) ?? id) : '';
+			if (c.action === 'logout')
+				return name ? t('callflows.story.agent_logout', { name }) : t('callflows.story.agent_logout_all');
+			return name ? t('callflows.story.agent_login', { name }) : t('callflows.story.agent_login_all');
+		}
 		case 'set_language':
 			return t('callflows.story.set_language', { language: names.language(str(c.language)) });
 		case 'extension_status':
@@ -309,6 +317,7 @@ export const WAY_KEY: Readonly<Record<string, string>> = {
 	holiday: 'callflows.story.way.holiday',
 	repeat: 'callflows.story.way.repeat',
 	done: 'callflows.story.way.done',
+	not_agent: 'callflows.story.way.not_agent',
 	ok: 'callflows.story.way.ok',
 	found: 'callflows.story.way.found',
 	not_found: 'callflows.story.way.not_found',
@@ -324,6 +333,7 @@ export const WAY_KEY: Readonly<Record<string, string>> = {
 function wayWord(node: FlowNode, port: string, t: Translate): string {
 	if (node.type === 'menu' && !(port in WAY_KEY)) return t('callflows.story.way.key', { key: port });
 	if (node.type === 'sub_flow' && port === 'done') return t('callflows.story.way.went_back');
+	if (node.type === 'agent_login' && port === 'done') return t('callflows.story.way.agent_done');
 	if (node.type === 'condition' && !(port in WAY_KEY)) {
 		const b = arr<{ id: string; label?: string; when?: string }>(node.config.branches).find(
 			(x) => x.id === port

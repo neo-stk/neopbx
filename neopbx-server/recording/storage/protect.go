@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -38,11 +39,54 @@ type speechRow struct {
 
 var errChanged = errors.New("recording speech changed during conversion")
 
+// ErrStalled ends a conversion whose batch changed under it stallLimit
+// times in a row: something else keeps writing those recordings, such as
+// a server of an older release still running. The last committed
+// checkpoint stays, and the next attempt resumes from it.
+var ErrStalled = errors.New("the conversion of recording transcripts makes no progress: the same recordings changed during each try")
+
+// stallLimit is how many times in a row a batch may change under the
+// conversion before it gives up.
+const stallLimit = 5
+
+// Converted is how far a conversion got: Done of Total recordings with
+// speech, counted from where this run started.
+type Converted struct {
+	Done, Total int
+}
+
+// ProtectExisting seals the transcripts, segments and summaries of
+// encrypted recordings that are still plain, in batches from the last
+// checkpoint.
 func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB, logger *slog.Logger) error {
+	return key.ProtectExistingReporting(ctx, db, logger, nil)
+}
+
+// ProtectExistingReporting is ProtectExisting that tells report how far it
+// got: once before the first batch and after each batch it committed. It
+// stops with ErrStalled when a batch keeps changing, and with the context's
+// error when ctx ends; both keep the last committed checkpoint.
+func (key *SpeechKey) ProtectExistingReporting(ctx context.Context, db *store.DB, logger *slog.Logger, report func(Converted)) error {
+	if report == nil {
+		report = func(Converted) {}
+	}
+	var progress Converted
+	counted := false
+	stalls := 0
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		cursor, err := ReadProgress(ctx, db)
 		if err != nil || cursor == complete {
 			return err
+		}
+		if !counted {
+			if progress.Total, err = countLeft(ctx, db, cursor); err != nil {
+				return err
+			}
+			counted = true
+			report(progress)
 		}
 		batch, err := readBatch(ctx, db, cursor)
 		if err != nil {
@@ -71,15 +115,55 @@ func (key *SpeechKey) ProtectExisting(ctx context.Context, db *store.DB, logger 
 			return nil
 		})
 		if errors.Is(err, errChanged) {
+			// Another conversion (the server's own, next to a backup's)
+			// moving the checkpoint is progress; only a batch that changes
+			// under it while the checkpoint stays is a stall
+			now, err := ReadProgress(ctx, db)
+			if err != nil {
+				return err
+			}
+			if now != cursor {
+				stalls = 0
+				if now == complete {
+					progress.Done = progress.Total
+					report(progress)
+					return nil
+				}
+				left, err := countLeft(ctx, db, now)
+				if err != nil {
+					return err
+				}
+				progress.Done = max(progress.Done, progress.Total-left)
+				report(progress)
+				continue
+			}
+			if stalls++; stalls >= stallLimit {
+				return fmt.Errorf("%w (%d tries after recording %q)", ErrStalled, stalls, string(cursor))
+			}
 			continue
 		}
+		stalls = 0
 		if err == nil && unreadable != 0 {
 			logger.Warn("kept unreadable recording speech unchanged during conversion", "count", unreadable)
 		}
-		if err != nil || next == complete {
+		if err != nil {
 			return err
 		}
+		progress.Done += len(batch)
+		progress.Total = max(progress.Total, progress.Done)
+		report(progress)
+		if next == complete {
+			return nil
+		}
 	}
+}
+
+// countLeft counts the recordings with speech after the checkpoint.
+func countLeft(ctx context.Context, db *store.DB, cursor Progress) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `SELECT COUNT(*) FROM recordings r LEFT JOIN speech_results s ON s.recording_id = r.id
+		WHERE r.encrypted = 1 AND r.id > ? AND (r.transcript <> '' OR s.segments NOT IN ('', '[]') OR s.summary <> '')`, cursor).Scan(&n)
+	return n, err
 }
 
 func readBatch(ctx context.Context, db *store.DB, cursor Progress) ([]speechRow, error) {

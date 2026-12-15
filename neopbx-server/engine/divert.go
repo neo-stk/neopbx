@@ -70,6 +70,15 @@ func (c *Call) divert(number, byExtensionID string) error {
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrTransferRefused, err)
 	}
+	// The destination resolves for a call someone else hands on (P147a);
+	// a refused divert leaves the call as it was.
+	was, taken := c.handedOn, false
+	c.handedOn = true
+	defer func() {
+		if !taken {
+			c.handedOn = was
+		}
+	}()
 	var app Application
 	switch d.Kind {
 	case DecideInternal:
@@ -86,6 +95,8 @@ func (c *Call) divert(number, byExtensionID string) error {
 	}
 	c.closeSegment("diverted")
 	c.state = CallRouting
+	// Someone else chose where the call goes now (P147a)
+	taken = true
 	if d.Kind == DecideInternal {
 		c.dest = d.Destination
 		if d.Destination.Kind == DestinationExtension {
@@ -149,8 +160,12 @@ func (c *Call) divertTo(dest Destination, byExtensionID string) error {
 			return ErrNotWaiting
 		}
 	}
+	// The destination resolves for a call someone else hands on (P147a)
+	was := c.handedOn
+	c.handedOn = true
 	app := c.e.cfg.Route(c, dest)
 	if app == nil {
+		c.handedOn = was
 		return ErrTransferRefused
 	}
 	if len(ownLegs) > 0 {
@@ -183,6 +198,47 @@ func (e *Engine) DeclineRinging(ctx context.Context, callID, extensionID string)
 		err := c.declineRinging(extensionID)
 		e.saveDirty()
 		out <- err
+	}) {
+		return ErrStopped
+	}
+	select {
+	case err := <-out:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-e.done:
+		return ErrStopped
+	}
+}
+
+// HangUpRinging stops the devices of extensionID that ring for the call,
+// and nothing else: the person the call rings for (after a transfer, or in
+// a group or a queue) declines their part, and the call goes on as when
+// they let it ring out. ErrNotParty when none of their devices rings.
+func (e *Engine) HangUpRinging(ctx context.Context, callID, extensionID string) error {
+	out := make(chan error, 1)
+	if !e.post(func() {
+		c, ok := e.calls[callID]
+		if !ok || c.ended {
+			out <- ErrCallNotFound
+			return
+		}
+		var ringing []*Leg
+		for _, l := range c.legs {
+			if !l.Gone && l.Role == RoleCallee && l.State != LegUp && l.Device.ExtensionID == extensionID {
+				ringing = append(ringing, l)
+			}
+		}
+		if len(ringing) == 0 {
+			out <- ErrNotParty
+			return
+		}
+		for _, l := range ringing {
+			c.Hangup(l, asterisk.CauseRejected, LegRejected)
+		}
+		c.DeclineWake(extensionID)
+		e.saveDirty()
+		out <- nil
 	}) {
 		return ErrStopped
 	}

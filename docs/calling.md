@@ -143,9 +143,23 @@ It is asked on every internal call path:
   intercom code in front of it;
 - `Destinations.Application`, through which DIDs, inbound rules, forwards, menu keys, queue and
   ring group overflows and every later destination resolve: `ErrUnreachable`;
-- `Call.Forward`: the forward is refused with the segment result `refused`;
+- `Call.Forward`: the forward is refused with the segment result `refused` when the target lies
+  in another company than the call or than the record that forwards (`Call.MayReachVia`);
 - ring groups, paging groups and queues leave out members and agents of another company, and a
-  paging group or intercom scope "everyone" means everyone of the company.
+  paging group or intercom scope "everyone" means everyone of the company;
+- a queue (maximum wait, full, no agents), a menu (its keys, timeouts, office hours, direct
+  dialling and language keys), a route point (its fallback), a ring group (its no-answer
+  destination), a voicemail box (its operator key) and a park slot (its return) send a call on
+  only to a destination of their own company, also a call without a company of its own, such as
+  one a call flow handed over or one from the server's default destination (`Call.SendToFrom`,
+  `Call.MayReachFrom`). A destination in another company gives the call up: a queue's caller as
+  without a destination, a menu's, route point's or ring group's as one that does not resolve,
+  and a caller the menu or route point answered hears why first (`Call.GiveUp`). The voicemail
+  greeting goes on without its operator, and a parked call rings the person who parked it
+  instead.
+- a route point's Route action and taking a call as a fax need no rule of their own here: the
+  console checks a route point's target against the route point's department when the request
+  comes in, and a call is only ever taken as a fax into the person's own fax box.
 - a fax sent to the internal number of another company's fax box is refused
   (`fax_recipient_invalid`).
 
@@ -183,12 +197,19 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
   out, where the called number arrives inbound (Request-URI, To, or a header such as
   P-Called-Party-ID) and the provider's own call limit.
 - `call_limit` limits the calls on the trunk, inbound and outbound together; a department's
-  `call_limit` limits that department's calls on it.
+  `call_limit` limits that department's calls on it. They count channels: every leg on the trunk
+  counts, from when the engine takes it in or dials it until it is gone. A call that came in on
+  the trunk and was transferred or forwarded to an outside number through it counts twice; one
+  that went out on another trunk counts once on each. A dialled leg counts for the department of
+  the call it belongs to, an inbound one for its DID's department. A transfer to a ringing outside
+  consultation call is refused before the ringing call ends when no trunk would take the first call
+  without it (#1237), so the person keeps both calls.
 - `GET /api/trunks/{id}/status` answers whether the registration holds (from Asterisk's
   `pjsip show registrations` over the control socket), whether Asterisk reaches the provider, how
-  many calls are up and why the trunk last could not take a call. Reachability is null (unknown)
-  for a trunk whose contacts Asterisk does not qualify (`NonQual` in `pjsip show contacts`), so a
-  registered trunk without OPTIONS never shows as unreachable (#428).
+  many legs are up on it (`calls_up`, counted as above) and why the trunk last could not take a
+  call. Reachability is null (unknown) for a trunk whose contacts Asterisk does not qualify
+  (`NonQual` in `pjsip show contacts`), so a registered trunk without OPTIONS never shows as
+  unreachable (#428).
 
 ### Numbers of the outside world
 
@@ -225,6 +246,13 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
   `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`).
 
+Some international forms also read as an outside-line 0 followed by a number of the country
+(`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
+such a form is an emergency call, and that number cannot be dialled after an outside-line 0 in that
+form. `numbering/testdata/emergency_outside_line.json` lists every such form with the number it
+would also be; `TestEmergencyFormsAfterAnOutsideLineZeroAreReviewed` fails when a plan adds or drops
+one, so a new form is checked against its regulator's list of assigned numbers before it goes in.
+
 The clients take every one of these forms and send it to the server as dialled: the web caller,
 the phone and desktop apps, the browser extension and `neopbx calls make` keep a plus right after
 `#31#`, `*31#` or a plan's anonymous prefix (`3651 +33 17`). Each of their tests reads every form
@@ -235,6 +263,46 @@ country, its emergency numbers and these forms at `GET /api/emergency/numbers` (
 numbers`): the apps decide by them which calls go out with the microphone off and which links say
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,
 lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
+
+An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
+each of these forms after those digits an emergency number too. The engine reads the rules that
+apply to the caller: a rule without a department for everyone, a department's rule for that
+department's callers. With a rule that takes a 9 off, `9112`, `90112`, `9+49112` and `#31#9112`
+are emergency calls to 112, whatever the rule's extensions or lengths and whatever it would put
+before the rest (an area code, a carrier code). A rule that takes off more digits than its prefix
+names reads every digit there: with a rule that takes two digits off, `12112` is 112. The
+emergency reading comes before every rule, block and barring, so no rule turns such a number into
+an ordinary call (`numbering.Plan.EmergencyVia`, `engine.OutsideLines`).
+
+One precedence holds in the engine and the failsafe: the outside lines are read in the rules'
+order, the first whose rest is a form wins, and for each line the rest alone before the rest after
+what the rule puts in front. Only when no line reads a string is a code that hides or shows the
+number taken off and the lines read again. With a rule that takes two digits off before a rule
+that takes a 9 off, France's `9115` is 15; the other way round it is 115.
+
+The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the outside lines as one
+step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
+rest that is no form comes back and goes on with the next step. So the dialplan grows with the
+number of different outside lines, never with the forms. With the server down nothing knows a
+caller's company, so the failsafe reads the outside lines of every company for every caller: it
+reads everything the engine reads, and may read more. A server takes at most 32 different outside
+lines (a prefix and the digits a rule takes off); a rule that would add another is refused with
+`outside_lines_full`. When a module does not reload, the server applies again, every 2 seconds at
+first and at most a minute apart, until it does: a reload is never left owed.
+
+No internal number may read as an emergency number, through the outside lines of every company,
+as the failsafe reads them. An extension, group, queue or any other internal number is refused
+with `number_emergency`; a dial code with `feature_code_invalid`. A rule that would make existing
+internal numbers or dial codes read as emergency numbers is refused with `rule_numbers_emergency`,
+naming them; in multi-company mode a company's rule names only the company's own numbers, and one
+that would only make another company's number read as one is refused with
+`rule_server_numbers_emergency`, naming none. A change of country is refused with
+`country_numbers_taken`, naming the numbers. These saves and the save of an internal number wait
+for each other (a PostgreSQL transaction lock), so two of them cannot pass their checks at the same
+moment. The list of free numbers and the number space leave such numbers out. A server that
+already holds one (saved before the check) starts as usual and the emergency number wins:
+`GET /api/emergency` lists it in `number_clashes`, the Emergency calls page names it, and Admin Home
+shows the attention item `number_emergency`.
 
 Only these whole forms match, and a number with any other character is no emergency number
 (`112,1`, `11x2`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
@@ -499,11 +567,20 @@ The tables:
 - `calls`: direction, department (for scoping), from and to (number, name, extension, device),
   who answered on which device, trunk, DID, outbound rule, the caller ID as received and as
   presented, anonymous, emergency, start, answer and end (RFC 3339 UTC with milliseconds),
-  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause;
+  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause, and `emergency_ms`, the part of
+  `talk_ms` with the emergency service, which no daily minutes count
+  ([security.md](security.md#limits-of-outside-calls));
 - `call_legs`: every channel with its role, extension, device, trunk, number, times, result and
   cause;
 - `call_segments`: the stretches of a call (ring, talk; queues and the rest add theirs) with
   `duration_ms`.
+
+A call that runs while the server stops keeps running in Asterisk, which the new engine does not
+know (its orphan check hangs it up). When the journal starts, it ends every record that is still
+open and started before it: outcome `interrupted`, ended by the system, at the last moment the
+record knew of the call (the latest time of the call, its legs and its segments), with `talk_ms`
+up to then for an answered call; open legs and segments end there too. The call log shows such a
+call as "Server restarted", and the reports count it as failed.
 
 The housekeeping rule "call journal" deletes calls older than `calling.journal_retention_days`
 (365 by default, 0 keeps every call) in batches of 500 (#24); legs and segments go with them.

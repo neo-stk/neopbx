@@ -173,6 +173,18 @@
 {:else}
 	<section class="section what" aria-labelledby="emergency-what-title">
 		<h2 id="emergency-what-title">{t('lines.emergency_what_title')}</h2>
+		{#each emergency.number_clashes as c (c.number)}
+			<Notice
+				tone="warning"
+				message={t('lines.emergency_number_clash', { number: c.number, emergency: c.emergency })}
+			/>
+		{/each}
+		{#each emergency.dial_code_clashes as c (c.feature)}
+			<Notice
+				tone="warning"
+				message={t('lines.emergency_dial_code_clash', { code: c.code, feature: c.feature })}
+			/>
+		{/each}
 		{#if gap === 'none' || !statement?.top}
 			<Notice tone="danger" title={t('callrules.gap_none_title')} message={t('lines.emergency_none')} />
 		{:else}

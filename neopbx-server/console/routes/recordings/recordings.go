@@ -122,6 +122,8 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_not_running", "recording_not_running")
 	case errors.Is(err, recording.ErrAlreadyRunning):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_already_running", "recording_already_running")
+	case errors.Is(err, recording.ErrStopFailed):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_stop_failed", "recording_stop_failed")
 	case errors.Is(err, recording.ErrAnnouncing):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.recording_announcing", "recording_announcing")
 	case errors.Is(err, recording.ErrStorageFull):

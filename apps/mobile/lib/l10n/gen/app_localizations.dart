@@ -3073,6 +3073,12 @@ abstract class AppLocalizations {
   /// **'Setting up the printer'**
   String get desktopFaxStateBusy;
 
+  /// Product key mobile.desktop.fax_state_move
+  ///
+  /// In en, this message translates to:
+  /// **'{name} works as before. An administrator sets it up once more to finish an update.'**
+  String desktopFaxStateMove(String name);
+
   /// Product key mobile.desktop.fax_state_needs_admin
   ///
   /// In en, this message translates to:

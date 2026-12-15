@@ -1658,6 +1658,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxStateBusy => 'Yazıcı kuruluyor';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name eskisi gibi çalışıyor. Bir güncellemeyi tamamlamak için bir yönetici onu bir kez daha kurar.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Hesabın yazıcı ekleyemez. Bir yönetici buna bir kez izin verebilir.';
 
   @override

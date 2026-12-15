@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -90,15 +91,24 @@ func (a *leave) Enter(c *engine.Call) {
 	c.StartSegment(SegmentKind, ext)
 	rec := c.Record()
 	a.info = recorded{boxID: b.ID, callID: c.ID, callerName: rec.From.Name, at: c.Now()}
-	if rec.From.ExtensionID != "" {
+	line := c.LineCaller()
+	switch {
+	case !line.Original:
+		// Someone was transferred in: the message is theirs, not of
+		// whoever started the call (P147)
+		a.info.callerName, a.info.callerNumber = line.Name, strings.TrimSpace(line.Number)
+		if id, ok := parseID(line.ExtensionID); ok {
+			a.info.callerExt = &id
+		}
+	case rec.From.ExtensionID != "":
 		a.info.callerNumber = rec.From.Extension
 		if id, ok := parseID(rec.From.ExtensionID); ok {
 			a.info.callerExt = &id
 		}
-	} else {
+	default:
 		a.info.callerNumber = callerNumberOf(rec.From.Number, rec.Anonymous)
 	}
-	if rec.Anonymous {
+	if rec.Anonymous && line.Original {
 		a.info.callerName = ""
 	}
 	db := a.s.o.DB
@@ -251,6 +261,16 @@ func (a *leave) operator(c *engine.Call) bool {
 	dests := a.s.dests
 	a.s.mu.Unlock()
 	if op.IsZero() || dests == nil {
+		return false
+	}
+	ref := engine.Ref{Kind: engine.DestinationKind(op.Kind), ID: op.ID}
+	dept := ""
+	if a.box.DepartmentID != 0 {
+		dept = strconv.FormatInt(a.box.DepartmentID, 10)
+	}
+	if !c.MayReachFrom(dept, ref) {
+		// The operator lies in another company than the box (#1783)
+		c.Logger().Warn("voicemail operator lies in another company", "kind", op.Kind, "id", op.ID)
 		return false
 	}
 	app, err := dests.Application(c, engine.Ref{Kind: engine.DestinationKind(op.Kind), ID: op.ID})

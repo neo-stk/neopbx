@@ -402,6 +402,17 @@ func (a *ringGroupApp) noAnswer(c *engine.Call) {
 	}
 	if d := a.g.NoAnswer; d != nil {
 		ref := engine.Ref{Kind: engine.DestinationKind(d.Kind), ID: d.ID}
+		dept := ""
+		if a.g.DepartmentID != 0 {
+			dept = idText(a.g.DepartmentID)
+		}
+		if !c.MayReachFrom(dept, ref) {
+			// Its no-answer destination lies in another company than the
+			// ring group (#1783)
+			c.Logger().Warn("the ring group's no-answer destination lies in another company", "ring_group", a.g.ID, "kind", d.Kind, "id", d.ID)
+			c.GiveUp(outcome, cause)
+			return
+		}
 		app, err := a.rt.next(c, ref, a.hops)
 		if err == nil && app != nil {
 			c.EndRinging(string(outcome))

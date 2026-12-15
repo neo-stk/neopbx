@@ -235,7 +235,7 @@ the far end, a door opener). Digits are 0 to 9, A to D, `*` and `#`, at most 40.
 | Route | Command | Permission |
 |---|---|---|
 | `POST /api/calls` | `neopbx calls make` | own extension, else call.control |
-| `POST /api/calls/{id}/hangup` | `neopbx calls hangup` | own call, else call.control |
+| `POST /api/calls/{id}/hangup` | `neopbx calls hangup` | own call, else call.control; the person a call rings for declines only their part ([transfers.md](transfers.md)) |
 | `POST /api/calls/{id}/hold`, `/resume` | `neopbx calls hold`, `resume` | own extension, else call.control |
 | `POST /api/calls/{id}/transfer`, `/merge` | `neopbx calls transfer`, `merge` | own extension, else call.control |
 | `POST /api/calls/{id}/fax` | `neopbx calls fax` | own call only, into one's own fax box ([fax.md](fax.md#take-as-fax)) |

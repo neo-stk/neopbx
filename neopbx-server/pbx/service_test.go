@@ -483,6 +483,30 @@ func TestAFailedReloadIsReported(t *testing.T) {
 	}
 }
 
+// A module that did not reload is reloaded again without another change:
+// a reload is never left owed, so a failsafe change (its emergency
+// numbers) reaches Asterisk once it reloads again.
+func TestAFailedReloadIsRetried(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.link.mu.Lock()
+	h.link.reloadErr["res_rtp_asterisk.so"] = &asterisk.Error{Op: "reload module", Kind: asterisk.ErrFailed, Status: 409}
+	h.link.mu.Unlock()
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
+	if st := h.status(); st.Config.LastError == nil || st.Config.LastError.Code != ErrCodeReload {
+		t.Fatalf("last error %+v", st.Config.LastError)
+	}
+	h.link.mu.Lock()
+	delete(h.link.reloadErr, "res_rtp_asterisk.so")
+	h.link.mu.Unlock()
+	h.clk.Advance(3 * time.Second)
+	h.eventually("the owed reload to be done", func() bool {
+		p, err := astconf.ReadPending(h.dir)
+		return err == nil && p.Empty() && h.status().Config.LastError == nil
+	})
+}
+
 // The restart astconf owes for a transport change shows in every apply's
 // result until a connect to an Asterisk that started after the files were
 // written settles it.

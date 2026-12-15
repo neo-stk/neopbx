@@ -161,6 +161,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 	c.rec.Anonymous = !known
 	c.rec.From = Party{Number: caller, Name: ch.Caller.Name, TrunkID: t.ID}
 	c.caller.Number = caller
+	c.caller.anonymous, c.caller.e164 = !known, caller
 	if known {
 		c.shownNumber = plan.Display(caller)
 		// Devices take the caller's number from this channel: show them
@@ -221,7 +222,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		c.End(OutcomeBusy, EndedBySystem, asterisk.CauseBusy)
 		return
 	}
-	c.trunk, c.trunkDept = t.ID, did.DepartmentID
+	c.caller.countOnTrunk(did.DepartmentID)
 	if routing.blocked(caller, "inbound", did.DepartmentID) {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
