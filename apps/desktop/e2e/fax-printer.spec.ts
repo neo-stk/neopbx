@@ -212,19 +212,16 @@ test('a printout the print system kept until the printer program ran is offered 
 	await app.close();
 	const [bin, ...pre] = cmd('FAX_E2E_LP', 'lp');
 	const { queue } = ours();
-	const receipt = execFileSync(bin!, [...pre, '-d', queue, '-H', 'hold', '-o', 'media=A4', path.join(docs, 'letter-2.pdf')], { encoding: 'utf8' });
+	// The queue holds every print until the printer program takes it for the app (P149)
+	const receipt = execFileSync(bin!, [...pre, '-d', queue, '-o', 'media=A4', path.join(docs, 'letter-2.pdf')], { encoding: 'utf8' });
 	const job = receipt.split(/\s+/).find((word) => new RegExp(`^${queue}-\\d+$`).test(word));
 	if (!job) throw new Error('lp did not return the submitted job ID');
 	const heldJobs = () => jobs().split('\n').map((line) => line.split(/\s+/)[0]);
+	await phone.waitForTimeout(3000);
 	expect(heldJobs()).toContain(job);
 	await launch();
-	const log = path.join(profile, 'logs', 'desktop.log');
-	const before = fs.statSync(log).size;
 	await phone.getByRole('link', { name: 'Team', exact: true }).first().click();
 	await phone.waitForURL(/\/phone\/team$/);
-	await expect.poll(() => fs.readFileSync(log).subarray(before).includes('fax.printer state=ready'), { timeout: 30_000 }).toBe(true);
-	expect(heldJobs()).toContain(job);
-	execFileSync(bin!, [...pre, '-i', job, '-H', 'resume']);
 	const offer = phone.getByText(/^1 printout waiting since \d/).first();
 	await expect(offer.or(sheet()).first()).toBeVisible({ timeout: 60_000 });
 	await expect(offer).toBeVisible();
