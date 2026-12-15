@@ -177,3 +177,32 @@ func TestADialCodeClashesWithASitesEmergencyNumbers(t *testing.T) {
 		}
 	})
 }
+
+// Click to call reads a number as the caller's department does: 133 and
+// *9133 behind an outside line *9 are emergency numbers for the department
+// whose sites are in Austria, not for Sales (P156a).
+func TestClickToCallReadsTheDepartmentsCountry(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			now := store.TimeValue(time.Now())
+			if _, err := tx.Exec(f.ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
+				strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Star line', '*9', 0, 0, '', 2, '', '[]', ?, ?)`, now, now); err != nil {
+				return err
+			}
+			_, err := tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, country, created_at, updated_at) VALUES ('Vienna', ?, 'AT', ?, ?)`,
+				f.main, now, now)
+			return err
+		})
+		for _, c := range []struct {
+			number string
+			dept   int64
+			want   bool
+		}{{"133", f.main, true}, {"*9133", f.main, true}, {"112", f.sales, true}, {"133", f.sales, false}, {"*9133", f.sales, false}} {
+			got, err := EmergencyNumberFor(f.ctx, db, c.number, c.dept)
+			if err != nil || got != c.want {
+				t.Errorf("%s for department %d: %v %v, want %v", c.number, c.dept, got, err, c.want)
+			}
+		}
+	})
+}
