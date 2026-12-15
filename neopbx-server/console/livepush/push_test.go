@@ -52,6 +52,8 @@ func TestSeesByPermissionDepartmentOrOwnExtension(t *testing.T) {
 		{"reached by the feature's rule", live.Audience{Reach: func(g live.Granter) bool { return g.HasIn("call.view", 7) }}, "", true},
 		{"not reached, no account: not broadcast", live.Audience{Reach: func(live.Granter) bool { return false }}, "", false},
 		{"not reached, one of the accounts", live.Audience{Accounts: []int64{42}, Reach: func(live.Granter) bool { return false }}, "", true},
+		{"left the call, sees the department's calls", live.Audience{Extensions: []string{"5"}, UnlessPermission: "call.view", Department: 7}, "5", false},
+		{"left the call, not the department's calls", live.Audience{Extensions: []string{"5"}, UnlessPermission: "call.view", Department: 8}, "5", true},
 	}
 	for _, c := range cases {
 		if got := Sees(c.a, g, c.ext); got != c.want {
