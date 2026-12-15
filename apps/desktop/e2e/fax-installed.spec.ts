@@ -834,15 +834,12 @@ test('a second, standard account gets its own printer from an administrator, pri
 		// A junction the account puts in its folder does not lead the administrator's step elsewhere
 		const elsewhere = 'C:\\neopbx-elsewhere';
 		console.log(await asAccount('faxstd', pw, `Remove-Item -Recurse -Force '${spoolDir}' -ErrorAction SilentlyContinue; cmd /c mklink /J "${spoolDir}" "${elsewhere}"`));
-		const led = (() => {
-			try {
-				return execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
-			} catch (e) {
-				return String((e as { stdout?: string }).stdout ?? e);
-			}
-		})();
-		console.log('Windows setup with a junction (expected refusal):', led);
-		expect(led).toContain('not a plain folder');
+		const led = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+		console.log('Windows setup with a junction (expected refusal):', led.stdout, led.stderr);
+		// Refused; the app gets the code it says in the person's words, the program's log says why (P146b (3))
+		expect(led.stdout).toContain('"message":"step"');
+		expect(led.stdout).not.toContain('not a plain folder');
+		expect(led.stderr).toContain('not a plain folder');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
 		expect(fs.existsSync(elsewhere)).toBe(false);
 		const restored = await asAccount('faxstd', pw, [
