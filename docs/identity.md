@@ -419,7 +419,8 @@ fields that changed, never their values.
 
 Changes need a step-up in a browser session. An API token with the permission, as the command line
 uses (`neopbx oidc ...`, `neopbx ldap ...`), changes single sign-on providers and the directory
-connection only while **API tokens may change sign-in and mail server settings** is on (Settings,
+connection, and the texts of sign-in mails ([system.md](system.md#the-texts-of-the-mails)), only
+while **API tokens may change sign-in and mail server settings** is on (Settings,
 Server, API tokens; `api_tokens_change_sign_in` in `/api/settings/accounts`), and else gets 403
 `token_sign_in_settings_off`. The setting is off on a new server and is switched only in the console
 after a step-up, never by a token. With it on, each change by a token writes its usual audit entry,

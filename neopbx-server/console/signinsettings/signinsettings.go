@@ -1,6 +1,7 @@
 // Package signinsettings guards the settings that decide where a sign-in
-// or a password reset goes: single sign-on providers, the directory
-// connection and the mail relay (decision P148). A signed-in administrator
+// or a password reset goes and what its mails say: single sign-on
+// providers, the directory connection, the mail relay (decision P148) and
+// the texts of sign-in mails (P148a). A signed-in administrator
 // changes them after a step-up. An API token changes them only while the
 // server setting "API tokens may change sign-in and mail server settings"
 // is on, and every such change by a token is mailed to the owners.
@@ -23,6 +24,8 @@ const (
 	AreaSingleSignOn = "single_sign_on"
 	AreaDirectory    = "directory"
 	AreaMail         = "mail_server"
+	// AreaMailTexts are the texts of the mails of signing in (P148a).
+	AreaMailTexts = "mail_texts"
 )
 
 // ByToken reports whether the request is an API token's.

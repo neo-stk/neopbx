@@ -197,14 +197,17 @@ log, so restrict access to that log.
 | `DELETE /api/backups/{id}` | `neopbx backups delete` | backup.run |
 | `GET /api/backups/{id}/download` | `neopbx backups download -o FILE` | backup.run, and backup.restore for a backup with keys; step-up |
 | `POST /api/backups/upload` | (the raw file; `curl --data-binary`) | backup.restore, step-up |
-| `POST /api/backups/{id}/restore` | `neopbx backups restore` | backup.restore, step-up |
+| `POST /api/backups/{id}/restore` | (console only; on the server `neopbx-server restore`) | backup.restore, step-up, never an API token |
 | `GET`, `PUT /api/backups/schedule` | `neopbx backups schedule`, `schedule-set` | backup.view, backup.run |
 | `/api/backup-targets`, `/{id}`, `/{id}/test` | `neopbx backups target-list`, `target-add`, ... | backup.view, backup.run |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
 /api/backups/status` says what runs and how the last one ended. One backup or restore runs at a
 time. The step-up applies to browser sessions; an API token with the permission needs none (decision
-P26). Every change writes an audit entry (`backup.*`).
+P26). A restore replaces every account and setting, so only a signed-in person after a step-up
+starts one in the console, or `neopbx-server restore` on the server; an API token or an app gets
+403 `restore_needs_console`, whatever its permissions (decision P148a). Every change writes an audit
+entry (`backup.*`).
 
 ## Settings
 

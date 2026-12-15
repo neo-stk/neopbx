@@ -3733,41 +3733,6 @@
       ]
     },
     {
-      "name": "backups restore",
-      "summary": "Restore a backup: the server checks it, makes a safety backup and restarts with it.",
-      "description": "Every session ends and the accounts, settings and keys are the backup's. A backup of a newer NeoPBX or with a wrong passphrase changes nothing; neopbx backups status says why.",
-      "route": "POST /api/backups/{id}/restore",
-      "permission": "backup.restore",
-      "args": [
-        {
-          "name": "id",
-          "help": "the backup's id, from neopbx backups list"
-        }
-      ],
-      "destructive": true,
-      "exec": true,
-      "changes_access": true,
-      "flags": [
-        {
-          "name": "passphrase",
-          "in": "body",
-          "type": "string",
-          "help": "the backup's passphrase",
-          "secret": true
-        },
-        {
-          "name": "secret",
-          "in": "body",
-          "type": "string",
-          "help": "the old server's secret, for a backup without keys from another server",
-          "secret": true
-        }
-      ],
-      "examples": [
-        "neopbx backups restore neopbx-20261205-023000-scheduled-1a2b3c --passphrase-stdin --yes < passphrase.txt"
-      ]
-    },
-    {
       "name": "backups delete",
       "summary": "Delete a backup from the server; copies on targets stay.",
       "route": "DELETE /api/backups/{id}",
@@ -21730,6 +21695,7 @@
     {
       "name": "mail-templates update",
       "summary": "Change a mail's texts in one language; an empty text goes back to the default.",
+      "description": "The texts of sign-in mails (password reset, invitation, confirmation, security notices and the texts every mail shares) change by API token only while Settings, Server allows tokens to change sign-in settings; each such change is mailed to the owners. Those texts carry no links of their own: the server puts in the link to itself.",
       "route": "PUT /api/mail-templates/{name}",
       "permission": "server.config",
       "args": [
@@ -21756,12 +21722,13 @@
         }
       ],
       "examples": [
-        "neopbx mail-templates update welcome --lang de --texts '{\"server.mail.welcome.subject\": \"Willkommen bei Fernhill\"}'"
+        "neopbx mail-templates update voicemail --lang de --texts '{\"server.mail.voicemail.subject\": \"Neue Sprachnachricht\"}'"
       ]
     },
     {
       "name": "mail-templates reset",
       "summary": "Take back every changed text of a mail in one language.",
+      "description": "A sign-in mail's texts change by API token only while Settings, Server allows tokens to change sign-in settings.",
       "route": "DELETE /api/mail-templates/{name}",
       "permission": "server.config",
       "destructive": true,
@@ -21780,7 +21747,7 @@
         }
       ],
       "examples": [
-        "neopbx mail-templates reset welcome --lang de --yes"
+        "neopbx mail-templates reset voicemail --lang de --yes"
       ]
     },
     {
@@ -22472,6 +22439,10 @@
     }
   ],
   "excluded": [
+    {
+      "route": "POST /api/backups/{id}/restore",
+      "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
+    },
     {
       "route": "GET /api/faxes/{id}/pages/{page}",
       "reason": "Pictures of a fax's pages for the web caller's reader; neopbx fax download saves the whole fax as PDF."

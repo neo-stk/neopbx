@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
 )
@@ -160,6 +161,8 @@ func failText(w http.ResponseWriter, r *http.Request, err error) {
 				return
 			}
 			kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.mail_template_variables", kit.Vars{"variables": vars}), "mail_template_variables")
+		case "link":
+			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.mail_template_link", "mail_template_link")
 		case "too_long":
 			kit.FailCode(w, r, http.StatusBadRequest, kit.T(r, "api_errors.mail_template_too_long", kit.Vars{"max": mailtemplates.MaxText}), "mail_template_too_long")
 		default:
@@ -170,9 +173,23 @@ func failText(w http.ResponseWriter, r *http.Request, err error) {
 	routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.language_invalid", "language_invalid")
 }
 
+// signInByToken keeps an API token from the texts of sign-in mails
+// unless the server lets tokens change sign-in settings (decision P148a).
+// It answers and reports false when refused.
+func (h *handlers) signInByToken(w http.ResponseWriter, r *http.Request, t mailtemplates.Template) bool {
+	return !mailtemplates.SignIn(t.Name) || !signinsettings.TokenRefused(w, r, h.a)
+}
+
+// notifySignIn mails the owners after a token changed a sign-in mail.
+func (h *handlers) notifySignIn(r *http.Request, t mailtemplates.Template) {
+	if mailtemplates.SignIn(t.Name) && signinsettings.ByToken(r) {
+		signinsettings.Notify(r.Context(), h.d, h.a, r, signinsettings.AreaMailTexts)
+	}
+}
+
 func (h *handlers) saveMailTemplate(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.template(w, r)
-	if !ok {
+	if !ok || !h.signInByToken(w, r, t) {
 		return
 	}
 	var in templateBody
@@ -205,12 +222,13 @@ func (h *handlers) saveMailTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.I18n.SetOverrides(lang, next)
+	h.notifySignIn(r, t)
 	kit.OK(w, r, h.templateAnswer(t, lang, next))
 }
 
 func (h *handlers) resetMailTemplate(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.template(w, r)
-	if !ok {
+	if !ok || !h.signInByToken(w, r, t) {
 		return
 	}
 	lang, ok := h.templateLang(w, r, r.URL.Query().Get("lang"))
@@ -239,6 +257,7 @@ func (h *handlers) resetMailTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.I18n.SetOverrides(lang, next)
+	h.notifySignIn(r, t)
 	kit.OK(w, r, h.templateAnswer(t, lang, next))
 }
 

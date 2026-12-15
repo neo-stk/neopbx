@@ -1,0 +1,155 @@
+package console
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/mailtemplates"
+)
+
+// The texts of sign-in mails carry no link of their own, whoever saves
+// them: the server puts in the one link such a mail has (decision P148a).
+// Other mails may carry links. A text with a link saved before the rule is
+// not used.
+func TestSignInMailTextsCarryNoLinkOfTheirOwn(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		refused := []struct{ name, key, text string }{
+			{"password_reset", "server.mail.password_reset.lead", "Reset your password at https://fernhill-it.example/reset."},
+			{"welcome", "server.mail.welcome.lead", "Choose a password on www.fernhill-it.example."},
+			{"email_confirm", "server.mail.email_confirm.lead", "Questions? Write to help@fernhill-it.example."},
+			{"new_sign_in", "server.mail.new_sign_in.lead", "Not you? Open fernhill-it.example/lock now."},
+			{mailtemplates.Common, "server.mail.link_hint", "If the button does not work, open 203.0.113.7:"},
+		}
+		for _, c := range refused {
+			a := owner.do("PUT", "/api/mail-templates/"+c.name, map[string]any{"lang": "en", "texts": map[string]string{c.key: c.text}})
+			if a.status != 400 || a.code() != "mail_template_link" {
+				t.Errorf("%s with a link: %d %s", c.name, a.status, a.raw)
+			}
+			if a := owner.do("POST", "/api/mail-templates/"+c.name+"/preview", map[string]any{"lang": "en", "texts": map[string]string{c.key: c.text}}); a.status != 400 {
+				t.Errorf("preview of %s with a link: %d", c.name, a.status)
+			}
+		}
+		owner.do("PUT", "/api/mail-templates/password_reset", map[string]any{"lang": "en",
+			"texts": map[string]string{"server.mail.password_reset.lead": "Someone asked to reset the password of {username}."}}).want(t, 200, "plain text")
+		owner.do("PUT", "/api/mail-templates/voicemail", map[string]any{"lang": "en",
+			"texts": map[string]string{"server.mail.voicemail.lead": "Our hours are on https://fernhill-it.example/hours."}}).want(t, 200, "a link in a voicemail mail")
+
+		// A link saved before the rule: the mail uses its default and the
+		// template shows no change
+		key := "server.mail.password_reset.action"
+		if _, err := db.Exec(t.Context(), `UPDATE server_config SET value = ? WHERE key = 'mailtemplates.en'`,
+			`{"server.mail.password_reset.action":"Reset at https://fernhill-it.example","server.mail.password_reset.lead":"Someone asked to reset the password of {username}."}`); err != nil {
+			t.Fatal(err)
+		}
+		bundle := s.srv.Deps().I18n
+		if err := mailtemplates.Load(t.Context(), db, bundle); err != nil {
+			t.Fatal(err)
+		}
+		if got := bundle.T("en", key, nil); got != mailtemplates.Default(bundle, "en", key) {
+			t.Errorf("the mail uses a saved text with a link: %q", got)
+		}
+		if got := bundle.T("en", "server.mail.password_reset.lead", nil); got != "Someone asked to reset the password of {username}." {
+			t.Errorf("a plain saved text is lost: %q", got)
+		}
+		for _, raw := range owner.do("GET", "/api/mail-templates/password_reset?lang=en", nil).want(t, 200, "template").data()["texts"].([]any) {
+			text := raw.(map[string]any)
+			if text["key"] == key && text["text"] != "" {
+				t.Errorf("the template shows the saved link: %v", text["text"])
+			}
+		}
+	})
+}
+
+// A token changes the texts of sign-in mails only while the server lets
+// tokens change sign-in settings, and each change is mailed to the owners
+// (P148a). Other mails' texts it changes as before.
+func TestSignInMailTextsFromATokenNeedTheServerSetting(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		script := s.client("192.0.2.141")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "texts", "permissions": []string{"server.config"}}).
+			want(t, 201, "token").data()["token"].(string)
+		subject := map[string]any{"lang": "en", "texts": map[string]string{"server.mail.password_reset.subject": "Reset your Fernhill password"}}
+		greeting := map[string]any{"lang": "en", "texts": map[string]string{"server.mail.greeting": "Hi {name},"}}
+		for _, c := range []struct{ method, path string }{{"PUT", "/api/mail-templates/password_reset"}, {"PUT", "/api/mail-templates/common"},
+			{"DELETE", "/api/mail-templates/password_reset?lang=en"}} {
+			body := subject
+			if strings.HasSuffix(c.path, "common") {
+				body = greeting
+			}
+			if c.method == "DELETE" {
+				body = nil
+			}
+			if a := script.do(c.method, c.path, body); a.status != 403 || a.code() != "token_sign_in_settings_off" {
+				t.Errorf("%s %s by a token while the setting is off: %d %s", c.method, c.path, a.status, a.raw)
+			}
+		}
+		script.do("PUT", "/api/mail-templates/voicemail", map[string]any{"lang": "en",
+			"texts": map[string]string{"server.mail.voicemail.subject": "New voicemail for Fernhill"}}).want(t, 200, "voicemail texts by a token")
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		s.deliver()
+		before := len(relay.Mails())
+		script.do("PUT", "/api/mail-templates/password_reset", subject).want(t, 200, "password reset texts by a token")
+		script.do("DELETE", "/api/mail-templates/password_reset?lang=en", nil).want(t, 200, "password reset texts back by a token")
+		// A link stays refused with the setting on
+		if a := script.do("PUT", "/api/mail-templates/password_reset", map[string]any{"lang": "en",
+			"texts": map[string]string{"server.mail.password_reset.lead": "Go to https://fernhill-it.example"}}); a.code() != "mail_template_link" {
+			t.Errorf("a link by a token with the setting on: %d %s", a.status, a.raw)
+		}
+		s.deliver()
+		notices := 0
+		deadline := time.Now().Add(5 * time.Second)
+		for notices < 2 && time.Now().Before(deadline) {
+			notices = 0
+			for _, m := range relay.Mails()[before:] {
+				mail := readMail(t, m)
+				if mail.to == "olivia@fernhill-it.example" && mail.subject == "An API token changed where sign-ins go" &&
+					strings.Contains(mail.text, "texts of sign-in mails") {
+					notices++
+				}
+			}
+			if notices < 2 {
+				time.Sleep(50 * time.Millisecond)
+				s.deliver()
+			}
+		}
+		if notices != 2 {
+			t.Errorf("the owner got %d notices for two changes of sign-in mail texts by a token", notices)
+		}
+	})
+}
+
+// A restore replaces every account and setting: a signed-in person with
+// backup.restore starts it after a step-up, an API token never (P148a).
+func TestARestoreIsNeverStartedByAToken(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		script := s.client("192.0.2.142")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "restore",
+			"permissions": []string{"backup.view", "backup.run", "backup.restore"}}).want(t, 201, "token").data()["token"].(string)
+		path := "/api/backups/neopbx-20261201-020000-manual-000000/restore"
+		a := script.do("POST", path, map[string]any{"passphrase": "a long passphrase"})
+		if a.status != 403 || a.code() != "restore_needs_console" || !strings.Contains(a.body["error"].(string), "neopbx-server restore") {
+			t.Errorf("restore by a token: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", path, nil); a.status != 403 || a.code() != "step_up_required" {
+			t.Errorf("restore without a step-up: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		if a := owner.do("POST", path, nil); a.status != 404 {
+			t.Errorf("restore of an unknown backup after a step-up: %d %s", a.status, a.raw)
+		}
+	})
+}

@@ -92,3 +92,81 @@ func TestEveryVariableOfTheMailsHasASample(t *testing.T) {
 		}
 	}
 }
+
+func TestASignInMailCarriesNoLinkOfItsOwn(t *testing.T) {
+	links := []string{
+		"Reset it at https://pbx.example.org/reset.", "Open HTTP://203.0.113.7/", "Go to www.example.org now.",
+		"Write to help@example.org.", "Call tel:+4930123456.", "Open pbx-reset.example.org/start", "Open münchen.beispiel",
+		"Open javascript:alert(1)", "Open //example.org", "Go to 203.0.113.7", "Open [2001:db8::1]", "Open data:text/html,x",
+		"Open ftp://example.org", "Open mailto:help",
+	}
+	for _, text := range links {
+		if !HasLink(text) {
+			t.Errorf("no link found in %q", text)
+		}
+	}
+	plain := []string{
+		"Choose a password: {url}", "Hello {name}, z.B. this, e.g. that, version 1.6.0.", "Sent at {time} from {address}.",
+		"Dein Benutzername ist {username}.", "パスワードを選んでください。", "The link works once, until {time}.", "",
+	}
+	for _, text := range plain {
+		if HasLink(text) {
+			t.Errorf("link found in %q", text)
+		}
+	}
+	b := bundle(t)
+	welcome, _ := Find(b, "welcome")
+	var bad *ErrText
+	for _, key := range welcome.Keys {
+		if err := Check(b, welcome, "en", map[string]string{key: "Choose a password at https://example.org."}); !errors.As(err, &bad) || bad.Reason != "link" {
+			t.Errorf("%s with a link: %v", key, err)
+		}
+	}
+	common, _ := Find(b, Common)
+	if err := Check(b, common, "de", map[string]string{"server.mail.greeting": "Hallo {name}, siehe www.example.org"}); !errors.As(err, &bad) || bad.Reason != "link" {
+		t.Errorf("shared text with a link: %v", err)
+	}
+	if err := Check(b, welcome, "en", map[string]string{"server.mail.welcome.lead": "Your username is {username}."}); err != nil {
+		t.Errorf("plain text: %v", err)
+	}
+	if !SignIn(Common) || !SignIn("password_reset") || !SignIn("a_mail_added_later") || SignIn("voicemail") {
+		t.Error("the sign-in mails are not those of P148a")
+	}
+}
+
+func TestAMailOutsideSigningInMayCarryALink(t *testing.T) {
+	b := i18n.New(fstest.MapFS{"en.json": {Data: []byte(`{"server":{"mail":{"voicemail":{"subject":"New voicemail","lead":"From {caller}."}}}}`)}})
+	if err := b.Load(); err != nil {
+		t.Fatal(err)
+	}
+	voicemail, _ := Find(b, "voicemail")
+	if err := Check(b, voicemail, "en", map[string]string{"server.mail.voicemail.lead": "From {caller}. Our hours: https://example.org/hours"}); err != nil {
+		t.Errorf("voicemail text with a link: %v", err)
+	}
+}
+
+// The default texts of every language pass the rule, so no mail breaks
+// it by itself.
+func TestNoDefaultSignInTextHasALink(t *testing.T) {
+	b := i18n.New(os.DirFS("../console/static/files/lang"))
+	if err := b.Load(); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, l := range b.Loaded() {
+		for _, tpl := range Templates(b) {
+			if !SignIn(tpl.Name) {
+				continue
+			}
+			for _, key := range tpl.Keys {
+				n++
+				if text := Default(b, l.Code, key); HasLink(text) {
+					t.Errorf("%s %s: %q", l.Code, key, text)
+				}
+			}
+		}
+	}
+	if n < 26*50 {
+		t.Errorf("checked %d texts", n)
+	}
+}

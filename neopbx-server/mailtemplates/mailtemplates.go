@@ -10,6 +10,13 @@
 // labels of facts) that every mail shares. A changed text may use only the
 // {variables} its default text uses, so a mail never shows a placeholder
 // that nothing fills.
+//
+// The mails of signing in (password reset, invitation, confirmation,
+// security notices, and the texts every mail shares) carry no link of their
+// own (decision P148a): the server puts in the one link such a mail has,
+// to its own address. A text with a web or mail address, a host name or a
+// link is refused at save, whoever saves it, and a text saved before is not
+// used.
 package mailtemplates
 
 import (
@@ -41,6 +48,37 @@ const MaxText = 2000
 func configKey(lang string) string { return "mailtemplates." + lang }
 
 var placeholder = regexp.MustCompile(`\{([a-z_]+)\}`)
+
+// notSignIn are the templates whose mails have nothing to do with signing
+// in. Every other template, those added later included, is a sign-in
+// mail's.
+var notSignIn = []string{"backup_failed", "fax_failed", "fax_forwarded", "fax_mail_refused", "fax_received", "fax_sent",
+	"live_chat", "recording_storage", "system_alert", "test", "voicemail", "voicemail_quota"}
+
+// SignIn reports whether the template's texts go into the mails of
+// signing in (decision P148a); "common" does, as every mail uses it.
+func SignIn(name string) bool { return !slices.Contains(notSignIn, name) }
+
+// templateOf is the template a key belongs to.
+func templateOf(key string) string {
+	rest, _ := strings.CutPrefix(key, Prefix)
+	if group, _, ok := strings.Cut(rest, "."); ok {
+		return group
+	}
+	return Common
+}
+
+// link finds what a mail program shows as a link: a scheme with //, the
+// schemes that open a program without one, www., an address with @, a
+// host name (labels with a top-level name of two letters or more) and an
+// IP address.
+var link = regexp.MustCompile(`(?i)[a-z][a-z0-9+.\-]*://|\b(?:mailto|tel|sms|sip|sips|callto|xmpp|javascript|data|file|ftp):|\bwww\.|[\p{L}\p{N}._%+\-]@[\p{L}\p{N}\-]|[\p{L}\p{N}\-]+\.[\p{L}\p{N}\-]*\p{L}[\p{L}\-]*\p{L}|\b\d{1,3}(?:\.\d{1,3}){3}\b|\[[0-9a-f:]*:[0-9a-f:]*\]`)
+
+// HasLink reports whether a text carries a link of its own. The server's
+// {placeholders} are not links.
+func HasLink(text string) bool {
+	return link.MatchString(placeholder.ReplaceAllString(text, " "))
+}
 
 // Variables are the {names} a text uses, sorted, each once.
 func Variables(text string) []string {
@@ -99,7 +137,9 @@ func Find(b *i18n.Bundle, name string) (Template, bool) {
 	return Template{}, false
 }
 
-// Changed reads the changed texts of a language.
+// Changed reads the changed texts of a language. A sign-in mail's text
+// with a link, saved before the rule, is left out: the mail uses its
+// default, and the next save drops it.
 func Changed(ctx context.Context, db *store.DB, lang string) (map[string]string, error) {
 	out := map[string]string{}
 	raw, ok, err := db.GetConfig(ctx, configKey(lang))
@@ -108,6 +148,11 @@ func Changed(ctx context.Context, db *store.DB, lang string) (map[string]string,
 	}
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
 		return map[string]string{}, nil
+	}
+	for key, text := range out {
+		if SignIn(templateOf(key)) && HasLink(text) {
+			delete(out, key)
+		}
 	}
 	return out, nil
 }
@@ -125,7 +170,7 @@ func Load(ctx context.Context, db *store.DB, b *i18n.Bundle) error {
 }
 
 // ErrText names a key whose text does not check, and why: "unknown",
-// "too_long", "variables".
+// "too_long", "variables", "link".
 type ErrText struct {
 	Key, Reason string
 	// Allowed are the variables the key may use (Reason "variables").
@@ -148,8 +193,9 @@ func Default(b *i18n.Bundle, lang, key string) string {
 }
 
 // Check reads texts for a template's keys: each key must be the
-// template's, at most MaxText characters, and use only the variables of
-// its default text. An empty text means "back to the default".
+// template's, at most MaxText characters, use only the variables of its
+// default text, and in a sign-in mail carry no link. An empty text means
+// "back to the default".
 func Check(b *i18n.Bundle, t Template, lang string, texts map[string]string) error {
 	if !b.Has(lang) {
 		return ErrLanguage
@@ -160,6 +206,9 @@ func Check(b *i18n.Bundle, t Template, lang string, texts map[string]string) err
 		}
 		if utf8.RuneCountInString(text) > MaxText || strings.ContainsRune(text, 0) {
 			return &ErrText{Key: key, Reason: "too_long"}
+		}
+		if SignIn(t.Name) && HasLink(text) {
+			return &ErrText{Key: key, Reason: "link"}
 		}
 		allowed := Variables(Default(b, lang, key))
 		for _, en := range Variables(Default(b, i18n.Fallback, key)) {

@@ -15535,7 +15535,7 @@
         "operationId": "restoreBackup",
         "tags": ["backups"],
         "summary": "Restore a backup",
-        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`, which only the owner holds by default.",
+        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -61990,7 +61990,7 @@
           "system"
         ],
         "summary": "Change a mail's texts",
-        "description": "Changes the texts named in `texts` in one language; an empty text goes back to the default. A text may use only the variables of its default. Mails sent from now on use it. A browser session needs a step-up first; an API token with `server.config` does not.",
+        "description": "Changes the texts named in `texts` in one language; an empty text goes back to the default. A text may use only the variables of its default. Mails sent from now on use it. The texts of sign-in mails (every mail but voicemail, fax, live chat, backup, storage, system alert and test mails) carry no link, web or mail address or host name of their own (400 `mail_template_link`), and an API token changes them only while the server lets tokens change sign-in settings (403 `token_sign_in_settings_off`; each change is mailed to the owners, decision P148a). A browser session needs a step-up first; an API token with `server.config` does not.",
         "x-permission": "server.config",
         "security": [
           {
@@ -62096,7 +62096,7 @@
           "system"
         ],
         "summary": "Take back a mail's changed texts",
-        "description": "Every text of the mail in the language goes back to the default. A browser session needs a step-up first; an API token with `server.config` does not.",
+        "description": "Every text of the mail in the language goes back to the default. For a sign-in mail, an API token needs the server to let tokens change sign-in settings (403 `token_sign_in_settings_off`, P148a). A browser session needs a step-up first; an API token with `server.config` does not.",
         "x-permission": "server.config",
         "security": [
           {

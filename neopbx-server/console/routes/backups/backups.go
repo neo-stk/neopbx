@@ -65,6 +65,24 @@ func Register(d *kit.Deps, a *authn.Service) *backup.Service {
 	return svc
 }
 
+// sessionOnly lets only a signed-in person who confirmed their password
+// start a restore (decision P148a): a restore replaces every account and
+// setting. An API token or an app is refused with 403
+// restore_needs_console, which names the console and the local command
+// (neopbx-server restore) instead.
+func sessionOnly(a *authn.Service) kit.Middleware {
+	return func(next http.Handler) http.Handler {
+		step := a.RequireStepUp(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if p := authn.From(r); p != nil && (p.Token != nil || p.App != nil) {
+				routeutil.Fail(w, r, http.StatusForbidden, "api_errors.restore_needs_console", "restore_needs_console")
+				return
+			}
+			step.ServeHTTP(w, r)
+		})
+	}
+}
+
 // RegisterService adds the routes over a service a test made.
 func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	h := &handlers{d: d, svc: svc}
@@ -88,7 +106,7 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
 	d.Router.Get("/api/backups/{id}/download", h.download, run, a.StepUpForSessions)
-	d.Router.Post("/api/backups/{id}/restore", h.restore, restore, a.StepUpForSessions)
+	d.Router.Post("/api/backups/{id}/restore", h.restore, restore, sessionOnly(a))
 }
 
 // notify tells of a failed operation: the log, an event on the bus, and a
