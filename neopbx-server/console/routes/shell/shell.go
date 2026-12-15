@@ -211,6 +211,9 @@ type bootstrap struct {
 	DefaultClock   string               `json:"default_clock"`
 	FormatsLocales []string             `json:"formats_locales"`
 	Impersonation  *impersonationBanner `json:"impersonation"`
+	// MailReady says the server can send mail, so the console offers to
+	// send a link by mail only then.
+	MailReady bool `json:"mail_ready"`
 }
 
 // FormatsLocales are the formats an account may pick for dates and
@@ -294,6 +297,11 @@ func (h *handlers) bootstrap(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.Permissions == nil {
 		out.Permissions = []string{}
+	}
+	if h.d.Mail != nil {
+		if _, ready, err := h.d.Mail.Ready(ctx, nil); err == nil {
+			out.MailReady = ready
+		}
 	}
 	if p.Impersonator != nil && p.Session != nil {
 		out.Impersonation = &impersonationBanner{

@@ -49,6 +49,12 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessWith(t, nil)
+}
+
+// newHarnessWith is newHarness with the engine's routing data.
+func newHarnessWith(t *testing.T, routing *engine.Routing) *harness {
+	t.Helper()
 	h := &harness{t: t, clk: clock.NewManual(start), journal: engine.NewMemoryJournal(), bus: events.NewBus(), db: storetest.Migrated(t)}
 	h.ast = fake.New(h.clk, fake.Options{})
 	h.dir = &pointDirectory{MemoryDirectory: engine.NewMemoryDirectory(), numbers: map[string]engine.Ref{}}
@@ -57,11 +63,15 @@ func newHarness(t *testing.T) *harness {
 	dests := engine.NewDestinations(30 * time.Second)
 	h.rt.Register(dests)
 	ids := 0
-	eng, err := engine.New(engine.Config{
+	cfg := engine.Config{
 		Asterisk: h.ast, Directory: h.dir, Journal: h.journal, Clock: h.clk, RingTimeout: 30 * time.Second, Destinations: dests,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		NewID:  func() string { ids++; return fmt.Sprintf("c%d", ids) },
-	})
+	}
+	if routing != nil {
+		cfg.Routing = engine.StaticRouting{R: routing}
+	}
+	eng, err := engine.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,5 +286,37 @@ func TestTheStoreChecksRoutePoints(t *testing.T) {
 	}
 	if _, taken, _ := calling.Lookup(ctx, db, "250"); taken {
 		t.Error("the number stays taken after the delete")
+	}
+}
+
+// A route point's fallback lies in the route point's company, also for a
+// call without a company of its own: a fallback in another company ends
+// the call instead.
+func TestARoutePointsFallbackStaysInItsCompany(t *testing.T) {
+	for _, where := range []string{"own company", "another company"} {
+		t.Run(where, func(t *testing.T) {
+			dept := "1"
+			if where == "another company" {
+				dept = "2"
+			}
+			r := &engine.Routing{MultiCompany: true,
+				Departments:     map[engine.Ref]string{{Kind: engine.DestinationExtension, ID: "3"}: dept},
+				DepartmentKinds: map[engine.DestinationKind]bool{engine.DestinationExtension: true}}
+			h := newHarnessWith(t, r)
+			// A caller of no department
+			h.dir.AddExtension(engine.Extension{ID: "9", Number: "209", Name: "Person 209"})
+			h.dir.AddDevice(engine.Device{ID: "9a", ExtensionID: "9"})
+			caller := h.ast.AddPhone(engine.EndpointPrefix+"9a", asterisk.Party{Name: "Person 209", Number: "209"}, fake.Behaviour{})
+			fallback := h.user("3", "202", fake.Behaviour{AnswerAfter: time.Second})
+			h.point("250", 5, &calling.Destination{Kind: calling.KindExtension, ID: "3"})
+			caller.Dial("250")
+			h.advance(7 * time.Second)
+			if caller.TalksTo(fallback) != (where == "own company") {
+				t.Fatalf("the caller reached the fallback in the %s: %v", where, caller.TalksTo(fallback))
+			}
+			if where == "another company" && caller.Calls() != 0 {
+				t.Fatal("the call did not end")
+			}
+		})
 	}
 }
