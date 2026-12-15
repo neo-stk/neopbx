@@ -596,7 +596,9 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.jobs), 'calls')
     name: calls through Asterisk (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The tests have 15 minutes (their step). A pull request that changes
+    # the Asterisk recipe builds the image here first, 5 to 11 minutes.
+    timeout-minutes: 30
     # The fax tests run beside the rest: together they came close to Go's
     # ten minutes per test binary and the job's limit (#1465).
     strategy:
@@ -670,6 +672,7 @@ jobs:
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
           CALLS_PART: ${{ matrix.part }}
+        timeout-minutes: 15
         run: .github/test-stack/run.sh
 
   # The web caller in Chromium against a real Asterisk: the browser call
