@@ -92,16 +92,23 @@ next registration (the provider's expiry, or the retry after a refusal) beyond t
 delay of the sign-in (`lines.freshness`).
 
 Stock Asterisk 24.0.0 can lose the scheduled sign-in while the unregister is under way (#898,
-#1314): its timer sends the REGISTER as soon as pjsip's client is not busy, which is also the case
-between the provider's challenge to the unregister and Asterisk's authenticated resend, and the
-unregister then goes unanswered. NeoPBX's build (`docker/asterisk/defer-register.patch`) marks an
-unregister from the moment it is sent until its final answer is handled, and its timer looks again
-a second later while that mark is set or the client is busy. Meanwhile `pjsip show registrations`
-keeps showing the time the sign-in was due, so the test does not take the wait for an answer. It
-sends the sign-in once the unregister is done, without starting another one. After 64 seconds without a final answer it
-registers anyway. Stopping or replacing the registration cancels the pending work.
+#1314), in two ways. When its timer fires while the unregister's request is still waiting for an
+answer, pjsip's client is busy, the REGISTER is dropped and nothing schedules it again. And between
+the provider's challenge to the unregister and Asterisk's authenticated resend the client is not
+busy, so the REGISTER goes out and the unregister goes unanswered. NeoPBX's build
+(`docker/asterisk/defer-register.patch`) marks an unregister from the moment it is sent until the
+final answer to that unregister's own requests is handled, and its timer looks again a second later
+while the mark is set or the client is busy. Meanwhile `pjsip show registrations` keeps showing the
+time the sign-in was due, so the test does not take the wait for an answer. It sends the sign-in
+once the unregister is done, without starting another one. After 64 seconds without a final answer
+it registers anyway and logs a warning that names the line. Stopping or replacing the registration
+cancels the pending work.
 
-The server also covers installations still running the older build. After a test that got no answer, and
+The server also watches the line itself. On a build without the patch this is a best effort and no
+more: each sign-in it sends again is another unregister followed by a REGISTER, which meets the same
+fault, so against a provider that takes more than about a second to answer an unregister the line
+stays unregistered (in the stock run of #1314 all 20 lines still were after 5 sign-ins sent again).
+On this build the watch is not needed and does no harm. After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the

@@ -69,9 +69,9 @@ go test -tags asterisk ./certs/certtest/                       # ACME against Pe
 
 `CALLS_PART=fax` runs only the fax tests (`./calls/faxcalls/`), `CALLS_PART=tryout` only the
 comparison of every flow designer try-out with a real call (`TestTheTryOutTakesTheWayARealCallTakes`,
-24 cases, each with its own phone system), `CALLS_PART=slow` the five call tests that took a third of
+24 cases, each with its own phone system), `CALLS_PART=slow` the call tests that took a third of
 the package's time (the connection tests against the carrier simulator and the real network, the slow
-provider, the incoming paths), `CALLS_PART=rest` everything else; without it `run.sh` runs all of it. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
+provider's four, the incoming paths), `CALLS_PART=rest` everything else; without it `run.sh` runs all of it. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
 fixed address ranges. Test packages and the tests in them run in parallel.
 
@@ -288,7 +288,7 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | `calls/connection_test.go` | the engine loses ARI during a call and gets it back (the call goes on, new calls take the failsafe), a call that ended meanwhile is cleaned up, a new engine clears calls it does not know, registrations reach the engine once the first device exists |
 | `calls/transfer_test.go` | a blind transfer by a phone with the connected line on both phones, ring back to the transferrer, an attended transfer by a phone, call waiting and switching between calls, hold through the API, a call of three, an inbound call transferred to an outside number of the simulator ([transfers.md](transfers.md)) |
 | `calls/routing_test.go` | with `Setup.Routing` (`calls.SimRouting`): a DID call with audio both ways, an outbound call with the caller ID in the trunk's format, an anonymous call, failover on 503 and none on 486, a blocked number, an emergency call from a barred device, the trunk call limit, emergency calls in multi-company mode through the company's own line first and another company's last, a 403 on a line under a connection test that takes the next line ([calling.md](calling.md)) |
-| `calls/slowprovider_test.go` | a provider whose packets come 1.5 seconds late (a relay in the test process) and whose first unregister is answered after 12 seconds: Test connection ends still trying, and the server signs the line in again ([lines.md](lines.md#test-connection), #898) |
+| `calls/slowprovider_test.go` | a provider whose packets come 1.5 seconds late (a relay in the test process) and whose first unregister is answered 12 or 16 seconds late: Test connection ends still trying and the line is signed in again; the sign-in Asterisk scheduled waits for the unregister and goes out within seconds of its final answer, with no second unregister; an explicit unregister cancels it; a password change while it waits takes effect ([lines.md](lines.md#test-connection), #898, #1314) |
 | `calls/forwarding_test.go` | with `Setup.Destinations` and `Setup.DialCodes` (package `forwarding`): a no-answer forward to another extension with audio, do not disturb sending an outside caller back out to the simulator, my mobile ringing with the desk phone and accepting with 1, the status dial code ([forwarding.md](forwarding.md)) |
 | `calls/blf_test.go` | with `Setup.Presence`: BLF lamps and presence for every state through dialog-info and PIDF subscriptions, a subscription across departments refused, directed and group pickup with audio both ways, a pickup from another department refused, the message lamp ([presence.md](presence.md)) |
 | `calls/ringgroups_test.go` | with `Setup.Extend`: a hunt that moves to the next member, ring all, a page whose devices hear only the caller while the caller hears nothing, intercom with its auto-answer headers and audio both ways ([ring-groups.md](ring-groups.md)) |
