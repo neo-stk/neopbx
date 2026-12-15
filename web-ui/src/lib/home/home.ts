@@ -286,6 +286,14 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_dial_code_detail', { code: d.code ?? '', feature: d.feature ?? '' }),
 				actionLabel: t('home.att_emergency_action')
 			};
+		case 'site_emergency_line':
+			return {
+				title: tn('home.att_site_line_title_one', 'home.att_site_line_title_other', item.count, {
+					site: d.site ?? ''
+				}),
+				detail: t('home.att_site_line_detail'),
+				actionLabel: t('home.att_emergency_action')
+			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),

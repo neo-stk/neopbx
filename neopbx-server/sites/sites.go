@@ -27,9 +27,12 @@ import (
 // Site is a row of sites as the API answers it. The gateway's live state
 // (State, Transport, ConnectedSince) comes from the tunnel, not the store.
 type Site struct {
-	ID             int64        `json:"id,string"`
-	Name           string       `json:"name"`
-	DepartmentID   *int64       `json:"department_id,string"`
+	ID           int64  `json:"id,string"`
+	Name         string `json:"name"`
+	DepartmentID *int64 `json:"department_id,string"`
+	// Country is the site's own country for emergency numbers and its
+	// phones' tones (ISO 3166-1 alpha-2), "" for the server's (P156).
+	Country        string       `json:"country"`
 	Enabled        bool         `json:"enabled"`
 	Settings       sbc.Settings `json:"settings"`
 	Paired         bool         `json:"paired"`
@@ -91,7 +94,7 @@ const CodeTTL = 24 * time.Hour
 
 const maxNameLen = 80
 
-const siteColumns = `s.id, s.name, s.department_id, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
+const siteColumns = `s.id, s.name, s.department_id, s.country, s.enabled, s.settings, s.secret_hash, s.code_expires_at, s.gateway_host,
 	s.gateway_version, s.gateway_arch, s.paired_at, s.last_seen_at, s.last_address, s.created_at, s.updated_at,
 	(SELECT COUNT(*) FROM site_devices d WHERE d.site_id = s.id),
 	(SELECT COUNT(*) FROM site_phones p WHERE p.site_id = s.id)`
@@ -102,7 +105,7 @@ func scan(row interface{ Scan(...any) error }) (Site, error) {
 	var enabled int
 	var settings string
 	var codeExp, paired, seen httpx.Time
-	err := row.Scan(&s.ID, &s.Name, &dept, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
+	err := row.Scan(&s.ID, &s.Name, &dept, &s.Country, &enabled, &settings, &s.secretHash, &codeExp, &s.GatewayHost, &s.GatewayVersion,
 		&s.GatewayArch, &paired, &seen, &s.LastAddress, &s.CreatedAt, &s.UpdatedAt, &s.DeviceCount, &s.PhoneCount)
 	if err != nil {
 		return s, err
@@ -166,9 +169,10 @@ func Get(ctx context.Context, q store.Querier, id int64) (Site, error) {
 	return s, err
 }
 
-// Normalize trims the name and fills the settings' defaults.
+// Normalize trims the name and writes the country in capitals.
 func (s *Site) Normalize() {
 	s.Name = strings.TrimSpace(s.Name)
+	s.Country = strings.ToUpper(strings.TrimSpace(s.Country))
 }
 
 func (s Site) check() error {
@@ -230,7 +234,7 @@ func boolInt(b bool) int {
 }
 
 // Create stores a new site.
-func Create(ctx context.Context, tx *store.Tx, s Site) (int64, error) {
+func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 	s.ID = 0
 	s.Normalize()
 	if err := s.check(); err != nil {
@@ -239,12 +243,15 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (int64, error) {
 	if err := checkStore(ctx, tx, s); err != nil {
 		return 0, err
 	}
+	if s.Country, err = calling.CheckSiteCountry(ctx, tx, 0, s.DepartmentID, s.Country); err != nil {
+		return 0, err
+	}
 	now := store.TimeValue(time.Now())
-	return tx.Insert(ctx, `INSERT INTO sites (name, department_id, enabled, settings, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		s.Name, deptValue(s.DepartmentID), boolInt(s.Enabled), settingsJSON(s.Settings), now, now)
+	return tx.Insert(ctx, `INSERT INTO sites (name, department_id, country, enabled, settings, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), now, now)
 }
 
-// Update saves the name, department, switch and settings. A new
+// Update saves the name, department, country, switch and settings. A new
 // department must still hold every device of the site.
 func Update(ctx context.Context, tx *store.Tx, s Site) error {
 	s.Normalize()
@@ -264,8 +271,12 @@ func Update(ctx context.Context, tx *store.Tx, s Site) error {
 			return ErrDeviceDepartment
 		}
 	}
-	res, err := tx.Exec(ctx, `UPDATE sites SET name = ?, department_id = ?, enabled = ?, settings = ?, updated_at = ? WHERE id = ?`,
-		s.Name, deptValue(s.DepartmentID), boolInt(s.Enabled), settingsJSON(s.Settings), store.TimeValue(time.Now()), s.ID)
+	var err error
+	if s.Country, err = calling.CheckSiteCountry(ctx, tx, s.ID, s.DepartmentID, s.Country); err != nil {
+		return err
+	}
+	res, err := tx.Exec(ctx, `UPDATE sites SET name = ?, department_id = ?, country = ?, enabled = ?, settings = ?, updated_at = ? WHERE id = ?`,
+		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), store.TimeValue(time.Now()), s.ID)
 	if err != nil {
 		return err
 	}

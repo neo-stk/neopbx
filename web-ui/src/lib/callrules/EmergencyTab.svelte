@@ -19,7 +19,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatPhone, regionName } from '#lib/i18n/format.ts';
+	import { formatList, formatPhone, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencyStatement } from '#lib/lines/lines.ts';
@@ -100,6 +100,37 @@
 	const serverRoute = $derived(emergency?.routes.find((r) => r.department_id === '') ?? null);
 	const gap = $derived(serverRoute?.gap ?? '');
 	const moreCallers = $derived(emergency ? emergency.callers_total - emergency.callers.length : 0);
+	// A site with its own country (P156): what its emergency numbers go
+	// out over, and which of them still reach someone when that line is
+	// down (those the server's country shares, over the other lines).
+	type SiteRow = { id: string; text: string; down: string; off: string };
+	function siteRow(s: Emergency['sites'][number], e: Emergency): SiteRow {
+		const country = regionName(s.country, s.country);
+		const site = s.name;
+		if (!s.trunk_id) {
+			const department = s.department_id ? deptName(s.department_id) : '';
+			return { id: s.site_id, text: '', down: '', off: t('lines.emergency_site_no_line', { site, country, department }) };
+		}
+		const shared = s.numbers.filter((n) => e.numbers.includes(n));
+		const down = shared.length
+			? tn('lines.emergency_site_down_one', 'lines.emergency_site_down_other', shared.length, {
+					numbers: formatList(shared),
+					country: regionName(e.country, e.country)
+				})
+			: t('lines.emergency_site_down_none');
+		return {
+			id: s.site_id,
+			text: t('lines.emergency_site', {
+				site,
+				country,
+				numbers: formatList(s.numbers, { type: 'or' }),
+				line: trunkName(s.trunk_id)
+			}),
+			down,
+			off: ''
+		};
+	}
+	const siteRows = $derived(emergency ? emergency.sites.map((s) => siteRow(s, emergency!)) : []);
 
 	/* ── Departments ── */
 
@@ -231,6 +262,17 @@
 					{/if}
 				</ul>
 			{/if}
+		{/if}
+		{#if siteRows.length}
+			<ul class="routes">
+				{#each siteRows as s (s.id)}
+					<li>
+						{#if s.text}<p>{s.text}</p>{/if}
+						{#if s.down}<p>{s.down}</p>{/if}
+						{#if s.off}<p class="off">{s.off}</p>{/if}
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</section>
 

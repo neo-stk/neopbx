@@ -573,6 +573,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	siteCountry, err := deviceSiteCountries(ctx, q, plan.Country)
+	if err != nil {
+		return nil, err
+	}
 	hints := map[int64]*astconf.Hint{}
 	for _, d := range devs {
 		x, ok := extByID[d.ExtensionID]
@@ -580,7 +584,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			continue
 		}
 		id := idText(d.ID)
-		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID}
+		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID, Country: siteCountry[d.ID]}
 		snap.devices[id] = ed
 		snap.model.engDevs = append(snap.model.engDevs, ed)
 		password, err := s.RevealPassword(d)
@@ -626,7 +630,20 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			snap.model.hints = append(snap.model.hints, *h)
 		}
 	}
-	snap.model.emergency = astconf.Emergency{Countries: []string{plan.Country}, Route: serverRoute}
+	// The failsafe reads the emergency numbers of every country in use
+	// for every device (P156): with the server down nothing knows a
+	// caller's site.
+	sc, err := SiteCountries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	countries := []string{plan.Country}
+	for _, c := range sc {
+		if !slices.Contains(countries, c) {
+			countries = append(countries, c)
+		}
+	}
+	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
 	if fb, err := config(ctx, q, KeyFallbackExtension); err != nil {
 		return nil, err
 	} else if id, ok := parseID(fb); ok {
@@ -708,4 +725,25 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// deviceSiteCountries maps each device at a site with its own country
+// (P156) to that country; the server's own is left out.
+func deviceSiteCountries(ctx context.Context, q store.Querier, server string) (map[int64]string, error) {
+	rows, err := q.Query(ctx, `SELECT sd.device_id, s.country FROM site_devices sd JOIN sites s ON s.id = sd.site_id
+		WHERE s.country <> '' AND s.country <> ?`, server)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var c string
+		if err := rows.Scan(&id, &c); err != nil {
+			return nil, err
+		}
+		out[id] = c
+	}
+	return out, rows.Err()
 }

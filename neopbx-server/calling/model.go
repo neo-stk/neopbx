@@ -83,6 +83,9 @@ var (
 	ErrLimitInvalid         = invalid("limit_invalid")
 	ErrCountryUnknown       = invalid("country_unknown")
 	ErrCountryNumbersTaken  = conflict("country_numbers_taken")
+	// ErrSiteCountryNumbersTaken: a site's own country would make saved
+	// internal numbers or dial codes read as its emergency numbers.
+	ErrSiteCountryNumbersTaken = conflict("site_country_numbers_taken")
 	// ErrNumberEmergency: the number reads as an emergency number behind
 	// an outside line of an outbound rule for those who can dial it.
 	ErrNumberEmergency = invalid("number_emergency")
@@ -105,6 +108,10 @@ var (
 // Refusals lists every refusal above, so a test can check that each code
 // has its text.
 var Refusals = []error{
+	ErrSiteCountryUnknown,
+	ErrSiteCountryDepartment,
+	ErrSiteCountryMixed,
+	ErrSiteCountryNumbersTaken,
 	ErrNumberInvalid,
 	ErrNumberTaken,
 	ErrNumberOutsideRange,

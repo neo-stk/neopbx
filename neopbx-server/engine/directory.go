@@ -54,6 +54,11 @@ type Device struct {
 	// EmergencyCallerID is the number (E.164) this device's emergency
 	// calls carry, for a device at another address than the rest.
 	EmergencyCallerID string
+	// Country is the own country of the site the device is at (P156),
+	// "" for the server's: that country's emergency numbers are emergency
+	// numbers for the device too, and its emergency calls never show the
+	// server's caller ID.
+	Country string
 }
 
 // EndpointPrefix starts the PJSIP endpoint name of every device.

@@ -1,11 +1,20 @@
 <!--
   Add a remote site or edit one (trunk.edit from a system role): its name,
-  the department whose devices it may carry, whether it is on, and the
-  gateway's settings, which a connected gateway gets at once.
+  the department whose devices it may carry, its own country for emergency
+  numbers and tones (P156), whether it is on, and the gateway's settings,
+  which a connected gateway gets at once.
 -->
 <script lang="ts">
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { createSite, updateSite, type Site, type SiteSettings } from '#lib/api/sites.ts';
+	import {
+		createSite,
+		siteCountries,
+		updateSite,
+		type Site,
+		type SiteCountries,
+		type SiteSettings
+	} from '#lib/api/sites.ts';
+	import { regionName } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { LOG_LEVEL_KEY, settingsErrors } from '#lib/sites/sites.ts';
 	import { can } from '#lib/state/session.svelte.ts';
@@ -38,6 +47,7 @@
 		initial: {
 			name: initial?.name ?? '',
 			department_id: initial?.department_id ?? '',
+			country: initial?.country ?? '',
 			enabled: initial?.enabled ?? true,
 			sip_port: String(s?.sip_port ?? 5060),
 			media_ports: s?.media_ports ?? '20000-20999',
@@ -66,7 +76,13 @@
 				pnp: v.pnp,
 				log_level: v.log_level
 			};
-			const fields = { name: v.name.trim(), department_id: v.department_id, enabled: v.enabled, settings };
+			const fields = {
+				name: v.name.trim(),
+				department_id: v.department_id,
+				country: v.country,
+				enabled: v.enabled,
+				settings
+			};
 			onsaved(initial ? await updateSite(initial.id, fields) : await createSite(fields));
 		}
 	});
@@ -81,6 +97,26 @@
 		);
 		return () => ctrl.abort();
 	});
+	let countries = $state.raw<SiteCountries | null>(null);
+	$effect(() => {
+		const ctrl = new AbortController();
+		siteCountries(ctrl.signal).then(
+			(c) => (countries = c),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+	const countryOptions = $derived(
+		countries
+			? [
+					{ value: '', label: t('sites.country_server', { country: regionName(countries.server_country) }) },
+					...countries.items
+						.filter((c) => c.country !== countries?.server_country)
+						.map((c) => ({ value: c.country, label: regionName(c.country, c.country) }))
+						.sort((a, b) => a.label.localeCompare(b.label))
+				]
+			: []
+	);
 	const departmentOptions = $derived([
 		{ value: '', label: t('sites.department_all') },
 		...departments.map((d) => ({ value: d.id, label: d.name }))
@@ -114,6 +150,15 @@
 						{...f}
 						options={departmentOptions}
 						bind:value={form.values.department_id}
+					/>{/snippet}
+			</Field>
+		{/if}
+		{#if countryOptions.length}
+			<Field label={t('sites.country')} hint={t('sites.country_hint')} width="medium">
+				{#snippet children(f)}<Select
+						{...f}
+						options={countryOptions}
+						bind:value={form.values.country}
 					/>{/snippet}
 			</Field>
 		{/if}

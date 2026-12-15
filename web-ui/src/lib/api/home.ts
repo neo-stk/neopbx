@@ -38,6 +38,7 @@ export const ATTENTION_KINDS = [
 	'rtp_blocked_port',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
+	'site_emergency_line',
 	'number_emergency'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];

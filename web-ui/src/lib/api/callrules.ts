@@ -288,6 +288,17 @@ export const Emergency = v.object({
 	/** Internal numbers that call the emergency services when dialled */
 	number_clashes: v.array(
 		v.object({ number: v.string(), kind: v.string(), department_id: v.string(), emergency: v.string() })
+	),
+	/** Sites with their own country: their emergency numbers and their department's own line ('' when gone) */
+	sites: v.array(
+		v.object({
+			site_id: v.string(),
+			name: v.string(),
+			country: v.string(),
+			numbers: v.array(v.string()),
+			department_id: v.nullable(v.string()),
+			trunk_id: v.string()
+		})
 	)
 });
 export type Emergency = v.InferOutput<typeof Emergency>;

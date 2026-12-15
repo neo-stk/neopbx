@@ -570,8 +570,13 @@ func (s *Store) Device(ctx context.Context, id string) (prov.Device, error) {
 	if err != nil {
 		return prov.Device{}, err
 	}
+	var country string
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(MAX(s.country), '') FROM site_devices sd JOIN sites s ON s.id = sd.site_id
+		WHERE sd.device_id = ?`, n).Scan(&country); err != nil {
+		return prov.Device{}, fmt.Errorf("device %d: site: %w", n, err)
+	}
 	return prov.Device{ID: id, DepartmentID: d.DepartmentID, Username: d.Username, Password: password, Name: name,
-		Extension: number, Language: language, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys)}, nil
+		Extension: number, Language: language, Country: country, Enabled: d.Enabled && extEnabled == 1, Kind: d.Kind, Keys: keysOf(keys)}, nil
 }
 
 // keyKinds maps the presence part's key kinds to the profile's. Queue

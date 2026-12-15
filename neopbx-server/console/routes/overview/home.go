@@ -122,6 +122,11 @@ const (
 	// AttentionDialCodeEmergency: saved dial codes that call the
 	// emergency services when dialled, so their feature never runs.
 	AttentionDialCodeEmergency = "dial_code_emergency"
+	// AttentionSiteEmergencyLine: sites with their own country (P156)
+	// whose department has no emergency line of its own any more, so
+	// their emergency calls take the server's lines, which may not reach
+	// that country's emergency services. Details site names the first.
+	AttentionSiteEmergencyLine = "site_emergency_line"
 )
 
 // Setup step keys.
@@ -456,6 +461,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		if item, ok, err := h.siteLineAttention(ctx, g.Scope("route.view")); err != nil {
+			routeutil.Internal(w, r, "home site lines", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
 	}
 
 	// 4. Numbers / DIDs (number.view)
@@ -655,7 +666,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -1569,6 +1580,26 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 	}
 	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
 		Href: "/admin/lines/emergency", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature}}, true, nil
+}
+
+// siteLineAttention names the sites in the scope with their own country
+// whose department has no emergency line of its own (P156).
+func (h *homeHandlers) siteLineAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	all, err := calling.SiteEmergencies(ctx, h.d.Store)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var names []string
+	for _, s := range all {
+		if s.TrunkID == "" && (s.DepartmentID == nil || scope.Contains(*s.DepartmentID)) {
+			names = append(names, s.Name)
+		}
+	}
+	if len(names) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	return AttentionItem{Kind: AttentionSiteEmergencyLine, Severity: SeverityCritical, Count: len(names),
+		Href: "/admin/lines/emergency", Details: map[string]string{"site": names[0]}}, true, nil
 }
 
 // departmentNames are the names of departments, by their ids as text, in

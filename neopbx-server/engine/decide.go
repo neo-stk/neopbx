@@ -114,7 +114,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// after an anonymous prefix, and after the digits an outbound rule
 		// takes off (an outside-line 9, P152); the whole dialled string is
 		// matched, as the failsafe matches it.
-		if n, ok := r.Plan.EmergencyVia(dialled, OutsideLines(r.Outbound, u.DepartmentID)); ok {
+		if n, ok := r.EmergencyNumber(dialled, u.DepartmentID, dev); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
 	}
@@ -298,13 +298,18 @@ func emergencyDecision(r *Routing, u Extension, dev Device, d Decision, number s
 // EmergencyCallerID is the number (E.164) an emergency call of u from
 // dev shows on every trunk: the device's emergency caller ID, else the
 // extension's, else its department's, else the server's; "" when none is
-// set and each trunk shows its own main number.
+// set and each trunk shows its own main number. A device at a site with
+// its own country (P156) never shows the server's: the head office's
+// number would send the emergency service to the wrong address, so
+// without a department number of its own each trunk shows its own.
 func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
 	switch {
 	case dev.EmergencyCallerID != "":
 		return dev.EmergencyCallerID
 	case u.EmergencyCallerID != "":
 		return u.EmergencyCallerID
+	case dev.Country != "" && r.Plan != nil && dev.Country != r.Plan.Country:
+		return r.DepartmentEmergency[u.DepartmentID].CallerID
 	}
 	return r.emergencyRoute(u.DepartmentID).CallerID
 }
