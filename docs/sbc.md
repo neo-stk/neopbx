@@ -270,7 +270,7 @@ under the site.
 
 | Table | Columns |
 |---|---|
-| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the site's own country for emergency numbers and tones, empty for the server's), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
+| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the country of the site's department for emergency numbers and tones, the same on every site of that department, empty for the server's), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
 | `site_devices` | `site_id`, `device_id` (unique, on delete cascade) |
 | `site_phones` | `site_id`, `device_id`, `lan_address`, `user_agent`, `last_seen_at`: who registered through the gateway |
 | `site_discovered` | `site_id`, `mac`, `vendor`, `model`, `firmware`, `lan_address`, `last_seen_at`: plug and play |
@@ -309,7 +309,7 @@ The tunnel's WebSocket is `/ws/sites`, authenticated by the gateway's secret in 
 ### The command line
 
 `neopbx sites list|countries|show|create|update|delete|code|unpair|status|devices|set-devices|phones|discovered`;
-`neopbx sites update 2 --country AT` gives a site its own country
+`neopbx sites update 2 --country AT` gives a site and every other site of its department that country
 ([neopbx sites](https://docs.neopbx.org/command-line/reference/sites)).
 
 ### The console

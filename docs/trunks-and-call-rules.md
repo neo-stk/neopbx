@@ -141,34 +141,41 @@ outbound rules) stays the server's.
 ### A site in another country
 
 A remote site ([Remote sites](sbc.md)) can have its own country, such as Austria on a German
-server. Read this before you set one:
+server. The country belongs to the site's department: every site of that department has it, and
+setting it on one site sets it on all of them. Read this before you set one:
 
-- The site's phones then treat the emergency numbers of that country as emergency numbers, in all
-  their forms (`133`, `+43 133`, `0043 133`, behind an outside line), and play its tones. The
-  server's own emergency numbers stay emergency numbers there too.
-- The site needs a department with an emergency line of its own, one that reaches the emergency
-  services of that country: the site's emergency calls go out over it first. Without such a line
-  the country is refused (`site_country_department`). Two sites of one department share that line,
-  so they cannot have two different countries (`site_country_mixed`).
-- If that line is down, the calls go on over the server's line and every other line, as every
-  emergency call does. Over a line of the server's country only the numbers both countries share
-  reach an emergency service, there: from an Austrian site on a German server, 112 still reaches
-  a German emergency service, which can pass the call on; 133, 144 and 122 reach nobody.
-- The server's own numbers dialled at the site go out over the site's line as they are: 110 from an
-  Austrian site leaves over the Austrian line as 110 and reaches nobody there. Dial the site's own
-  numbers there.
-- The caller ID of the site's emergency calls is the device's, the extension's or the department's
-  own emergency number, else each line's own number, never the server's. Give the department an
-  emergency number at the site's address.
+- Where the phone is decides. A phone at the site, whoever is signed in at it (a hot desk, an
+  extension moved to another department), and the phones of the department's people that belong
+  to no site (desk phones elsewhere, the phone app, the web caller) take the country's emergency
+  numbers in all their forms (`133`, `+43 133`, `0043 133`, behind an outside line) and play its
+  tones. The server's own emergency numbers stay emergency numbers for them too.
+- The department needs an emergency line of its own, one that reaches the emergency services of
+  that country: these phones' emergency calls go out over it first. Without such a line the
+  country is refused (`site_country_department`).
+- If that line is down, off or not signed in, the calls go on over the server's line and every
+  other line, as every emergency call does. Over a line of the server's country only the numbers
+  both countries share reach an emergency service, there: from an Austrian site on a German
+  server, 112 still reaches a German emergency service, which can pass the call on; 133, 144 and
+  122 reach nobody. Admin Home then shows the critical item `site_emergency_line` and the
+  Emergency calls page says it on the site's line, naming the numbers that reach nobody.
+- The server's own numbers dialled there go out over the department's line as they are: 110 from
+  an Austrian site leaves over the Austrian line as 110 and reaches nobody there. Dial the
+  country's own numbers there.
+- The caller ID of these phones' emergency calls is the device's own emergency number, else its
+  extension's when that extension belongs to the department, else the department's, else each
+  line's own number; never the server's. Give the department an emergency number at the site's
+  address.
 - With the server down the failsafe reads the emergency numbers of every country in use for every
-  phone: a phone at the head office that dials 133 then reaches the emergency route too.
+  phone, the phone's own country first: when digits read as emergency numbers of two countries
+  (9117 with an outside line 9 and a line that takes two digits off: 117 in Switzerland, 17 in
+  France), the reading in the phone's country wins, and another country's counts only when none
+  fits. A phone at the head office that dials 133 then still reaches the emergency route.
 - No internal number or dial code may be an emergency number of any country in use: the country is
   refused while one would be (`site_country_numbers_taken`, naming them), and later saves refuse
   them as they refuse the server's own emergency numbers.
+- A site whose department lost its line can still be renamed, switched off and set up; its country
+  is checked again only when it or the department changes.
 - Phones pick up the tones the next time they fetch their configuration.
-
-When the department loses its own emergency line, Admin Home shows the critical item
-`site_emergency_line` and the Emergency calls page says it on the site's line.
 
 A new country is refused with `country_numbers_taken` (409) while an internal number (an
 extension, a ring group, a queue, anything in the number space) is one of its emergency numbers:

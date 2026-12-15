@@ -533,9 +533,12 @@ A number of the emergency list, dialled from any device in any state:
 
 The same data generates the failsafe (asterisk-config.md): the server's emergency route and, for a
 device whose route differs (its department's trunk first, or a caller ID of its own), a route of
-its own on its endpoint. A device at a site with its own country never shows the server's
-emergency caller ID: without one of the device, the extension or the department, each trunk shows
-its own number. Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
+its own on its endpoint. A device at a site with its own country, or of a department whose sites
+have one, takes that department's route and never shows the server's emergency caller ID: without
+one of the device, of its extension when it belongs to that department, or of the department, each
+trunk shows its own number. With more than one country in use each device also carries its
+country (`NPBX_EMERGENCY_COUNTRY`), and the failsafe reads that country's forms first
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
 that trunk's format, and the failsafe tries them in turn after any failure, as the engine does. A
 department's own trunk works without a server trunk. The dialled forms with a prefix go out as the
 number itself. Trunks the server does not offer (TLS without a certificate) and trunks that are off
