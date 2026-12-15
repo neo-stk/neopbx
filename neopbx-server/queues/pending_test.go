@@ -163,6 +163,8 @@ func TestAWokenAgentThatPressedAnswerHoldsTheMaximumWait(t *testing.T) {
 				t.Fatalf("57 s: the app rings %v, the caller has %d calls", app.Ringing(), k[0].Calls())
 			}
 			h.advance(time.Second)
+			// The caller hears why for a moment before the call ends (#1484)
+			h.advance(5 * time.Second)
 			if app.Ringing() || k[0].Calls() != 0 {
 				t.Fatalf("58 s: the app rings %v, the caller has %d calls", app.Ringing(), k[0].Calls())
 			}

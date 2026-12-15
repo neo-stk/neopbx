@@ -296,11 +296,25 @@ engine attaches them on the first answer and then calls, always inside its loop:
 - `End(c)` once, before the call's legs hang up.
 
 Its tools on the call: `PlayFor` and `StopPlaybackFor`, `RecordFor` and `StopRecordingFor` (a
-channel, or the bridge), `SnoopFor` and `HangupSnoop`, and `AddSpan` and `UpdateSpan` for journal
+channel, or the bridge), `StopRecordingLater`, which asks Asterisk outside the loop and hands the
+answer back into it, `SnoopFor` and `HangupSnoop`, and `AddSpan` and `UpdateSpan` for journal
 segments. A snoop channel enters the application with the arguments `snoop` and the call id; the
 engine hands it to its companion, never starts a call for it, and the orphan check leaves it alone.
 Snoops and companion media still running when the call ends are cleaned up with it.
 `Engine.WithCall` runs a function on a live call inside the loop, for an API that acts on a call.
+
+A companion that is also an `engine.PartyGuard` is asked before anyone else joins an answered call
+(a blind or attended transfer, parking, a merge), before the bridge changes. While a stop it asked
+for with `StopRecordingLater` is not answered, the engine holds the change back and runs it again
+once every answer is in (`Engine.guarded`), up to three times; the loop serves every other call
+meanwhile, and the API request or the phone's transfer waits for the result. An API request
+whose context ends during the wait gets its error and the change is not carried out. A guard that answers
+false refuses the change. An emergency call, a transfer to an emergency number and a join or merge
+with an emergency call are never held back or refused. A companion that is an `engine.MoveGuard` is asked the
+same way when a call moves to a phone number, before the person who answered there is bridged. A supervisor's barge asks the call it speaks into
+with `PartyChange.Quiet`: a refusal is told to the supervisor, not into the call. An application
+that changes another call's parties runs the change in `Call.Guarded`, which runs it again once a
+stop is answered.
 
 ### Listening for fax machines
 
@@ -331,6 +345,14 @@ the prompts `unavailable.person` or `queue.no_agents` and `unavailable.try_later
 congestion tone, and then ends the call with the outcome and cause it was given, no earlier than
 the listening. An application that told the caller why the call ends (the goodbye of a meeting's
 dial-in) calls `Call.SaidWhy` first, and the call then ends without `refusalTone`.
+
+The same goes for a caller whose channel a voice menu, a call flow or a queue answered
+(`Call.AnswerAsService`) and whom nobody took: when `Call.GiveUp` ends such a call (no answer,
+busy, unavailable, no route), the caller hears why through `refusalTone` first, because an
+answered call that ends in silence tells them nothing (#1484). Nobody else does: a caller nobody
+answered still gets their network's tone, an application that told them why itself
+(`Call.SaidWhy`) adds nothing, and a call whose caller was up already (a person's own click to
+call, a queue callback, a voicemail call-back, a meeting's dial-out) ends as before.
 
 An application that records the caller (voicemail, a call flow's record step, a conference name)
 drops what it recorded when the call turns into a fax (`Call.FaxCall` in its `Leave`) with

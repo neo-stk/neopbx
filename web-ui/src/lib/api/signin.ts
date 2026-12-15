@@ -16,6 +16,7 @@ import { PasskeyOptions, browserGet } from './passkeys.ts';
 /** GET /api/auth/state */
 export const AuthState = v.object({
 	setup_needed: v.boolean(),
+	setup_public_url: v.optional(v.boolean()),
 	signed_in: v.boolean(),
 	/** The session must set up a second factor before anything else */
 	must_enrol: v.boolean(),
@@ -75,6 +76,7 @@ export interface SetupInput {
 	last_name: string;
 	language: string;
 	department_name: string;
+	public_url?: string;
 	/** The code on the VM's console, when the state asks for one */
 	setup_code?: string;
 }

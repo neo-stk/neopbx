@@ -227,6 +227,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		Number:    choice.Number,
 		State:     LegNew,
 		StartedAt: now,
+		emergency: choice.Emergency,
 	}
 	if c.helpLine {
 		l.Number = ""

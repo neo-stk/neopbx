@@ -279,6 +279,7 @@
 		"app_version": "0.0.2",
 		"server_time_zone": "Europe/Berlin",
 		"server_name": "Head office",
+		"mail_ready": true,
 		"default_formats": "",
 		"default_clock": "",
 		"formats_locales": ["en-US", "en-GB", "de-DE"],
