@@ -46,10 +46,9 @@ func SiteCountries(ctx context.Context, q store.Querier) ([]string, error) {
 // CheckSiteCountry checks the country a site is saved with (siteID 0 for a
 // new one) and returns it as it is stored: "" for the server's. Another
 // country than the server's needs a department with an emergency line of
-// its own, the same country on every other site of that department, and
-// no internal number or dial code that would read as one of its
-// emergency numbers (the refusal names them). The sites of a department
-// share one country, because they share its emergency line.
+// its own, no other country on another site of that department (they
+// share its emergency line), and no internal number or dial code that
+// would read as one of its emergency numbers (the refusal names them).
 func CheckSiteCountry(ctx context.Context, tx *store.Tx, siteID int64, department *int64, country string) (string, error) {
 	server, err := Plan(ctx, tx)
 	if err != nil {
@@ -65,21 +64,19 @@ func CheckSiteCountry(ctx context.Context, tx *store.Tx, siteID int64, departmen
 		}
 		country = plan.Country
 	}
-	if department != nil {
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sites WHERE department_id = ? AND id <> ? AND country <> ?`,
-			*department, siteID, country).Scan(&n); err != nil {
-			return "", err
-		}
-		if n > 0 {
-			return "", ErrSiteCountryMixed
-		}
-	}
 	if country == "" {
 		return "", nil
 	}
 	if department == nil {
 		return "", ErrSiteCountryDepartment
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sites WHERE department_id = ? AND id <> ? AND country <> '' AND country <> ? AND country <> ?`,
+		*department, siteID, country, server.Country).Scan(&n); err != nil {
+		return "", err
+	}
+	if n > 0 {
+		return "", ErrSiteCountryMixed
 	}
 	var trunk sql.NullInt64
 	err = tx.QueryRow(ctx, `SELECT trunk_id FROM department_emergency WHERE department_id = ?`, *department).Scan(&trunk)

@@ -555,6 +555,74 @@ func TestFailsafeEmergencyRoutesTryTheCompanysOwnTrunksFirst(t *testing.T) {
 	})
 }
 
+// A device at a site with its own country (P156): the failsafe reads the
+// emergency numbers of the server's country and the site's for every
+// device, and the site device's route never shows the server's emergency
+// caller ID (the head office's address): without a number of the
+// department's own, each line shows its own. A head office device of the
+// same department shows the server's, as before.
+func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		a := f.genericTrunk("Carrier A")
+		b := f.genericTrunk("Carrier AT")
+		x := f.extension("201", f.main)
+		y := f.extension("202", f.main)
+		var vienna, office int64
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			if vienna, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
+				return err
+			}
+			if office, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: y, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
+				return err
+			}
+			if err := f.s.SetServerEmergency(f.ctx, tx, "DE", "", idText(a), "+493023125000"); err != nil {
+				return err
+			}
+			if err := f.s.SetDepartmentEmergency(f.ctx, tx, DepartmentEmergency{DepartmentID: f.main, TrunkID: idText(b)}); err != nil {
+				return err
+			}
+			now := store.TimeValue(time.Now())
+			site, err := tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, country, created_at, updated_at) VALUES ('Vienna', ?, 'AT', ?, ?)`,
+				f.main, now, now)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, vienna, site)
+			return err
+		})
+		m := pbx.Model{Asterisk: astconf.Defaults()}
+		m.Asterisk.System.ARIPassword = "test-only-ari-password"
+		m.Asterisk.Modules = pbx.Modules()
+		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := astconf.Render(m.Asterisk); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.Asterisk.Emergency.Countries; !slices.Equal(got, []string{"DE", "AT"}) {
+			t.Fatalf("the failsafe reads the emergency numbers of %v", got)
+		}
+		routes := map[string][]astconf.EmergencyHop{}
+		for _, d := range m.Asterisk.Devices {
+			routes[d.ID] = d.EmergencyRoute
+		}
+		v, o := routes[idText(vienna)], routes[idText(office)]
+		if len(v) == 0 || v[0].TrunkID != idText(b) || len(o) == 0 || o[0].TrunkID != idText(b) {
+			t.Fatalf("routes: Vienna %+v, head office %+v", v, o)
+		}
+		for _, h := range v {
+			if h.CallerID == "+493023125000" {
+				t.Fatalf("the site's route shows the server's number: %+v", v)
+			}
+		}
+		if o[0].CallerID != "+493023125000" {
+			t.Fatalf("the head office's route: %+v", o)
+		}
+	})
+}
+
 // A call flow's tags are segments of kind "tag": the tag filter finds the
 // call by the whole tag without case, the search by a part of it, and
 // another tag or a call without one does not match (#955).
