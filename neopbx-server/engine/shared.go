@@ -139,7 +139,7 @@ func (c *Call) HoldID() asterisk.BridgeID {
 // ReleaseHold lets them go. Prompts played to the caller's leg interrupt
 // the music for them alone.
 func (c *Call) WaitWithMusic(class string) error {
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		return err
 	}
 	if !c.holdBridgeAlive {
@@ -183,6 +183,10 @@ func (c *Call) ReleaseHold() {
 	})
 	if err == nil || errors.Is(err, asterisk.ErrNotFound) {
 		c.holdBridgeAlive = false
+		if err == nil && c.caller != nil && !c.caller.Gone && c.caller.bridge == c.holdBridge {
+			// The caller leaves it a moment later (ChannelLeftBridge)
+			c.leavingHold = c.holdBridge
+		}
 	}
 }
 

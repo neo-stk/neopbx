@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -342,6 +343,12 @@ func TestMaxWaitWithoutADestinationGivesUp(t *testing.T) {
 	h.load(h.queue("q1", "801", RingAll, 1, func(q *Queue) { q.MaxWait = 30 * time.Second }))
 	k[0].Dial("801")
 	h.advance(30 * time.Second)
+	// The caller, whom the queue answered, hears why before the call ends
+	// (#1484): the congestion tone here, as the harness has no prompts
+	if !h.ast.Did("play c1-") || !strings.Contains(strings.Join(h.ast.Actions(), "\n"), "tone:congestion") {
+		t.Fatalf("the caller heard nothing before the end: %v", h.ast.Actions())
+	}
+	h.advance(5 * time.Second)
 	if k[0].Calls() != 0 {
 		t.Fatal("the caller still waits")
 	}
@@ -529,6 +536,7 @@ func TestDeletingAQueueEndsItsWaitingCalls(t *testing.T) {
 	k[0].Dial("801")
 	h.settle()
 	h.load()
+	h.advance(5 * time.Second)
 	if k[0].Calls() != 0 {
 		t.Fatal("the caller still waits in a deleted queue")
 	}

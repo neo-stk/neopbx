@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PrinterLink, type PrinterStatus, type PrintoutView } from '../../src/fax/fax-printer-link.ts';
 import { FaxService, type FaxDeps } from '../../src/fax/fax-service.ts';
@@ -359,4 +362,79 @@ it('says once how many printouts were lost when the program before ended without
 	state.running = false;
 	await service.refresh();
 	expect(vi.mocked(deps.warn).mock.calls.filter(([event]) => event === 'fax.printouts_lost')).toHaveLength(1);
+});
+
+it('says once, ever, that an administrator finishes moving the Windows printer from before, and keeps the step in Settings', async () => {
+	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-move-'));
+	const run = async () => {
+		const { state, deps, apply } = fixture();
+		state.signedIn = true;
+		apply.mockImplementation(async (want) => (want ? { state: 'ready', name: 'NeoPBX Fax', move: true } : { state: 'off' }));
+		const service = new FaxService({ ...deps, dataDir });
+		const notify = vi.spyOn(service as unknown as { notify: (...a: unknown[]) => boolean }, 'notify').mockImplementation(() => shown);
+		await service.installAsAdmin();
+		// Not after the administrator's prompt was asked for: Settings has it then
+		expect(notify).not.toHaveBeenCalled();
+		await service.refresh();
+		await service.refresh();
+		return { service, notify };
+	};
+	// Where the system shows no notification, nothing is kept: it is said once one can be shown
+	let shown = false;
+	const none = await run();
+	expect(none.notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_state_move', 'desktop.fax_state_move']);
+	vi.restoreAllMocks();
+	shown = true;
+	const first = await run();
+	expect(first.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', move: true });
+	expect(first.notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_state_move']);
+	// The next start: only Settings says it
+	vi.restoreAllMocks();
+	const next = await run();
+	expect(next.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', move: true });
+	expect(next.notify).not.toHaveBeenCalled();
+});
+
+it('signs in again while the sign-out still waits, and sets the printer up once the sign-out is done', async () => {
+	const { state, service, apply } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	expect(service.printerStatus().state).toBe('ready');
+	// The sign-out waits for the program, as it does while the program ends
+	let done!: () => void;
+	apply.mockImplementationOnce(async (_want, _admin, keep) => {
+		await new Promise<void>((r) => (done = r));
+		return keep ? { state: 'kept' } : { state: 'off' };
+	});
+	state.signedIn = false;
+	const out = service.refresh();
+	await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(2));
+	state.signedIn = true;
+	const back = service.refresh();
+	done();
+	await Promise.all([out, back]);
+	expect(apply).toHaveBeenCalledTimes(3);
+	expect(apply).toHaveBeenLastCalledWith(true, false);
+	expect(service.printerStatus().state).toBe('ready');
+});
+
+it('looks once more for every call made while a look runs, keeping a removal as administrator', async () => {
+	const { state, service, apply } = fixture();
+	state.signedIn = true;
+	let done!: () => void;
+	apply.mockImplementationOnce(async () => {
+		await new Promise<void>((r) => (done = r));
+		return { state: 'ready' };
+	});
+	const first = service.refresh();
+	await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+	// Turned off in Settings meanwhile, and the timer's look on top
+	state.enabled = false;
+	const second = service.refresh(true);
+	const third = service.refresh();
+	done();
+	await Promise.all([first, second, third]);
+	expect(apply).toHaveBeenCalledTimes(2);
+	expect(apply).toHaveBeenLastCalledWith(false, true, false);
+	expect(service.printerStatus().state).toBe('off');
 });

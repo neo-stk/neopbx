@@ -2,7 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FaxClient, faxLink } from '../../src/fax/fax-client.ts';
 import { programPath } from '../../src/fax/fax-printer-link.ts';
-import { faxSetupFailure } from '../../src/fax/fax-view.ts';
+import { faxSetupAction, faxSetupFailure } from '../../src/fax/fax-view.ts';
 import { policyPath, readPolicy } from '../../src/managed-policy.ts';
 
 it('gives a redirected profile its own guidance instead of offering elevation again', () => {
@@ -62,5 +62,15 @@ describe("a sent fax's notification", () => {
 	it('opens that fax in its box on the Fax tab', () => {
 		expect(faxLink('7', '41')).toBe('/phone/fax?box=7&fax=41');
 		expect(faxLink('7&x=1', '41')).toBe('/phone/fax?box=7%26x%3D1&fax=41');
+	});
+});
+
+describe('the one action Settings offers for the printer', () => {
+	it('sets up a printer that waits for the administrator\'s move, and none that is simply ready', () => {
+		expect(faxSetupAction({ state: 'ready', name: 'NeoPBX Fax', move: true })).toBe('setup');
+		expect(faxSetupAction({ state: 'ready', name: 'NeoPBX Fax' })).toBeNull();
+		expect(faxSetupAction({ state: 'needs-admin' })).toBe('setup');
+		expect(faxSetupAction({ state: 'stuck', name: 'NeoPBX Fax' })).toBe('remove');
+		expect(faxSetupAction({ state: 'signed-out' })).toBeNull();
 	});
 });

@@ -155,3 +155,46 @@ func TestSnoopChannelsGoToTheirCompanionAndNotToANewCall(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// ender is a companion that ends the call once fewer than two parties are
+// left.
+type ender struct{}
+
+func (ender) Name() string                               { return "ender" }
+func (ender) Event(c *Call, leg *Leg, ev asterisk.Event) {}
+func (ender) End(c *Call)                                {}
+func (ender) Changed(c *Call) {
+	if len(c.Parties()) < 2 {
+		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+	}
+}
+
+// A companion that ends the call when the answering party leaves stops the
+// way after the call: nobody is rung, and the ended call's record keeps
+// whom it was for.
+func TestTheWayAfterTheCallStopsOnACallACompanionEnded(t *testing.T) {
+	h := newHarness(t, func(c *Config) {
+		c.Companions = func(*Call) []Companion { return []Companion{ender{}} }
+	})
+	alice := h.user("alice", "201", "Alice")
+	bob := h.user("bob", "202", "Bob")
+	carol := h.user("carol", "203", "Carol")
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	b1 := h.device(bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+	c1 := h.device(carol, "c1", fake.Behaviour{})
+	a1.Dial("202")
+	h.advance(2 * time.Second)
+	if err := h.eng.WithCall(t.Context(), "c1", func(c *Call) error {
+		c.SetValue(ValueAfterCall, Ref{Kind: DestinationExtension, ID: "carol"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	b1.HangUp()
+	h.advance(2 * time.Second)
+	rec, _ := h.journal.Get("c1")
+	if rec.EndedAt.IsZero() || c1.Ringing() || rec.To.ExtensionID != "bob" {
+		t.Errorf("the way after the call ran on an ended call: ended %v, carol rings %v, to %q", !rec.EndedAt.IsZero(), c1.Ringing(), rec.To.ExtensionID)
+	}
+	h.assertClean()
+}

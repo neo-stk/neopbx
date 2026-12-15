@@ -187,6 +187,9 @@ type Engine struct {
 	inbox   chan func()
 	done    chan struct{}
 	started atomic.Bool
+	// stopsOut counts the recording stops sent outside the loop whose
+	// answer has not been handled (Sync waits for them).
+	stopsOut atomic.Int64
 
 	// Owned by the loop.
 	runCtx    context.Context
@@ -198,6 +201,10 @@ type Engine struct {
 	snoops    map[asterisk.ChannelID]*snoopRef
 	timers    map[*timer]struct{}
 	connected bool
+	// guardAgain and guardWaits belong to the change of parties guarded
+	// runs (companion.go).
+	guardAgain bool
+	guardWaits []*Call
 	// replaced is set when another client took the application over
 	// (ApplicationReplaced). The reconnect after it does not remove
 	// channels and bridges no call knows: they may be that client's calls.
@@ -209,6 +216,9 @@ type Engine struct {
 	// each move (OnMove).
 	endWatchers  []func(*Call)
 	moveWatchers []func(c *Call, from, to *Leg)
+	// emergencyWatchers run when a call becomes an emergency call
+	// (OnEmergency).
+	emergencyWatchers []func(*Call)
 
 	// park holds the parked calls (park.go), conf the conference rooms
 	// that have people in them (conference.go). seq numbers playbacks
@@ -359,20 +369,31 @@ func (e *Engine) post(fn func()) bool {
 }
 
 // Sync returns once the loop has handled every event and every timer that
-// was waiting when it was called, and everything they caused in turn. A
-// test calls it after it made a phone act or moved the clock.
+// was waiting when it was called, and everything they caused in turn,
+// including the answers of recording stops sent outside the loop. A test
+// calls it after it made a phone act or moved the clock.
 func (e *Engine) Sync(ctx context.Context) error {
-	done := make(chan struct{})
-	if !e.post(func() { e.drain(); close(done) }) {
-		return ErrStopped
-	}
-	select {
-	case <-done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-e.done:
-		return ErrStopped
+	for {
+		done := make(chan struct{})
+		if !e.post(func() { e.drain(); close(done) }) {
+			return ErrStopped
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-e.done:
+			return ErrStopped
+		}
+		if e.stopsOut.Load() == 0 {
+			return nil
+		}
+		// A recording stop is out: wait for its answer to be handled.
+		select {
+		case <-time.After(time.Millisecond):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 }
 
@@ -579,6 +600,9 @@ func (e *Engine) dispatch(leg *Leg, ev asterisk.Event) {
 	c := leg.call
 	wasHeld := leg.held
 	leg.apply(ev, e.now())
+	if left, ok := ev.(asterisk.ChannelLeftBridge); ok && leg == c.caller && c.leavingHold != "" && left.Bridge.ID == c.leavingHold {
+		defer c.leftHold()
+	}
 	if leg.held != wasHeld && !c.ended {
 		c.phoneHold(leg)
 	}
