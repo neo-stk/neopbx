@@ -9345,11 +9345,13 @@
       "settings_by_token": {
         "lead": "Das API-Token {name} von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
         "not_you": "Wenn du diese Änderung nicht erwartet hast, widerrufe das Token und prüfe die Einstellung in der Konsole.",
+        "setting_app_sign_in": "Anmeldeeinstellungen der Telefon- und Desktop-Apps",
         "setting_directory": "Verzeichnisverbindung",
         "setting_mail_server": "Mailserver",
         "setting_mail_texts": "Texte der Anmelde-Mails",
         "setting_public_host": "Hostnamen des Zertifikats, dem die Konsolenadresse folgt",
         "setting_single_sign_on": "Single-Sign-on-Anbieter",
+        "setting_standby_target": "Sicherungsziel des Standby-Servers",
         "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen"
       },
       "system_alert": {

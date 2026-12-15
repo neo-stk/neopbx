@@ -9345,11 +9345,13 @@
       "settings_by_token": {
         "lead": "The API token {name} of {username} changed the {setting}. These settings decide where sign-ins and password resets go.",
         "not_you": "If you did not expect this change, revoke the token and check the setting in the console.",
+        "setting_app_sign_in": "sign-in settings of the phone and desktop apps",
         "setting_directory": "directory connection",
         "setting_mail_server": "mail server",
         "setting_mail_texts": "texts of sign-in mails",
         "setting_public_host": "certificate's host name, which the console address follows",
         "setting_single_sign_on": "single sign-on providers",
+        "setting_standby_target": "backup target of the standby server",
         "subject": "An API token changed where sign-ins go"
       },
       "system_alert": {

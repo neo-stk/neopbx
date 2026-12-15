@@ -161,12 +161,30 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 		if got := notices(admins, before); got != 1 {
 			t.Errorf("mail off by a token: the owners got %d notices", got)
 		}
-		// With mail off the owners cannot be told, so a token sets no relay
-		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
-			t.Errorf("relay by a token while mail is off: %d %s", a.status, a.raw)
+		// With mail off there is no relay to tell the owners through: a
+		// token sets the first one, and the notice goes out through it
+		// (decision P151a)
+		before = len(tokens.Mails())
+		script.do("PUT", "/api/settings/mail", toTokens).want(t, 200, "the first relay by a token")
+		if host() != tokens.Host {
+			t.Errorf("the first relay: %s", host())
 		}
-		if host() != "" {
-			t.Errorf("a token set a relay while mail was off: %s", host())
+		s.deliver()
+		if got := notices(tokens, before); got != 1 {
+			t.Errorf("the first relay's notice: %d", got)
+		}
+
+		// With a relay but no owner with an address the owners cannot be
+		// told, so a token does not change the relay
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = '' WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		if a := script.do("PUT", "/api/settings/mail", map[string]any{"host": admins.Host, "port": admins.Port, "security": "starttls",
+			"username": "pbx", "password": "relay password", "from_address": "pbx@fernhill-it.example"}); a.status != 409 || a.code() != "relay_notice_not_sent" {
+			t.Errorf("a relay change no owner can be told of: %d %s", a.status, a.raw)
+		}
+		if host() != tokens.Host {
+			t.Errorf("the relay changed although no owner could be told: %s", host())
 		}
 	})
 }
@@ -222,6 +240,67 @@ func TestATokenChangesTheCertificateHostOnlyWithTheSetting(t *testing.T) {
 		}
 		if notices != 1 {
 			t.Errorf("the owner got %d notices of the host name change", notices)
+		}
+	})
+}
+
+// The apps' sign-in settings decide where an app's sign-in goes, and a
+// standby with automatic take-over restores from its backup target: a
+// token changes either only while the server lets tokens change sign-in
+// settings, and the owners hear of it (decision P151a).
+func TestATokenChangesAppSignInAndTheStandbysTargetOnlyWithTheSetting(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		script := s.client("192.0.2.145")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning",
+			"permissions": []string{"server.config", "backup.view", "backup.run"}}).want(t, 201, "token").data()["token"].(string)
+		apps := map[string]any{"return_urls": []string{"org.neopbx.app:/sign-in", "https://elsewhere.example/app/return"}}
+		standbyTarget := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir()}).
+			want(t, 201, "standby target").data()["id"].(string)
+		other := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Archive", "kind": "folder", "path": t.TempDir()}).
+			want(t, 201, "other target").data()["id"].(string)
+		owner.stepUp(ownerPassword)
+		owner.do("PUT", "/api/system/standby", map[string]any{"role": "standby", "active_url": "https://pbx.elsewhere.example", "target_id": standbyTarget,
+			"sync_minutes": 5, "probe_seconds": 10, "failures_to_take_over": 2, "auto_take_over": true}).want(t, 200, "standby in the console")
+		repoint := map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir()}
+
+		for what, a := range map[string]answer{
+			"app sign-in settings": script.do("PATCH", "/api/settings/apps", apps),
+			"the standby's target": script.do("PATCH", "/api/backup-targets/"+standbyTarget, repoint),
+		} {
+			if a.status != 403 || a.code() != "token_sign_in_settings_off" {
+				t.Errorf("%s by a token while the setting is off: %d %s", what, a.status, a.raw)
+			}
+		}
+		if got := owner.do("GET", "/api/settings/apps", nil).data()["return_urls"].([]any); len(got) != 1 {
+			t.Errorf("the return addresses changed: %v", got)
+		}
+		// Another target and the standby's own sync stay open to the token
+		script.do("PATCH", "/api/backup-targets/"+other, map[string]any{"name": "Archive 2", "kind": "folder", "path": t.TempDir()}).
+			want(t, 200, "another target by a token")
+
+		s.deliver()
+		before := len(relay.Mails())
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		script.do("PATCH", "/api/settings/apps", apps).want(t, 200, "app sign-in settings by a token with the setting on")
+		script.do("PATCH", "/api/backup-targets/"+standbyTarget, repoint).want(t, 200, "the standby's target by a token with the setting on")
+		s.deliver()
+		var namesApps, namesStandby bool
+		for _, m := range relay.Mails()[before:] {
+			if got := readMail(t, m); got.to == "olivia@fernhill-it.example" && got.subject == "An API token changed where sign-ins go" {
+				namesApps = namesApps || strings.Contains(got.text, "apps")
+				namesStandby = namesStandby || strings.Contains(got.text, "standby")
+			}
+		}
+		if !namesApps || !namesStandby {
+			t.Errorf("the owner's notices name the apps %v, the standby %v", namesApps, namesStandby)
 		}
 	})
 }

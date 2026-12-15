@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 )
 
 const minimumAppVersion = 1
@@ -57,7 +58,12 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service) func(http.Res
 	rt.Get("/api/users/{id}/app-sessions", h.listOther, d.RequirePermission("account.sessions"))
 	rt.Delete("/api/users/{id}/app-sessions/{session_id}", h.removeOther, d.RequirePermission("account.sessions"))
 	rt.Get("/api/settings/apps", h.getSettings, d.RequirePermission("server.config"))
-	rt.Patch("/api/settings/apps", h.updateSettings, d.RequirePermission("server.config"), a.StepUpForSessions)
+	// The apps' return addresses, team ID, bundle ID, package name and
+	// fingerprints decide where an app's sign-in goes: a token changes
+	// them only while the server lets tokens change sign-in settings
+	// (decision P151a)
+	rt.Patch("/api/settings/apps", h.updateSettings, d.RequirePermission("server.config"), a.StepUpForSessions,
+		signinsettings.Guard(d, a, signinsettings.AreaAppSignIn))
 	rt.Get("/.well-known/apple-app-site-association", h.appleAssociation)
 	rt.Get("/.well-known/assetlinks.json", h.androidAssociation)
 	rt.Get(returnPath, h.returnPage)

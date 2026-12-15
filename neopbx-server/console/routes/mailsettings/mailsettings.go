@@ -166,7 +166,10 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	// The owners hear of a token's relay change through the relay as it
 	// is, before the change takes effect, or the change does not happen
 	// (P151): a notice sent after it would go through the new relay.
-	if relayByToken {
+	// A new server has no relay to tell the owners through: a token sets
+	// the first one, and the notice goes out through it (decision P151a)
+	first := relayByToken && !old.Configured()
+	if relayByToken && !first {
 		if err := signinsettings.NotifyNow(ctx, h.d, h.a, r, signinsettings.AreaMail, old); err != nil {
 			if !errors.Is(err, signinsettings.ErrNoticeNotSent) {
 				routeutil.Internal(w, r, "notice", err)
@@ -187,6 +190,9 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		routeutil.Internal(w, r, "save", err)
 		return
+	}
+	if first {
+		signinsettings.Notify(ctx, h.d, h.a, r, signinsettings.AreaMail)
 	}
 	h.d.Mail.Wake()
 	kit.OK(w, r, h.view(set))

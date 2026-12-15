@@ -34,6 +34,12 @@ const (
 	// address and so every link in a sign-in mail follow when the console
 	// has no address of its own (P151).
 	AreaPublicHost = "public_host"
+	// AreaAppSignIn are the phone and desktop apps' sign-in settings:
+	// return addresses, team ID, bundle ID, package name, fingerprints.
+	AreaAppSignIn = "app_sign_in"
+	// AreaStandbyTarget is the backup target of a standby server with
+	// automatic take-over, which it restores from (P151a).
+	AreaStandbyTarget = "standby_target"
 )
 
 // ByToken reports whether the request is an API token's.
