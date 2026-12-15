@@ -51,6 +51,8 @@ type Fake struct {
 	faxScript *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
 	events    chan asterisk.Event
 	connected bool
+	// observe sees every event before the engine does (SetObserver).
+	observe func(asterisk.Event)
 
 	seq        int
 	channels   map[asterisk.ChannelID]*channel
@@ -219,6 +221,15 @@ func (f *Fake) Pending() int { return len(f.events) }
 // emitLocked sends an event, or drops it while the connection is down
 // and when the application no longer watches the channel it is about.
 // Bridge events come through the bridge's subscription and always arrive.
+// SetObserver hands every event to fn as it is sent, as the server's
+// pbx.Options.Observe sees each event before the engine. fn must not call
+// the fake.
+func (f *Fake) SetObserver(fn func(asterisk.Event)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.observe = fn
+}
+
 func (f *Fake) emitLocked(ev asterisk.Event) {
 	if !f.connected {
 		return
@@ -229,6 +240,9 @@ func (f *Fake) emitLocked(ev asterisk.Event) {
 		default:
 			return
 		}
+	}
+	if f.observe != nil {
+		f.observe(ev)
 	}
 	select {
 	case f.events <- ev:
