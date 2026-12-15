@@ -434,6 +434,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	calls.OnChange(flows.Invalidate)
 	// A flow's queue check reads the queues' live numbers.
 	flowRuntime.QueueState = callflows.QueueStateOf(queueService.Manager)
+	flowRuntime.AgentLogin = queueService.Manager.AgentLogin
 	// and its lookup step asks the lookup providers too
 	flowRuntime.Lookups[callflows.ProvidersName] = callflows.LookupProviders{Service: lookups}
 	addFlowRecordingsJob(registry, cfg.AsteriskSpoolDir)

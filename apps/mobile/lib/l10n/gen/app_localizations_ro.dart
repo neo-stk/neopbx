@@ -1663,6 +1663,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxStateBusy => 'Se configurează imprimanta';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name funcționează ca înainte. Un administrator o configurează încă o dată pentru a finaliza o actualizare.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Contul tău nu are voie să adauge imprimante. Un administrator poate permite asta o dată.';
 

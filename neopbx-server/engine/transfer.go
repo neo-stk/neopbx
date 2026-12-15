@@ -226,11 +226,38 @@ func (c *Call) planTransfer(x *Leg, number string, except *Call) (*plannedTransf
 		if reason := c.outsideRefusal(u, d.Number, except); reason != "" {
 			return nil, fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}
+		if except != nil {
+			// The ringing call ends before the first call dials: one
+			// trunk of the decision must take the first call then, or
+			// the transfer would lose both (#1237).
+			if reason := c.noUsableTrunk(d, except); reason != "" {
+				return nil, fmt.Errorf("%w: %s", ErrTransferRefused, reason)
+			}
+		}
 	case DecideEmergency:
 	default:
 		return nil, ErrTransferRefused
 	}
 	return &plannedTransfer{c: c, x: x, r: r, u: u, d: d, number: number}, nil
+}
+
+// noUsableTrunk says why no trunk of d would take the call now, not
+// counting the legs of except, or "" when one would.
+func (c *Call) noUsableTrunk(d Decision, except *Call) string {
+	why := "no_trunk"
+	for _, choice := range d.Trunks {
+		if choice.Skipped != "" {
+			continue
+		}
+		reason := c.e.trunkUnusableExcept(c, choice.TrunkID, false, except)
+		if reason == "" {
+			return ""
+		}
+		if why == "no_trunk" {
+			why = reason
+		}
+	}
+	return why
 }
 
 // carryOut makes the planned transfer. phone says the transfer came from
@@ -241,6 +268,16 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		return ErrNotParty
 	}
 	f := c.e.features()
+	// The destination resolves for a call someone else hands on (P147a):
+	// a resolver that refuses such calls sees it. A refused transfer
+	// leaves the call as it was.
+	was, taken := c.handedOn, false
+	c.handedOn = true
+	defer func() {
+		if !taken {
+			c.handedOn = was
+		}
+	}()
 	var app Application
 	switch d.Kind {
 	case DecideInternal:
@@ -277,6 +314,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	}
 
 	// The transfer is taken.
+	taken = true
 	if phone {
 		c.progress(x, asterisk.TransferAnswered)
 	}
@@ -428,6 +466,7 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)
 	c1.adopt(r2)
+	c1.handedOn = true
 	if c2.rec.Emergency && !c1.rec.Emergency {
 		// The first call now talks with the emergency service: it is an
 		// emergency call while the service is on it (P138b)
@@ -450,9 +489,6 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// A caller who said no to recording keeps it in the call they
 		// move into
 		c1.SetValue(ValueRecording, "no")
-	}
-	if c1.trunk == "" && c2.trunk != "" && r2.Trunk != "" {
-		c1.trunk, c1.trunkDept = c2.trunk, c2.trunkDept
 	}
 	c1.presentAs(r2)
 	if err := c1.addToBridge(r2); err != nil {

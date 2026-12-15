@@ -97,8 +97,9 @@ What sends a call to a box:
 
 The dial code `*97` (feature `voicemail.menu` in the feature code table, changed under the dial
 codes) opens the menu at the caller's own box: without the PIN from its own devices when the box
-allows it, else after the PIN. From another phone, or through a DID that points at
-`voicemail_menu`, the caller enters the box's number and the PIN, each ended by #. An unknown box
+allows it, else after the PIN. From another phone, through a DID that points at `voicemail_menu`,
+or on a call that someone transferred, diverted, forwarded or parked there, the caller enters the box's
+number and the PIN, each ended by #. An unknown box
 is asked for its PIN all the same, so nobody learns which numbers have a box.
 
 - The PIN: digits only, the server's minimum length (4) to 12, nothing trivial (one digit repeated,

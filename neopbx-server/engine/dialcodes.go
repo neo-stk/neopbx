@@ -173,6 +173,14 @@ func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string)
 	if !ok {
 		return false
 	}
+	if c.HandedOn() {
+		// Someone else put the call here (a call placed for the
+		// extension, a voicemail call-back on a transferred call): no
+		// dial code acts for the extension then (P147a).
+		c.rec.To = Party{Number: number}
+		c.RefuseNotFromThisCall()
+		return true
+	}
 	fc.From, fc.Device = from, dev
 	c.rec.Direction = DirectionInternal
 	c.rec.To = Party{Number: number}

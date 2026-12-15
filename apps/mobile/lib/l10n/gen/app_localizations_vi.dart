@@ -1658,6 +1658,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxStateBusy => 'Đang thiết lập máy in';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name vẫn hoạt động như trước. Quản trị viên thiết lập lại một lần nữa để hoàn tất bản cập nhật.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.';
 

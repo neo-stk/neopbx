@@ -450,6 +450,21 @@ func checkStore(ctx context.Context, q store.Querier, b Bridge) error {
 			return ErrPrefixOutsideLine
 		}
 	}
+	// Without a national prefix every national number is dialled as it
+	// is, so a prefix must not start a range of the plan, nor lie inside
+	// one (#1287): in Italy 3 would take every mobile number, 8 every
+	// freephone number.
+	if plan.NationalPrefix == "" {
+		ranges := slices.Clone(plan.MobilePrefixes)
+		for _, c := range plan.Classes {
+			ranges = append(ranges, strings.TrimPrefix(c.Prefix, "+"+plan.CountryCode))
+		}
+		for _, r := range ranges {
+			if r != "" && (strings.HasPrefix(r, b.Prefix) || strings.HasPrefix(b.Prefix, r)) {
+				return ErrPrefixOutsideLine
+			}
+		}
+	}
 	others, err := prefixes(ctx, q, b.ID)
 	if err != nil {
 		return err

@@ -68,6 +68,15 @@ const (
 	// signed out, because the account may not take it out itself (an
 	// administrator added it): what they print waits there.
 	StateKept = "kept"
+	// StatePortTaken: another program listens on the port the queue sends
+	// to, and only the set-up step with the admin prompt points the queue at
+	// the port this program moved to (Linux, macOS). Nothing is released
+	// until then (P149).
+	StatePortTaken = "port-taken"
+	// StateSetUpAgain: the account's queue was made before every print was
+	// held by default, and only the set-up step with the admin prompt gives
+	// it that default (P149a). The gate holds each print until then.
+	StateSetUpAgain = "set-up-again"
 )
 
 // The errors a Setup answers with.
@@ -85,6 +94,8 @@ type Status struct {
 	Name    string   `json:"name,omitempty"`
 	Message string   `json:"message,omitempty"`
 	Waiting *Waiting `json:"waiting,omitempty"`
+	// Lost: printouts the program before this one held when it ended (#1566), until the app took the count
+	Lost int `json:"lost,omitempty"`
 	// Move: the printer works, and still writes into the earlier folder in the roaming AppData until an
 	// administrator points it at the local one (P140b): Settings offers Set up the printer
 	Move bool `json:"move,omitempty"`
@@ -124,7 +135,15 @@ type Control struct {
 	attempted   bool
 	apply       sync.Mutex
 	activatedAt time.Time
-	offerIDs    map[int32]bool
+	// offerIDs are the CUPS jobs taken as waiting ones, by number, with the
+	// time each was made: a number CUPS gives out again is another job
+	offerIDs map[int32]int32
+	// Rotate: the program before this one ended without its cleanup (a crash, a kill): the queue
+	// gets a new secret at the next set-up where the account may change it itself (P149a)
+	Rotate bool
+	// woke is the CUPS job that opened the app, when (the gate, P149)
+	woke        int64
+	wokeAt      time.Time
 	spool       *Spool
 	spoolOffers map[uint32]time.Time
 	// spoolKnown: the spooler's jobs at the last activation are known
@@ -204,13 +223,31 @@ func (c *Control) snapshot(cups *CUPS) map[int32]queuedJob {
 	now := c.now().Unix()
 	for id, job := range jobs {
 		if paused || job.created <= 0 || int64(job.created) > now {
-			if c.offerIDs == nil {
-				c.offerIDs = make(map[int32]bool)
-			}
-			c.offerIDs[id] = true
+			c.markOffer(id, job.created)
 		}
 	}
 	return jobs
+}
+
+// offerMax bounds the jobs taken as waiting ones that the program keeps in mind.
+const offerMax = 1024
+
+// markOffer notes a job as one that waited; past offerMax the oldest note goes.
+func (c *Control) markOffer(id, created int32) {
+	if c.offerIDs == nil {
+		c.offerIDs = make(map[int32]int32)
+	}
+	c.offerIDs[id] = created
+	if len(c.offerIDs) <= offerMax {
+		return
+	}
+	oldest, first := int32(0), true
+	for other, at := range c.offerIDs {
+		if other != id && (first || at < c.offerIDs[oldest] || at == c.offerIDs[oldest] && other < oldest) {
+			oldest, first = other, false
+		}
+	}
+	delete(c.offerIDs, oldest)
 }
 
 func (c *Control) accepting() bool {
@@ -226,9 +263,12 @@ func (c *Control) accepting() bool {
 	return false
 }
 
-func (c *Control) activate(name string) Status {
+func (c *Control) activate(name string, resuming bool) Status {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if resuming {
+		c.status = Status{State: StateOff}
+	}
 	var waiting *Waiting
 	for attempt := 0; attempt < 2; attempt++ {
 		c.attempted = false
@@ -261,8 +301,28 @@ func (c *Control) delivery() *Delivery {
 	if created.IsZero() || c.activatedAt.IsZero() {
 		return &Delivery{OfferOnly: true}
 	}
-	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
+	marked, known := c.offerIDs[id]
+	offer := known && int64(marked) == created.Unix() || !created.After(c.activatedAt) || created.After(c.now())
+	// The print that opened the app opens the fax window, though it was printed before the app came (P149)
+	if c.wokeByJob(int64(id)) && !created.After(c.now()) {
+		offer = false
+	}
 	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(StampLayout)}
+}
+
+// wokeBy notes the job whose print opened the app. The caller holds no lock of the Control's.
+func (c *Control) wokeBy(id int64) {
+	if c == nil {
+		return
+	}
+	c.apply.Lock()
+	defer c.apply.Unlock()
+	c.woke, c.wokeAt = id, c.now()
+}
+
+// wokeByJob reports whether a job opened the app a moment ago; the caller holds c.apply.
+func (c *Control) wokeByJob(id int64) bool {
+	return id != 0 && id == c.woke && c.now().Sub(c.wokeAt) < wokeFor
 }
 
 func (c *Control) set(s Status) Status {
@@ -292,6 +352,10 @@ func statusOf(err error) Status {
 
 // Apply puts the printer in (want) or takes it out; admin uses the system's admin prompt.
 func (c *Control) Apply(want, admin bool) Status {
+	return c.applyPrinter(want, admin, false)
+}
+
+func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	if c == nil {
 		return Status{State: StateOff}
 	}
@@ -349,6 +413,19 @@ func (c *Control) Apply(want, admin bool) Status {
 		return c.set(Status{State: StateNoSpooler})
 	}
 	move, pending := c.Setup.(mover)
+	cups, isCUPS := c.Setup.(*CUPS)
+	// A queue made before every print was held by default gets the default (P149a); after an unclean
+	// end the queue gets a new secret, where the account may change its queue itself
+	again := false
+	if state == StateReady && isCUPS {
+		switch {
+		case cups.HoldMissing(c.Reg):
+			state, again = StateMissing, true
+		case c.Rotate && cups.mayAdd(c.Reg.User):
+			state = StateMissing
+		}
+	}
+	c.Rotate = false
 	// The queue's address takes a new secret each time it goes in, and when
 	// the secret was lost the queue there gets the new one
 	if state != StateReady || c.Fresh != nil && c.Reg.Secret == "" {
@@ -364,6 +441,17 @@ func (c *Control) Apply(want, admin bool) Status {
 		if err != nil {
 			status := statusOf(err)
 			status.Message = redact(status.Message, candidate.Secret)
+			// The queue still sends to the port another program took: the set-up step with the
+			// admin prompt points it at this program's. A queue from before the hold default
+			// needs the same step once
+			if status.State == StateNeedsAdmin && isCUPS {
+				switch {
+				case cups.Moved(c.Reg):
+					status.State = StatePortTaken
+				case again:
+					status.State = StateSetUpAgain
+				}
+			}
 			return c.set(status)
 		}
 		c.Reg = candidate
@@ -402,7 +490,7 @@ func (c *Control) Apply(want, admin bool) Status {
 	if c.OnRegistered != nil && c.OnRegistered(true, c.Reg.Queue) != nil {
 		return c.set(Status{State: StateFailed, Message: "registration_not_saved"})
 	}
-	st := c.activate(c.Setup.DisplayName(c.Reg))
+	st := c.activate(c.Setup.DisplayName(c.Reg), resuming)
 	if move, ok := c.Setup.(mover); ok && move.MovePending() {
 		c.mu.Lock()
 		c.status.Move = true
@@ -428,6 +516,24 @@ type mover interface {
 func (c *Control) Leave(admin bool) Status {
 	if c == nil {
 		return Status{State: StateOff}
+	}
+	// A queue with prints waiting in it stays, whoever may take it out: they are offered at the next
+	// sign-in. Only the person's own Discard or removing the printer in Settings drops them. A queue
+	// that cannot be read (a printer Windows is still deleting) goes as before.
+	if c.Manage {
+		c.apply.Lock()
+		in, err := c.Setup.State(c.Reg)
+		var waiting *Waiting
+		// A queue whose port another program took is still the account's, with its prints
+		cups, isCUPS := c.Setup.(*CUPS)
+		kept := err == nil && (in == StateReady || in == StateMissing && isCUPS && cups.Moved(c.Reg))
+		if kept {
+			waiting = c.waiting()
+		}
+		c.apply.Unlock()
+		if kept && waiting != nil && waiting.Count > 0 {
+			return c.set(Status{State: StateKept, Name: c.Setup.DisplayName(c.Reg)})
+		}
 	}
 	st := c.Apply(false, admin)
 	if st.State != StateStuck || admin {
