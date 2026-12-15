@@ -143,9 +143,23 @@ It is asked on every internal call path:
   intercom code in front of it;
 - `Destinations.Application`, through which DIDs, inbound rules, forwards, menu keys, queue and
   ring group overflows and every later destination resolve: `ErrUnreachable`;
-- `Call.Forward`: the forward is refused with the segment result `refused`;
+- `Call.Forward`: the forward is refused with the segment result `refused` when the target lies
+  in another company than the call or than the record that forwards (`Call.MayReachVia`);
 - ring groups, paging groups and queues leave out members and agents of another company, and a
-  paging group or intercom scope "everyone" means everyone of the company.
+  paging group or intercom scope "everyone" means everyone of the company;
+- a queue (maximum wait, full, no agents), a menu (its keys, timeouts, office hours, direct
+  dialling and language keys), a route point (its fallback), a ring group (its no-answer
+  destination), a voicemail box (its operator key) and a park slot (its return) send a call on
+  only to a destination of their own company, also a call without a company of its own, such as
+  one a call flow handed over or one from the server's default destination (`Call.SendToFrom`,
+  `Call.MayReachFrom`). A destination in another company gives the call up: a queue's caller as
+  without a destination, a menu's, route point's or ring group's as one that does not resolve,
+  and a caller the menu or route point answered hears why first (`Call.GiveUp`). The voicemail
+  greeting goes on without its operator, and a parked call rings the person who parked it
+  instead.
+- a route point's Route action and taking a call as a fax need no rule of their own here: the
+  console checks a route point's target against the route point's department when the request
+  comes in, and a call is only ever taken as a fax into the person's own fax box.
 - a fax sent to the internal number of another company's fax box is refused
   (`fax_recipient_invalid`).
 
