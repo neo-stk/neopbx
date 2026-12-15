@@ -21,7 +21,7 @@ import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
-import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
+import { PrinterLink, programVersion, runProgram, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
 import { faxSetupFailure, type FaxPrinterStatus, type FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
@@ -51,6 +51,14 @@ export interface FaxDeps {
 	settingOn: () => boolean;
 	policyAllows: () => boolean;
 	quiet: () => boolean;
+	/** "Open NeoPBX when something is printed" (P94); undefined where the printer at sign-in is not offered */
+	background?: () => boolean;
+	/**
+	 * Linux and macOS: the queue's port stays the account's for the whole
+	 * session (P145), so the program at sign-in runs whatever the setting
+	 * says, and the setting only decides whether a print opens the app.
+	 */
+	keepsPort?: boolean;
 	secret: { load: () => string; save: (secret: string) => void };
 	/** The phone system whose window is on screen, '' for none */
 	activeSystem: () => string;
@@ -108,6 +116,7 @@ export class FaxService {
 	/** Whether this run already looked for a printer left in the system from before */
 	private outChecked = false;
 	private pendingSecret: string | undefined;
+	private backgroundFailure: FaxPrinterStatus | null = null;
 	private resuming = false;
 	private printoutsChanged = false;
 	private readingPrintouts = false;
@@ -140,6 +149,7 @@ export class FaxService {
 				this.d.printoutsChanged?.(count);
 				// Signed out of every system, the program stayed for its printouts: they are gone now
 				if (count === 0 && this.draining && this.link.running) this.retryRead();
+				else if (count === 0 && this.link.running && this.link.background !== this.atSignIn()) void this.refresh();
 			}
 		});
 		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
@@ -173,16 +183,23 @@ export class FaxService {
 		this.link.stop();
 	}
 
-	async confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> {
+	async confirmQuit(ask: (count: number | null) => Promise<boolean>): Promise<boolean> {
 		this.quitting = true;
 		this.clearResumeRetry();
 		if (this.resumeAttempt) await this.resumeAttempt;
-		if (!this.link.running) return true;
+		// The program at sign-in keeps its printouts when the app goes: nothing to ask
+		if (!this.link.running || this.link.background) return true;
+		let counts: { listed: number; pending: number } | null = null;
 		try {
-			const { listed, pending } = await this.link.quit('pause');
-			if (listed + pending === 0) return true;
-			if (await ask(listed + pending)) {
-				await this.link.quit('discard');
+			counts = await this.link.quit('pause');
+		} catch (err) {
+			// The program did not answer, or answers as another version does: how many wait is not known, not none
+			this.d.warn('fax.quit_failed', (err as Error).message.slice(0, 200));
+		}
+		try {
+			if (counts && counts.listed + counts.pending === 0) return true;
+			if (await ask(counts ? counts.listed + counts.pending : null)) {
+				if (counts) await this.link.quit('discard');
 				return true;
 			}
 		} catch (err) {
@@ -219,6 +236,7 @@ export class FaxService {
 
 	printerStatus(): FaxPrinterStatus {
 		if (this.resumeRetry && this.status.state === 'ready') return { state: 'busy' };
+		if (this.status.state === 'ready' && this.backgroundFailure && this.atSignIn() && this.pendingSecret === undefined) return this.backgroundFailure;
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
@@ -289,6 +307,112 @@ export class FaxService {
 		return view;
 	}
 
+	/** Whether the printer program is the one at sign-in: on Linux and macOS always (P145), else by the setting. */
+	private atSignIn(): boolean {
+		return !!this.d.background && (!!this.d.keepsPort || this.d.background());
+	}
+
+	/** Tells the program at sign-in whether a print opens the app, or waits in it for the next start. */
+	private async tellMode(): Promise<void> {
+		if (!this.d.keepsPort || !this.link.background) return;
+		await this.link.setMode(this.d.background?.() ?? true).catch((err: Error) => this.d.warn('fax.mode_not_set', err.message.slice(0, 200)));
+	}
+
+	private get printerDir(): string {
+		return path.join(this.d.dataDir, 'fax-printer');
+	}
+
+	/**
+	 * Connects to the printer program: with "Take printouts while NeoPBX is
+	 * closed" the one that runs from the account's sign-in (turned on and
+	 * started when it is not there, and replaced by this app's build when it
+	 * holds no printout), otherwise one that ends with the app.
+	 */
+	private async connect(atSignIn = true): Promise<boolean> {
+		// The program at sign-in proves itself before the app uses it again (P149)
+		if (this.link.running && (await this.link.proven())) return true;
+		this.backgroundFailure = null;
+		if (this.atSignIn() && atSignIn) {
+			if (await this.link.attach()) {
+				const mine = programVersion(this.d.program);
+				if (!mine || mine === this.link.agentVersion || this.link.held.length > 0) return true;
+				// Another build, holding nothing: this app's own takes over
+				if (!(await this.link.quitAgent())) return true;
+			}
+			const started = await runProgram(this.d.program, ['background', 'on', '--from-stdin', '--dir', this.printerDir, ...this.d.programArgs], this.pendingSecret ?? this.d.secret.load());
+			if (started === 'elevated') {
+				this.d.warn('fax.background_elevated');
+				this.backgroundFailure = { state: 'background-elevated' };
+				return this.link.start();
+			}
+			// Another computer of the account runs the printer with this folder (a roaming home)
+			if (typeof started === 'object') {
+				this.d.warn('fax.background_elsewhere');
+				this.backgroundFailure = { state: 'elsewhere', host: started.elsewhere };
+				return false;
+			}
+			// macOS: the app runs from its disk image or a temporary place; the entry comes at a start from
+			// Applications, and until then the printer ends with the app
+			if (started === 'not-installed') {
+				this.d.info('fax.background_not_installed');
+				return this.link.start();
+			}
+			if (started && await this.link.attach()) return true;
+			if (started) {
+				// It runs, and what answers on its port does not prove itself: nothing is sent there, and the
+				// program at sign-in stays on (P149)
+				this.d.warn('fax.port_taken');
+				this.backgroundFailure = { state: 'port-taken' };
+				return false;
+			}
+			this.d.warn('fax.background_failed');
+			this.backgroundFailure = { state: 'storage-error' };
+			await this.backgroundOff();
+		}
+		if (this.d.background && (await this.link.attach())) {
+			if (!atSignIn || this.link.held.length || !(await this.link.quitAgent())) return true;
+			await this.backgroundOff();
+		}
+		return this.link.start();
+	}
+
+	/** The printer program at sign-in goes with the printer, and when the setting is off. */
+	private async backgroundOff(): Promise<void> {
+		if (this.link.running) await this.link.stopAndWait();
+		if (this.d.background && (await runProgram(this.d.program, ['background', 'off', '--dir', this.printerDir])) !== true) {
+			this.d.warn('fax.background_stop_failed');
+			this.status = { state: 'storage-error' };
+			throw new Error('fax.background_stop_failed');
+		}
+	}
+
+	private async switchWhenIdle(): Promise<void> {
+		if (this.link.background) {
+			if (await this.link.quitAgent()) await this.backgroundOff();
+			return;
+		}
+		const counts = await this.link.quit('pause').catch((err: Error) => {
+			this.d.warn('fax.quit_failed', err.message.slice(0, 200));
+			return null;
+		});
+		if (this.quitting) return;
+		if (counts && !counts.listed && !counts.pending) {
+			await this.link.stopAndWait();
+		} else {
+			this.resumeAttempt = this.resumeAfterQuit(500);
+			await this.resumeAttempt;
+		}
+	}
+
+	/** The app was opened by the printer program's link: printouts wait for it. */
+	async woken(): Promise<void> {
+		this.d.info('fax.woken');
+		this.handoff.woken();
+		const systemId = this.d.activeSystem();
+		if (systemId) this.d.bringUp(systemId);
+		await this.refresh();
+	}
+
 	/** Keeps the secret of the printer's address when the program made a new one or dropped it. */
 	private keepSecret(st?: PrinterStatus): void {
 		if (st?.secret_changed) this.pendingSecret = st.secret ?? '';
@@ -316,9 +440,10 @@ export class FaxService {
 			const signedOut = this.d.policyAllows() && this.d.settingOn();
 			if (!this.link.running && this.status.state === 'kept' && signedOut && !admin) return;
 			this.resuming = true;
-			let checkPrinter = this.link.running;
+			// A program at sign-in that no longer proves itself is let go, and found again below
+			let checkPrinter = this.link.running && (await this.link.proven());
 			if (!this.link.running && (!this.outChecked || this.status.state === 'kept')) {
-				if (!(await this.link.start())) {
+				if (!(await this.connect(false))) {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
 					return;
 				}
@@ -364,15 +489,22 @@ export class FaxService {
 			if (this.status.state === 'off') this.status = { state: 'signed-out' };
 			return;
 		}
+		if (this.d.background && this.link.running && this.link.background !== this.atSignIn() && this.backgroundFailure?.state !== 'background-elevated' && !this.handoff.total) {
+			await this.switchWhenIdle();
+			if (this.quitting) return;
+		}
 		const was = this.link.running;
 		this.draining = false;
 		this.resuming = !was || this.status.state !== 'ready';
-		if (!(await this.link.start())) {
-			this.status = { state: 'failed', message: 'the printer program did not start' };
+		if (!(await this.connect())) {
+			const failure = this.backgroundFailure;
+			this.status = failure?.state === 'elsewhere' || failure?.state === 'port-taken' ? failure : { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
 		this.noteLost();
+		await this.tellMode();
 		this.outChecked = false;
+		if (!was && this.link.held.length) await this.handoff.refresh(true);
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
 		if (st.secret_changed) this.keepSecret(st);
 		if (this.resuming && st.state === 'ready') {
@@ -384,10 +516,12 @@ export class FaxService {
 		if (this.printoutsChanged) void this.readPrintouts();
 		this.status =
 			st.state === 'ready'
-				? { state: 'ready', name: st.name ?? PRINTER_NAME, ...(st.move ? { move: true } : {}) }
+				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background, ...(st.move ? { move: true } : {}) }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
-					: st.state === 'needs-admin' || st.state === 'no-spooler'
+					: st.state === 'set-up-again'
+						? { state: 'set-up-again', name: st.name ?? PRINTER_NAME }
+						: st.state === 'needs-admin' || st.state === 'no-spooler' || st.state === 'port-taken'
 						? { state: st.state }
 						: { state: 'missing' };
 		if (st.state === 'needs-admin' && !admin && !this.toldNeedsAdmin) {
@@ -426,6 +560,10 @@ export class FaxService {
 	private onEvent(e: PrinterEvent): void {
 		const tr = this.d.tr();
 		this.d.info('fax.event', `${e.type}${e.reason ? ` ${e.reason}` : ''}`);
+		if (e.type === 'ended') {
+			void this.refresh();
+			return;
+		}
 		if (e.type === 'refused') {
 			this.notify(
 				PRINTER_NAME,
@@ -498,8 +636,21 @@ export class FaxService {
 			return;
 		}
 		this.clearRetry();
-		if (this.handoff.total === 0) this.link.stop();
-		else this.d.info('fax.printouts_kept', `count=${this.handoff.total}`);
+		if (this.handoff.total) {
+			this.d.info('fax.printouts_kept', `count=${this.handoff.total}`);
+			return;
+		}
+		if (!this.d.background) return this.link.stop();
+		// The queue stays for prints that wait in it: the program at sign-in keeps its port (P145)
+		if (this.d.keepsPort && this.link.background && this.status.state === 'kept') {
+			this.d.info('fax.port_kept');
+			return;
+		}
+		if (this.link.background && !(await this.link.quitAgent())) {
+			this.retryRead();
+			return;
+		}
+		await this.backgroundOff();
 	}
 
 	/** The page's faxPrintoutDone, checked; true when it named what it held */

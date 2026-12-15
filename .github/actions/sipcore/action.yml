@@ -1,0 +1,33 @@
+# The engines sip_core's build hook built, from the Actions cache, so a job
+# builds native/ only when it changed (#1356). The hook keeps each target's
+# build in its shared folder with a stamp of native/'s files and skips the
+# build when the stamp matches (hook/build.dart). Only the stamp and the
+# installed prefix go into the cache, not the downloaded sources; runs on
+# main save it, others restore main's (./.github/actions/cache).
+#
+#   - uses: ./.github/actions/sipcore
+#     with:
+#       job: windows
+name: sip_core's engine builds
+description: The build hook's engines from the cache, saved by main
+inputs:
+  job:
+    description: The job's name in the key; jobs build different targets
+    required: true
+runs:
+  using: composite
+  steps:
+    # The runner's system (ubuntu24, macos15, win25): the Linux build links
+    # the system's OpenSSL, and a new image may bring a new compiler.
+    - id: image
+      shell: bash
+      run: echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+
+    - uses: ./.github/actions/cache
+      with:
+        path: |
+          apps/mobile/packages/sip_core/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/prefix
+          apps/mobile/packages/sip_core/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/stamp
+          apps/mobile/packages/sip_core/example/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/prefix
+          apps/mobile/packages/sip_core/example/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/stamp
+        key: sipcore-${{ inputs.job }}-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ hashFiles('apps/mobile/packages/sip_core/native/**', 'apps/mobile/packages/sip_core/hook/**') }}

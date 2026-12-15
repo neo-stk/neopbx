@@ -1341,6 +1341,46 @@
         "dynamic_ports": "",
         "fields": [
          {
+          "default": "login",
+          "kind": "choice",
+          "max": null,
+          "min": null,
+          "name": "action",
+          "options": [
+           "login",
+           "logout"
+          ],
+          "required": true
+         },
+         {
+          "default": null,
+          "kind": "queue",
+          "max": null,
+          "min": null,
+          "name": "queue_id",
+          "options": null,
+          "required": false
+         }
+        ],
+        "ports": [
+         {
+          "name": "done",
+          "optional": false
+         },
+         {
+          "name": "not_agent",
+          "optional": false
+         }
+        ],
+        "terminal": false,
+        "type": "agent_login",
+        "waits": false
+       },
+       {
+        "category": "phone_system",
+        "dynamic_ports": "",
+        "fields": [
+         {
           "default": null,
           "kind": "extension",
           "max": null,

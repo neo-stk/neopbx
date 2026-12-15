@@ -146,6 +146,9 @@ func Sees(a live.Audience, g *access.Grants, extension string) bool {
 	if a.ExcludeAccount != 0 && g.AccountID == a.ExcludeAccount {
 		return false
 	}
+	if a.UnlessPermission != "" && g.HasIn(a.UnlessPermission, a.Department) {
+		return false
+	}
 	if g.Restricted {
 		return a.Permission == "" && len(a.Permissions) == 0 &&
 			len(a.MemberDepartments) == 0 && !a.PublishedDepartment &&

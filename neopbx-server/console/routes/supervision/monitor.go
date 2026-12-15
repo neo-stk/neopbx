@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -383,8 +384,11 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := routeutil.ParseID(call.DepartmentID)
-	mine := ownID != "" && call.To.ExtensionID == ownID
-	if !g.HasIn("call.view", dept) && !mine {
+	// The shared rule (decision P144): the call is seen by its audience,
+	// and the person it rings for now sends it on as their own; whoever
+	// handed it on has no part in it any more
+	mine := mayDivertOwn(*call, ownID)
+	if !g.HasIn("call.view", dept) && (ownID == "" || !slices.Contains(call.Audience(), ownID)) {
 		callNotFound(w, r)
 		return
 	}
@@ -422,4 +426,11 @@ func (h *handlers) divert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, nil)
+}
+
+// mayDivertOwn reports whether the call rings for the extension now, so
+// it may pick it up or send it elsewhere as its own (POST
+// /api/calls/{id}/divert, the switchboard's and the board's may_divert).
+func mayDivertOwn(c engine.CallSnapshot, ownID string) bool {
+	return ownID != "" && slices.Contains(c.RingsFor(), ownID)
 }

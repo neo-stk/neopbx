@@ -20,6 +20,8 @@ func (lookup) DeviceByResource(_ context.Context, r string) (engine.Device, erro
 		return engine.Device{ID: "11", ExtensionID: "1", Name: "Desk"}, nil
 	case "dev-21":
 		return engine.Device{ID: "21", ExtensionID: "2", Name: "Desk"}, nil
+	case "dev-31":
+		return engine.Device{ID: "31", ExtensionID: "3", Name: "Desk"}, nil
 	}
 	return engine.Device{}, engine.ErrUnknown
 }
@@ -30,6 +32,8 @@ func (lookup) Extension(_ context.Context, id string) (engine.Extension, error) 
 		return engine.Extension{ID: "1", Number: "201", Name: "Alice Example", DepartmentID: "7"}, nil
 	case "2":
 		return engine.Extension{ID: "2", Number: "202", Name: "Bob Example", DepartmentID: "7"}, nil
+	case "3":
+		return engine.Extension{ID: "3", Number: "203", Name: "Kim Example", DepartmentID: "7"}, nil
 	}
 	return engine.Extension{}, engine.ErrUnknown
 }
@@ -137,6 +141,7 @@ func TestPresenceFollowsTheCallsAndTheRegistrations(t *testing.T) {
 	answered := *call
 	answered.State = engine.CallTalking
 	answered.AnsweredBy = &engine.Party{ExtensionID: "2", DeviceID: "21"}
+	answered.Parties = []engine.Party{call.From, *answered.AnsweredBy}
 	ht.hub.Publish(engine.LiveEvent{Type: engine.LiveCallAnswered, Call: &answered})
 	ms = ht.messages()
 	var got *Call
@@ -412,4 +417,69 @@ func TestTrunkSinceSurvivesARestartWhereTheLogKnowsIt(t *testing.T) {
 			t.Errorf("trunk %s after a change: %+v", id, st)
 		}
 	}
+}
+
+// A blind transfer: Alice talks to Bob, Bob hands her on to Kim, whose
+// phone rings, then Kim answers. Alice stays on the call throughout; Bob
+// leaves it and gets it taken off his own views; the presence follows who
+// is on the call and who it rings for (decision P144).
+func TestATransferredCallFollowsWhoIsOnItAndWhoItRingsFor(t *testing.T) {
+	ht := newHubTest(t)
+	alice := engine.Party{ExtensionID: "1", Extension: "201", Name: "Alice Example", DeviceID: "11", Number: "201"}
+	bob := engine.Party{ExtensionID: "2", Extension: "202", Name: "Bob Example", DeviceID: "21", Number: "202"}
+	kim := engine.Party{ExtensionID: "3", Extension: "203", Name: "Kim Example", DeviceID: "31", Number: "203"}
+	call := snap(engine.CallTalking)
+	call.Direction, call.TrunkID, call.To = engine.DirectionInternal, "", bob
+	call.AnsweredBy, call.Parties = &bob, []engine.Party{alice, bob}
+	for _, dev := range []string{"dev-11", "dev-21", "dev-31"} {
+		ht.hub.DeviceRegistered(dev, true)
+	}
+	presence := map[string]string{}
+	step := func(what string, ev engine.LiveEventType, s *engine.CallSnapshot, want map[string]string, audience []string) []*Message {
+		t.Helper()
+		ht.hub.Publish(engine.LiveEvent{Type: ev, Call: s})
+		ms := ht.messages()
+		for _, m := range ms {
+			if m.Extension != nil {
+				presence[m.Extension.Extension] = m.Extension.State
+			}
+			if m.Call != nil && m.Type == string(ev) && !slices.Equal(m.Audience.Extensions, audience) {
+				t.Errorf("%s: the call goes to %v, want %v", what, m.Audience.Extensions, audience)
+			}
+		}
+		for ext, state := range want {
+			if presence[ext] != state {
+				t.Errorf("%s: %s is %q, want %q (%v)", what, ext, presence[ext], state, presence)
+			}
+		}
+		return ms
+	}
+	step("Alice talks to Bob", engine.LiveCallAnswered, call,
+		map[string]string{"201": PresenceOnCall, "202": PresenceOnCall, "203": PresenceIdle}, []string{"1", "2"})
+	// Kim's phone rings; Alice waits on the line
+	ringing := *call
+	ringing.State, ringing.Parties = engine.CallRinging, nil
+	ringing.OnCallIDs, ringing.RingingForIDs = []string{"1"}, []string{"3"}
+	ms := step("while Kim rings", engine.LiveCallTransferred, &ringing,
+		map[string]string{"201": PresenceOnCall, "202": PresenceIdle, "203": PresenceRinging}, []string{"1", "3"})
+	var left *Message
+	for _, m := range ms {
+		if m.Type == TypeCallEnded {
+			left = m
+		}
+	}
+	if left == nil || !slices.Equal(left.Audience.Extensions, []string{"2"}) || left.Audience.UnlessPermission != "call.view" ||
+		len(left.Call.Parties) != 2 || left.Call.Parties[1].ExtensionID != "2" {
+		t.Fatalf("Bob's view is not cleared with what he saw: %+v", left)
+	}
+	// Kim answers
+	talking := *call
+	talking.Parties = []engine.Party{alice, kim}
+	step("after Kim answers", engine.LiveCallAnswered, &talking,
+		map[string]string{"201": PresenceOnCall, "203": PresenceOnCall}, []string{"1", "3"})
+	// The call ends: its end goes to Alice and Kim
+	ended := talking
+	ended.State, ended.Parties = engine.CallEnded, nil
+	ended.EndedAt = time.Date(2026, 12, 5, 9, 1, 0, 0, time.UTC)
+	step("at the end", engine.LiveCallEnded, &ended, map[string]string{"201": PresenceIdle, "203": PresenceIdle}, []string{"1", "3"})
 }

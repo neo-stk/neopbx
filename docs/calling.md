@@ -197,12 +197,19 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
   out, where the called number arrives inbound (Request-URI, To, or a header such as
   P-Called-Party-ID) and the provider's own call limit.
 - `call_limit` limits the calls on the trunk, inbound and outbound together; a department's
-  `call_limit` limits that department's calls on it.
+  `call_limit` limits that department's calls on it. They count channels: every leg on the trunk
+  counts, from when the engine takes it in or dials it until it is gone. A call that came in on
+  the trunk and was transferred or forwarded to an outside number through it counts twice; one
+  that went out on another trunk counts once on each. A dialled leg counts for the department of
+  the call it belongs to, an inbound one for its DID's department. A transfer to a ringing outside
+  consultation call is refused before the ringing call ends when no trunk would take the first call
+  without it (#1237), so the person keeps both calls.
 - `GET /api/trunks/{id}/status` answers whether the registration holds (from Asterisk's
   `pjsip show registrations` over the control socket), whether Asterisk reaches the provider, how
-  many calls are up and why the trunk last could not take a call. Reachability is null (unknown)
-  for a trunk whose contacts Asterisk does not qualify (`NonQual` in `pjsip show contacts`), so a
-  registered trunk without OPTIONS never shows as unreachable (#428).
+  many legs are up on it (`calls_up`, counted as above) and why the trunk last could not take a
+  call. Reachability is null (unknown) for a trunk whose contacts Asterisk does not qualify
+  (`NonQual` in `pjsip show contacts`), so a registered trunk without OPTIONS never shows as
+  unreachable (#428).
 
 ### Numbers of the outside world
 
@@ -514,7 +521,9 @@ The tables:
 - `calls`: direction, department (for scoping), from and to (number, name, extension, device),
   who answered on which device, trunk, DID, outbound rule, the caller ID as received and as
   presented, anonymous, emergency, start, answer and end (RFC 3339 UTC with milliseconds),
-  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause;
+  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause, and `emergency_ms`, the part of
+  `talk_ms` with the emergency service, which no daily minutes count
+  ([security.md](security.md#limits-of-outside-calls));
 - `call_legs`: every channel with its role, extension, device, trunk, number, times, result and
   cause;
 - `call_segments`: the stretches of a call (ring, talk; queues and the rest add theirs) with

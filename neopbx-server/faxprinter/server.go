@@ -2,11 +2,14 @@ package faxprinter
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -46,6 +50,18 @@ type Server struct {
 	Log func(string)
 	// Debug logs every request, for finding out what a system's IPP client sends.
 	Debug bool
+	// Background is the program running at sign-in (P94): while no app is
+	// connected to the channel, it takes no printout. A job is answered
+	// busy, so it waits in the system's print queue, and Wake opens the app.
+	Background bool
+	// Wake opens the app through its registered link, at most once in WakeEvery (0: a minute).
+	Wake      func()
+	WakeEvery time.Duration
+	// Quit ends the program at sign-in (POST /app/agent/quit); nil where the app's end ends it.
+	Quit func()
+	// Dir is the printer's folder: where the program at sign-in keeps its
+	// AgentMode, and where jobs held in CUPS are noted (P145).
+	Dir string
 
 	port          int
 	srv           *http.Server
@@ -55,6 +71,68 @@ type Server struct {
 	secretMu      sync.RWMutex
 	secretChanged bool
 	printerMu     sync.Mutex
+	appClients    atomic.Int32
+	// Lost is the program at sign-in's count of printouts the program before it held when it ended
+	// (#1566): it has no first line, so GET /app/printer says it until the app took it (POST /app/lost)
+	Lost           atomic.Int64
+	refusedMu      sync.Mutex
+	refusedSince   time.Time
+	refusedLogged  int
+	refusedSkipped int
+	lastWake       atomic.Int64
+	modeMu         sync.Mutex
+	mode           *AgentMode
+}
+
+// Mode is what the program at sign-in does with a print while no app follows it.
+func (s *Server) Mode() AgentMode {
+	s.modeMu.Lock()
+	defer s.modeMu.Unlock()
+	if s.mode == nil {
+		m := AgentMode{OpenApp: true}
+		if s.Background && s.Dir != "" {
+			m = LoadAgentMode(s.Dir)
+		}
+		s.mode = &m
+	}
+	return *s.mode
+}
+
+func (s *Server) setMode(change func(*AgentMode)) error {
+	m := s.Mode()
+	change(&m)
+	s.modeMu.Lock()
+	defer s.modeMu.Unlock()
+	if *s.mode == m {
+		return nil
+	}
+	s.mode = &m
+	if !s.Background || s.Dir == "" {
+		return nil
+	}
+	return SaveAgentMode(s.Dir, m)
+}
+
+// AppConnected reports whether an app follows the channel's events.
+func (s *Server) AppConnected() bool { return s.appClients.Load() > 0 }
+
+// Knock opens the app when none is connected, at most once in WakeEvery;
+// true when it did.
+func (s *Server) Knock() bool {
+	if m := s.Mode(); s.Wake == nil || s.AppConnected() || !m.OpenApp || m.SignedOut {
+		return false
+	}
+	every := s.WakeEvery
+	if every == 0 {
+		every = time.Minute
+	}
+	now := time.Now().UnixNano()
+	last := s.lastWake.Load()
+	if now-last < int64(every) || !s.lastWake.CompareAndSwap(last, now) {
+		return false
+	}
+	go s.Wake()
+	return true
 }
 
 // SetSecret changes the secret a job must carry while the printer runs; ""
@@ -193,15 +271,64 @@ func plain(w http.ResponseWriter, status int, text string) {
 	_, _ = io.WriteString(w, text)
 }
 
+// refusedPerMinute is how many refused requests the log names a minute;
+// the rest are counted.
+const refusedPerMinute = 5
+
+// refused logs a refused request with nothing a client chose but its kind:
+// any program of the computer can send requests to the printer, and their
+// text does not go into the account's log.
 func (s *Server) refused(r *http.Request, why string) {
 	if s.Log == nil {
 		return
 	}
-	path := r.URL.Path
-	if strings.HasPrefix(path, "/ipp/print/") {
-		path = "/ipp/print/<secret>"
+	s.refusedMu.Lock()
+	now := time.Now()
+	if now.Sub(s.refusedSince) >= time.Minute {
+		s.refusedSince, s.refusedLogged = now, 0
 	}
-	s.Log(redact(fmt.Sprintf("refused %s %s: %s (host %q, client %q)", r.Method, path, why, r.Host, r.UserAgent()), s.secret()))
+	if s.refusedLogged >= refusedPerMinute {
+		s.refusedSkipped++
+		s.refusedMu.Unlock()
+		return
+	}
+	s.refusedLogged++
+	skipped := s.refusedSkipped
+	s.refusedSkipped = 0
+	s.refusedMu.Unlock()
+	line := fmt.Sprintf("refused %s %s: %s", methodClass(r.Method), pathClass(r.URL.Path), why)
+	if skipped > 0 {
+		line += fmt.Sprintf(" (and %d more refused before)", skipped)
+	}
+	s.Log(redact(line, s.secret()))
+}
+
+func protoClass(p string) string {
+	switch p {
+	case "HTTP/1.0", "HTTP/1.1", "HTTP/2.0":
+		return p
+	}
+	return "<other protocol>"
+}
+
+func methodClass(m string) string {
+	switch m {
+	case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodHead, http.MethodOptions:
+		return m
+	}
+	return "<other method>"
+}
+
+func pathClass(p string) string {
+	switch {
+	case p == "/" || p == "/ipp/print":
+		return p
+	case strings.HasPrefix(p, "/ipp/print/"):
+		return "/ipp/print/<secret>"
+	case strings.HasPrefix(p, "/app/"):
+		return "/app/..."
+	}
+	return "<other path>"
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -210,7 +337,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(path, "/ipp/print/") {
 			path = "/ipp/print/<secret>"
 		}
-		s.Log(fmt.Sprintf("request %s %s %s (host %q, client %q, length %d, auth %t)", r.Proto, r.Method, path, r.Host, r.UserAgent(), r.ContentLength, r.Header.Get("Authorization") != ""))
+		// The kind of request only: no text the client chose (its host header, its name) goes into the log
+		s.Log(fmt.Sprintf("request %s %s %s (loopback host %t, length %d, auth %t)", protoClass(r.Proto), methodClass(r.Method), pathClass(path), LoopbackHost(r.Host, s.port), r.ContentLength, r.Header.Get("Authorization") != ""))
 	}
 	if !LoopbackHost(r.Host, s.port) {
 		s.refused(r, "not the loopback address")
@@ -249,7 +377,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ct, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";"); strings.TrimSpace(strings.ToLower(ct)) != "application/ipp" {
-		s.refused(r, "content type "+r.Header.Get("Content-Type"))
+		s.refused(r, "not an IPP content type")
 		plain(w, 415, "IPP only.")
 		return
 	}
@@ -269,11 +397,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	operation := binary.BigEndian.Uint16(head[2:])
 	delivery := operation == opPrintJob || operation == opCreateJob || operation == opSendDocument
-	if delivery && !s.Control.accepting() {
+	// Without an app nothing is taken: the print stays held in the queue (P149), whatever the setting
+	detached := s.Background && !s.AppConnected()
+	if delivery && !s.Control.accepting() && !detached {
 		plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
 		return
 	}
-	if !authorized && !anonymousOp(operation) {
+	// Without an app, CUPS's backend is held at Validate-Job: answered busy
+	// it asks again every ten seconds and keeps the job, where busy on the
+	// job itself makes it give up (macOS then stops the queue). Only a
+	// request with the queue's secret is held, and only it opens the app.
+	held := detached && operation == opValidateJob
+	if !authorized && (!anonymousOp(operation) || held) {
 		s.refused(r, fmt.Sprintf("operation 0x%04x without the secret", binary.BigEndian.Uint16(head[2:])))
 		w.Header().Set("WWW-Authenticate", `Basic realm="NeoPBX Fax", charset="UTF-8"`)
 		w.Header().Set("Connection", "close")
@@ -281,7 +416,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var work *admission
-	if delivery {
+	if delivery && !detached {
 		work = s.Jobs.begin()
 		if work == nil {
 			plain(w, http.StatusServiceUnavailable, "The printer is not ready.")
@@ -306,6 +441,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	uri := fmt.Sprintf("ipp://127.0.0.1:%d/ipp/print", s.port)
 	if where == "printer-secret" {
 		uri += "/" + s.secret()
+	}
+	if held || detached && delivery {
+		s.Knock()
+		w.Header().Set("Content-Type", "application/ipp")
+		_, _ = w.Write(s.Printer.Busy(append(head, rest...)))
+		return
 	}
 	ctx := RequestContext{PrinterURI: uri, User: s.User, Authorized: authorized, work: work}
 	if operation == opPrintJob || operation == opSendDocument {
@@ -379,7 +520,28 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// TokenProof is what the program answers to a nonce at /app/proof: proof
+// that it knows the channel's token, without the token itself. The app and
+// a second program send the token only to a program that answered it, never
+// to whatever else listens on a port an old agent.json names.
+func TokenProof(token, nonce string) string {
+	mac := hmac.New(sha256.New, []byte(token))
+	mac.Write([]byte("neopbx-fax-printer proof\n" + nonce))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+var nonceRE = regexp.MustCompile(`^[0-9a-f]{32,128}$`)
+
 func (s *Server) app(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimPrefix(r.URL.Path, "/app") == "/proof" && r.Method == http.MethodGet {
+		nonce := r.URL.Query().Get("nonce")
+		if !nonceRE.MatchString(nonce) {
+			plain(w, 400, "A nonce of 32 to 128 hex digits.")
+			return
+		}
+		writeJSON(w, 200, map[string]string{"proof": TokenProof(s.AppToken, nonce)})
+		return
+	}
 	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || !same(tok, s.AppToken) {
 		plain(w, 401, "Not the app.")
@@ -406,7 +568,12 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		status := s.Control.Status()
 		status.Waiting = s.Control.Waiting()
 		_, status.Pending = s.Jobs.snapshot()
+		status.Lost = int(s.Lost.Load())
 		writeJSON(w, 200, status)
+	case path == "/lost" && r.Method == http.MethodPost:
+		// The app said how many were lost
+		s.Lost.Store(0)
+		w.WriteHeader(204)
 	case path == "/quit" && r.Method == http.MethodPost:
 		var in struct {
 			Action string `json:"action"`
@@ -421,6 +588,32 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]int{"listed": listed, "pending": pending})
+	case path == "/agent/mode" && r.Method == http.MethodPost && s.Quit != nil:
+		// The app's setting "Open NeoPBX when something is printed": open the app for a print, or take it
+		var in struct {
+			OpenApp *bool `json:"open_app"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil || in.OpenApp == nil {
+			plain(w, 400, "Bad request.")
+			return
+		}
+		if err := s.setMode(func(m *AgentMode) { m.OpenApp = *in.OpenApp }); err != nil {
+			plain(w, 500, "The mode was not saved.")
+			return
+		}
+		w.WriteHeader(204)
+	case path == "/agent/quit" && r.Method == http.MethodPost && s.Quit != nil:
+		// ?discard=1: the person removes the app (the uninstaller), and the printouts go with it
+		if r.URL.Query().Get("discard") == "1" {
+			s.Jobs.quit("pause")
+			s.Jobs.quit("discard")
+			s.Jobs.stopIfIdle()
+		} else if !s.Jobs.stopIfIdle() {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		w.WriteHeader(204)
+		s.Quit()
 	case path == "/printer" && r.Method == http.MethodPost:
 		var in struct {
 			Want  bool `json:"want"`
@@ -440,11 +633,15 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		var st Status
 		switch {
 		case in.Want:
-			st = s.Control.Apply(true, in.Admin)
+			st = s.Control.applyPrinter(true, in.Admin, s.Background && !s.AppConnected())
 		case in.Keep:
 			st = s.Control.Leave(in.Admin)
 		default:
 			st = s.Control.Apply(false, in.Admin)
+		}
+		// Signed out with prints that wait in the queue: they stay there, and nothing opens the app for them
+		if err := s.setMode(func(m *AgentMode) { m.SignedOut = in.Keep && st.State == StateKept }); err != nil && s.Log != nil {
+			s.Log("the printer's mode was not saved: " + err.Error())
 		}
 		if st.State != StateReady && st.State != StateOff {
 			st.Waiting = s.Control.Waiting()
@@ -529,6 +726,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	initial, wake, take, done := s.Jobs.subscribe()
 	defer done()
+	// An app follows the events: the printer takes printouts again
+	s.appClients.Add(1)
+	defer s.appClients.Add(-1)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(200)

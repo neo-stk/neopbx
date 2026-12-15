@@ -171,3 +171,8 @@ has a line at all: `none` (critical) to everyone with route.view, a gap of the s
 to someone with trunk.edit of a system role (the only one who can change it), and
 `department_trunk_off` (with the first department's name and the count) to someone with
 route.edit in a department whose own line is off.
+
+`dial_code_clashes` lists the saved dial codes that call the emergency services when dialled
+(feature and code), so their feature never runs ([forwarding.md](forwarding.md#dial-codes)). The
+page names each one, and Admin home shows them to everyone with route.view as the attention item
+`dial_code_emergency` (the first code and feature, and the count).
