@@ -191,19 +191,25 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		_ = os.MkdirAll(folder, 0o700)
 	}
 	_ = os.MkdirAll(s.Dir, 0o700)
-	defer os.RemoveAll(s.Dir)
 	// One printout is drawn at a time, in the order they were printed
 	type acceptedPDF struct {
 		file string
 		work *admission
 	}
 	taken := make(chan acceptedPDF, 64)
+	takes := make(chan struct{})
 	go func() {
 		for pdf := range taken {
 			s.take(pdf.file, pdf.work)
 		}
+		close(takes)
 	}()
-	defer close(taken)
+	// The folder of the printouts being drawn goes only once the last one is drawn
+	defer func() {
+		close(taken)
+		<-takes
+		_ = os.RemoveAll(s.Dir)
+	}()
 	// Often enough to hold a job that came before the one ahead of it is done
 	tick := s.Tick
 	if tick == 0 {
@@ -280,11 +286,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				}
 				continue
 			}
+			// Counted before the file moves: a program ended right after the move still says it was lost
+			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			if err := os.Rename(s.File, to); err != nil {
 				s.Jobs.finish(work, nil, "", "")
 				continue
 			}
-			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			select {
 			case taken <- acceptedPDF{to, work}:
 			case <-stop:

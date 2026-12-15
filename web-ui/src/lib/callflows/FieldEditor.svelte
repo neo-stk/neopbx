@@ -324,10 +324,10 @@
 			/>{/snippet}
 	</Field>
 {:else if field.kind === 'prompts'}
-	<fieldset class="rows">
+	<fieldset class="rows prompt-list">
 		<legend>{label}</legend>
 		{#each prompts as row, i (i)}
-			<div class="row">
+			<div class="row prompt-row">
 				<Select
 					aria-label={t('callflows.item_kind_of', { n: String(i + 1) })}
 					options={itemKinds}
@@ -633,6 +633,20 @@
 	}
 	.row :global(.row-wide) {
 		grid-column: 1 / -1;
+	}
+	/* A narrow panel puts the prompt on a line of its own, below its kind
+	   and the remove button, so a long prompt name is not cut off (#1694) */
+	.prompt-list {
+		container-type: inline-size;
+	}
+	@container (max-width: 32rem) {
+		.prompt-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+		.prompt-row > :global(:nth-child(2)) {
+			grid-column: 1 / -1;
+			grid-row: 2;
+		}
 	}
 	.row-times {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;

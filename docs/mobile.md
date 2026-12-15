@@ -1429,7 +1429,10 @@ turn the printer off in Settings.
   uninstalls it; it installs the MSI with a preset server, checks the Start menu entry's
   `--server=`, starts the app and removes the MSI, nothing left behind.
   The macOS job `desktop-app-macos` does the same with the disk image: copies its app to
-  Applications, checks its kind and signature, starts it as a new person and deletes it.
+  Applications, checks its kind and signature, starts it as a new person and deletes it. On the way
+  it sends the app the quit event (`tool/quit_event.swift`): a plain one is answered as cancelled
+  while the app decides, then the app ends; one with loginwindow's logout reason is answered at
+  once, as NeoPBX never holds the end of a session.
 
 ## Push
 
@@ -1565,6 +1568,8 @@ The repository holds no keys. A build with push needs:
   the Google services plugin and compiles in Firebase Messaging (`packages/telecom`,
   `TelecomFirebaseMessagingService`); without the file both stay out. The relay needs a service
   account of the same project with permission to send FCM messages.
+  CI builds a second debug APK with placeholder project data and checks the merged debug and
+  release manifests. It never installs or publishes that APK. The saved APK has no push project.
 - iOS: an App ID with Push Notifications, an APNs key (`.p8`) with its key id and team id for the
   relay, the `aps-environment` entitlement and your signing team, set in Xcode or an untracked
   xcconfig. `Info.plist` already has the `voip` and `audio` background modes.

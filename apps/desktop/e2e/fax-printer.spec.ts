@@ -420,6 +420,61 @@ test('a printout made while Ben is signed out waits, and is offered at his sign-
 	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125944', body: 'Waiting to be sent.' });
 });
 
+test('the end of the computer session quits the app at once without asking, also with a page that holds its unload; a printout it took is said lost at the next start, one still queued is offered', async () => {
+	// A question would hold the quit for good: the person never answers
+	await app.evaluate(({ dialog }) => {
+		dialog.showMessageBox = () => new Promise(() => undefined);
+	});
+	lp(path.join(docs, 'note-1.pdf'));
+	await expect(sheet()).toBeVisible({ timeout: 60_000 });
+	await expect(documents()).toHaveCount(1);
+	const pid = app.process().pid!;
+	const program = () => {
+		try {
+			return execFileSync('pgrep', ['-P', String(pid), '-f', 'neopbx-fax-printer'], { encoding: 'utf8' }).trim();
+		} catch {
+			return '';
+		}
+	};
+	const programPid = Number(program().split('\n')[0]);
+	expect(programPid).toBeGreaterThan(0);
+	const gone = (p: number) => {
+		try {
+			process.kill(p, 0);
+			return false;
+		} catch {
+			return true;
+		}
+	};
+	// A page that holds its unload, as the console's call flow editor does with unsaved changes: once a person
+	// worked on it (a key), Chromium asks the app before leaving it
+	await phone.evaluate(() =>
+		addEventListener('beforeunload', (e) => {
+			e.preventDefault();
+			e.returnValue = '';
+		})
+	);
+	await phone.keyboard.press('Shift');
+	// What logind sends every process of the session at sign-out and shutdown, here to the app first
+	const log = path.join(profile, 'logs', 'desktop.log');
+	process.kill(pid, 'SIGTERM');
+	process.kill(pid, 'SIGHUP');
+	await expect.poll(() => gone(pid), { timeout: 15_000 }).toBe(true);
+	// Without the app the printer program takes nothing more and ends
+	await expect.poll(() => gone(programPid), { timeout: 15_000 }).toBe(true);
+	expect(fs.readFileSync(log, 'utf8')).toContain('session.ending source=SIGTERM');
+	// The page did not hold the quit: the app did not have to end itself after it
+	expect(fs.readFileSync(log, 'utf8')).not.toContain('session.quit_held');
+	// Printed while NeoPBX is closed: the print system keeps it
+	lp(path.join(docs, 'letter-2.pdf'));
+	await new Promise((r) => setTimeout(r, 3000));
+	expect(jobs()).not.toBe('');
+	await launch();
+	await expect.poll(notes, { timeout: 60_000 }).toContainEqual({ title: 'NeoPBX Fax', body: 'A printout was lost when NeoPBX closed. Print it again.' });
+	await expect.poll(jobs, { timeout: 60_000 }).toBe('');
+	await expect(phone.getByText(/^1 printout waiting since \d/).first().or(sheet()).first()).toBeVisible({ timeout: 60_000 });
+});
+
 test('signing out of every phone system takes the printer out of CUPS', async () => {
 	fake.state.signedIn = false;
 	await phone.evaluate(async () => {

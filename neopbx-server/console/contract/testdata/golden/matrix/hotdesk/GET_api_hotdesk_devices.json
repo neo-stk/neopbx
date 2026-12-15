@@ -138,7 +138,7 @@
         "home_extension": "290",
         "home_extension_id": "<id>",
         "logged_in_at": "<time>",
-        "logout_time": "18:00",
+        "logout_time": "",
         "name": "Desk by the window",
         "updated_at": "<time>"
        },
@@ -152,7 +152,7 @@
         "home_extension": "290",
         "home_extension_id": "<id>",
         "logged_in_at": null,
-        "logout_time": "18:00",
+        "logout_time": "",
         "name": "Desk by the door",
         "updated_at": "<time>"
        }

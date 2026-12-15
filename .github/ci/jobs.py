@@ -336,6 +336,7 @@ def patterns(job):
 
 
 WORKFLOW = ".github/workflows/ci.yml"
+STATIC_PARTS = ["checks", "go", "web", "mobile"]
 
 
 def blocks(text):
@@ -384,6 +385,8 @@ def github_jobs(path, workflow, root="."):
     """The jobs a change of the file path under .github concerns. workflow is
     the pair (base text, head text) of ci.yml, or None: then the head is read
     from root, and a change of ci.yml itself runs every job but the VM image."""
+    if path == ".github/workflows/static.yml":
+        return STATIC_PARTS
     if workflow is None:
         try:
             with open(os.path.join(root, WORKFLOW), encoding="utf-8") as f:
@@ -400,6 +403,8 @@ def github_jobs(path, workflow, root="."):
         if base_head != head_head or base_jobs.get("changes") != head_jobs.get("changes"):
             return [j for j in JOBS if j != "vm-image"]
         out = [j for j in JOBS if base_jobs.get(j) != head_jobs.get(j)]
+        if base_jobs.get("static") != head_jobs.get("static"):
+            out.extend(STATIC_PARTS)
         return out or ["checks"]
     name = path.split("/")[-1]
     parts = path.split("/")

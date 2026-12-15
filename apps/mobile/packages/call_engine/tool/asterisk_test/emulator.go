@@ -16,8 +16,9 @@ package main
 //     nothing fails;
 //   - in at least 80 % of the audible blocks the strongest frequency is
 //     within 50 Hz of the tone: an app that sends another tone (the other
-//     party's, or its own back) or noise fails. The nearest other test tone
-//     is 100 Hz away (2700 and 2800 Hz);
+//     party's, or its own back) or noise fails. The app's tone (2200 Hz)
+//     is 200 Hz from the nearest other test tone (2000 Hz): at 2700 Hz, the
+//     next tone 100 Hz away took the spread of a cut-off block for a mix;
 //   - another test tone is in at most 10 % of the audible blocks: an app
 //     that mixes the other party's tone in fails.
 //

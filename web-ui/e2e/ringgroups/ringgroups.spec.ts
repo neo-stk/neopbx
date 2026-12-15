@@ -186,7 +186,7 @@ test.describe('as a manager of Support', () => {
 		await expect(page.getByRole('row', { name: /^601 Front desk/ })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Add ring group' })).toBeVisible();
 		await open(page, '/admin/devices/paging', /^(Devices|Paging)$/);
-		await expect(page.getByText('No paging groups yet.')).toBeVisible();
+		await expect(page.getByRole('main').getByText('No paging groups yet.')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Change intercom…' })).toHaveCount(0);
 	});
 });
