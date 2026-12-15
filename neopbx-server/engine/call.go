@@ -73,6 +73,11 @@ type Leg struct {
 	call   *Call
 	bridge asterisk.BridgeID
 	index  int // position in the call record's Legs
+	// onTrunk counts the leg against its trunk's call limit, and against
+	// trunkDept's share of the trunk, while it is not gone
+	// (Engine.trunkCalls).
+	onTrunk   bool
+	trunkDept string
 	// left is set when the channel left the application, or Asterisk
 	// stopped telling the application about it. Asterisk may then send
 	// no ChannelDestroyed: it sends one after StasisEnd only for
@@ -248,10 +253,6 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
-	// trunks counts the call against the trunks and departments its
-	// legs use, for the call limits.
-	trunk     string
-	trunkDept string
 	// forget waits for the ChannelDestroyed events of legs that left the
 	// application (see Engine.maybeRemove); forgetDue is set when it
 	// fired.
@@ -543,6 +544,9 @@ func (c *Call) toFailsafe(number string, why error) {
 	}
 	c.End(OutcomeFailsafe, EndedBySystem, 0)
 }
+
+// countOnTrunk counts the leg against its trunk for department dept.
+func (l *Leg) countOnTrunk(dept string) { l.onTrunk, l.trunkDept = true, dept }
 
 // routing returns the current routing data; nil without a RoutingSource.
 func (e *Engine) routing(ctx context.Context) (*Routing, error) {

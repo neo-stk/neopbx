@@ -117,10 +117,6 @@ func (c *Call) Destinations() *Destinations { return c.e.dests }
 // can.
 func (c *Call) TrunkUnusable(trunkID string) string { return c.e.trunkUnusable(c, trunkID, false) }
 
-// ReleaseTrunk stops counting the call against the trunk its last trunk
-// leg used, after that leg ended without being answered.
-func (c *Call) ReleaseTrunk() { c.trunk, c.trunkDept = "", "" }
-
 // RingCaller lets the caller hear ringing.
 func (c *Call) RingCaller() {
 	caller := c.caller.Channel

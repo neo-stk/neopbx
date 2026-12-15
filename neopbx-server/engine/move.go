@@ -130,9 +130,6 @@ type moving struct {
 	confirming bool
 	confirm    *timer
 	announce   asterisk.PlaybackID
-	// trunk is the call's own trunk before the mobile's leg was dialled,
-	// kept for its call limits.
-	trunk, trunkDept string
 }
 
 // moveTone is what the mobile hears until its person presses 1.
@@ -238,7 +235,7 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if timeout <= 0 {
 		timeout = c.e.cfg.RingTimeout
 	}
-	m := &moving{req: req, from: x, started: c.e.now(), trunk: c.trunk, trunkDept: c.trunkDept}
+	m := &moving{req: req, from: x, started: c.e.now()}
 	shown := c.moveShown(x)
 	switch {
 	case req.DeviceID != "" && req.Number == "":
@@ -284,7 +281,6 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 		c.move = m
 		if reason := c.dialMoveTrunk(m); reason != "" {
 			c.move = nil
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
 			return MoveState{}, &MoveRefused{Reason: reason}
 		}
 	default:
@@ -367,20 +363,14 @@ func (c *Call) dialMoveTrunk(m *moving) string {
 		leg, err := c.dialTrunk(choice, false, nil, nil)
 		c.Cancel("outbound")
 		if errors.Is(err, ErrLimited) {
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
 			return "limited"
 		}
 		if err != nil {
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
 			continue
 		}
 		leg.Role = RoleMove
 		c.syncLeg(leg)
 		m.leg = leg
-		if m.trunk != "" {
-			// The call counts once against its own trunk.
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
-		}
 		return ""
 	}
 	return why
@@ -431,7 +421,6 @@ func (c *Call) moveEvent(leg *Leg, ev asterisk.Event) {
 		return
 	}
 	if m.req.Number != "" && leg.State != LegUp && failover(leg.Cause, leg.DialStatus) {
-		c.trunk, c.trunkDept = m.trunk, m.trunkDept
 		if c.dialMoveTrunk(m) == "" {
 			return
 		}
@@ -498,9 +487,6 @@ func (c *Call) completeMove() {
 	}
 	c.cancelMoveTimers(m)
 	c.move = nil
-	if m.req.Number != "" && c.trunk == "" {
-		c.trunk, c.trunkDept = nl.Trunk, c.rec.DepartmentID
-	}
 	// The new leg takes the old one's place.
 	nl.seat = x.Seat()
 	nl.Result = LegAnswered
@@ -564,9 +550,6 @@ func (c *Call) failMove(reason string) {
 	}
 	c.cancelMoveTimers(m)
 	c.move = nil
-	if m.req.Number != "" {
-		c.trunk, c.trunkDept = m.trunk, m.trunkDept
-	}
 	c.Logger().Info("a move failed", "reason", reason)
 	c.publishMove(c.moveState(m, MoveFailed, reason))
 	c.dirty = true
