@@ -286,7 +286,8 @@ export class FaxService {
 	 * holds no printout), otherwise one that ends with the app.
 	 */
 	private async connect(atSignIn = true): Promise<boolean> {
-		if (this.link.running) return true;
+		// The program at sign-in proves itself before the app uses it again (P149)
+		if (this.link.running && (await this.link.proven())) return true;
 		this.backgroundFailure = null;
 		if (this.atSignIn() && atSignIn) {
 			if (await this.link.attach()) {
@@ -314,12 +315,19 @@ export class FaxService {
 				return this.link.start();
 			}
 			if (started && await this.link.attach()) return true;
+			if (started) {
+				// It runs, and what answers on its port does not prove itself: nothing is sent there, and the
+				// program at sign-in stays on (P149)
+				this.d.warn('fax.port_taken');
+				this.backgroundFailure = { state: 'port-taken' };
+				return false;
+			}
 			this.d.warn('fax.background_failed');
 			this.backgroundFailure = { state: 'storage-error' };
 			await this.backgroundOff();
 		}
 		if (this.d.background && (await this.link.attach())) {
-			if (!atSignIn || this.link.held.length || this.d.keepsPort || !(await this.link.quitAgent())) return true;
+			if (!atSignIn || this.link.held.length || !(await this.link.quitAgent())) return true;
 			await this.backgroundOff();
 		}
 		return this.link.start();
@@ -356,6 +364,7 @@ export class FaxService {
 	/** The app was opened by the printer program's link: printouts wait for it. */
 	async woken(): Promise<void> {
 		this.d.info('fax.woken');
+		this.handoff.woken();
 		const systemId = this.d.activeSystem();
 		if (systemId) this.d.bringUp(systemId);
 		await this.refresh();
@@ -388,7 +397,8 @@ export class FaxService {
 			const signedOut = this.d.policyAllows() && this.d.settingOn();
 			if (!this.link.running && this.status.state === 'kept' && signedOut && !admin) return;
 			this.resuming = true;
-			let checkPrinter = this.link.running;
+			// A program at sign-in that no longer proves itself is let go, and found again below
+			let checkPrinter = this.link.running && (await this.link.proven());
 			if (!this.link.running && (!this.outChecked || this.status.state === 'kept')) {
 				if (!(await this.connect(false))) {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
@@ -444,7 +454,8 @@ export class FaxService {
 		this.draining = false;
 		this.resuming = !was || this.status.state !== 'ready';
 		if (!(await this.connect())) {
-			this.status = this.backgroundFailure?.state === 'elsewhere' ? this.backgroundFailure : { state: 'failed', message: 'the printer program did not start' };
+			const failure = this.backgroundFailure;
+			this.status = failure?.state === 'elsewhere' || failure?.state === 'port-taken' ? failure : { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
 		this.noteLost();
@@ -465,7 +476,7 @@ export class FaxService {
 				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
-					: st.state === 'needs-admin' || st.state === 'no-spooler'
+					: st.state === 'needs-admin' || st.state === 'no-spooler' || st.state === 'port-taken'
 						? { state: st.state }
 						: { state: 'missing' };
 		if (st.state === 'needs-admin' && !admin && !this.toldNeedsAdmin) {

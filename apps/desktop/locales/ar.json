@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "لا يزال {name} ضمن طابعات هذا الكمبيوتر: لا يمكن لحسابك إزالته.",
 	"desktop.fax_remove": "إزالة الطابعة",
 	"desktop.fax_state_needs_admin": "يضيف أحد المسؤولين طابعة الفاكس لحسابك مرة واحدة.",
+	"desktop.fax_state_port_taken": "يستخدم برنامج آخر منفذ طابعة الفاكس. أعد إعداد الطابعة لنقلها إلى منفذ متاح.",
 	"desktop.fax_state_no_spooler": "لا يوجد نظام طباعة على هذا الحاسوب. ثبّت CUPS لاستخدام طابعة الفاكس.",
 	"desktop.fax_state_profile_mismatch": "لاستخدام طابعة الفاكس، شغّل NeoPBX بدون ‎--profile أو اطلب من المسؤول استخدام مجلد AppData المحلي.",
 	"desktop.fax_state_signed_out": "تظهر الطابعة بمجرد تسجيل دخولك إلى نظام هاتف يحق لك إرسال الفاكسات منه.",

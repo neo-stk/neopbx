@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} ist noch unter den Druckern dieses Computers: Dein Konto darf ihn nicht entfernen.",
 	"desktop.fax_remove": "Drucker entfernen",
 	"desktop.fax_state_needs_admin": "Eine Administratorin oder ein Administrator richtet den Faxdrucker einmal für dein Konto ein.",
+	"desktop.fax_state_port_taken": "Ein anderes Programm verwendet den Port des Faxdruckers. Richte den Drucker ein, um ihn auf einen freien Port zu legen.",
 	"desktop.fax_state_no_spooler": "Dieser Computer hat kein Drucksystem. Installiere CUPS, um den Faxdrucker zu nutzen.",
 	"desktop.fax_state_profile_mismatch": "Starte NeoPBX ohne --profile oder bitte deinen Administrator, den lokalen AppData-Ordner zu verwenden, damit du den Faxdrucker nutzen kannst.",
 	"desktop.fax_state_signed_out": "Der Drucker erscheint, sobald du bei einer Telefonanlage angemeldet bist, über die du Faxe senden darfst.",

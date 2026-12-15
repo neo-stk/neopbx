@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name}이(가) 아직 이 컴퓨터의 프린터에 있습니다. 계정에 제거 권한이 없습니다.",
 	"desktop.fax_remove": "프린터 제거",
 	"desktop.fax_state_needs_admin": "관리자가 계정에 팩스 프린터를 한 번 추가합니다.",
+	"desktop.fax_state_port_taken": "다른 프로그램이 팩스 프린터의 포트를 사용하고 있습니다. 프린터를 설정해 빈 포트로 옮기세요.",
 	"desktop.fax_state_no_spooler": "이 컴퓨터에는 인쇄 시스템이 없습니다. 팩스 프린터를 쓰려면 CUPS를 설치하세요.",
 	"desktop.fax_state_profile_mismatch": "팩스 프린터를 사용하려면 --profile 없이 NeoPBX를 시작하거나 관리자에게 로컬 AppData 폴더를 사용하도록 요청하세요.",
 	"desktop.fax_state_signed_out": "팩스를 보낼 수 있는 전화 시스템에 로그인하면 프린터가 나타납니다.",

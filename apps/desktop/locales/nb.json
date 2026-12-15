@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} er fortsatt blant datamaskinens skrivere: kontoen din kan ikke fjerne den.",
 	"desktop.fax_remove": "Fjern skriveren",
 	"desktop.fax_state_needs_admin": "En administrator legger til faksskriveren for kontoen din én gang.",
+	"desktop.fax_state_port_taken": "Et annet program bruker faksskriverens port. Sett opp skriveren for å flytte den til en ledig port.",
 	"desktop.fax_state_no_spooler": "Denne datamaskinen har ikke noe utskriftssystem. Installer CUPS for å bruke faksskriveren.",
 	"desktop.fax_state_profile_mismatch": "For å bruke faksskriveren må du starte NeoPBX uten --profile eller be administratoren bruke den lokale AppData-mappen.",
 	"desktop.fax_state_signed_out": "Skriveren dukker opp så snart du er logget inn på et telefonsystem der du kan sende fakser.",
