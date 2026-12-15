@@ -1583,7 +1583,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         slot.retryOnResume = true;
         unawaited(_confirmAppSessionSignedOut(slot));
       } else {
-        _emitRegistrationError(state.error);
+        // A person without an extension may get one later: resuming the app
+        // asks again, and says "no extension" only once (#1614)
+        final noExtension = state.error == ce.CallEngineErrorCode.noExtension;
+        if (!noExtension || !slot.noExtensionShown) _emitRegistrationError(state.error);
+        slot.noExtensionShown = noExtension;
+        if (noExtension) slot.retryOnResume = true;
         if (state.error == ce.CallEngineErrorCode.signedOut) {
           unawaited(onSignedOut?.call(slot.system.id, slot.connection.appSessionId));
         }
@@ -1591,6 +1596,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
     if (state.registration == ce.RegistrationState.registered && prevReg != ce.RegistrationState.registered) {
       slot.retryOnResume = false;
+      slot.noExtensionShown = false;
       unawaited(_refreshSlotOwnState(slot.system.id));
     }
 
@@ -3441,6 +3447,10 @@ class _SystemSlot {
   }
 
   bool retryOnResume = false;
+
+  // "No extension" was said for this phone system since its last
+  // registration (#1614).
+  bool noExtensionShown = false;
 
   // Unregistered because no screen and no call needed it and a push can
   // reach this phone system (#868).

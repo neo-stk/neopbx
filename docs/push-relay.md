@@ -82,7 +82,7 @@ leaves the phone's calling device registration and the other way round, so the p
 wake once. `DELETE /api/me/push` ends it (`removed` says whether there was one), and
 `GET /api/me/push/pending?handle=<handle>` with `Authorization: Device <device_credential>` lists
 its items. The app switches to the calling device's registration, with a new credential, as soon
-as the sign-in has one.
+as the sign-in has one: at the next start, call or return to the screen.
 
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
