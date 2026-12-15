@@ -100,6 +100,9 @@ const (
 	MoveCallEnded    = "call_ended"
 	MoveNotConfirmed = "not_confirmed"
 	MoveError        = "failed"
+	// MoveRecordingNotStopped is the detail of a move segment a recording
+	// refused: it did not stop (the live state says MoveError).
+	MoveRecordingNotStopped = "recording_not_stopped"
 )
 
 // MoveState is a move as the API and the live events show it.
@@ -130,9 +133,9 @@ type moving struct {
 	confirming bool
 	confirm    *timer
 	announce   asterisk.PlaybackID
-	// trunk is the call's own trunk before the mobile's leg was dialled,
-	// kept for its call limits.
-	trunk, trunkDept string
+	// awaiting: the new leg answered and the move waits for a recording
+	// to stop; the old leg's hang-up then leaves the call to the move.
+	awaiting bool
 }
 
 // moveTone is what the mobile hears until its person presses 1.
@@ -166,6 +169,13 @@ func (e *Engine) OnMove(fn func(c *Call, from, to *Leg)) {
 		return
 	}
 	e.moveWatchers = append(e.moveWatchers, fn)
+}
+
+// OnEmergency adds fn to what runs in the loop when a call becomes an
+// emergency call by a transfer, a join or a merge (P138b); the monitor
+// ends its sessions on it.
+func (e *Engine) OnEmergency(fn func(c *Call)) {
+	e.emergencyWatchers = append(e.emergencyWatchers, fn)
 }
 
 // EachCall runs fn for every live call, oldest first. Loop only.
@@ -238,7 +248,7 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 	if timeout <= 0 {
 		timeout = c.e.cfg.RingTimeout
 	}
-	m := &moving{req: req, from: x, started: c.e.now(), trunk: c.trunk, trunkDept: c.trunkDept}
+	m := &moving{req: req, from: x, started: c.e.now()}
 	shown := c.moveShown(x)
 	switch {
 	case req.DeviceID != "" && req.Number == "":
@@ -284,7 +294,6 @@ func (c *Call) startMove(req MoveRequest) (MoveState, error) {
 		c.move = m
 		if reason := c.dialMoveTrunk(m); reason != "" {
 			c.move = nil
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
 			return MoveState{}, &MoveRefused{Reason: reason}
 		}
 	default:
@@ -367,20 +376,14 @@ func (c *Call) dialMoveTrunk(m *moving) string {
 		leg, err := c.dialTrunk(choice, false, nil, nil)
 		c.Cancel("outbound")
 		if errors.Is(err, ErrLimited) {
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
 			return "limited"
 		}
 		if err != nil {
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
 			continue
 		}
 		leg.Role = RoleMove
 		c.syncLeg(leg)
 		m.leg = leg
-		if m.trunk != "" {
-			// The call counts once against its own trunk.
-			c.trunk, c.trunkDept = m.trunk, m.trunkDept
-		}
 		return ""
 	}
 	return why
@@ -431,7 +434,6 @@ func (c *Call) moveEvent(leg *Leg, ev asterisk.Event) {
 		return
 	}
 	if m.req.Number != "" && leg.State != LegUp && failover(leg.Cause, leg.DialStatus) {
-		c.trunk, c.trunkDept = m.trunk, m.trunkDept
 		if c.dialMoveTrunk(m) == "" {
 			return
 		}
@@ -456,12 +458,82 @@ func (c *Call) moveEvent(leg *Leg, ev asterisk.Event) {
 // one up.
 func (c *Call) completeMove() {
 	m := c.move
+	// The move may wait for a recording to stop; it then runs again
+	// (guarded). A move a recording refuses fails, and the call stays
+	// where it was.
+	c.e.guarded(context.Background(), func() error {
+		if c.move != m || m == nil {
+			return nil
+		}
+		err := c.completeMoveNow()
+		m.awaiting = errors.Is(err, errStopPending)
+		return err
+	}, func(err error) {
+		if err == nil || c.move != m || m == nil {
+			return
+		}
+		m.awaiting = false
+		c.refuseMove(m, err)
+	})
+}
+
+// moveRefusedHangup is how long the person at the new device hears the
+// prompt of a refused move before the leg hangs up.
+const moveRefusedHangup = 4 * time.Second
+
+// refuseMove ends a move a recording refused (it did not stop): the
+// person at the new device hears a neutral prompt and is hung up, the
+// call's record carries the reason, and the call stays where it was. When
+// the old device hung up meanwhile, the call ends as it would have.
+func (c *Call) refuseMove(m *moving, err error) {
+	c.Logger().Info("a move was refused", "err", err)
+	nl, now := m.leg, c.e.now()
+	c.rec.Segments = append(c.rec.Segments, Segment{Kind: SegmentMove, ExtensionID: m.req.ExtensionID, DeviceID: nl.Device.ID,
+		TrunkID: nl.Trunk, StartedAt: now, EndedAt: now, Result: MoveFailed, Detail: MoveRecordingNotStopped})
+	c.failMove(MoveError)
+	if a := c.e.cfg.Announcements; a != nil && !nl.Gone {
+		if media := a.Media(c, PromptTryLater); len(media) > 0 {
+			if _, perr := c.Play(nl, media...); perr == nil {
+				c.e.after(moveRefusedHangup, func() {
+					if !nl.Gone {
+						c.Hangup(nl, asterisk.CauseNormal, LegFailed)
+						c.saveIfDirty()
+					}
+				})
+				c.dirty = true
+				c.endIfMoveLeftNobody(m)
+				c.saveIfDirty()
+				return
+			}
+		}
+	}
+	c.Hangup(nl, asterisk.CauseNormal, LegFailed)
+	c.endIfMoveLeftNobody(m)
+	c.saveIfDirty()
+}
+
+// endIfMoveLeftNobody ends the call when the old device hung up while the
+// move waited and the move did not happen.
+func (c *Call) endIfMoveLeftNobody(m *moving) {
+	if c.ended || !m.from.Gone {
+		return
+	}
+	by := EndedByCallee
+	if m.from == c.caller {
+		by = EndedByCaller
+	}
+	c.End(OutcomeAnswered, by, asterisk.CauseNormal)
+}
+
+// completeMoveNow bridges the answered new leg of a move.
+func (c *Call) completeMoveNow() error {
+	m := c.move
 	x, nl := m.from, m.leg
 	now := c.e.now()
-	if x.Gone || c.ended {
+	if c.ended || (x.Gone && !m.awaiting) {
 		c.Hangup(nl, asterisk.CauseNormal, LegCancelled)
 		c.failMove(MoveCallEnded)
-		return
+		return nil
 	}
 	conf, inRoom := c.app.(*confApp)
 	var room *confRoom
@@ -470,7 +542,7 @@ func (c *Call) completeMove() {
 		if room == nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
-			return
+			return nil
 		}
 		opts := asterisk.BridgeOptions{AbsorbDTMF: !conf.room.DTMFPassthrough}
 		if err := c.Do("join conference", func(ctx context.Context, p asterisk.Port) error {
@@ -478,7 +550,7 @@ func (c *Call) completeMove() {
 		}); err != nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
-			return
+			return nil
 		}
 		nl.bridge = room.bridge
 		c.Do("talk detection", func(ctx context.Context, p asterisk.Port) error {
@@ -489,18 +561,21 @@ func (c *Call) completeMove() {
 			c.Do("mute", func(ctx context.Context, p asterisk.Port) error { return p.Mute(ctx, id, asterisk.DirectionIn) })
 		}
 	} else {
+		// A move to a phone number: what must not go on with the person
+		// there ends before they are bridged (MoveGuard)
+		if err := c.beforeMove(x, nl); err != nil {
+			refusedChange(err, c)
+			return err
+		}
 		c.presentAs(nl)
 		if err := c.addToBridge(nl); err != nil {
 			c.Hangup(nl, asterisk.CauseNormal, LegFailed)
 			c.failMove(MoveError)
-			return
+			return nil
 		}
 	}
 	c.cancelMoveTimers(m)
 	c.move = nil
-	if m.req.Number != "" && c.trunk == "" {
-		c.trunk, c.trunkDept = nl.Trunk, c.rec.DepartmentID
-	}
 	// The new leg takes the old one's place.
 	nl.seat = x.Seat()
 	nl.Result = LegAnswered
@@ -554,6 +629,7 @@ func (c *Call) completeMove() {
 	st.At = now
 	c.publishMove(st)
 	c.save()
+	return nil
 }
 
 // failMove ends a move that did not happen; the call stays where it was.
@@ -564,9 +640,6 @@ func (c *Call) failMove(reason string) {
 	}
 	c.cancelMoveTimers(m)
 	c.move = nil
-	if m.req.Number != "" {
-		c.trunk, c.trunkDept = m.trunk, m.trunkDept
-	}
 	c.Logger().Info("a move failed", "reason", reason)
 	c.publishMove(c.moveState(m, MoveFailed, reason))
 	c.dirty = true

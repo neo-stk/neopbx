@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -444,11 +445,12 @@ func TestOnlyAnInstalledMacAppGetsTheSignInEntry(t *testing.T) {
 	}
 }
 
-// The queue sends to the port in the printer's state, and the program at
-// sign-in cannot point the queue elsewhere: when another program holds that
-// port it never moves off it (P145). It ends with a failure, for the system
-// to start it again, and the stranger gets nothing of the account's.
-func TestAProgramAtSignInNeverLeavesTheQueuesPort(t *testing.T) {
+// When another program holds the queue's port, the program at sign-in
+// moves to another port and keeps running, without ending in a loop that
+// the system restarts (P149): the queue's jobs stay held until the set-up
+// step points the queue at the new port, and the stranger gets nothing of
+// the account's.
+func TestAProgramAtSignInWhosePortIsTakenMovesAndSendsNothingThere(t *testing.T) {
 	if !canStartAgent() {
 		t.Skip("the background printer requires an unelevated account")
 	}
@@ -466,24 +468,52 @@ func TestAProgramAtSignInNeverLeavesTheQueuesPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, done := startProgram(t, dir)
+	a := waitLive(t, dir)
+	if a.Port == port {
+		t.Fatal("agent.json names the stranger's port")
+	}
+	if st, err := faxprinter.LoadState(dir); err != nil || st.Port != a.Port {
+		t.Fatalf("the printer's state names port %d, the program listens on %d (%v)", st.Port, a.Port, err)
+	}
 	select {
 	case err := <-done:
-		if code := exitCode(err); code != 1 {
-			t.Fatalf("the program ended with %d", code)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the program runs beside the stranger's port")
-	}
-	if st, err := faxprinter.LoadState(dir); err != nil || st.Port != port {
-		t.Fatalf("the printer moved to %d (%v)", st.Port, err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "agent.json")); !os.IsNotExist(err) {
-		t.Fatalf("agent.json names the stranger's port: %v", err)
+		t.Fatalf("the program ended with %d", exitCode(err))
+	case <-time.After(3 * time.Second):
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	if len(seen) != 0 {
 		t.Fatalf("the stranger got %q", seen)
+	}
+}
+
+// Something that ends the program at sign-in from outside (a kill, the
+// system at a sign-out) makes it end with a failure, so systemd's
+// Restart=on-failure and launchd's KeepAlive start it again; on Windows it
+// waits for no signal that would hold the session's end (P141).
+func TestAProgramAtSignInEndedFromOutsideEndsWithAFailure(t *testing.T) {
+	if !canStartAgent() || runtime.GOOS == "windows" {
+		t.Skip("signals on Linux and macOS, unelevated")
+	}
+	dir := t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		cmd, done := startProgram(t, dir)
+		waitLive(t, dir)
+		_ = cmd.Process.Signal(sig)
+		select {
+		case err := <-done:
+			if code := exitCode(err); code != 1 {
+				t.Fatalf("%v: the program ended with %d", sig, code)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%v: the program runs on", sig)
+		}
+	}
+	if got := endSignals("windows"); len(got) != 1 || got[0] != os.Interrupt {
+		t.Fatalf("Windows: the program waits for %v", got)
 	}
 }
 
@@ -561,6 +591,10 @@ func TestTheProgramAtSignInGoesWithItsApp(t *testing.T) {
 	if err := faxprinter.WriteOwnFile(appFile(dir), []byte(app)); err != nil {
 		t.Fatal(err)
 	}
+	// Starts found it missing on 13 days before: this one is the 14th
+	if err := faxprinter.WriteOwnFile(appMissingFile(dir), []byte(missingDays(13))); err != nil {
+		t.Fatal(err)
+	}
 	a := &faxprinter.Autostart{Program: os.Args[0], Dir: dir, Home: home, GOOS: runtime.GOOS}
 	if err := a.Enable(); err != nil {
 		t.Fatal(err)
@@ -593,6 +627,97 @@ func TestTheProgramAtSignInGoesWithItsApp(t *testing.T) {
 	if !strings.Contains(string(log), "NeoPBX is gone: its fax printer was taken out") {
 		t.Fatalf("agent.log: %s", log)
 	}
+}
+
+// An app missing at one start (an update by hand, a renamed AppImage, a
+// disk not mounted yet) is not gone: the printer and its entry stay, and a
+// start that finds the app again forgets (P149).
+func TestAnAppMissingAtOneStartKeepsThePrinter(t *testing.T) {
+	if !canStartAgent() || runtime.GOOS == "windows" {
+		t.Skip("the background printer on Linux and macOS, unelevated")
+	}
+	home := t.TempDir()
+	dir := filepath.Join(home, ".config", "NeoPBX", "fax-printer")
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(home, "Apps", "NeoPBX-1.0.0.AppImage")
+	if err := faxprinter.WriteOwnFile(appFile(dir), []byte(app)); err != nil {
+		t.Fatal(err)
+	}
+	a := &faxprinter.Autostart{Program: os.Args[0], Dir: dir, Home: home, GOOS: runtime.GOOS}
+	if err := a.Enable(); err != nil {
+		t.Fatal(err)
+	}
+	// Missing on 12 days before: this start is the 13th, and it stays
+	if err := faxprinter.WriteOwnFile(appMissingFile(dir), []byte(missingDays(12))); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "run", "--background", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "HOME="+home, "XDG_CONFIG_HOME=")
+	done := make(chan error, 1)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	go func() { done <- cmd.Wait() }()
+	t.Cleanup(func() { _ = cmd.Process.Kill(); <-done })
+	waitLive(t, dir)
+	select {
+	case err := <-done:
+		t.Fatalf("the program ended with %d", exitCode(err))
+	case <-time.After(2 * time.Second):
+	}
+	if !a.Enabled() {
+		t.Fatal("the entry at sign-in went")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "state.json")); err != nil {
+		t.Fatalf("the printer's state went: %v", err)
+	}
+	if m := faxprinter.LoadAgentMode(dir); !m.OpenApp || m.SignedOut {
+		t.Fatalf("the mode changed to %+v", m)
+	}
+	// The app is back: the count starts again
+	if err := os.MkdirAll(filepath.Dir(app), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(app, nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if days, gone := appMissingDays(dir, time.Now()); gone || days != 0 {
+		t.Fatalf("the app is there: missing %v %v", days, gone)
+	}
+	if _, err := os.Stat(appMissingFile(dir)); !os.IsNotExist(err) {
+		t.Fatalf("the count stayed: %v", err)
+	}
+	// Missing again: from today; more starts on the same day count once, and a start with a clock 20 days
+	// off adds one day, not 20
+	_ = os.Remove(app)
+	now := time.Now()
+	for range 3 {
+		if days, gone := appMissingDays(dir, now); !gone || days != 1 {
+			t.Fatalf("missing again today: %v %v", days, gone)
+		}
+	}
+	if days, _ := appMissingDays(dir, now.AddDate(0, 0, -20)); days != 2 {
+		t.Fatalf("a start with the clock 20 days back: %d days", days)
+	}
+	for i := 1; i < appGoneDays-1; i++ {
+		if days, _ := appMissingDays(dir, now.AddDate(0, 0, i)); days != 2+i {
+			t.Fatalf("day %d: %d days", i, days)
+		}
+	}
+	if days, _ := appMissingDays(dir, now.AddDate(0, 0, appGoneDays)); days < appGoneDays {
+		t.Fatalf("on the 14th day: %d", days)
+	}
+}
+
+// missingDays is the count file of starts that found the app missing on n days before today.
+func missingDays(n int) string {
+	var b strings.Builder
+	for i := n; i >= 1; i-- {
+		b.WriteString(time.Now().AddDate(0, 0, -i).Format(time.DateOnly) + "\n")
+	}
+	return b.String()
 }
 
 // #1766: the program at sign-in writes what it says into agent.log through

@@ -67,8 +67,11 @@ go test -tags asterisk -run TestRealAsterisk ./pbx/             # the server's l
 go test -tags asterisk ./certs/certtest/                       # ACME against Pebble, SIP over TLS
 ```
 
-`CALLS_PART=fax` runs only the fax tests (`./calls/faxcalls/`), `CALLS_PART=rest` everything else;
-without it `run.sh` runs both. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
+`CALLS_PART=fax` runs only the fax tests (`./calls/faxcalls/`), `CALLS_PART=tryout` only the
+comparison of every flow designer try-out with a real call (`TestTheTryOutTakesTheWayARealCallTakes`,
+24 cases, each with its own phone system), `CALLS_PART=slow` the five call tests that took a third of
+the package's time (the connection tests against the carrier simulator and the real network, the slow
+provider, the incoming paths), `CALLS_PART=rest` everything else; without it `run.sh` runs all of it. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
 fixed address ranges. Test packages and the tests in them run in parallel.
 
@@ -77,8 +80,9 @@ A run that is killed can leave containers and a network behind; they carry the l
 
 CI runs them in the job "calls through Asterisk" on every pull request, after it pulled the image
 of the recipe (or built it with the registry's layer cache when the recipe changed). The job runs
-twice side by side, `(rest)` and `(fax)` with `CALLS_PART`: together the call tests came close to
-Go's ten minutes per test binary (#1465). A new fax test goes into `calls/faxcalls`.
+four times side by side, `(rest)`, `(fax)`, `(tryout)` and `(slow)` with `CALLS_PART`: together
+the call tests came close to Go's ten minutes per test binary (#1465, #1499), and pull requests ran
+only 8 of the 24 try-out comparisons (#1389). A new fax test goes into `calls/faxcalls`.
 
 ## How the sandbox works
 

@@ -164,6 +164,23 @@ test.describe('call flows as the owner', () => {
 		await expect(story(page)).not.toContainText('While waiting, say');
 	});
 
+	test('on a phone a prompt gets a line of its own, below its kind', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openFlow(page, 'Order line');
+		await step(page, /^Ask shop\.example/).click();
+		await page.getByText('More settings', { exact: true }).click();
+		const prompts = page.getByRole('group', { name: 'Play while waiting' });
+		await prompts.getByRole('button', { name: 'Add something to say' }).click();
+		const value = prompts.getByRole('combobox', { name: 'Value of item 1' });
+		await value.selectOption('general.one_moment');
+		const kind = (await prompts.getByRole('combobox', { name: 'Kind of item 1' }).boundingBox())!;
+		const box = (await value.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(kind.y + kind.height);
+		expect(box.width).toBeGreaterThan(kind.width);
+		await prompts.getByRole('button', { name: /Remove/ }).click();
+		await expect(story(page)).not.toContainText('While waiting, say');
+	});
+
 	test('every seeded flow saves back through the designer unchanged', async ({ page }) => {
 		for (const name of ['Order line', 'After hours messages', 'Support triage']) {
 			await openFlow(page, name);
@@ -484,6 +501,37 @@ test.describe('call flows as the owner', () => {
 		await tryIt.getByRole('button', { name: 'Close' }).first().click();
 		await more(page, 'Delete call flow…');
 		await confirm(page, 'Delete E2E queue?', 'Delete');
+	});
+
+	test('an agent login is added to log the caller out of one queue, and a try takes the way for agents', async ({
+		page
+	}) => {
+		await open(page, '/admin/incoming-calls/call-flows', /^(Incoming calls|Call flows)$/);
+		await page.getByRole('button', { name: 'Add call flow' }).click();
+		const sheet = dialog(page, 'Add a call flow');
+		await sheet.getByRole('textbox', { name: 'Name' }).fill('E2E agents');
+		await sheet.getByRole('textbox', { name: 'Number' }).fill('891');
+		await sheet.getByRole('radio', { name: /^A short welcome/ }).check();
+		await sheet.getByRole('button', { name: 'Add call flow' }).click();
+		await expect(page.getByRole('heading', { level: 1, name: 'E2E agents' })).toBeVisible();
+		await addStep(page, 'Add step after When someone calls', 'Log the caller in to a queue or out');
+		await expect(step(page, 'Log the caller in to all their queues')).toBeVisible();
+		await page.getByRole('combobox', { name: 'What to do' }).selectOption('logout');
+		const queue = page.getByRole('combobox', { name: 'Queue' });
+		await expect(queue.getByRole('option', { name: 'All their queues' })).toHaveCount(1);
+		await queue.selectOption({ index: 1 });
+		await expect(step(page, /^Log the caller out of the queue /)).toBeVisible();
+		await expect(page.getByRole('combobox', { name: 'If they are no agent there' })).toHaveValue('welcome');
+		await page.getByRole('button', { name: 'Try it' }).click();
+		const tryIt = dialog(page, 'Try it');
+		await tryIt.getByRole('button', { name: 'Run', exact: true }).click();
+		// The try takes the way for agents and logs nobody out
+		const path = tryIt.getByRole('region', { name: 'Result' }).getByRole('list').nth(1);
+		await expect(path.getByRole('listitem').nth(1)).toHaveText(/^Log the caller out of the queue /);
+		await expect(path.getByRole('listitem').nth(2)).toHaveText(/^Say “Welcome/);
+		await tryIt.getByRole('button', { name: 'Close' }).first().click();
+		await more(page, 'Delete call flow…');
+		await confirm(page, 'Delete E2E agents?', 'Delete');
 	});
 
 	test('an SMS and a webhook event are added in the story and listed by a try, which sends nothing', async ({

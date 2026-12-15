@@ -350,6 +350,10 @@ func TestAppInvitationMailCarriesTheLink(t *testing.T) {
 		owner.https = true
 		id := newcomer(t, owner, "nora")
 		configureMail(t, owner, fake)
+		if response := owner.do("POST", "/api/users/"+id+"/app-invitations", map[string]any{"send_mail": true}); response.status != 409 || response.code() != "public_url_required" {
+			t.Error("mailing an app invitation must require the console address")
+		}
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": pbxOrigin}).want(t, 200, "set console address")
 		d, _ := invite(t, owner, id, nil)
 		if d["mail_queued"] != false {
 			t.Fatalf("mailed without send_mail: %v", d)

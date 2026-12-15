@@ -204,7 +204,7 @@ func TestOwnAddressChangeNeedsMailAndTheConsoleAddress(t *testing.T) {
 		}
 		configureMail(t, owner, fake)
 		if a := owner.do("PATCH", "/api/me", map[string]any{"email": "olivia@fernhill-it.example"}); a.status != 409 ||
-			a.code() != "email_confirmation_unavailable" {
+			a.code() != "public_url_required" {
 			t.Fatalf("without a console address: %d %s", a.status, a.raw)
 		}
 		if me := owner.do("GET", "/api/me", nil).data(); me["email"] != "" || me["email_pending"] != "" {

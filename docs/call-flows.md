@@ -111,6 +111,7 @@ waits for the caller. Ports are the outputs a node has; edges connect them.
 | `show_caller_as` | phone system | `next` | Sets the caller's name the phones show from here, a template such as `VIP {{caller.name}}`: in the record, on the live call, on the phones of the call and on those it rings later. Whitespace folds to one space and other control characters are dropped, at most 80 characters. A lookup provider's name that arrives afterwards does not replace it |
 | `record_call` | phone system | `next` | `yes` records each answered conversation separately, subject to the parties' recording protections. Recording stops before a survey. `no` overrides automatic recording and stays in force across flows until the caller agrees to a new question. Leaving a message (`record`) and speaking to a `speech_input` step make separate recordings. The check warns (`record_without_yes`) when a path from silence or a wrong key leads to a recording step |
 | `queue_status` | phone system | `available`, `busy`, `nobody`, `error` | Goes on by a queue's agents: one free, all logged-in ones busy, or nobody logged in; keeps the callers waiting and the longest wait in seconds. A queue out of the flow's reach (another company's in multi-company mode) takes `error` without being read, also on a draft called from one's own phone |
+| `agent_login` | phone system | `done`, `not_agent` | Logs an extension in to a queue (`action` `login`) or out of it (`logout`), or of every queue it is an agent of when `queue_id` is empty, as the agent codes `*62` and `*63` do; the change counts as `call_flow` in the queue's history, and the audit entry names the extension, the call and the flow. It acts only for the extension whose own phone dialled the flow, on a call that came there directly: a call that was transferred, diverted, forwarded, picked up or parked on the way, or that the server placed for someone, changes nobody's log-in and takes `not_agent` (its trace says the call was handed on), as do a caller from outside, an extension that is no agent there, and a queue out of the flow's reach. A try in the designer logs nobody in or out |
 | `extension_status` | phone system | `next` | Keeps what an extension is doing in a variable |
 
 Prompts come from the catalogue group `flow` (`flow.say_number`, `flow.say_digits`,
@@ -183,11 +184,11 @@ Tables `call_flows`, `call_flow_versions` and `call_flow_secrets` (migration 002
   cannot send them to a host of their own.
 - Deleting a flow releases its number and removes it as the destination of DIDs, rules and options.
 - A flow, or any other destination, that a published flow points at (a transfer, the fallback, a
-  sub-flow, an extension it calls or checks) is not deleted: the delete answers
+  sub-flow, an extension it calls or checks, a queue its `queue_status` step checks) is not deleted: the delete answers
   `destination_in_use` until that flow publishes a version without it or is deleted itself (#592).
   Drafts do not hold it; their check names the step once it is gone.
 - In multi-company mode a flow moves to another department only when what its published version
-  points at (destinations, extensions, office hours) lies there, and a record moves to another
+  points at (destinations, extensions, queues it checks, office hours) lies there, and a record moves to another
   department only while no published flow of the one it leaves points at it (#585). Both are
   refused with `used_by_another_company`.
 
@@ -220,7 +221,13 @@ loads the published version through a cache that a publish clears, and enters th
   ([calling.md](calling.md)) for every kind of destination (#584): what they reach must lie in the
   call's department and in the flow's, also for a call without a department. Anything else is an
   error, which takes the fallback.
-- An error or a limit that allows a fallback sends the call there. Without a fallback the
+- A flow that takes over a call stops the hold music of a blind transfer or of a parked call that
+  came back, so the caller hears the flow alone. After a queue, the flow starts once the caller has
+  left the queue's waiting music: Asterisk lets them out a moment after the server asked, and a
+  prompt played in that moment would be lost (the engine waits at most two seconds).
+- An error or a limit that allows a fallback sends the call there. The fallback follows the same
+  reach rule as a transfer: in multi-company mode it must lie in the call's department and in the
+  flow's, also for a call without a department. Without a fallback, or with one out of reach, the
   caller hears that the service is not available and the call ends.
 - The call's journal gets a segment `call_flow` with the flow as target, the result (`transfer`,
   `disconnect`, `error`, `limit`, `loop_limit`, `not_published`, `left`) and the path of node ids as
@@ -247,8 +254,9 @@ webhook events of flows have caps of their own, in the same settings:
 | `mails_per_recipient_day` | 100 | Mail attempts to one address by all flows in a department in 24 hours |
 | `posts_per_flow_hour` | 120 | Team chat posts and webhook events of one flow together in an hour |
 
-Each limit is 1 to 10000. An attempt counts as soon as the server admits it, even if queueing or
-delivery fails. Deleting a flow does not reset the department's daily recipient totals.
+Each limit is 1 to 10000. People with `server.config` set them in the console under Settings,
+Server, More, **Call flow messages**; a save needs a step-up. An attempt counts as soon as the
+server admits it, even if queueing or delivery fails. Deleting a flow does not reset the department's daily recipient totals.
 A message over a cap is not sent: the step takes `failed` (a webhook event
 goes on at `next`), the call's record gets a segment of kind `call_flow_message` with the result
 `refused` and the kind and reason as its detail (`sms:flow_hour`), and the home page lists the flow
@@ -312,6 +320,10 @@ the success path and uses none of the limits across calls. Every other call to t
 published version. It needs `callflow.edit`, an extension of one's own with a device online
 (`no_extension`, `no_device_online`) and the phone system on. The audit log has
 `call_flow.tested` with the call's id, and the call is in the call log like any other.
+
+A person has one trial at a time. While their trial rings or runs, another one is refused with
+`call_flow_trial_running`, and the designer says to hang up first. A trial whose call never came
+up (no device rang, the attempt failed) frees the person at once. There is no other waiting time.
 
 ## Figures
 

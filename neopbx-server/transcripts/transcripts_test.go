@@ -767,3 +767,19 @@ func TestSnippet(t *testing.T) {
 		t.Fatal("a short text is cut")
 	}
 }
+
+// A request for a job that already waits queues nothing more, and says so.
+func TestAskingAgainForAWaitingJobAddsNothing(t *testing.T) {
+	e := newEnv(t, storetest.Migrated(t), nil)
+	e.close()
+	id := e.recording(1)
+	for i, want := range []bool{true, false} {
+		added, err := e.svc.AskTranscript(e.ctx, SourceRecording, id)
+		if err != nil || added != want {
+			t.Fatalf("request %d: added %v, %v; want %v", i+1, added, err, want)
+		}
+	}
+	if pending, _ := e.svc.QueueList(); len(pending) != 1 {
+		t.Fatalf("%d jobs wait, want one", len(pending))
+	}
+}

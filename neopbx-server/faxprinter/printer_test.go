@@ -528,7 +528,7 @@ func TestTheServerListensOnLoopbackAndTakesPrintoutsOnlyWithTheSecret(t *testing
 
 func TestFailedSetupDoesNotReplaceTheSavedQueueSecret(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	delete(queues.admins, "clara")
 	server, _ := startServer(t, 10<<20)
 	server.SetSecret("")
@@ -572,7 +572,7 @@ func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
 	for _, keep := range []bool{true, false} {
 		t.Run(fmt.Sprintf("keep=%t", keep), func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "job-hold-until-default": "indefinite"}
 			server, _ := startServer(t, 10<<20)
 			registered := true
 			cups := adminsOf(queues, "")
@@ -609,7 +609,7 @@ func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
 func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	delete(queues.admins, "clara")
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
@@ -652,7 +652,7 @@ func TestActivationCountsAfterQueueChecksAndBeforeDelivery(t *testing.T) {
 	for _, previous := range []string{StateOff, StateKept, StateStuck, StateNoSpooler} {
 		t.Run(previous, func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 			server, _ := startServer(t, 10<<20)
 			server.Control.Setup = adminsOf(queues, socket)
 			server.Control.Manage = true
@@ -708,7 +708,7 @@ func TestActivationCountsAfterQueueChecksAndBeforeDelivery(t *testing.T) {
 
 func TestActivationRechecksAJobAttemptedDuringAnEmptyCount(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
@@ -743,7 +743,7 @@ func TestActivationRechecksAJobAttemptedDuringAnEmptyCount(t *testing.T) {
 
 func TestFailedActivationCountStaysUnknown(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
@@ -766,7 +766,7 @@ func TestJobQueuedAcrossActivationWithoutDeliveryAttempt(t *testing.T) {
 	for _, initial := range []int32{jobPending, 4} {
 		t.Run(map[int32]string{jobPending: "ordinary", 4: "held"}[initial], func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 			server, jobs := startServer(t, 10<<20)
 			server.Control.Setup = adminsOf(queues, socket)
 			server.Control.Manage = true
@@ -812,7 +812,7 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 	for _, snapshot := range []string{"hello", "activation", "later", "delivery"} {
 		t.Run(snapshot, func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 			now := time.Unix(1796800000, 0)
 			control := Control{Manage: true, Setup: adminsOf(queues, socket), clock: func() time.Time { return now },
 				Reg: Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}}
@@ -861,7 +861,7 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 
 func TestAgentOffersJobsCreatedWhileTheAppWasAway(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Background = true
 	server.Control.Setup = adminsOf(queues, socket)
@@ -881,9 +881,56 @@ func TestAgentOffersJobsCreatedWhileTheAppWasAway(t *testing.T) {
 	}
 }
 
+// CUPS gives a job number out again (#1651): a new job under the number of
+// one taken as waiting is fresh, and the program keeps only so many numbers
+// in mind.
+func TestAReusedJobNumberIsANewJob(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
+	now := time.Unix(1796800010, 0)
+	control := Control{Manage: true, Setup: adminsOf(queues, socket), clock: func() time.Time { return now },
+		Reg: Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}}
+	setJob := func(id, created, state int32) {
+		queues.mu.Lock()
+		defer queues.mu.Unlock()
+		queues.jobs = map[string][]int32{"NeoPBX_Fax": {created}}
+		queues.states, queues.jobIDs = []int32{state}, []int32{id}
+	}
+	// Job 71 waits, held, while the printer is not ready: it is one to offer
+	setJob(71, 1796800000, 4) // held
+	control.Waiting()
+	if status := control.Apply(true, false); status.State != StateReady {
+		t.Fatal(status)
+	}
+	// It went; CUPS's queue is empty, and a new print gets the number 71 again
+	queues.mu.Lock()
+	queues.jobs = nil
+	queues.mu.Unlock()
+	control.Waiting()
+	now = now.Add(5 * time.Second)
+	setJob(71, 1796800012, jobProcessing)
+	if got := control.delivery(); got.OfferOnly {
+		t.Fatalf("the new job 71 is offered as the old one: %+v", got)
+	}
+	// The old job itself, held all along, is still one to offer
+	setJob(71, 1796800000, jobProcessing)
+	if got := control.delivery(); !got.OfferOnly {
+		t.Fatalf("the old job 71 opens: %+v", got)
+	}
+	for id := int32(1000); id < 1000+3*offerMax; id++ {
+		control.markOffer(id, 1796800000+id)
+	}
+	if n := len(control.offerIDs); n > offerMax {
+		t.Fatalf("%d job numbers kept", n)
+	}
+	if _, kept := control.offerIDs[1000+3*offerMax-1]; !kept {
+		t.Fatal("the newest note went")
+	}
+}
+
 func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
 	server, jobs := startServer(t, 10<<20)
 	now := time.Unix(1796800010, 0)

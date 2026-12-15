@@ -253,6 +253,16 @@ func (a *leave) operator(c *engine.Call) bool {
 	if op.IsZero() || dests == nil {
 		return false
 	}
+	ref := engine.Ref{Kind: engine.DestinationKind(op.Kind), ID: op.ID}
+	dept := ""
+	if a.box.DepartmentID != 0 {
+		dept = strconv.FormatInt(a.box.DepartmentID, 10)
+	}
+	if !c.MayReachFrom(dept, ref) {
+		// The operator lies in another company than the box (#1783)
+		c.Logger().Warn("voicemail operator lies in another company", "kind", op.Kind, "id", op.ID)
+		return false
+	}
 	app, err := dests.Application(c, engine.Ref{Kind: engine.DestinationKind(op.Kind), ID: op.ID})
 	if err != nil || app == nil {
 		c.Logger().Warn("voicemail operator does not resolve", "kind", op.Kind, "id", op.ID, "err", err)

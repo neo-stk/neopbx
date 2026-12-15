@@ -16,6 +16,7 @@
  */
 
 import { Notification } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
@@ -50,7 +51,7 @@ export interface FaxDeps {
 	settingOn: () => boolean;
 	policyAllows: () => boolean;
 	quiet: () => boolean;
-	/** "Take printouts while NeoPBX is closed" (P94); undefined where the printer at sign-in is not offered */
+	/** "Open NeoPBX when something is printed" (P94); undefined where the printer at sign-in is not offered */
 	background?: () => boolean;
 	/**
 	 * Linux and macOS: the queue's port stays the account's for the whole
@@ -107,7 +108,9 @@ export class FaxService {
 	private tracked: Tracked[] = [];
 	private trackTimer: NodeJS.Timeout | null = null;
 	private refreshTimer: NodeJS.Timeout | null = null;
-	private busy = false;
+	/** The look that runs, and whether another was asked for meanwhile */
+	private refreshing: Promise<void> | null = null;
+	private refreshAgain: { removeAsAdmin: boolean } | null = null;
 	private toldNeedsAdmin = false;
 	private toldStuck = false;
 	/** Whether this run already looked for a printer left in the system from before */
@@ -152,6 +155,20 @@ export class FaxService {
 		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
 	}
 
+	/** Says once, ever, that the move waits; the printer's folder keeps that it was said, only once it was shown. */
+	private tellMoveOnce(name: string): void {
+		const dir = path.join(this.d.dataDir, 'fax-printer');
+		const told = path.join(dir, 'move-asked');
+		if (fs.existsSync(told)) return;
+		if (!this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_move', { name }), () => this.d.openSettings())) return;
+		try {
+			fs.mkdirSync(dir, { recursive: true });
+			fs.writeFileSync(told, '');
+		} catch {
+			/* said again at the next start */
+		}
+	}
+
 	async start(): Promise<void> {
 		this.refreshTimer = setInterval(() => void this.refresh(), 10 * 60_000);
 		this.refreshTimer.unref();
@@ -166,16 +183,23 @@ export class FaxService {
 		this.link.stop();
 	}
 
-	async confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> {
+	async confirmQuit(ask: (count: number | null) => Promise<boolean>): Promise<boolean> {
 		this.quitting = true;
 		this.clearResumeRetry();
 		if (this.resumeAttempt) await this.resumeAttempt;
+		// The program at sign-in keeps its printouts when the app goes: nothing to ask
 		if (!this.link.running || this.link.background) return true;
+		let counts: { listed: number; pending: number } | null = null;
 		try {
-			const { listed, pending } = await this.link.quit('pause');
-			if (listed + pending === 0) return true;
-			if (await ask(listed + pending)) {
-				await this.link.quit('discard');
+			counts = await this.link.quit('pause');
+		} catch (err) {
+			// The program did not answer, or answers as another version does: how many wait is not known, not none
+			this.d.warn('fax.quit_failed', (err as Error).message.slice(0, 200));
+		}
+		try {
+			if (counts && counts.listed + counts.pending === 0) return true;
+			if (await ask(counts ? counts.listed + counts.pending : null)) {
+				if (counts) await this.link.quit('discard');
 				return true;
 			}
 		} catch (err) {
@@ -216,10 +240,31 @@ export class FaxService {
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
-	/** Asks every system whether the person may send faxes there, then has the printer put in or taken out. */
-	async refresh(removeAsAdmin = false): Promise<void> {
-		if (this.busy) return;
-		this.busy = true;
+	/**
+	 * Asks every system whether the person may send faxes there, then has the
+	 * printer put in or taken out. A call while a look runs (a sign-in while
+	 * the sign-out still waits for the program to end) looks again once that
+	 * one is done, and resolves after it.
+	 */
+	refresh(removeAsAdmin = false): Promise<void> {
+		if (this.refreshing) {
+			this.refreshAgain = { removeAsAdmin: (this.refreshAgain?.removeAsAdmin ?? false) || removeAsAdmin };
+			return this.refreshing;
+		}
+		this.refreshing = (async () => {
+			let next: { removeAsAdmin: boolean } | null = { removeAsAdmin };
+			while (next) {
+				await this.look(next.removeAsAdmin);
+				next = this.refreshAgain;
+				this.refreshAgain = null;
+			}
+		})().finally(() => {
+			this.refreshing = null;
+		});
+		return this.refreshing;
+	}
+
+	private async look(removeAsAdmin: boolean): Promise<void> {
 		try {
 			const next = new Map<string, 'yes' | 'no' | 'unknown'>();
 			const states = new Map<string, FaxSystemView['state']>();
@@ -235,8 +280,6 @@ export class FaxService {
 			await this.apply(false, removeAsAdmin);
 		} catch (e) {
 			this.d.warn('fax.refresh_failed', String((e as Error).message).slice(0, 200));
-		} finally {
-			this.busy = false;
 		}
 	}
 
@@ -286,7 +329,8 @@ export class FaxService {
 	 * holds no printout), otherwise one that ends with the app.
 	 */
 	private async connect(atSignIn = true): Promise<boolean> {
-		if (this.link.running) return true;
+		// The program at sign-in proves itself before the app uses it again (P149)
+		if (this.link.running && (await this.link.proven())) return true;
 		this.backgroundFailure = null;
 		if (this.atSignIn() && atSignIn) {
 			if (await this.link.attach()) {
@@ -314,12 +358,19 @@ export class FaxService {
 				return this.link.start();
 			}
 			if (started && await this.link.attach()) return true;
+			if (started) {
+				// It runs, and what answers on its port does not prove itself: nothing is sent there, and the
+				// program at sign-in stays on (P149)
+				this.d.warn('fax.port_taken');
+				this.backgroundFailure = { state: 'port-taken' };
+				return false;
+			}
 			this.d.warn('fax.background_failed');
 			this.backgroundFailure = { state: 'storage-error' };
 			await this.backgroundOff();
 		}
 		if (this.d.background && (await this.link.attach())) {
-			if (!atSignIn || this.link.held.length || this.d.keepsPort || !(await this.link.quitAgent())) return true;
+			if (!atSignIn || this.link.held.length || !(await this.link.quitAgent())) return true;
 			await this.backgroundOff();
 		}
 		return this.link.start();
@@ -356,6 +407,7 @@ export class FaxService {
 	/** The app was opened by the printer program's link: printouts wait for it. */
 	async woken(): Promise<void> {
 		this.d.info('fax.woken');
+		this.handoff.woken();
 		const systemId = this.d.activeSystem();
 		if (systemId) this.d.bringUp(systemId);
 		await this.refresh();
@@ -388,7 +440,8 @@ export class FaxService {
 			const signedOut = this.d.policyAllows() && this.d.settingOn();
 			if (!this.link.running && this.status.state === 'kept' && signedOut && !admin) return;
 			this.resuming = true;
-			let checkPrinter = this.link.running;
+			// A program at sign-in that no longer proves itself is let go, and found again below
+			let checkPrinter = this.link.running && (await this.link.proven());
 			if (!this.link.running && (!this.outChecked || this.status.state === 'kept')) {
 				if (!(await this.connect(false))) {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
@@ -444,7 +497,8 @@ export class FaxService {
 		this.draining = false;
 		this.resuming = !was || this.status.state !== 'ready';
 		if (!(await this.connect())) {
-			this.status = this.backgroundFailure?.state === 'elsewhere' ? this.backgroundFailure : { state: 'failed', message: 'the printer program did not start' };
+			const failure = this.backgroundFailure;
+			this.status = failure?.state === 'elsewhere' || failure?.state === 'port-taken' ? failure : { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
 		this.noteLost();
@@ -462,16 +516,21 @@ export class FaxService {
 		if (this.printoutsChanged) void this.readPrintouts();
 		this.status =
 			st.state === 'ready'
-				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background }
+				? { state: 'ready', name: st.name ?? PRINTER_NAME, background: this.link.background, ...(st.move ? { move: true } : {}) }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
-					: st.state === 'needs-admin' || st.state === 'no-spooler'
+					: st.state === 'set-up-again'
+						? { state: 'set-up-again', name: st.name ?? PRINTER_NAME }
+						: st.state === 'needs-admin' || st.state === 'no-spooler' || st.state === 'port-taken'
 						? { state: st.state }
 						: { state: 'missing' };
 		if (st.state === 'needs-admin' && !admin && !this.toldNeedsAdmin) {
 			this.toldNeedsAdmin = true;
 			this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_needs_admin'), () => this.d.openSettings());
 		}
+		// The printer from before works and waits for an administrator's step (P140b): said once, ever;
+		// after that Settings has the row and its action
+		if (st.state === 'ready' && st.move && !admin) this.tellMoveOnce(st.name ?? PRINTER_NAME);
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}
 
@@ -704,12 +763,14 @@ export class FaxService {
 		this.notify(PRINTER_NAME, count === 1 ? tr('desktop.fax_printouts_lost_one') : tr('desktop.fax_printouts_lost_other', { count }));
 	}
 
-	private notify(title: string, body: string, onClick?: () => void): void {
-		if (!Notification.isSupported()) return;
+	/** Shows a notification: false where the system has none. */
+	private notify(title: string, body: string, onClick?: () => void): boolean {
+		if (!Notification.isSupported()) return false;
 		const n = new Notification({ title, body, silent: this.d.quiet(), icon: this.d.icon() });
 		this.notes.add(n);
 		n.on('click', () => onClick?.());
 		n.on('close', () => this.notes.delete(n));
 		n.show();
+		return true;
 	}
 }

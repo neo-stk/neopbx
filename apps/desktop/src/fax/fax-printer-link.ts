@@ -15,7 +15,7 @@ import path from 'node:path';
 
 export interface PrinterStatus {
 	pending?: number;
-	state: 'ready' | 'missing' | 'needs-admin' | 'no-spooler' | 'off' | 'failed' | 'cancelled' | 'stuck' | 'kept';
+	state: 'ready' | 'missing' | 'needs-admin' | 'no-spooler' | 'off' | 'failed' | 'cancelled' | 'stuck' | 'kept' | 'port-taken' | 'set-up-again';
 	name?: string;
 	message?: string;
 	/** A new secret for the printer's address ("" when it was dropped), to keep in the system's key store */
@@ -24,6 +24,8 @@ export interface PrinterStatus {
 	waiting?: Waiting;
 	/** The program at sign-in: printouts the program before it held when it ended, until taken */
 	lost?: number;
+	/** Windows: the printer works and still writes into the earlier folder until an administrator moves it (P140b) */
+	move?: boolean;
 }
 
 /** What waited in the system's print queue when the program started. */
@@ -124,6 +126,8 @@ export class PrinterLink {
 	}
 
 	private attached = false;
+	/** An event stream of the program at sign-in is open: the program answers on its port while it lasts */
+	private streaming = false;
 	get background(): boolean {
 		return this.attached;
 	}
@@ -163,7 +167,34 @@ export class PrinterLink {
 		this.stopping = false;
 		this.wasRegistered = true;
 		this.events = null;
+		this.streaming = false;
 		return true;
+	}
+
+	/**
+	 * Whether the program at sign-in this link follows still answers on its
+	 * port (P149): true while its event stream is open, else after a fresh
+	 * proof. Otherwise the link lets go of it without a word sent to the
+	 * port, and the app finds the program again (agent.json).
+	 */
+	async proven(): Promise<boolean> {
+		if (!this.attached) return this.running;
+		if (this.streaming) return true;
+		if (this.base && (await provesToken(Number(new URL(this.base).port), this.token))) return true;
+		this.letGo();
+		return false;
+	}
+
+	/** Lets go of the program at sign-in that no longer proves itself: nothing of it is used. */
+	private letGo(): void {
+		if (!this.attached) return;
+		this.log('fax.agent_gone');
+		this.attached = false;
+		this.streaming = false;
+		this.base = '';
+		this.held = [];
+		this.events?.abort();
+		this.events = null;
 	}
 
 	/** Whether a print opens the app (P94's setting), or waits in the program at sign-in for the next start. */
@@ -281,6 +312,7 @@ export class PrinterLink {
 	stop(): void {
 		this.stopping = true;
 		this.attached = false;
+		this.streaming = false;
 		this.held = [];
 		this.agentVersion = '';
 		this.events?.abort();
@@ -292,6 +324,12 @@ export class PrinterLink {
 
 	private async call(p: string, init: RequestInit = {}): Promise<Response> {
 		if (!this.base) throw new Error('the fax printer is not running');
+		// The program at sign-in proves itself before every use while no event stream of it is open: it may
+		// have ended, and another program may answer on its port (P149)
+		if (this.attached && !this.streaming && !(await this.proven())) {
+			this.onEvent({ type: 'ended' });
+			throw new Error('the fax printer is not running');
+		}
 		return fetch(`${this.base}${p}`, {
 			...init,
 			redirect: 'error',
@@ -302,25 +340,20 @@ export class PrinterLink {
 
 	/** Follows the program's events until it ends. */
 	private async listen(): Promise<void> {
-		let again = false;
 		while (this.base && !this.stopping) {
-			// The program at sign-in proves itself again before each reconnect: once it ended, another
-			// program may answer on its port, and nothing is asked of or taken from that one
-			if (again && this.attached && !(await provesToken(Number(new URL(this.base).port), this.token))) {
-				this.log('fax.agent_gone');
-				this.attached = false;
-				this.base = '';
-				this.held = [];
-				this.events = null;
+			// The program at sign-in proves itself before the first request and before each reconnect: once it
+			// ended, another program may answer on its port, and nothing is asked of or taken from that one
+			if (this.attached && !(await this.proven())) {
 				this.onEvent({ type: 'ended' });
 				return;
 			}
-			again = true;
 			const ac = new AbortController();
 			this.events = ac;
 			try {
 				const res = await this.call('/events', { signal: ac.signal });
-				const reader = res.body!.getReader();
+				if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+				const reader = res.body.getReader();
+				if (this.attached) this.streaming = true;
 				let buf = '';
 				for (;;) {
 					const { value, done } = await reader.read();
@@ -342,6 +375,8 @@ export class PrinterLink {
 			} catch {
 				/* the program ended or restarts */
 			}
+			// Unproven from here on: nothing is read from the port until it proves itself again
+			this.streaming = false;
 			if (ac.signal.aborted) return;
 			await new Promise((r) => setTimeout(r, 1000));
 			if (ac.signal.aborted) return;

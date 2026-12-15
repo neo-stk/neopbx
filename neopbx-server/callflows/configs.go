@@ -472,6 +472,13 @@ func (c *checker) configs() {
 		case *ExtensionStatusConfig:
 			c.extension("extension_id", x.ExtensionID)
 			c.variable("variable", x.Variable, true, expr.String)
+		case *AgentLoginConfig:
+			if x.Action != "login" && x.Action != "logout" {
+				c.err(FindChoice, "action", nil)
+			}
+			if x.QueueID != "" && c.env.Queue != nil && !c.env.Queue(x.QueueID) {
+				c.err(FindQueue, "queue_id", nil)
+			}
 		case *QueueStatusConfig:
 			if c.required("queue_id", x.QueueID) && c.env.Queue != nil && !c.env.Queue(x.QueueID) {
 				c.err(FindQueue, "queue_id", nil)

@@ -139,6 +139,8 @@ func controlFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_held_by_other"
 	case errors.Is(err, engine.ErrTransferRefused):
 		code = "transfer_refused"
+	case errors.Is(err, engine.ErrRecordingNotStopped):
+		code = "recording_not_stopped"
 	case errors.Is(err, engine.ErrNotJoinable), errors.Is(err, engine.ErrAlreadyConnected):
 		code = "calls_not_joinable"
 	case errors.Is(err, engine.ErrStopped):

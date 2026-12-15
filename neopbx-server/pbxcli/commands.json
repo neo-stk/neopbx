@@ -1547,12 +1547,46 @@
     {
       "name": "settings mail",
       "summary": "Show the mail settings: server, connection, sender and which security notices go out.",
-      "description": "The password is never shown; password_set says whether one is stored. Changing the settings needs a step-up in the browser (Settings, Mail), which API tokens cannot do.",
+      "description": "The password is never shown; password_set says whether one is stored. neopbx settings mail-set changes the sender and the notices; the mail server itself is changed in the console.",
       "route": "GET /api/settings/mail",
       "permission": "server.config",
       "examples": [
         "neopbx settings mail",
         "neopbx settings mail --value configured"
+      ]
+    },
+    {
+      "name": "settings mail-set",
+      "summary": "Change the mail sender or which security notices go out.",
+      "description": "An API token can change the sender's address and name and the notice switches; settings you leave out stay as they are. The mail server, port, connection type, user name and password decide where password reset links go, so they are changed in the console only (Settings, Mail, after a step-up).",
+      "route": "PUT /api/settings/mail",
+      "permission": "server.config",
+      "merge": "data",
+      "flags": [
+        {
+          "name": "from-address",
+          "field": "from_address",
+          "in": "body",
+          "type": "string",
+          "help": "the sender's mail address"
+        },
+        {
+          "name": "from-name",
+          "field": "from_name",
+          "in": "body",
+          "type": "string",
+          "help": "the sender's name"
+        },
+        {
+          "name": "notices",
+          "in": "body",
+          "type": "json",
+          "help": "replace the security notice switches with a JSON object; omitted notices are on"
+        }
+      ],
+      "examples": [
+        "neopbx settings mail-set --from-address it@example.com --from-name 'Fernhill IT'",
+        "neopbx settings mail-set --notices '{\"new_sign_in\":false}'"
       ]
     },
     {
@@ -17935,7 +17969,7 @@
         "page",
         "pages_done",
         "pages",
-        "error",
+        "error_text",
         "next_attempt_at",
         "created_at"
       ],
@@ -18104,7 +18138,7 @@
     {
       "name": "fax show",
       "summary": "Show one fax and how far it got; --follow watches it until it ended.",
-      "description": "stage is queued, retry_wait, dialling, connected, sending, receiving, done, failed or cancelled. While it sends or receives, page is the page going over now and pages_done the pages that went over whole. A fax that waits for its next try names the reason in error, the time in next_attempt_at and its try as attempts + 1 of max_attempts. With --follow it prints a line at each change until the fax is done (exit 0), failed or cancelled (exit 1).",
+      "description": "stage is queued, retry_wait, dialling, connected, sending, receiving, done, failed or cancelled. While it sends or receives, page is the page going over now and pages_done the pages that went over whole. A fax that waits for its next try names the reason in error (its code) and error_text (in words), the time in next_attempt_at and its try as attempts + 1 of max_attempts. With --follow it prints a line at each change until the fax is done (exit 0), failed or cancelled (exit 1).",
       "route": "GET /api/faxes/{id}",
       "args": [
         {
@@ -18127,6 +18161,7 @@
           "rate_bps",
           "attempts",
           "error",
+          "error_text",
           "next_attempt_at"
         ]
       },
@@ -22717,10 +22752,6 @@
     {
       "route": "PATCH /api/settings/accounts",
       "reason": "Changing the sign-in settings needs a step-up in the browser; API tokens cannot use it. neopbx settings accounts shows them; on the server, neopbx local console-allow-from clear empties the allow list."
-    },
-    {
-      "route": "PUT /api/settings/mail",
-      "reason": "Changing the mail settings needs a step-up in the browser, because they hold a password; API tokens cannot use it. neopbx settings mail shows them."
     },
     {
       "route": "POST /api/auth/password-reset",

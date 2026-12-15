@@ -14,7 +14,8 @@
 			"safety_backup_id": null,
 			"error_code": null,
 			"error": null,
-			"uploads": []
+			"uploads": [],
+			"speech": null
 		},
 		"next_run_at": "2026-12-06T01:30:00.000Z",
 		"last_restore": null,

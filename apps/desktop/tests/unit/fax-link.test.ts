@@ -73,6 +73,13 @@ describe('the link to the printer program', () => {
 		expect(await runProgram(process.execPath, ['-e', 'process.exit(1)'])).toBe(false);
 	});
 
+	it('names the other computer a program at sign-in runs on, from its own answer only', async () => {
+		const answer = (stdout: string) => ['-e', `process.stdout.write(${JSON.stringify(stdout)}); process.exitCode = 6`];
+		expect(await runProgram(process.execPath, answer('{"background":"elsewhere","host":"pc-2"}\n'))).toEqual({ elsewhere: 'pc-2' });
+		expect(await runProgram(process.execPath, answer('not the program\n'))).toBe(false);
+		expect(await runProgram(process.execPath, answer('{"background":"elsewhere","host":""}\n'))).toBe(false);
+	});
+
 	it('starts the program, follows its events, and starts again after a stop', async () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-link-'));
 		const script = path.join(dir, 'fake.cjs');
@@ -304,3 +311,159 @@ describe('the link to the printer at sign-in', () => {
 	});
 });
 
+
+/** A program at sign-in on a port: it proves the token it was given and answers its channel. */
+async function agentServer(token: string, port = 0, onEvents?: (res: http.ServerResponse) => void) {
+	const srv = http.createServer((req, res) => {
+		const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
+		if (proof) {
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			return res.end(JSON.stringify({ proof: crypto.createHmac('sha256', token).update(`neopbx-fax-printer proof\n${proof[1]}`).digest('hex') }));
+		}
+		if (req.headers.authorization !== `Bearer ${token}`) {
+			res.writeHead(401);
+			return res.end('Unauthorized.');
+		}
+		if (req.url === '/app/events') {
+			res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+			onEvents?.(res);
+			return;
+		}
+		if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+		res.writeHead(200, { 'Content-Type': 'application/json' });
+		res.end(req.url?.startsWith('/app/printer') ? JSON.stringify({ state: req.method === 'POST' && req.url === '/app/printer' ? 'ready' : 'off', name: 'NeoPBX Fax' }) : '[]');
+	});
+	await new Promise<void>((r) => srv.listen(port, '127.0.0.1', r));
+	return { srv, port: (srv.address() as { port: number }).port };
+}
+
+/** Another program that takes a port: it answers everything and notes what it was asked. */
+async function stranger(port: number) {
+	const seen: string[] = [];
+	const srv = http.createServer((req, res) => {
+		seen.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`);
+		if (req.url === '/app/events') {
+			res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+			res.write('data: {"type":"printouts"}\n\n');
+			return;
+		}
+		if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+		res.writeHead(200, { 'Content-Type': 'application/json' });
+		res.end(req.url?.startsWith('/app/proof') ? `{"proof":"${'0'.repeat(64)}"}` : req.url === '/app/printouts' ? '[{"id":"0123456789abcdef","name":"Invoice","pages":1,"bytes":37,"received_at":"2026-12-15T08:00:00Z"}]' : '{"state":"ready"}');
+	});
+	await new Promise<void>((r) => srv.listen(port, '127.0.0.1', r));
+	return { srv, seen, used: () => seen.filter((l) => !l.startsWith('GET /app/proof?nonce=')) };
+}
+
+async function close(srv: http.Server) {
+	srv.closeAllConnections();
+	await new Promise<void>((r) => srv.close(() => r()));
+}
+
+describe('the printer at sign-in proves itself before every use (P149)', () => {
+	it('reads nothing from its port between the end of its events and the next proof', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-p2-'));
+		const real = await agentServer('tok');
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port: real.port, token: 'tok', version: 'b1' }));
+		const events: PrinterEvent[] = [];
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], (e) => events.push(e), () => undefined);
+		expect(await link.attach()).toBe(true);
+		await link.apply(true);
+		await new Promise((r) => setTimeout(r, 200));
+		await close(real.srv);
+		const other = await stranger(real.port);
+		try {
+			// Inside the second before the link would prove itself again
+			await expect(link.printouts()).rejects.toThrow();
+			await expect(link.tiff('0123456789abcdef')).rejects.toThrow();
+			expect(other.used()).toEqual([]);
+			expect(link.running).toBe(false);
+			expect(events.some((e) => e.type === 'ended')).toBe(true);
+		} finally {
+			await close(other.srv);
+		}
+	});
+
+	it('proves itself before the next use when it was followed without events (a kept queue)', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-p3-'));
+		const real = await agentServer('tok');
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port: real.port, token: 'tok', version: 'b1' }));
+		const events: PrinterEvent[] = [];
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], (e) => events.push(e), () => undefined);
+		expect(await link.attach()).toBe(true);
+		await link.apply(false, false, true);
+		await close(real.srv);
+		const other = await stranger(real.port);
+		try {
+			expect(await link.proven()).toBe(false);
+			expect(link.running).toBe(false);
+			await expect(link.apply(true)).rejects.toThrow();
+			await expect(link.printouts()).rejects.toThrow();
+			expect(other.used()).toEqual([]);
+		} finally {
+			await close(other.srv);
+		}
+	});
+
+	it('proves the program again once its event stream ended, also while the port still answers', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-stream-'));
+		let knows = 'tok';
+		const seen: string[] = [];
+		const srv = http.createServer((req, res) => {
+			seen.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`);
+			const proof = /^\/app\/proof\?nonce=([0-9a-f]+)$/.exec(req.url ?? '');
+			if (proof) {
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				return res.end(JSON.stringify({ proof: crypto.createHmac('sha256', knows).update(`neopbx-fax-printer proof\n${proof[1]}`).digest('hex') }));
+			}
+			if (req.url === '/app/events') {
+				res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+				// The stream ends a moment later; whatever answers after that no longer knows the token
+				setTimeout(() => {
+					knows = 'another';
+					res.end();
+				}, 200);
+				return;
+			}
+			if (req.url === '/app/printouts') res.setHeader('X-NeoPBX-Pending', '0');
+			res.writeHead(200, { 'Content-Type': 'application/json' });
+			res.end(req.url === '/app/printer' ? '{"state":"ready","name":"NeoPBX Fax"}' : '[]');
+		});
+		await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+		const port = (srv.address() as { port: number }).port;
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port, token: 'tok', version: 'b1' }));
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], () => undefined, () => undefined);
+		try {
+			expect(await link.attach()).toBe(true);
+			await link.apply(true);
+			await new Promise((r) => setTimeout(r, 500));
+			seen.length = 0;
+			await expect(link.printouts()).rejects.toThrow();
+			expect(seen.filter((l) => !l.startsWith('GET /app/proof?nonce='))).toEqual([]);
+		} finally {
+			await close(srv);
+		}
+	});
+
+	it('lets go of a program that restarted with a new token and follows the new one', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-p4-'));
+		const first = await agentServer('tok');
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 1, port: first.port, token: 'tok', version: 'b1' }));
+		const events: PrinterEvent[] = [];
+		link = new PrinterLink(path.join(dir, 'no-program'), dir, [], (e) => events.push(e), () => undefined);
+		expect(await link.attach()).toBe(true);
+		await link.apply(false, false, true);
+		// The system starts the program again: the same port, a new token
+		await close(first.srv);
+		const again = await agentServer('tok2', first.port);
+		fs.writeFileSync(path.join(dir, 'agent.json'), JSON.stringify({ pid: 2, port: again.port, token: 'tok2', version: 'b1' }));
+		try {
+			await expect(link.apply(true)).rejects.toThrow('the fax printer is not running');
+			expect(events.some((e) => e.type === 'ended')).toBe(true);
+			expect(await link.attach()).toBe(true);
+			expect((await link.apply(true)).state).toBe('ready');
+		} finally {
+			await close(again.srv);
+		}
+	});
+});

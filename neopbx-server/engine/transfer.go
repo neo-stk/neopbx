@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -48,13 +49,17 @@ import (
 
 // The errors of the call control requests.
 var (
-	ErrNotParty         = errors.New("engine: the extension has no part in this call")
-	ErrNotAnswered      = errors.New("engine: the call is not answered")
-	ErrNotTwoParties    = errors.New("engine: the call has more than two parties")
-	ErrHeldByOther      = errors.New("engine: another party holds the call")
-	ErrTransferRefused  = errors.New("engine: the number cannot be reached from this extension")
-	ErrNotJoinable      = errors.New("engine: these calls cannot be joined")
-	ErrAlreadyConnected = errors.New("engine: both calls are the same")
+	ErrNotParty        = errors.New("engine: the extension has no part in this call")
+	ErrNotAnswered     = errors.New("engine: the call is not answered")
+	ErrNotTwoParties   = errors.New("engine: the call has more than two parties")
+	ErrHeldByOther     = errors.New("engine: another party holds the call")
+	ErrTransferRefused = errors.New("engine: the number cannot be reached from this extension")
+	// ErrRecordingNotStopped refuses a transfer, a park, a join or a
+	// merge: the call's recording could not be stopped, and nobody else
+	// joins a call that is still being recorded for the parties before.
+	ErrRecordingNotStopped = errors.New("engine: the recording could not be stopped, so nobody else can join the call yet")
+	ErrNotJoinable         = errors.New("engine: these calls cannot be joined")
+	ErrAlreadyConnected    = errors.New("engine: both calls are the same")
 )
 
 // The leg results of transfers.
@@ -74,11 +79,30 @@ func (e *Engine) phoneTransfer(ev asterisk.ChannelTransfer) {
 		// Asterisk repeats the event with the state the engine reported.
 		return
 	}
-	x, ok := e.legs[ev.Channel.ID]
-	if !ok || x.call.ended {
+	if x, ok := e.legs[ev.Channel.ID]; !ok || x.call.ended {
 		e.declineTransfer(ev.Channel.ID)
 		return
 	}
+	// A change of parties may wait for a recording to stop; it then runs
+	// again, from the lookup of the leg on (guarded): a phone that hung up
+	// meanwhile has its transfer refused.
+	e.guarded(context.Background(), func() error {
+		x, ok := e.legs[ev.Channel.ID]
+		if !ok || x.call.ended {
+			return ErrCallNotFound
+		}
+		return e.phoneTransferOf(x, ev)
+	}, func(err error) {
+		if err != nil {
+			e.log.Info("a phone's transfer was refused", "channel", ev.Channel.ID, "destination", ev.Destination, "err", err)
+			e.declineTransfer(ev.Channel.ID)
+		}
+		e.saveDirty()
+	})
+}
+
+// phoneTransferOf carries out the transfer of x's phone.
+func (e *Engine) phoneTransferOf(x *Leg, ev asterisk.ChannelTransfer) error {
 	c := x.call
 	var err error
 	switch {
@@ -102,11 +126,7 @@ func (e *Engine) phoneTransfer(ev asterisk.ChannelTransfer) {
 	default:
 		err = ErrNotJoinable
 	}
-	if err != nil {
-		c.Logger().Info("a phone's transfer was refused", "leg", x.Channel, "destination", ev.Destination, "err", err)
-		e.declineTransfer(ev.Channel.ID)
-	}
-	e.saveDirty()
+	return err
 }
 
 // declineTransfer tells a phone its transfer did not happen; it keeps its
@@ -150,11 +170,14 @@ func (c *Call) blindTransfer(x *Leg, number string, phone bool) error {
 // plannedTransfer is a blind transfer whose target is resolved and which
 // the transferring extension may make; carryOut hands the call over.
 type plannedTransfer struct {
-	c      *Call
-	x, r   *Leg
-	u      Extension
-	d      Decision
-	number string
+	c    *Call
+	x, r *Leg
+	u    Extension
+	d    Decision
+	// guarded: the PartyGuards were asked before (join, for a
+	// consultation that still rings).
+	guarded bool
+	number  string
 }
 
 // planTransfer resolves number for a blind transfer of x's call and checks
@@ -203,11 +226,38 @@ func (c *Call) planTransfer(x *Leg, number string, except *Call) (*plannedTransf
 		if reason := c.outsideRefusal(u, d.Number, except); reason != "" {
 			return nil, fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}
+		if except != nil {
+			// The ringing call ends before the first call dials: one
+			// trunk of the decision must take the first call then, or
+			// the transfer would lose both (#1237).
+			if reason := c.noUsableTrunk(d, except); reason != "" {
+				return nil, fmt.Errorf("%w: %s", ErrTransferRefused, reason)
+			}
+		}
 	case DecideEmergency:
 	default:
 		return nil, ErrTransferRefused
 	}
 	return &plannedTransfer{c: c, x: x, r: r, u: u, d: d, number: number}, nil
+}
+
+// noUsableTrunk says why no trunk of d would take the call now, not
+// counting the legs of except, or "" when one would.
+func (c *Call) noUsableTrunk(d Decision, except *Call) string {
+	why := "no_trunk"
+	for _, choice := range d.Trunks {
+		if choice.Skipped != "" {
+			continue
+		}
+		reason := c.e.trunkUnusableExcept(c, choice.TrunkID, false, except)
+		if reason == "" {
+			return ""
+		}
+		if why == "no_trunk" {
+			why = reason
+		}
+	}
+	return why
 }
 
 // carryOut makes the planned transfer. phone says the transfer came from
@@ -218,6 +268,16 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		return ErrNotParty
 	}
 	f := c.e.features()
+	// The destination resolves for a call someone else hands on (P147a):
+	// a resolver that refuses such calls sees it. A refused transfer
+	// leaves the call as it was.
+	was, taken := c.handedOn, false
+	c.handedOn = true
+	defer func() {
+		if !taken {
+			c.handedOn = was
+		}
+	}()
 	var app Application
 	switch d.Kind {
 	case DecideInternal:
@@ -226,7 +286,9 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 			rg.SetRingTimeout(f.TransferRingTimeout)
 		}
 	case DecideOutbound:
-		if reason := c.AdmitOutside(u, d.Number); reason != "" {
+		// Asked without counting it yet: the record names the outside
+		// number only once the transfer is taken
+		if reason := c.outsideRefusal(u, d.Number, nil); reason != "" {
 			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
 		}
 		app = newOutboundDial(d, false)
@@ -236,10 +298,31 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	if app == nil {
 		return ErrTransferRefused
 	}
+	if !t.guarded {
+		if err := c.beforePartyChange(d.Kind == DecideEmergency); err != nil {
+			// The parties stay as they are: the companions look at them
+			// again
+			refusedChange(err, c)
+			return err
+		}
+	}
+	if d.Kind == DecideOutbound {
+		if reason := c.AdmitOutside(u, d.Number); reason != "" {
+			c.partiesChanged()
+			return fmt.Errorf("%w: %s", ErrTransferRefused, reason)
+		}
+	}
 
 	// The transfer is taken.
+	taken = true
 	if phone {
 		c.progress(x, asterisk.TransferAnswered)
+	}
+	if d.Kind == DecideEmergency && !c.rec.Emergency {
+		// The call goes to an emergency number: it is an emergency call
+		// while the emergency service is on it (P138b)
+		c.becomeEmergency()
+		c.Logger().Warn("emergency call by transfer", "number", c.e.loggable(d.Number), "extension", u.Number)
 	}
 	c.closeSegment(string(LegTransferred))
 	c.letGo(x, LegTransferred)
@@ -337,6 +420,11 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		if err != nil {
 			return err
 		}
+		if err := c1.beforePartyChange(t.d.Kind == DecideEmergency); err != nil {
+			refusedChange(err, c1)
+			return err
+		}
+		t.guarded = true
 		y.Result = LegTransferred
 		c2.syncLeg(y)
 		c2.End(OutcomeCancelled, EndedByCaller, asterisk.CauseNormal)
@@ -354,6 +442,23 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	if merge {
 		result = LegMerged
 	}
+	// Joining an emergency call, or bringing one in, is an emergency for
+	// both calls: never held back or refused.
+	emergency := c1.rec.Emergency || c2.rec.Emergency
+	err1 := c1.beforePartyChange(emergency)
+	if err1 != nil && !errors.Is(err1, errStopPending) {
+		refusedChange(err1, c1)
+		return err1
+	}
+	if err := c2.beforePartyChange(emergency); err != nil {
+		// The first call's recording ended for nothing: its companions
+		// look at its parties again
+		refusedChange(err, c1, c2)
+		return err
+	}
+	if err1 != nil {
+		return err1
+	}
 	if phone {
 		c1.progress(x, asterisk.TransferAnswered)
 	}
@@ -361,18 +466,29 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)
 	c1.adopt(r2)
+	c1.handedOn = true
+	if c2.rec.Emergency && !c1.rec.Emergency {
+		// The first call now talks with the emergency service: it is an
+		// emergency call while the service is on it (P138b)
+		c1.becomeEmergency()
+		c1.Logger().Warn("emergency call by transfer", "from", c2.ID)
+	}
 	if c2.helpLine {
 		// The help line joins the first call: it keeps no number, ends its
 		// recording and the calls that listen to it (decision P86).
 		c1.markHelpLine()
 	}
+	if c2.StringValue(ValueRecording) == "yes" {
+		// Whoever said yes in the second call keeps it in the first; it
+		// covers them and nobody else
+		asked, _ := c2.Value(ValueRecordingAsked).([]string)
+		mine, _ := c1.Value(ValueRecordingAsked).([]string)
+		c1.SetValue(ValueRecordingAsked, append(slices.Clone(mine), asked...))
+	}
 	if c2.StringValue(ValueRecording) == "no" {
 		// A caller who said no to recording keeps it in the call they
 		// move into
 		c1.SetValue(ValueRecording, "no")
-	}
-	if c1.trunk == "" && c2.trunk != "" && r2.Trunk != "" {
-		c1.trunk, c1.trunkDept = c2.trunk, c2.trunkDept
 	}
 	c1.presentAs(r2)
 	if err := c1.addToBridge(r2); err != nil {

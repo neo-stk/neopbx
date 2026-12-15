@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -134,6 +135,54 @@ func appGone(dir string) bool {
 	}
 	_, err = os.Stat(app)
 	return os.IsNotExist(err)
+}
+
+// appGoneDays is on how many different days a start of the program at
+// sign-in must have found the app missing, with no start finding it in
+// between, before the printer goes with it (P149, P149a): a start with a
+// wrong clock adds one day at most.
+const appGoneDays = 14
+
+func appMissingFile(dir string) string { return filepath.Join(dir, "agent", "app-missing") }
+
+// appMissingDays reports whether the app is missing now, and on how many
+// different days a start found it missing since a start last found it: a
+// start that finds it forgets. The days are the computer's calendar days.
+func appMissingDays(dir string, now time.Time) (int, bool) {
+	if !appGone(dir) {
+		_ = os.Remove(appMissingFile(dir))
+		return 0, false
+	}
+	b, _ := os.ReadFile(appMissingFile(dir))
+	days := []string{}
+	for _, line := range strings.Split(string(b), "\n") {
+		if _, err := time.Parse(time.DateOnly, strings.TrimSpace(line)); err == nil && !slices.Contains(days, strings.TrimSpace(line)) {
+			days = append(days, strings.TrimSpace(line))
+		}
+	}
+	if today := now.Format(time.DateOnly); !slices.Contains(days, today) {
+		days = append(days, today)
+	}
+	// Enough to decide: the newest days only
+	if len(days) > 2*appGoneDays {
+		days = days[len(days)-2*appGoneDays:]
+	}
+	_ = faxprinter.WriteOwnFile(appMissingFile(dir), []byte(strings.Join(days, "\n")+"\n"))
+	return len(days), true
+}
+
+// jobsWait reports whether prints wait in the printer's queue, or whether
+// that cannot be told: either way the printer stays.
+func jobsWait(dir string, st faxprinter.State) bool {
+	if !st.Registered && st.Queue == "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		ids, err := faxprinter.WindowsQueue(func() string { return cmp.Or(st.Queue, faxprinter.PrinterName) }).Waiting()
+		return err != nil || len(ids) > 0
+	}
+	w := control(dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Waiting()
+	return w == nil || w.Count > 0
 }
 
 type agentInfo struct {
@@ -468,6 +517,11 @@ func leaveWithApp(dir string) bool {
 	st, err := faxprinter.LoadState(dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone, and the printer's state cannot be read:", err)
+		return false
+	}
+	// Prints that wait stay with their printer, for the app when it comes back
+	if jobsWait(dir, st) {
+		fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone; its fax printer stays while prints wait in it")
 		return false
 	}
 	// A printer that never went into the system has nothing there to take out

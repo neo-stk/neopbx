@@ -419,13 +419,18 @@ func TestTrunkCallsMove(t *testing.T) {
 	if len(dials) != 1 || dials[0].Number != "+4917623125999" {
 		t.Fatalf("dials %+v", dials)
 	}
-	if st, _ := h.eng.TrunkStates(context.Background()); st["1"].Calls != 1 {
-		t.Errorf("the call counts %d times on its trunk", st["1"].Calls)
+	// The call holds two legs on carrier A now, the caller's and the
+	// mobile's, and each takes a channel there (#1236).
+	if st, _ := h.eng.TrunkStates(context.Background()); st["1"].Calls != 2 {
+		t.Errorf("the call counts %d times on its trunk, want 2", st["1"].Calls)
 	}
 	h.carrierA.Answer()
 	h.settle()
 	if h.a2.Calls() != 0 {
 		t.Fatal("a2 still has the call")
+	}
+	if st, _ := h.eng.TrunkStates(context.Background()); st["1"].Calls != 2 {
+		t.Errorf("after the move the call counts %d times on its trunk, want 2", st["1"].Calls)
 	}
 	rec := h.call("c1")
 	if n := len(rec.Segments); rec.Segments[n-2].Kind != SegmentMove || rec.Segments[n-2].TrunkID != "1" {

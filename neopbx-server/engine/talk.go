@@ -23,6 +23,11 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if leg == nil || !leg.Gone || !c.isParty(leg) {
 		return
 	}
+	if m := c.move; m != nil && m.from == leg && m.awaiting {
+		// The person moves the call and hung up the old device while the
+		// move waits for a recording to stop: the move takes over
+		return
+	}
 	c.dropParty(leg)
 	if len(c.parties) >= 2 {
 		if leg == c.caller {
@@ -43,6 +48,11 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			c.stopBridgeMOH()
 			c.holder = nil
 			c.notifyCompanions()
+			if c.ended {
+				// A companion ended the call: nothing goes on, and its
+				// record keeps whom it was for
+				return
+			}
 			c.publish(LiveCallChanged)
 			c.sendTo(ref)
 			return

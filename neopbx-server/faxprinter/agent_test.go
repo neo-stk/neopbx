@@ -12,12 +12,11 @@ import (
 	"time"
 )
 
-// Without an app, the program at sign-in's mode decides what a print does
-// (P145): with "Take printouts while NeoPBX is closed" off it takes the
-// print itself, offered and never opened at the app's next start; signed
-// out of every phone system the print waits in the queue and nothing opens
-// the app; otherwise the print waits and the app is opened. The mode
-// outlives the program.
+// Without an app the program at sign-in takes no print (P149): it waits in
+// the queue, offered at the app's next start. The mode decides only whether
+// the app is opened: with "Open NeoPBX when something is printed" off, or
+// signed out of every phone system, nothing opens it. The mode outlives
+// the program.
 func TestWithoutTheAppTheModeDecidesWhatAPrintDoes(t *testing.T) {
 	dir := t.TempDir()
 	s, jobs := startServer(t, 10<<20)
@@ -59,20 +58,13 @@ func TestWithoutTheAppTheModeDecidesWhatAPrintDoes(t *testing.T) {
 		}
 	}
 
-	// Off: the program takes it, as an offer
+	// Off: the print waits in the queue, where a log-out does not lose it, and nothing opens the app
 	setOpenApp(false)
-	if st := print(); st != statusOK {
-		t.Fatalf("taken alone: 0x%04x", st)
+	if st := print(); st != statusServerBusy {
+		t.Fatalf("setting off: 0x%04x", st)
 	}
-	for deadline := time.Now().Add(5 * time.Second); len(jobs.List()) == 0 && time.Now().Before(deadline); {
-		time.Sleep(10 * time.Millisecond)
-	}
-	list := jobs.List()
-	if len(list) != 1 || list[0].Delivery == nil || !list[0].Delivery.OfferOnly {
-		t.Fatalf("taken alone: %+v", list)
-	}
-	if n := wokenNow(); n != 0 {
-		t.Fatalf("the app was opened %d times with the setting off", n)
+	if n := wokenNow(); n != 0 || len(jobs.List()) != 0 {
+		t.Fatalf("setting off: woken %d times, %d printouts taken", n, len(jobs.List()))
 	}
 	if m := LoadAgentMode(dir); m.OpenApp || m.SignedOut {
 		t.Fatalf("the mode was not kept: %+v", m)
@@ -86,7 +78,7 @@ func TestWithoutTheAppTheModeDecidesWhatAPrintDoes(t *testing.T) {
 	if st := print(); st != statusServerBusy {
 		t.Fatalf("signed out: 0x%04x", st)
 	}
-	if n := wokenNow(); n != 0 || len(jobs.List()) != 1 {
+	if n := wokenNow(); n != 0 || len(jobs.List()) != 0 {
 		t.Fatalf("signed out: woken %d times, %d printouts", n, len(jobs.List()))
 	}
 
@@ -103,47 +95,24 @@ func TestWithoutTheAppTheModeDecidesWhatAPrintDoes(t *testing.T) {
 	if st := print(); st != statusServerBusy {
 		t.Fatalf("signed in: 0x%04x", st)
 	}
-	if n := wokenNow(); n != 1 || len(jobs.List()) != 1 {
+	if n := wokenNow(); n != 1 || len(jobs.List()) != 0 {
 		t.Fatalf("signed in: woken %d times, %d printouts", n, len(jobs.List()))
 	}
 }
 
-// The jobs held when a program ended are noted per queue, added up, and
-// forgotten once released; the files go with the printer.
-func TestHeldJobsAreNotedUntilReleased(t *testing.T) {
+// The mode goes with the printer.
+func TestTheModeGoesWithThePrinter(t *testing.T) {
 	dir := t.TempDir()
-	if _, ok := LoadHeldJobs(dir); ok {
-		t.Fatal("held jobs in an empty folder")
-	}
-	if err := SaveHeldJobs(dir, HeldJobs{Queue: "NeoPBX_Fax", IDs: []int32{7, 3}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := SaveHeldJobs(dir, HeldJobs{Queue: "NeoPBX_Fax", IDs: []int32{3, 9}}); err != nil {
-		t.Fatal(err)
-	}
-	h, ok := LoadHeldJobs(dir)
-	if !ok || fmt.Sprint(h.IDs) != "[3 7 9]" {
-		t.Fatalf("%v %+v", ok, h)
-	}
-	if fi, err := os.Stat(filepath.Join(dir, heldJobsFile)); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("not the account's only: %v %v", fi, err)
-	}
-	// Another queue's list replaces it: its jobs are another queue's
-	if err := SaveHeldJobs(dir, HeldJobs{Queue: "NeoPBX_Fax_clara", IDs: []int32{1}}); err != nil {
-		t.Fatal(err)
-	}
-	if h, _ := LoadHeldJobs(dir); h.Queue != "NeoPBX_Fax_clara" || fmt.Sprint(h.IDs) != "[1]" {
-		t.Fatalf("%+v", h)
-	}
 	if err := SaveAgentMode(dir, AgentMode{SignedOut: true}); err != nil {
 		t.Fatal(err)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, agentModeFile)); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("not the account's only: %v %v", fi, err)
 	}
 	if err := Forget(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{heldJobsFile, agentModeFile} {
-		if _, err := os.Stat(filepath.Join(dir, f)); !os.IsNotExist(err) {
-			t.Fatalf("%s stayed after Forget", f)
-		}
+	if _, err := os.Stat(filepath.Join(dir, agentModeFile)); !os.IsNotExist(err) {
+		t.Fatal("the mode stayed after Forget")
 	}
 }

@@ -3,6 +3,7 @@ package faxprinter
 import (
 	"bytes"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/png"
 	"io"
@@ -69,8 +70,12 @@ func (f *fakeCUPSD) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if i, j := strings.Index(uri, "//"), strings.Index(uri, "@"); i >= 0 && j > i {
 				uri = uri[:i+2] + uri[j+1:]
 			}
-			groups = append(groups, Group{Tag: tagPrinter, Attrs: []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
-				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}})
+			attrs := []Attr{aName("printer-name", name), aText("printer-info", q["printer-info"]), aURI("device-uri", uri),
+				aName("requesting-user-name-allowed", q["requesting-user-name-allowed"])}
+			if hold := q["job-hold-until-default"]; hold != "" {
+				attrs = append(attrs, aKw("job-hold-until-default", hold))
+			}
+			groups = append(groups, Group{Tag: tagPrinter, Attrs: attrs})
 		}
 		answer(statusOK, groups...)
 		return
@@ -361,6 +366,53 @@ func TestWindowsReportsRedirectedProfileBeforeCheckingFolders(t *testing.T) {
 	}
 }
 
+// psBalanced reports whether a PowerShell script's brackets pair up outside
+// its quoted strings: a script that does not parse runs nothing at all.
+func psBalanced(script string) error {
+	var stack []rune
+	pairs := map[rune]rune{')': '(', '}': '{', ']': '['}
+	var quote rune
+	for i, r := range script {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '\'' || r == '"':
+			quote = r
+		case r == '(' || r == '{' || r == '[':
+			stack = append(stack, r)
+		case pairs[r] != 0:
+			if len(stack) == 0 || stack[len(stack)-1] != pairs[r] {
+				return fmt.Errorf("unpaired %q at %d: %q", r, i, script[max(0, i-60):min(len(script), i+20)])
+			}
+			stack = stack[:len(stack)-1]
+		}
+	}
+	if len(stack) != 0 || quote != 0 {
+		return fmt.Errorf("%d brackets open, quote %q", len(stack), quote)
+	}
+	return nil
+}
+
+func TestTheWindowsScriptsParse(t *testing.T) {
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	reg := Registration{SID: "S-1-5-21-1", User: "o'brien"}
+	add, err := WindowsAddScript("NeoPBX Fax", "NeoPBX Fax (o'brien)", spool, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remove, err := windowsRemoveScript(spool, reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, script := range map[string]string{"add": add, "remove": remove, "list": windowsListScript} {
+		if err := psBalanced(script); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	sddl, err := PrinterSDDL("S-1-5-21-1-2-3-1001")
 	// The account prints and may delete its printer (SD), nothing more; nobody else prints
@@ -370,7 +422,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	if _, err := PrinterSDDL("S-1-5-21; rm"); err == nil {
 		t.Error("a bad identifier")
 	}
-	spool := `C:\Users\clara\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf`
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
 	script, err := WindowsAddScript("NeoPBX Fax", "NeoPBX Fax (o'brien)", spool, Registration{SID: "S-1-5-21-1", User: "o'brien", Port: 23456, Secret: testSecret})
 	if err != nil || !strings.Contains(script, "'NeoPBX Fax (o''brien)'") || !strings.Contains(script, "-DriverName 'Microsoft Print To PDF' -PortName $port") ||
 		!strings.Contains(script, "-PermissionSDDL") {
@@ -379,6 +431,16 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	remove, err := windowsRemoveScript(spool, Registration{SID: "S-1-5-21-1"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// P140: set-up only ever into the local AppData; removal also takes a printer from before, in the roaming one
+	if !strings.Contains(script, "$port = SpoolOf 'S-1-5-21-1' "+PSQuote(spool)+" $false") || !strings.Contains(remove, "$port = SpoolOf 'S-1-5-21-1' "+PSQuote(spool)+" $true") ||
+		!strings.Contains(script, "$parts = @('AppData', 'Local', 'NeoPBX', 'fax-printer', 'spool')") ||
+		!strings.Contains(script, "  if ($port -ne $expected -and $old) {\n    $parts = @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')") {
+		t.Fatalf("where the elevated step lets the printer write: %s", script)
+	}
+	// The port of the printer from before goes with the set-up, once no printer uses it
+	if !strings.Contains(script, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(script, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
+		t.Fatal(script)
 	}
 	for what, s := range map[string]string{"add": script, "remove": remove} {
 		// The elevated step takes the port from the account's profile, refuses junctions, and only acts
@@ -402,9 +464,31 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		t.Fatal(script)
 	}
 	// Removal goes by the account's port and its own security descriptor, never by a name
-	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "$_.SecurityIdentifier.Value -eq 'S-1-5-21-1'") ||
+	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "if (-not (IsAccounts $p 'S-1-5-21-1'))") ||
+		!strings.Contains(remove, "$_.SecurityIdentifier.Value -eq $sid") ||
 		!strings.Contains(remove, "([int64]$_.AccessMask -band 0x10008) -eq 0x10008") || strings.Contains(remove, "Get-Printer -Name") {
 		t.Fatal(remove)
+	}
+	// #1722 A3: every elevated step, removal too, tries the old port again once nothing uses it
+	if !strings.Contains(remove, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(remove, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
+		t.Fatalf("the removal leaves the old port: %s", remove)
+	}
+	// #1722 A6: the move takes only a NeoPBX Fax printer, and an inherit-only ACE of the account does not make
+	// a printer the account's
+	if !strings.Contains(script, "$moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ") ||
+		!strings.Contains(script, "-and ([int]$_.AceFlags -band 8) -eq 0 -and") {
+		t.Fatalf("the move's choice of printer: %s", script)
+	}
+	// P140b: the account's printer from before is pointed at the local folder, never deleted and added
+	// again, and only one whose descriptor is the account's; any other goes the way of a new set-up
+	repoint := "  if ($moving) {\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
+		"    Set-Printer -Name $moving.Name -PortName $port\n    Set-Printer -Name $moving.Name -PermissionSDDL "
+	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_ 'S-1-5-21-1' }) | Select-Object -First 1") ||
+		!strings.Contains(script, "$_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf'") {
+		t.Fatalf("the move: %s", script)
+	}
+	if i, j := strings.Index(script, "if ($moving) {"), strings.Index(script, "Remove-Printer -Name $name"); i < 0 || j < i || !strings.Contains(script[i:j], "} else {") {
+		t.Fatalf("the moved printer could be removed: %s", script)
 	}
 	if _, err := windowsRemoveScript(spool, Registration{SID: "S-1-5; rm"}); err == nil {
 		t.Error("a bad identifier for removal")
@@ -980,7 +1064,7 @@ func TestWindowsJobsWaitInTheSpoolerUntilAnAppIsThere(t *testing.T) {
 	ready, knocks := false, 0
 	sp := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: q, Tick: 5 * time.Millisecond,
 		Ready: func() bool { mu.Lock(); defer mu.Unlock(); return ready },
-		Knock: func() { mu.Lock(); knocks++; mu.Unlock() },
+		Knock: func() bool { mu.Lock(); knocks++; mu.Unlock(); return true },
 		Render: func(pdf, out string) ([]string, error) {
 			f := filepath.Join(out, "page-0000.png")
 			return []string{f}, os.WriteFile(f, page, 0o600)
@@ -1014,7 +1098,7 @@ func TestWindowsWakesTheAppIfItLeftWhileTheSpoolerWasWriting(t *testing.T) {
 			defer queue.mu.Unlock()
 			return len(queue.jobs) != 0
 		},
-		Knock: sync.OnceFunc(func() { close(woke) }),
+		Knock: func() bool { closeOnce(woke); return true },
 		Render: func(string, string) ([]string, error) {
 			close(rendered)
 			return nil, ErrSpoolTooManyPages
@@ -1048,7 +1132,7 @@ func TestWindowsHoldsNewPrintsWhileAFileWaitsForTheApp(t *testing.T) {
 	queue := &fakeSpooler{file: file}
 	knocked := make(chan struct{})
 	spool := &Spool{Queue: queue, Jobs: NewJobs(), File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
-		Ready: func() bool { return false }, Knock: sync.OnceFunc(func() { close(knocked) }),
+		Ready: func() bool { return false }, Knock: func() bool { closeOnce(knocked); return true },
 		Render: func(string, string) ([]string, error) { return nil, ErrSpoolTooManyPages }}
 	stop, stopped := make(chan struct{}), make(chan struct{})
 	go func() { spool.Run(stop); close(stopped) }()
@@ -1079,7 +1163,7 @@ func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 		for name, port := range map[string]string{"NeoPBX_Fax": "23456", "NeoPBX_Fax_clara": "23457"} {
 			queues.queues[name] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:" + port + "/ipp/print"}
 		}
-		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print"}
+		queues.queues["NeoPBX_Fax_bob"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23458/ipp/print", "job-hold-until-default": "indefinite"}
 		registered := true
 		secret := testSecret
 		cups := adminsOf(queues, socket)
@@ -1099,5 +1183,14 @@ func TestSwitchOffRemovesEveryQueueForTheAccount(t *testing.T) {
 		if err != nil || len(remaining) != 1 || !remaining[0].For("bob") {
 			t.Errorf("saved %q: wrong queues left: %v, %v", saved, remaining, err)
 		}
+	}
+}
+
+// closeOnce closes a channel unless it is closed.
+func closeOnce(c chan struct{}) {
+	select {
+	case <-c:
+	default:
+		close(c)
 	}
 }
