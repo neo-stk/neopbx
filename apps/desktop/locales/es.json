@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} sigue entre las impresoras de este ordenador: tu cuenta no puede quitarla.",
 	"desktop.fax_remove": "Quitar la impresora",
 	"desktop.fax_state_needs_admin": "Un administrador añade una vez la impresora de fax para tu cuenta.",
+	"desktop.fax_state_port_taken": "Otro programa usa el puerto de la impresora de fax. Configura la impresora para moverla a un puerto libre.",
 	"desktop.fax_state_no_spooler": "Este ordenador no tiene sistema de impresión. Instala CUPS para usar la impresora de fax.",
 	"desktop.fax_state_profile_mismatch": "Para usar la impresora de fax, inicia NeoPBX sin --profile o pide al administrador que use la carpeta local AppData.",
 	"desktop.fax_state_signed_out": "La impresora aparece en cuanto inicias sesión en una centralita desde la que puedes enviar faxes.",

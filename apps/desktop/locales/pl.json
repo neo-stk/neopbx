@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} nadal jest wśród drukarek tego komputera: twoje konto nie może jej usunąć.",
 	"desktop.fax_remove": "Usuń drukarkę",
 	"desktop.fax_state_needs_admin": "Administrator raz dodaje drukarkę faksu dla twojego konta.",
+	"desktop.fax_state_port_taken": "Inny program używa portu drukarki faksu. Skonfiguruj drukarkę, aby przenieść ją na wolny port.",
 	"desktop.fax_state_no_spooler": "Ten komputer nie ma systemu drukowania. Zainstaluj CUPS, aby używać drukarki faksu.",
 	"desktop.fax_state_profile_mismatch": "Aby korzystać z drukarki faksowej, uruchom NeoPBX bez opcji --profile lub poproś administratora o użycie lokalnego folderu AppData.",
 	"desktop.fax_state_signed_out": "Drukarka pojawi się, gdy zalogujesz się w systemie telefonicznym, z którego możesz wysyłać faksy.",

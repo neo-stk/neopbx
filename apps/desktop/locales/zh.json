@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} 仍在这台电脑的打印机中：你的账户无权移除它。",
 	"desktop.fax_remove": "移除打印机",
 	"desktop.fax_state_needs_admin": "管理员会为你的账户添加一次传真打印机。",
+	"desktop.fax_state_port_taken": "另一个程序正在使用传真打印机的端口。请设置打印机，将其移到空闲端口。",
 	"desktop.fax_state_no_spooler": "这台电脑没有打印系统。请安装 CUPS 以使用传真打印机。",
 	"desktop.fax_state_profile_mismatch": "要使用传真打印机，请在启动 NeoPBX 时省略 --profile，或请管理员使用本地 AppData 文件夹。",
 	"desktop.fax_state_signed_out": "登录到可以发送传真的电话系统后，打印机就会出现。",

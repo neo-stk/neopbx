@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} is still in this computer's printers: your account may not remove it.",
 	"desktop.fax_remove": "Remove the printer",
 	"desktop.fax_state_needs_admin": "An administrator adds the fax printer for your account once.",
+	"desktop.fax_state_port_taken": "Another program uses the fax printer's port. Set up the printer to move it to a free port.",
 	"desktop.fax_state_no_spooler": "This computer has no print system. Install CUPS to use the fax printer.",
 	"desktop.fax_state_profile_mismatch": "To use the fax printer, start NeoPBX without --profile or ask your administrator to use the local AppData folder.",
 	"desktop.fax_state_signed_out": "The printer appears once you are signed in to a phone system where you may send faxes.",

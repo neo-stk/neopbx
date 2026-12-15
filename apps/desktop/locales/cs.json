@@ -116,6 +116,7 @@
 	"desktop.fax_state_stuck": "{name} je stále mezi tiskárnami tohoto počítače: tvůj účet ji nesmí odebrat.",
 	"desktop.fax_remove": "Odebrat tiskárnu",
 	"desktop.fax_state_needs_admin": "Správce přidá faxovou tiskárnu pro tvůj účet jednou.",
+	"desktop.fax_state_port_taken": "Port faxové tiskárny používá jiný program. Nastavte tiskárnu, aby se přesunula na volný port.",
 	"desktop.fax_state_no_spooler": "Tento počítač nemá tiskový systém. Nainstalujte CUPS, abyste mohli používat faxovou tiskárnu.",
 	"desktop.fax_state_profile_mismatch": "Chceš-li používat faxovou tiskárnu, spusť NeoPBX bez --profile nebo požádej správce, aby nastavil místní složku AppData.",
 	"desktop.fax_state_signed_out": "Tiskárna se objeví, jakmile se přihlásíte do telefonního systému, ze kterého smíte odesílat faxy.",

@@ -108,14 +108,67 @@ describe('the printer at sign-in', () => {
 		expect(ran).toHaveLength(0);
 	});
 
-	it('reports a failed background start even when the foreground printer works', async () => {
+	it('says another program uses the port when the printer at sign-in runs and nothing there proves itself, and leaves it on', async () => {
 		const app = service(true);
 		vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(false);
-		vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
-		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		const start = vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+		const apply = vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
 		await app.refresh();
-		expect(app.printerStatus().state).toBe('storage-error');
-		expect(ran.map((args) => args[1])).toEqual(['on', 'off']);
+		expect(app.printerStatus().state).toBe('port-taken');
+		expect(ran.map((args) => args[1])).toEqual(['on']);
+		expect(start).not.toHaveBeenCalled();
+		expect(apply).not.toHaveBeenCalled();
+	});
+
+	it('says another program uses the port when the program at sign-in says so', async () => {
+		const app = service(true);
+		vi.spyOn(PrinterLink.prototype, 'attach').mockResolvedValue(true);
+		vi.spyOn(PrinterLink.prototype, 'running', 'get').mockReturnValue(true);
+		vi.spyOn(PrinterLink.prototype, 'background', 'get').mockReturnValue(true);
+		vi.spyOn(PrinterLink.prototype, 'proven').mockResolvedValue(true);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'port-taken' });
+		await app.refresh();
+		expect(app.printerStatus().state).toBe('port-taken');
+		expect(ran.map((args) => args[1])).not.toContain('off');
+	});
+
+	it('finds the program at sign-in again when the one it followed stopped proving itself', async () => {
+		const app = service(true, vi.fn(), () => true, true);
+		let attached = false;
+		const attach = vi.spyOn(PrinterLink.prototype, 'attach').mockImplementation(async () => (attached = true));
+		vi.spyOn(PrinterLink.prototype, 'running', 'get').mockImplementation(() => attached);
+		vi.spyOn(PrinterLink.prototype, 'background', 'get').mockImplementation(() => attached);
+		vi.spyOn(PrinterLink.prototype, 'proven').mockImplementation(async () => attached);
+		vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+		vi.spyOn(PrinterLink.prototype, 'setMode').mockResolvedValue();
+		await app.refresh();
+		expect(attach).toHaveBeenCalledOnce();
+		// The link let go of it (a restart with a new token, another program on its port)
+		attached = false;
+		(app as unknown as { onEvent(e: { type: 'ended' }): void }).onEvent({ type: 'ended' });
+		await vi.waitFor(() => expect(attach).toHaveBeenCalledTimes(2));
+		await vi.waitFor(() => expect(app.printerStatus().state).toBe('ready'));
+		expect(ran.map((args) => args[1])).not.toContain('off');
+	});
+
+	it('with the setting off on Linux and macOS leaves the program at sign-in on its port', async () => {
+		for (const keepsPort of [true, false]) {
+			const app = service(true, vi.fn(), () => false, keepsPort);
+			let attached = false;
+			vi.spyOn(PrinterLink.prototype, 'attach').mockImplementation(async () => (attached = true));
+			vi.spyOn(PrinterLink.prototype, 'running', 'get').mockImplementation(() => attached);
+			vi.spyOn(PrinterLink.prototype, 'background', 'get').mockImplementation(() => attached);
+			vi.spyOn(PrinterLink.prototype, 'proven').mockResolvedValue(true);
+			const quit = vi.spyOn(PrinterLink.prototype, 'quitAgent').mockImplementation(async () => { attached = false; return true; });
+			vi.spyOn(PrinterLink.prototype, 'start').mockResolvedValue(true);
+			vi.spyOn(PrinterLink.prototype, 'apply').mockResolvedValue({ state: 'ready' });
+			vi.spyOn(PrinterLink.prototype, 'setMode').mockResolvedValue();
+			await app.refresh();
+			expect.soft(quit, `keepsPort ${keepsPort}`).toHaveBeenCalledTimes(keepsPort ? 0 : 1);
+			expect.soft(ran.map((args) => args[1]).includes('off'), `keepsPort ${keepsPort}`).toBe(!keepsPort);
+			vi.restoreAllMocks();
+			ran.length = 0;
+		}
 	});
 
 	it('is not turned on by a start while signed out of every system, and is turned off', async () => {
