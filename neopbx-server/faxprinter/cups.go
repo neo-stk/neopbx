@@ -425,7 +425,7 @@ func (c *CUPS) own(user string) string {
 		return ""
 	}
 	for _, q := range qs {
-		if len(q.Allowed) == 1 && q.For(user) {
+		if q.faxPortFor(user) != 0 {
 			return q.Name
 		}
 	}

@@ -392,18 +392,28 @@ func TestLiveChatMessagesStayText(t *testing.T) {
 		if len(got) != 1 || got[0].Text != want || got[0].VisitorName != `<img src=x onerror=alert(1)>` {
 			t.Errorf("delivered %+v", got)
 		}
-		// The agent's answer reaches the waiting poll.
+		// The agent's answer reaches the visitor's poll. A poll waits only
+		// 300 ms here, so on a busy machine it can end before the answer
+		// is stored: the visitor polls again, as the widget does, until the
+		// answer is there.
 		sid := sessionID(t, db, token)
 		done := make(chan answer, 1)
 		go func() {
-			done <- v.plain("POST", "/widget/v1/w/"+key+"/poll", map[string]any{"token": token, "after_id": m.data()["id"]})
+			var p answer
+			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+				p = v.plain("POST", "/widget/v1/w/"+key+"/poll", map[string]any{"token": token, "after_id": m.data()["id"]})
+				if msgs, _ := p.data()["messages"].([]any); p.status != 200 || len(msgs) > 0 {
+					break
+				}
+			}
+			done <- p
 		}()
 		time.Sleep(50 * time.Millisecond)
 		if err := lc.svc.Reply(context.Background(), sid, "Mira Novak", "Mira", "Hello <i>there</i>", 0); err != nil {
 			t.Fatal(err)
 		}
 		p := <-done
-		msgs := p.data()["messages"].([]any)
+		msgs, _ := p.data()["messages"].([]any)
 		if len(msgs) != 1 || msgs[0].(map[string]any)["text"] != "Hello <i>there</i>" || msgs[0].(map[string]any)["author"] != "Mira" {
 			t.Errorf("poll %s", p.raw)
 		}

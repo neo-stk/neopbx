@@ -58,7 +58,7 @@ func Templates() []Template {
 			{ID: "shop", Type: TypeHTTP, X: 40, Y: 480, Config: cfg(HTTPConfig{Method: "GET",
 				URL:     "https://shop.example/api/orders/{{order}}",
 				Headers: []Header{{Name: "Authorization", Value: "Bearer {{secret.api_key}}"}}, TimeoutMS: 3000, MaxBytes: 65536,
-				Status: "status", Extract: []Extract{{Variable: "state", Path: "state"}}})},
+				Status: "status", Extract: []Extract{{Variable: "state", Path: "state"}}, WhileWaiting: items()})},
 			{ID: "shipped", Type: TypeCondition, X: 40, Y: 640, Config: cfg(ConditionConfig{Branches: []Branch{
 				{ID: "shipped", Label: "", When: "state == 'shipped'"}}})},
 			{ID: "on_its_way", Type: TypeDisconnect, X: 40, Y: 800, Config: cfg(DisconnectConfig{Prompts: items("flow.order_shipped")})},
@@ -146,7 +146,7 @@ func Templates() []Template {
 		Nodes: []Node{
 			{ID: "start", Type: TypeStart, X: 40, Y: 40, Config: cfg(StartConfig{})},
 			{ID: "lookup", Type: TypeLookup, X: 40, Y: 180, Config: cfg(LookupConfig{Provider: "phonebook", Number: "caller.number",
-				NameVariable: "name", CompanyVariable: "company"})},
+				NameVariable: "name", CompanyVariable: "company", WhileWaiting: items()})},
 			{ID: "known", Type: TypeTransfer, X: 40, Y: 340, Config: cfg(TransferConfig{Target: "destination"})},
 			{ID: "welcome", Type: TypePlay, X: 320, Y: 340, Config: cfg(PlayConfig{Prompts: items("general.thank_you_for_calling")})},
 			{ID: "front_desk", Type: TypeTransfer, X: 320, Y: 480, Config: cfg(TransferConfig{Target: "destination"})},

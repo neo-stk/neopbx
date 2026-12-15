@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Một trong các thông báo không tồn tại.",
     "mail_password_required": "Nhập lại mật khẩu khi bạn đổi máy chủ, cổng hoặc tên người dùng. Mật khẩu đã lưu chỉ được gửi tới máy chủ mà nó được nhập cho.",
     "mail_port_invalid": "Cổng phải là số từ 1 đến 65535.",
+    "mail_relay_needs_console": "Mã API chỉ có thể thay đổi người gửi và thông báo. Hãy thay đổi máy chủ thư, cổng, kiểu kết nối, tên người dùng và mật khẩu trong bảng điều khiển.",
     "mail_security_invalid": "Kết nối phải là STARTTLS, TLS hoặc không mã hóa.",
     "mail_template_key_invalid": "Văn bản này không thuộc email này.",
     "mail_template_no_variables": "Văn bản này không được dùng biến.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Bản ghi này không có âm thanh để chép lời.",
     "speech_query_invalid": "Hãy nhập từ 2 đến 200 ký tự để tìm.",
     "speech_queue_full": "Có quá nhiều tác vụ giọng nói đang chờ. Hãy thử lại sau.",
+    "speech_rate_limited": "Bạn đã yêu cầu nhiều bản chép lời hoặc bản tóm tắt. Hãy đợi vài phút rồi thử lại.",
     "speech_service_failed": "Dịch vụ giọng nói không trả lời như mong đợi (trạng thái {status}).",
     "speech_service_not_set": "Chưa thiết lập dịch vụ giọng nói nào. Hãy nhập địa chỉ trước.",
     "speech_setting_invalid": "Cài đặt giọng nói {field} không hợp lệ.",
@@ -2230,7 +2232,8 @@
       "variable": "Giữ trong",
       "variables": "Gửi kèm các biến này",
       "waiting_variable": "Lưu số người gọi đang chờ vào",
-      "when": "Khi nào"
+      "when": "Khi nào",
+      "while_waiting": "Phát trong khi chờ"
     },
     "figures_30": "Cuộc gọi trong 30 ngày qua",
     "figures_7": "Cuộc gọi trong 7 ngày qua",
@@ -2647,7 +2650,8 @@
       "ways": "Đi tiếp đến đâu",
       "webhook_event": "Báo webhook {event}",
       "webhook_event_none": "Báo webhook (chưa có tên)",
-      "went_on_at": "Tiếp tục ở {step}."
+      "went_on_at": "Tiếp tục ở {step}.",
+      "while_waiting": "Trong khi chờ, nói {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -3042,6 +3046,7 @@
     "outcome_cancelled": "Đã hủy",
     "outcome_failed": "Thất bại",
     "outcome_in_progress": "Đang diễn ra",
+    "outcome_interrupted": "Máy chủ đã khởi động lại",
     "outcome_no_answer": "Không trả lời",
     "outcome_no_route": "Không có tuyến",
     "outcome_self_call": "Số máy lẻ của chính mình",
@@ -6465,6 +6470,14 @@
       "dock_where_text": "Hai bên màn hình này đều có màn hình khác. Hãy chọn màn hình và cạnh.",
       "enrol_account_note": "Hãy chắc rằng bạn tin tưởng hệ thống điện thoại này trước khi tiếp tục. Máy tính này sẽ đăng nhập vào tài khoản đã tạo mã.",
       "enrol_replace_note": "Máy tính này đã đăng nhập {account} trên hệ thống điện thoại này. Tiếp tục sẽ thay thế lần đăng nhập đó.",
+      "fax_not_saved": "Không thể lưu cài đặt máy in. Hãy thiết lập lại máy in.",
+      "fax_popup_add": "Thêm trang",
+      "fax_popup_another": "Đã nhận thêm một bản in",
+      "fax_popup_cancelled": "Đã hủy in.",
+      "fax_popup_getting": "Đang tải trang",
+      "fax_popup_more": "Tùy chọn khác",
+      "fax_printouts_lost_one": "1 bản in bị mất khi NeoPBX đóng. Hãy in lại.",
+      "fax_printouts_lost_other": "{count} bản in bị mất khi NeoPBX đóng. Hãy in lại.",
       "fax_printouts_waiting_one": "1 bản in đang chờ",
       "fax_printouts_waiting_other": "{count} bản in đang chờ",
       "fax_quit_back": "Quay lại",
@@ -6480,6 +6493,7 @@
       "fax_state_needs_admin": "Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.",
       "fax_state_no_spooler": "Máy tính này không có hệ thống in. Hãy cài CUPS để dùng máy in fax.",
       "fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",
+      "fax_state_profile_mismatch": "Máy in fax không dùng được thư mục NeoPBX lưu dữ liệu. Hãy liên hệ quản trị viên.",
       "fax_state_ready": "{name} đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.",
       "fax_state_signed_out": "Máy in sẽ xuất hiện khi bạn đăng nhập vào một hệ thống điện thoại cho phép bạn gửi fax.",
       "fax_state_stuck": "Tài khoản của bạn không thể xóa {name}. Hãy nhờ quản trị viên xóa máy in này trong phần cài đặt máy in của máy tính.",
@@ -9846,6 +9860,19 @@
       "more_schedule": "Thêm tùy chọn sao lưu",
       "more_system": "Thêm cài đặt hệ thống",
       "retention_targets": "Thời hạn lưu giữ và đích sao chép"
+    },
+    "call_flow_limits": {
+      "applies": "Áp dụng từ tin nhắn tiếp theo.",
+      "description": "Vượt quá giới hạn, luồng không gửi gì thêm cho đến khi hết giờ hoặc hết ngày, và bản ghi cuộc gọi ghi lại điều đó. Mọi tin nhắn mà luồng thử gửi đều được tính, kể cả tin không được chuyển đến.",
+      "invalid": "Nhập số nguyên từ 1 đến {max}.",
+      "mails_per_flow_hour": "Email mỗi luồng mỗi giờ",
+      "mails_per_recipient_day": "Email đến một địa chỉ mỗi phòng ban mỗi ngày",
+      "more": "Tin nhắn từ luồng cuộc gọi",
+      "posts_per_flow_hour": "Bài đăng trò chuyện nhóm và sự kiện webhook mỗi luồng mỗi giờ",
+      "range": "Từ 1 đến {max}. Máy chủ mới dùng {default}.",
+      "sms_per_flow_hour": "SMS mỗi luồng mỗi giờ",
+      "sms_per_recipient_day": "SMS đến một số mỗi phòng ban mỗi ngày",
+      "title": "Tin nhắn từ luồng cuộc gọi"
     },
     "calling": {
       "applies_now": "Áp dụng ngay",

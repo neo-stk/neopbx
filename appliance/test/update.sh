@@ -110,8 +110,8 @@ code=$(tr -d '\r' <"$work/serial.log" | sed -n 's/^Setup code for the first owne
 c=$(post /api/setup "{\"username\":\"owner\",\"password\":\"$password\",\"setup_code\":\"$code\"}")
 [[ $c == 20? ]] || fail "the setup answered $c: $(cat "$work/answer")"
 sign_in
-updates | grep -q '"install_kind":"appliance"' || fail "the server is not the VM image's install: $(updates)"
-updates | grep -q '"can_upload":true' || fail "the page offers no upload: $(updates)"
+updates | grep '"install_kind":"appliance"' >/dev/null || fail "the server is not the VM image's install: $(updates)"
+updates | grep '"can_upload":true' >/dev/null || fail "the page offers no upload: $(updates)"
 pass "$old runs as the VM image, the owner signs in"
 
 step "a broken $new rolls back by itself"
@@ -143,7 +143,7 @@ pass "$new answers and is connected to Asterisk after $(($(date +%s) - started))
 [[ $seen == *install* ]] || fail "the page never showed the install step"
 sign_in
 wait_for "the page says the update installed" 120 outcome_is installed
-updates | grep -q "\"previous_version\":\"$old\"" || fail "the page offers no way back to $old: $(updates)"
+updates | grep "\"previous_version\":\"$old\"" >/dev/null || fail "the page offers no way back to $old: $(updates)"
 pass "the owner signs in with the same password, the page offers to go back to $old"
 
 step "Go back to $old"

@@ -279,6 +279,48 @@ func TestCUPSQueueNames(t *testing.T) {
 	}
 }
 
+func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
+	reg := Registration{SID: "S-1-5-21-1"}
+	script, err := WindowsAddScript(PrinterName, "NeoPBX Fax (clara)", "printout.pdf", reg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := PrinterSDDL(reg.SID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	added, set := false, false
+	for _, line := range strings.Split(script, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "Add-Printer ") && strings.Contains(line, "-PermissionSDDL "+PSQuote(descriptor)) {
+			added = true
+		}
+		// A descriptor given at creation is not enough: it is set again exactly, and a printer whose rights
+		// could not be set goes again
+		if added && strings.HasPrefix(line, "try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(descriptor)+" } catch { Remove-Printer -Name $name") {
+			set = true
+		}
+	}
+	if !added || !set {
+		t.Fatalf("the printer would keep other rights than the account's (created with them %v, set exactly %v)", added, set)
+	}
+}
+
+func TestWindowsReportsRedirectedProfileBeforeCheckingFolders(t *testing.T) {
+	script, err := WindowsAddScript(PrinterName, "NeoPBX Fax (clara)", `D:\other\printout.pdf`, Registration{SID: "S-1-5-21-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := strings.Index(script, "if ($port -ne $expected) { throw 'profile_mismatch' }")
+	if check < 0 || check > strings.Index(script, "Get-Item -LiteralPath") || !strings.Contains(script, "Write-Output 'FAILED profile_mismatch'; exit 2") {
+		t.Fatal("a redirected profile must give a specific error even if the local spool folder is missing")
+	}
+	status := statusOf(readResult("FAILED profile_mismatch\r\n", "", 2))
+	if status.State != StateFailed || status.Message != "profile_mismatch" {
+		t.Fatalf("redirected profile: %+v", status)
+	}
+}
+
 func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	sddl, err := PrinterSDDL("S-1-5-21-1-2-3-1001")
 	// The account prints and may delete its printer (SD), nothing more; nobody else prints
@@ -301,8 +343,8 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	for what, s := range map[string]string{"add": script, "remove": remove} {
 		// The elevated step takes the port from the account's profile, refuses junctions, and only acts
 		// when the app writes there: neither the folder the app names nor its state can steer it
-		if !strings.Contains(s, `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\`) || !strings.Contains(s, "$port = SpoolOf 'S-1-5-21-1'") ||
-			!strings.Contains(s, "[IO.FileAttributes]::ReparsePoint") || !strings.Contains(s, "if ($port -ne '"+spool+"') { throw") {
+		if !strings.Contains(s, `HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\`) || !strings.Contains(s, "$port = SpoolOf 'S-1-5-21-1' "+PSQuote(spool)) ||
+			!strings.Contains(s, "[IO.FileAttributes]::ReparsePoint") || !strings.Contains(s, "if ($port -ne $expected) { throw") {
 			t.Fatalf("%s: %s", what, s)
 		}
 		// It makes no folder: the account's own process does, before elevating
@@ -582,10 +624,12 @@ func TestAPrinterThatCannotBeRemovedIsSaidToBeStuck(t *testing.T) {
 // fakeSpooler holds jobs as Windows' spooler holds the fax printer's: a
 // released job is written into the one file, over whatever is there.
 type fakeSpooler struct {
-	mu      sync.Mutex
-	file    string
-	jobs    []uint32
-	content map[uint32]string
+	mu          sync.Mutex
+	submitted   map[uint32]time.Time
+	snapshotErr error
+	file        string
+	jobs        []uint32
+	content     map[uint32]string
 	// linger keeps a written job in the queue, paused again, until Done
 	// takes it out, as Windows keeps a restarted job a while
 	linger bool
@@ -596,6 +640,8 @@ type fakeSpooler struct {
 	// slow writes a job in two parts, as a restarted job is written
 	slow    bool
 	printed map[uint32]bool
+	// holds counts the calls that hold the queue
+	holds int
 }
 
 func (f *fakeSpooler) Printed(id uint32) (bool, error) {
@@ -622,9 +668,30 @@ func (f *fakeSpooler) Done(id uint32) error {
 	return nil
 }
 
-func (f *fakeSpooler) Hold(uint32) error { return nil }
+func (f *fakeSpooler) Hold(uint32) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holds++
+	return nil
+}
+
+func (f *fakeSpooler) held() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.holds
+}
 
 func (f *fakeSpooler) HoldAll() error { return nil }
+
+func (f *fakeSpooler) Snapshot() (map[uint32]time.Time, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	entries := make(map[uint32]time.Time)
+	for id := range f.content {
+		entries[id] = f.submitted[id]
+	}
+	return entries, f.snapshotErr
+}
 
 func (f *fakeSpooler) Waiting() ([]uint32, error) {
 	f.mu.Lock()
@@ -778,7 +845,7 @@ func (r *retryingSpooler) retry(stop <-chan struct{}) {
 // back, and come out as two printouts.
 func TestJobsPrintedWhileTheAppWasClosedComeOutOneByOne(t *testing.T) {
 	dir := t.TempDir()
-	page := pngPage(t, framedPage(8.27, 11.69, SpoolDPI, 1))
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
 	jobs := NewJobs()
 	ev, done := jobs.Subscribe()
 	defer done()
@@ -787,8 +854,14 @@ func TestJobsPrintedWhileTheAppWasClosedComeOutOneByOne(t *testing.T) {
 	stop := make(chan struct{})
 	defer close(stop)
 	go q.retry(stop)
+	var drawn []string
 	sp := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Queue: q, Tick: 5 * time.Millisecond,
 		Render: func(pdf, out string) ([]string, error) {
+			data, err := os.ReadFile(pdf)
+			if err != nil {
+				return nil, err
+			}
+			drawn = append(drawn, string(data))
 			f := filepath.Join(out, "page-0000.png")
 			return []string{f}, os.WriteFile(f, page, 0o600)
 		}}
@@ -799,6 +872,9 @@ func TestJobsPrintedWhileTheAppWasClosedComeOutOneByOne(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatalf("%d printouts of 2", len(jobs.List()))
 		}
+	}
+	if len(jobs.List()) != 2 || strings.Join(drawn, ",") != "%PDF one,%PDF two" {
+		t.Fatalf("%d printouts, drawn %q", len(jobs.List()), drawn)
 	}
 }
 

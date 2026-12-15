@@ -127,6 +127,23 @@
      "data": {
       "items": [
        {
+        "action": "webcaller.credentials_issued",
+        "actor_id": "<id>",
+        "actor_name": "e2e_user",
+        "at": "<time>",
+        "department_id": "<id>",
+        "details": {
+         "expires_at": "<time>"
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "<id>",
+        "target_type": "device",
+        "via": "session"
+       },
+       {
         "action": "meeting.created",
         "actor_id": "<id>",
         "actor_name": "e2e_user",
@@ -147,7 +164,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 1
+      "total": 2
      },
      "success": true
     }
@@ -223,7 +240,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_manager",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -412,7 +429,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_group_admin",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -601,7 +618,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_receptionist",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -790,7 +807,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_user",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -1127,7 +1144,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_system_admin",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -1445,7 +1462,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_manager",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -1634,7 +1651,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_group_admin",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },
@@ -1823,7 +1840,7 @@
         "actor_id": "<id>",
         "actor_name": "e2e_receptionist",
         "at": "<time>",
-        "department_id": null,
+        "department_id": "<id>",
         "details": {
          "expires_at": "<time>"
         },

@@ -589,6 +589,7 @@
     "mail_notice_invalid": "其中一个通知不存在。",
     "mail_password_required": "更改主机、端口或用户名时，请重新输入密码。已保存的密码只会发送到当初为其输入的服务器。",
     "mail_port_invalid": "端口必须是 1 到 65535 之间的数字。",
+    "mail_relay_needs_console": "API 令牌只能更改发件人和通知。请在控制台中更改邮件服务器、端口、连接类型、用户名和密码。",
     "mail_security_invalid": "连接必须是 STARTTLS、TLS 或无。",
     "mail_template_key_invalid": "此文本不属于这封邮件。",
     "mail_template_no_variables": "此文本不能使用变量。",
@@ -984,6 +985,7 @@
     "speech_not_playable": "此录音没有可转写的音频。",
     "speech_query_invalid": "请输入 2 到 200 个字符进行搜索。",
     "speech_queue_full": "等待中的语音任务太多。请稍后再试。",
+    "speech_rate_limited": "你已请求生成多份转写文本或摘要。请等待几分钟后重试。",
     "speech_service_failed": "语音服务没有按预期响应（状态 {status}）。",
     "speech_service_not_set": "尚未设置语音服务。请先输入其地址。",
     "speech_setting_invalid": "语音设置 {field} 无效。",
@@ -2230,7 +2232,8 @@
       "variable": "保存到",
       "variables": "一并发送这些变量",
       "waiting_variable": "把等待的来电者数量存入",
-      "when": "时机"
+      "when": "时机",
+      "while_waiting": "等待时播放"
     },
     "figures_30": "最近 30 天的通话",
     "figures_7": "最近 7 天的通话",
@@ -2647,7 +2650,8 @@
       "ways": "接下来去哪里",
       "webhook_event": "告诉 Webhook {event}",
       "webhook_event_none": "告诉 Webhook（还没有名称）",
-      "went_on_at": "从 {step} 继续。"
+      "went_on_at": "从 {step} 继续。",
+      "while_waiting": "等待时朗读{what}"
     },
     "target_option": "{name}（{id}）",
     "template": {
@@ -3042,6 +3046,7 @@
     "outcome_cancelled": "已取消",
     "outcome_failed": "失败",
     "outcome_in_progress": "进行中",
+    "outcome_interrupted": "服务器已重启",
     "outcome_no_answer": "未接听",
     "outcome_no_route": "无路由",
     "outcome_self_call": "自己的分机",
@@ -6465,6 +6470,14 @@
       "dock_where_text": "此屏幕两侧都连着其他显示器。请选择屏幕和边缘。",
       "enrol_account_note": "继续之前，请确认你信任此电话系统。此电脑将登录到创建该代码的账户。",
       "enrol_replace_note": "此电脑已在此电话系统上登录了 {account}。继续将替换该登录。",
+      "fax_not_saved": "无法保存打印机设置。请重新设置打印机。",
+      "fax_popup_add": "添加页面",
+      "fax_popup_another": "又收到了一份打印件",
+      "fax_popup_cancelled": "打印已取消。",
+      "fax_popup_getting": "正在获取页面",
+      "fax_popup_more": "更多选项",
+      "fax_printouts_lost_one": "NeoPBX 关闭时丢失了 1 份打印件。请重新打印。",
+      "fax_printouts_lost_other": "NeoPBX 关闭时丢失了 {count} 份打印件。请重新打印。",
       "fax_printouts_waiting_one": "1 份打印件等待中",
       "fax_printouts_waiting_other": "{count} 份打印件等待中",
       "fax_quit_back": "返回",
@@ -6480,6 +6493,7 @@
       "fax_state_needs_admin": "你的账户不能添加打印机。管理员可以允许一次。",
       "fax_state_no_spooler": "这台电脑没有打印系统。请安装 CUPS 以使用传真打印机。",
       "fax_state_policy_off": "管理员已关闭传真打印机。",
+      "fax_state_profile_mismatch": "传真打印机无法使用 NeoPBX 存放数据的文件夹。请联系管理员。",
       "fax_state_ready": "{name} 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。",
       "fax_state_signed_out": "登录到可以发送传真的电话系统后，打印机就会出现。",
       "fax_state_stuck": "你的账户无法移除 {name}。请管理员在此电脑的打印机设置中移除它。",
@@ -9846,6 +9860,19 @@
       "more_schedule": "更多备份选项",
       "more_system": "更多系统设置",
       "retention_targets": "保留期限与复制目标"
+    },
+    "call_flow_limits": {
+      "applies": "从下一条消息起生效。",
+      "description": "超出限制后，流程在这一小时或这一天结束前不再发送任何内容，通话记录会注明这一点。流程尝试发送的每条消息都计数，未送达的也一样。",
+      "invalid": "请输入 1 到 {max} 之间的整数。",
+      "mails_per_flow_hour": "每个流程每小时的邮件",
+      "mails_per_recipient_day": "每个部门每天发往同一地址的邮件",
+      "more": "呼叫流程消息",
+      "posts_per_flow_hour": "每个流程每小时的团队聊天帖子和 webhook 事件",
+      "range": "1 到 {max}。新服务器为 {default}。",
+      "sms_per_flow_hour": "每个流程每小时的短信",
+      "sms_per_recipient_day": "每个部门每天发往同一号码的短信",
+      "title": "来自呼叫流程的消息"
     },
     "calling": {
       "applies_now": "立即生效",

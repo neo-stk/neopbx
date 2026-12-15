@@ -65,6 +65,36 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 	routeutil.Fail(w, r, http.StatusNotFound, "api_errors.account_not_found", "account_not_found")
 }
 
+func auditAccount(r *http.Request, tx *store.Tx, account int64, entry auditlog.Entry) error {
+	ctx := r.Context()
+	rows, err := tx.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, account)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var departments []int64
+	for rows.Next() {
+		var department int64
+		if err := rows.Scan(&department); err != nil {
+			return err
+		}
+		departments = append(departments, department)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(departments) == 0 {
+		departments = []int64{0}
+	}
+	for _, department := range departments {
+		entry.DepartmentID = department
+		if err := auditlog.Write(ctx, tx, authn.Actor(r), entry); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // target reads the account of the path that the permission reaches; it
 // answers 404 for an account the actor may not see, so ids cannot be
 // probed.
@@ -485,7 +515,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			details["email_changed"] = p.Email != a.Email
 			details["email_confirmed"] = confirmed
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.updated", TargetType: "account", TargetID: routeutil.IDText(a.ID),
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.updated", TargetType: "account", TargetID: routeutil.IDText(a.ID),
 			Details: details})
 	})
 	if errors.Is(err, authn.ErrEmailConfirmedElsewhere) {
@@ -525,11 +555,11 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := lifecycle.Delete(ctx, tx, a.ID); err != nil {
+		if err := auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.deleted", TargetType: "account",
+			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"username": a.Username}}); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.deleted", TargetType: "account",
-			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"username": a.Username}})
+		return lifecycle.Delete(ctx, tx, a.ID)
 	})
 	if err != nil {
 		if signin.AccountError(w, r, err) {
@@ -554,7 +584,7 @@ func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
 		if err := lifecycle.Disable(ctx, tx, a.ID, h.a.Now()); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.disabled", TargetType: "account", TargetID: routeutil.IDText(a.ID)})
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.disabled", TargetType: "account", TargetID: routeutil.IDText(a.ID)})
 	})
 	if err != nil {
 		if signin.AccountError(w, r, err) {
@@ -579,7 +609,7 @@ func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 		if err := lifecycle.Enable(ctx, tx, a.ID, h.a.Now()); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.enabled", TargetType: "account", TargetID: routeutil.IDText(a.ID)})
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.enabled", TargetType: "account", TargetID: routeutil.IDText(a.ID)})
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "enable", err)
@@ -622,7 +652,7 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 		if err := lifecycle.SetSystemRole(ctx, tx, a.ID, in.Role, h.a.Now()); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.system_role_changed", TargetType: "account",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.system_role_changed", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"from": a.SystemRole, "to": in.Role}})
 	})
 	if err != nil {
@@ -669,7 +699,7 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.password_link_created", TargetType: "account",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.password_link_created", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"mailed": out.MailQueued}})
 	})
 	if err != nil {
@@ -702,7 +732,7 @@ func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.second_factor_removed", TargetType: "account", TargetID: routeutil.IDText(a.ID),
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.second_factor_removed", TargetType: "account", TargetID: routeutil.IDText(a.ID),
 			Details: map[string]any{"passkeys_removed": removed}})
 	})
 	if err != nil {
@@ -876,7 +906,7 @@ func (h *handlers) endSessions(w http.ResponseWriter, r *http.Request) {
 		if n, err = h.a.Sessions().DeleteAccount(ctx, tx, a.ID, 0); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.sessions_ended", TargetType: "account",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.sessions_ended", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"sessions": n}})
 	})
 	if err != nil {
@@ -914,7 +944,7 @@ func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, sid); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "session.ended", TargetType: "session",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "session.ended", TargetType: "session",
 			TargetID: routeutil.IDText(sid), Details: map[string]any{"account_id": routeutil.IDText(a.ID)}})
 	})
 	if err != nil {
@@ -958,7 +988,7 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 		if err := access.SetPanelRows(ctx, tx, access.AccountSubject(a.ID), in.Sections); err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.panel_access_changed", TargetType: "account",
+		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.panel_access_changed", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"sections": in.Sections}})
 	})
 	if errors.Is(err, access.ErrUnknownSection) || errors.Is(err, access.ErrUnknownLevel) {

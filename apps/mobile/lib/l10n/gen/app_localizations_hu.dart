@@ -1596,6 +1596,32 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Oldalak hozzáadása';
+
+  @override
+  String get desktopFaxPopupAnother => 'Újabb nyomtatás érkezett';
+
+  @override
+  String get desktopFaxPopupCancelled => 'A nyomtatás megszakadt.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Oldalak betöltése';
+
+  @override
+  String get desktopFaxPopupMore => 'További lehetőségek';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki újra.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki őket újra.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 nyomat vár';
 
   @override
@@ -1646,6 +1672,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'A rendszergazda kikapcsolta a faxnyomtatót.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'A faxnyomtató nem tudja használni azt a mappát, ahol a NeoPBX az adatait tárolja. Fordulj a rendszergazdához.';
 
   @override
   String desktopFaxStateReady(String name) {

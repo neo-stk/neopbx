@@ -154,6 +154,8 @@ func TestQueueWaitDoesNotUseTheFallbackFlowsTime(t *testing.T) {
 	setup.RunInEngine = func(config *engine.Config) func(*engine.Engine) {
 		start := attach(config)
 		config.Destinations.Register(callflows.Kind, runtime)
+		// A goodbye that never plays says why in the log (#1643)
+		tracePlays(t, config)
 		return start
 	}
 	pbx := startWith(t, setup, runtime)

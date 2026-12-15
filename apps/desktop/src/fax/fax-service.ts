@@ -21,7 +21,7 @@ import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
 import { PrintoutHandoff, readPrintoutDone, type PrintoutsEvent } from './fax-handoff.ts';
 import { PrinterLink, type PrinterEvent, type PrinterStatus, type Waiting } from './fax-printer-link.ts';
-import type { FaxPrinterStatus, FaxSystemView } from './fax-view.ts';
+import { faxSetupFailure, type FaxPrinterStatus, type FaxSystemView } from './fax-view.ts';
 
 export type { FaxPrinterStatus };
 
@@ -99,7 +99,9 @@ export class FaxService {
 	private tracked: Tracked[] = [];
 	private trackTimer: NodeJS.Timeout | null = null;
 	private refreshTimer: NodeJS.Timeout | null = null;
-	private busy = false;
+	/** The look that runs, and whether another was asked for meanwhile */
+	private refreshing: Promise<void> | null = null;
+	private refreshAgain: { removeAsAdmin: boolean } | null = null;
 	private toldNeedsAdmin = false;
 	private toldStuck = false;
 	/** Whether this run already looked for a printer left in the system from before */
@@ -205,10 +207,31 @@ export class FaxService {
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
-	/** Asks every system whether the person may send faxes there, then has the printer put in or taken out. */
-	async refresh(removeAsAdmin = false): Promise<void> {
-		if (this.busy) return;
-		this.busy = true;
+	/**
+	 * Asks every system whether the person may send faxes there, then has the
+	 * printer put in or taken out. A call while a look runs (a sign-in while
+	 * the sign-out still waits for the program to end) looks again once that
+	 * one is done, and resolves after it.
+	 */
+	refresh(removeAsAdmin = false): Promise<void> {
+		if (this.refreshing) {
+			this.refreshAgain = { removeAsAdmin: (this.refreshAgain?.removeAsAdmin ?? false) || removeAsAdmin };
+			return this.refreshing;
+		}
+		this.refreshing = (async () => {
+			let next: { removeAsAdmin: boolean } | null = { removeAsAdmin };
+			while (next) {
+				await this.look(next.removeAsAdmin);
+				next = this.refreshAgain;
+				this.refreshAgain = null;
+			}
+		})().finally(() => {
+			this.refreshing = null;
+		});
+		return this.refreshing;
+	}
+
+	private async look(removeAsAdmin: boolean): Promise<void> {
 		try {
 			const next = new Map<string, 'yes' | 'no' | 'unknown'>();
 			const states = new Map<string, FaxSystemView['state']>();
@@ -224,8 +247,6 @@ export class FaxService {
 			await this.apply(false, removeAsAdmin);
 		} catch (e) {
 			this.d.warn('fax.refresh_failed', String((e as Error).message).slice(0, 200));
-		} finally {
-			this.busy = false;
 		}
 	}
 
@@ -286,6 +307,7 @@ export class FaxService {
 					this.status = { state: 'failed', message: 'the printer program did not start' };
 					return;
 				}
+				this.noteLost();
 				checkPrinter = this.link.registered;
 			}
 			this.outChecked = true;
@@ -294,7 +316,7 @@ export class FaxService {
 				if (st.secret_changed) this.keepSecret(st);
 				if (st.state === 'failed') {
 					this.outChecked = false;
-					this.status = st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' };
+					this.status = faxSetupFailure(st.message ?? '');
 					return;
 				}
 				if (st.state === 'kept') {
@@ -334,6 +356,7 @@ export class FaxService {
 			this.status = { state: 'failed', message: 'the printer program did not start' };
 			return;
 		}
+		this.noteLost();
 		this.outChecked = false;
 		const st: PrinterStatus = await this.link.apply(true, admin).catch((e: Error) => ({ state: 'failed' as const, message: e.message, name: undefined }));
 		if (st.secret_changed) this.keepSecret(st);
@@ -348,7 +371,7 @@ export class FaxService {
 			st.state === 'ready'
 				? { state: 'ready', name: st.name ?? PRINTER_NAME }
 				: st.state === 'failed'
-					? st.message === 'registration_not_saved' ? { state: 'storage-error' } : { state: 'failed', message: st.message ?? '' }
+					? faxSetupFailure(st.message ?? '')
 					: st.state === 'needs-admin' || st.state === 'no-spooler'
 						? { state: st.state }
 						: { state: 'missing' };
@@ -556,6 +579,19 @@ export class FaxService {
 		}
 		this.d.info('fax.printouts_waiting', `count=${count}`);
 		this.notify(title, body, sys ? () => this.d.showSystem(sys.id, '/phone/fax') : undefined);
+	}
+
+	/**
+	 * Printouts the printer held when the app went away without a decision
+	 * (a crash, a kill, the computer going off) are gone: said once, by count
+	 * only, so the person prints them again.
+	 */
+	private noteLost(): void {
+		const count = this.link.takeLost();
+		if (count <= 0) return;
+		const tr = this.d.tr();
+		this.d.warn('fax.printouts_lost', `count=${count}`);
+		this.notify(PRINTER_NAME, count === 1 ? tr('desktop.fax_printouts_lost_one') : tr('desktop.fax_printouts_lost_other', { count }));
 	}
 
 	private notify(title: string, body: string, onClick?: () => void): void {

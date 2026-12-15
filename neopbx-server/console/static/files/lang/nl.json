@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Een van de meldingen bestaat niet.",
     "mail_password_required": "Typ het wachtwoord opnieuw als je de host, poort of gebruikersnaam wijzigt. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is ingevoerd.",
     "mail_port_invalid": "De poort moet een getal van 1 tot 65535 zijn.",
+    "mail_relay_needs_console": "Een API-token kan alleen de afzender en de meldingen wijzigen. Wijzig de mailserver, poort, verbindingstype, gebruikersnaam en het wachtwoord in de console.",
     "mail_security_invalid": "De verbinding moet STARTTLS, TLS of geen zijn.",
     "mail_template_key_invalid": "Deze tekst hoort niet bij deze mail.",
     "mail_template_no_variables": "Deze tekst mag geen variabelen gebruiken.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Deze opname heeft geen audio om te transcriberen.",
     "speech_query_invalid": "Voer 2 tot 200 tekens in om te zoeken.",
     "speech_queue_full": "Er wachten te veel spraaktaken. Probeer het later opnieuw.",
+    "speech_rate_limited": "Je hebt meerdere transcripties of samenvattingen aangevraagd. Wacht een paar minuten en probeer het opnieuw.",
     "speech_service_failed": "De spraakdienst antwoordde niet zoals verwacht (status {status}).",
     "speech_service_not_set": "Er is geen spraakdienst ingesteld. Voer eerst het adres in.",
     "speech_setting_invalid": "De spraakinstelling {field} is niet geldig.",
@@ -2230,7 +2232,8 @@
       "variable": "Bewaren in",
       "variables": "Deze variabelen meesturen",
       "waiting_variable": "Wachtende bellers bewaren in",
-      "when": "Wanneer"
+      "when": "Wanneer",
+      "while_waiting": "Afspelen tijdens het wachten"
     },
     "figures_30": "Gesprekken van de laatste 30 dagen",
     "figures_7": "Gesprekken van de laatste 7 dagen",
@@ -2647,7 +2650,8 @@
       "ways": "Waar het verdergaat",
       "webhook_event": "{event} aan de webhooks melden",
       "webhook_event_none": "Aan de webhooks melden (nog geen naam)",
-      "went_on_at": "Gaat verder bij {step}."
+      "went_on_at": "Gaat verder bij {step}.",
+      "while_waiting": "Zeg tijdens het wachten {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -3042,6 +3046,7 @@
     "outcome_cancelled": "Afgebroken",
     "outcome_failed": "Mislukt",
     "outcome_in_progress": "Loopt nog",
+    "outcome_interrupted": "Server herstart",
     "outcome_no_answer": "Niet opgenomen",
     "outcome_no_route": "Geen route",
     "outcome_self_call": "Eigen toestel",
@@ -6465,6 +6470,14 @@
       "dock_where_text": "Aan beide kanten van dit scherm beginnen andere monitoren. Kies een scherm en een rand.",
       "enrol_account_note": "Controleer of je deze telefooncentrale vertrouwt voordat je verdergaat. Deze computer wordt aangemeld bij het account dat de code heeft gemaakt.",
       "enrol_replace_note": "Op deze computer is {account} al aangemeld bij deze telefooncentrale. Als je doorgaat, wordt die aanmelding vervangen.",
+      "fax_not_saved": "De printerinstellingen konden niet worden opgeslagen. Stel de printer opnieuw in.",
+      "fax_popup_add": "Pagina’s toevoegen",
+      "fax_popup_another": "Er is nog een afdruk binnengekomen",
+      "fax_popup_cancelled": "Het afdrukken is geannuleerd.",
+      "fax_popup_getting": "Pagina’s ophalen",
+      "fax_popup_more": "Meer opties",
+      "fax_printouts_lost_one": "1 afdruk ging verloren toen NeoPBX sloot. Druk hem opnieuw af.",
+      "fax_printouts_lost_other": "{count} afdrukken gingen verloren toen NeoPBX sloot. Druk ze opnieuw af.",
       "fax_printouts_waiting_one": "1 afdruk wacht",
       "fax_printouts_waiting_other": "{count} afdrukken wachten",
       "fax_quit_back": "Terug",
@@ -6480,6 +6493,7 @@
       "fax_state_needs_admin": "Je account mag geen printers toevoegen. Een beheerder kan het één keer toestaan.",
       "fax_state_no_spooler": "Deze computer heeft geen afdruksysteem. Installeer CUPS om de faxprinter te gebruiken.",
       "fax_state_policy_off": "Je beheerder heeft de faxprinter uitgeschakeld.",
+      "fax_state_profile_mismatch": "De faxprinter kan de map waarin NeoPBX zijn gegevens bewaart niet gebruiken. Neem contact op met je beheerder.",
       "fax_state_ready": "{name} is klaar. Afdrukken wachten in de afdrukwachtrij zolang NeoPBX gesloten is.",
       "fax_state_signed_out": "De printer verschijnt zodra je bent aangemeld bij een telefoonsysteem waarvan je faxen mag versturen.",
       "fax_state_stuck": "Je account mag {name} niet verwijderen. Vraag een beheerder om de printer te verwijderen in de printerinstellingen van deze computer.",
@@ -9846,6 +9860,19 @@
       "more_schedule": "Meer back-upopties",
       "more_system": "Meer systeeminstellingen",
       "retention_targets": "Bewaartermijn en kopieerdoelen"
+    },
+    "call_flow_limits": {
+      "applies": "Geldt vanaf het volgende bericht.",
+      "description": "Boven een limiet stuurt een stroom niets meer tot het uur of de dag voorbij is, en de gegevens van het gesprek zeggen het. Elk bericht dat een stroom probeert te sturen telt, ook een dat niet aankomt.",
+      "invalid": "Vul een heel getal van 1 tot {max} in.",
+      "mails_per_flow_hour": "Mails per stroom en uur",
+      "mails_per_recipient_day": "Mails naar één adres per afdeling en dag",
+      "more": "Berichten uit gespreksstromen",
+      "posts_per_flow_hour": "Teamchatberichten en webhookgebeurtenissen per stroom en uur",
+      "range": "Van 1 tot {max}. Een nieuwe server heeft {default}.",
+      "sms_per_flow_hour": "Sms'jes per stroom en uur",
+      "sms_per_recipient_day": "Sms'jes naar één nummer per afdeling en dag",
+      "title": "Berichten uit gespreksstromen"
     },
     "calling": {
       "applies_now": "Geldt meteen",

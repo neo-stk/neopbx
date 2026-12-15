@@ -16,15 +16,17 @@ import (
 //	                     403 permission_denied            the identity lacks it
 //	                     503 permission_service_unavailable  the lookup failed
 
+type authGuard struct{ http.Handler }
+
 // RequireAuth lets a signed-in identity through.
 func (d *Deps) RequireAuth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return &authGuard{http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if Who(r) == nil {
 			signInRequired(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)
-	})
+	})}
 }
 
 func signInRequired(w http.ResponseWriter, r *http.Request) {
