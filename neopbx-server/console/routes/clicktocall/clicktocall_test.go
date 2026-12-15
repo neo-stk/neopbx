@@ -30,7 +30,7 @@ func TestCleanNumberKeepsEveryEmergencyForm(t *testing.T) {
 }
 
 func TestCleanNumberRefusesAPlusElsewhere(t *testing.T) {
-	for _, s := range []string{"", "+", "12+34", "3652+3317", "++4930", "+49+30", "112a", "#31#++49112", ",5", "03023125100,5p", "0302312510a,5"} {
+	for _, s := range []string{"", "+", "12+34", "3652+3317", "++4930", "+49+30", "112a", "#31#++49112", ",5", "03023125100,5q", "0302312510a,5"} {
 		if got := CleanNumber(s); got != "" {
 			t.Errorf("CleanNumber(%q) = %q, want refused", s, got)
 		}

@@ -39,44 +39,54 @@ func (p *Plan) EmergencyVia(dialled string, lines []OutsideLine) (string, bool) 
 }
 
 // EmergencyReading reads dialled strings as EmergencyVia does, with the
-// plan's forms worked out once, for checks that read many numbers.
+// plan's forms worked out once, for checks that read many numbers. Any
+// number of codes that hide or show the caller's number may come before
+// the number and before or after one outside line (P158): an emergency
+// call always shows the number, and a phone or a person that adds a code
+// too many still reaches the emergency services. An ordinary number takes
+// one code only (StripPresentation).
 func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (string, bool) {
 	forms := p.EmergencyForms()
 	codes := p.presentationCodes()
+	// read takes the codes off one at a time, and at most one outside
+	// line; each step makes the string shorter, so it ends.
+	var read func(k string, lineTaken bool) (string, bool)
+	read = func(k string, lineTaken bool) (string, bool) {
+		if n, ok := forms[k]; ok {
+			return n, true
+		}
+		for _, pre := range codes {
+			if rest, ok := strings.CutPrefix(k, pre); ok && rest != "" {
+				if n, ok := read(rest, lineTaken); ok {
+					return n, true
+				}
+			}
+		}
+		if lineTaken {
+			return "", false
+		}
+		for _, l := range lines {
+			rest, ok := l.cut(k)
+			if !ok {
+				continue
+			}
+			if n, ok := read(rest, true); ok {
+				return n, true
+			}
+			if l.Prepend != "" {
+				if n, ok := read(l.Prepend+rest, true); ok {
+					return n, true
+				}
+			}
+		}
+		return "", false
+	}
 	return func(dialled string) (string, bool) {
 		key, ok := EmergencyKey(dialled)
 		if !ok {
 			return "", false
 		}
-		if n, ok := forms[key]; ok {
-			return n, true
-		}
-		if len(lines) == 0 {
-			return "", false
-		}
-		keys := []string{key}
-		for _, pre := range codes {
-			if rest, ok := strings.CutPrefix(key, pre); ok && rest != "" {
-				keys = append(keys, rest)
-			}
-		}
-		for _, k := range keys {
-			for _, l := range lines {
-				rest, ok := l.cut(k)
-				if !ok {
-					continue
-				}
-				if n, ok := forms[rest]; ok {
-					return n, true
-				}
-				if l.Prepend != "" {
-					if n, ok := forms[l.Prepend+rest]; ok {
-						return n, true
-					}
-				}
-			}
-		}
-		return "", false
+		return read(key, false)
 	}
 }
 
