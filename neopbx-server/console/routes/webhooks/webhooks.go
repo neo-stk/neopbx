@@ -5,11 +5,16 @@
 // P34). The test button and redelivery are no settings changes and need
 // no step-up. The events carry people's data, so subscribing a webhook to
 // a group of events and reading the request bodies of its deliveries also
-// need the permission over that group's data in every department the
-// webhook reaches (decision P130, webhooks.ViewPermission). A webhook
-// belongs to its department, not to whoever made it: changing where its
-// deliveries go (address, allowed networks, secret) and redelivering need
-// that permission for every event type it carries, at that moment (P151).
+// need the permission over that group's data (decision P130,
+// webhooks.ViewPermission). One check decides it, webhooks.MayRead, from
+// an event's type and the department it came from (P151b): for a webhook's
+// events that is the webhook's department, for a delivery the department
+// of its event. A webhook belongs to its department, not to whoever made
+// it: changing where its deliveries go (address, allowed networks,
+// department, secret) and switching it on need the permission over every
+// event type it carried and carries, in the department it was in and the
+// one it goes to (P151, P151a, P151b). A test delivery carries sample data
+// and needs only the integration permission.
 package webhooks
 
 import (
@@ -18,7 +23,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
@@ -111,25 +115,13 @@ func webhookID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, ok
 }
 
-// mayData reports whether the person may see the data of the event type
-// in the department a webhook reaches, 0 for all of them.
-func mayData(g *access.Grants, typ string, department int64) bool {
-	p := webhooks.ViewPermission(typ)
-	if p == "" {
-		return true
-	}
-	if department == 0 {
-		return g.Scope(p).All
-	}
-	return g.HasIn(p, department)
-}
-
 // mayEvents answers 403 webhook_events_not_allowed and reports false when
-// the person may not subscribe the webhook to one of the event types.
+// the person may not read one of the event types from the department
+// (webhooks.MayRead).
 func mayEvents(w http.ResponseWriter, r *http.Request, types []string, department int64) bool {
 	g := authn.Grants(r)
 	for _, typ := range types {
-		if !mayData(g, typ, department) {
+		if !webhooks.MayRead(g, typ, department) {
 			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.webhook_events_not_allowed", "webhook_events_not_allowed")
 			return false
 		}
@@ -138,10 +130,10 @@ func mayEvents(w http.ResponseWriter, r *http.Request, types []string, departmen
 }
 
 // shown leaves out what a delivery sent and got back when the person may
-// not see the data of its event type: they see that it happened, when, and
-// how it ended.
-func shown(r *http.Request, d webhooks.Delivery, department int64) webhooks.Delivery {
-	if mayData(authn.Grants(r), d.EventType, department) {
+// not see the data of its event, by its type and the department it came
+// from: they see that it happened, when, and how it ended.
+func shown(r *http.Request, d webhooks.Delivery) webhooks.Delivery {
+	if webhooks.MayRead(authn.Grants(r), d.EventType, d.EventDepartment()) {
 		return d
 	}
 	d.Request.Body = ""
@@ -296,14 +288,18 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return errAnswered
 		}
-		// Every event type when the webhook reaches another department or
-		// its deliveries go elsewhere (address, networks), else the ones
-		// added: whoever decides where the events go must be allowed to
-		// read all of them, now (P151)
-		// The events the webhook carried and carries: changing where they
-		// go needs the permission over both (P151a)
-		check := append(slices.Clone(old.Events), input.Events...)
-		if input.DepartmentID == old.Department() && input.URL == old.URL && slices.Equal(input.AllowedNetworks, old.AllowedNetworks) {
+		// Changing where the deliveries go (address, networks,
+		// department) or switching it on needs the permission over the
+		// events it carried, in the department it was in, and over the
+		// ones it carries, in the department it goes to (P151a, P151b);
+		// else over the events added
+		where := input.URL != old.URL || !slices.Equal(input.AllowedNetworks, old.AllowedNetworks) ||
+			input.DepartmentID != old.Department() || (input.Enabled && !old.Enabled)
+		if where && !mayEvents(w, r, old.Events, old.Department()) {
+			return errAnswered
+		}
+		check := input.Events
+		if !where {
 			check = nil
 			for _, typ := range input.Events {
 				if !slices.Contains(old.Events, typ) {
@@ -423,8 +419,7 @@ func (h *handlers) deliveries(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.filter_invalid", "filter_invalid")
 		return
 	}
-	hook, err := webhooks.Get(r.Context(), h.d.Store, id)
-	if err != nil {
+	if _, err := webhooks.Get(r.Context(), h.d.Store, id); err != nil {
 		problem(w, r, "read webhook", err)
 		return
 	}
@@ -434,7 +429,7 @@ func (h *handlers) deliveries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for i := range items {
-		items[i] = shown(r, items[i], hook.Department())
+		items[i] = shown(r, items[i])
 	}
 	kit.OK(w, r, kit.Page[webhooks.Delivery]{Items: items, Total: total, Limit: limit, Offset: offset})
 }
@@ -461,22 +456,7 @@ func (h *handlers) delivery(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "read delivery", err)
 		return
 	}
-	kit.OK(w, r, h.shown(r, d))
-}
-
-// shown is shown for a delivery of the webhook it belongs to.
-func (h *handlers) shown(r *http.Request, d webhooks.Delivery) webhooks.Delivery {
-	department := int64(-1)
-	if id, ok := webhooks.ParseID(d.WebhookID); ok {
-		if hook, err := webhooks.Get(r.Context(), h.d.Store, id); err == nil {
-			department = hook.Department()
-		}
-	}
-	if department < 0 {
-		// The webhook is gone: show only to whoever sees the data everywhere
-		department = 0
-	}
-	return shown(r, d, department)
+	kit.OK(w, r, shown(r, d))
 }
 
 func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
@@ -484,28 +464,16 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A redelivery sends the event again to wherever the webhook points
-	// now: only for whoever may read every event the webhook carries (P151)
-	wh, err := webhooks.Get(r.Context(), h.d.Store, hook)
-	if errors.Is(err, webhooks.ErrNotFound) {
-		// A delivery of no webhook is no delivery, as before
-		err = webhooks.ErrNoDeliver
-	}
-	if err != nil {
-		problem(w, r, "read webhook", err)
-		return
-	}
-	if !mayEvents(w, r, wh.Events, wh.Department()) {
-		return
-	}
-	// And over the delivery's own event, which the webhook may no longer
-	// carry (P151a)
+	// A redelivery sends the delivery's event again: only for whoever may
+	// read it, by its type and the department it came from (P151b). The
+	// webhook sends it only while it still reaches the event
+	// (webhooks.Webhook.Reaches)
 	old, err := webhooks.GetDelivery(r.Context(), h.d.Store, hook, id)
 	if err != nil {
 		problem(w, r, "read delivery", err)
 		return
 	}
-	if !mayEvents(w, r, []string{old.EventType}, wh.Department()) {
+	if !mayEvents(w, r, []string{old.EventType}, old.EventDepartment()) {
 		return
 	}
 	d, err := h.s.Redeliver(r.Context(), hook, id)
@@ -517,5 +485,5 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 		return audit(r, tx, auditlog.Entry{Action: "webhook.redelivered", TargetType: "webhook", TargetID: d.WebhookID,
 			Details: map[string]any{"delivery_id": d.ID, "event_type": d.EventType}})
 	})
-	kit.OK(w, r, h.shown(r, d))
+	kit.OK(w, r, shown(r, d))
 }

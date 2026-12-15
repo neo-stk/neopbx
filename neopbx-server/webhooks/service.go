@@ -410,11 +410,11 @@ func loadEvent(ctx context.Context, q store.Querier, id int64) (storedEvent, err
 	return e, err
 }
 
-// inScope reports whether an event lies in a webhook's department: every
-// event for a webhook of all departments, else only the events of that
-// department.
-func inScope(w Webhook, ev Event) bool {
-	return w.departmentID == 0 || ev.DepartmentID == w.DepartmentID
+// department is the event's department as a number, 0 for an event of the
+// whole server.
+func (ev Event) department() int64 {
+	id, _ := ParseID(ev.DepartmentID)
+	return id
 }
 
 // fanOut hands up to 50 new events to the webhooks that want them.
@@ -448,7 +448,7 @@ func (s *Service) fanOut(ctx context.Context) (int, error) {
 		}
 		n := 0
 		for _, w := range hooks {
-			if !w.Wants(e.ev.Type) || !inScope(w, e.ev) {
+			if !w.Reaches(e.ev.Type, e.ev.department()) {
 				continue
 			}
 			if _, err := s.o.DB.Exec(ctx, `INSERT INTO webhook_deliveries (webhook_id, event_id, event_type, status, next_attempt_at,
@@ -538,9 +538,9 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 		switch {
 		case err != nil:
 			a = attemptResult{err: "the event is gone", final: true}
-		case e.ev.Type != TypeWebhookTest && !slices.Contains(w.Events, e.ev.Type):
-			// The webhook stopped carrying the event's type since it was
-			// queued (decision P151a)
+		case e.ev.Type != TypeWebhookTest && !w.Reaches(e.ev.Type, e.ev.department()):
+			// The webhook stopped carrying the event's type or reaching its
+			// department since the delivery was queued (P151a, P151b)
 			a = attemptResult{err: "the webhook no longer carries this event", final: true}
 		default:
 			a = s.send(ctx, w, id, e.ev)

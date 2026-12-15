@@ -139,8 +139,11 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 				t.Errorf("her %s shows the fax: %s", what, a.raw)
 			}
 		}
-		if a := max.do("GET", path, nil).want(t, 200, "his delivery"); strings.Contains(string(a.raw), "Fernhill IT") {
-			t.Errorf("a Sales manager reads a fax of a webhook of every department: %s", a.raw)
+		// The log judges a delivery by the department its event came from
+		// (P151b): a Sales fax is the Sales manager's to read, also through
+		// a webhook of every department
+		if a := max.do("GET", path, nil).want(t, 200, "his delivery"); !strings.Contains(string(a.raw), "Fernhill IT") {
+			t.Errorf("the Sales manager does not read a Sales fax: %s", a.raw)
 		}
 		if d := one.data(); d["body_hidden"] != true || d["status"] != "succeeded" || d["event_type"] != "fax.received" {
 			t.Errorf("her delivery does not say it happened: %v", d)
