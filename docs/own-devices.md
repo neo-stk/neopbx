@@ -159,8 +159,9 @@ target rings, the target stops and the move fails with `call_ended`.
   person's channel at their times, so the gap in the file is the gap in the call. A paused recording
   stays paused, and the person resumes it from the new device. It stays one recording. A recording
   that a caller's yes in a call flow started is the exception for a move to a phone number:
-  whoever answers there was not asked, so it ends at the move, and only a rule that records the
-  person without asking starts a new one ([recording.md](recording.md#rules)).
+  whoever answers there was not asked, so it ends before they are bridged, and only a rule that
+  records the person without asking starts a new one ([recording.md](recording.md#rules)). When
+  Asterisk does not stop it, the move fails and the call stays where it was.
 - **Listening in**: a supervisor who listens to the person goes on listening, through a new snoop
   channel on the new leg.
 - **Conference rooms**: the person stays in the room with their role and mute state.

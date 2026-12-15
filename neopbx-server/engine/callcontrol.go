@@ -74,17 +74,22 @@ func (e *Engine) partyLeg(callID, extensionID string) (*Leg, error) {
 func (e *Engine) control(ctx context.Context, callID, extensionID string, fn func(c *Call, l *Leg) error) error {
 	out := make(chan error, 1)
 	if !e.post(func() {
-		if c, ok := e.calls[callID]; ok && !c.ended && c.fax {
-			// A fax is only ended, never held or handed on.
-			out <- ErrFaxCall
-			return
-		}
-		l, err := e.partyLeg(callID, extensionID)
-		if err == nil {
-			err = fn(l.call, l)
-		}
-		e.saveDirty()
-		out <- err
+		// A change of parties may wait for a recording to stop; it then
+		// runs again, from the lookup of the call on (guarded).
+		e.guarded(func() error {
+			if c, ok := e.calls[callID]; ok && !c.ended && c.fax {
+				// A fax is only ended, never held or handed on.
+				return ErrFaxCall
+			}
+			l, err := e.partyLeg(callID, extensionID)
+			if err != nil {
+				return err
+			}
+			return fn(l.call, l)
+		}, func(err error) {
+			e.saveDirty()
+			out <- err
+		})
 	}) {
 		return ErrStopped
 	}

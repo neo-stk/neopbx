@@ -302,6 +302,10 @@ type Call struct {
 	companions      []Companion
 	companionsDue   bool
 	companionsAsked bool
+	// stopsOut counts the recording stops whose answer is not in
+	// (StopRecordingLater); stopWaiters run when it is back at zero.
+	stopsOut    int
+	stopWaiters []func()
 	// limitFor is the longest the call may last once answered, from the
 	// call guard (CallGuard.MaxDuration); limit is its timer.
 	limitFor time.Duration

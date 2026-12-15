@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -19,6 +20,8 @@ import (
 // picks, and which can start each recording late.
 type stopFailer struct {
 	asterisk.Port
+	// mu: the recorder's stops run outside the engine's loop
+	mu         sync.Mutex
 	clock      *clock.Manual
 	fail       func(name string) bool
 	startDelay time.Duration
@@ -27,6 +30,8 @@ type stopFailer struct {
 }
 
 func (s *stopFailer) Record(ctx context.Context, req asterisk.RecordRequest) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.startDelay > 0 {
 		s.clock.Advance(s.startDelay)
 	}
@@ -38,6 +43,8 @@ func (s *stopFailer) Record(ctx context.Context, req asterisk.RecordRequest) err
 }
 
 func (s *stopFailer) StopRecording(ctx context.Context, name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.stops == nil {
 		s.stops = map[string]int{}
 	}

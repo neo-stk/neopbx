@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,6 +16,8 @@ import (
 
 type recordingProbe struct {
 	asterisk.Port
+	// mu: the recorder's stops run outside the engine's loop
+	mu              sync.Mutex
 	clock           *clock.Manual
 	failures, stops int
 	first           string
@@ -23,6 +26,8 @@ type recordingProbe struct {
 }
 
 func (probe *recordingProbe) Record(ctx context.Context, req asterisk.RecordRequest) error {
+	probe.mu.Lock()
+	defer probe.mu.Unlock()
 	err := probe.Port.Record(ctx, req)
 	if err == nil && probe.first == "" {
 		probe.first, probe.bridge, probe.live = req.Name, req.Bridge, true
@@ -31,6 +36,8 @@ func (probe *recordingProbe) Record(ctx context.Context, req asterisk.RecordRequ
 }
 
 func (probe *recordingProbe) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, channel asterisk.ChannelID, opts asterisk.BridgeOptions) error {
+	probe.mu.Lock()
+	defer probe.mu.Unlock()
 	err := probe.Port.AddToBridge(ctx, bridge, channel, opts)
 	if err == nil && probe.bridge == bridge && probe.live {
 		probe.overlap = true
@@ -40,6 +47,8 @@ func (probe *recordingProbe) AddToBridge(ctx context.Context, bridge asterisk.Br
 }
 
 func (probe *recordingProbe) StopRecording(ctx context.Context, name string) error {
+	probe.mu.Lock()
+	defer probe.mu.Unlock()
 	if name == probe.first {
 		probe.stops++
 		if probe.stops <= probe.failures {
