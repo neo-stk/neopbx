@@ -27,6 +27,9 @@ class DemoTrack {
 	stop() {
 		this.readyState = 'ended';
 	}
+	clone() {
+		return new DemoTrack();
+	}
 }
 
 class DemoStream {
@@ -198,6 +201,9 @@ class DemoMedia implements Media {
 		return 'granted' as const;
 	}
 	async microphone() {
+		return new DemoStream() as unknown as MediaStream;
+	}
+	streamOf() {
 		return new DemoStream() as unknown as MediaStream;
 	}
 	async devices() {

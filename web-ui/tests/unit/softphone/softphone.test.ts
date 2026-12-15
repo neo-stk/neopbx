@@ -440,10 +440,42 @@ describe('calls', () => {
 		await phone.call('202');
 		r.ua().sessions[0]!.emit('confirmed');
 		const old = r.media.opened[0]!.stream.tracks[0]!;
+		const first = old.clones[0]!;
 		await phone.selectMicrophone('mic-2');
 		expect(r.media.opened[1]!.deviceId).toBe('mic-2');
-		expect(r.ua().sessions[0]!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]]);
+		// The call gets its own clone of the new microphone; the old one ends
+		expect(r.ua().sessions[0]!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
 		expect(old.readyState).toBe('ended');
+		expect(first.readyState).toBe('ended');
+	});
+
+	// Each call sends its own clone of the microphone: the SIP library
+	// switches a held call's track off, which must not silence the call the
+	// person talks on, nor may a held call carry the microphone.
+	test('every call has its own microphone track, also after a change of microphone', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('203');
+		const [a, b] = r.ua().sessions;
+		const mic = r.media.opened[0]!.stream.tracks[0]!;
+		expect(r.ua().streams.map((s) => (s as unknown as { tracks: unknown[] }).tracks[0])).toEqual(mic.clones);
+		expect(new Set(mic.clones).size).toBe(2);
+		await phone.selectMicrophone('mic-2');
+		const next = r.media.opened[1]!.stream.tracks[0]!;
+		expect(a!.tracks).toHaveLength(1);
+		expect(b!.tracks).toHaveLength(1);
+		expect(a!.tracks[0]).not.toBe(b!.tracks[0]);
+		expect(next.clones).toEqual(expect.arrayContaining([a!.tracks[0], b!.tracks[0]]));
+		expect(mic.clones.every((t) => t.readyState === 'ended')).toBe(true);
+	});
+
+	test("a call's own microphone track ends with the call", async () => {
+		await registered();
+		const id = await phone.call('202');
+		const own = r.media.opened[0]!.stream.tracks[0]!.clones[0]!;
+		phone.hangup(id);
+		r.ua().sessions[0]!.emit('ended', { by: 'local', status: 0, cause: 'normal' });
+		expect(own.readyState).toBe('ended');
 	});
 
 	test('a microphone that fails to open keeps the old one, and mute still reaches it', async () => {

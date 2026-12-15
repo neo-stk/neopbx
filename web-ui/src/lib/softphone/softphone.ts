@@ -138,6 +138,12 @@ interface Call {
 	transportAt: number;
 	qualityAt: number | null;
 	tracker: QualityTracker;
+	/**
+	 * The call's own clone of the microphone track: hold and the SIP
+	 * library's mute switch it, not the other calls' (a call on hold sends
+	 * no microphone audio while the person talks on another).
+	 */
+	micTrack: MediaStreamTrack | null;
 	output: AudioOutput;
 	tone: { stop(): void } | null;
 	quality: CallSnapshot['quality'];
@@ -634,6 +640,15 @@ export class Softphone {
 		}
 	}
 
+	/** A clone of the microphone for one call, off while muted. */
+	private ownTrack(stream: MediaStream): MediaStreamTrack | null {
+		const t = stream.getAudioTracks()[0];
+		if (!t) return null;
+		const own = t.clone();
+		own.enabled = !this.muted;
+		return own;
+	}
+
 	private releaseMicrophone() {
 		for (const t of this.micStream?.getTracks() ?? []) t.stop();
 		this.micStream = null;
@@ -667,10 +682,17 @@ export class Softphone {
 			this.emit();
 			throw err;
 		}
-		const track = stream.getAudioTracks()[0];
-		if (track) {
-			await Promise.all(this.liveCalls().map((c) => c.session.replaceTrack(track)));
-		}
+		// Each call its own clone: the SIP library switches a call's track
+		// off while that call is on hold, which must not reach the others
+		await Promise.all(
+			this.liveCalls().map(async (c) => {
+				const own = this.ownTrack(stream);
+				if (!own) return;
+				await c.session.replaceTrack(own);
+				c.micTrack?.stop();
+				c.micTrack = own;
+			})
+		);
 		for (const t of old.getTracks()) t.stop();
 	}
 
@@ -736,6 +758,7 @@ export class Softphone {
 			transportAt: 0,
 			qualityAt: null,
 			tracker: new QualityTracker(),
+			micTrack: null,
 			output,
 			tone: null,
 			quality: null,
@@ -822,6 +845,8 @@ export class Softphone {
 		c.end = c.transferredOk ? 'transferred' : moved ? 'moved' : reason;
 		c.endedAt = this.now();
 		c.output.stop();
+		c.micTrack?.stop();
+		c.micTrack = null;
 		this.sendSummary(c);
 		if (this.current === c.id) {
 			const next = this.liveCalls().find((o) => o.state === 'held' || o.state === 'active');
@@ -900,8 +925,10 @@ export class Softphone {
 		if (!this.ua || this.registration !== 'registered') throw new SoftphoneError('network');
 		const stream = await this.openMicrophone();
 		this.holdOthers(null);
-		const session = this.ua.call(target, stream);
+		const own = this.ownTrack(stream);
+		const session = this.ua.call(target, own ? this.deps.media.streamOf(own) : stream);
 		const c = this.add(session, 'dialing');
+		c.micTrack = own;
 		if (!c.remote.number) c.remote.number = target;
 		this.current = c.id;
 		this.emit();
@@ -925,7 +952,9 @@ export class Softphone {
 		this.holdOthers(c.id);
 		c.state = 'connecting';
 		this.current = c.id;
-		c.session.answer(stream);
+		const own = this.ownTrack(stream);
+		c.micTrack = own;
+		c.session.answer(own ? this.deps.media.streamOf(own) : stream);
 		this.emit();
 	}
 

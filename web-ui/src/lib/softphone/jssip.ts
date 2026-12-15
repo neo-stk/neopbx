@@ -119,9 +119,11 @@ class JsSIPSession implements SipSession {
 		rtc.on('ended', end);
 		rtc.on('failed', end);
 		rtc.on('hold', (e: { originator: string }) => {
+			this.syncTrack();
 			if (e.originator === 'remote') this.on_.get('remoteHold')?.(true);
 		});
 		rtc.on('unhold', (e: { originator: string }) => {
+			this.syncTrack();
 			if (e.originator === 'remote') this.on_.get('remoteHold')?.(false);
 		});
 		// Asterisk may ask to change the call (a REFER that moved us,
@@ -168,6 +170,20 @@ class JsSIPSession implements SipSession {
 		const { audio } = this.rtc.isMuted();
 		if (this.muted && !audio) this.rtc.mute({ audio: true, video: false });
 		else if (!this.muted && audio) this.rtc.unmute({ audio: true, video: false });
+		this.syncTrack();
+	}
+
+	/**
+	 * The call's own microphone track is on only while the call is neither
+	 * muted nor held, either side: a call on hold sends no microphone
+	 * audio. JsSIP's unmute ignores a hold by the far end.
+	 */
+	private syncTrack() {
+		const pc = this.rtc.connection;
+		if (!pc) return;
+		const hold = this.rtc.isOnHold();
+		const on = !this.muted && !hold.local && !hold.remote;
+		for (const s of pc.getSenders()) if (s.track?.kind === 'audio') s.track.enabled = on;
 	}
 
 	hangup() {
@@ -222,8 +238,7 @@ class JsSIPSession implements SipSession {
 		if (!sender) return;
 		await sender.replaceTrack(track);
 		// The new track follows the call: off while muted or held
-		const hold = this.rtc.isOnHold();
-		track.enabled = !this.muted && !hold.local && !hold.remote;
+		this.syncTrack();
 	}
 
 	peerConnection(): RTCPeerConnection | null {
