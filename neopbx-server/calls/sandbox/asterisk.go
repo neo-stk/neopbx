@@ -301,6 +301,13 @@ func (a *Asterisk) Report(ctx context.Context) string {
 	var b strings.Builder
 	out, err := a.Output(ctx)
 	fmt.Fprintf(&b, "Asterisk %s (%s, %s)\n", a.Role, a.Name, a.IP)
+	if os.Getenv(envCoreOnFailure) != "" {
+		if running, _ := a.State(ctx); running {
+			if err := a.TakeCore(ctx); err != nil {
+				fmt.Fprintf(&b, "--- core of the running Asterisk: %v\n", err)
+			}
+		}
+	}
 	running := true
 	if ct, ierr := a.s.Docker.InspectContainer(ctx, a.ID); ierr != nil {
 		fmt.Fprintf(&b, "--- container: %v\n", ierr)
@@ -396,6 +403,28 @@ func (a *Asterisk) readStopped(ctx context.Context, name string) (string, error)
 
 // envCores names the folder for the cores of a crashed Asterisk.
 const envCores = "NEOPBX_CALLS_CORES"
+
+// envCoreOnFailure, when set, has a failed test's report take a core of
+// an Asterisk that still runs (TakeCore), to see where it hangs.
+const envCoreOnFailure = "NEOPBX_CALLS_CORE_ON_FAILURE"
+
+// TakeCore ends Asterisk with SIGABRT, so it leaves a core of the state it
+// is in (it runs with -g), and waits until the container has stopped.
+// docker-init forwards no SIGABRT, so it goes to Asterisk's own process.
+func (a *Asterisk) TakeCore(ctx context.Context) error {
+	out, code, err := a.s.Docker.Exec(ctx, a.ID, "sh", "-c",
+		`for d in /proc/[0-9]*; do [ "$(cat $d/comm 2>/dev/null)" = asterisk.bin ] && kill -ABRT "${d#/proc/}" && echo sent; done; true`)
+	if err != nil {
+		return err
+	}
+	if code != 0 || !strings.Contains(out, "sent") {
+		return fmt.Errorf("no Asterisk process to send SIGABRT to: %s", strings.TrimSpace(out))
+	}
+	wctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	_, err = a.s.Docker.WaitContainer(wctx, a.ID)
+	return err
+}
 
 // CoreDir is where Report saves the cores of a crashed Asterisk:
 // NEOPBX_CALLS_CORES when it is absolute, else neopbx-calls-cores in the

@@ -115,7 +115,9 @@ apport keeps it out of the container). The report saves it to `NEOPBX_CALLS_CORE
 `.github/test-stack/backtrace.sh IMAGE DIR` prints every thread's backtrace with gdb in a throwaway
 container of the same image. The image keeps its symbol tables, so the frames name Asterisk's
 functions, without line numbers. The calls job does both on a failure and keeps the cores as an
-artifact for a week.
+artifact for a week. With `NEOPBX_CALLS_CORE_ON_FAILURE=1` a failed test's report first sends
+SIGABRT to an Asterisk that still runs, so a hang leaves a core that shows where each thread
+waits.
 
 ## The harness
 

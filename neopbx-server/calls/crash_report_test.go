@@ -15,7 +15,8 @@ import (
 )
 
 // A farm Asterisk that dies says how in a failed test's report: Docker's
-// state with the signal, its log files read from the stopped container,
+// state with the signal (here SIGABRT from TakeCore, which also takes the
+// core of a hung Asterisk with NEOPBX_CALLS_CORE_ON_FAILURE), its log files read from the stopped container,
 // and the core it left, saved for .github/test-stack/backtrace.sh, when
 // the kernel's core_pattern puts cores into the container (CI sets
 // /tmp/core.%e.%p.%t). #1270 lost all of that: the report read the files
@@ -23,7 +24,6 @@ import (
 func TestADeadAsteriskSaysHowItDied(t *testing.T) {
 	t.Parallel()
 	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), OmitFailureLogs: true})
-	sb := sandbox.Get(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	// Asterisk dies on purpose here; the engine's end would otherwise
@@ -37,19 +37,11 @@ func TestADeadAsteriskSaysHowItDied(t *testing.T) {
 		}
 	})
 
-	// To Asterisk itself: docker-init forwards no SIGSEGV
-	out, code, err := sb.Docker.Exec(ctx, p.Asterisk.ID, "sh", "-c",
-		`for d in /proc/[0-9]*; do [ "$(cat $d/comm 2>/dev/null)" = asterisk.bin ] && kill -SEGV "${d#/proc/}"; done; true`)
-	if err != nil || code != 0 {
-		t.Fatalf("could not send SIGSEGV to Asterisk: %v %d %s", err, code, out)
-	}
-	if _, err := sb.Docker.WaitContainer(ctx, p.Asterisk.ID); err != nil {
-		t.Fatalf("the container did not stop: %v", err)
-	}
+	must(t, p.Asterisk.TakeCore(ctx))
 	report := p.Asterisk.Report(ctx)
 	t.Logf("the report:\n%s", firstLines(report, 12))
-	if !strings.Contains(report, "--- container: exited, exit code 139 (SIGSEGV)") {
-		t.Error("the report does not say Asterisk died of SIGSEGV")
+	if !strings.Contains(report, "--- container: exited, exit code 134 (SIGABRT)") {
+		t.Error("the report does not say Asterisk died of SIGABRT")
 	}
 	if !strings.Contains(report, "--- full.log\n") || !strings.Contains(report, "Asterisk Ready") {
 		t.Error("the report does not have full.log of the stopped container")
