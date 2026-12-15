@@ -417,9 +417,15 @@ fields that changed, never their values.
 | `GET /api/settings/ldap` | integration.view |
 | `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test` | integration.edit |
 
-Changes need a step-up in a browser session; an API token with the permission does not need one,
-so the command line (`neopbx oidc ...`, `neopbx ldap ...`) can change them. A provider accounts
-still sign in through cannot be removed (`provider_in_use`).
+Changes need a step-up in a browser session. An API token with the permission, as the command line
+uses (`neopbx oidc ...`, `neopbx ldap ...`), changes single sign-on providers and the directory
+connection only while **API tokens may change sign-in and mail server settings** is on (Settings,
+Server, API tokens; `api_tokens_change_sign_in` in `/api/settings/accounts`), and else gets 403
+`token_sign_in_settings_off`. The setting is off on a new server and is switched only in the console
+after a step-up, never by a token. With it on, each change by a token writes its usual audit entry,
+with the token as its way in, and is mailed to every active owner (decision P148). Whoever sets up
+servers by script switches it on once. A provider accounts still sign in through cannot be removed
+(`provider_in_use`).
 
 The directory's settings are the row `ldap.directory` of `server_config`; the providers are rows
 of `oidc_providers`.

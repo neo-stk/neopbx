@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Jedno z oznámení neexistuje.",
     "mail_password_required": "Při změně hostitele, portu nebo uživatelského jména zadejte heslo znovu. Uložené heslo jde jen na server, pro který bylo zadáno.",
     "mail_port_invalid": "Port musí být číslo od 1 do 65535.",
-    "mail_relay_needs_console": "Token API může měnit jen odesílatele a upozornění. Poštovní server, port, typ připojení, uživatelské jméno a heslo změňte v konzoli.",
     "mail_security_invalid": "Spojení musí být STARTTLS, TLS nebo žádné.",
     "mail_template_key_invalid": "Tento text nepatří k tomuto e-mailu.",
     "mail_template_no_variables": "Tento text nesmí používat proměnné.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Tokenu můžete přidělit pouze oprávnění, která máte i vy.",
     "token_purpose": "Tento token slouží jedinému účelu a nemůže použít tuto adresu.",
     "token_read_only": "Tento token API umožňuje pouze čtení.",
+    "token_sign_in_settings_off": "Tokeny API nesmí měnit jednotné přihlášení, adresář ani poštovní server. Povolte to v části Nastavení > Server > Tokeny API, nebo změnu proveďte v konzoli.",
     "token_too_many": "Váš účet dosáhl maximálního počtu tokenů. Nejprve jeden zneplatněte.",
     "too_many_accounts": "Uveď najednou nejvýš 200 účtů.",
     "too_many_exceptions": "Linka může mít až 50 výjimek.",
@@ -9299,6 +9299,14 @@
         "subject": "Zablokované adresy: {count}",
         "until": "do {time}"
       },
+      "settings_by_token": {
+        "lead": "Token API {name} uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
+        "not_you": "Pokud jste tuto změnu nečekali, odvolejte token a zkontrolujte nastavení v konzoli.",
+        "setting_directory": "připojení k adresáři",
+        "setting_mail_server": "poštovní server",
+        "setting_single_sign_on": "poskytovatele jednotného přihlášení",
+        "subject": "Token API změnil, kam jdou přihlášení"
+      },
       "system_alert": {
         "action": "Otevřít protokol událostí",
         "footer": "Tento e-mail dostáváte kvůli systémovým oznámením v konzoli.",
@@ -9757,6 +9765,9 @@
     "allow_from_help": "Adresy nebo sítě (CIDR), které smí otevřít konzoli. Prázdné: všechny. Tvoje adresa je {address}.",
     "allow_from_invalid": "Použij adresu nebo síť jako 192.0.2.0/24.",
     "allow_from_mine": "Moje adresa",
+    "api_tokens_change_sign_in": "Tokeny API smí měnit nastavení přihlášení a poštovního serveru",
+    "api_tokens_change_sign_in_help": "Jednotné přihlášení, adresář a poštovní server určují, kam jdou přihlášení a obnovení hesel. Vypnuto: mění je jen správce, který potvrdí své heslo. Zapnuto: každá změna tokenem se pošle e-mailem vlastníkům.",
+    "api_tokens_title": "Tokeny API",
     "appearance": {
       "accent_dark": "Barva zvýraznění, tmavý motiv",
       "accent_help": "Odkazy, tlačítka a rámeček fokusu. Prázdné ponechá barvu motivu.",

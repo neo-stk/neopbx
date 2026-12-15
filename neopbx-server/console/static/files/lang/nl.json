@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Een van de meldingen bestaat niet.",
     "mail_password_required": "Typ het wachtwoord opnieuw als je de host, poort of gebruikersnaam wijzigt. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is ingevoerd.",
     "mail_port_invalid": "De poort moet een getal van 1 tot 65535 zijn.",
-    "mail_relay_needs_console": "Een API-token kan alleen de afzender en de meldingen wijzigen. Wijzig de mailserver, poort, verbindingstype, gebruikersnaam en het wachtwoord in de console.",
     "mail_security_invalid": "De verbinding moet STARTTLS, TLS of geen zijn.",
     "mail_template_key_invalid": "Deze tekst hoort niet bij deze mail.",
     "mail_template_no_variables": "Deze tekst mag geen variabelen gebruiken.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Je kunt een token alleen machtigingen geven die je zelf hebt.",
     "token_purpose": "Dit token is voor één doel gemaakt en kan dit adres niet gebruiken.",
     "token_read_only": "Dit API-token biedt alleen leestoegang.",
+    "token_sign_in_settings_off": "API-tokens mogen single sign-on, de directory en de mailserver niet wijzigen. Sta het toe onder Instellingen > Server > API-tokens, of maak de wijziging in de console.",
     "token_too_many": "Je account heeft het maximale aantal tokens bereikt. Trek eerst een token in.",
     "too_many_accounts": "Noem hoogstens 200 accounts tegelijk.",
     "too_many_exceptions": "Een toestel kan tot 50 uitzonderingen hebben.",
@@ -9298,6 +9298,14 @@
         "subject": "Geblokkeerde adressen: {count}",
         "until": "tot {time}"
       },
+      "settings_by_token": {
+        "lead": "Het API-token {name} van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
+        "not_you": "Als je deze wijziging niet verwachtte, trek het token in en controleer de instelling in de console.",
+        "setting_directory": "directoryverbinding",
+        "setting_mail_server": "mailserver",
+        "setting_single_sign_on": "single-sign-on-providers",
+        "subject": "Een API-token heeft gewijzigd waar aanmeldingen naartoe gaan"
+      },
       "system_alert": {
         "action": "Gebeurtenissenlog openen",
         "footer": "Je krijgt deze mail vanwege de systeemmeldingen in de console.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Adressen of netwerken (CIDR) die de console mogen openen. Leeg: alle. Je adres is {address}.",
     "allow_from_invalid": "Gebruik een adres of een netwerk zoals 192.0.2.0/24.",
     "allow_from_mine": "Mijn adres",
+    "api_tokens_change_sign_in": "API-tokens mogen aanmeld- en mailserverinstellingen wijzigen",
+    "api_tokens_change_sign_in_help": "Single sign-on, de directory en de mailserver bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan. Uit: alleen een beheerder die zijn wachtwoord bevestigt, wijzigt ze. Aan: elke wijziging door een token wordt naar de eigenaars gemaild.",
+    "api_tokens_title": "API-tokens",
     "appearance": {
       "accent_dark": "Accentkleur, donker thema",
       "accent_help": "Links, knoppen en de focusring. Leeg houdt die van het thema.",

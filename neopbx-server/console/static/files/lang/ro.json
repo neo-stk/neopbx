@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Una dintre notificări nu există.",
     "mail_password_required": "Tastează din nou parola când schimbi gazda, portul sau numele de utilizator. Parola salvată merge doar la serverul pentru care a fost introdusă.",
     "mail_port_invalid": "Portul trebuie să fie un număr de la 1 la 65535.",
-    "mail_relay_needs_console": "Un token API poate schimba doar expeditorul și notificările. Schimbă serverul de e-mail, portul, tipul conexiunii, numele de utilizator și parola în consolă.",
     "mail_security_invalid": "Conexiunea trebuie să fie STARTTLS, TLS sau niciuna.",
     "mail_template_key_invalid": "Acest text nu face parte din acest e-mail.",
     "mail_template_no_variables": "Acest text nu poate folosi variabile.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Poți acorda unui token doar permisiuni pe care le ai și tu.",
     "token_purpose": "Acest token este făcut pentru un singur scop și nu poate folosi această adresă.",
     "token_read_only": "Acest token API permite doar citirea.",
+    "token_sign_in_settings_off": "Tokenurile API nu pot modifica autentificarea unică, directorul sau serverul de e-mail. Permite acest lucru în Setări > Server > Tokenuri API sau fă modificarea în consolă.",
     "token_too_many": "Contul tău a atins limita de tokenuri. Revocă mai întâi un token.",
     "too_many_accounts": "Indică cel mult 200 de conturi odată.",
     "too_many_exceptions": "Un interior poate avea până la 50 de excepții.",
@@ -9299,6 +9299,14 @@
         "subject": "Adrese blocate: {count}",
         "until": "până la {time}"
       },
+      "settings_by_token": {
+        "lead": "Tokenul API {name} al lui {username} a modificat: {setting}. Aceste setări decid unde ajung conectările și resetările parolelor.",
+        "not_you": "Dacă nu te așteptai la această modificare, revocă tokenul și verifică setarea în consolă.",
+        "setting_directory": "conexiunea la director",
+        "setting_mail_server": "serverul de e-mail",
+        "setting_single_sign_on": "furnizorii de autentificare unică",
+        "subject": "Un token API a modificat unde ajung conectările"
+      },
       "system_alert": {
         "action": "Deschide jurnalul de evenimente",
         "footer": "Primești acest e-mail din cauza notificărilor de sistem din consolă.",
@@ -9757,6 +9765,9 @@
     "allow_from_help": "Adrese sau rețele (CIDR) care pot deschide consola. Gol: toate. Adresa ta este {address}.",
     "allow_from_invalid": "Folosește o adresă sau o rețea ca 192.0.2.0/24.",
     "allow_from_mine": "Adresa mea",
+    "api_tokens_change_sign_in": "Tokenurile API pot modifica setările de conectare și ale serverului de e-mail",
+    "api_tokens_change_sign_in_help": "Autentificarea unică, directorul și serverul de e-mail decid unde ajung conectările și resetările parolelor. Dezactivat: doar un administrator care își confirmă parola le modifică. Activat: fiecare modificare făcută de un token este trimisă prin e-mail proprietarilor.",
+    "api_tokens_title": "Tokenuri API",
     "appearance": {
       "accent_dark": "Culoare de accent, temă întunecată",
       "accent_help": "Linkuri, butoane și inelul de focalizare. Gol păstrează culoarea temei.",

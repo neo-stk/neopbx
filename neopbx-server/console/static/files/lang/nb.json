@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Ett av varslene finnes ikke.",
     "mail_password_required": "Skriv inn passordet på nytt når du endrer vert, port eller brukernavn. Det lagrede går bare til serveren det ble skrevet inn for.",
     "mail_port_invalid": "Porten må være et tall fra 1 til 65535.",
-    "mail_relay_needs_console": "Et API-token kan bare endre avsender og varsler. Endre e-postserver, port, tilkoblingstype, brukernavn og passord i konsollen.",
     "mail_security_invalid": "Tilkoblingen må være STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Denne teksten hører ikke til denne e-posten.",
     "mail_template_no_variables": "Denne teksten kan ikke bruke variabler.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Du kan bare gi et token tillatelser du selv har.",
     "token_purpose": "Dette tokenet er laget for ett formål og kan ikke bruke denne adressen.",
     "token_read_only": "Dette API-tokenet gir bare lesetilgang.",
+    "token_sign_in_settings_off": "API-tokener kan ikke endre enkel pålogging, katalogen eller e-postserveren. Tillat det under Innstillinger > Server > API-tokener, eller gjør endringen i konsollen.",
     "token_too_many": "Kontoen din har nådd grensen for antall tokener. Tilbakekall ett først.",
     "too_many_accounts": "Oppgi høyst 200 kontoer om gangen.",
     "too_many_exceptions": "Et internnummer kan ha opptil 50 unntak.",
@@ -9298,6 +9298,14 @@
         "subject": "Blokkerte adresser: {count}",
         "until": "til {time}"
       },
+      "settings_by_token": {
+        "lead": "API-tokenet {name} fra {username} har endret: {setting}. Disse innstillingene bestemmer hvor pålogginger og tilbakestilling av passord går.",
+        "not_you": "Hvis du ikke ventet denne endringen, trekk tilbake tokenet og kontroller innstillingen i konsollen.",
+        "setting_directory": "katalogtilkobling",
+        "setting_mail_server": "e-postserver",
+        "setting_single_sign_on": "leverandører av enkel pålogging",
+        "subject": "Et API-token har endret hvor pålogginger går"
+      },
       "system_alert": {
         "action": "Åpne hendelsesloggen",
         "footer": "Du får denne e-posten på grunn av systemvarslene i konsollen.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Adresser eller nett (CIDR) som kan åpne konsollen. Tom: alle. Adressen din er {address}.",
     "allow_from_invalid": "Bruk en adresse eller et nett som 192.0.2.0/24.",
     "allow_from_mine": "Min adresse",
+    "api_tokens_change_sign_in": "API-tokener kan endre innstillinger for pålogging og e-postserver",
+    "api_tokens_change_sign_in_help": "Enkel pålogging, katalogen og e-postserveren bestemmer hvor pålogginger og tilbakestilling av passord går. Av: bare en administrator som bekrefter passordet sitt, endrer dem. På: hver endring fra et token sendes på e-post til eierne.",
+    "api_tokens_title": "API-tokener",
     "appearance": {
       "accent_dark": "Aksentfarge, mørkt tema",
       "accent_help": "Lenker, knapper og fokusringen. Tom beholder temaets egen.",

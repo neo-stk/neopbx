@@ -589,7 +589,6 @@
     "mail_notice_invalid": "En af meddelelserne findes ikke.",
     "mail_password_required": "Skriv adgangskoden igen, når du ændrer vært, port eller brugernavn. Den gemte sendes kun til den server, den blev skrevet til.",
     "mail_port_invalid": "Porten skal være et tal fra 1 til 65535.",
-    "mail_relay_needs_console": "Et API-token kan kun ændre afsender og meddelelser. Skift mailserver, port, forbindelsestype, brugernavn og adgangskode i konsollen.",
     "mail_security_invalid": "Forbindelsen skal være STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Denne tekst hører ikke til denne mail.",
     "mail_template_no_variables": "Denne tekst må ikke bruge variabler.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Du kan kun give et token tilladelser, du selv har.",
     "token_purpose": "Dette token er lavet til ét formål og kan ikke bruge denne adresse.",
     "token_read_only": "Dette API-token giver kun læseadgang.",
+    "token_sign_in_settings_off": "API-tokens må ikke ændre single sign-on, kataloget eller mailserveren. Tillad det under Indstillinger > Server > API-tokens, eller foretag ændringen i konsollen.",
     "token_too_many": "Din konto har nået grænsen for antal tokens. Tilbagekald først et token.",
     "too_many_accounts": "Angiv højst 200 konti ad gangen.",
     "too_many_exceptions": "Et lokalnummer kan have op til 50 undtagelser.",
@@ -9298,6 +9298,14 @@
         "subject": "Blokerede adresser: {count}",
         "until": "indtil {time}"
       },
+      "settings_by_token": {
+        "lead": "API-tokenet {name} fra {username} har ændret: {setting}. Disse indstillinger bestemmer, hvor logins og nulstillinger af adgangskoder går hen.",
+        "not_you": "Hvis du ikke ventede denne ændring, så tilbagekald tokenet og kontrollér indstillingen i konsollen.",
+        "setting_directory": "katalogforbindelse",
+        "setting_mail_server": "mailserver",
+        "setting_single_sign_on": "single sign-on-udbydere",
+        "subject": "Et API-token har ændret, hvor logins går hen"
+      },
       "system_alert": {
         "action": "Åbn hændelsesloggen",
         "footer": "Du får denne mail på grund af systembeskederne i konsollen.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Adresser eller net (CIDR), der må åbne konsollen. Tom: alle. Din adresse er {address}.",
     "allow_from_invalid": "Brug en adresse eller et net som 192.0.2.0/24.",
     "allow_from_mine": "Min adresse",
+    "api_tokens_change_sign_in": "API-tokens må ændre indstillinger for login og mailserver",
+    "api_tokens_change_sign_in_help": "Single sign-on, kataloget og mailserveren bestemmer, hvor logins og nulstillinger af adgangskoder går hen. Fra: kun en administrator, der bekræfter sin adgangskode, ændrer dem. Til: hver ændring fra et token mailes til ejerne.",
+    "api_tokens_title": "API-tokens",
     "appearance": {
       "accent_dark": "Accentfarve, mørkt tema",
       "accent_help": "Links, knapper og fokusringen. Tom beholder temaets egen.",

@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Una delle notifiche non esiste.",
     "mail_password_required": "Digita di nuovo la password quando cambi host, porta o nome utente. Quella salvata va solo al server per cui è stata digitata.",
     "mail_port_invalid": "La porta deve essere un numero da 1 a 65535.",
-    "mail_relay_needs_console": "Un token API può modificare solo il mittente e gli avvisi. Modifica il server di posta, la porta, il tipo di connessione, il nome utente e la password nella console.",
     "mail_security_invalid": "La connessione deve essere STARTTLS, TLS o nessuna.",
     "mail_template_key_invalid": "Questo testo non fa parte di questa email.",
     "mail_template_no_variables": "Questo testo non può usare variabili.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Puoi assegnare a un token solo i permessi di cui disponi.",
     "token_purpose": "Questo token serve a un solo scopo e non può usare questo indirizzo.",
     "token_read_only": "Questo token API è di sola lettura.",
+    "token_sign_in_settings_off": "I token API non possono modificare il single sign-on, la directory o il server di posta. Consentilo in Impostazioni > Server > Token API oppure fai la modifica nella console.",
     "token_too_many": "Il tuo account ha raggiunto il numero massimo di token. Revocane uno per continuare.",
     "too_many_accounts": "Indica al massimo 200 account alla volta.",
     "too_many_exceptions": "Un interno può avere fino a 50 eccezioni.",
@@ -9298,6 +9298,14 @@
         "subject": "Indirizzi bloccati: {count}",
         "until": "fino a {time}"
       },
+      "settings_by_token": {
+        "lead": "Il token API {name} di {username} ha modificato: {setting}. Queste impostazioni decidono dove vanno gli accessi e i ripristini della password.",
+        "not_you": "Se non ti aspettavi questa modifica, revoca il token e controlla l’impostazione nella console.",
+        "setting_directory": "connessione alla directory",
+        "setting_mail_server": "server di posta",
+        "setting_single_sign_on": "provider di single sign-on",
+        "subject": "Un token API ha cambiato dove vanno gli accessi"
+      },
       "system_alert": {
         "action": "Apri il registro eventi",
         "footer": "Ricevi questa email per le notifiche di sistema della console.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Indirizzi o reti (CIDR) che possono aprire la console. Vuoto: tutti. Il tuo indirizzo è {address}.",
     "allow_from_invalid": "Usa un indirizzo o una rete come 192.0.2.0/24.",
     "allow_from_mine": "Il mio indirizzo",
+    "api_tokens_change_sign_in": "I token API possono modificare le impostazioni di accesso e del server di posta",
+    "api_tokens_change_sign_in_help": "Il single sign-on, la directory e il server di posta decidono dove vanno gli accessi e i ripristini della password. Disattivato, solo un amministratore che conferma la propria password li modifica. Attivato, ogni modifica di un token viene inviata per email ai proprietari.",
+    "api_tokens_title": "Token API",
     "appearance": {
       "accent_dark": "Colore d'accento, tema scuro",
       "accent_help": "Link, pulsanti e anello di focus. Vuoto mantiene quello del tema.",

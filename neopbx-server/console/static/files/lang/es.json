@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Uno de los avisos no existe.",
     "mail_password_required": "Escribe la contraseña de nuevo al cambiar el host, el puerto o el nombre de usuario. La guardada solo va al servidor para el que se escribió.",
     "mail_port_invalid": "El puerto debe ser un número del 1 al 65535.",
-    "mail_relay_needs_console": "Un token de API solo puede cambiar el remitente y los avisos. Cambia el servidor de correo, el puerto, el tipo de conexión, el usuario y la contraseña en la consola.",
     "mail_security_invalid": "La conexión debe ser STARTTLS, TLS o ninguna.",
     "mail_template_key_invalid": "Este texto no forma parte de este correo.",
     "mail_template_no_variables": "Este texto no puede usar variables.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Solo puedes dar a un token permisos que tú también tengas.",
     "token_purpose": "Este token sirve para un solo fin y no puede usar esta dirección.",
     "token_read_only": "Este token de API es de solo lectura.",
+    "token_sign_in_settings_off": "Los tokens de API no pueden cambiar el inicio de sesión único, el directorio ni el servidor de correo. Permítelo en Ajustes > Servidor > Tokens de API o haz el cambio en la consola.",
     "token_too_many": "Tu cuenta ha alcanzado el límite de tokens. Revoca uno primero.",
     "too_many_accounts": "Indica como máximo 200 cuentas a la vez.",
     "too_many_exceptions": "Una extensión puede tener hasta 50 excepciones.",
@@ -9298,6 +9298,14 @@
         "subject": "Direcciones bloqueadas: {count}",
         "until": "hasta {time}"
       },
+      "settings_by_token": {
+        "lead": "El token de API {name} de {username} cambió: {setting}. Estos ajustes deciden adónde van los inicios de sesión y los restablecimientos de contraseña.",
+        "not_you": "Si no esperabas este cambio, revoca el token y revisa el ajuste en la consola.",
+        "setting_directory": "conexión con el directorio",
+        "setting_mail_server": "servidor de correo",
+        "setting_single_sign_on": "proveedores de inicio de sesión único",
+        "subject": "Un token de API cambió adónde van los inicios de sesión"
+      },
       "system_alert": {
         "action": "Abrir el registro de eventos",
         "footer": "Recibes este correo por los avisos del sistema de la consola.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Direcciones o redes (CIDR) que pueden abrir la consola. Vacío: todas. Tu dirección es {address}.",
     "allow_from_invalid": "Usa una dirección o una red como 192.0.2.0/24.",
     "allow_from_mine": "Mi dirección",
+    "api_tokens_change_sign_in": "Los tokens de API pueden cambiar los ajustes de inicio de sesión y del servidor de correo",
+    "api_tokens_change_sign_in_help": "El inicio de sesión único, el directorio y el servidor de correo deciden adónde van los inicios de sesión y los restablecimientos de contraseña. Desactivado, solo un administrador que confirma su contraseña los cambia. Activado, cada cambio de un token se envía por correo a los propietarios.",
+    "api_tokens_title": "Tokens de API",
     "appearance": {
       "accent_dark": "Color de acento, tema oscuro",
       "accent_help": "Enlaces, botones y el anillo de foco. Vacío mantiene el del tema.",

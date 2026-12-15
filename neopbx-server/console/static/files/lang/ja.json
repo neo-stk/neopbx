@@ -589,7 +589,6 @@
     "mail_notice_invalid": "存在しない通知が含まれています。",
     "mail_password_required": "ホスト、ポート、ユーザー名を変更するときはパスワードを再入力してください。保存済みのパスワードは、入力したときのサーバーにだけ送られます。",
     "mail_port_invalid": "ポートは 1 から 65535 の数値にしてください。",
-    "mail_relay_needs_console": "API トークンで変更できるのは送信者と通知だけです。メールサーバー、ポート、接続の種類、ユーザー名、パスワードはコンソールで変更してください。",
     "mail_security_invalid": "接続は STARTTLS、TLS、なしのいずれかにしてください。",
     "mail_template_key_invalid": "このテキストはこのメールの一部ではありません。",
     "mail_template_no_variables": "このテキストでは変数を使えません。",
@@ -1031,6 +1030,7 @@
     "token_permission": "トークンには自分が持つ権限のみ付与できます。",
     "token_purpose": "このトークンは 1 つの用途専用のため、このアドレスは使えません。",
     "token_read_only": "この API トークンは読み取り専用です。",
+    "token_sign_in_settings_off": "API トークンではシングルサインオン、ディレクトリ、メールサーバーを変更できません。「設定 > サーバー > API トークン」で許可するか、コンソールで変更してください。",
     "token_too_many": "アカウントのトークン数が上限に達しました。先にトークンを1つ取り消してください。",
     "too_many_accounts": "一度に指定できるアカウントは 200 個までです。",
     "too_many_exceptions": "1 つの内線に設定できる例外は 50 件までです。",
@@ -9298,6 +9298,14 @@
         "subject": "ブロックしたアドレス: {count}",
         "until": "{time} まで"
       },
+      "settings_by_token": {
+        "lead": "{username} の API トークン {name} が次を変更しました: {setting}。これらの設定は、サインインとパスワードのリセットの行き先を決めます。",
+        "not_you": "この変更に心当たりがない場合は、トークンを取り消し、コンソールで設定を確認してください。",
+        "setting_directory": "ディレクトリ接続",
+        "setting_mail_server": "メールサーバー",
+        "setting_single_sign_on": "シングルサインオンのプロバイダー",
+        "subject": "API トークンがサインインの行き先を変更しました"
+      },
       "system_alert": {
         "action": "イベントログを開く",
         "footer": "このメールはコンソールのシステム通知により送信されています。",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "コンソールを開けるアドレスまたはネットワーク（CIDR）。空欄: すべて。あなたのアドレスは {address} です。",
     "allow_from_invalid": "192.0.2.0/24 のようなアドレスかネットワークを入力してください。",
     "allow_from_mine": "自分のアドレス",
+    "api_tokens_change_sign_in": "API トークンによるサインインとメールサーバーの設定変更を許可",
+    "api_tokens_change_sign_in_help": "シングルサインオン、ディレクトリ、メールサーバーは、サインインとパスワードのリセットの行き先を決めます。オフの場合、パスワードを確認した管理者だけが変更できます。オンの場合、トークンによる変更はすべて所有者にメールで通知されます。",
+    "api_tokens_title": "API トークン",
     "appearance": {
       "accent_dark": "アクセントカラー（ダーク）",
       "accent_help": "リンク、ボタン、フォーカスリング。空欄ならテーマの色のまま。",

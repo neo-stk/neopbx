@@ -589,7 +589,6 @@
     "mail_notice_invalid": "其中一个通知不存在。",
     "mail_password_required": "更改主机、端口或用户名时，请重新输入密码。已保存的密码只会发送到当初为其输入的服务器。",
     "mail_port_invalid": "端口必须是 1 到 65535 之间的数字。",
-    "mail_relay_needs_console": "API 令牌只能更改发件人和通知。请在控制台中更改邮件服务器、端口、连接类型、用户名和密码。",
     "mail_security_invalid": "连接必须是 STARTTLS、TLS 或无。",
     "mail_template_key_invalid": "此文本不属于这封邮件。",
     "mail_template_no_variables": "此文本不能使用变量。",
@@ -1031,6 +1030,7 @@
     "token_permission": "您只能将自己拥有的权限授予令牌。",
     "token_purpose": "此令牌只用于一个用途，不能使用此地址。",
     "token_read_only": "此 API 令牌仅允许读取。",
+    "token_sign_in_settings_off": "API 令牌不能更改单点登录、目录或邮件服务器。请在“设置 > 服务器 > API 令牌”中允许，或在控制台中进行更改。",
     "token_too_many": "您的账户已达到令牌数量上限。请先撤销一个令牌。",
     "too_many_accounts": "一次最多指定 200 个账户。",
     "too_many_exceptions": "一个分机最多可有 50 条例外。",
@@ -9298,6 +9298,14 @@
         "subject": "已阻止的地址：{count}",
         "until": "至 {time}"
       },
+      "settings_by_token": {
+        "lead": "{username} 的 API 令牌 {name} 更改了：{setting}。这些设置决定登录和密码重置的去向。",
+        "not_you": "如果你没有预料到此更改，请撤销该令牌并在控制台中检查该设置。",
+        "setting_directory": "目录连接",
+        "setting_mail_server": "邮件服务器",
+        "setting_single_sign_on": "单点登录提供方",
+        "subject": "一个 API 令牌更改了登录的去向"
+      },
       "system_alert": {
         "action": "打开事件日志",
         "footer": "你收到此邮件是因为控制台中的系统通知。",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "可以打开控制台的地址或网络（CIDR）。留空：全部允许。你的地址是 {address}。",
     "allow_from_invalid": "请使用地址或网络，例如 192.0.2.0/24。",
     "allow_from_mine": "我的地址",
+    "api_tokens_change_sign_in": "允许 API 令牌更改登录和邮件服务器设置",
+    "api_tokens_change_sign_in_help": "单点登录、目录和邮件服务器决定登录和密码重置的去向。关闭时，只有确认了密码的管理员才能更改。开启时，令牌的每次更改都会通过邮件通知所有者。",
+    "api_tokens_title": "API 令牌",
     "appearance": {
       "accent_dark": "强调色（深色主题）",
       "accent_help": "链接、按钮和焦点环。留空则保留主题自带的颜色。",

@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Một trong các thông báo không tồn tại.",
     "mail_password_required": "Nhập lại mật khẩu khi bạn đổi máy chủ, cổng hoặc tên người dùng. Mật khẩu đã lưu chỉ được gửi tới máy chủ mà nó được nhập cho.",
     "mail_port_invalid": "Cổng phải là số từ 1 đến 65535.",
-    "mail_relay_needs_console": "Mã API chỉ có thể thay đổi người gửi và thông báo. Hãy thay đổi máy chủ thư, cổng, kiểu kết nối, tên người dùng và mật khẩu trong bảng điều khiển.",
     "mail_security_invalid": "Kết nối phải là STARTTLS, TLS hoặc không mã hóa.",
     "mail_template_key_invalid": "Văn bản này không thuộc email này.",
     "mail_template_no_variables": "Văn bản này không được dùng biến.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Bạn chỉ có thể cấp cho token các quyền mà bạn có.",
     "token_purpose": "Token này chỉ dùng cho một mục đích và không thể dùng địa chỉ này.",
     "token_read_only": "Token API này chỉ có quyền đọc.",
+    "token_sign_in_settings_off": "Mã API không được thay đổi đăng nhập một lần, thư mục hoặc máy chủ thư. Hãy cho phép trong Cài đặt > Máy chủ > Mã API, hoặc thực hiện thay đổi trong bảng điều khiển.",
     "token_too_many": "Tài khoản của bạn đã đạt giới hạn số token. Hãy thu hồi một token trước.",
     "too_many_accounts": "Mỗi lần nêu tối đa 200 tài khoản.",
     "too_many_exceptions": "Một máy nhánh có tối đa 50 ngoại lệ.",
@@ -9298,6 +9298,14 @@
         "subject": "Địa chỉ bị chặn: {count}",
         "until": "đến {time}"
       },
+      "settings_by_token": {
+        "lead": "Mã API {name} của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
+        "not_you": "Nếu bạn không mong đợi thay đổi này, hãy thu hồi mã và kiểm tra cài đặt trong bảng điều khiển.",
+        "setting_directory": "kết nối thư mục",
+        "setting_mail_server": "máy chủ thư",
+        "setting_single_sign_on": "nhà cung cấp đăng nhập một lần",
+        "subject": "Một mã API đã thay đổi nơi các lần đăng nhập được gửi đến"
+      },
       "system_alert": {
         "action": "Mở nhật ký sự kiện",
         "footer": "Bạn nhận email này do thông báo hệ thống trong bảng điều khiển.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Các địa chỉ hoặc mạng (CIDR) được mở bảng điều khiển. Để trống: tất cả. Địa chỉ của bạn là {address}.",
     "allow_from_invalid": "Dùng một địa chỉ hoặc mạng như 192.0.2.0/24.",
     "allow_from_mine": "Địa chỉ của tôi",
+    "api_tokens_change_sign_in": "Mã API được thay đổi cài đặt đăng nhập và máy chủ thư",
+    "api_tokens_change_sign_in_help": "Đăng nhập một lần, thư mục và máy chủ thư quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến. Tắt: chỉ quản trị viên xác nhận mật khẩu mới thay đổi được. Bật: mỗi thay đổi bằng mã đều được gửi thư cho chủ sở hữu.",
+    "api_tokens_title": "Mã API",
     "appearance": {
       "accent_dark": "Màu nhấn, giao diện tối",
       "accent_help": "Liên kết, nút và vòng tiêu điểm. Để trống sẽ giữ màu của giao diện.",

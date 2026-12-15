@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Uma das notificações não existe.",
     "mail_password_required": "Digite a senha de novo ao mudar o host, a porta ou o nome de usuário. A senha salva só vai para o servidor para o qual foi digitada.",
     "mail_port_invalid": "A porta tem de ser um número de 1 a 65535.",
-    "mail_relay_needs_console": "Um token de API só pode alterar o remetente e os avisos. Altere o servidor de email, a porta, o tipo de ligação, o nome de utilizador e a palavra-passe na consola.",
     "mail_security_invalid": "A ligação tem de ser STARTTLS, TLS ou nenhuma.",
     "mail_template_key_invalid": "Este texto não faz parte deste email.",
     "mail_template_no_variables": "Este texto não pode usar variáveis.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Só pode atribuir a um token permissões que também possui.",
     "token_purpose": "Este token serve um único fim e não pode usar este endereço.",
     "token_read_only": "Este token de API é só de leitura.",
+    "token_sign_in_settings_off": "Os tokens de API não podem alterar o início de sessão único, o diretório nem o servidor de email. Permita-o em Definições > Servidor > Tokens de API ou faça a alteração na consola.",
     "token_too_many": "A sua conta atingiu o limite de tokens. Revogue um para continuar.",
     "too_many_accounts": "Indica no máximo 200 contas de uma vez.",
     "too_many_exceptions": "Um ramal pode ter até 50 exceções.",
@@ -9298,6 +9298,14 @@
         "subject": "Endereços bloqueados: {count}",
         "until": "até {time}"
       },
+      "settings_by_token": {
+        "lead": "O token de API {name} de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",
+        "not_you": "Se não esperava esta alteração, revogue o token e verifique a definição na consola.",
+        "setting_directory": "ligação ao diretório",
+        "setting_mail_server": "servidor de email",
+        "setting_single_sign_on": "fornecedores de início de sessão único",
+        "subject": "Um token de API alterou para onde vão os inícios de sessão"
+      },
       "system_alert": {
         "action": "Abrir o registo de eventos",
         "footer": "Recebe este email por causa das notificações do sistema na consola.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Endereços ou redes (CIDR) que podem abrir a consola. Vazio: todos. O seu endereço é {address}.",
     "allow_from_invalid": "Use um endereço ou uma rede como 192.0.2.0/24.",
     "allow_from_mine": "O meu endereço",
+    "api_tokens_change_sign_in": "Os tokens de API podem alterar as definições de início de sessão e do servidor de email",
+    "api_tokens_change_sign_in_help": "O início de sessão único, o diretório e o servidor de email decidem para onde vão os inícios de sessão e as reposições de palavra-passe. Desativado, só um administrador que confirma a sua palavra-passe os altera. Ativado, cada alteração feita por um token é enviada por email aos proprietários.",
+    "api_tokens_title": "Tokens de API",
     "appearance": {
       "accent_dark": "Cor de destaque, tema escuro",
       "accent_help": "Ligações, botões e o anel de foco. Vazio mantém a do tema.",

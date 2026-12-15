@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Az egyik értesítés nem létezik.",
     "mail_password_required": "Írd be újra a jelszót, ha a gazdagépet, a portot vagy a felhasználónevet módosítod. A tárolt jelszó csak ahhoz a szerverhez megy, amelyhez megadták.",
     "mail_port_invalid": "A port 1 és 65535 közötti szám legyen.",
-    "mail_relay_needs_console": "Egy API-token csak a feladót és az értesítéseket módosíthatja. A levelezőszervert, a portot, a kapcsolat típusát, a felhasználónevet és a jelszót a konzolban módosítsa.",
     "mail_security_invalid": "A kapcsolat STARTTLS, TLS vagy semmi lehet.",
     "mail_template_key_invalid": "Ez a szöveg nem tartozik ehhez a levélhez.",
     "mail_template_no_variables": "Ez a szöveg nem használhat változókat.",
@@ -1031,6 +1030,7 @@
     "token_permission": "A tokennek csak olyan jogosultságot adhatsz, amellyel te is rendelkezel.",
     "token_purpose": "Ez a token egyetlen célra készült, és nem használhatja ezt a címet.",
     "token_read_only": "Ez az API-token csak olvasásra használható.",
+    "token_sign_in_settings_off": "Az API-tokenek nem módosíthatják az egyszeri bejelentkezést, a címtárat és a levelezőszervert. Engedélyezze a Beállítások > Szerver > API-tokenek alatt, vagy végezze el a módosítást a konzolban.",
     "token_too_many": "A fiókod elérte a tokenek megengedett számát. Először vonj vissza egyet.",
     "too_many_accounts": "Egyszerre legfeljebb 200 fiókot adj meg.",
     "too_many_exceptions": "Egy mellékállomásnak legfeljebb 50 kivétele lehet.",
@@ -9298,6 +9298,14 @@
         "subject": "Letiltott címek: {count}",
         "until": "eddig: {time}"
       },
+      "settings_by_token": {
+        "lead": "{username} {name} nevű API-tokenje módosította: {setting}. Ezek a beállítások döntik el, hová mennek a bejelentkezések és a jelszó-visszaállítások.",
+        "not_you": "Ha nem számított erre a módosításra, vonja vissza a tokent, és ellenőrizze a beállítást a konzolban.",
+        "setting_directory": "címtárkapcsolat",
+        "setting_mail_server": "levelezőszerver",
+        "setting_single_sign_on": "egyszeri bejelentkezési szolgáltatók",
+        "subject": "Egy API-token módosította, hová mennek a bejelentkezések"
+      },
       "system_alert": {
         "action": "Eseménynapló megnyitása",
         "footer": "Ezt a levelet a konzol rendszerértesítései miatt kapod.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Címek vagy hálózatok (CIDR), amelyek megnyithatják a konzolt. Üres: mind. A címed: {address}.",
     "allow_from_invalid": "Adj meg egy címet vagy hálózatot, például 192.0.2.0/24.",
     "allow_from_mine": "Saját címem",
+    "api_tokens_change_sign_in": "Az API-tokenek módosíthatják a bejelentkezési és levelezőszerver-beállításokat",
+    "api_tokens_change_sign_in_help": "Az egyszeri bejelentkezés, a címtár és a levelezőszerver dönti el, hová mennek a bejelentkezések és a jelszó-visszaállítások. Ki: csak a jelszavát megerősítő rendszergazda módosítja őket. Be: egy token minden módosításáról e-mail megy a tulajdonosoknak.",
+    "api_tokens_title": "API-tokenek",
     "appearance": {
       "accent_dark": "Kiemelőszín, sötét téma",
       "accent_help": "Hivatkozások, gombok és a fókuszkeret. Üresen a téma sajátja marad.",

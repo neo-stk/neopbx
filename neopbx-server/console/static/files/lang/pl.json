@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Jedno z powiadomień nie istnieje.",
     "mail_password_required": "Wpisz hasło ponownie, gdy zmieniasz host, port lub nazwę użytkownika. Zapisane hasło trafia tylko do serwera, dla którego zostało wpisane.",
     "mail_port_invalid": "Port musi być liczbą od 1 do 65535.",
-    "mail_relay_needs_console": "Token API może zmienić tylko nadawcę i powiadomienia. Serwer poczty, port, typ połączenia, nazwę użytkownika i hasło zmień w konsoli.",
     "mail_security_invalid": "Połączenie musi być STARTTLS, TLS lub żadne.",
     "mail_template_key_invalid": "Ten tekst nie należy do tej wiadomości.",
     "mail_template_no_variables": "Ten tekst nie może używać zmiennych.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Możesz nadać tokenowi tylko te uprawnienia, które masz na swoim koncie.",
     "token_purpose": "Ten token służy jednemu celowi i nie może używać tego adresu.",
     "token_read_only": "Ten token API ma dostęp tylko do odczytu.",
+    "token_sign_in_settings_off": "Tokeny API nie mogą zmieniać logowania jednokrotnego, katalogu ani serwera poczty. Zezwól na to w sekcji Ustawienia > Serwer > Tokeny API albo wprowadź zmianę w konsoli.",
     "token_too_many": "Twoje konto ma już maksymalną liczbę tokenów. Najpierw unieważnij jeden z nich.",
     "too_many_accounts": "Podaj naraz najwyżej 200 kont.",
     "too_many_exceptions": "Numer wewnętrzny może mieć do 50 wyjątków.",
@@ -9300,6 +9300,14 @@
         "subject": "Zablokowane adresy: {count}",
         "until": "do {time}"
       },
+      "settings_by_token": {
+        "lead": "Token API {name} użytkownika {username} zmienił: {setting}. Te ustawienia decydują, dokąd trafiają logowania i resetowanie haseł.",
+        "not_you": "Jeśli nie spodziewasz się tej zmiany, unieważnij token i sprawdź ustawienie w konsoli.",
+        "setting_directory": "połączenie z katalogiem",
+        "setting_mail_server": "serwer poczty",
+        "setting_single_sign_on": "dostawców logowania jednokrotnego",
+        "subject": "Token API zmienił, dokąd trafiają logowania"
+      },
       "system_alert": {
         "action": "Otwórz dziennik zdarzeń",
         "footer": "Otrzymujesz tę wiadomość z powodu powiadomień systemowych w konsoli.",
@@ -9758,6 +9766,9 @@
     "allow_from_help": "Adresy lub sieci (CIDR), które mogą otwierać konsolę. Puste: wszystkie. Twój adres to {address}.",
     "allow_from_invalid": "Użyj adresu lub sieci, np. 192.0.2.0/24.",
     "allow_from_mine": "Mój adres",
+    "api_tokens_change_sign_in": "Tokeny API mogą zmieniać ustawienia logowania i serwera poczty",
+    "api_tokens_change_sign_in_help": "Logowanie jednokrotne, katalog i serwer poczty decydują, dokąd trafiają logowania i resetowanie haseł. Wyłączone: zmienia je tylko administrator, który potwierdzi hasło. Włączone: każda zmiana przez token jest wysyłana e-mailem do właścicieli.",
+    "api_tokens_title": "Tokeny API",
     "appearance": {
       "accent_dark": "Kolor akcentu, motyw ciemny",
       "accent_help": "Linki, przyciski i obramowanie fokusu. Puste zachowuje kolor motywu.",

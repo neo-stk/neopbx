@@ -225,6 +225,12 @@
        },
        {
         "changed": 0,
+        "keys": 6,
+        "name": "settings_by_token",
+        "subject": "An API token changed where sign-ins go"
+       },
+       {
+        "changed": 0,
         "keys": 8,
         "name": "system_alert",
         "subject": "NeoPBX: {event}"
@@ -262,7 +268,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 27
+      "total": 28
      },
      "success": true
     }

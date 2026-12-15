@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Salah satu notifikasi tidak ada.",
     "mail_password_required": "Ketik kata sandi lagi saat Anda mengubah host, port, atau nama pengguna. Kata sandi yang tersimpan hanya dikirim ke server tempat kata sandi itu diketik.",
     "mail_port_invalid": "Port harus berupa angka dari 1 sampai 65535.",
-    "mail_relay_needs_console": "Token API hanya dapat mengubah pengirim dan pemberitahuan. Ubah server email, port, jenis koneksi, nama pengguna, dan kata sandi di konsol.",
     "mail_security_invalid": "Koneksi harus STARTTLS, TLS, atau tanpa enkripsi.",
     "mail_template_key_invalid": "Teks ini bukan bagian dari email ini.",
     "mail_template_no_variables": "Teks ini tidak boleh memakai variabel.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Anda hanya dapat memberikan izin yang juga Anda miliki kepada token.",
     "token_purpose": "Token ini dibuat untuk satu tujuan dan tidak bisa memakai alamat ini.",
     "token_read_only": "Token API ini hanya memiliki akses baca.",
+    "token_sign_in_settings_off": "Token API tidak boleh mengubah masuk tunggal, direktori, atau server email. Izinkan di Pengaturan > Server > Token API, atau lakukan perubahan di konsol.",
     "token_too_many": "Akun Anda telah mencapai batas jumlah token. Cabut salah satu token terlebih dahulu.",
     "too_many_accounts": "Sebutkan paling banyak 200 akun sekaligus.",
     "too_many_exceptions": "Satu ekstensi bisa punya hingga 50 pengecualian.",
@@ -9298,6 +9298,14 @@
         "subject": "Alamat diblokir: {count}",
         "until": "sampai {time}"
       },
+      "settings_by_token": {
+        "lead": "Token API {name} milik {username} mengubah: {setting}. Pengaturan ini menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan.",
+        "not_you": "Jika Anda tidak mengharapkan perubahan ini, cabut token dan periksa pengaturannya di konsol.",
+        "setting_directory": "koneksi direktori",
+        "setting_mail_server": "server email",
+        "setting_single_sign_on": "penyedia masuk tunggal",
+        "subject": "Token API mengubah ke mana proses masuk diarahkan"
+      },
       "system_alert": {
         "action": "Buka log peristiwa",
         "footer": "Anda menerima email ini karena notifikasi sistem di konsol.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Alamat atau jaringan (CIDR) yang boleh membuka konsol. Kosong: semua. Alamat kamu {address}.",
     "allow_from_invalid": "Gunakan alamat atau jaringan seperti 192.0.2.0/24.",
     "allow_from_mine": "Alamat saya",
+    "api_tokens_change_sign_in": "Token API boleh mengubah pengaturan masuk dan server email",
+    "api_tokens_change_sign_in_help": "Masuk tunggal, direktori, dan server email menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan. Nonaktif: hanya administrator yang mengonfirmasi kata sandinya yang mengubahnya. Aktif: setiap perubahan oleh token dikirim lewat email ke pemilik.",
+    "api_tokens_title": "Token API",
     "appearance": {
       "accent_dark": "Warna aksen, tema gelap",
       "accent_help": "Tautan, tombol, dan cincin fokus. Kosong mempertahankan warna tema.",

@@ -1558,7 +1558,7 @@
     {
       "name": "settings mail-set",
       "summary": "Change the mail sender or which security notices go out.",
-      "description": "An API token can change the sender's address and name and the notice switches; settings you leave out stay as they are. The mail server, port, connection type, user name and password decide where password reset links go, so they are changed in the console only (Settings, Mail, after a step-up).",
+      "description": "An API token can change the sender's address and name and the notice switches; settings you leave out stay as they are. The mail server, port, connection type, user name and password decide where password reset links go: they are changed in the console (Settings, Mail, after a step-up), or with a token only while the server allows it under Settings, Server, API tokens.",
       "route": "PUT /api/settings/mail",
       "permission": "server.config",
       "merge": "data",
@@ -2735,6 +2735,7 @@
     {
       "name": "oidc set-icon",
       "summary": "Upload a sign-in button icon as SVG, PNG or WebP, up to 128 KiB.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "PUT /api/settings/oidc/providers/{id}/icon",
       "permission": "integration.edit",
       "changes_access": true,
@@ -2752,6 +2753,7 @@
     {
       "name": "oidc remove-icon",
       "summary": "Remove a provider's sign-in button icon.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "DELETE /api/settings/oidc/providers/{id}/icon",
       "permission": "integration.edit",
       "changes_access": true,
@@ -2769,7 +2771,7 @@
     {
       "name": "oidc add",
       "summary": "Add an OpenID Connect provider.",
-      "description": "PKCE is on unless --use-pkce false is given. Rules that give a system role need the owner's token.",
+      "description": "PKCE is on unless --use-pkce false is given. Rules that give a system role need the owner's token. The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "POST /api/settings/oidc/providers",
       "permission": "integration.edit",
       "changes_access": true,
@@ -2957,6 +2959,7 @@
     {
       "name": "oidc change",
       "summary": "Change an OpenID Connect provider; only the flags given change.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "PATCH /api/settings/oidc/providers/{id}",
       "permission": "integration.edit",
       "changes_access": true,
@@ -3148,6 +3151,7 @@
     {
       "name": "oidc remove",
       "summary": "Remove an OpenID Connect provider no account signs in through.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "DELETE /api/settings/oidc/providers/{id}",
       "permission": "integration.edit",
       "changes_access": true,
@@ -3236,7 +3240,7 @@
     {
       "name": "ldap change",
       "summary": "Change the directory's settings; only the flags given change.",
-      "description": "Certificates are verified unless --skip-verify true is given. Rules that give a system role need the owner's token.",
+      "description": "Certificates are verified unless --skip-verify true is given. Rules that give a system role need the owner's token. The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "PATCH /api/settings/ldap",
       "permission": "integration.edit",
       "changes_access": true,

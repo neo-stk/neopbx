@@ -685,6 +685,9 @@ type accountSettings struct {
 	// PublicURL is the console's address as people reach it, for links in
 	// mails and passkeys; "" uses each request's address.
 	PublicURL string `json:"public_url"`
+	// APITokensChangeSignIn lets API tokens change single sign-on, the
+	// directory connection and the mail relay (decision P148).
+	APITokensChangeSignIn bool `json:"api_tokens_change_sign_in"`
 }
 
 func (h *handlers) current(r *http.Request) (accountSettings, error) {
@@ -711,7 +714,7 @@ func (h *handlers) current(r *http.Request) (accountSettings, error) {
 		RememberMeSeconds: int64(set.Session.RememberMaxAge.Seconds()), SessionsPerAccount: set.Session.MaxPerAccount,
 		LoginMaxFailures: set.MaxFailures, LoginLockoutSeconds: int64(set.Lockout.Seconds()), AddressMaxFailures: set.AddressMaxFailures,
 		ConsoleAllowFrom: allow, YourAddress: kit.ClientIP(r),
-		PasskeySignIn: set.PasskeySignIn, PublicURL: set.PublicURL,
+		PasskeySignIn: set.PasskeySignIn, PublicURL: set.PublicURL, APITokensChangeSignIn: set.TokensChangeSignIn,
 	}, nil
 }
 
@@ -742,6 +745,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		PasskeySignIn       *bool     `json:"passkey_sign_in"`
 		PicturesFromSignIn  *bool     `json:"pictures_from_sign_in"`
 		PublicURL           *string   `json:"public_url"`
+		// The route takes a browser session with a step-up only: a token
+		// never switches this (decision P148)
+		APITokensChangeSignIn *bool `json:"api_tokens_change_sign_in"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -794,6 +800,10 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.PublicURL != nil {
 		changed = append(changed, "public_url")
+	}
+	if in.APITokensChangeSignIn != nil {
+		values[authn.KeyTokensChangeSignIn] = map[bool]string{true: "1", false: "0"}[*in.APITokensChangeSignIn]
+		changed = append(changed, "api_tokens_change_sign_in")
 	}
 	if in.RequireSecondFactor != nil {
 		values[authn.KeyRequireSecond] = map[bool]string{true: "1", false: "0"}[*in.RequireSecondFactor]

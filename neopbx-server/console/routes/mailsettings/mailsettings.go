@@ -6,6 +6,7 @@ package mailsettings
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -152,9 +153,10 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 	}
 	// Whoever controls the relay receives every password reset link, the
 	// owner's too, and a token carries no second factor: a token changes
-	// the sender and the notices only (P142)
-	if p := authn.From(r); p != nil && p.Token != nil && relayChanged(old, set, in.Password != nil) {
-		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.mail_relay_needs_console", "mail_relay_needs_console")
+	// the relay only while the server lets tokens change sign-in and mail
+	// server settings (P142, P148)
+	relayByToken := signinsettings.ByToken(r) && relayChanged(old, set, in.Password != nil)
+	if relayByToken && signinsettings.TokenRefused(w, r, h.a) {
 		return
 	}
 	if in.Password == nil && set.Password != "" && !sameServer(old, set) {
@@ -174,6 +176,9 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.d.Mail.Wake()
+	if relayByToken {
+		signinsettings.Notify(ctx, h.d, h.a, r, signinsettings.AreaMail)
+	}
 	kit.OK(w, r, h.view(set))
 }
 

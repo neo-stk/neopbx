@@ -589,7 +589,6 @@
     "mail_notice_invalid": "L'une des notifications n'existe pas.",
     "mail_password_required": "Saisissez à nouveau le mot de passe si vous changez l'hôte, le port ou le nom d'utilisateur. Celui qui est enregistré ne va qu'au serveur pour lequel il a été saisi.",
     "mail_port_invalid": "Le port doit être un nombre de 1 à 65535.",
-    "mail_relay_needs_console": "Un jeton d’API ne peut modifier que l’expéditeur et les notifications. Modifiez le serveur de messagerie, le port, le type de connexion, le nom d’utilisateur et le mot de passe dans la console.",
     "mail_security_invalid": "La connexion doit être STARTTLS, TLS ou aucune.",
     "mail_template_key_invalid": "Ce texte ne fait pas partie de ce message.",
     "mail_template_no_variables": "Ce texte ne peut pas utiliser de variables.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Vous ne pouvez accorder à un jeton que les autorisations dont vous disposez.",
     "token_purpose": "Ce jeton est fait pour un seul usage et ne peut pas utiliser cette adresse.",
     "token_read_only": "Ce jeton d’API est en lecture seule.",
+    "token_sign_in_settings_off": "Les jetons d’API ne peuvent pas modifier l’authentification unique, l’annuaire ni le serveur de messagerie. Autorisez-le dans Paramètres > Serveur > Jetons d’API, ou faites la modification dans la console.",
     "token_too_many": "Votre compte a atteint le nombre maximal de jetons. Révoquez-en un pour continuer.",
     "too_many_accounts": "Indique au plus 200 comptes à la fois.",
     "too_many_exceptions": "Un poste peut avoir jusqu'à 50 exceptions.",
@@ -9298,6 +9298,14 @@
         "subject": "Adresses bloquées : {count}",
         "until": "jusqu’au {time}"
       },
+      "settings_by_token": {
+        "lead": "Le jeton d’API {name} de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
+        "not_you": "Si vous n’attendiez pas cette modification, révoquez le jeton et vérifiez le paramètre dans la console.",
+        "setting_directory": "connexion à l’annuaire",
+        "setting_mail_server": "serveur de messagerie",
+        "setting_single_sign_on": "fournisseurs d’authentification unique",
+        "subject": "Un jeton d’API a modifié la destination des connexions"
+      },
       "system_alert": {
         "action": "Ouvrir le journal des événements",
         "footer": "Vous recevez ce message à cause des notifications système de la console.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Adresses ou réseaux (CIDR) autorisés à ouvrir la console. Vide : tous. Votre adresse est {address}.",
     "allow_from_invalid": "Utilisez une adresse ou un réseau comme 192.0.2.0/24.",
     "allow_from_mine": "Mon adresse",
+    "api_tokens_change_sign_in": "Les jetons d’API peuvent modifier les paramètres de connexion et du serveur de messagerie",
+    "api_tokens_change_sign_in_help": "L’authentification unique, l’annuaire et le serveur de messagerie décident où vont les connexions et les réinitialisations de mot de passe. Désactivé, seul un administrateur qui confirme son mot de passe les modifie. Activé, chaque modification par un jeton est envoyée par e-mail aux propriétaires.",
+    "api_tokens_title": "Jetons d’API",
     "appearance": {
       "accent_dark": "Couleur d'accent, thème sombre",
       "accent_help": "Liens, boutons et anneau de focus. Vide garde celle du thème.",

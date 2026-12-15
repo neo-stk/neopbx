@@ -589,7 +589,6 @@
     "mail_notice_invalid": "其中一個通知不存在。",
     "mail_password_required": "變更主機、連接埠或使用者名稱時，請重新輸入密碼。已儲存的密碼只會傳送到當初為其輸入的伺服器。",
     "mail_port_invalid": "連接埠必須是 1 到 65535 之間的數字。",
-    "mail_relay_needs_console": "API 權杖只能變更寄件者和通知。請在主控台變更郵件伺服器、連接埠、連線類型、使用者名稱和密碼。",
     "mail_security_invalid": "連線必須是 STARTTLS、TLS 或無。",
     "mail_template_key_invalid": "此文字不屬於這封郵件。",
     "mail_template_no_variables": "此文字不能使用變數。",
@@ -1031,6 +1030,7 @@
     "token_permission": "您只能將自己擁有的權限授予權杖。",
     "token_purpose": "此權杖只用於一個用途，不能使用此位址。",
     "token_read_only": "此 API 權杖僅供讀取。",
+    "token_sign_in_settings_off": "API 權杖不能變更單一登入、目錄或郵件伺服器。請在「設定 > 伺服器 > API 權杖」中允許，或在主控台中進行變更。",
     "token_too_many": "您的帳號已達到權杖數量上限。請先撤銷一個權杖。",
     "too_many_accounts": "一次最多指定 200 個帳號。",
     "too_many_exceptions": "一個分機最多可有 50 條例外。",
@@ -9298,6 +9298,14 @@
         "subject": "已封鎖的位址：{count}",
         "until": "至 {time}"
       },
+      "settings_by_token": {
+        "lead": "{username} 的 API 權杖 {name} 變更了：{setting}。這些設定決定登入和密碼重設的去向。",
+        "not_you": "如果你沒有預期此變更，請撤銷該權杖並在主控台中檢查該設定。",
+        "setting_directory": "目錄連線",
+        "setting_mail_server": "郵件伺服器",
+        "setting_single_sign_on": "單一登入提供者",
+        "subject": "一個 API 權杖變更了登入的去向"
+      },
       "system_alert": {
         "action": "開啟事件記錄",
         "footer": "你收到此郵件是因為主控台中的系統通知。",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "可以打開控制台的地址或網路（CIDR）。留空：全部允許。你的地址是 {address}。",
     "allow_from_invalid": "請使用地址或網路，例如 192.0.2.0/24。",
     "allow_from_mine": "我的地址",
+    "api_tokens_change_sign_in": "允許 API 權杖變更登入和郵件伺服器設定",
+    "api_tokens_change_sign_in_help": "單一登入、目錄和郵件伺服器決定登入和密碼重設的去向。關閉時，只有確認了密碼的管理員才能變更。開啟時，權杖的每次變更都會以郵件通知擁有者。",
+    "api_tokens_title": "API 權杖",
     "appearance": {
       "accent_dark": "強調色（深色主題）",
       "accent_help": "連結、按鈕和焦點環。留空則保留主題自帶的顏色。",

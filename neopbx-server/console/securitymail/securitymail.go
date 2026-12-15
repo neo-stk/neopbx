@@ -52,6 +52,10 @@ const (
 	KindFactorAdded     = "second_factor_added"
 	KindFactorRemoved   = "second_factor_removed"
 	KindTokenCreated    = "token_created"
+	// KindSettingsByToken tells an owner that an API token changed the
+	// settings that decide where a sign-in or a reset goes (decision P148);
+	// Method names them: single_sign_on, directory or mail_server.
+	KindSettingsByToken = "settings_by_token"
 	KindTest            = "test"
 	KindEmailConfirm    = "email_confirm"
 	KindEmailChanged    = "email_changed"
@@ -268,6 +272,12 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 		c.Paragraphs = []string{t("server.mail.token_created.lead", user)}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Note = []string{t("server.mail.token_created.not_you", nil)}
+	case KindSettingsByToken:
+		subject = t("server.mail.settings_by_token.subject", nil)
+		c.Paragraphs = []string{t("server.mail.settings_by_token.lead", i18n.Vars{"name": n.Name, "username": n.By,
+			"setting": t("server.mail.settings_by_token.setting_"+n.Method, nil)})}
+		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
+		c.Note = []string{t("server.mail.settings_by_token.not_you", nil)}
 	case KindEmailConfirm:
 		subject = t("server.mail.email_confirm.subject", nil)
 		c.Paragraphs = []string{t("server.mail.email_confirm.lead", i18n.Vars{"username": n.Account.Username, "email": n.Address}),

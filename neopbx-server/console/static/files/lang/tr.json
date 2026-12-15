@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Bildirimlerden biri mevcut değil.",
     "mail_password_required": "Ana bilgisayarı, bağlantı noktasını veya kullanıcı adını değiştirdiğinizde parolayı yeniden yazın. Kayıtlı parola yalnızca girildiği sunucuya gider.",
     "mail_port_invalid": "Bağlantı noktası 1 ile 65535 arasında bir sayı olmalı.",
-    "mail_relay_needs_console": "Bir API anahtarı yalnızca göndereni ve bildirimleri değiştirebilir. Posta sunucusunu, bağlantı noktasını, bağlantı türünü, kullanıcı adını ve parolayı konsolda değiştirin.",
     "mail_security_invalid": "Bağlantı STARTTLS, TLS veya hiçbiri olmalı.",
     "mail_template_key_invalid": "Bu metin bu e-postanın parçası değil.",
     "mail_template_no_variables": "Bu metin değişken kullanamaz.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Bir belirtece yalnızca sende olan izinleri verebilirsin.",
     "token_purpose": "Bu token tek bir amaç için yapıldı ve bu adresi kullanamaz.",
     "token_read_only": "Bu API belirteci salt okunur erişim sağlar.",
+    "token_sign_in_settings_off": "API anahtarları tek oturum açmayı, dizini veya posta sunucusunu değiştiremez. Buna Ayarlar > Sunucu > API anahtarları bölümünde izin verin veya değişikliği konsolda yapın.",
     "token_too_many": "Hesabın belirteç sınırına ulaştı. Önce bir belirteci iptal et.",
     "too_many_accounts": "Tek seferde en fazla 200 hesap belirt.",
     "too_many_exceptions": "Bir dahilinin en fazla 50 istisnası olabilir.",
@@ -9298,6 +9298,14 @@
         "subject": "Engellenen adresler: {count}",
         "until": "{time} tarihine kadar"
       },
+      "settings_by_token": {
+        "lead": "{username} kullanıcısının {name} API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
+        "not_you": "Bu değişikliği beklemiyorsanız anahtarı iptal edin ve ayarı konsolda kontrol edin.",
+        "setting_directory": "dizin bağlantısı",
+        "setting_mail_server": "posta sunucusu",
+        "setting_single_sign_on": "tek oturum açma sağlayıcıları",
+        "subject": "Bir API anahtarı oturum açmaların nereye gideceğini değiştirdi"
+      },
       "system_alert": {
         "action": "Olay günlüğünü aç",
         "footer": "Bu e-postayı konsoldaki sistem bildirimleri nedeniyle alıyorsunuz.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Konsolu açabilecek adresler veya ağlar (CIDR). Boş: hepsi. Adresin: {address}.",
     "allow_from_invalid": "192.0.2.0/24 gibi bir adres veya ağ kullan.",
     "allow_from_mine": "Benim adresim",
+    "api_tokens_change_sign_in": "API anahtarları oturum açma ve posta sunucusu ayarlarını değiştirebilir",
+    "api_tokens_change_sign_in_help": "Tek oturum açma, dizin ve posta sunucusu, oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir. Kapalı: yalnızca parolasını doğrulayan bir yönetici bunları değiştirir. Açık: bir anahtarın yaptığı her değişiklik sahiplere e-postayla bildirilir.",
+    "api_tokens_title": "API anahtarları",
     "appearance": {
       "accent_dark": "Vurgu rengi, koyu tema",
       "accent_help": "Bağlantılar, düğmeler ve odak halkası. Boş bırakılırsa temanın rengi kalır.",

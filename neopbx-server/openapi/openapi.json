@@ -10441,6 +10441,7 @@
                     "type": "boolean",
                     "description": "Off removes the pictures taken from the provider and the directory."
                   },
+                  "api_tokens_change_sign_in": { "type": "boolean", "description": "Lets API tokens change single sign-on, the directory and the mail relay. This route takes a browser session with a step-up only." },
                   "public_url": {
                     "type": "string",
                     "description": "http:// or https:// with a host and no path; empty uses each request's address."
@@ -13508,7 +13509,7 @@
         "operationId": "saveMailSettings",
         "tags": ["mail"],
         "summary": "Change the mail settings",
-        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices only; a change of host, port, security, username or password from a token answers 403 `mail_relay_needs_console`. Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
+        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices; a change of host, port, security, username or password from a token answers 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on, and each such change by a token is mailed to the owners (decision P148). Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -14329,7 +14330,7 @@
         "operationId": "createOIDCProvider",
         "tags": ["identity"],
         "summary": "Add an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14553,7 +14554,7 @@
         "operationId": "updateOIDCProvider",
         "tags": ["identity"],
         "summary": "Change an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14675,7 +14676,7 @@
         "operationId": "deleteOIDCProvider",
         "tags": ["identity"],
         "summary": "Remove an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. A provider accounts sign in through is refused (409 `provider_in_use`).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. A provider accounts sign in through is refused (409 `provider_in_use`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14755,7 +14756,7 @@
         "operationId": "setOIDCProviderIcon",
         "tags": ["identity"],
         "summary": "Upload a sign-in button icon",
-        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type. A browser session needs a step-up.",
+        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type. A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14798,7 +14799,7 @@
         "operationId": "removeOIDCProviderIcon",
         "tags": ["identity"],
         "summary": "Remove a sign-in button icon",
-        "description": "Clears the icon if present. A browser session needs a step-up.",
+        "description": "Clears the icon if present. A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14864,7 +14865,7 @@
         "operationId": "saveLDAPSettings",
         "tags": ["identity"],
         "summary": "Change the directory's settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -67340,7 +67341,8 @@
           "your_address",
           "passkey_sign_in",
           "pictures_from_sign_in",
-          "public_url"
+          "public_url",
+          "api_tokens_change_sign_in"
         ],
         "additionalProperties": false,
         "properties": {
@@ -67366,6 +67368,7 @@
             "type": "boolean",
             "description": "People's pictures come from the sign-in provider's picture claim and the directory's photo (on by default)."
           },
+          "api_tokens_change_sign_in": { "type": "boolean", "description": "API tokens may change single sign-on providers, the directory connection and the mail relay (decision P148). Off on a new server." },
           "public_url": {
             "type": "string",
             "description": "The console's address as people reach it, for links in mails and passkeys; empty uses each request's address."

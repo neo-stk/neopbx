@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Eine der Benachrichtigungen gibt es nicht.",
     "mail_password_required": "Gib das Passwort erneut ein, wenn du Hostname, Port oder Benutzernamen änderst. Das gespeicherte geht nur an den Server, für den es eingegeben wurde.",
     "mail_port_invalid": "Der Port muss eine Zahl von 1 bis 65535 sein.",
-    "mail_relay_needs_console": "Ein API-Token kann nur Absender und Hinweise ändern. Mailserver, Port, Verbindungsart, Benutzername und Passwort änderst du in der Konsole.",
     "mail_security_invalid": "Die Verbindung muss STARTTLS, TLS oder keine sein.",
     "mail_template_key_invalid": "Dieser Text gehört nicht zu dieser Mail.",
     "mail_template_no_variables": "Dieser Text darf keine Variablen verwenden.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Ein Token kann nur Berechtigungen haben, die du selbst hast.",
     "token_purpose": "Dieses Token ist für einen einzigen Zweck gemacht und kann diese Adresse nicht nutzen.",
     "token_read_only": "Dieses API-Token kann nur lesen.",
+    "token_sign_in_settings_off": "API-Tokens dürfen Single Sign-on, das Verzeichnis und den Mailserver nicht ändern. Erlaube es unter Einstellungen > Server > API-Tokens oder nimm die Änderung in der Konsole vor.",
     "token_too_many": "Dein Konto hat schon die meisten erlaubten Tokens. Widerrufe zuerst eines.",
     "too_many_accounts": "Nenne höchstens 200 Konten auf einmal.",
     "too_many_exceptions": "Eine Nebenstelle kann bis zu 50 Ausnahmen haben.",
@@ -9298,6 +9298,14 @@
         "subject": "Gesperrte Adressen: {count}",
         "until": "bis {time}"
       },
+      "settings_by_token": {
+        "lead": "Das API-Token {name} von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
+        "not_you": "Wenn du diese Änderung nicht erwartet hast, widerrufe das Token und prüfe die Einstellung in der Konsole.",
+        "setting_directory": "Verzeichnisverbindung",
+        "setting_mail_server": "Mailserver",
+        "setting_single_sign_on": "Single-Sign-on-Anbieter",
+        "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen"
+      },
       "system_alert": {
         "action": "Ereignisprotokoll öffnen",
         "footer": "Du bekommst diese Mail wegen der Systembenachrichtigungen in der Konsole.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Adressen oder Netze (CIDR), die die Konsole öffnen dürfen. Leer: alle. Deine Adresse ist {address}.",
     "allow_from_invalid": "Verwende eine Adresse oder ein Netz wie 192.0.2.0/24.",
     "allow_from_mine": "Meine Adresse",
+    "api_tokens_change_sign_in": "API-Tokens dürfen Anmelde- und Mailserver-Einstellungen ändern",
+    "api_tokens_change_sign_in_help": "Single Sign-on, das Verzeichnis und der Mailserver bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen. Aus: Nur ein Administrator, der sein Passwort bestätigt, ändert sie. An: Jede Änderung durch ein Token geht per Mail an die Eigentümer.",
+    "api_tokens_title": "API-Tokens",
     "appearance": {
       "accent_dark": "Akzentfarbe, dunkles Design",
       "accent_help": "Links, Schaltflächen und der Fokusrahmen. Leer behält die des Designs.",

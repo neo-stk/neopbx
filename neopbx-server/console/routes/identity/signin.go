@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/url"
 	"strings"
@@ -51,16 +52,17 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 
 	view, edit := d.RequirePermission("integration.view"), d.RequirePermission("integration.edit")
 	d.Router.Get("/api/settings/oidc/providers", h.listProviders, view)
-	d.Router.Post("/api/settings/oidc/providers", h.createProvider, edit, a.StepUpForSessions)
+	sso := signinsettings.Guard(d, a, signinsettings.AreaSingleSignOn)
+	d.Router.Post("/api/settings/oidc/providers", h.createProvider, edit, a.StepUpForSessions, sso)
 	d.Router.Post("/api/settings/oidc/discover", h.discover, edit)
 	d.Router.Get("/api/settings/oidc/providers/{id}", h.getProvider, view)
-	d.Router.Patch("/api/settings/oidc/providers/{id}", h.updateProvider, edit, a.StepUpForSessions)
-	d.Router.Delete("/api/settings/oidc/providers/{id}", h.deleteProvider, edit, a.StepUpForSessions)
+	d.Router.Patch("/api/settings/oidc/providers/{id}", h.updateProvider, edit, a.StepUpForSessions, sso)
+	d.Router.Delete("/api/settings/oidc/providers/{id}", h.deleteProvider, edit, a.StepUpForSessions, sso)
 	d.Router.Get("/api/settings/oidc/providers/{id}/icon", h.getIcon(false), view)
-	d.Router.Put("/api/settings/oidc/providers/{id}/icon", h.setIcon, edit, a.StepUpForSessions, kit.TakesUpload("*/*"))
-	d.Router.Delete("/api/settings/oidc/providers/{id}/icon", h.removeIcon, edit, a.StepUpForSessions)
+	d.Router.Put("/api/settings/oidc/providers/{id}/icon", h.setIcon, edit, a.StepUpForSessions, sso, kit.TakesUpload("*/*"))
+	d.Router.Delete("/api/settings/oidc/providers/{id}/icon", h.removeIcon, edit, a.StepUpForSessions, sso)
 	d.Router.Get("/api/settings/ldap", h.getDirectory, view)
-	d.Router.Patch("/api/settings/ldap", h.saveDirectory, edit, a.StepUpForSessions)
+	d.Router.Patch("/api/settings/ldap", h.saveDirectory, edit, a.StepUpForSessions, signinsettings.Guard(d, a, signinsettings.AreaDirectory))
 	d.Router.Post("/api/settings/ldap/test", h.testDirectory, edit)
 }
 

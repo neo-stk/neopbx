@@ -589,7 +589,6 @@
     "mail_notice_invalid": "En av aviseringarna finns inte.",
     "mail_password_required": "Skriv lösenordet igen när du ändrar värd, port eller användarnamn. Det sparade skickas bara till servern det skrevs in för.",
     "mail_port_invalid": "Porten måste vara ett tal från 1 till 65535.",
-    "mail_relay_needs_console": "En API-token kan bara ändra avsändare och aviseringar. Ändra e-postserver, port, anslutningstyp, användarnamn och lösenord i konsolen.",
     "mail_security_invalid": "Anslutningen måste vara STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Den här texten hör inte till det här mejlet.",
     "mail_template_no_variables": "Den här texten får inte använda variabler.",
@@ -1031,6 +1030,7 @@
     "token_permission": "Du kan bara ge en token behörigheter som du själv har.",
     "token_purpose": "Den här token är gjord för ett enda syfte och kan inte använda den här adressen.",
     "token_read_only": "Den här API-tokenen ger bara läsåtkomst.",
+    "token_sign_in_settings_off": "API-token får inte ändra enkel inloggning, katalogen eller e-postservern. Tillåt det under Inställningar > Server > API-token, eller gör ändringen i konsolen.",
     "token_too_many": "Ditt konto har nått gränsen för antal token. Återkalla en först.",
     "too_many_accounts": "Ange högst 200 konton åt gången.",
     "too_many_exceptions": "En anknytning kan ha upp till 50 undantag.",
@@ -9298,6 +9298,14 @@
         "subject": "Blockerade adresser: {count}",
         "until": "till {time}"
       },
+      "settings_by_token": {
+        "lead": "API-token {name} från {username} har ändrat: {setting}. De här inställningarna bestämmer vart inloggningar och återställningar av lösenord går.",
+        "not_you": "Om du inte väntade dig ändringen, återkalla token och kontrollera inställningen i konsolen.",
+        "setting_directory": "katalogkoppling",
+        "setting_mail_server": "e-postserver",
+        "setting_single_sign_on": "leverantörer för enkel inloggning",
+        "subject": "En API-token har ändrat vart inloggningar går"
+      },
       "system_alert": {
         "action": "Öppna händelseloggen",
         "footer": "Du får det här mejlet på grund av systemaviseringarna i konsolen.",
@@ -9756,6 +9764,9 @@
     "allow_from_help": "Adresser eller nät (CIDR) som får öppna konsolen. Tomt: alla. Din adress är {address}.",
     "allow_from_invalid": "Använd en adress eller ett nät som 192.0.2.0/24.",
     "allow_from_mine": "Min adress",
+    "api_tokens_change_sign_in": "API-token får ändra inställningar för inloggning och e-postserver",
+    "api_tokens_change_sign_in_help": "Enkel inloggning, katalogen och e-postservern bestämmer vart inloggningar och återställningar av lösenord går. Av: bara en administratör som bekräftar sitt lösenord ändrar dem. På: varje ändring av en token mejlas till ägarna.",
+    "api_tokens_title": "API-token",
     "appearance": {
       "accent_dark": "Accentfärg, mörkt tema",
       "accent_help": "Länkar, knappar och fokusringen. Tomt behåller temats egen.",
