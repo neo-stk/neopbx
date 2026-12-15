@@ -436,7 +436,7 @@ func TestACallFlowLogsAnAgentInByTheQueuesID(t *testing.T) {
 	login := func(ext, queue string, in bool) bool {
 		t.Helper()
 		var ok bool
-		if err := h.eng.Exec(t.Context(), func() { ok = h.m.AgentLogin(ext, queue, in) }); err != nil {
+		if err := h.eng.Exec(t.Context(), func() { ok = h.m.AgentLogin(ext, queue, in, "f1", "c9") }); err != nil {
 			t.Fatal(err)
 		}
 		h.settle()
@@ -457,11 +457,11 @@ func TestACallFlowLogsAnAgentInByTheQueuesID(t *testing.T) {
 	h.mu.Lock()
 	var got []string
 	for _, c := range h.changes {
-		got = append(got, fmt.Sprintf("%s %s %v %s", c.QueueID, c.ExtensionID, *c.LoggedIn, c.Reason))
+		got = append(got, fmt.Sprintf("%s %s %v %s %s %s", c.QueueID, c.ExtensionID, *c.LoggedIn, c.Reason, c.FlowID, c.CallID))
 	}
 	h.mu.Unlock()
 	slices.Sort(got)
-	want := []string{"q1 a1 false call_flow", "q2 a1 false call_flow", "q2 a1 true call_flow"}
+	want := []string{"q1 a1 false call_flow f1 c9", "q2 a1 false call_flow f1 c9", "q2 a1 true call_flow f1 c9"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("persisted %v, want %v", got, want)
 	}

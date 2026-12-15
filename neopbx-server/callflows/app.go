@@ -2136,10 +2136,13 @@ func (a *app) queueStatus(c *engine.Call, cfg *QueueStatusConfig) {
 	})
 }
 
-// agentLogin logs the calling extension in to a queue or out of it, or in
-// to or out of every queue it is an agent of, as the agents' codes *62
-// and *63 do: it needs nothing but to be an agent there (#544). A call not
-// from an extension, or from one that is no agent there, takes
+// agentLogin logs the extension on the line in to a queue or out of it, or
+// in to or out of every queue it is an agent of, as the agents' codes *62
+// and *63 do: it needs nothing but to be an agent there (#544). It acts
+// for the person on the line now, never for whoever started the call: a
+// call transferred or forwarded in acts on the person it reached, and an
+// outside caller acts on nobody (P147). A call with nobody of the phone
+// system on the line, or with one that is no agent there, takes
 // "not_agent". A queue out of the flow's reach is treated as one the
 // caller is no agent of. A try in the designer changes no login.
 func (a *app) agentLogin(c *engine.Call, cfg *AgentLoginConfig) {
@@ -2149,14 +2152,14 @@ func (a *app) agentLogin(c *engine.Call, cfg *AgentLoginConfig) {
 		a.leave(c, "not_agent", "out of reach")
 		return
 	}
-	ext := c.Record().From.ExtensionID
+	ext := c.LineExtensionID()
 	switch {
 	case a.r.DryCalls:
 		a.trace(c, "request", "", "a try logs nobody in or out")
 		a.leave(c, "done", cfg.Action)
 	case ext == "":
 		a.leave(c, "not_agent", "not from an extension")
-	case a.r.AgentLogin == nil || !a.r.AgentLogin(ext, cfg.QueueID, in):
+	case a.r.AgentLogin == nil || !a.r.AgentLogin(ext, cfg.QueueID, in, a.ref.ID, c.ID):
 		a.leave(c, "not_agent", "no agent there")
 	default:
 		a.leave(c, "done", cfg.Action)

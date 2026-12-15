@@ -1,11 +1,13 @@
 package callflows
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 func agentLoginFlow(cfg AgentLoginConfig) Document {
@@ -47,7 +49,7 @@ func TestAgentLoginLogsTheCallerInAndOut(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, agentLoginFlow(tc.cfg))
 			var got []asked
-			h.rt.AgentLogin = func(ext, queue string, in bool) bool {
+			h.rt.AgentLogin = func(ext, queue string, in bool, flow, call string) bool {
 				got = append(got, asked{ext, queue, in})
 				return tc.agent
 			}
@@ -86,5 +88,60 @@ func TestAgentLoginIsCheckedAtTheStep(t *testing.T) {
 	_, findings = Check(agentLoginFlow(AgentLoginConfig{Action: "logout"}), Env{Queue: func(string) bool { return false }})
 	if HasErrors(findings) {
 		t.Errorf("all queues needs no queue: %v", findings)
+	}
+}
+
+// The step acts for the person on the line now, never for whoever started
+// the call (P147): Bob, transferred in by Alice who called him, logs Bob
+// out; the person outside Alice called and transfers in logs nobody out.
+func TestAgentLoginActsForThePersonOnTheLine(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		want []string
+		port string
+	}{
+		{name: "a colleague transferred in", want: []string{"bob"}, port: "done"},
+		{name: "an outside party transferred in", port: "not_agent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, agentLoginFlow(AgentLoginConfig{Action: "logout"}))
+			var acted []string
+			h.rt.AgentLogin = func(ext, queue string, in bool, flow, call string) bool {
+				acted = append(acted, ext)
+				return true
+			}
+			if tc.want != nil {
+				h.alice.Dial("202")
+				h.settle()
+				if !h.bob.Answer() {
+					t.Fatal("Bob's phone did not ring")
+				}
+			} else {
+				// Alice calls a number of the test plan through the fake
+				// provider
+				tr := h.routing.Trunks["1"]
+				tr.MainNumber, tr.Numbers, tr.CallerIDFormat, tr.DialFormat = "+493023125100", []string{"+493023125100"}, numbering.FormatE164, numbering.FormatE164
+				h.routing.Trunks["1"] = tr
+				h.routing.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+				h.alice.Dial("+493023125017")
+				h.settle()
+				if !h.trunk.Answer() {
+					t.Fatalf("the provider did not ring: %v", h.ast.Actions())
+				}
+			}
+			h.settle()
+			if err := h.eng.Transfer(context.Background(), "c1", "alice", "700"); err != nil {
+				t.Fatalf("transfer: %v", err)
+			}
+			h.settle()
+			if want := "start.next login." + tc.port; h.ports() != want {
+				t.Errorf("ports %s, want %s", h.ports(), want)
+			}
+			if !slices.Equal(acted, tc.want) {
+				t.Errorf("the step acted on %v, want %v", acted, tc.want)
+			}
+			h.advance(5 * time.Second)
+			h.clean()
+		})
 	}
 }

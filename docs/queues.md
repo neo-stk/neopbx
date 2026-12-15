@@ -104,8 +104,9 @@ number are not offered a callback.
 ### Agents
 
 - Feature codes: `*62` logs the calling extension into every queue it is an agent of, `*63` out of
-  every one; `*62700` and `*63700` change queue 700 alone. The caller hears a confirmation tone (or
-  prompt) and the change is written with an audit entry.
+  every one; `*62700` and `*63700` change queue 700 alone. They act on the extension of the phone
+  that dials them. The caller hears a confirmation tone (or prompt) and the change is written with
+  an audit entry that names the extension and the call.
 - In the console: My queues (`/phone/queues`, under **Phone**) for one's own queues, logins and break; the live view of
   a queue for supervisors with `queue.agents`.
 - Agent states: `available`, `ringing`, `busy` (on any call), `wrap_up`, `on_break`, `logged_out`.

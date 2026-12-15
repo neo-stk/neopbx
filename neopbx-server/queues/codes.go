@@ -54,7 +54,8 @@ func (m *Manager) resolveCode(c *engine.Call, ref engine.Ref) (engine.Applicatio
 	return &codeApp{m: m, login: code == CodeLogin, queue: queue}, nil
 }
 
-// codeApp logs the calling extension in or out, says so and hangs up.
+// codeApp logs the extension on the line in or out, says so and hangs up
+// (P147: the person on the line now, never whoever started the call).
 type codeApp struct {
 	m        *Manager
 	login    bool
@@ -65,8 +66,8 @@ type codeApp struct {
 func (a *codeApp) Name() string { return "queue_agent_code" }
 
 func (a *codeApp) Enter(c *engine.Call) {
-	ext := c.Record().From.ExtensionID
-	if ext == "" || !a.m.loginAll(ext, a.queue, a.login) {
+	ext := c.LineExtensionID()
+	if ext == "" || !a.m.loginAll(ext, a.queue, a.login, c.ID) {
 		c.End(engine.OutcomeUnknownNumber, engine.EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}

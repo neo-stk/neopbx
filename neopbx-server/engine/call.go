@@ -583,6 +583,19 @@ func (c *Call) syncLeg(l *Leg) {
 // Caller returns the caller's leg.
 func (c *Call) Caller() *Leg { return c.caller }
 
+// LineExtensionID is the extension of the person on the line now: the
+// caller's leg when it is a device of the phone system, "" for a caller
+// from outside (a provider) or none. After a transfer it is the party who
+// stayed, never whoever started the call (P147): a feature or a flow step
+// that acts for "the caller" acts for this extension.
+func (c *Call) LineExtensionID() string {
+	l := c.caller
+	if l == nil || l.Gone || l.Trunk != "" {
+		return ""
+	}
+	return l.Device.ExtensionID
+}
+
 // Legs returns every leg of the call, the caller's first.
 func (c *Call) Legs() []*Leg { return append([]*Leg(nil), c.legs...) }
 
