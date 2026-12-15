@@ -11953,7 +11953,9 @@
       "test_sent": "收到测试的浏览器：{count}。",
       "test_title": "通知正常",
       "this_browser": "没有打开标签页时在此浏览器接收来电",
-      "unsupported": "此浏览器无法接收推送通知。"
+      "unsupported": "此浏览器无法接收推送通知。",
+      "voicemail_body": "打开 NeoPBX 收听。",
+      "voicemail_title": "新语音留言"
     },
     "push_call": {
       "ended": "你打开的通话已结束。",

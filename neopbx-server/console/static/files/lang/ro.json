@@ -11956,7 +11956,9 @@
       "test_sent": "Browsere care au primit testul: {count}.",
       "test_title": "Notificările funcționează",
       "this_browser": "Primește apeluri în acest browser când nicio filă nu este deschisă",
-      "unsupported": "Acest browser nu poate primi notificări push."
+      "unsupported": "Acest browser nu poate primi notificări push.",
+      "voicemail_body": "Deschideți NeoPBX pentru a-l asculta.",
+      "voicemail_title": "Mesaj vocal nou"
     },
     "push_call": {
       "ended": "Apelul deschis s-a încheiat deja.",

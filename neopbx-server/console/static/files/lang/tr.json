@@ -11953,7 +11953,9 @@
       "test_sent": "Testi alan tarayıcılar: {count}.",
       "test_title": "Bildirimler çalışıyor",
       "this_browser": "Hiçbir sekme açık değilken bu tarayıcıda arama al",
-      "unsupported": "Bu tarayıcı anlık bildirim alamaz."
+      "unsupported": "Bu tarayıcı anlık bildirim alamaz.",
+      "voicemail_body": "Dinlemek için NeoPBX'i açın.",
+      "voicemail_title": "Yeni sesli mesaj"
     },
     "push_call": {
       "ended": "Açtığın arama sona erdi.",

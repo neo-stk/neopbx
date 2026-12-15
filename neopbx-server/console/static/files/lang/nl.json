@@ -11953,7 +11953,9 @@
       "test_sent": "Browsers die de test kregen: {count}.",
       "test_title": "Meldingen werken",
       "this_browser": "Gesprekken in deze browser krijgen als er geen tabblad open is",
-      "unsupported": "Deze browser kan geen pushmeldingen krijgen."
+      "unsupported": "Deze browser kan geen pushmeldingen krijgen.",
+      "voicemail_body": "Open NeoPBX om hem te beluisteren.",
+      "voicemail_title": "Nieuwe voicemail"
     },
     "push_call": {
       "ended": "Het geopende gesprek is al afgelopen.",

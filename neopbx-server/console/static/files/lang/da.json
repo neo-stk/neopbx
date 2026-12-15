@@ -11953,7 +11953,9 @@
       "test_sent": "Browsere, der fik testen: {count}.",
       "test_title": "Notifikationer virker",
       "this_browser": "Få opkald i denne browser, når ingen fane er åben",
-      "unsupported": "Denne browser kan ikke få push-notifikationer."
+      "unsupported": "Denne browser kan ikke få push-notifikationer.",
+      "voicemail_body": "Åbn NeoPBX for at lytte til den.",
+      "voicemail_title": "Ny talebesked"
     },
     "push_call": {
       "ended": "Det åbnede opkald er allerede slut.",

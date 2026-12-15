@@ -11956,7 +11956,9 @@
       "test_sent": "Prohlížeče, které dostaly test: {count}.",
       "test_title": "Oznámení fungují",
       "this_browser": "Dostávat hovory v tomto prohlížeči, když není otevřená žádná karta",
-      "unsupported": "Tento prohlížeč nemůže dostávat oznámení push."
+      "unsupported": "Tento prohlížeč nemůže dostávat oznámení push.",
+      "voicemail_body": "Otevřete NeoPBX a poslechněte si ji.",
+      "voicemail_title": "Nová hlasová zpráva"
     },
     "push_call": {
       "ended": "Otevřený hovor už skončil.",

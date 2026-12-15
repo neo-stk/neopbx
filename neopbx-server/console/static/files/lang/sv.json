@@ -11953,7 +11953,9 @@
       "test_sent": "Webbläsare som fick testet: {count}.",
       "test_title": "Aviseringar fungerar",
       "this_browser": "Få samtal i den här webbläsaren när ingen flik är öppen",
-      "unsupported": "Den här webbläsaren kan inte få push-aviseringar."
+      "unsupported": "Den här webbläsaren kan inte få push-aviseringar.",
+      "voicemail_body": "Öppna NeoPBX för att lyssna på det.",
+      "voicemail_title": "Nytt röstmeddelande"
     },
     "push_call": {
       "ended": "Samtalet du öppnade har redan avslutats.",

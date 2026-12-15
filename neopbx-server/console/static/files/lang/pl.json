@@ -11959,7 +11959,9 @@
       "test_sent": "Przeglądarki, które otrzymały test: {count}.",
       "test_title": "Powiadomienia działają",
       "this_browser": "Otrzymuj połączenia w tej przeglądarce, gdy żadna karta nie jest otwarta",
-      "unsupported": "Ta przeglądarka nie może otrzymywać powiadomień push."
+      "unsupported": "Ta przeglądarka nie może otrzymywać powiadomień push.",
+      "voicemail_body": "Otwórz NeoPBX, aby jej posłuchać.",
+      "voicemail_title": "Nowa wiadomość głosowa"
     },
     "push_call": {
       "ended": "Otwarte połączenie już się zakończyło.",

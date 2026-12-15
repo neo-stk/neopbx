@@ -11953,7 +11953,9 @@
       "test_sent": "Browsers that got the test: {count}.",
       "test_title": "Notifications work",
       "this_browser": "Get calls on this browser when no tab is open",
-      "unsupported": "This browser cannot get notifications by push."
+      "unsupported": "This browser cannot get notifications by push.",
+      "voicemail_body": "Open NeoPBX to listen to it.",
+      "voicemail_title": "New voicemail"
     },
     "push_call": {
       "ended": "The call you opened has ended.",

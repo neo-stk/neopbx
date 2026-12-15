@@ -11953,7 +11953,9 @@
       "test_sent": "Testin saaneet selaimet: {count}.",
       "test_title": "Ilmoitukset toimivat",
       "this_browser": "Saa puhelut tähän selaimeen, kun välilehteä ei ole auki",
-      "unsupported": "Tämä selain ei voi vastaanottaa push-ilmoituksia."
+      "unsupported": "Tämä selain ei voi vastaanottaa push-ilmoituksia.",
+      "voicemail_body": "Avaa NeoPBX kuunnellaksesi sen.",
+      "voicemail_title": "Uusi vastaajaviesti"
     },
     "push_call": {
       "ended": "Avaamasi puhelu on jo päättynyt.",

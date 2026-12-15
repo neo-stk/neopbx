@@ -11953,7 +11953,9 @@
       "test_sent": "Số trình duyệt nhận được thử: {count}.",
       "test_title": "Thông báo hoạt động",
       "this_browser": "Nhận cuộc gọi trên trình duyệt này khi không có tab nào mở",
-      "unsupported": "Trình duyệt này không thể nhận thông báo đẩy."
+      "unsupported": "Trình duyệt này không thể nhận thông báo đẩy.",
+      "voicemail_body": "Mở NeoPBX để nghe.",
+      "voicemail_title": "Thư thoại mới"
     },
     "push_call": {
       "ended": "Cuộc gọi bạn mở đã kết thúc.",

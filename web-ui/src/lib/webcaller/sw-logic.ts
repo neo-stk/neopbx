@@ -18,6 +18,9 @@ export interface SwTexts {
 	/** A fax arrived: the title, and a body that names nothing of its sender */
 	fax: string;
 	fax_body: string;
+	/** A new voicemail message: the title, and a body that names no caller */
+	voicemail: string;
+	voicemail_body: string;
 	test: string;
 	test_body: string;
 	chat: string;
@@ -31,6 +34,8 @@ export const ENGLISH_TEXTS: SwTexts = {
 	missed_fax: 'Missed call, sounded like a fax machine',
 	fax: 'New fax',
 	fax_body: 'Open NeoPBX to read it.',
+	voicemail: 'New voicemail',
+	voicemail_body: 'Open NeoPBX to listen to it.',
 	test: 'NeoPBX notifications work',
 	test_body: 'Incoming calls will show here when no NeoPBX tab is open.',
 	chat: 'New chat message',
@@ -39,10 +44,12 @@ export const ENGLISH_TEXTS: SwTexts = {
 
 /** What the server pushes (webpush.Message). */
 export interface PushMessage {
-	type: 'call' | 'missed' | 'test' | 'chat' | 'fax';
+	type: 'call' | 'missed' | 'test' | 'chat' | 'fax' | 'voicemail';
 	call_id?: string;
 	/** The fax of a "fax" push: one arrived in a box the person reads */
 	fax_id?: string;
+	/** The message of a "voicemail" push: a new one in a box the person reads */
+	message_id?: string;
 	conversation_id?: string;
 	at?: string;
 	from_name?: string;
@@ -54,13 +61,21 @@ export interface PushMessage {
 export function readPush(data: unknown): PushMessage | null {
 	if (!data || typeof data !== 'object') return null;
 	const m = data as Record<string, unknown>;
-	if (m.type !== 'call' && m.type !== 'missed' && m.type !== 'test' && m.type !== 'chat' && m.type !== 'fax')
+	if (
+		m.type !== 'call' &&
+		m.type !== 'missed' &&
+		m.type !== 'test' &&
+		m.type !== 'chat' &&
+		m.type !== 'fax' &&
+		m.type !== 'voicemail'
+	)
 		return null;
 	const str = (k: string) => (typeof m[k] === 'string' ? (m[k] as string) : undefined);
 	return {
 		type: m.type,
 		call_id: str('call_id'),
 		fax_id: str('fax_id'),
+		message_id: str('message_id'),
 		conversation_id: str('conversation_id'),
 		at: str('at'),
 		from_name: str('from_name'),
@@ -93,7 +108,9 @@ export function notificationFor(
 			? 'push-chat-' + m.conversation_id
 			: m.fax_id
 				? 'neopbx-fax-' + m.fax_id
-				: 'push-' + m.type;
+				: m.message_id
+					? 'neopbx-voicemail-' + m.message_id
+					: 'push-' + m.type;
 	const base = { icon, badge: icon, tag, timestamp: m.at ? Date.parse(m.at) || Date.now() : Date.now() };
 	switch (m.type) {
 		case 'call':
@@ -135,6 +152,16 @@ export function notificationFor(
 						url: scope + 'phone/fax' + (m.fax_id ? '?fax=' + encodeURIComponent(m.fax_id) : ''),
 						call_id: null
 					}
+				}
+			};
+		case 'voicemail':
+			// Names no caller: the Voicemail tab shows the message if the person still may
+			return {
+				title: texts.voicemail,
+				options: {
+					...base,
+					body: texts.voicemail_body,
+					data: { url: scope + 'phone/voicemail', call_id: null }
 				}
 			};
 		case 'missed':

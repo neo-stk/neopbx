@@ -11953,7 +11953,9 @@
       "test_sent": "Navegadores que receberam o teste: {count}.",
       "test_title": "As notificações funcionam",
       "this_browser": "Receber chamadas neste navegador quando nenhum separador está aberto",
-      "unsupported": "Este navegador não pode receber notificações push."
+      "unsupported": "Este navegador não pode receber notificações push.",
+      "voicemail_body": "Abra o NeoPBX para a ouvir.",
+      "voicemail_title": "Nova mensagem de voz"
     },
     "push_call": {
       "ended": "A chamada que abriu já terminou.",

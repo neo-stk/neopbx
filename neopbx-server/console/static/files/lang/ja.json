@@ -11953,7 +11953,9 @@
       "test_sent": "テストを受け取ったブラウザ: {count}",
       "test_title": "通知は機能しています",
       "this_browser": "タブが開いていないときにこのブラウザで通話を受け取る",
-      "unsupported": "このブラウザはプッシュ通知を受け取れません。"
+      "unsupported": "このブラウザはプッシュ通知を受け取れません。",
+      "voicemail_body": "NeoPBX を開いて聞いてください。",
+      "voicemail_title": "新しいボイスメール"
     },
     "push_call": {
       "ended": "開いた通話はすでに終了しています。",
