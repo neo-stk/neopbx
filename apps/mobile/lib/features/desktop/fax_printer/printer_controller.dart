@@ -182,6 +182,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
   int _listRevision = 0;
   int _confirmedRevision = 0;
   bool _recoverList = false;
+
+  /// A list read failed and set the printer failed: the next one that works asks for its real state once
+  bool _listFailed = false;
   bool _disconnected = false;
   bool _activating = true;
   ({_Arrival arrival, int count})? _buffered;
@@ -422,6 +425,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _offerOnly.clear();
     _boundaryNeeded = false;
     _recoverList = false;
+    _listFailed = false;
     _disconnected = false;
     _queue = PrintoutQueue();
     unawaited(_events?.cancel());
@@ -461,6 +465,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _confirmedRevision = _listRevision;
     _buffered = null;
     _recoverList = false;
+    _listFailed = false;
     _disconnected = false;
     _owners.clear();
     _queue = PrintoutQueue();
@@ -580,10 +585,22 @@ class FaxPrinterController extends Notifier<PrinterView> {
           : listed;
     } on Object {
       _recoverList = true;
+      _listFailed = true;
       _retryDrain(link);
       rethrow;
     }
     if (_disposed) return items;
+    if (_listFailed) {
+      // The list works again (a reconnect, a later event): the state the failure left is not the printer's
+      _listFailed = false;
+      if (_status.state == 'failed') {
+        try {
+          _status = await link.status();
+        } on Object {
+          // Stays failed; Retry or the next look tries again
+        }
+      }
+    }
     _confirmedRevision = revision;
     final pages = {for (final item in items) item.id: item.pages};
     _owners.removeWhere((id, _) => !pages.containsKey(id));
