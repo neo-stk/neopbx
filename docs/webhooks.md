@@ -238,6 +238,11 @@ The account and security events come from the audit log: every entry is an `audi
 `token.revoked`; `voicemail.message_received` (a new message, with its box and call) is
 `voicemail.received`. Entries written before the server started are not sent.
 
+A change to an account writes one audit entry for each department the person belongs to
+([accounts.md](accounts.md)). A department's webhook gets the entry of its own department; a webhook
+of every department gets each of them, so one change to a person in two departments arrives there
+as two events with the same action and target and different `department_id` and `id`.
+
 A call to a help line carries `help_line: true` and no number of the help line, in the live
 events and in `call.record` alike ([calling.md](calling.md#help-lines)).
 

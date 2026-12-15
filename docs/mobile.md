@@ -1429,7 +1429,10 @@ turn the printer off in Settings.
   uninstalls it; it installs the MSI with a preset server, checks the Start menu entry's
   `--server=`, starts the app and removes the MSI, nothing left behind.
   The macOS job `desktop-app-macos` does the same with the disk image: copies its app to
-  Applications, checks its kind and signature, starts it as a new person and deletes it.
+  Applications, checks its kind and signature, starts it as a new person and deletes it. On the way
+  it sends the app the quit event (`tool/quit_event.swift`): a plain one is answered as cancelled
+  while the app decides, then the app ends; one with loginwindow's logout reason is answered at
+  once, as NeoPBX never holds the end of a session.
 
 ## Push
 
