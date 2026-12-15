@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -127,4 +128,38 @@ func TestEmergencyCallsPassTheCallGuard(t *testing.T) {
 	if !rec.Emergency || rec.AnsweredAt.IsZero() || !rec.EndedAt.IsZero() {
 		t.Fatalf("emergency call: %+v", rec)
 	}
+}
+
+// An outside call that became an emergency call does not count against
+// the calls at once of whom it went out for: while the emergency service
+// is on it, the same person's next outside call goes out.
+func TestAnEmergencyCallDoesNotCountAgainstTheCallsAtOnce(t *testing.T) {
+	g := &testGuard{maxCalls: 1}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.carrierA.SetNumber("+493023125010", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("030 23125010")
+	h.advance(2 * time.Second)
+	if rec := h.call("c1"); rec.OutsideFor != "alice" {
+		t.Fatalf("the outside call counts for %q", rec.OutsideFor)
+	}
+	if err := h.eng.Transfer(context.Background(), "c1", "alice", "112"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(2 * time.Second)
+	if rec := h.call("c1"); !rec.Emergency {
+		t.Fatalf("the call sent to 112 is no emergency call: %+v", rec)
+	}
+	h.a2.Dial("030 23125011")
+	h.advance(2 * time.Second)
+	if rec := h.call("c2"); rec.Outcome == OutcomeLimited {
+		t.Fatal("the emergency call counted against Alice's calls at once")
+	}
+	dials := h.carrierA.Dials()
+	if len(dials) != 3 || dials[1].Number != "112" || dials[2].Number != "+493023125011" {
+		t.Fatalf("dials %+v", dials)
+	}
+	h.a2.HangUp()
+	h.settle()
+	h.carrierA.HangUp()
+	h.assertClean()
 }

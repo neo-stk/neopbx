@@ -215,6 +215,12 @@ The next trunk after a failover is no new call. When a phone of the phone system
 leg the call dialled out is up (the desk phone took a call while "my mobile" rang too), the call
 gives the admission back: it no longer counts and has no longest duration.
 
+No limit refuses an emergency call, and an emergency call never counts against the calls at once.
+An outside call that becomes an emergency call (transferred or merged to an emergency number) keeps
+its `outside_for` in the journal but stops counting for the calls at once and loses its longest
+duration while the emergency service is on it; once the service has left and two people stay, it
+counts again (P138b).
+
 | Limit | Per | What happens |
 |---|---|---|
 | Allowed countries | server, department | an international number of another country is refused before any trunk (`country_refused`, outcome `blocked`). The server's own country is always allowed; an empty list allows all |
@@ -288,7 +294,8 @@ NEOPBX_URL=... E2E_SECRETS_DIR=... npx playwright test e2e/security
   a running server; feeds; notices at most once per interval; the ACL written for Asterisk; the
   password rules; the call limits from the journal (SQLite and PostgreSQL).
 - `engine/guard_test.go`: the guard against the fake Asterisk: countries refused before any trunk,
-  calls at once and daily minutes, the maximum duration, and emergency calls past every limit.
+  calls at once and daily minutes, the maximum duration, emergency calls past every limit, and an
+  outside call sent to 112 that no longer counts against the calls at once.
 - `console/security_routes_test.go`: through the whole pipeline: the address list cannot lock the
   admin out, blocked addresses get 403 everywhere, failed sign-ins block an address, the routes need
   server.config and a step-up, and the password rules on every path that sets a password.
