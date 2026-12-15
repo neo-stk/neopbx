@@ -248,6 +248,10 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
+	// handedOn is set once someone else put the call where it is: a
+	// transfer, a pick-up, a park, a forward, or a call the server
+	// placed for the extension without its own request (DialledBy).
+	handedOn bool
 	// trunks counts the call against the trunks and departments its
 	// legs use, for the call limits.
 	trunk     string
@@ -595,6 +599,30 @@ func (c *Call) LineExtensionID() string {
 	}
 	return l.Device.ExtensionID
 }
+
+// DialledBy is the extension whose own phone dialled the number this call
+// runs now, on a call that reached it directly (P147a): the caller's leg
+// is a device of that extension and the one that started the call, and
+// nobody transferred, forwarded, picked up or parked the call on the way.
+// It is "" for every other call, and for a caller from outside. Anything a
+// call can do to a person's settings (queue log-in and log-out, office
+// hours, forwarding, hot desk, the own voicemail box without a PIN) acts
+// only for this extension.
+func (c *Call) DialledBy() string {
+	l := c.caller
+	if l == nil || l.Gone || l.Trunk != "" || c.handedOn || c.forwards > 0 || c.precall {
+		return ""
+	}
+	if ext := l.Device.ExtensionID; ext != "" && ext == c.rec.From.ExtensionID {
+		return ext
+	}
+	return ""
+}
+
+// HandedOn reports whether someone else put the call where it is (a
+// transfer, a forward, a pick-up, a park, or a call the server placed for
+// the extension without its own request): DialledBy is "" then.
+func (c *Call) HandedOn() bool { return c.handedOn || c.forwards > 0 }
 
 // Legs returns every leg of the call, the caller's first.
 func (c *Call) Legs() []*Leg { return append([]*Leg(nil), c.legs...) }

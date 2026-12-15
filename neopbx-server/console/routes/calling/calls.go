@@ -359,13 +359,16 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var x calling.Extension
+	// A call for someone else's extension changes none of their
+	// settings (P147a): only the person's own call counts as theirs.
+	mine := false
 	if in.ExtensionID == "" {
 		own, ok := h.ownExtension(r)
 		if !ok {
 			problem(w, r, calling.ErrExtensionNotFound)
 			return
 		}
-		x = own
+		x, mine = own, true
 	} else {
 		id, ok := routeutil.ParseID(in.ExtensionID)
 		if !ok {
@@ -378,7 +381,8 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		own, isOwn := h.ownExtension(r)
-		if !(isOwn && own.ID == x.ID) && !reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound) {
+		mine = isOwn && own.ID == x.ID
+		if !mine && !reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound) {
 			return
 		}
 	}
@@ -390,7 +394,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		off(w, r)
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous})
+	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous, Own: mine})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")

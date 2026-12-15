@@ -2136,14 +2136,14 @@ func (a *app) queueStatus(c *engine.Call, cfg *QueueStatusConfig) {
 	})
 }
 
-// agentLogin logs the extension on the line in to a queue or out of it, or
-// in to or out of every queue it is an agent of, as the agents' codes *62
-// and *63 do: it needs nothing but to be an agent there (#544). It acts
-// for the person on the line now, never for whoever started the call: a
-// call transferred or forwarded in acts on the person it reached, and an
-// outside caller acts on nobody (P147). A call with nobody of the phone
-// system on the line, or with one that is no agent there, takes
-// "not_agent". A queue out of the flow's reach is treated as one the
+// agentLogin logs an extension in to a queue or out of it, or in to or
+// out of every queue it is an agent of, as the agents' codes *62 and *63
+// do: it needs nothing but to be an agent there (#544). It acts only for
+// the extension whose own phone dialled the flow, on a call that came
+// here directly (P147a): a call that was transferred, forwarded, picked
+// up or parked on the way, or that the server placed for someone, changes
+// nobody's log-in, and an outside caller never does. Those calls, and a
+// call from an extension that is no agent there, take "not_agent". A queue out of the flow's reach is treated as one the
 // caller is no agent of. A try in the designer changes no login.
 func (a *app) agentLogin(c *engine.Call, cfg *AgentLoginConfig) {
 	in := cfg.Action == "login"
@@ -2152,11 +2152,13 @@ func (a *app) agentLogin(c *engine.Call, cfg *AgentLoginConfig) {
 		a.leave(c, "not_agent", "out of reach")
 		return
 	}
-	ext := c.LineExtensionID()
+	ext := c.DialledBy()
 	switch {
 	case a.r.DryCalls:
 		a.trace(c, "request", "", "a try logs nobody in or out")
 		a.leave(c, "done", cfg.Action)
+	case c.HandedOn():
+		a.leave(c, "not_agent", "not from this call: the call was handed on")
 	case ext == "":
 		a.leave(c, "not_agent", "not from an extension")
 	case a.r.AgentLogin == nil || !a.r.AgentLogin(ext, cfg.QueueID, in, a.ref.ID, c.ID):

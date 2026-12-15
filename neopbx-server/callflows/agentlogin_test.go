@@ -91,16 +91,19 @@ func TestAgentLoginIsCheckedAtTheStep(t *testing.T) {
 	}
 }
 
-// The step acts for the person on the line now, never for whoever started
-// the call (P147): Bob, transferred in by Alice who called him, logs Bob
-// out; the person outside Alice called and transfers in logs nobody out.
-func TestAgentLoginActsForThePersonOnTheLine(t *testing.T) {
+// The step acts only for the extension whose own phone dialled the flow,
+// on a call that came there directly (P147a): Bob dialling it himself logs
+// Bob out. Bob transferred in by Alice who called him, and the person
+// outside Alice called and transfers in, log nobody out: someone else put
+// them there.
+func TestAgentLoginActsOnlyForWhoDialledTheFlow(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		want []string
 		port string
 	}{
-		{name: "a colleague transferred in", want: []string{"bob"}, port: "done"},
+		{name: "dialled directly", want: []string{"bob"}, port: "done"},
+		{name: "a colleague transferred in", port: "not_agent"},
 		{name: "an outside party transferred in", port: "not_agent"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -110,13 +113,26 @@ func TestAgentLoginActsForThePersonOnTheLine(t *testing.T) {
 				acted = append(acted, ext)
 				return true
 			}
-			if tc.want != nil {
+			switch tc.name {
+			case "dialled directly":
+				h.bob.Dial("700")
+				h.settle()
+				if want := "start.next login." + tc.port; h.ports() != want {
+					t.Errorf("ports %s, want %s", h.ports(), want)
+				}
+				if !slices.Equal(acted, tc.want) {
+					t.Errorf("the step acted on %v, want %v", acted, tc.want)
+				}
+				h.advance(5 * time.Second)
+				h.clean()
+				return
+			case "a colleague transferred in":
 				h.alice.Dial("202")
 				h.settle()
 				if !h.bob.Answer() {
 					t.Fatal("Bob's phone did not ring")
 				}
-			} else {
+			default:
 				// Alice calls a number of the test plan through the fake
 				// provider
 				tr := h.routing.Trunks["1"]

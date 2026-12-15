@@ -238,6 +238,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	}
 
 	// The transfer is taken.
+	c.handedOn = true
 	if phone {
 		c.progress(x, asterisk.TransferAnswered)
 	}
@@ -361,6 +362,7 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)
 	c1.adopt(r2)
+	c1.handedOn = true
 	if c2.helpLine {
 		// The help line joins the first call: it keeps no number, ends its
 		// recording and the calls that listen to it (decision P86).

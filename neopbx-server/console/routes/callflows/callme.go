@@ -54,7 +54,7 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "draft", err)
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number,
+	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number, Own: true,
 		Then: h.s.Runtime.Draft(f.ID)})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):

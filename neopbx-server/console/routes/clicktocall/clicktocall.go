@@ -440,7 +440,7 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.pbx_asterisk_off", nil), "asterisk_off")
 		return
 	}
-	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), DeviceID: in.DeviceID, Number: number})
+	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), DeviceID: in.DeviceID, Number: number, Own: true})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")

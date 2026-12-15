@@ -213,6 +213,7 @@ func (e *Engine) takeOver(c *Call, t *Call) bool {
 	leg.up(e.now())
 	t.syncLeg(leg)
 	t.pickedUp = true
+	t.handedOn = true
 	t.Logger().Info("picked up", "device", leg.Device.ID, "extension", leg.Device.ExtensionID)
 	if p, ok := t.app.(Pickable); ok {
 		p.PickedUp(t, leg)

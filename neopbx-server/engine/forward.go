@@ -65,6 +65,7 @@ func (c *Call) Forward(from, to Ref) string {
 	}
 	c.visited[to] = true
 	c.forwards++
+	c.handedOn = true
 	return ""
 }
 

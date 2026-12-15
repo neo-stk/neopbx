@@ -310,6 +310,7 @@ func (a *parkApp) Name() string { return "park" }
 
 func (a *parkApp) Enter(c *Call) {
 	a.call = c
+	c.handedOn = true
 	a.parkedAt = c.e.now()
 	// The transferring leg left with the result "transferred": that
 	// extension parked the call.

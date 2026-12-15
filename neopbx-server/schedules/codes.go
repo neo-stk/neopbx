@@ -78,6 +78,12 @@ func (a *overrideApp) Name() string { return "schedule_override" }
 // when it was done, refused (cause 21) when the caller may not.
 func (a *overrideApp) Enter(c *engine.Call) {
 	c.OpenSegment(SegmentOverride, engine.Ref{Kind: engine.DestinationSchedule, ID: strconv.FormatInt(a.id, 10)})
+	if c.HandedOn() {
+		// Someone else put the call here: nothing changes (P147a).
+		c.CloseSegmentWith("refused", "")
+		c.RefuseNotFromThisCall()
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := a.save(ctx, c); err != nil {
@@ -101,8 +107,9 @@ var errNotAllowed = errors.New("the caller may not switch these office hours")
 
 func (a *overrideApp) save(ctx context.Context, c *engine.Call) error {
 	rec := c.Record()
-	// The person on the line now (P147)
-	ext, err := strconv.ParseInt(c.LineExtensionID(), 10, 64)
+	// The extension whose own phone dialled the code, on a call that
+	// came here directly (P147a)
+	ext, err := strconv.ParseInt(c.DialledBy(), 10, 64)
 	if err != nil || rec.Direction != engine.DirectionInternal {
 		return errNotAllowed
 	}
