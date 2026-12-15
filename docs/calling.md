@@ -230,10 +230,20 @@ country-specific is data in `numbering/countries/<country>.json`:
   caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
-  `#`. Many phones dial on `#` out of the box (Yealink and Grandstream, among others), and
-  provisioning does not change a phone's dial key; the web caller, the apps and click to call
-  send the whole string. A plain emergency number has no `#` and is not affected; a hiding or
-  showing prefix before one (`#31#112`) is, on such a phone, as on any phone system;
+  `#`. Provisioning turns `#` and `*` off as send keys where the vendor documents the setting
+  and NeoPBX has tried it: on Yealink phones with firmware 86 (`features.key_as_send = 0`, all
+  of them but the CP925 and CP935W, which Yealink leaves out). Such a phone sends the number with
+  its Send key or after its dial timeout, a `#` typed at the end goes along, and NeoPBX reads it
+  as the send key (`112#` is 112). A phone takes the change at its next fetch of its file: at its
+  start, at its resync interval, or at once with **Resync** on the phone's page. These phones
+  still cut `#31#` and `*31#` short: Grandstream phones (whose default dial plan holds back a
+  `#` in a number too), Yealink phones with firmware 83 or 84 (T48G, T46G, T42G, T41P, T29G,
+  T40P, T40G, T23P, T23G, T21P E2, T19P E2), the CP925 and CP935W, the W70B DECT base, and any
+  phone of another vendor that dials on `#` out of the box. From them, hide or show the number
+  for one call from the web caller or the phone app, which send the whole string, as click to
+  call does. A phone that still dials on `#` is no worse off than before. A plain emergency
+  number has no `#` and is not affected; a hiding or showing prefix before one (`#31#112`) is,
+  on such a phone, as on any phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
   Luxembourg's 0);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),

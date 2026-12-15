@@ -130,6 +130,14 @@ var _ = readsFirmwareSettings("yealink", func(t *testing.T, body []byte) []strin
 	return out
 })
 
+// ylSendKeyUndocumented are the phones without features.key_as_send in
+// the documents NeoPBX checked (P157): the CP925 and CP935W, which Yealink
+// leaves out ("All phones except CP925/CP935W"), and the firmware 83 and
+// 84 phones, whose guides were not checked.
+var ylSendKeyUndocumented = map[string]bool{"CP925": true, "CP935W": true,
+	"T48G": true, "T46G": true, "T42G": true, "T41P": true, "T29G": true,
+	"T40P": true, "T40G": true, "T23P": true, "T23G": true, "T21P E2": true, "T19P E2": true}
+
 // ylDECT are the DECT bases: handset settings (Number Assignment), no
 // lang.gui and no account.X.auto_answer (DECT guide V85.30).
 var ylDECT = map[string]bool{"W70B": true, "W73P": true, "W76P": true, "W79P": true}
@@ -150,6 +158,13 @@ func ylAllowedFor(model string, g yealinkGuideModel, param string) error {
 		}
 	} else if strings.HasPrefix(generic, "handset.") {
 		return fmt.Errorf("handset settings on a phone that is no DECT base")
+	}
+	if generic == "features.key_as_send" {
+		// Yealink Support, "Key As Send", firmware 86 (P157)
+		if ylDECT[model] || ylSendKeyUndocumented[model] {
+			return fmt.Errorf("Yealink documents no features.key_as_send for the %s", model)
+		}
+		return nil
 	}
 	return ylAllowed(g, param)
 }
