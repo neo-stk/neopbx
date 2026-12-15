@@ -18442,7 +18442,7 @@
         "operationId": "createExtension",
         "tags": ["extensions"],
         "summary": "Add an extension",
-        "description": "Reserves the number in the number space. In multi-company mode the number lies in the department's range.",
+        "description": "Reserves the number in the number space. In multi-company mode the number lies in the department's range. A number that reads as an emergency number behind an outside line of an outbound rule for those who can dial it is refused with 400 (number_emergency).",
         "x-permission": "extension.edit",
         "security": [
           { "session": [] },
@@ -22555,7 +22555,7 @@
         "operationId": "createOutboundRule",
         "tags": ["call_rules"],
         "summary": "Add an outbound rule",
-        "description": "",
+        "description": "A rule whose outside line would make internal numbers or dial codes read as emergency numbers is refused with 409 (rule_numbers_emergency), naming the saver's own; one that would only make another company's numbers do so with 409 (rule_server_numbers_emergency), naming none. A rule that would add a 33rd different outside line is refused with 409 (outside_lines_full).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -22803,7 +22803,7 @@
         "operationId": "updateOutboundRule",
         "tags": ["call_rules"],
         "summary": "Change an outbound rule",
-        "description": "",
+        "description": "A rule whose outside line would make internal numbers or dial codes read as emergency numbers is refused with 409 (rule_numbers_emergency), naming the saver's own; one that would only make another company's numbers do so with 409 (rule_server_numbers_emergency), naming none. A rule that would add a 33rd different outside line is refused with 409 (outside_lines_full).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -23485,7 +23485,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken) while an internal number is one of its emergency numbers, and with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, and with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers; a clash the server holds already does not block it.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -68076,8 +68076,42 @@
       "PBXStatus": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["enabled", "link", "asterisk", "config", "restart", "registered_devices", "active_calls", "emergency"],
+        "required": ["enabled", "link", "asterisk", "config", "restart", "registered_devices", "active_calls", "emergency", "emergency_clashes"],
         "properties": {
+          "emergency_clashes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["numbers", "dial_codes"],
+            "description": "Internal numbers and dial codes that call the emergency services when dialled, as Admin Home lists them.",
+            "properties": {
+              "numbers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["number", "kind", "department_id", "emergency"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "number": { "type": "string" },
+                    "kind": { "type": "string", "description": "What has the number, such as extension or queue." },
+                    "department_id": { "type": "string", "description": "An id: digits as text." },
+                    "emergency": { "type": "string", "description": "The emergency number it calls." }
+                  }
+                }
+              },
+              "dial_codes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["feature", "code"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "feature": { "type": "string", "description": "What the code starts, such as status.away." },
+                    "code": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
           "enabled": {
             "type": "boolean",
             "description": "False when the server runs without Asterisk (`NEOPBX_ASTERISK` off); every other member is then null or 0."
@@ -73269,7 +73303,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -73296,6 +73330,21 @@
             "description": "The extensions that are on, and their devices, in departments the person may see with route.view, whose emergency calls show another number than their department's; at most 200. Only extensions the person may also see with extension.view are named, and their devices only with device.view."
           },
           "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." },
+          "number_clashes": {
+            "type": "array",
+            "description": "Internal numbers in the departments the person sees that call the emergency services when dialled, also behind an outside line of an outbound rule: saved before such a number was refused, or under other rules or another country.",
+            "items": {
+              "type": "object",
+              "required": ["number", "kind", "department_id", "emergency"],
+              "additionalProperties": false,
+              "properties": {
+                "number": { "type": "string" },
+                "kind": { "type": "string", "description": "What has the number, such as extension or queue." },
+                "department_id": { "type": "string", "description": "An id: digits as text." },
+                "emergency": { "type": "string", "description": "The emergency number it calls." }
+              }
+            }
+          },
           "dial_code_clashes": {
             "type": "array",
             "description": "Saved dial codes that call the emergency services when dialled, so their feature never runs: saved before such a code was refused.",
@@ -77178,8 +77227,11 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
+              "rtp_too_small",
               "call_flow_messages_capped",
-              "dial_code_emergency"
+              "dial_code_emergency",
+              "number_emergency",
+              "phone_config_not_loaded"
             ]
           },
           "severity": {

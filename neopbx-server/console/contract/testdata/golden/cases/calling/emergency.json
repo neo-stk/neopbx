@@ -104,6 +104,7 @@
        }
       ],
       "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -174,6 +175,7 @@
       "country": "DE",
       "departments": [],
       "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -237,6 +239,7 @@
        }
       ],
       "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -313,6 +316,7 @@
        }
       ],
       "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"

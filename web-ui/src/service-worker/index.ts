@@ -21,6 +21,7 @@ import { assets, immutable } from '$app/manifest';
 import {
 	cacheable,
 	ENGLISH_TEXTS,
+	shownInPage,
 	isAppPage,
 	notificationFor,
 	readPush,
@@ -125,6 +126,11 @@ sw.addEventListener('push', (event) => {
 				scope.pathname + 'img/brand/app-icon-192.png'
 			);
 			await sw.registration.showNotification(spec.title, spec.options);
+			// A visible web caller tab says it in the page already (#1564)
+			const windows = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+			if (shownInPage(m, windows, scope.pathname)) {
+				for (const n of await sw.registration.getNotifications({ tag: spec.options.tag })) n.close();
+			}
 		})()
 	);
 });

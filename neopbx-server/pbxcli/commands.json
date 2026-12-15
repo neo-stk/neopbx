@@ -1158,7 +1158,7 @@
     {
       "name": "pbx status",
       "summary": "Show the link to Asterisk: whether it is up, the applied configuration and whether Asterisk needs a restart.",
-      "description": "Also shows Asterisk's version and start, the last failed apply, NAT media warnings, and how many devices are registered and how many calls are up. On a server that runs without Asterisk only enabled is false.",
+      "description": "Also shows Asterisk's version and start, the last failed apply, NAT media warnings, how many devices are registered and how many calls are up, and the internal numbers and dial codes that call the emergency services when dialled (emergency_clashes). On a server that runs without Asterisk enabled is false.",
       "route": "GET /api/pbx/status",
       "permission": "server.config",
       "examples": [

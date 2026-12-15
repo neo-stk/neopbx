@@ -905,6 +905,22 @@ const (
 	OldRTPPortEnd   = 10999
 )
 
+// RTPCallsCarried is how many calls through the PBX the RTP range start to
+// end carries at once (decision P96): Asterisk gives each call leg an even
+// port for RTP and keeps the odd one above it for RTCP, and a call has two
+// legs (a phone and a trunk, or a phone and a browser).
+func RTPCallsCarried(start, end int) int {
+	if start%2 != 0 {
+		start++
+	}
+	if end <= start {
+		return 0
+	}
+	// Even ports p from start with p+1 still in the range
+	pairs := (end - start + 1) / 2
+	return pairs / 2
+}
+
 // RTPRangeHoldsBlockedPort reports whether the RTP range start to end holds
 // BrowserBlockedPort.
 func RTPRangeHoldsBlockedPort(start, end int) bool {

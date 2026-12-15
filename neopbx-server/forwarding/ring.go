@@ -180,6 +180,7 @@ func (r *ringer) dialMobile(c *engine.Call) {
 			c.Logger().Info("trunk skipped for the mobile", "trunk", choice.TrunkID, "reason", why)
 			continue
 		}
+		choice.MobileOf = r.ext
 		leg, err := c.DialTrunk(choice, false)
 		if errors.Is(err, engine.ErrLimited) {
 			// A call limit against toll fraud holds for the mobile too

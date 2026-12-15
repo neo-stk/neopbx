@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -118,6 +119,40 @@ func Write(ctx context.Context, q store.Querier, a Actor, e Entry) error {
 		e.TargetType, e.TargetID, dept, details)
 	if err != nil {
 		return fmt.Errorf("write the audit entry %s: %w", e.Action, err)
+	}
+	return nil
+}
+
+// WriteForAccount stores an entry about an account once for each
+// department the account belongs to, so the managers of each see it; an
+// account without a department gets one entry for the whole server. A
+// deletion writes it before the memberships go.
+func WriteForAccount(ctx context.Context, q store.Querier, a Actor, account int64, e Entry) error {
+	rows, err := q.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, account)
+	if err != nil {
+		return err
+	}
+	var departments []int64
+	for rows.Next() {
+		var department int64
+		if err := rows.Scan(&department); err != nil {
+			rows.Close()
+			return err
+		}
+		departments = append(departments, department)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(departments) == 0 {
+		departments = []int64{0}
+	}
+	for _, department := range departments {
+		e.DepartmentID = department
+		if err := Write(ctx, q, a, e); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -236,3 +271,51 @@ func idText(id *int64) *string {
 
 // RetentionDays is how long entries are kept by default.
 const RetentionDays = 365
+
+// directoryNames are the details that name entries of the directory: DNs
+// everywhere, and the directory's entry ids in its own entries.
+var directoryNames = []string{"dn", "previous_dn", "account_dn", "sign_in_dn"}
+
+var directoryIDs = []string{"entry_id", "entry_id_now", "previous_entry_id", "account_entry_id", "sign_in_entry_id"}
+
+// ForViewer is the row as a viewer sees it: in full when their audit
+// permission reaches every department, else as ForDepartment. The audit
+// list, the audit report and its export all go by it (decision P151a).
+func ForViewer(r Row, all bool) Row {
+	if all {
+		return r
+	}
+	return r.ForDepartment()
+}
+
+// AddressSQL is the audit row's address column as a viewer may see it, for
+// a query: the column itself when their audit permission reaches every
+// department, else an empty text, as ForDepartment leaves the address out.
+func AddressSQL(col string, all bool) string {
+	if all {
+		return col
+	}
+	return "''"
+}
+
+// ForDepartment is the row as someone sees it whose audit permission
+// reaches only some departments, such as a department's manager: who did
+// what to whom, when and with which stated reason, but not the address
+// the change came from and no names or ids of directory entries, which
+// may be another department's people (decision P151).
+func (r Row) ForDepartment() Row {
+	r.IP = ""
+	if len(r.Details) == 0 {
+		return r
+	}
+	directory := strings.Contains(r.Action, "directory_entry")
+	out := make(map[string]any, len(r.Details))
+	for k, v := range r.Details {
+		if slices.Contains(directoryNames, k) || (directory && slices.Contains(directoryIDs, k)) {
+			continue
+		}
+		out[k] = v
+	}
+	r.Details = out
+	return r
+}

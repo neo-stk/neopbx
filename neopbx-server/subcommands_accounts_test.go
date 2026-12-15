@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/allowfrom"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
@@ -270,6 +271,45 @@ func TestForgetDirectoryEntryNamesTheEntry(t *testing.T) {
 	}
 	if code := runIt("lea", "extra"); code != 2 {
 		t.Errorf("an extra argument: %d", code)
+	}
+}
+
+// A local password reset shows in the log of each of the person's
+// departments (#1714).
+func TestLocalPasswordResetShowsInEachDepartment(t *testing.T) {
+	isolate(t)
+	db := account(t)
+	ctx := context.Background()
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		a, _, err := authn.FindAccount(ctx, tx, "olivia")
+		if err != nil {
+			return err
+		}
+		for _, name := range []string{"Sales", "Support"} {
+			dept, err := access.CreateDepartment(ctx, tx, access.Department{Name: name})
+			if err != nil {
+				return err
+			}
+			if err := access.SetMembership(ctx, tx, a.ID, dept, auth.RoleUser); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := resetPassword([]string{"olivia"}, strings.NewReader(""), &out, &errOut); code != 0 {
+		t.Fatalf("%d %s", code, errOut.String())
+	}
+	var entries, departments int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*), COUNT(DISTINCT department_id) FROM audit_log WHERE action = 'account.password_reset_locally'`).
+		Scan(&entries, &departments); err != nil {
+		t.Fatal(err)
+	}
+	if entries != 2 || departments != 2 {
+		t.Errorf("%d entries in %d departments, want one in each of two", entries, departments)
 	}
 }
 

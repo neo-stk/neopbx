@@ -108,6 +108,7 @@
        }
       ],
       "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"

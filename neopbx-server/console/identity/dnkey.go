@@ -251,7 +251,7 @@ func release(ctx context.Context, tx *store.Tx, account int64, username, dn, rea
 		WHERE id = ?`, store.TimeValue(now), account); err != nil {
 		return err
 	}
-	if err := writeForAccount(ctx, tx, actor, account, auditlog.Entry{Action: "account.directory_entry_released",
+	if err := auditlog.WriteForAccount(ctx, tx, actor, account, auditlog.Entry{Action: "account.directory_entry_released",
 		TargetType: "account", TargetID: itoa(account), Details: map[string]any{"username": username, "dn": dn, "reason": reason}}); err != nil {
 		return err
 	}
@@ -289,33 +289,4 @@ func ReleasedEntries(ctx context.Context, q store.Querier) ([]Released, error) {
 		}
 	}
 	return out, nil
-}
-
-// writeForAccount writes the entry once for each of the account's
-// departments, so their managers see it; once for the server without one.
-func writeForAccount(ctx context.Context, tx *store.Tx, actor auditlog.Actor, account int64, e auditlog.Entry) error {
-	rows, err := tx.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, account)
-	if err != nil {
-		return err
-	}
-	var departments []int64
-	for rows.Next() {
-		var d int64
-		if err := rows.Scan(&d); err != nil {
-			rows.Close()
-			return err
-		}
-		departments = append(departments, d)
-	}
-	rows.Close()
-	if len(departments) == 0 {
-		departments = []int64{0}
-	}
-	for _, d := range departments {
-		e.DepartmentID = d
-		if err := auditlog.Write(ctx, tx, actor, e); err != nil {
-			return err
-		}
-	}
-	return nil
 }
