@@ -72,7 +72,6 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		}
 	}
 	// A read the spooler refuses a moment is tried again: the printer is not taken out with its queue
-	descriptorRetry = 0
 	fails := 2
 	w.descriptor = func(string) (string, error) {
 		if fails > 0 {
@@ -85,6 +84,23 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		t.Errorf("a read refused twice: %s %v", st, err)
 	}
 	w.descriptor = func(string) (string, error) { return sddl, readErr }
+	// A list that leaves the printer out a moment is read again
+	sddl, readErr = account, nil
+	lists := 0
+	w.lister = func() []winPrinter {
+		if lists++; lists < 3 {
+			return nil
+		}
+		return rows
+	}
+	if st, err := w.State(Registration{SID: sid}); st != StateReady || err != nil || lists != 3 {
+		t.Errorf("a list without the printer twice: %s %v", st, err)
+	}
+	w.lister = func() []winPrinter { return nil }
+	if st, err := w.State(Registration{SID: sid}); st != StateMissing || !errors.Is(err, ErrNotAccounts) || !strings.Contains(err.Error(), spool) {
+		t.Errorf("no printer on the spool file: %s %v", st, err)
+	}
+	w.lister = func() []winPrinter { return rows }
 	// A printer from before on its earlier port: ready with the account's descriptor (it works until the
 	// administrator's move), set up again with the descriptor from before, which lets the administrators print
 	rows = []winPrinter{{Name: "NeoPBX Fax", Port: old}}
@@ -102,7 +118,6 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 // Why a printer that is there is set up again goes into the program's log,
 // once while the reason lasts: the set-up takes the printer out with its queue.
 func TestWhyAPrinterIsSetUpAgainIsLoggedOnce(t *testing.T) {
-	descriptorRetry = 0
 	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
 	f := &fakePrinters{rows: []winPrinter{{PrinterName, spool}}}
 	w := f.windows(spool, "")

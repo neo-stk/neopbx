@@ -415,9 +415,21 @@ func (w Windows) DisplayName(r Registration) string {
 
 // State says whether the account's printer is there.
 func (w Windows) State(r Registration) (string, error) {
-	p := w.own(w.rows(), r)
+	rows := w.rows()
+	p := w.own(rows, r)
+	// Get-Printer leaves out a printer it cannot read at the moment (as while the spooler starts a
+	// job): the list is read again before the printer counts as gone, which sets it up anew without its queue
+	for i := 0; p == nil && i < 4; i++ {
+		time.Sleep(descriptorRetry)
+		rows = w.rows()
+		p = w.own(rows, r)
+	}
 	if p == nil {
-		return StateMissing, nil
+		var listed []string
+		for _, row := range rows {
+			listed = append(listed, row.Name+" on "+row.Port)
+		}
+		return StateMissing, fmt.Errorf("%w: no printer writes into %s (listed: %s)", ErrNotAccounts, w.Spool, strings.Join(listed, "; "))
 	}
 	// Ready only with a descriptor that can be read and lets nobody but the account, the system and the
 	// account's app containers print (P149a), also a printer from before on its earlier port: anything
@@ -447,8 +459,8 @@ func (w Windows) State(r Registration) (string, error) {
 // descriptorRetry is the wait between reads of a printer's descriptor.
 var descriptorRetry = 250 * time.Millisecond
 
-// ErrNotAccounts is why the account's printer is set up again: its
-// descriptor cannot be read or is not the account's.
+// ErrNotAccounts is why the account's printer is set up: it is not in
+// the list, or its descriptor cannot be read or is not the account's.
 var ErrNotAccounts = errors.New("faxprinter: the printer is set up again")
 
 func readResult(out, errOut string, _ int) error {
