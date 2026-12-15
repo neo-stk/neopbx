@@ -1161,8 +1161,9 @@ Who else can use the install key and the session on the same computer:
     It plays through an AVAudioEngine whose output unit is set to that device
     (`kAudioOutputUnitProperty_CurrentDevice`); the engine has no input, so a ring never makes
     macOS ask for the microphone. An output that is not there rings on the default. When the
-    engine stops during a ring (the chosen output went, the default changed), the ring goes on, on
-    the chosen output while it is there, else on the default, and the row says so. When the engine
+    engine stops during a ring (the chosen output went, the default changed), or the chosen output
+    is gone at the look the app takes every second while it rings there, the ring goes on, on the
+    chosen output while it is there, else on the default, and the row says so. When the engine
     cannot play at all (an error, a build without the player), the same sound plays through
     `just_audio` on the default (`BackedSoundPlayer`), the log says so with the system's code
     (`ring_fallback`) and the row says it rings on the computer's output. Where the system lists

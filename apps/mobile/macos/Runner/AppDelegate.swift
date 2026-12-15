@@ -899,6 +899,7 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   private var player: AVAudioPlayerNode?
   private var playing: (path: String, loop: Bool)?
   private var observer: NSObjectProtocol?
+  private var watch: Timer?
 
   static func register(with registrar: FlutterPluginRegistrar) {
     let plugin = DesktopSoundPlugin()
@@ -982,10 +983,34 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
         }
       }
     }
+    // CoreAudio does not always stop the engine when the chosen output goes (an output removed while it
+    // plays): looked at every second while a ring plays on it, as the Windows runner does
+    if let uid = uid, !fallback {
+      watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        guard let self = self, let now = self.playing else { return }
+        if let device = Self.device(uid: uid), Self.alive(device) { return }
+        if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
+          self.channel?.invokeMethod("fellBack", arguments: nil)
+        } else {
+          self.stop()
+          self.channel?.invokeMethod("failed", arguments: -1)
+        }
+      }
+    }
     return fallback
   }
 
+  /// Whether [device] still works (CoreAudio keeps a gone device's object a moment).
+  private static func alive(_ device: AudioDeviceID) -> Bool {
+    var property = Self.address(kAudioDevicePropertyDeviceIsAlive)
+    var alive: UInt32 = 0
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    return AudioObjectGetPropertyData(device, &property, 0, nil, &size, &alive) == noErr && alive != 0
+  }
+
   private func stop() {
+    watch?.invalidate()
+    watch = nil
     if let observer = observer { NotificationCenter.default.removeObserver(observer) }
     observer = nil
     playing = nil

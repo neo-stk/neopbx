@@ -32,6 +32,8 @@ done
 
 swiftc -O -o "$work/aggregate" tool/macos_sound_aggregate.swift
 
+dart run tool/gen_api.dart
+
 flutter test integration_test/desktop_sound_test.dart -d macos \
   --dart-define="NEOPBX_SOUND_TIMELINE=$work/timeline.jsonl" \
   --dart-define="NEOPBX_SOUND_AGGREGATE=$work/aggregate" \
