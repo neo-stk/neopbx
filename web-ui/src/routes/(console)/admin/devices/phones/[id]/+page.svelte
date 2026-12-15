@@ -217,9 +217,13 @@
 		});
 	}
 
+	/** Set when a delete failed after the redirect service let the phone go (#1675) */
+	let redirectLost = $state(false);
+
 	const redirect = (on: boolean) =>
 		act('redirect', async () => {
 			phone = await setRedirect(id, on);
+			redirectLost = false;
 			return on ? t('phones.redirect_set_done') : t('phones.redirect_removed_done');
 		});
 
@@ -237,7 +241,17 @@
 		await act(
 			'delete',
 			async () => {
-				await deletePhone(current.id, current.updated_at);
+				try {
+					await deletePhone(current.id, current.updated_at);
+				} catch (err) {
+					// The phone stays, now without its redirect: show it as it is
+					// and offer to send it through the service again
+					if (err instanceof ApiError && err.code === 'phone_delete_redirect_removed') {
+						redirectLost = true;
+						await load();
+					}
+					throw err;
+				}
 				toast.success(t('phones.deleted_done'));
 				// eslint-disable-next-line svelte/no-navigation-without-resolve
 				void goto(link('/admin/devices'));
@@ -332,6 +346,16 @@
 			</p>
 		</div>
 		{#if lineAt === 'head'}<FormStatus message={line.message} tone={line.tone} />{/if}
+		{#if redirectLost && canEdit && vendor?.redirect && !phone.redirect}
+			<div class="redirect-again">
+				<Button
+					class="redirect-again-button"
+					size="sm"
+					busy={busy === 'redirect'}
+					onclick={() => void redirect(true)}>{t('phones.redirect_set')}</Button
+				>
+			</div>
+		{/if}
 
 		<section class="section" aria-labelledby="phone-facts-title">
 			<h2 id="phone-facts-title">{t('phones.facts_title')}</h2>

@@ -492,6 +492,41 @@ class MainIssues(unittest.TestCase):
         acts = self.plan({"repo checks": "failure"})
         self.assertIn("No earlier run of a merge passed it", acts[0][2])
 
+    def test_a_failing_nightly_check_opens_an_issue_named_after_it_with_its_step_and_job(self):
+        details = {"sip core on iOS": {"steps": ["The example app's call in the simulator"],
+                                       "url": "https://github.com/neodeskapp/neopbx/actions/runs/9/job/5"}}
+        acts = main_issues.plan({"sip core on iOS": "failure", "repo checks": "success"}, {},
+                                lambda c: "good0", "neodeskapp/neopbx", "bad1", "https://run/9",
+                                mode="schedule", details=details)
+        self.assertEqual([(a[0], a[1]) for a in acts], [("create", "Nightly CI: sip core on iOS fails")])
+        body = acts[0][2]
+        self.assertIn("failed in the nightly run of CI on main at bad1", body)
+        self.assertIn('Failed step: "The example app\'s call in the simulator"', body)
+        self.assertIn("[job log](https://github.com/neodeskapp/neopbx/actions/runs/9/job/5)", body)
+        self.assertIn("the last nightly run where it passed was at good0", body)
+
+    def test_nightly_and_merge_issues_are_kept_apart(self):
+        open_issues = {"CI on main: web unit tests fails": 77, "Nightly CI: web unit tests fails": 88}
+        nightly = main_issues.plan({"web unit tests": "success"}, open_issues, lambda c: None,
+                                   "neodeskapp/neopbx", "bad1", "https://run/9", mode="schedule")
+        self.assertEqual(nightly, [("close", 88, "Green again at bad1: https://run/9")])
+        self.assertEqual(main_issues.check_of("Nightly CI: web unit tests fails", "schedule"), "web unit tests")
+        self.assertIsNone(main_issues.check_of("Nightly CI: web unit tests fails"))
+        self.assertIsNone(main_issues.check_of("CI on main: web unit tests fails", "schedule"))
+
+    def test_a_check_that_fails_again_names_its_failed_step_in_the_comment(self):
+        acts = main_issues.plan({"web unit tests": "timed_out"}, {"Nightly CI: web unit tests fails": 88},
+                                lambda c: None, "neodeskapp/neopbx", "bad1", "https://run/9", mode="schedule",
+                                details={"web unit tests": {"steps": [], "url": "https://job/1"}})
+        self.assertEqual(acts[0][:2], ("comment", 88))
+        self.assertIn("No step failed (a time limit or a cancel), [job log](https://job/1).", acts[0][2])
+
+    def test_the_nightly_run_reports_through_the_script(self):
+        report = ci_yml()[ci_yml().index("\n  report:\n"):]
+        self.assertNotIn("Nightly CI failed", ci_yml())
+        self.assertIn("if: (github.event_name == 'push' || github.event_name == 'schedule') && !cancelled()", report)
+        self.assertIn("EVENT: ${{ github.event_name }}", report)
+
     def test_the_last_pass_is_the_newest_earlier_run_where_the_check_passed(self):
         jobs_by_run = {
             3: [{"name": "repo checks", "conclusion": "failure"}],
@@ -628,7 +663,8 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("write", workflow["passed"])
         self.assertIn("needs: passed", workflow["report"])
         self.assertIn("if: always() && github.ref == 'refs/heads/main'", workflow["report"])
-        self.assertIn("needs.passed.result", workflow["report"])
+        # Each check's issue opens or closes on its own result, in both kinds of run
+        self.assertIn("run: python3 -I .github/ci/main_issues.py", workflow["report"])
 
 
 def need(result, **outputs):

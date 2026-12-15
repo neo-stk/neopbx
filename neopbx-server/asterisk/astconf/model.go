@@ -13,7 +13,11 @@
 // ARI application and user are both "neopbx".
 package astconf
 
-import "net/netip"
+import (
+	"net/netip"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+)
 
 // Names shared with the call engine and the tests (decision P8).
 const (
@@ -48,6 +52,12 @@ const (
 	MessageContext = "neopbx-messages"
 	// FailsafeDeviceContext takes calls from devices when Stasis fails.
 	FailsafeDeviceContext = "neopbx-failsafe-devices"
+	// FailsafeLinesContext reads an emergency number after the outside
+	// line of an outbound rule (Emergency.OutsideLines).
+	FailsafeLinesContext = "neopbx-failsafe-lines"
+	// FailsafeOtherContext reads on past a form of another country than
+	// the device's (P156a), with more than one country in use.
+	FailsafeOtherContext = "neopbx-failsafe-other"
 	// FailsafeEmergencyContext sends emergency calls to the emergency trunk.
 	FailsafeEmergencyContext = "neopbx-failsafe-emergency"
 	// FailsafeInboundContext rings the fallback destination for inbound
@@ -63,6 +73,9 @@ const (
 	// each one is a documented setting.
 	EmergencyTrunkVar    = "NPBX_EMERGENCY_TRUNK_"
 	EmergencyCallerIDVar = "NPBX_EMERGENCY_CALLERID_"
+	// EmergencyCountryVar is the channel variable of a device's
+	// Device.EmergencyCountry.
+	EmergencyCountryVar = "NPBX_EMERGENCY_COUNTRY"
 	// MaxEmergencyHops is how many trunks an emergency route may name.
 	MaxEmergencyHops = 16
 	// MailboxContext is the context part of every mailbox name
@@ -404,6 +417,12 @@ type Device struct {
 	// failsafe: its department's emergency trunk first, or its own
 	// emergency caller ID on every trunk. Empty means Emergency.Route.
 	EmergencyRoute []EmergencyHop
+	// EmergencyCountry is the country whose emergency numbers the
+	// failsafe reads first for the device (P156a), when the server has
+	// more than one country in use: a reading in another country counts
+	// only when none in this one fits. Empty, or a country the failsafe
+	// does not know, reads every country alike.
+	EmergencyCountry string
 	// Mailbox is the mailbox whose message lamp the device shows,
 	// "<extension>@neopbx". Empty means none.
 	Mailbox string
@@ -544,7 +563,19 @@ type Emergency struct {
 	// plans ("0112", "+49112" and the rest of numbering.Plan.EmergencyForms
 	// for Germany).
 	Aliases map[string]string
+	// OutsideLines are the different outside lines of the outbound rules
+	// of every company, in the rules' order (engine.AllOutsideLines): with
+	// the server down nothing knows a caller's company, so the failsafe
+	// reads the widest (P153a). An emergency number after any of them is
+	// an emergency number. At most MaxOutsideLines.
+	OutsideLines []numbering.OutsideLine
 }
+
+// MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:
+// a prefix, the digits it takes off and what a rule puts in front), so the
+// failsafe stays small (P153a, P153b); a rule that would add one more is
+// refused.
+const MaxOutsideLines = 32
 
 // EmergencyHop is one trunk of an emergency route, with the caller ID
 // that goes out on it, in the format the trunk expects. An empty CallerID

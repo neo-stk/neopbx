@@ -175,6 +175,9 @@ type Routing struct {
 	// department's own, whose empty fields take the server's.
 	Emergency           EmergencyRoute
 	DepartmentEmergency map[string]EmergencyRoute
+	// DepartmentCountry is the country of each department whose sites
+	// have their own (P156a); its devices without a site take it too.
+	DepartmentCountry map[string]string
 	// Hours answers the state of office hours; nil counts every schedule
 	// as open.
 	Hours HoursSource
@@ -263,6 +266,46 @@ func inExtensions(list, number string) bool {
 		}
 	}
 	return false
+}
+
+// OutsideLines are the rewrites of the outbound rules that apply to the
+// callers of a department, for the emergency reading
+// (numbering.Plan.EmergencyVia, P152, P153): the rules for every caller and
+// the department's own. Whatever such a rule would make an emergency number
+// of is one, whatever its extensions or lengths. Another department's rule
+// never changes how this department's dialled digits read. A rule that
+// takes off more digits than its prefix names takes the rest as digits of
+// any value.
+func OutsideLines(rules []OutboundRule, department string) []numbering.OutsideLine {
+	return outsideLines(rules, func(r OutboundRule) bool { return r.DepartmentID == "" || r.DepartmentID == department })
+}
+
+// AllOutsideLines are the rewrites of every outbound rule that takes
+// digits off, whatever its department: how a number reads for some caller
+// when callers of every department can dial it.
+func AllOutsideLines(rules []OutboundRule) []numbering.OutsideLine {
+	return outsideLines(rules, func(OutboundRule) bool { return true })
+}
+
+func outsideLines(rules []OutboundRule, applies func(OutboundRule) bool) []numbering.OutsideLine {
+	var out []numbering.OutsideLine
+	seen := map[numbering.OutsideLine]bool{}
+	for _, r := range rules {
+		if r.StripDigits <= 0 || !applies(r) {
+			continue
+		}
+		l := numbering.OutsideLine{Prefix: r.Prefix, Prepend: r.Prepend}
+		if len(r.Prefix) >= r.StripDigits {
+			l.Prefix = r.Prefix[:r.StripDigits]
+		} else {
+			l.Digits = r.StripDigits - len(r.Prefix)
+		}
+		if !seen[l] {
+			seen[l] = true
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // matches reports whether an outbound rule takes a dialled number from an

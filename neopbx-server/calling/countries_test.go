@@ -48,7 +48,7 @@ func TestAServerAbroadRoutesItsCountrysEmergencyNumbers(t *testing.T) {
 		{"LU", "", "+35247961234", []string{"112", "113"}},
 	} {
 		t.Run(tc.country, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 				f := newFixture(t, db)
 				_, _, trunk := seedCalling(f)
 				f.tx(func(tx *store.Tx) error {
@@ -105,7 +105,7 @@ func TestAServerAbroadRoutesItsCountrysEmergencyNumbers(t *testing.T) {
 // country keeps its country: the engine would send a call for that
 // colleague to the emergency services.
 func TestACountryWhoseEmergencyNumbersAreTakenIsRefused(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.extension("145", f.sales)
 		wantProblem(t, f.try(func(tx *store.Tx) error {
@@ -146,7 +146,7 @@ func TestFranceItalyAndLuxembourgAreRefusedWhileTheirEmergencyNumbersAreInternal
 		{"118", []string{"IT"}},
 	} {
 		t.Run(tc.number, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 				f := newFixture(t, db)
 				f.extension(tc.number, f.sales)
 				for _, c := range []string{"FR", "IT", "LU"} {
@@ -170,7 +170,7 @@ func TestFranceItalyAndLuxembourgAreRefusedWhileTheirEmergencyNumbersAreInternal
 // with the new country's emergency numbers is refused; a clash the server
 // holds already does not block a change.
 func TestACountryChangeBringsNoFeatureCodeIntoAnEmergencyNumber(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		setCode := func(feature, code string) {
 			f.tx(func(tx *store.Tx) error {

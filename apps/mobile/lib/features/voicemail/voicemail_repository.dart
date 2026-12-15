@@ -132,24 +132,37 @@ class ServerVoicemailRepository implements VoicemailRepository {
     );
   }
 
+  /// The mailboxes a message of [excludeBoxId] may go to: the server's
+  /// forwarding directory for that mailbox (GET /api/voicemail/forward-targets
+  /// with source_box_id), the same list the console offers. It needs no
+  /// extension and no voicemail.view, so a person who kept their mailbox
+  /// after giving up their extension can forward too (#1625). [myBoxes]
+  /// come first when the directory lists them, as before.
   @override
   Future<List<VoicemailForwardTarget>> listForwardTargets(String excludeBoxId, List<VoicemailBox> myBoxes) async {
+    final directory = <api.VoicemailForwardTarget>[];
+    while (true) {
+      final page = await _api.listVoicemailForwardTargets(
+        sourceBoxId: excludeBoxId,
+        limit: 500,
+        offset: directory.length,
+      );
+      directory.addAll(page.items);
+      if (page.items.isEmpty || directory.length >= page.total) break;
+    }
+    final listed = {for (final t in directory) t.id: t};
     final seen = <String>{excludeBoxId};
     final targets = <VoicemailForwardTarget>[];
+    void add(api.VoicemailForwardTarget t) {
+      if (!seen.add(t.id)) return;
+      targets.add(VoicemailForwardTarget(id: t.id, number: t.number, name: t.name, kind: t.kind));
+    }
+
     for (final box in myBoxes) {
-      if (!box.enabled || !seen.add(box.id)) continue;
-      targets.add(VoicemailForwardTarget(id: box.id, number: box.number, name: box.name, kind: box.kind));
+      final t = listed[box.id];
+      if (t != null) add(t);
     }
-    try {
-      final page = await _api.listVoicemailBoxes(limit: 500, offset: 0);
-      for (final box in page.items) {
-        if (!box.enabled || !seen.add(box.id)) continue;
-        targets.add(VoicemailForwardTarget(id: box.id, number: box.number, name: box.name, kind: box.kind));
-      }
-    } on ApiException catch (e) {
-      // Accounts without voicemail.view cannot list all boxes; keep their own boxes.
-      if (e.status != 403 && e.status != 404) rethrow;
-    }
+    directory.forEach(add);
     return targets;
   }
 

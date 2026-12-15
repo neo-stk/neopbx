@@ -14,7 +14,7 @@ import (
 // they have more than half their time left, and stop working once they
 // ran out (#214).
 func TestWebCredentialsExpireAndAreRenewed(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 		f.s.now = func() time.Time { return now }
@@ -136,7 +136,7 @@ func TestWebCredentialsExpireAndAreRenewed(t *testing.T) {
 // without an end: only the web caller's credentials expire (decision
 // P42), and the expiry job leaves the admin's password alone.
 func TestPasswordsAnAdminSetsDoNotExpire(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 		f.s.now = func() time.Time { return now }

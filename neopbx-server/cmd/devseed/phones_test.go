@@ -17,8 +17,7 @@ import (
 func TestSeedGivesFernhillDeskPhonesOfFourVendors(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	migrated(t, db)
+	db := storetest.Migrated(t)
 	if err := mark(ctx, db); err != nil {
 		t.Fatal(err)
 	}

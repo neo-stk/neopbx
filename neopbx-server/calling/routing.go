@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
@@ -402,6 +404,9 @@ func (s *Store) writeOutbound(ctx context.Context, tx *store.Tx, r OutboundRule,
 	if err := checkOutbound(ctx, tx, r); err != nil {
 		return 0, err
 	}
+	if err := checkOutsideLine(ctx, tx, r, insert); err != nil {
+		return 0, err
+	}
 	trunks, err := json.Marshal(r.TrunkIDs)
 	if err != nil {
 		return 0, err
@@ -418,6 +423,47 @@ func (s *Store) writeOutbound(ctx context.Context, tx *store.Tx, r OutboundRule,
 		r.DepartmentID, r.Position, r.Name, r.Prefix, r.MinLength, r.MaxLength, r.Extensions, r.StripDigits, r.Prepend,
 		string(trunks), now, r.ID)
 	return r.ID, err
+}
+
+// checkOutsideLine refuses a rule whose outside line would make internal
+// numbers read as emergency numbers that did not before (P153): the
+// refusal names them.
+func checkOutsideLine(ctx context.Context, tx *store.Tx, r OutboundRule, insert bool) error {
+	if err := lockNumbering(ctx, tx); err != nil {
+		return err
+	}
+	before, err := outsideRules(ctx, tx)
+	if err != nil {
+		return err
+	}
+	after := slices.DeleteFunc(slices.Clone(before), func(o engine.OutboundRule) bool { return !insert && o.ID == idText(r.ID) })
+	if r.StripDigits > 0 {
+		er := engine.OutboundRule{ID: idText(r.ID), Prefix: r.Prefix, StripDigits: r.StripDigits, Prepend: r.Prepend}
+		if r.DepartmentID != nil {
+			er.DepartmentID = idText(*r.DepartmentID)
+		}
+		after = append(after, er)
+	}
+	// The failsafe holds one step per different outside line (P153a).
+	if n := outsideLineCount(after); n > astconf.MaxOutsideLines && n > outsideLineCount(before) {
+		return ErrTooManyOutsideLines
+	}
+	b, err := newNumberReader(ctx, tx, nil, before)
+	if err != nil {
+		return err
+	}
+	a, err := newNumberReader(ctx, tx, b.plan, after)
+	if err != nil {
+		return err
+	}
+	// In multi-company mode a company's rule names its own numbers only.
+	var own *int64
+	if multi, err := access.MultiCompany(ctx, tx); err != nil {
+		return err
+	} else if multi {
+		own = r.DepartmentID
+	}
+	return newClashes(ctx, tx, b, a, "rule_numbers_emergency", own, true)
 }
 
 // CreateOutboundRule adds an outbound rule.
@@ -697,30 +743,31 @@ func checkCountryChange(ctx context.Context, tx *store.Tx, plan *numbering.Plan)
 	if cur == plan.Country {
 		return nil
 	}
-	// The numbers and every other form of them the plan gives that could
-	// be an internal number.
-	forms := slices.Clone(plan.EmergencyPlan.Numbers)
-	for f := range plan.EmergencyAliases() {
-		if reInternal.MatchString(f) {
-			forms = append(forms, f)
-		}
-	}
-	in, args := store.In(forms)
-	var taken int
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM numbers WHERE number IN `+in, args...).Scan(&taken); err != nil {
+	if err := lockNumbering(ctx, tx); err != nil {
 		return err
 	}
-	if taken > 0 {
-		return ErrCountryNumbersTaken
-	}
-	// The new country may bring no dial code into a clash with its
-	// emergency numbers: the engine would read them first, and such a
-	// code never runs as itself. A clash the server holds already stays
-	// listed on the feature code page and does not block the change.
+	// No internal number may read as one of the new country's emergency
+	// numbers, also behind an outside line of a rule (P153); the refusal
+	// names them. A clash the server holds already does not block it.
 	old, err := numbering.Get(cur)
 	if err != nil {
 		return err
 	}
+	before, err := newNumberReader(ctx, tx, old, nil)
+	if err != nil {
+		return err
+	}
+	after, err := newNumberReader(ctx, tx, plan, before.rules)
+	if err != nil {
+		return err
+	}
+	if err := newClashes(ctx, tx, before, after, "country_numbers_taken", nil, false); err != nil {
+		return err
+	}
+	// The new country may bring no dial code into a clash with its
+	// emergency numbers: the engine would read them first, and such a
+	// code never runs as itself. A clash the server holds already stays
+	// listed and does not block the change.
 	was, err := FeatureCodeClashes(ctx, tx, old)
 	if err != nil {
 		return err
@@ -756,24 +803,15 @@ type DialCodeClash struct {
 }
 
 // FeatureCodeClashes lists the saved dial codes that clash with the
-// plan's emergency numbers, by feature.
+// emergency numbers of the plan (the server's) and the sites' own
+// countries, also behind the outside lines of the server's rules, by
+// feature.
 func FeatureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Plan) ([]DialCodeClash, error) {
-	rows, err := q.Query(ctx, `SELECT feature, code FROM feature_codes WHERE code <> '' ORDER BY feature`)
+	nr, err := newNumberReader(ctx, q, plan, nil)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []DialCodeClash{}
-	for rows.Next() {
-		var c DialCodeClash
-		if err := rows.Scan(&c.Feature, &c.Code); err != nil {
-			return nil, err
-		}
-		if plan.CodeClash(c.Code, FeatureTakesDigits(c.Feature)) {
-			out = append(out, c)
-		}
-	}
-	return out, rows.Err()
+	return featureCodeClashes(ctx, q, nr.plans, nr.rules)
 }
 
 // SetDepartmentEmergency saves a department's own emergency trunk and

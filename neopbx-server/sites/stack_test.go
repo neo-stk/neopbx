@@ -185,7 +185,7 @@ func (st *stack) office(t *testing.T) *office {
 	o.sipPort, o.provPort = freePort(t, "127.0.0.2"), freePort(t, "127.0.0.2")
 	site := st.site("Hamburg office", nil)
 	site.Settings = sbc.Settings{SIPPort: o.sipPort, ProvisioningPort: o.provPort, MediaPorts: "42000-42099"}
-	if err := st.tx(func(tx *store.Tx) error { return Update(st.ctx, tx, site) }); err != nil {
+	if err := st.tx(func(tx *store.Tx) error { _, err := Update(st.ctx, tx, site); return err }); err != nil {
 		t.Fatal(err)
 	}
 	o.mine = st.device("201", calling.DeviceDeskPhone, st.dept)
@@ -456,7 +456,7 @@ func TestTheGatewayFallsBackToTheWebSocketAndAnswers503WhileDown(t *testing.T) {
 	// The site is switched off: the server drops the tunnel and refuses
 	// the gateway, which answers its phones itself.
 	o.site.Enabled = false
-	if err := st.tx(func(tx *store.Tx) error { return Update(st.ctx, tx, o.site) }); err != nil {
+	if err := st.tx(func(tx *store.Tx) error { _, err := Update(st.ctx, tx, o.site); return err }); err != nil {
 		t.Fatal(err)
 	}
 	st.svc.Drop(o.site.ID)

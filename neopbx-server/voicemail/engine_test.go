@@ -1,6 +1,7 @@
 package voicemail
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -304,6 +305,35 @@ func TestATransferToAnExtensionThatDoesNotAnswerEndsInItsBox(t *testing.T) {
 	h.until("the message", func() bool { return len(h.messages(h.box(carol))) == 1 })
 }
 
+// A message left by someone who was transferred to the box is theirs, not
+// of whoever started the call (P147): Alice calls Carol and transfers her
+// to Bob, who does not answer; Carol's message names Carol.
+func TestAMessageNamesThePersonWhoWasTransferredIn(t *testing.T) {
+	h := newHarness(t)
+	alice, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	carol, c1 := h.extension("203", "Carol Example", "c1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("203")
+	h.advance(2 * time.Second)
+	if !a1.TalksTo(c1) {
+		t.Fatal("Alice does not talk to Carol")
+	}
+	if err := h.eng.Transfer(t.Context(), "c1", idText(alice.id), "202"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(40 * time.Second)
+	if !h.recordingStarted("c1") {
+		t.Fatalf("no recording in Bob's box: %v", h.ast.Actions())
+	}
+	h.advance(4 * time.Second)
+	c1.HangUp()
+	h.until("the message", func() bool { return len(h.messages(h.box(bob))) == 1 })
+	m := h.messages(h.box(bob))[0]
+	if m.CallerNumber != "203" || m.CallerExtensionID == nil || *m.CallerExtensionID != carol.id || m.CallerName != "Carol Example" {
+		t.Fatalf("the message names %q %q %v, not Carol", m.CallerNumber, m.CallerName, m.CallerExtensionID)
+	}
+}
+
 // The operator key reaches only an operator in the box's company, also
 // for a call without a company of its own (#1783): an operator that moved
 // to another company does not ring, and the caller stays at the greeting.
@@ -325,5 +355,41 @@ func TestTheOperatorKeyStaysInTheBoxsCompany(t *testing.T) {
 	h.advance(time.Second)
 	if c1.Ringing() || c1.Calls() != 0 {
 		t.Fatal("the operator of another company rings")
+	}
+}
+
+// TestAMessageKeepsNoMoreThanTheMaximumLength: Asterisk ends a recording
+// at its maximum only to the whole second, so a message with a limit of 10
+// seconds came back 11.02 seconds long (#573). The message keeps 10
+// seconds and says so.
+func TestAMessageKeepsNoMoreThanTheMaximumLength(t *testing.T) {
+	h := newHarness(t)
+	_, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	h.setSettings(func(s *Settings) { s.MaxMessageSeconds = 10 })
+	h.rec.Length = 11020 * time.Millisecond
+	a1.Dial("202")
+	h.advance(30 * time.Second)
+	h.advance(6 * time.Second)
+	if !h.recordingStarted("c1") {
+		t.Fatalf("no recording after the greeting: %v", h.ast.Actions())
+	}
+	h.advance(4 * time.Second)
+	a1.HangUp()
+	h.until("the message", func() bool { return len(h.messages(h.box(bob))) == 1 })
+	m := h.messages(h.box(bob))[0]
+	if m.DurationMS != 10000 {
+		t.Fatalf("the message is %d ms long, the limit is 10 s", m.DurationMS)
+	}
+	p, err := h.svc.mediaPath(m.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := wavDuration(data); !ok || d != 10*time.Second || !wavComplete(data) || int(m.SizeBytes) != len(data) {
+		t.Fatalf("the file plays %v (%v), complete %v, %d bytes for a size of %d", d, ok, wavComplete(data), len(data), m.SizeBytes)
 	}
 }

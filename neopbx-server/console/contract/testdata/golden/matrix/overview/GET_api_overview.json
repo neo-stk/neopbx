@@ -223,7 +223,7 @@
         "calls_up": 0,
         "enabled": false,
         "id": "<id>",
-        "name": "Telekom sales line",
+        "name": "Sales line",
         "registration": "",
         "state": "off"
        }
@@ -369,7 +369,7 @@
         "calls_up": 0,
         "enabled": false,
         "id": "<id>",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "registration": "",
         "state": "off"
        }
@@ -665,7 +665,7 @@
         "calls_up": 0,
         "enabled": false,
         "id": "<id>",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "registration": "",
         "state": "off"
        },
@@ -673,7 +673,7 @@
         "calls_up": 0,
         "enabled": false,
         "id": "<id>",
-        "name": "Telekom sales line",
+        "name": "Sales line",
         "registration": "",
         "state": "off"
        }
@@ -979,7 +979,7 @@
         "calls_up": 0,
         "enabled": false,
         "id": "<id>",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "registration": "",
         "state": "off"
        },
@@ -987,7 +987,7 @@
         "calls_up": 0,
         "enabled": false,
         "id": "<id>",
-        "name": "Telekom sales line",
+        "name": "Sales line",
         "registration": "",
         "state": "off"
        }

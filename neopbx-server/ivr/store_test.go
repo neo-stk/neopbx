@@ -26,11 +26,8 @@ func want(t *testing.T, err, target error) {
 }
 
 func TestTheStoreKeepsMenusInTheNumberSpace(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		dept, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

@@ -184,7 +184,7 @@ describe('the boxes list', () => {
 			[
 				{
 					trunk_id: '1',
-					trunk_name: 'Plusnet main line',
+					trunk_name: 'Main line',
 					department_id: '1',
 					box_id: '2',
 					box_name: 'Office',
@@ -193,7 +193,7 @@ describe('the boxes list', () => {
 				}
 			]
 		);
-		expect(d.get('2')).toEqual({ numbers: ['+493023125000', '+493023125009'], lines: ['Plusnet main line'] });
+		expect(d.get('2')).toEqual({ numbers: ['+493023125000', '+493023125009'], lines: ['Main line'] });
 		expect(d.get('5')).toEqual({ numbers: ['+493023125004'], lines: [] });
 		expect(d.get('3')).toBeUndefined();
 	});

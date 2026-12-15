@@ -164,6 +164,36 @@ func goneState(st ldap.EntryState) (string, bool) {
 	return "", false
 }
 
+// ownedElsewhere turns the answer for an account followed by its DN alone
+// into EntryReplaced when another account's entry, found by its id, now
+// sits at that DN: the account's own entry is gone, and another person's
+// entry moved into its place. It is then disabled like any account whose
+// entry is gone, and keeps no access through the other person's entry. An
+// id attribute that several people share is no such move: the owner's
+// entry is still at its own DN.
+func ownedElsewhere(list []entryAccount, answers []ldap.EntryAnswer) {
+	owner := map[string]int{}
+	for i, a := range list {
+		if a.entryID != "" {
+			owner[a.entryID] = i
+		}
+	}
+	for i, a := range list {
+		ans := answers[i]
+		if a.entryID != "" || ans.ID == "" || (ans.State != ldap.EntryHere && ans.State != ldap.EntryDisabled) {
+			continue
+		}
+		o, ok := owner[ans.ID]
+		if !ok || o == i {
+			continue
+		}
+		moved := answers[o]
+		if (moved.State == ldap.EntryHere || moved.State == ldap.EntryDisabled) && moved.DN != "" && ldap.SameDN(moved.DN, a.dn) {
+			answers[i] = ldap.EntryAnswer{State: ldap.EntryReplaced, ID: ans.ID}
+		}
+	}
+}
+
 // entryAccount is a directory account as the job reads it.
 type entryAccount struct {
 	id           int64
@@ -181,6 +211,18 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 	var out Checked
 	set, err := LoadDirectory(ctx, db)
 	if err != nil {
+		return out, err
+	}
+	var at EntryAt
+	if set.Enabled && set.Host != "" {
+		if cfg, err := LDAPConfigOf(sealer, set); err == nil {
+			dial := Dialer(set)
+			at = func(ctx context.Context, dn string) (string, string, bool, error) {
+				return ldap.EntryName(ctx, cfg, dial, dn)
+			}
+		}
+	}
+	if err := FillDNKeys(ctx, db, now, at); err != nil {
 		return out, err
 	}
 	if !set.Enabled || set.Host == "" {
@@ -245,13 +287,27 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		}
 		return out, err
 	}
-	gone := 0
+	ownedElsewhere(list, answers)
 	for i, a := range list {
-		if _, ok := goneState(answers[i].State); ok && a.active {
+		// An account without a DN (its entry was released) has no entry
+		// to ask for: it is gone until an admin binds it (BindEntry)
+		if a.dn == "" {
+			answers[i] = ldap.EntryAnswer{State: ldap.EntryMissing}
+		}
+	}
+	gone := 0
+	for index, account := range list {
+		if !account.active {
+			continue
+		}
+		state := answers[index].State
+		if state == ldap.EntryUnclear || state == ldap.EntryUnchecked {
+			out.Unchecked++
+		} else if _, ok := goneState(state); ok {
 			gone++
 		}
 	}
-	out.Held = tooMany(gone, out.Accounts, set.HoldBackPercent)
+	out.Held = tooMany(gone, out.Accounts-out.Unchecked, set.HoldBackPercent)
 	actor := auditlog.Actor{Via: auditlog.ViaSystem}
 	if out.Moved, err = followAll(ctx, db, list, answers, actor, now); err != nil {
 		return out, err
@@ -263,9 +319,6 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 		switch ans.State {
 		case ldap.EntryUnclear, ldap.EntryUnchecked:
 			unchecked = append(unchecked, a.id)
-			if a.active {
-				out.Unchecked++
-			}
 			continue
 		}
 		checked = append(checked, a.id)
@@ -394,25 +447,22 @@ func follow(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAns
 	var done bool
 	err := func() error {
 		if newID {
-			if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_entry_id = ? WHERE id = ? AND directory_entry_id = ?`,
-				ans.ID, a.id, a.entryID); err != nil {
+			if err := learnEntryID(ctx, tx, a.id, a.entryID, ans.ID); err != nil {
 				return err
 			}
 		}
 		if !moved {
 			return nil
 		}
-		var taken int
-		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM accounts WHERE identity_source = 'ldap' AND id <> ? AND lower(external_id) = lower(?)`,
-			a.id, ans.DN).Scan(&taken); err != nil || taken > 0 {
+		if taken, err := dnTaken(ctx, tx, a.id, ans.DN); err != nil || taken {
 			return err
 		}
-		if ok, err := claim(ctx, tx, `UPDATE accounts SET external_id = ?, updated_at = ? WHERE id = ? AND external_id = ?`,
-			ans.DN, store.TimeValue(now), a.id, a.dn); err != nil || !ok {
+		if ok, err := claim(ctx, tx, `UPDATE accounts SET external_id = ?, directory_dn_key = ?, updated_at = ? WHERE id = ? AND external_id = ?`,
+			ans.DN, ldap.DNKey(ans.DN), store.TimeValue(now), a.id, a.dn); err != nil || !ok {
 			return err
 		}
 		done = true
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_moved", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_moved", TargetType: "account",
 			TargetID: itoa(a.id), Details: map[string]any{"username": a.name, "previous_dn": a.dn, "dn": ans.DN}})
 	}()
 	return done, err
@@ -463,7 +513,7 @@ func entryBack(ctx context.Context, db *store.DB, a entryAccount, actor auditlog
 			}
 			details = endedDetails(details, ended)
 		}
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_back", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_back", TargetType: "account",
 			TargetID: itoa(a.id), Details: details})
 	})
 	return enabled, err
@@ -497,7 +547,7 @@ func disableGone(ctx context.Context, db *store.DB, a entryAccount, ans ldap.Ent
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
 			TargetID: itoa(a.id), Details: details})
 	})
 	return disabled, err
@@ -516,7 +566,7 @@ func replacedWhileDisabled(ctx context.Context, db *store.DB, a entryAccount, an
 		if err != nil {
 			return err
 		}
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, actor, a.id, auditlog.Entry{Action: "account.directory_entry_gone", TargetType: "account",
 			TargetID: itoa(a.id), Details: details})
 	})
 }

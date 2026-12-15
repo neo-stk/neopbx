@@ -573,6 +573,26 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	atSite, deptCountry, err := emergencyPlaces(ctx, q, plan.Country)
+	if err != nil {
+		return nil, err
+	}
+	// The failsafe reads the emergency numbers of every country in use
+	// for every device (P156): with the server down nothing knows a
+	// caller's site. With more than one, each device says which it reads
+	// first (P156a).
+	sc, err := SiteCountries(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	countries := []string{plan.Country}
+	for _, c := range sc {
+		if !slices.Contains(countries, c) {
+			countries = append(countries, c)
+		}
+	}
+
+	r.DepartmentCountry = deptCountry
 	hints := map[int64]*astconf.Hint{}
 	for _, d := range devs {
 		x, ok := extByID[d.ExtensionID]
@@ -580,7 +600,12 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			continue
 		}
 		id := idText(d.ID)
-		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID}
+		place, at := atSite[d.ID]
+		if !at && deptCountry[idText(x.DepartmentID)] != "" {
+			place = siteEmergency{deptCountry[idText(x.DepartmentID)], idText(x.DepartmentID)}
+		}
+		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID,
+			Country: place.country, EmergencyDepartment: place.department, AtSite: at}
 		snap.devices[id] = ed
 		snap.model.engDevs = append(snap.model.engDevs, ed)
 		password, err := s.RevealPassword(d)
@@ -603,13 +628,23 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			ad.WebRTC = true
 			ad.Codecs = []string{"opus", "g722", "alaw", "ulaw"}
 		}
-		// The caller ID the engine gives the device's emergency calls:
-		// its own, else its extension's, its department's or the
-		// server's. A device whose route is the server's takes it from
-		// the dialplan; the others carry their own.
-		cid := r.EmergencyCallerID(engine.Extension{DepartmentID: idText(x.DepartmentID), EmergencyCallerID: x.EmergencyCallerID}, ed)
-		if own := route(idText(x.DepartmentID), cid); !slices.Equal(own, serverRoute) {
+		// The caller ID and route the engine gives the device's emergency
+		// calls: its own caller ID, else its extension's, its department's
+		// or the server's; a device at a site takes the site department's
+		// line and a caller ID of the site (P156b), and a device of a site
+		// or department with its own country never the server's caller ID
+		// (P156a). A device whose route is the server's takes it from the
+		// dialplan; the others carry their own.
+		ext := engine.Extension{DepartmentID: idText(x.DepartmentID), EmergencyCallerID: x.EmergencyCallerID}
+		cid := r.EmergencyCallerID(ext, ed)
+		if own := route(r.EmergencyDepartment(ext, ed), cid); !slices.Equal(own, serverRoute) {
 			ad.EmergencyRoute = own
+		}
+		if len(countries) > 1 {
+			ad.EmergencyCountry = plan.Country
+			if ed.Country != "" {
+				ad.EmergencyCountry = ed.Country
+			}
 		}
 		snap.model.devices = append(snap.model.devices, ad)
 		h := hints[x.ID]
@@ -626,7 +661,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			snap.model.hints = append(snap.model.hints, *h)
 		}
 	}
-	snap.model.emergency = astconf.Emergency{Countries: []string{plan.Country}, Route: serverRoute}
+	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
 	if fb, err := config(ctx, q, KeyFallbackExtension); err != nil {
 		return nil, err
 	} else if id, ok := parseID(fb); ok {
@@ -660,6 +695,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		r.Outbound = append(r.Outbound, er)
 	}
+	// The failsafe reads emergency numbers after the outside lines of
+	// every company's rules: with the server down nothing knows the
+	// caller's company, so it reads the widest (P152, P153a)
+	snap.model.emergency.OutsideLines = engine.AllOutsideLines(r.Outbound)
 	blocks, _, err := ListBlockedNumbers(ctx, q, all, 1000000, 0)
 	if err != nil {
 		return nil, err
@@ -704,4 +743,57 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// siteEmergency is a device's emergency country and the department whose
+// line it takes (P156a).
+type siteEmergency struct{ country, department string }
+
+// emergencyPlaces works out where each device is for emergency calls
+// (P156a, P156b): a device at a site takes the site's department, and
+// the site's country when it has its own; a device at no site takes the
+// country of its extension's department, when that department's sites
+// have one. departments maps each department to that country. The
+// server's own country is left out.
+func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSite map[int64]siteEmergency, departments map[string]string, err error) {
+	rows, err := q.Query(ctx, `SELECT sd.device_id, s.country, s.department_id FROM site_devices sd JOIN sites s ON s.id = sd.site_id`)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	atSite = map[int64]siteEmergency{}
+	departments = map[string]string{}
+	for rows.Next() {
+		var id int64
+		var c string
+		var dept *int64
+		if err := rows.Scan(&id, &c, &dept); err != nil {
+			return nil, nil, err
+		}
+		e := siteEmergency{}
+		if dept != nil {
+			e.department = idText(*dept)
+		}
+		if c != "" && c != server && dept != nil {
+			e.country = c
+		}
+		atSite[id] = e
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	drows, err := q.Query(ctx, `SELECT DISTINCT department_id, country FROM sites WHERE country <> '' AND country <> ? AND department_id IS NOT NULL`, server)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer drows.Close()
+	for drows.Next() {
+		var dept int64
+		var c string
+		if err := drows.Scan(&dept, &c); err != nil {
+			return nil, nil, err
+		}
+		departments[idText(dept)] = c
+	}
+	return atSite, departments, drows.Err()
 }

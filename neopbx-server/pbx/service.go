@@ -288,6 +288,11 @@ type Service struct {
 	lastDirty    time.Time
 	loginRetry   time.Time
 	loginBackoff time.Duration
+	// reloadRetry is when an apply runs again after a module did not
+	// reload, so a reload is never left owed (the failsafe's emergency
+	// numbers among it); reloadBackoff grows to a minute while it fails.
+	reloadRetry   time.Time
+	reloadBackoff time.Duration
 
 	// regMu serializes registration queries so an older background poll
 	// cannot overwrite a fresher on-demand status check.
@@ -519,17 +524,19 @@ func (s *Service) Changed() {
 func (s *Service) due() (time.Time, bool) {
 	s.cmu.Lock()
 	defer s.cmu.Unlock()
-	if !s.dirty {
-		return s.loginRetry, !s.loginRetry.IsZero()
+	var at time.Time
+	if s.dirty {
+		at = s.lastDirty.Add(s.o.Debounce)
+		if latest := s.firstDirty.Add(s.o.MaxDelay); latest.Before(at) {
+			at = latest
+		}
 	}
-	at := s.lastDirty.Add(s.o.Debounce)
-	if latest := s.firstDirty.Add(s.o.MaxDelay); latest.Before(at) {
-		at = latest
+	for _, retry := range []time.Time{s.loginRetry, s.reloadRetry} {
+		if !retry.IsZero() && (at.IsZero() || retry.Before(at)) {
+			at = retry
+		}
 	}
-	if !s.loginRetry.IsZero() && s.loginRetry.Before(at) {
-		at = s.loginRetry
-	}
-	return at, true
+	return at, !at.IsZero()
 }
 
 // take marks the pending change as being applied. Changes after this
@@ -537,7 +544,7 @@ func (s *Service) due() (time.Time, bool) {
 func (s *Service) take() {
 	s.cmu.Lock()
 	s.dirty = false
-	s.loginRetry = time.Time{}
+	s.loginRetry, s.reloadRetry = time.Time{}, time.Time{}
 	s.cmu.Unlock()
 }
 
@@ -905,8 +912,12 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		logging.Logf("pbx", "Applied Asterisk's configuration %s (%s): %s", rev, why, res.Summary())
 	}
 	if err != nil {
+		s.retryReload()
 		return fail(ErrCodeReload, err)
 	}
+	s.cmu.Lock()
+	s.reloadBackoff = 0
+	s.cmu.Unlock()
 	s.mu.Lock()
 	s.st.lastError = nil
 	s.mu.Unlock()
@@ -1206,4 +1217,14 @@ func (s *Service) observe(ev asterisk.Event) {
 		}
 		s.mu.Unlock()
 	}
+}
+
+// retryReload runs the apply again after a module did not reload: the
+// next apply reloads what this one owes (astconf.Apply), every 2 seconds
+// at first and at most a minute apart while it fails.
+func (s *Service) retryReload() {
+	s.cmu.Lock()
+	defer s.cmu.Unlock()
+	s.reloadBackoff = min(max(2*time.Second, 2*s.reloadBackoff), time.Minute)
+	s.reloadRetry = s.clock.Now().Add(s.reloadBackoff)
 }

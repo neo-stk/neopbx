@@ -24,6 +24,8 @@
 		],
 		"callers": [],
 		"callers_total": 0,
-		"dial_code_clashes": []
+		"dial_code_clashes": [],
+		"number_clashes": [],
+		"sites": []
 	}
 }

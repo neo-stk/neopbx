@@ -1157,6 +1157,10 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 	if !reCode.MatchString(c.Code) {
 		return ErrFeatureCodeInvalid
 	}
+	// Checked under the lock a rule's save takes (P153).
+	if err := calling.LockNumbering(ctx, tx); err != nil {
+		return err
+	}
 	all, err := ListFeatureCodes(ctx, tx)
 	if err != nil {
 		return err
@@ -1182,6 +1186,14 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 		return err
 	}
 	if plan.CodeClash(c.Code, calling.FeatureTakesDigits(c.Feature)) {
+		return ErrFeatureCodeInvalid
+	}
+	// A code that reads as an emergency number, also behind an outside
+	// line of a rule, would never run (P153).
+	if emergency, err := calling.DialCodeIsEmergency(ctx, tx, c.Code); err != nil || emergency {
+		if err != nil {
+			return err
+		}
 		return ErrFeatureCodeInvalid
 	}
 	_, err = tx.Exec(ctx, `UPDATE feature_codes SET code = ?, enabled = ?, updated_at = ? WHERE id = ?`,

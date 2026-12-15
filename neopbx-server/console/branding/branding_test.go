@@ -234,11 +234,8 @@ func TestCheckPicture(t *testing.T) {
 // The service shows the built-in palettes until an admin sets an accent or
 // a theme, and the revision follows every change.
 func TestServiceLoadsTheAppearance(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		base := builtIn(t)
 		s := New(db, base)
 		if err := s.Load(ctx); err != nil {

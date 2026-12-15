@@ -32,6 +32,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
@@ -84,7 +85,11 @@ const (
 	AttentionPhoneEngineDown   = "phone_engine_down"
 	AttentionPhoneEngineOff    = "phone_engine_off"
 	AttentionPhoneLoginPending = "phone_login_pending"
-	AttentionLinesDown         = "lines_down"
+	// AttentionPhoneConfigNotLoaded: Asterisk refused to reload the phone
+	// system's configuration (its dialplan among it) and runs the one
+	// before; the server retries on its own.
+	AttentionPhoneConfigNotLoaded = "phone_config_not_loaded"
+	AttentionLinesDown            = "lines_down"
 	// AttentionEmergency: emergency calls have no line (critical) or no
 	// chosen line (warning); details gap is lines.EmergencyGap's word.
 	AttentionEmergency         = "emergency"
@@ -105,6 +110,9 @@ const (
 	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
 	// never send to, so a browser call that gets it has no sound (#1201).
 	AttentionRTPBlockedPort = "rtp_blocked_port"
+	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
+	// the trunks' and bridges' call limits add up to (decision P96).
+	AttentionRTPTooSmall = "rtp_too_small"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -116,9 +124,17 @@ const (
 	// AttentionDirectoryUnchecked: directory accounts whose entry the
 	// check could not check for longer than the set time.
 	AttentionDirectoryUnchecked = "directory_accounts_unchecked"
+	// AttentionNumberEmergency: internal numbers that call the emergency
+	// services when dialled (P153), so nobody reaches what they belong to.
+	AttentionNumberEmergency = "number_emergency"
 	// AttentionDialCodeEmergency: saved dial codes that call the
 	// emergency services when dialled, so their feature never runs.
 	AttentionDialCodeEmergency = "dial_code_emergency"
+	// AttentionSiteEmergencyLine: sites with their own country (P156)
+	// whose department has no emergency line of its own any more, so
+	// their emergency calls take the server's lines, which may not reach
+	// that country's emergency services. Details site names the first.
+	AttentionSiteEmergencyLine = "site_emergency_line"
 )
 
 // Setup step keys.
@@ -300,10 +316,24 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 					Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
 				})
 			}
+			// Asterisk refused to reload the configuration: it runs the
+			// one before, and the server tries again on its own (P153b).
+			if e := h.d.PBX.Status(ctx).Config.LastError; e != nil && e.Code == pbx.ErrCodeReload {
+				attention = append(attention, AttentionItem{
+					Kind: AttentionPhoneConfigNotLoaded, Severity: SeverityCritical, Count: 1,
+					Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
+				})
+			}
 		}
 
 		if item, ok, err := h.rtpAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home audio ports", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.rtpSizeAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home audio port range", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -441,8 +471,20 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		if item, ok, err := h.numberAttention(ctx, g.Scope("route.view")); err != nil {
+			routeutil.Internal(w, r, "home internal numbers", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
 		if item, ok, err := h.dialCodeAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home dial codes", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.siteLineAttention(ctx, g.Scope("route.view")); err != nil {
+			routeutil.Internal(w, r, "home site lines", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -644,9 +686,9 @@ func severityRank(s string) int {
 
 func kindRank(kind string) int {
 	switch kind {
-	case AttentionPhoneEngineDown, AttentionPhoneEngineOff:
+	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort, AttentionRTPTooSmall, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -807,6 +849,27 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"start": strconv.Itoa(cfg.RTPPortStart),
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
+	}, true, nil
+}
+
+// rtpSizeAttention names an audio port range that carries fewer calls at
+// once than the trunks' and bridges' call limits add up to: one saved
+// before such a range was refused, or the limits of a restored backup. It
+// is never refused at start nor changed by itself (decision P96); the row
+// leads to the audio ports.
+func (h *homeHandlers) rtpSizeAttention(ctx context.Context) (AttentionItem, bool, error) {
+	carried, ok, err := routeutil.RTPCallsCarried(ctx, h.d)
+	if err != nil || !ok {
+		return AttentionItem{}, false, err
+	}
+	limits, err := calling.CallLimitsTotal(ctx, h.d.Store, 0, 0)
+	if err != nil || carried >= limits {
+		return AttentionItem{}, false, err
+	}
+	return AttentionItem{
+		Kind: AttentionRTPTooSmall, Severity: SeverityWarning, Count: 1,
+		Href:    "/admin/settings/network#rtp-group",
+		Details: map[string]string{"calls": strconv.Itoa(carried), "limits": strconv.Itoa(limits)},
 	}, true, nil
 }
 
@@ -1524,6 +1587,32 @@ func (h *homeHandlers) emergencyAttention(ctx context.Context, g *access.Grants)
 	return item, true, nil
 }
 
+// numberAttention names the internal numbers in the scope that call the
+// emergency services when dialled: saved before such a number was
+// refused, or under other rules or another country. The emergency number
+// wins.
+func (h *homeHandlers) numberAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	all, err := calling.NumberClashes(ctx, h.d.Store)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var seen []calling.NumberClash
+	for _, c := range all {
+		if scope.Contains(c.DepartmentID) {
+			seen = append(seen, c)
+		}
+	}
+	if len(seen) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	names := make([]string, len(seen))
+	for i, c := range seen {
+		names[i] = c.Number
+	}
+	return AttentionItem{Kind: AttentionNumberEmergency, Severity: SeverityWarning, Count: len(seen), Href: "/admin/lines/emergency",
+		Details: map[string]string{"number": seen[0].Number, "emergency": seen[0].Emergency, "numbers": firstThree(names)}}, true, nil
+}
+
 // dialCodeAttention names the saved dial codes that clash with the
 // server's emergency numbers: saved before such a code was refused. The
 // emergency number wins, so dialling one calls the emergency services.
@@ -1536,8 +1625,51 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 	if err != nil || len(clashes) == 0 {
 		return AttentionItem{}, false, err
 	}
+	names := make([]string, len(clashes))
+	for i, c := range clashes {
+		names[i] = c.Code
+	}
 	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
-		Href: "/admin/lines/emergency", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature}}, true, nil
+		Href: "/admin/lines/emergency", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature, "codes": firstThree(names)}}, true, nil
+}
+
+// siteLineAttention names the sites in the scope with their own country
+// whose department has no emergency line of its own (P156).
+func (h *homeHandlers) siteLineAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	all, err := calling.SiteEmergencies(ctx, h.d.Store)
+	if err == nil {
+		err = lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.SiteLines(ctx, h.d.Store, all)
+	}
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var cut []calling.SiteEmergency
+	for _, s := range all {
+		if s.Line != calling.SiteLineOK && (s.DepartmentID == nil || scope.Contains(*s.DepartmentID)) {
+			cut = append(cut, s)
+		}
+	}
+	if len(cut) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	// The first site: its line's state, the line and department by name,
+	// and its numbers that now reach nobody (P156a).
+	first := cut[0]
+	details := map[string]string{"site": first.Name, "line_state": first.Line, "numbers": strings.Join(first.Unreached, ", ")}
+	if first.DepartmentID != nil {
+		if names, err := departmentNames(ctx, h.d.Store, []string{idText(*first.DepartmentID)}); err == nil {
+			details["department"] = names[0]
+		}
+	}
+	if first.TrunkID != "" {
+		if id, err := strconv.ParseInt(first.TrunkID, 10, 64); err == nil {
+			if t, err := calling.GetTrunk(ctx, h.d.Store, id); err == nil {
+				details["line"] = t.Name
+			}
+		}
+	}
+	return AttentionItem{Kind: AttentionSiteEmergencyLine, Severity: SeverityCritical, Count: len(cut),
+		Href: "/admin/lines/emergency", Details: details}, true, nil
 }
 
 // departmentNames are the names of departments, by their ids as text, in
@@ -1598,4 +1730,13 @@ func (h *homeHandlers) flowMessagesAttention(ctx context.Context, scope access.S
 	}
 	return AttentionItem{Kind: AttentionFlowMessagesCapped, Severity: SeverityWarning, Count: len(ids), Href: href,
 		Details: map[string]string{"names": joinTop(names, 3), "refused": strconv.Itoa(refused)}}, true, nil
+}
+
+// firstThree names up to three items and how many more ("9112, 9110,
+// 9113, +2"), for the details of an attention item (P153b).
+func firstThree(items []string) string {
+	if len(items) <= 3 {
+		return strings.Join(items, ", ")
+	}
+	return strings.Join(items[:3], ", ") + ", +" + strconv.Itoa(len(items)-3)
 }

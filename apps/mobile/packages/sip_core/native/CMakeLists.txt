@@ -82,7 +82,7 @@ endif()
 add_executable(sipcore-patches-test test/patches_test.c src/testaudio.c)
 target_include_directories(sipcore-patches-test PRIVATE include
 	${BARESIP_INCLUDE} ${RE_INCLUDE} ${RE_INCLUDE}/../rem)
-target_compile_definitions(sipcore-patches-test PRIVATE ${defs})
+target_compile_definitions(sipcore-patches-test PRIVATE ${defs} TESTAUDIO_TESTS)
 target_link_libraries(sipcore-patches-test PRIVATE ${libs})
 
 install(TARGETS sipcore sipcore-cli sipcore-patches-test

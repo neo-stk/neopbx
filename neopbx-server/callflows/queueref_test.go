@@ -19,11 +19,8 @@ import (
 // Once the published version lets go, the delete and both moves go
 // through.
 func TestAQueueAPublishedFlowChecksIsHeld(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		s, err := New(db, testSecret)
 		if err != nil {
 			t.Fatal(err)
