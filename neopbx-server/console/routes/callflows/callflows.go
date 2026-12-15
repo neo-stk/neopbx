@@ -211,7 +211,13 @@ func (h *handlers) speechReady() (tts, stt bool) {
 
 // env is the check's view of the store for a flow of a department.
 func (h *handlers) env(ctx context.Context, flowID, dept int64) (callflows.Env, error) {
-	env, err := callflows.ScopedEnv(ctx, h.d.Store, flowID, dept)
+	return h.envOn(ctx, h.d.Store, flowID, dept)
+}
+
+// envOn is env reading the store through q, a transaction's for a
+// publish.
+func (h *handlers) envOn(ctx context.Context, q store.Querier, flowID, dept int64) (callflows.Env, error) {
+	env, err := callflows.ScopedEnv(ctx, q, flowID, dept)
 	if err != nil {
 		return callflows.Env{}, err
 	}
@@ -613,9 +619,9 @@ func readNote(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return in.Note, true
 }
 
-// publishable checks a document for publishing: it answers 422 with the
-// first error's sentence when the document has errors.
-func (h *handlers) publishable(w http.ResponseWriter, r *http.Request, f callflows.Flow, d callflows.Document) (*callflows.Program, bool) {
+// runnable checks a document for a test run: it answers 422 when the
+// document has errors.
+func (h *handlers) runnable(w http.ResponseWriter, r *http.Request, f callflows.Flow, d callflows.Document) (*callflows.Program, bool) {
 	env, err := h.env(r.Context(), f.ID, f.DepartmentID)
 	if err != nil {
 		routeutil.Internal(w, r, "check", err)
@@ -623,10 +629,28 @@ func (h *handlers) publishable(w http.ResponseWriter, r *http.Request, f callflo
 	}
 	prog, fs := callflows.Check(d, env)
 	if callflows.HasErrors(fs) {
-		routeutil.Fail(w, r, http.StatusUnprocessableEntity, "api_errors.call_flow_has_problems", "call_flow_has_problems")
+		fail(w, r, "", callflows.ErrNotPublishable)
 		return nil, false
 	}
 	return prog, true
+}
+
+// publishable checks a document for publishing in the transaction that
+// publishes it, after LockPublishing, so nothing it names can be deleted
+// between the check and the save (#1763): ErrNotPublishable (422) when it
+// has errors.
+func (h *handlers) publishable(ctx context.Context, tx *store.Tx, f callflows.Flow, d callflows.Document) error {
+	if err := callflows.LockPublishing(ctx, tx); err != nil {
+		return err
+	}
+	env, err := h.envOn(ctx, tx, f.ID, f.DepartmentID)
+	if err != nil {
+		return err
+	}
+	if _, fs := callflows.Check(d, env); callflows.HasErrors(fs) {
+		return callflows.ErrNotPublishable
+	}
+	return nil
 }
 
 // Published is the answer of a publish and a rollback: the version calls
@@ -652,11 +676,11 @@ func (h *handlers) publish(w http.ResponseWriter, r *http.Request) {
 	if !h.mayPublishTexts(w, r, f.DepartmentID, draft) {
 		return
 	}
-	if _, ok := h.publishable(w, r, f, draft); !ok {
-		return
-	}
 	var version int
 	if !h.write(w, r, "publish", func(tx *store.Tx) error {
+		if err := h.publishable(r.Context(), tx, f, draft); err != nil {
+			return err
+		}
 		var err error
 		if version, err = h.s.Publish(r.Context(), tx, f.ID, draft, note, authn.Actor(r).Name); err != nil {
 			return err
@@ -698,13 +722,13 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 	if !h.mayPublishTexts(w, r, f.DepartmentID, doc) {
 		return
 	}
-	// The old version must still fit today's store: a destination it
-	// names may be gone.
-	if _, ok := h.publishable(w, r, f, doc); !ok {
-		return
-	}
 	var version int
 	if !h.write(w, r, "rollback", func(tx *store.Tx) error {
+		// The old version must still fit today's store: a destination
+		// it names may be gone.
+		if err := h.publishable(r.Context(), tx, f, doc); err != nil {
+			return err
+		}
 		var err error
 		if version, err = h.s.Publish(r.Context(), tx, f.ID, doc, note, authn.Actor(r).Name); err != nil {
 			return err
@@ -843,7 +867,7 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	prog, ok := h.publishable(w, r, f, doc)
+	prog, ok := h.runnable(w, r, f, doc)
 	if !ok {
 		return
 	}

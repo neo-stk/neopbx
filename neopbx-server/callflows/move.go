@@ -157,6 +157,9 @@ func publishedNaming(ctx context.Context, q store.Querier, d calling.Destination
 // (#592). Publishing a version without it, or deleting that flow, lets
 // the delete through.
 func refuseWhilePublished(ctx context.Context, tx *store.Tx, d calling.Destination) (calling.Released, error) {
+	if err := LockPublishing(ctx, tx); err != nil {
+		return calling.Released{}, err
+	}
 	n, err := publishedNaming(ctx, tx, d, nil)
 	if err != nil {
 		return calling.Released{}, err
