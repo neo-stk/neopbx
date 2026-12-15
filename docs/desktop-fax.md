@@ -239,8 +239,12 @@ What each system tells the apps: on Linux logind's PrepareForShutdown and the se
 and SIGHUP, on macOS the workspace's power-off notice and loginwindow's quit event with its
 reason (logout, restart, shutdown), on Windows WM_ENDSESSION on the Electron app's windows. The
 native app on Windows and Linux never answers the session's end with a question, so the system
-ends it. Printouts the program already took live only in memory and are not written anywhere to
-carry them over.
+ends it. A page of the phone system that holds its unload (the console's call flow editor with
+unsaved changes) does not hold the Electron app's quit then, and should anything still hold it
+the app ends five seconds after the signal. The end of the session counts for 30 seconds: after a
+logout another program cancelled, a later Quit asks again. Printouts the program already took
+live only in memory and are not written anywhere to carry them over; the program counts a
+printout before it takes the file from the Windows spool.
 If NeoPBX ended without that question, because it crashed, was killed or the computer's session
 ended, the printouts it held are gone. At the next start the app says once how many ("2
 printouts were lost when NeoPBX closed. Print them again.").
