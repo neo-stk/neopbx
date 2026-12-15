@@ -80,13 +80,32 @@ func (c *Call) MayReachFrom(from string, to Ref) bool {
 	return r.Reaches(from, to)
 }
 
+// MayReachVia is MayReachFrom for the department of the record via (a
+// forwarding extension), as the routing data lists it; a record it does
+// not list, or none, adds no rule of its own.
+func (c *Call) MayReachVia(via, to Ref) bool {
+	if via.IsZero() || c.e == nil {
+		return c.MayReach(to)
+	}
+	r, err := c.Routing()
+	if err != nil {
+		return false
+	}
+	if r == nil {
+		return c.MayReach(to)
+	}
+	return c.MayReachFrom(r.Departments[via], to)
+}
+
 // SendToFrom is SendTo for a record of department from that hands the call
-// on: a destination it may not reach (MayReachFrom) ends the call as one
-// that does not resolve.
+// on: a destination it may not reach (MayReachFrom) gives the call up as
+// one that does not resolve (GiveUp, outcome no_route), so a caller the
+// menu or route point answered hears why before the end, as a queue's
+// caller does.
 func (c *Call) SendToFrom(from string, ref Ref) {
 	if !c.MayReachFrom(from, ref) {
 		c.Logger().Warn("destination lies in another company", "kind", ref.Kind, "id", ref.ID, "from", from)
-		c.End(OutcomeNoRoute, EndedBySystem, asterisk.CauseNoRoute)
+		c.GiveUp(OutcomeNoRoute, asterisk.CauseNoRoute)
 		return
 	}
 	c.sendTo(ref)

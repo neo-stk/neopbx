@@ -152,3 +152,34 @@ func TestForwardAndTheRegistryRefuseAnotherCompany(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A forward stays in the company of the record that forwards, also for a
+// call without a company of its own (#1783): Alice's forward to Carol of
+// another company is refused on a call that came in on a number of no
+// department.
+func TestAForwardStaysInTheForwardingRecordsCompany(t *testing.T) {
+	var forward string
+	dests := NewDestinations(30 * time.Second)
+	dests.Register("probe", ResolverFunc(func(c *Call, ref Ref) (Application, error) {
+		forward = c.Forward(Ref{Kind: DestinationExtension, ID: "alice"}, Ref{Kind: DestinationExtension, ID: "carol"})
+		return &announce{media: "sound:x"}, nil
+	}))
+	h, _ := twoCompanies(t, true, func(r *Routing) {
+		d := r.DIDs["+493023125001"]
+		d.Destination, d.DepartmentID = Ref{Kind: "probe", ID: "p"}, ""
+		r.DIDs[d.Number] = d
+	})
+	h.stopEngine()
+	h.cfg.Destinations = dests
+	h.cfg.Route = nil
+	h.startEngine()
+	h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+	h.advance(10 * time.Second)
+	if rec := h.call("c1"); rec.DepartmentID != "" {
+		t.Fatalf("the call has the department %q", rec.DepartmentID)
+	}
+	if forward != ForwardRefused {
+		t.Errorf("Forward = %q, want %q", forward, ForwardRefused)
+	}
+	h.assertClean()
+}
