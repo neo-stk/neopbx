@@ -128,3 +128,13 @@ export function mcpURL(origin: string): string {
 export function apiURL(origin: string): string {
 	return `${origin}/api`;
 }
+
+/**
+ * Whether the delivery sheet offers to send a delivery again: to someone
+ * who may change the webhook and read what it sent. A body the server
+ * hid needs a permission the person lacks, and the server refuses the
+ * redelivery then (decision P151).
+ */
+export function mayRedeliver(canEdit: boolean, d: { body_hidden: boolean }): boolean {
+	return canEdit && !d.body_hidden;
+}

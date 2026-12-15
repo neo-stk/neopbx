@@ -41,6 +41,7 @@
     "json": {
      "data": {
       "attempts": 1,
+      "body_hidden": false,
       "created_at": "<time>",
       "duration_ms": 0,
       "error": "the address is not allowed: dial tcp <client-ip>:9: ssrfguard: <client-ip>: private or local address",

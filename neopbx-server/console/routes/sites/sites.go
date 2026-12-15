@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ws"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/sbc"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
@@ -53,6 +54,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/sites", h.list, d.RequirePermission("trunk.view"))
 	d.Router.Post("/api/sites", h.create, d.RequirePermission("trunk.edit"))
 	d.Router.Post(sbc.PairPath, h.pair, d.Limits.Login.Middleware)
+	d.Router.Get("/api/sites/countries", h.countries, d.RequirePermission("trunk.view"))
 	d.Router.Get("/api/sites/{id}", h.get, d.RequirePermission("trunk.view"))
 	d.Router.Patch("/api/sites/{id}", h.update, d.RequirePermission("trunk.edit"))
 	d.Router.Delete("/api/sites/{id}", h.remove, d.RequirePermission("trunk.edit"))
@@ -204,6 +206,7 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 type fields struct {
 	Name         *string       `json:"name"`
 	DepartmentID *string       `json:"department_id"`
+	Country      *string       `json:"country"`
 	Enabled      *bool         `json:"enabled"`
 	Settings     *sbc.Settings `json:"settings"`
 }
@@ -222,6 +225,9 @@ func (f fields) apply(s *sites.Site) error {
 			}
 			s.DepartmentID = &id
 		}
+	}
+	if f.Country != nil {
+		s.Country = *f.Country
 	}
 	if f.Enabled != nil {
 		s.Enabled = *f.Enabled
@@ -254,6 +260,10 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if saved, ok := h.reread(w, r, id); ok {
+		if saved.Country != "" {
+			// The failsafe reads the site's emergency numbers too
+			h.changed()
+		}
 		kit.Created(w, r, saved)
 	}
 }
@@ -273,11 +283,37 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
-		if err := sites.Update(r.Context(), tx, s); err != nil {
+		others, err := sites.Update(r.Context(), tx, s)
+		if err != nil {
 			return err
 		}
-		return audit(r, tx, auditlog.Entry{Action: "site.updated", TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(s),
-			Details: changes(before, s)})
+		saved, err := sites.Get(r.Context(), tx, s.ID)
+		if err != nil {
+			return err
+		}
+		details := changes(before, saved)
+		if before.Country != saved.Country {
+			if details["emergency_numbers_lost"], err = calling.EmergencyNumbersLost(r.Context(), tx, before.Country, saved.Country); err != nil {
+				return err
+			}
+		}
+		if err := audit(r, tx, auditlog.Entry{Action: "site.updated", TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(saved),
+			Details: details}); err != nil {
+			return err
+		}
+		// Every other site of the department whose country changed with
+		// it, with the numbers its phones no longer have (P156b).
+		for _, o := range others {
+			lost, err := calling.EmergencyNumbersLost(r.Context(), tx, o.From, o.To)
+			if err != nil {
+				return err
+			}
+			if err := audit(r, tx, auditlog.Entry{Action: "site.updated", TargetType: "site", TargetID: idText(o.SiteID), DepartmentID: dept(sites.Site{DepartmentID: o.DepartmentID}),
+				Details: map[string]any{"country": o.To, "emergency_numbers_lost": lost, "changed_with": idText(s.ID)}}); err != nil {
+				return err
+			}
+		}
+		return nil
 	}) {
 		return
 	}
@@ -299,6 +335,9 @@ func changes(a, b sites.Site) map[string]any {
 	}
 	if dept(a) != dept(b) {
 		out["department_id"] = idText(dept(b))
+	}
+	if a.Country != strings.ToUpper(strings.TrimSpace(b.Country)) {
+		out["country"] = strings.ToUpper(strings.TrimSpace(b.Country))
 	}
 	if a.Enabled != b.Enabled {
 		out["enabled"] = b.Enabled
@@ -674,3 +713,35 @@ func (a textAddr) Network() string { return "tcp" }
 func (a textAddr) String() string  { return string(a) }
 
 func remoteAddr(s string) net.Addr { return textAddr(s) }
+
+// siteCountry is a country a site can take, with its emergency numbers.
+type siteCountry struct {
+	Country          string   `json:"country"`
+	EmergencyNumbers []string `json:"emergency_numbers"`
+}
+
+// siteCountries is what the site form offers: the server's country and
+// every country with a number plan (P156).
+type siteCountries struct {
+	ServerCountry          string        `json:"server_country"`
+	ServerEmergencyNumbers []string      `json:"server_emergency_numbers"`
+	Items                  []siteCountry `json:"items"`
+}
+
+func (h *handlers) countries(w http.ResponseWriter, r *http.Request) {
+	plan, err := calling.Plan(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "plan", err)
+		return
+	}
+	out := siteCountries{ServerCountry: plan.Country, ServerEmergencyNumbers: slices.Clone(plan.EmergencyPlan.Numbers), Items: []siteCountry{}}
+	for _, c := range numbering.Countries() {
+		p, err := numbering.Get(c)
+		if err != nil {
+			routeutil.Internal(w, r, "plan", err)
+			return
+		}
+		out.Items = append(out.Items, siteCountry{Country: p.Country, EmergencyNumbers: slices.Clone(p.EmergencyPlan.Numbers)})
+	}
+	kit.OK(w, r, out)
+}

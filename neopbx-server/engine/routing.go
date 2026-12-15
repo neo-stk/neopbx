@@ -175,6 +175,9 @@ type Routing struct {
 	// department's own, whose empty fields take the server's.
 	Emergency           EmergencyRoute
 	DepartmentEmergency map[string]EmergencyRoute
+	// DepartmentCountry is the country of each department whose sites
+	// have their own (P156a); its devices without a site take it too.
+	DepartmentCountry map[string]string
 	// Hours answers the state of office hours; nil counts every schedule
 	// as open.
 	Hours HoursSource

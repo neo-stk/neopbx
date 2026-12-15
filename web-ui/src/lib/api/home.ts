@@ -39,6 +39,7 @@ export const ATTENTION_KINDS = [
 	'rtp_too_small',
 	'call_flow_messages_capped',
 	'dial_code_emergency',
+	'site_emergency_line',
 	'number_emergency',
 	'phone_config_not_loaded'
 ] as const;

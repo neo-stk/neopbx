@@ -125,6 +125,7 @@
      "data": {
       "code_expires_at": null,
       "connected_since": null,
+      "country": "",
       "created_at": "<time>",
       "department_id": null,
       "device_count": 0,
