@@ -1298,6 +1298,33 @@ void main() {
     }, variant: linux);
   }
 
+  testWidgets(
+    'a failed list and a reconnect make the printer ready again without a status call, and offer the missed printout',
+    (tester) async {
+      final printer = _Printer();
+      final repo = FakeFaxRepository();
+      final container = await _desktop(tester, printer, repo);
+      printer.failListing = true;
+      printer.printPage('missed');
+      await _settle(tester);
+      expect(container.read(faxPrinterProvider).status.state, 'failed');
+      // The event stream drops and comes back with the program's printouts; nothing asks for the status
+      printer.changes.add(const PrinterEvent('disconnected'));
+      await _settle(tester);
+      printer.changes.add(const PrinterEvent('printouts', replay: true));
+      await _settle(tester);
+      final view = container.read(faxPrinterProvider);
+      expect(view.status.state, 'ready');
+      expect(view.waiting.map((item) => item.id), ['missed']);
+      expect(repo.previews, isEmpty);
+      // The next print opens the sender again
+      printer.printPage('new');
+      await _settle(tester);
+      expect(repo.previews.single.documents.single.name, 'new.tif');
+    },
+    variant: linux,
+  );
+
   for (final recovery in ['Retry', 'status', 'reconnect']) {
     testWidgets('a missed printout is offered on $recovery without another print', (tester) async {
       final printer = _Printer();
