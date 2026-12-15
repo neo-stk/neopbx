@@ -151,14 +151,15 @@
 				})
 			);
 		}
-		const picked = countries?.items.find((c) => c.country === form.values.country);
-		if (countries && picked && form.values.country) {
-			const shared = picked.emergency_numbers.filter((n) => countries!.server_emergency_numbers.includes(n));
+		const known = countries;
+		const picked = known?.items.find((c) => c.country === form.values.country);
+		if (known && picked && form.values.country) {
+			const shared = picked.emergency_numbers.filter((n) => known.server_emergency_numbers.includes(n));
 			parts.push(
 				shared.length
 					? tn('lines.emergency_site_down_one', 'lines.emergency_site_down_other', shared.length, {
 							numbers: formatWords(shared),
-							country: regionName(countries.server_country, countries.server_country)
+							country: regionName(known.server_country, known.server_country)
 						})
 					: t('lines.emergency_site_down_none')
 			);

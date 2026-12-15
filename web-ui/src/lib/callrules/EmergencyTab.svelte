@@ -159,7 +159,10 @@
 			off: ''
 		};
 	}
-	const siteRows = $derived(emergency ? emergency.sites.map((s) => siteRow(s, emergency!)) : []);
+	const siteRows = $derived.by(() => {
+		const e = emergency;
+		return e ? e.sites.map((s) => siteRow(s, e)) : [];
+	});
 	// The site rows join the departments' list when the page shows one.
 	const routesShown = $derived(
 		gap !== 'none' && !!statement?.top && (statement.departments.length > 0 || statement.callers.length > 0)
