@@ -221,6 +221,13 @@ func (l *slowLine) sendRegisterAndWaitForTheChallenge(t *testing.T) {
 	}
 }
 
+// TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying: Test
+// connection of a line whose unregister is answered 16 s late ends still
+// trying, and the line is signed in again with no more than the first
+// unregister. It guards that exit; it is no proof of the fix for #1314:
+// through the line test the server's own re-send brings the line back on a
+// stock Asterisk too, at Asterisk's default delay before the sign-in. The
+// two tests below without the line test are the ones stock fails.
 func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T) {
 	t.Parallel()
 	l := startSlowLine(t, 16*time.Second)
@@ -266,7 +273,8 @@ func TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister(t *testing.T
 
 // TestAnExplicitUnregisterCancelsTheDeferredSignIn: an unregister while
 // the sign-in waits for the earlier one ends it; the line stays
-// unregistered (#1314).
+// unregistered (#1314). It guards that exit of the patch; a stock Asterisk
+// passes it too, so it is no proof of the fix.
 func TestAnExplicitUnregisterCancelsTheDeferredSignIn(t *testing.T) {
 	t.Parallel()
 	l := startSlowLine(t, 12*time.Second)

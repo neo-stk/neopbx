@@ -96,9 +96,9 @@ Stock Asterisk 24.0.0 can lose the scheduled sign-in while the unregister is und
 answer, pjsip's client is busy, the REGISTER is dropped and nothing schedules it again. And between
 the provider's challenge to the unregister and Asterisk's authenticated resend the client is not
 busy, so the REGISTER goes out and the unregister goes unanswered. NeoPBX's build
-(`docker/asterisk/defer-register.patch`) marks an unregister from the moment it is sent until the
-final answer to that unregister's own requests is handled, and its timer looks again a second later
-while the mark is set or the client is busy. Meanwhile `pjsip show registrations` keeps showing the
+(`docker/asterisk/defer-register.patch`) marks an unregister from the moment it is sent until its
+final answer is handled, and its timer looks again a second later while the mark is set or the
+client is busy. Meanwhile `pjsip show registrations` keeps showing the
 time the sign-in was due, so the test does not take the wait for an answer. It sends the sign-in
 once the unregister is done, without starting another one. After 64 seconds without a final answer
 it registers anyway and logs a warning that names the line. Stopping or replacing the registration
@@ -110,7 +110,9 @@ fault. In the runs of #1314 against a provider that held the unregister's answer
 the line back in 10 of 10 runs with Asterisk's default delay before the sign-in, and in none of 20
 with a delay of 1 s (all 20 still unregistered after 5 sign-ins sent again). Without the watch (a
 sign-in sent from Asterisk's own command line) stock Asterisk lost the line in every run. On this
-build the watch is not needed and does no harm. After a test that got no answer, and
+build the watch is not needed. Its re-send can still start a second unregister in the few
+microseconds between pjsip's callback for the first unregister's answer and Asterisk's handling of
+it; the mark then ends early (#1867). After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the

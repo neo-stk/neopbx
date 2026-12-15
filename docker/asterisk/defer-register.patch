@@ -11,23 +11,21 @@ cover the usual exits.
 
 --- a/res/res_pjsip_outbound_registration.c
 +++ b/res/res_pjsip_outbound_registration.c
-@@ -599,6 +599,12 @@
+@@ -599,6 +599,10 @@
  	struct ast_sip_auth_vector outbound_auths;
  	/*! \brief Registration should be destroyed after completion of transaction */
  	unsigned int destroy:1;
-+	/*! \brief An unregister was sent and the final answer to it is not handled yet (NeoPBX A2) */
++	/*! \brief An unregister was sent and its final answer is not handled yet (NeoPBX A2) */
 +	unsigned int unregistering:1;
-+	/*! \brief The CSeq of that unregister: answers to it, or to its authenticated resend, carry it or a later one */
-+	int unregister_cseq;
 +	/*! \brief When that unregister was sent, in seconds of the monotonic clock */
 +	time_t unregister_started;
  	/*! \brief Non-zero if we have attempted sending a REGISTER with authentication */
  	unsigned int auth_attempted:1;
  	/*! \brief Status code of last response if we have tried to register before */
-@@ -1015,24 +1021,61 @@
- 	return 1;
+@@ -1016,23 +1020,60 @@
  }
  
+ /*! \brief Callback function for registering */
 +static void schedule_registration(struct sip_outbound_registration_client_state *client_state, unsigned int seconds);
 +
 +/*! \brief How long a REGISTER waits for an unregister's final answer at most (two transactions with
@@ -43,7 +41,6 @@ cover the usual exits.
 +	return ts.tv_sec;
 +}
 +
- /*! \brief Callback function for registering */
  static int handle_client_registration(void *data)
  {
  	RAII_VAR(struct sip_outbound_registration_client_state *, client_state, data, ao2_cleanup);
@@ -90,90 +87,33 @@ cover the usual exits.
  		pjsip_regc_get_info(client_state->client, &info);
  		ast_log(LOG_DEBUG, "Outbound REGISTER attempt %u to '%.*s' with client '%.*s'\n",
  			client_state->retries + 1,
-@@ -1198,6 +1241,10 @@
- 	pjsip_tx_data *old_request;
- 	/*! \brief Key for the reliable transport in use */
- 	char transport_key[IP6ADDR_COLON_PORT_BUFLEN];
-+	/*! \brief The answer is to an unregister (NeoPBX A2) */
-+	unsigned int is_unreg:1;
-+	/*! \brief The CSeq of the request the answer is to, 0 when unknown (NeoPBX A2) */
-+	int cseq;
- };
- 
- /*! \brief Registration response structure destructor */
-@@ -1419,6 +1466,17 @@
- 		return 0;
- 	}
- 
-+	/* NeoPBX A2: an answer to an unregister that a newer unregister replaced (a second one sent in
-+	 * the gap after this one's challenge). The newer one's own answer decides; this one would only
-+	 * clear its mark and put a retry over the REGISTER that waits for it. */
-+	if (response->client_state->unregistering && response->is_unreg
-+		&& response->cseq < response->client_state->unregister_cseq) {
-+		ast_debug(1, "Registration '%s': ignoring the answer %d to the replaced unregister (CSeq %d)\n",
-+			response->client_state->registration_name, response->code, response->cseq);
-+		ao2_ref(response, -1);
-+		return 0;
-+	}
-+
- 	pjsip_regc_get_info(response->client_state->client, &info);
- 	ast_copy_pj_str(server_uri, &info.server_uri, sizeof(server_uri));
- 	ast_copy_pj_str(client_uri, &info.client_uri, sizeof(client_uri));
-@@ -1479,6 +1537,9 @@
+@@ -1479,6 +1520,7 @@
  		}
  
  		if (response->code == 494) {
-+			if (response->is_unreg) {
-+				response->client_state->unregistering = 0;
-+			}
++			response->client_state->unregistering = 0;
  			update_client_state_status(response->client_state, SIP_REGISTRATION_REJECTED_TEMPORARY);
  			response->client_state->retries++;
  			schedule_registration(response->client_state, 0);
-@@ -1510,6 +1571,11 @@
+@@ -1510,6 +1552,8 @@
  	}
  
  	response->client_state->auth_attempted = 0;
-+	/* A final answer to the unregister under way, or to its authenticated resend, ends it. An answer
-+	 * to a REGISTER handled after the unregister went out does not (NeoPBX A2). */
-+	if (response->is_unreg && response->cseq >= response->client_state->unregister_cseq) {
-+		response->client_state->unregistering = 0;
-+	}
++	/* The final answer to the request in flight: an unregister, if one was under way, is done */
++	response->client_state->unregistering = 0;
  
  	if (PJSIP_IS_STATUS_IN_CLASS(response->code, 200)) {
  		/* Check if this is in regards to registering or unregistering */
-@@ -1624,6 +1690,7 @@
- 	}
- 	response->code = param->code;
- 	response->expiration = param->expiration;
-+	response->is_unreg = param->is_unreg ? 1 : 0;
- 	/*
- 	 * Transfer client_state reference to response so the
- 	 * nominal path will not dec the client_state ref in this
-@@ -1663,6 +1730,11 @@
- 		response->old_request = client_state->last_tdata;
- 	}
- 	client_state->last_tdata = NULL;
-+	if (response->old_request) {
-+		pjsip_cseq_hdr *cseq_hdr = pjsip_msg_find_hdr(response->old_request->msg, PJSIP_H_CSEQ, NULL);
-+
-+		response->cseq = cseq_hdr ? cseq_hdr->cseq : 0;
-+	}
- 
- 	/*
- 	 * Transfer response reference to serializer task so the
-@@ -2317,7 +2389,14 @@
+@@ -2316,8 +2360,10 @@
+ 	cancel_registration(state->client_state);
  
  	if (pjsip_regc_unregister(client, &tdata) == PJ_SUCCESS
- 		&& add_configured_supported_headers(state->client_state, tdata)) {
+-		&& add_configured_supported_headers(state->client_state, tdata)) {
 -		registration_client_send(state->client_state, tdata);
-+		pjsip_cseq_hdr *cseq_hdr = pjsip_msg_find_hdr(tdata->msg, PJSIP_H_CSEQ, NULL);
-+		int cseq = cseq_hdr ? cseq_hdr->cseq : 0;
-+
-+		if (registration_client_send(state->client_state, tdata) == PJ_SUCCESS) {
-+			state->client_state->unregistering = 1;
-+			state->client_state->unregister_cseq = cseq;
-+			state->client_state->unregister_started = monotonic_seconds();
-+		}
++		&& add_configured_supported_headers(state->client_state, tdata)
++		&& registration_client_send(state->client_state, tdata) == PJ_SUCCESS) {
++		state->client_state->unregistering = 1;
++		state->client_state->unregister_started = monotonic_seconds();
  	}
  
  	ao2_ref(state, -1);

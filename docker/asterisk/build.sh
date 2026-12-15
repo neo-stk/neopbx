@@ -64,7 +64,7 @@ cd "asterisk-$ASTERISK_VERSION"
 # its patches looked at again.
 apply() {
 	local out
-	if ! out=$(patch --fuzz=0 -p1 < "$recipe/$1" 2>&1); then
+	if ! out=$(LC_ALL=C patch --forward --fuzz=0 -p1 < "$recipe/$1" 2>&1); then
 		printf '%s\n' "$out" >&2
 		echo "build.sh: $1 does not apply to Asterisk $ASTERISK_VERSION" >&2
 		exit 1
@@ -181,6 +181,16 @@ make -j"$(nproc)" "${dirs[@]}" > /build/make.log 2>&1 || {
 	tail -120 /build/make.log >&2
 	exit 1
 }
+# The C files our patches change compile without a warning: what the
+# compiler says about them is printed, and any warning stops the build.
+patched=$(sed -n 's|^+++ b/\(.*\.c\)$|\1|p' "$recipe"/*.patch | sort -u)
+for f in $patched; do
+	if grep -F "$f:" /build/make.log | grep -E 'warning|error' >&2; then
+		echo "build: the compiler warns about $f, which a patch changes" >&2
+		exit 1
+	fi
+done
+echo "build: no compiler warning in the patched files:" $patched
 make "${dirs[@]}" DESTDIR=/stage install > /build/install.log 2>&1 || {
 	tail -40 /build/install.log
 	exit 1
