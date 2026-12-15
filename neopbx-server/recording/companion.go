@@ -176,6 +176,28 @@ func partyKey(c *engine.Call) string {
 	return strings.Join(ids, ",")
 }
 
+// bargeAllowed reports whether the call may be recorded with the
+// supervisors who barge into it (P139): only when each one's own rule
+// records them without asking. Neither the rules of the other parties nor
+// a caller's yes cover them.
+func (r *recorder) bargeAllowed(c *engine.Call) bool {
+	rec := c.Record()
+	for _, ext := range c.Barging() {
+		p := Party{ExtensionID: ext}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		if x, err := c.Directory().Extension(ctx, ext); err == nil {
+			p.DepartmentID = x.DepartmentID
+		}
+		cancel()
+		own := Decide(r.svc.rules(), Facts{Direction: string(rec.Direction), Emergency: rec.Emergency, TrunkID: rec.TrunkID,
+			DepartmentID: rec.DepartmentID, Parties: []Party{p}})
+		if !own.Auto {
+			return false
+		}
+	}
+	return true
+}
+
 // facts collects what the rules look at.
 func (r *recorder) facts(c *engine.Call) Facts {
 	rec := c.Record()
@@ -248,8 +270,26 @@ func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) 
 		return true
 	}
 	c.Logger().Error("a recording could not be stopped before another party joins the call", "tracks", r.stuck)
-	r.play(c, "recording.not_stopped")
+	if !change.Quiet {
+		r.play(c, "recording.not_stopped")
+	}
 	return false
+}
+
+var _ engine.MoveGuard = (*recorder)(nil)
+
+// BeforeMove ends a recording a caller's yes started before a move to a
+// phone number bridges whoever answers there (engine.MoveGuard): they were
+// not asked (P139), so nothing of them may be recorded on that yes. It
+// answers as BeforePartyChange: the move waits for the stop, and a stop
+// that fails refuses it. A recording by a rule or on demand goes on across
+// the move and changes nothing here.
+func (r *recorder) BeforeMove(c *engine.Call, from, to *engine.Leg, change engine.PartyChange) bool {
+	flow := (r.span != nil && r.reason == ReasonFlow) || (r.pending != nil && r.pending.reason == ReasonFlow)
+	if !flow && !change.Again {
+		return true
+	}
+	return r.BeforePartyChange(c, change)
 }
 
 // stopLater asks Asterisk to stop a recording without waiting for the
@@ -349,7 +389,7 @@ func (r *recorder) Changed(c *engine.Call) {
 	}
 	if r.span != nil || r.continuing {
 		r.continuing = false
-		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
+		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || (r.decision.MayStart("") && consentCovers(c))) {
 			return
 		}
 		r.endSpan(c, "parties_changed")
@@ -375,9 +415,15 @@ func (r *recorder) Changed(c *engine.Call) {
 			if r.decision.Rule != nil {
 				ruleID = r.decision.Rule.ID
 			}
-		case reason == ReasonFlow && !r.decision.MayStart(""):
+		case reason == ReasonFlow && (!r.decision.MayStart("") || !consentCovers(c)):
+			// The yes does not cover the new parties: only a rule that
+			// records them without asking does
 			r.flowTried = false
-			return
+			if !r.decision.Auto || r.decision.Rule == nil {
+				return
+			}
+			reason, ruleID = ReasonRule, r.decision.Rule.ID
+			r.autoTried = true
 		case !r.decision.MayStart(by):
 			return
 		}
@@ -393,15 +439,20 @@ func (r *recorder) Changed(c *engine.Call) {
 		return
 	}
 	if c.StringValue(engine.ValueRecording) == "yes" {
-		if !r.flowTried && r.decision.MayStart("") {
-			r.flowTried = true
-			if !r.svc.MayRecord() {
-				r.svc.storageFullHit()
-				return
+		markAsked(c)
+		if consentCovers(c) {
+			if !r.flowTried && r.decision.MayStart("") {
+				r.flowTried = true
+				if !r.svc.MayRecord() {
+					r.svc.storageFullHit()
+					return
+				}
+				r.begin(c, ReasonFlow, "", 0, "")
 			}
-			r.begin(c, ReasonFlow, "", 0, "")
+			return
 		}
-		return
+		// Someone the yes does not cover is on the call: the rules
+		// decide, as on a call without one
 	}
 	if !r.autoTried && r.decision.Auto {
 		r.autoTried = true
@@ -414,7 +465,8 @@ func (r *recorder) Changed(c *engine.Call) {
 }
 
 // begin plays the announcement the rules ask for, or starts the span at
-// once.
+// once. While a supervisor barges in whom no rule of their own records,
+// nothing starts; the recorder decides again when the barge ends.
 func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleID string) {
 	r.reason, r.by, r.account = reason, by, account
 	r.ruleID = ruleID
@@ -422,6 +474,10 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		// Paused stays paused through a change of parties: nothing is
 		// recorded until someone resumes.
 		r.held = &heldStart{reason: reason, by: by, account: account, ruleID: ruleID}
+		return
+	}
+	if !r.bargeAllowed(c) {
+		r.continuing = true
 		return
 	}
 	key := ""
@@ -689,7 +745,7 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if r.pending != nil {
 			return ErrAnnouncing
 		}
-		if !r.decision.MayStart(ext) || refused(c) {
+		if !r.decision.MayStart(ext) || refused(c) || !r.bargeAllowed(c) {
 			return ErrNotAllowed
 		}
 		if r.busyStopping() {
@@ -904,12 +960,21 @@ func (r *recorder) finishedTrack(name string) {
 	r.unstuck(name)
 }
 
-// Moved follows a party to its new device (engine.Mover). A mixed
+// Moved follows a party to its new device (engine.Mover). A recording a
+// caller's yes started does not follow a move to a phone number: whoever
+// answers there is a new party for the consent. A mixed
 // recording of the bridge goes on by itself; a stereo track ends its
 // piece on the old leg and starts the next on the new one, so the file
 // has the party in its channel before and after, with silence only for
 // the moment the move took.
 func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
+	if to.Trunk != "" {
+		// A call moved to a phone number: whoever answers there was not
+		// asked, also when the person who moved it was (P139). Changed
+		// then decides about the recording as for a new party.
+		asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+		c.SetValue(engine.ValueRecordingAsked, slices.DeleteFunc(slices.Clone(asked), func(s string) bool { return s == from.Seat() }))
+	}
 	sp := r.span
 	if sp == nil || !sp.stereo {
 		return
@@ -992,6 +1057,39 @@ func (r *recorder) state(c *engine.Call, ext string) State {
 		s.MayControl = true
 	}
 	return s
+}
+
+// markAsked notes, the first time the recorder sees a caller's yes, who it
+// covers: the people on the call when it was given. In a call flow that is
+// the caller; the answering party is not asked, and the rules decide about
+// them as about every person of the phone system.
+func markAsked(c *engine.Call) {
+	if _, ok := c.Value(engine.ValueRecordingAsked).([]string); ok {
+		return
+	}
+	if l := c.Caller(); l != nil {
+		c.SetValue(engine.ValueRecordingAsked, []string{l.Seat()})
+	}
+}
+
+// consentCovers reports whether a caller's yes covers everyone on the call
+// (P139): a person of the phone system on one of their own devices is
+// covered by the rules, everyone else only by a yes they gave themselves
+// (ValueRecordingAsked).
+func consentCovers(c *engine.Call) bool {
+	asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+	for _, l := range c.Parties() {
+		if l.Gone {
+			continue
+		}
+		if l.Trunk == "" && l.Device.ExtensionID != "" {
+			continue
+		}
+		if !slices.Contains(asked, l.Seat()) {
+			return false
+		}
+	}
+	return true
 }
 
 // refused reports whether the caller said no to recording in a call flow

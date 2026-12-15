@@ -158,8 +158,15 @@ func decideOutside(c *engine.Call, by engine.Extension, e164 string) (engine.Dec
 	if d.Kind != engine.DecideOutbound {
 		return d, string(d.Kind)
 	}
-	if line := c.LineExtensionID(); line != "" && line != by.ID {
-		if from, err := c.Directory().Extension(ctx, line); err == nil {
+	// The party on the line, who would talk to the outside number; with
+	// none of the phone system there and no caller from outside, the
+	// extension the call was placed for (a meeting's dial-out)
+	caller := c.LineExtensionID()
+	if caller == "" && c.Caller().Trunk == "" {
+		caller = c.CallerExtensionID()
+	}
+	if caller != "" && caller != by.ID {
+		if from, err := c.Directory().Extension(ctx, caller); err == nil {
 			if k := routing.Screen(d.Number, from); k != "" {
 				return d, string(k)
 			}

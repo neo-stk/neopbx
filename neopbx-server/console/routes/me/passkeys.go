@@ -161,7 +161,7 @@ func (h *handlers) addPasskey(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorAdded, Account: a, Method: securitymail.MethodPasskey,
-			Name: added.Name, BaseURL: h.baseURL(r), At: now}); err != nil {
+			Name: added.Name, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "profile.passkey_added", TargetType: "passkey", TargetID: added.ID,
@@ -251,7 +251,7 @@ func (h *handlers) removePasskey(w http.ResponseWriter, r *http.Request) {
 			return errLastFactor
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorRemoved, Account: a, Method: securitymail.MethodPasskey,
-			Name: gone.Name, BaseURL: h.baseURL(r), At: now}); err != nil {
+			Name: gone.Name, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "profile.passkey_removed", TargetType: "passkey", TargetID: gone.ID,

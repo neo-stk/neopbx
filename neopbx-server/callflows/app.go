@@ -95,6 +95,9 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 }
 
 func (a *app) Enter(c *engine.Call) {
+	// The music of a transfer or a parked call stops: the caller hears the
+	// flow alone
+	c.StopBridgeMusic()
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))
@@ -122,7 +125,7 @@ func (a *app) Enter(c *engine.Call) {
 		a.notAvailable(c)
 		return
 	}
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.CloseSegmentWith(ResultError, "answer")
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
@@ -1216,7 +1219,7 @@ func (a *app) fallback(c *engine.Call) (engine.Ref, bool) {
 // the service is not available.
 func (a *app) notAvailable(c *engine.Call) {
 	a.st = stDone
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
 	}
