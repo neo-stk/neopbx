@@ -675,6 +675,7 @@
     "model_not_found": "This phone model does not exist.",
     "monitor_emergency": "Emergency calls are never listened in on.",
     "monitor_mode_invalid": "The mode must be listen, whisper or barge.",
+    "monitor_mode_replaced": "A later change of the listening mode replaced this one.",
     "monitor_no_device": "Your extension has no device online that can ring.",
     "monitor_no_extension": "Your account has no extension to listen in with.",
     "monitor_not_allowed": "You may not listen in on this call.",

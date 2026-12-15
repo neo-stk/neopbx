@@ -675,6 +675,7 @@
     "model_not_found": "Ten model telefonu nie istnieje.",
     "monitor_emergency": "Połączeń alarmowych nigdy nie można podsłuchiwać.",
     "monitor_mode_invalid": "Tryb musi być listen, whisper albo barge.",
+    "monitor_mode_replaced": "Późniejsza zmiana trybu podsłuchu zastąpiła tę.",
     "monitor_no_device": "Twój numer wewnętrzny nie ma podłączonego urządzenia, które może zadzwonić.",
     "monitor_no_extension": "Twoje konto nie ma numeru wewnętrznego do podsłuchu.",
     "monitor_not_allowed": "Nie możesz podsłuchiwać tej rozmowy.",

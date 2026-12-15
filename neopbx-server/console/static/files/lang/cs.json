@@ -675,6 +675,7 @@
     "model_not_found": "Tento model telefonu neexistuje.",
     "monitor_emergency": "Tísňová volání nelze nikdy odposlouchávat.",
     "monitor_mode_invalid": "Režim musí být listen, whisper nebo barge.",
+    "monitor_mode_replaced": "Pozdější změna režimu odposlechu nahradila tuto.",
     "monitor_no_device": "Tvoje linka nemá žádné připojené zařízení, které by mohlo zazvonit.",
     "monitor_no_extension": "Tvůj účet nemá linku, takže nemůžeš poslouchat.",
     "monitor_not_allowed": "K poslechu tohoto hovoru nemáš oprávnění.",

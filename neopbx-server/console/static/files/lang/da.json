@@ -675,6 +675,7 @@
     "model_not_found": "Denne telefonmodel findes ikke.",
     "monitor_emergency": "Der kan aldrig lyttes med på nødopkald.",
     "monitor_mode_invalid": "Tilstanden skal være listen, whisper eller barge.",
+    "monitor_mode_replaced": "En senere ændring af medlyttetilstanden har erstattet denne.",
     "monitor_no_device": "Dit lokalnummer har ingen tilsluttet enhed, der kan ringe.",
     "monitor_no_extension": "Din konto har intet lokalnummer, så du kan ikke lytte med.",
     "monitor_not_allowed": "Du må ikke lytte med på dette opkald.",

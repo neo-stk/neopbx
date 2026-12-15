@@ -675,6 +675,7 @@
     "model_not_found": "この電話機のモデルはありません。",
     "monitor_emergency": "緊急通報はモニターできません。",
     "monitor_mode_invalid": "モードは listen、whisper、barge のいずれかです。",
+    "monitor_mode_replaced": "後から行われた傍聴モードの変更がこの変更に置き換わりました。",
     "monitor_no_device": "あなたの内線には鳴らせるオンラインの機器がありません。",
     "monitor_no_extension": "アカウントにモニター用の内線がありません。",
     "monitor_not_allowed": "この通話をモニターする権限がありません。",

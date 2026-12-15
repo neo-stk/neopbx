@@ -675,6 +675,7 @@
     "model_not_found": "ไม่มีรุ่นโทรศัพท์นี้",
     "monitor_emergency": "ไม่สามารถฟังสายฉุกเฉินได้",
     "monitor_mode_invalid": "โหมดต้องเป็น listen, whisper หรือ barge",
+    "monitor_mode_replaced": "การเปลี่ยนโหมดการฟังครั้งหลังได้แทนที่ครั้งนี้แล้ว",
     "monitor_no_device": "หมายเลขภายในของคุณไม่มีอุปกรณ์ออนไลน์ที่ส่งเสียงเรียกได้",
     "monitor_no_extension": "บัญชีของคุณไม่มีหมายเลขภายในสำหรับฟังสาย",
     "monitor_not_allowed": "คุณไม่ได้รับอนุญาตให้ฟังสายนี้",

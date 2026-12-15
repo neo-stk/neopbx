@@ -675,6 +675,7 @@
     "model_not_found": "Acest model de telefon nu există.",
     "monitor_emergency": "Apelurile de urgență nu pot fi ascultate niciodată.",
     "monitor_mode_invalid": "Modul trebuie să fie listen, whisper sau barge.",
+    "monitor_mode_replaced": "O modificare ulterioară a modului de ascultare a înlocuit-o pe aceasta.",
     "monitor_no_device": "Interioara ta nu are niciun dispozitiv conectat care să poată suna.",
     "monitor_no_extension": "Contul tău nu are o interioară cu care să asculți.",
     "monitor_not_allowed": "Nu ai voie să asculți acest apel.",

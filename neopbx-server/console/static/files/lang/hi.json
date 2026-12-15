@@ -675,6 +675,7 @@
     "model_not_found": "यह फ़ोन मॉडल मौजूद नहीं है।",
     "monitor_emergency": "आपातकालीन कॉल कभी नहीं सुनी जातीं।",
     "monitor_mode_invalid": "मोड listen, whisper या barge होना चाहिए।",
+    "monitor_mode_replaced": "सुनने के मोड के बाद के बदलाव ने इसकी जगह ले ली।",
     "monitor_no_device": "आपके एक्सटेंशन का कोई ऑनलाइन डिवाइस नहीं है जो बज सके।",
     "monitor_no_extension": "आपके खाते का कोई एक्सटेंशन नहीं है जिससे आप सुन सकें।",
     "monitor_not_allowed": "आपको इस कॉल को सुनने की अनुमति नहीं है।",

@@ -675,6 +675,7 @@
     "model_not_found": "Questo modello di telefono non esiste.",
     "monitor_emergency": "Le chiamate di emergenza non si ascoltano mai.",
     "monitor_mode_invalid": "La modalità deve essere listen, whisper o barge.",
+    "monitor_mode_replaced": "Una modifica successiva della modalità di ascolto ha sostituito questa.",
     "monitor_no_device": "Il tuo interno non ha un dispositivo online che possa squillare.",
     "monitor_no_extension": "Il tuo account non ha un interno con cui ascoltare.",
     "monitor_not_allowed": "Non puoi ascoltare questa chiamata.",

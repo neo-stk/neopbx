@@ -184,6 +184,9 @@ start again, and on-demand recording answers `call_is_fax`
   was and hears `recording.not_stopped`. Hanging up the old device while the move waits leaves
   the call to the move. An emergency call's move never waits. A recording by a rule or on demand
   goes on across the move as one recording.
+- A supervisor who barges in is recorded only if the rules record them, taken alone, without
+  asking ([supervisor.md](supervisor.md)). A barge the recording refuses is told to the supervisor
+  only.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.

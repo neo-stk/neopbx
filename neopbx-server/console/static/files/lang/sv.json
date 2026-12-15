@@ -675,6 +675,7 @@
     "model_not_found": "Den här telefonmodellen finns inte.",
     "monitor_emergency": "Nödsamtal kan aldrig medlyssnas.",
     "monitor_mode_invalid": "Läget måste vara listen, whisper eller barge.",
+    "monitor_mode_replaced": "En senare ändring av medlyssningsläget har ersatt den här.",
     "monitor_no_device": "Din anknytning har ingen ansluten enhet som kan ringa.",
     "monitor_no_extension": "Ditt konto har ingen anknytning att medlyssna med.",
     "monitor_not_allowed": "Du får inte medlyssna på det här samtalet.",

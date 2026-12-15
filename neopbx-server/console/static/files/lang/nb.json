@@ -675,6 +675,7 @@
     "model_not_found": "Denne telefonmodellen finnes ikke.",
     "monitor_emergency": "Nødanrop kan aldri avlyttes.",
     "monitor_mode_invalid": "Modusen må være listen, whisper eller barge.",
+    "monitor_mode_replaced": "En senere endring av medlyttingsmodusen har erstattet denne.",
     "monitor_no_device": "Internnummeret ditt har ingen tilkoblet enhet som kan ringe.",
     "monitor_no_extension": "Kontoen din har ikke noe internnummer å lytte med.",
     "monitor_not_allowed": "Du har ikke lov til å lytte på denne samtalen.",

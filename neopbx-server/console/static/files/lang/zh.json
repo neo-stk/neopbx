@@ -675,6 +675,7 @@
     "model_not_found": "此电话型号不存在。",
     "monitor_emergency": "紧急电话一律不能监听。",
     "monitor_mode_invalid": "模式必须是 listen、whisper 或 barge。",
+    "monitor_mode_replaced": "之后的监听模式更改已取代此更改。",
     "monitor_no_device": "你的分机没有可以响铃的在线设备。",
     "monitor_no_extension": "你的账号没有可用来监听的分机。",
     "monitor_not_allowed": "你无权监听此通话。",

@@ -70,9 +70,12 @@ type Leg struct {
 	AnsweredAt time.Time
 	EndedAt    time.Time
 
-	call   *Call
-	bridge asterisk.BridgeID
-	index  int // position in the call record's Legs
+	// bargeInto is the call a snoop channel speaks into (a barge), ""
+	// for every other leg.
+	bargeInto string
+	call      *Call
+	bridge    asterisk.BridgeID
+	index     int // position in the call record's Legs
 	// left is set when the channel left the application, or Asterisk
 	// stopped telling the application about it. Asterisk may then send
 	// no ChannelDestroyed: it sends one after StasisEnd only for
@@ -181,6 +184,13 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
+	if l.bargeInto != "" && l.call != nil && l.call.e != nil {
+		// A barge ended: the call it spoke into looks at its parties
+		// again (Barging)
+		if t := l.call.e.calls[l.bargeInto]; t != nil {
+			t.partiesChanged()
+		}
+	}
 	if l.Result == "" {
 		l.Result = resultFor(l)
 	}

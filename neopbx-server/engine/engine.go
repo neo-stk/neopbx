@@ -216,6 +216,9 @@ type Engine struct {
 	// each move (OnMove).
 	endWatchers  []func(*Call)
 	moveWatchers []func(c *Call, from, to *Leg)
+	// emergencyWatchers run when a call becomes an emergency call
+	// (OnEmergency).
+	emergencyWatchers []func(*Call)
 
 	// park holds the parked calls (park.go), conf the conference rooms
 	// that have people in them (conference.go). seq numbers playbacks
