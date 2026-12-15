@@ -269,12 +269,18 @@ void main() {
       WidgetTester tester, {
       bool dark = false,
       Set<Hotkey> taken = const {},
+      Locale? locale,
+      double text = 1,
+      double width = 400,
+      double height = 420,
     }) async {
       final prefs = MemoryPreferencesStore();
       final shortcuts = _Shortcuts(taken: taken);
       tester.view
-        ..physicalSize = const Size(400, 420)
+        ..physicalSize = Size(width, height)
         ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       addTearDown(tester.view.reset);
       final colors = dark ? neoDark : neoLight;
       await tester.pumpWidget(
@@ -287,6 +293,7 @@ void main() {
           ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
+            locale: locale,
             theme: neoTheme(colors),
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -303,11 +310,34 @@ void main() {
       return (container, prefs);
     }
 
+    testWidgets('in German with large text at the window\'s width, no action\'s name is broken inside a word (#1466)', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await pump(tester, locale: const Locale('de'), text: 1.5, width: 340, height: 1200);
+        final title = find.text('NeoPBX zeigen');
+        expect(title, findsOneWidget);
+        final style = tester.widget<Text>(title).style;
+        for (final word in ['NeoPBX', 'zeigen']) {
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: const TextScaler.linear(1.5),
+          )..layout();
+          expect(tester.getSize(title).width, greaterThanOrEqualTo(painter.width - 0.5), reason: '$word is broken');
+        }
+        expect(find.text(_shown('Strg+Umschalt+Leertaste')), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('a click waits for keys; Backspace takes the shortcut away; Esc keeps it', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       try {
         final (_, prefs) = await pump(tester);
-        expect(find.text('Ctrl+Shift+A'), findsOneWidget);
+        expect(find.text(_shown('Ctrl+Shift+A')), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('desktop-shortcut-answer')));
         await tester.pump();
@@ -318,7 +348,7 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         await tester.pumpAndSettle();
-        expect(find.text('Ctrl+Alt+K'), findsOneWidget);
+        expect(find.text(_shown('Ctrl+Alt+K')), findsOneWidget);
         expect(await prefs.getString('desktop.shortcut.answer'), 'Ctrl+Alt+K');
 
         // A letter without a modifier is typing: refused.
@@ -333,7 +363,7 @@ void main() {
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        expect(find.text('Ctrl+Shift+E'), findsOneWidget, reason: 'Esc keeps it');
+        expect(find.text(_shown('Ctrl+Shift+E')), findsOneWidget, reason: 'Esc keeps it');
 
         await tester.tap(find.byKey(const ValueKey('desktop-shortcut-hangUp')));
         await tester.pump();
@@ -363,3 +393,6 @@ void main() {
     }
   });
 }
+
+/// Keys as the settings row writes them: a break is allowed after each +.
+String _shown(String keys) => keys.replaceAll('+', '+\u200B');
