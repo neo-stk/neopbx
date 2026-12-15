@@ -22743,6 +22743,10 @@
       "reason": "New recovery codes need a step-up in the browser and are shown once there; API tokens cannot use it."
     },
     {
+      "route": "POST /api/users/{id}/directory-entry/release",
+      "reason": "Letting a disabled directory account's entry go needs a step-up in the browser (the person's page, Let the directory entry go); API tokens cannot use it. On the server: neopbx-server forget-directory-entry USERNAME --release."
+    },
+    {
       "route": "DELETE /api/users/{id}/second-factor",
       "reason": "Turning another account's second factor off needs a step-up in the browser; API tokens cannot use it. On the server: neopbx local reset-password USERNAME --remove-second-factor."
     },

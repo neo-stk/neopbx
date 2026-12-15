@@ -100,6 +100,19 @@ func canonicalDN(s string) (string, bool) {
 	return strings.Join(parts, ","), true
 }
 
+// DNKey is the one spelling two DNs of the same entry share (SameDN): the
+// key the server keeps a directory account's DN unique by. "" for an empty
+// DN; one that does not parse is its own key, letter case aside.
+func DNKey(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return ""
+	}
+	if c, ok := canonicalDN(s); ok {
+		return c
+	}
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
 // SameDN reports whether two DNs name the same entry (see above). An empty
 // DN names no entry; one that does not parse is the same only as one
 // spelled alike, letter case aside.
