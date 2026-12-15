@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail/mailtest"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
@@ -166,6 +167,61 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 		}
 		if host() != "" {
 			t.Errorf("a token set a relay while mail was off: %s", host())
+		}
+	})
+}
+
+// The console address follows the certificate's host name on a server
+// with HTTPS and no console address of its own, and with it the link in
+// every reset mail: a token changes the host name only while the server
+// lets tokens change sign-in settings, and the owners hear of it (P151).
+func TestATokenChangesTheCertificateHostOnlyWithTheSetting(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		relay := mailtest.Start(t, mailtest.Options{User: "pbx", Password: "relay password"})
+		s := newServerWith(t, db, map[string]string{"NEOPBX_HTTPS": "on", "NEOPBX_PUBLIC_HOST": "pbx.fernhill-it.example"},
+			func(o *Options) { o.MailTransport = &mail.SMTP{RootCAs: relay.Roots, HelloName: "pbx.test"} })
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		script := s.client("192.0.2.142")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "certs", "permissions": []string{"server.config"}}).
+			want(t, 201, "token").data()["token"].(string)
+		address := func() any { return owner.do("GET", "/api/settings/accounts", nil).data()["public_url"] }
+		if got := address(); !strings.HasPrefix(got.(string), "https://pbx.fernhill-it.example") {
+			t.Fatalf("console address before: %v", got)
+		}
+		elsewhere := map[string]any{"public_host": "pbx.elsewhere.example"}
+		if a := script.do("PATCH", "/api/certificates/settings", elsewhere); a.status != 403 || a.code() != "token_sign_in_settings_off" {
+			t.Fatalf("host name by a token while the setting is off: %d %s", a.status, a.raw)
+		}
+		if got := address(); !strings.HasPrefix(got.(string), "https://pbx.fernhill-it.example") {
+			t.Fatalf("the console address followed a refused change: %v", got)
+		}
+		// The same host name and the other certificate settings stay open
+		script.do("PATCH", "/api/certificates/settings", map[string]any{"public_host": "pbx.fernhill-it.example", "warn_days": 20}).
+			want(t, 200, "same host name and warn days by a token")
+		s.deliver()
+		before := len(relay.Mails())
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		script.do("PATCH", "/api/certificates/settings", elsewhere).want(t, 200, "host name by a token while the setting is on")
+		if got := address(); !strings.HasPrefix(got.(string), "https://pbx.elsewhere.example") {
+			t.Errorf("console address after the allowed change: %v", got)
+		}
+		s.deliver()
+		notices := 0
+		for _, m := range relay.Mails()[before:] {
+			if got := readMail(t, m); got.to == "olivia@fernhill-it.example" && got.subject == "An API token changed where sign-ins go" {
+				notices++
+				if !strings.Contains(got.text, "host name") {
+					t.Errorf("the notice does not name the host name: %s", got.text)
+				}
+			}
+		}
+		if notices != 1 {
+			t.Errorf("the owner got %d notices of the host name change", notices)
 		}
 	})
 }

@@ -30,6 +30,10 @@ const (
 	AreaMail         = "mail_server"
 	// AreaMailTexts are the texts of the mails of signing in (P148a).
 	AreaMailTexts = "mail_texts"
+	// AreaPublicHost is the certificate's host name, which the console
+	// address and so every link in a sign-in mail follow when the console
+	// has no address of its own (P151).
+	AreaPublicHost = "public_host"
 )
 
 // ByToken reports whether the request is an API token's.

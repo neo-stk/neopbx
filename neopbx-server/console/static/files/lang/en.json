@@ -9314,7 +9314,8 @@
         "setting_mail_server": "mail server",
         "setting_mail_texts": "texts of sign-in mails",
         "setting_single_sign_on": "single sign-on providers",
-        "subject": "An API token changed where sign-ins go"
+        "subject": "An API token changed where sign-ins go",
+        "setting_public_host": "certificate's host name, which the console address follows"
       },
       "system_alert": {
         "action": "Open the event log",

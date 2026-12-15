@@ -9314,7 +9314,8 @@
         "setting_mail_server": "Mailserver",
         "setting_mail_texts": "Texte der Anmelde-Mails",
         "setting_single_sign_on": "Single-Sign-on-Anbieter",
-        "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen"
+        "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen",
+        "setting_public_host": "Hostnamen des Zertifikats, dem die Konsolenadresse folgt"
       },
       "system_alert": {
         "action": "Ereignisprotokoll öffnen",

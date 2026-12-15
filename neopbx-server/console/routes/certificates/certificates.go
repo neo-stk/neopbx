@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -226,6 +227,16 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	// The console address follows the host name when it has none of its
+	// own, and with it every sign-in and reset link: a token changes it
+	// only while the server lets tokens change sign-in settings (P151)
+	hostByToken := false
+	if v, ok := save["server.public_host"]; ok && v != h.d.Certs.Status().PublicHost && signinsettings.ByToken(r) {
+		if signinsettings.TokenRefused(w, r, h.a) {
+			return
+		}
+		hostByToken = true
+	}
 	if _, ok := save["server.public_host"]; ok {
 		agree, err := routeutil.ConsoleAddressAgrees(ctx, h.d, map[string]string{"server.public_host": save["server.public_host"]})
 		if err != nil {
@@ -255,6 +266,9 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 	if _, ok := save["server.public_host"]; ok {
 		// The console address follows the host name when it has none of its own
 		h.a.SettingsChanged()
+	}
+	if hostByToken {
+		signinsettings.Notify(ctx, h.d, h.a, r, signinsettings.AreaPublicHost)
 	}
 	h.applied(ctx)
 	kit.OK(w, r, h.view(r))

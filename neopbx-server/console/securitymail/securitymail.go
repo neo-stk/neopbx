@@ -54,7 +54,8 @@ const (
 	KindTokenCreated    = "token_created"
 	// KindSettingsByToken tells an owner that an API token changed the
 	// settings that decide where a sign-in or a reset goes (decision P148);
-	// Method names them: single_sign_on, directory or mail_server.
+	// Method names them: single_sign_on, directory, mail_server,
+	// mail_texts or public_host.
 	KindSettingsByToken = "settings_by_token"
 	KindTest            = "test"
 	KindEmailConfirm    = "email_confirm"
