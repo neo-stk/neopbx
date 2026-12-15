@@ -889,16 +889,16 @@ final class AppPermissionsPlugin: NSObject, FlutterPlugin {
 
 /// `org.neopbx.app/desktop_sound` (lib/features/desktop/desktop_tone_player.dart,
 /// ChannelSoundPlayer): the ring tones and the test tone through an
-/// AVAudioEngine on the output picked in Settings (#1502), the outputs by
-/// name and UID. A chosen output that is not there, or goes during a ring,
-/// rings on the system's default output, and the app is told
-/// ("fellBack"): a call never rings silently.
+/// AVAudioPlayer on the output picked in Settings (#1502), the outputs by
+/// name and UID. Not an AVAudioEngine: its audio unit is one for input and
+/// output, and starting it makes macOS ask for the microphone. A chosen
+/// output that is not there, or goes during a ring, rings on the system's
+/// default output, and the app is told ("fellBack"): a call never rings
+/// silently.
 final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   private var channel: FlutterMethodChannel?
-  private var engine: AVAudioEngine?
-  private var player: AVAudioPlayerNode?
-  private var playing: (path: String, loop: Bool)?
-  private var observer: NSObjectProtocol?
+  private var player: AVAudioPlayer?
+  private var playing: (path: String, loop: Bool, uid: String?)?
   private var watch: Timer?
 
   static func register(with registrar: FlutterPluginRegistrar) {
@@ -935,66 +935,28 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   /// plays on the default because that output is not there.
   private func play(path: String, loop: Bool, uid: String?) throws -> Bool {
     stop()
-    let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else {
-      throw NSError(domain: "org.neopbx.app.desktop_sound", code: -1)
+    let there = uid.flatMap { Self.device(uid: $0) }.map { Self.alive($0) } ?? false
+    let fallback = uid != nil && !there
+    let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+    // On the chosen output by its UID; the default when there is none or it is not there
+    if there { player.currentDevice = uid }
+    player.numberOfLoops = loop ? -1 : 0
+    guard player.prepareToPlay(), player.play() else {
+      throw NSError(domain: "org.neopbx.app.desktop_sound", code: -2)
     }
-    try file.read(into: buffer)
-    let engine = AVAudioEngine()
-    var fallback = false
-    if let uid = uid {
-      if let device = Self.device(uid: uid), Self.setOutput(engine, device) {
-        // On the chosen output.
-      } else {
-        fallback = true
-      }
-    }
-    let player = AVAudioPlayerNode()
-    engine.attach(player)
-    engine.connect(player, to: engine.mainMixerNode, format: file.processingFormat)
-    try engine.start()
-    // A sound played once is over when its buffer is: nothing to play on again after that
-    player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : []) { [weak self] in
-      DispatchQueue.main.async {
-        if let self = self, self.player === player { self.playing = nil }
-      }
-    }
-    player.play()
-    self.engine = engine
     self.player = player
-    playing = (path, loop)
-    // The engine stops when its output changes: the chosen one unplugged, the default switched. The
-    // ring goes on, on the chosen output while it is there, else on the default, and the app hears
-    // when it went over to the default or could not go on at all (the app's backup takes it then)
-    observer = NotificationCenter.default.addObserver(
-      forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-    ) { [weak self] _ in
-      guard let self = self, let now = self.playing, !engine.isRunning else { return }
-      do {
-        if try self.play(path: now.path, loop: now.loop, uid: uid) {
-          self.channel?.invokeMethod("fellBack", arguments: nil)
-        }
-      } catch {
-        if uid != nil, (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
-          self.channel?.invokeMethod("fellBack", arguments: nil)
-        } else {
-          self.stop()
-          self.channel?.invokeMethod("failed", arguments: (error as NSError).code)
-        }
-      }
-    }
-    // CoreAudio does not always stop the engine when the chosen output goes (an output removed while it
-    // plays): looked at every second while a ring plays on it, as the Windows runner does
-    if let uid = uid, !fallback {
-      watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-        guard let self = self, let now = self.playing else { return }
-        if let device = Self.device(uid: uid), Self.alive(device) { return }
-        if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
-          self.channel?.invokeMethod("fellBack", arguments: nil)
-        } else {
-          self.stop()
-          self.channel?.invokeMethod("failed", arguments: -1)
-        }
+    playing = (path, loop, there ? uid : nil)
+    // The chosen output unplugged, or a ring that stopped though it loops: looked at every second while it
+    // rings, as the Windows runner does; it goes on, on the default, and the app hears so
+    watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      guard let self = self, let now = self.playing, let player = self.player else { return }
+      let gone = now.uid.map { uid in Self.device(uid: uid).map { !Self.alive($0) } ?? true } ?? false
+      if !gone && (player.isPlaying || !now.loop) { return }
+      if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
+        if now.uid != nil { self.channel?.invokeMethod("fellBack", arguments: nil) }
+      } else {
+        self.stop()
+        self.channel?.invokeMethod("failed", arguments: -1)
       }
     }
     return fallback
@@ -1011,13 +973,9 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   private func stop() {
     watch?.invalidate()
     watch = nil
-    if let observer = observer { NotificationCenter.default.removeObserver(observer) }
-    observer = nil
     playing = nil
     player?.stop()
-    engine?.stop()
     player = nil
-    engine = nil
   }
 
   private static func address(_ selector: AudioObjectPropertySelector,
@@ -1031,14 +989,6 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
       return id
     }
     return nil
-  }
-
-  /// Points the engine's output at [device]; false when the system refuses.
-  private static func setOutput(_ engine: AVAudioEngine, _ device: AudioDeviceID) -> Bool {
-    guard let unit = engine.outputNode.audioUnit else { return false }
-    var id = device
-    return AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
-                                &id, UInt32(MemoryLayout<AudioDeviceID>.size)) == noErr
   }
 
   /// The outputs a sound can play on: devices with output channels, by UID and name.
