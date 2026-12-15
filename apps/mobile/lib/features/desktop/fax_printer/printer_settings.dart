@@ -52,6 +52,8 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
       'port-taken' => l10n.desktopFaxStatePortTaken,
+      // A queue from before the hold default: the printer works, and the set-up step finishes an update
+      'set-up-again' => l10n.desktopFaxStateMove(name),
       'elsewhere' => l10n.desktopFaxStateElsewhere(view.status.name ?? ''),
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
       'offline' => l10n.errorNetwork,
@@ -60,7 +62,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     };
     final admin =
         view.status.supportsAdmin &&
-        (const {'needs-admin', 'cancelled', 'stuck', 'port-taken'}.contains(state) || state == 'ready' && view.status.move);
+        (const {'needs-admin', 'cancelled', 'stuck', 'port-taken', 'set-up-again'}.contains(state) || state == 'ready' && view.status.move);
     // Trying again cannot help while the app's folder is not the one the printer may write to
     final retry =
         const {'missing', 'failed', 'offline', 'no-spooler', 'storage'}.contains(state) && !view.status.profileMismatch;

@@ -222,6 +222,33 @@ void main() {
       expect(commands.calls, ['on']);
     });
 
+    test(
+      'the program at sign-in that exits with code 6 is another computer, one that exits with 1 a failure',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('fax-code6-');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        Future<(BackgroundStart, String)> run(String script) async {
+          final program = File('${dir.path}/program')..writeAsStringSync('#!/bin/sh\ncat >/dev/null\n$script\n');
+          await Process.run('chmod', ['755', program.path]);
+          final commands = BackgroundPrinter(
+            program: program.path,
+            directory: dir.path,
+            handshake: PrinterHandshake(_MemoryStore()),
+          );
+          return (await commands.on(), commands.elsewhereHost);
+        }
+
+        expect(await run('echo \'{"background":"elsewhere","host":"pc-2"}\'; exit 6'), (
+          BackgroundStart.elsewhere,
+          'pc-2',
+        ));
+        expect((await run('echo not the program; exit 6')).$1, BackgroundStart.failed);
+        expect((await run('exit 1')).$1, BackgroundStart.failed);
+        expect((await run('exit 0')).$1, BackgroundStart.started);
+      },
+      testOn: '!windows',
+    );
+
     test("code 6's answer names the other computer, and nothing else does", () {
       expect(BackgroundPrinter.elsewhere('{"background":"elsewhere","host":"pc-2"}\n'), 'pc-2');
       expect(BackgroundPrinter.elsewhere('not the program\n'), isNull);
@@ -298,6 +325,56 @@ void main() {
       expect(seen.where((line) => !line.startsWith('GET /app/proof?nonce=')), isEmpty);
       expect(await link.proven(), isFalse);
     });
+
+    test(
+      'after its event stream ends, the program proves itself again before anything else is asked of its port',
+      () async {
+        // The program answers its events for a moment; after that, what answers on the port does not know the token
+        var knows = true;
+        final seen = <String>[];
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((request) async {
+          seen.add('${request.method} ${request.uri.path} ${request.headers.value('authorization') ?? ''}');
+          final nonce = request.uri.queryParameters['nonce'] ?? '';
+          if (request.uri.path == '/app/events') {
+            request.response.headers.contentType = ContentType('text', 'event-stream');
+            request.response.write('data: {"type":"printouts"}\n\n');
+            await request.response.flush();
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            knows = false;
+            await request.response.close();
+            return;
+          }
+          request.response
+            ..headers.contentType = ContentType.json
+            ..write(switch (request.uri.path) {
+              '/app/proof' => jsonEncode({
+                'proof': knows
+                    ? Hmac(
+                        sha256,
+                        utf8.encode('tok'),
+                      ).convert(utf8.encode('neopbx-fax-printer proof\n$nonce')).toString()
+                    : '0' * 64,
+              }),
+              '/app/printer' => '{"state":"ready"}',
+              _ => '[]',
+            });
+          await request.response.close();
+        });
+        File('${dir.path}/agent.json')
+            .writeAsStringSync(jsonEncode({'pid': 1, 'port': server.port, 'token': 'tok', 'version': 'b2'}));
+        final link = await LocalPrinter.attach(directory: dir.path, handshake: PrinterHandshake(_MemoryStore()));
+        expect(link, isNotNull);
+        final events = await link!.events.map((e) => e.type).toList().timeout(const Duration(seconds: 10));
+        expect(events, ['printouts', 'disconnected', 'ended']);
+        // Nothing went out with the token after the stream ended: one events request, then proofs only
+        final after = seen.skipWhile((line) => !line.startsWith('GET /app/events')).skip(1);
+        expect(after.where((line) => !line.startsWith('GET /app/proof')), isEmpty);
+        await expectLater(link.printouts(), throwsA(isA<PrinterFailure>()));
+        expect(seen.where((line) => line.startsWith('GET /app/printouts')), isEmpty);
+      },
+    );
 
     test('a program restarted with a new token is let go, and the new one is followed', () async {
       final (server, _) = await serve(true);

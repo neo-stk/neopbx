@@ -445,7 +445,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _activating = true;
     }
     if (before != _status.state &&
-        const {'stuck', 'needs-admin', 'no-spooler', 'failed', 'port-taken'}.contains(_status.state)) {
+        const {'stuck', 'needs-admin', 'no-spooler', 'failed', 'port-taken', 'set-up-again'}.contains(_status.state)) {
       _notice = (reason: _status.state, max: null);
     }
     // The printer from before waits for the administrator's move (P140b): said once, ever; after that

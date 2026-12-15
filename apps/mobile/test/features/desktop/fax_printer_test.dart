@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/design/design.dart';
@@ -1388,24 +1389,56 @@ void main() {
     expect(printer.applied.last, (want: true, admin: true, keep: false));
   }, variant: linux);
 
-  testWidgets('while the app is locked a print that would open the popup only waits', (tester) async {
-    final printer = _Printer();
-    final popup = _Popup();
+  testWidgets('the wake link brings the window up and has the printer look for what waits', (tester) async {
+    final printer = _Printer()..background = true;
+    final links = StreamController<String>.broadcast();
+    addTearDown(links.close);
     final container = await _desktop(
       tester,
       printer,
       FakeFaxRepository(),
-      popup: popup,
-      extra: [appLockGuardProvider.overrideWith(_Locked.new)],
+      extra: [desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream))],
     );
-    popup.mount(tester);
-    printer.items.add(Printout('new', 'new.tif', 1, DateTime.now(), offerOnly: false));
-    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'listed', offerOnly: false)]));
     await _settle(tester);
-    expect(popup.opened, 0);
-    expect(printer.previews, isEmpty);
-    expect(container.read(faxPrinterProvider).waiting.single.id, 'new');
+    final window = container.read(desktopWindowProvider);
+    await window.hide();
+    final looks = printer.applied.length;
+    links.add('neopbx-fax://printouts');
+    await _settle(tester);
+    expect(await window.visible(), isTrue);
+    expect(printer.applied.length, greaterThan(looks));
   }, variant: linux);
+
+  for (final locked in [true, false]) {
+    testWidgets(
+      'a print that would open the popup ${locked ? 'only waits while the app is locked' : 'opens it while the app is not locked'}',
+      (tester) async {
+        final printer = _Printer();
+        final popup = _Popup();
+        final container = await _desktop(
+          tester,
+          printer,
+          FakeFaxRepository(),
+          popup: popup,
+          extra: [if (locked) appLockGuardProvider.overrideWith(_Locked.new)],
+        );
+        popup.mount(tester);
+        printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'pending', offerOnly: false)]));
+        await tester.pump();
+        await tester.pump();
+        expect(popup.opened, locked ? 0 : 1);
+        if (locked) {
+          printer.items.add(Printout('new', 'new.tif', 1, DateTime.now(), offerOnly: false));
+          printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'listed', offerOnly: false)]));
+          await _settle(tester);
+          expect(popup.opened, 0);
+          expect(printer.previews, isEmpty);
+          expect(container.read(faxPrinterProvider).waiting.single.id, 'new');
+        }
+      },
+      variant: linux,
+    );
+  }
 
   testWidgets('native quit can be cancelled with a printout in the sender', (tester) async {
     final printer = _Printer();
@@ -2380,4 +2413,20 @@ class _Locked extends AppLockGuard {
 
   @override
   bool get isLocked => true;
+}
+
+class _WakeLinks implements DesktopLinks {
+  _WakeLinks(this.links);
+
+  @override
+  final Stream<String> links;
+
+  @override
+  Future<List<String>> takeInitialLinks() async => const [];
+
+  @override
+  Future<bool> startedHidden() async => false;
+
+  @override
+  Future<String?> startServer() async => null;
 }
