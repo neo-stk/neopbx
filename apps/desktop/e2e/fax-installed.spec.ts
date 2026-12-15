@@ -75,25 +75,27 @@ const ownSpool = () => path.join(process.env.LOCALAPPDATA!, 'NeoPBX', 'fax-print
 const oldSpool = () => path.join(userData(), 'fax-printer', 'spool');
 
 /**
- * Windows: the account's printer as a build from before P140 set it up,
- * writing into the roaming AppData, with a printout left waiting in its
- * folder. Its rights are the account's, as the program gives them.
+ * Windows: an account's printer as a build from before P140 set it up,
+ * writing into the roaming AppData (port), with the account's rights as the
+ * program gives them. sid '' is the runner's own account.
  */
-function oldPrinter(): void {
-	fs.mkdirSync(oldSpool(), { recursive: true });
-	fs.writeFileSync(path.join(oldSpool(), 'printout.pdf'), testPdf(1));
-	const port = path.join(oldSpool(), 'printout.pdf');
+function oldPrinter(name: string, port: string, sid = ''): void {
 	ps(
 		[
 			"$ErrorActionPreference = 'Stop'",
-			'$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
+			sid ? `$sid = '${sid}'` : '$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
 			"$sddl = 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;' + $sid + ')(A;CIIO;GX;;;' + $sid + ')(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)'",
 			`Add-PrinterPort -Name '${port}'`,
-			`Add-Printer -Name 'NeoPBX Fax' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`,
-			"Set-Printer -Name 'NeoPBX Fax' -PermissionSDDL $sddl"
+			`Add-Printer -Name '${name}' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`,
+			`Set-Printer -Name '${name}' -PermissionSDDL $sddl`
 		].join('\n')
 	);
 }
+/** Windows: pauses or resumes a printer's whole queue, as an administrator. */
+function pausePrinter(name: string, pause: boolean): void {
+	ps(`Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='${name.replace(/'/g, "''")}'") -MethodName ${pause ? 'Pause' : 'Resume'} | Out-Null`);
+}
+const jobsIn = (name: string) => Number(ps(`@(Get-PrintJob -PrinterName '${name.replace(/'/g, "''")}' -ErrorAction SilentlyContinue).Count`).trim());
 
 async function launch(): Promise<void> {
 	child = spawn(exe, [`--remote-debugging-port=${DEBUG_PORT}`, '--lang=en-US'], { stdio: 'ignore', detached: false, env: { ...process.env, LANG: 'en_US.UTF-8' } });
@@ -161,31 +163,43 @@ test.beforeAll(async () => {
 	);
 	fs.writeFileSync(path.join(work, 'offer.pdf'), testPdf(2));
 	fs.writeFileSync(path.join(work, 'offer.txt'), ['Fernhill IT', '', 'Offer for Hotel am See', '', ...Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
-	if (win) oldPrinter();
+	if (win) {
+		// A printout left waiting in its folder, and a job held in its paused queue
+		const old = path.join(oldSpool(), 'printout.pdf');
+		fs.mkdirSync(oldSpool(), { recursive: true });
+		fs.writeFileSync(old, testPdf(1));
+		oldPrinter('NeoPBX Fax', old);
+		pausePrinter('NeoPBX Fax', true);
+		ps(`'Printed before the update' | Out-Printer -Name 'NeoPBX Fax'`);
+		expect(jobsIn('NeoPBX Fax')).toBe(1);
+	}
 	await launch();
 });
 
-test('Windows: a printer from before moves to the local AppData once nothing waits in it', async () => {
+test('Windows: an administrator\'s app points the printer from before at the local AppData, with its queue', async () => {
 	test.skip(!win, 'the spool folder is Windows only');
 	test.setTimeout(420_000);
 	const old = path.join(oldSpool(), 'printout.pdf');
-	// The printout waiting in the old folder comes first, and the old printer stays meanwhile
-	const w = await systemPage();
-	await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
-	expect(fs.existsSync(old)).toBe(false);
-	expect(printers()).toContain(old);
-	await w.getByRole('button', { name: 'Discard' }).click();
-	await expect(w.locator('#offer')).toBeHidden();
-	// At the next start nothing waits in it: the printer moves
-	await browser.close().catch(() => undefined);
-	child.kill();
-	await new Promise((r) => setTimeout(r, 5000));
-	await launch();
+	// The runner's account administers without a prompt: the first start already moves the printer
 	await expect.poll(printers, { timeout: 120_000 }).toContain(path.join(ownSpool(), 'printout.pdf'));
 	console.log(printers());
 	expect(printers()).not.toContain(old);
+	expect(printers().split('\n').filter((l) => l.startsWith('NeoPBX Fax'))).toHaveLength(1);
+	// The same printer, not a new one: the job held in its queue is still there
+	expect(jobsIn('NeoPBX Fax')).toBe(1);
+	// The printout waiting in the old folder came along and is offered first
+	const w = await systemPage();
+	await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
 	expect(fs.existsSync(oldSpool())).toBe(false);
-	// The old port went with the set-up, which ran with the runner's administrator rights
+	await w.getByRole('button', { name: 'Discard' }).click();
+	await expect(w.locator('#offer')).toBeHidden();
+	// The held job prints into the local folder once the queue goes on
+	pausePrinter('NeoPBX Fax', false);
+	await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
+	await w.getByRole('button', { name: 'Discard' }).click();
+	await expect(w.locator('#offer')).toBeHidden();
+	expect(jobsIn('NeoPBX Fax')).toBe(0);
+	// The old port went with the step
 	expect(ps(`if (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue) { 'port stayed' } else { 'port gone' }`).trim()).toBe('port gone');
 });
 
@@ -543,6 +557,58 @@ test('a second, standard account gets its own printer from an administrator, pri
 		expect(printers()).not.toContain(name);
 	} finally {
 		ps("Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxstd)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxstd -ErrorAction SilentlyContinue");
+	}
+});
+
+test("Windows: a standard account's printer from before keeps working until an administrator points it at the local AppData", async () => {
+	test.setTimeout(600_000);
+	test.skip(!win, 'the spool folder is Windows only');
+	const pw = `Fx-${Math.random().toString(36).slice(2, 10)}-9b!`;
+	const program = path.join('C:\\Users\\Public', 'neopbx-fax-printer.exe');
+	fs.copyFileSync(path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe'), program);
+	ps(
+		[
+			`New-LocalUser -Name faxold -Password (ConvertTo-SecureString '${pw}' -AsPlainText -Force) -PasswordNeverExpires | Out-Null`,
+			"Add-LocalGroupMember -Group 'Users' -Member faxold -ErrorAction SilentlyContinue"
+		].join('\n')
+	);
+	const name = 'NeoPBX Fax (faxold)';
+	try {
+		const lines = (await asAccount('faxold', pw, '$env:APPDATA; $env:LOCALAPPDATA')).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+		const [appData, localData] = lines.slice(-2) as [string, string];
+		const dir = path.join(appData, 'NeoPBX', 'fax-printer');
+		const old = path.join(dir, 'spool', 'printout.pdf');
+		const local = path.join(localData, 'NeoPBX', 'fax-printer', 'spool', 'printout.pdf');
+		const sid = ps("(New-Object System.Security.Principal.NTAccount('faxold')).Translate([System.Security.Principal.SecurityIdentifier]).Value").trim();
+		// The account's folder as its app made it, and its printer from before
+		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(old)}' | Out-Null; 'made'`));
+		oldPrinter(name, old, sid);
+		// Its app's first start after the update: the account may not change the printer, so it stays as it was
+		const first = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+		console.log(first);
+		expect(first).toContain('"state":"ready"');
+		expect(first).toContain('"move":true');
+		expect(printers()).toContain(old);
+		// And works as before: a print lands in its old folder
+		console.log(await asAccount('faxold', pw, `'Printed before the administrator came' | Out-Printer -Name '${name}'; 'printed'`));
+		await expect.poll(() => fs.existsSync(old), { timeout: 60_000 }).toBe(true);
+		fs.rmSync(old);
+		// A job waits in its paused queue; the administrator's step points the printer at the local folder
+		pausePrinter(name, true);
+		console.log(await asAccount('faxold', pw, `'Waits through the move' | Out-Printer -Name '${name}'; 'printed'`));
+		await expect.poll(() => jobsIn(name), { timeout: 60_000 }).toBe(1);
+		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(local)}' | Out-Null; 'made'`));
+		const moved = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		console.log(moved);
+		expect(moved).toContain('"state":"ready"');
+		expect(moved).not.toContain('"move":true');
+		expect(printers()).toContain(local);
+		expect(printers()).not.toContain(old);
+		expect(jobsIn(name)).toBe(1);
+		pausePrinter(name, false);
+		await expect.poll(() => fs.existsSync(local), { timeout: 60_000 }).toBe(true);
+	} finally {
+		ps(`Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxold)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue`);
 	}
 });
 
