@@ -30,6 +30,9 @@ import (
 //   - takes jobs from its account only (requesting-user-name-allowed), is
 //     never shared, and keeps jobs while the printer is not running
 //     (printer-error-policy retry-job);
+//   - holds every job from the moment it is printed
+//     (job-hold-until-default indefinite): the printer program releases
+//     each when it may take it (gate.go, P149);
 //   - has cupsd check who prints (printer-op-policy authenticated, from
 //     CUPS's own cupsd.conf): without it cupsd believes the account name a
 //     client claims, and another account gets in with lp -U;
@@ -107,7 +110,10 @@ type cupsAnswer struct {
 }
 
 func (c *CUPS) post(path string, body []byte, auth string) (*http.Response, []byte, error) {
+	// One connection a request, closed after it: an idle one kept open in a
+	// client that is thrown away counts against cupsd's clients until its timeout
 	client := &http.Client{Timeout: time.Minute, Transport: &http.Transport{
+		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
 			return d.DialContext(ctx, "unix", c.Socket)
@@ -181,6 +187,9 @@ func (c *CUPS) request(path string, op uint16, user string, operation, printer [
 type Queue struct {
 	Name, Info, DeviceURI string
 	Allowed               []string
+	// HoldDefault is the queue's job-hold-until-default: "indefinite" for
+	// a queue that holds every print until the program takes it (P149)
+	HoldDefault string
 }
 
 // For reports whether the queue takes jobs from an account.
@@ -205,7 +214,7 @@ func (q Queue) faxPortFor(user string) int {
 
 // Queues lists the fax queues of every account.
 func (c *CUPS) Queues(user string) ([]Queue, error) {
-	a, err := c.request("/", cupsGetPrinters, user, []Attr{aKw("requested-attributes", "printer-name", "printer-info", "device-uri", "requesting-user-name-allowed")}, nil)
+	a, err := c.request("/", cupsGetPrinters, user, []Attr{aKw("requested-attributes", "printer-name", "printer-info", "device-uri", "requesting-user-name-allowed", "job-hold-until-default")}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +233,7 @@ func (c *CUPS) Queues(user string) ([]Queue, error) {
 			}
 			return ""
 		}
-		q := Queue{Name: find("printer-name"), Info: find("printer-info"), DeviceURI: find("device-uri")}
+		q := Queue{Name: find("printer-name"), Info: find("printer-info"), DeviceURI: find("device-uri"), HoldDefault: find("job-hold-until-default")}
 		for _, x := range g {
 			if x.Name == "requesting-user-name-allowed" {
 				for _, v := range x.Values {
@@ -340,6 +349,9 @@ func (c *CUPS) addModify(r Registration, info string, everywhere bool) error {
 		aName("requesting-user-name-allowed", r.User),
 		aName("printer-op-policy", "authenticated"),
 		aName("printer-error-policy", "retry-job"),
+		// Every job is held from the moment it is printed: the printer program releases it once it
+		// listens on the queue's port and an app takes it (P149)
+		aKw("job-hold-until-default", "indefinite"),
 	})
 	if err != nil {
 		return err
@@ -354,11 +366,7 @@ func (c *CUPS) Add(r Registration) error {
 	if c.Socket == "" {
 		return ErrNoSpooler
 	}
-	isAdmin := c.IsAdmin
-	if isAdmin == nil {
-		isAdmin = IsSystemAdmin
-	}
-	if c.AuthUser == "" && !isAdmin(r.User) {
+	if !c.mayAdd(r.User) {
 		return ErrNeedsAdmin
 	}
 	if r.Queue == "" {
@@ -382,6 +390,48 @@ func (c *CUPS) Add(r Registration) error {
 		return fmt.Errorf("faxprinter: lpadmin: %s", msg)
 	}
 	return c.addModify(r, info, false)
+}
+
+// mayAdd reports whether the account adds and changes its queue itself:
+// an administrator of the computer, or the admin step.
+func (c *CUPS) mayAdd(user string) bool {
+	isAdmin := c.IsAdmin
+	if isAdmin == nil {
+		isAdmin = IsSystemAdmin
+	}
+	return c.AuthUser != "" || isAdmin(user)
+}
+
+// ownQueue is the account's own fax queue under its name, when CUPS has it.
+func (c *CUPS) ownQueue(r Registration) (Queue, bool) {
+	if c.Socket == "" || r.Queue == "" {
+		return Queue{}, false
+	}
+	qs, err := c.Queues(r.User)
+	if err != nil {
+		return Queue{}, false
+	}
+	for _, q := range qs {
+		if q.Name == r.Queue && q.faxPortFor(r.User) != 0 {
+			return q, true
+		}
+	}
+	return Queue{}, false
+}
+
+// Moved reports the account's queue sending to another port than the
+// program's: another program took that port, and the program moved
+// (P149a). Only the set-up step points the queue at the new one.
+func (c *CUPS) Moved(r Registration) bool {
+	q, ok := c.ownQueue(r)
+	return ok && q.faxPortFor(r.User) != r.Port
+}
+
+// HoldMissing reports the account's queue made before every print was held
+// by default (P149a): the set-up step gives it the default.
+func (c *CUPS) HoldMissing(r Registration) bool {
+	q, ok := c.ownQueue(r)
+	return ok && q.HoldDefault != "indefinite"
 }
 
 // AddAsAdmin adds the account's queue through the system's admin prompt
@@ -490,6 +540,9 @@ func waitingSummary(jobs map[int32]queuedJob) (int, time.Time, error) {
 
 type queuedJob struct {
 	state, created int32
+	// holdUntil is the job's job-hold-until: "indefinite" for one held
+	// by the queue's default or by the program
+	holdUntil string
 }
 
 func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
@@ -497,7 +550,7 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 		return nil, ErrNoSpooler
 	}
 	a, err := c.request("/", opGetJobs, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
-		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "job-state", "time-at-creation")}, nil)
+		aKw("which-jobs", "not-completed"), aBool("my-jobs", true), aKw("requested-attributes", "job-id", "job-state", "time-at-creation", "job-hold-until")}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -516,6 +569,8 @@ func (c *CUPS) waitingJobs(r Registration) (map[int32]queuedJob, error) {
 				job.state, _ = at.first().(int32)
 			case "time-at-creation":
 				job.created, _ = at.first().(int32)
+			case "job-hold-until":
+				job.holdUntil = at.str()
 			}
 		}
 		if _, duplicate := jobs[id]; id <= 0 || duplicate {
@@ -542,4 +597,50 @@ func processingJob(jobs map[int32]queuedJob) (int32, time.Time) {
 		}
 	}
 	return processing, created
+}
+
+// The job operations the account may do on its own jobs.
+const (
+	cupsHoldJob    = 0x000c
+	cupsReleaseJob = 0x000d
+)
+
+// HoldWaiting holds the account's jobs that wait in its queue and are
+// not held yet, also one CUPS is sending right now, so CUPS sends none of
+// them while the printer program is not there to answer on its port
+// (P149). A job held already, for any reason, is left as it is.
+func (c *CUPS) HoldWaiting(r Registration) error {
+	jobs, err := c.waitingJobs(r)
+	if err != nil {
+		return err
+	}
+	var first error
+	for id, job := range jobs {
+		if job.state != jobPending && job.state != jobProcessing {
+			continue
+		}
+		if err := c.hold(r, id); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+func (c *CUPS) hold(r Registration, id int32) error {
+	a, err := c.request("/jobs/", cupsHoldJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue),
+		aInt("job-id", id), aKw("job-hold-until", "indefinite")}, nil)
+	if err == nil && a.status != statusNotFound && a.status != statusNotPossible {
+		err = c.refusal(a)
+	}
+	return err
+}
+
+// release lets CUPS send one held job to the printer program. A job that
+// is gone or no longer held is left alone.
+func (c *CUPS) release(r Registration, id int32) error {
+	a, err := c.request("/jobs/", cupsReleaseJob, r.User, []Attr{aURI("printer-uri", "ipp://localhost/printers/"+r.Queue), aInt("job-id", id)}, nil)
+	if err == nil && a.status != statusNotFound && a.status != statusNotPossible {
+		err = c.refusal(a)
+	}
+	return err
 }
