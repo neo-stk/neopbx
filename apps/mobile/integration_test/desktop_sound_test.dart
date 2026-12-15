@@ -85,21 +85,26 @@ void main() {
       // First a ring, the default output and the test tone while nothing records: the script reads TCC's
       // log for this time, where any microphone request is the app's (a ring must start no input)
       if (_sync.isNotEmpty) {
-        final from = now().millisecondsSinceEpoch;
-        await player.play(tone.path, loop: true, device: chosen.id);
-        await Future<void>.delayed(const Duration(seconds: 2));
-        await player.play(tone.path, loop: true);
-        await Future<void>.delayed(const Duration(seconds: 2));
-        await player.play(tone.path, loop: false, device: chosen.id);
-        await Future<void>.delayed(const Duration(seconds: 1));
-        await player.stop();
-        await Future<void>.delayed(const Duration(seconds: 1));
-        cases.add({
-          'case': 'played while nothing records',
-          'from': from,
-          'to': now().millisecondsSinceEpoch,
-          'quiet': true,
-        });
+        // Each part on its own, with a pause between: the script counts TCC's microphone requests in each.
+        // just_audio, macOS' player before #1502, plays on the same output for comparison: the virtual
+        // outputs here have an input side too, as a headset has
+        Future<void> quiet(String name, Future<void> Function() play, Future<void> Function() stop) async {
+          final from = now().millisecondsSinceEpoch;
+          await play();
+          await Future<void>.delayed(const Duration(seconds: 2));
+          await stop();
+          cases.add({'case': name, 'from': from, 'to': now().millisecondsSinceEpoch, 'quiet': true});
+          await Future<void>.delayed(const Duration(seconds: 3));
+        }
+
+        await quiet(
+          'our player on the chosen output, BlackHole 2ch',
+          () => player.play(tone.path, loop: true, device: chosen.id),
+          player.stop,
+        );
+        await quiet('our player on the default, BlackHole 16ch', () => player.play(tone.path, loop: true), player.stop);
+        final before = JustAudioSoundPlayer();
+        await quiet('just_audio on the default, BlackHole 16ch', () => before.play(tone.path, loop: true), before.stop);
         File('$_sync/quiet-done').writeAsStringSync('');
         final recording = File('$_sync/recording');
         for (var i = 0; i < 120 && !recording.existsSync(); i++) {
