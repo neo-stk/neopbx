@@ -655,9 +655,9 @@ test('signing out of the phone system takes the printer away, signing in brings 
 	fake.state.signedIn = false;
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
-	// The printer at sign-in goes with it
+	// The printer at sign-in goes with it: the entry once the program has ended
 	await expect.poll(agent, { timeout: 60_000 }).toBeNull();
-	expect(startsAtSignIn()).toBe(false);
+	await expect.poll(startsAtSignIn, { timeout: 30_000 }).toBe(false);
 	fake.state.signedIn = true;
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
@@ -728,7 +728,7 @@ test('uninstalling removes the printer, also while the printer at sign-in holds 
 	execFileSync(uninstaller, ['/S'], { stdio: 'ignore' });
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
 	await expect.poll(agent, { timeout: 60_000 }).toBeNull();
-	expect(startsAtSignIn()).toBe(false);
+	await expect.poll(startsAtSignIn, { timeout: 30_000 }).toBe(false);
 	if (held) {
 		// The program ended with its printout: the person removed the app
 		const alive = () => {
