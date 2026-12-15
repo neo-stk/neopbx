@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "कोई स्क्रीन या विंडो उपलब्ध नहीं है।",
 	"desktop.screen_share": "साझा करें",
 	"desktop.badge_description": "{count} मिस्ड कॉल या अपठित संदेश",
-	"desktop.fax_background_switch": "NeoPBX बंद होने पर भी प्रिंटआउट लो",
+	"desktop.fax_background_switch": "कुछ प्रिंट होने पर NeoPBX खोलें",
 	"desktop.fax_unreadable": "प्रिंट पढ़ा नहीं जा सका। इसे फिर से प्रिंट करें।",
 	"desktop.fax_signed_out": "यह फ़ैक्स भेजने के लिए {system} में साइन इन करें। पेज यहीं रहेंगे।",
 	"desktop.fax_offline": "{system} से अभी संपर्क नहीं हो पा रहा है।",

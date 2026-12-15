@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "No screens or windows are available.",
 	"desktop.screen_share": "Share",
 	"desktop.badge_description": "{count} missed calls or unread messages",
-	"desktop.fax_background_switch": "Take printouts while NeoPBX is closed",
+	"desktop.fax_background_switch": "Open NeoPBX when something is printed",
 	"desktop.fax_unreadable": "The printout could not be read. Print it again.",
 	"desktop.fax_signed_out": "Sign in to {system} to send this fax. The pages stay here.",
 	"desktop.fax_offline": "{system} cannot be reached right now.",

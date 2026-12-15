@@ -11,7 +11,7 @@ import (
 // follows its channel (P145), kept in the printer's folder so a program
 // started at sign-in knows it before any app:
 //
-//   - OpenApp ("Take printouts while NeoPBX is closed", P94): the print
+//   - OpenApp ("Open NeoPBX when something is printed", P94): the print
 //     waits in the system's queue and the program opens the app; off, the
 //     program takes it, and the app offers it at its next start.
 //   - SignedOut: the person signed out of every phone system and the queue

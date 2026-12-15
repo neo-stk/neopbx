@@ -14,7 +14,7 @@ import (
 
 // Without an app the program at sign-in takes no print (P149): it waits in
 // the queue, offered at the app's next start. The mode decides only whether
-// the app is opened: with "Take printouts while NeoPBX is closed" off, or
+// the app is opened: with "Open NeoPBX when something is printed" off, or
 // signed out of every phone system, nothing opens it. The mode outlives
 // the program.
 func TestWithoutTheAppTheModeDecidesWhatAPrintDoes(t *testing.T) {

@@ -67,7 +67,7 @@ export interface Settings {
 	mini: Point | null;
 	/** The printer "NeoPBX Fax" (docs/desktop-fax.md): on unless the person turned it off */
 	faxPrinter: boolean;
-	/** "Take printouts while NeoPBX is closed": the printer runs from the account's sign-in (P94) */
+	/** "Open NeoPBX when something is printed": the printer runs from the account's sign-in (P94) */
 	faxBackground: boolean;
 }
 

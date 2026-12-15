@@ -252,7 +252,7 @@ for _ in $(seq 1 60); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep
 kill "$follower"
 page=$(api /printouts | jq -r '.[0].id')
 curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
-# "Take printouts while NeoPBX is closed" off, the app closed: the print stays in CUPS, not in the
+# "Open NeoPBX when something is printed" off, the app closed: the print stays in CUPS, not in the
 # program's memory, and outlives the program's end
 apipost /agent/mode '{"open_app":false}' >/dev/null || fail "the mode was not set"
 opened=$(sudo cat "$home/opened" | wc -l)

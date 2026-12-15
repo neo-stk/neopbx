@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "共有できる画面やウィンドウがありません。",
 	"desktop.screen_share": "共有",
 	"desktop.badge_description": "不在着信または未読メッセージ {count} 件",
-	"desktop.fax_background_switch": "NeoPBX を閉じている間も印刷物を受け取る",
+	"desktop.fax_background_switch": "何かを印刷したときに NeoPBX を開く",
 	"desktop.fax_unreadable": "印刷を読み取れませんでした。もう一度印刷してください。",
 	"desktop.fax_signed_out": "このファクスを送るには {system} にサインインしてください。ページはここに残ります。",
 	"desktop.fax_offline": "{system} に今は接続できません。",

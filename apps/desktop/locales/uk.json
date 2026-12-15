@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Немає доступних екранів або вікон.",
 	"desktop.screen_share": "Поділитися",
 	"desktop.badge_description": "{count} пропущених викликів або непрочитаних повідомлень",
-	"desktop.fax_background_switch": "Приймати друк, коли NeoPBX закритий",
+	"desktop.fax_background_switch": "Відкривати NeoPBX, коли щось друкується",
 	"desktop.fax_unreadable": "Не вдалося прочитати друк. Надрукуйте його ще раз.",
 	"desktop.fax_signed_out": "Увійдіть у {system}, щоб надіслати цей факс. Сторінки залишаться тут.",
 	"desktop.fax_offline": "{system} зараз недоступна.",

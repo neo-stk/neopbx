@@ -77,7 +77,7 @@
 	"desktop.screen_empty": "Ingen skjermer eller vinduer er tilgjengelige.",
 	"desktop.screen_share": "Del",
 	"desktop.badge_description": "{count} tapte anrop eller uleste meldinger",
-	"desktop.fax_background_switch": "Ta imot utskrifter mens NeoPBX er lukket",
+	"desktop.fax_background_switch": "Åpne NeoPBX når noe skrives ut",
 	"desktop.fax_unreadable": "Utskriften kunne ikke leses. Skriv den ut igjen.",
 	"desktop.fax_signed_out": "Logg inn på {system} for å sende denne faksen. Sidene blir her.",
 	"desktop.fax_offline": "{system} kan ikke nås akkurat nå.",
