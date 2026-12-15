@@ -42,6 +42,8 @@
 		moveBusy?: boolean;
 		/** Status of a move of this call (ringing on the target, or why it failed) */
 		moveNote?: { message: string; error?: boolean } | null;
+		/** An emergency call that went out without the microphone (P84): the one action that turns it on */
+		microphoneOff?: { turnOn: () => void; busy: boolean } | null;
 		on: {
 			mute: () => void;
 			hold: () => void;
@@ -78,6 +80,7 @@
 		contact = null,
 		moveBusy = false,
 		moveNote = null,
+		microphoneOff = null,
 		on,
 		takingFax = false
 	}: Props = $props();
@@ -293,6 +296,14 @@
 				><Glyph name="mini" size={20} /><span>{t('caller.mini.open')}</span></button
 			>
 		{/if}
+		{#if microphoneOff}
+			<div class="mic-off" role="status">
+				<p>{t('caller.call.mic_off')}</p>
+				<Btn variant="primary" disabled={microphoneOff.busy} onclick={microphoneOff.turnOn}
+					>{t('caller.call.mic_turn_on')}</Btn
+				>
+			</div>
+		{/if}
 		{#if moveNote}
 			<p class={['move-note', moveNote.error && 'err']} role="status">{moveNote.message}</p>
 		{/if}
@@ -445,6 +456,18 @@
 		text-align: center;
 	}
 	.move-note.err {
+		color: var(--np-red);
+	}
+	.mic-off {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--np-space-2);
+		margin: var(--np-space-3) 0 0;
+		text-align: center;
+	}
+	.mic-off p {
+		margin: 0;
 		color: var(--np-red);
 	}
 	.contact {

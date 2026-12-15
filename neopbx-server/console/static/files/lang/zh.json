@@ -1769,6 +1769,8 @@
       "joined": "{name} 加入了通话",
       "keypad": "拨号键盘",
       "label": "与 {name} 通话",
+      "mic_off": "麦克风已关闭：紧急服务听不到你的声音。",
+      "mic_turn_on": "打开麦克风",
       "mute": "静音",
       "noise": "降噪",
       "on_hold": "保持中 {time}",

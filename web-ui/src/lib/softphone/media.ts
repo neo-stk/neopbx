@@ -33,6 +33,12 @@ export interface Media {
 	output(): AudioOutput;
 	/** Plays a tone on a speaker until stop() is called. */
 	tone(kind: ToneKind, deviceId: string): { stop(): void };
+	/**
+	 * A stream with one silent audio track, which an emergency call sends
+	 * while the microphone is off (P84): the call goes out as any call,
+	 * and the microphone's track takes its place once it is allowed.
+	 */
+	silence(): MediaStream;
 }
 
 /** A microphone error as the softphone's state. */
@@ -123,6 +129,10 @@ export function browserMedia(): Media {
 				},
 				video: false
 			});
+		},
+		silence() {
+			// A destination with no source sends silence
+			return audioContext().createMediaStreamDestination().stream;
 		},
 		async devices() {
 			const all = await navigator.mediaDevices.enumerateDevices();

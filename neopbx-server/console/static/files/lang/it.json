@@ -1769,6 +1769,8 @@
       "joined": "{name} si è unito alla chiamata",
       "keypad": "Tastierino",
       "label": "Chiamata con {name}",
+      "mic_off": "Il microfono è spento: i soccorsi non ti sentono.",
+      "mic_turn_on": "Attiva microfono",
       "mute": "Muto",
       "noise": "Riduzione del rumore",
       "on_hold": "In attesa {time}",

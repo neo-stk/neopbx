@@ -1769,6 +1769,8 @@
       "joined": "{name} kom med i opkaldet",
       "keypad": "Tastatur",
       "label": "Opkald med {name}",
+      "mic_off": "Mikrofonen er slået fra: alarmcentralen kan ikke høre dig.",
+      "mic_turn_on": "Slå mikrofonen til",
       "mute": "Slå lyd fra",
       "noise": "Støjdæmpning",
       "on_hold": "Parkeret {time}",

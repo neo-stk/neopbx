@@ -1769,6 +1769,8 @@
       "joined": "{name} joined the call",
       "keypad": "Keypad",
       "label": "Call with {name}",
+      "mic_off": "The microphone is off: the emergency service can't hear you.",
+      "mic_turn_on": "Turn on microphone",
       "mute": "Mute",
       "noise": "Noise suppression",
       "on_hold": "On hold {time}",

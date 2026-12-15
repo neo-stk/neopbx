@@ -1769,6 +1769,8 @@
       "joined": "{name} đã tham gia cuộc gọi",
       "keypad": "Bàn phím",
       "label": "Cuộc gọi với {name}",
+      "mic_off": "Micrô đang tắt: dịch vụ khẩn cấp không nghe thấy bạn.",
+      "mic_turn_on": "Bật micrô",
       "mute": "Tắt tiếng",
       "noise": "Giảm tiếng ồn",
       "on_hold": "Đang giữ {time}",

@@ -1769,6 +1769,8 @@
       "joined": "{name} bergabung ke panggilan",
       "keypad": "Papan tombol",
       "label": "Panggilan dengan {name}",
+      "mic_off": "Mikrofon mati: layanan darurat tidak bisa mendengar Anda.",
+      "mic_turn_on": "Nyalakan mikrofon",
       "mute": "Bisukan",
       "noise": "Peredam bising",
       "on_hold": "Ditahan {time}",

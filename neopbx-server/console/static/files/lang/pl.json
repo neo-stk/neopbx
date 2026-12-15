@@ -1769,6 +1769,8 @@
       "joined": "{name} dołączył(a) do rozmowy",
       "keypad": "Klawiatura",
       "label": "Rozmowa z {name}",
+      "mic_off": "Mikrofon jest wyłączony: służby ratunkowe cię nie słyszą.",
+      "mic_turn_on": "Włącz mikrofon",
       "mute": "Wycisz",
       "noise": "Tłumienie szumów",
       "on_hold": "Zawieszona {time}",

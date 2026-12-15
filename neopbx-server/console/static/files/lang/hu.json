@@ -1769,6 +1769,8 @@
       "joined": "{name} csatlakozott a híváshoz",
       "keypad": "Billentyűzet",
       "label": "Hívás: {name}",
+      "mic_off": "A mikrofon ki van kapcsolva: a segélyhívó nem hall téged.",
+      "mic_turn_on": "Mikrofon bekapcsolása",
       "mute": "Némítás",
       "noise": "Zajszűrés",
       "on_hold": "Tartásban {time}",

@@ -228,6 +228,8 @@ export interface CallSnapshot {
 	quality: Quality | null;
 	/** Since when the call recovers (ms since the epoch), null while it does not. */
 	recovering_since: number | null;
+	/** An emergency call sends silence: the microphone was not allowed (P84). */
+	microphone_off: boolean;
 }
 
 export interface AudioDevice {

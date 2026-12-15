@@ -1769,6 +1769,8 @@
       "joined": "{name} doet mee aan het gesprek",
       "keypad": "Toetsenblok",
       "label": "Gesprek met {name}",
+      "mic_off": "De microfoon staat uit: de hulpdienst hoort je niet.",
+      "mic_turn_on": "Microfoon aanzetten",
       "mute": "Dempen",
       "noise": "Ruisonderdrukking",
       "on_hold": "In de wacht {time}",

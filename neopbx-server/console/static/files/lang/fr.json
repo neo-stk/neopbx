@@ -1769,6 +1769,8 @@
       "joined": "{name} a rejoint l’appel",
       "keypad": "Clavier",
       "label": "Appel avec {name}",
+      "mic_off": "Le micro est coupé : les secours ne vous entendent pas.",
+      "mic_turn_on": "Activer le micro",
       "mute": "Muet",
       "noise": "Réduction du bruit",
       "on_hold": "En attente {time}",

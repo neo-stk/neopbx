@@ -267,6 +267,46 @@ describe('calls', () => {
 		expect(r.ua().sessions).toHaveLength(0);
 	});
 
+	// P84 (#1883): an emergency call is never refused for the microphone.
+	// It goes out with a silent track, the call says so, and turning the
+	// microphone on sends it on that call.
+	test('an emergency call goes out without the microphone and takes it once allowed', async () => {
+		await registered();
+		phone.setEmergencyList({
+			country: 'DE',
+			numbers: ['110', '112'],
+			forms: { '112': '112', '#31#112': '112' }
+		});
+		r.media.next = 'NotAllowedError';
+		for (const dialled of ['112', '112##', '#31#*31#112', '1 1 2']) {
+			const id = await phone.call(dialled);
+			const call = phone.snapshot().calls.find((c) => c.id === id)!;
+			expect(call.microphone_off, dialled).toBe(true);
+		}
+		expect(r.ua().streams.every((s) => r.media.silences.includes(s as never))).toBe(true);
+		// Allowed now: the microphone's track goes on the call
+		r.media.next = 'ok';
+		const id = phone.snapshot().calls[0]!.id;
+		await phone.turnOnMicrophone(id);
+		expect(phone.snapshot().calls.find((c) => c.id === id)!.microphone_off).toBe(false);
+		expect(r.ua().sessions[0]!.tracks).toHaveLength(1);
+	});
+
+	test('without the microphone only an emergency number goes out', async () => {
+		await registered();
+		phone.setEmergencyList({ country: 'DE', numbers: ['110', '112'], forms: { '112': '112' } });
+		r.media.next = 'NotAllowedError';
+		for (const dialled of ['202', '1120', '11##2', '#31#202']) {
+			const err = await phone.call(dialled).catch((e: unknown) => e);
+			expect((err as SoftphoneError).code, dialled).toBe('microphone_denied');
+		}
+		expect(r.ua().sessions).toHaveLength(0);
+		// Without the server's list every country's numbers count (P90)
+		phone.setEmergencyList(null);
+		await expect(phone.call('144')).resolves.toBeTruthy();
+		await expect(phone.call('+41 144')).resolves.toBeTruthy();
+	});
+
 	test('a missing microphone is unavailable', async () => {
 		await registered();
 		r.media.next = 'NotFoundError';

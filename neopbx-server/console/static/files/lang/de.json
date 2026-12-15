@@ -1769,6 +1769,8 @@
       "joined": "{name} ist dem Anruf beigetreten",
       "keypad": "Tastenfeld",
       "label": "Anruf mit {name}",
+      "mic_off": "Das Mikrofon ist aus: Der Notruf hört dich nicht.",
+      "mic_turn_on": "Mikrofon einschalten",
       "mute": "Stumm",
       "noise": "Rauschunterdrückung",
       "on_hold": "Gehalten {time}",

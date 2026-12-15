@@ -252,6 +252,14 @@ What it does:
   media, and a ring tone on the chosen device. Both are generated with Web Audio; no sound files.
 - The microphone is opened only for a call and closed with the last one, so the browser's
   recording mark goes away. `requestMicrophone()` asks ahead and closes it again.
+- An emergency call is never refused for the microphone (P84): when the browser blocks it or has
+  none, an emergency number goes out with a silent track (`Media.silence()`, a Web Audio
+  destination with no source), and the call's `microphone_off` says so. `turnOnMicrophone(id)`
+  asks for the microphone again and replaces the silent track on that call, without a re-INVITE.
+  Whether a number is an emergency number the softphone reads as the server does
+  (`softphone/emergency.ts`): the server's list from `GET /api/emergency/numbers`, a run of `#`
+  as the send key, any number of codes that hide or show the number before it; without the list
+  every country's numbers count (P90). Any other number is still refused without a microphone.
 - Quality: every two seconds per call from `getStats()`: loss, concealment, jitter, round trip,
   bitrate and codec, with a score on the MOS scale, a level and the main reason; a summary to the
   server when the call ends ([call-quality.md](call-quality.md)).
@@ -336,7 +344,8 @@ is on hold or reconnecting.
 
 The first time a browser opens the caller it offers an audio test (speaker, microphone with its
 level, a test sound, Start). When the browser blocks the microphone, a call shows what to
-do and one button that asks again.
+do and one button that asks again. An emergency call goes out anyway; its call screen says the
+emergency service can't hear you, with one button that turns the microphone on.
 
 A call the phone system knows as a fax (`kind: fax` with its `fax` member, kept current by `call.fax`) shows as a fax: the fax mark, "Incoming fax" or "Outgoing fax" with the box, and the page (of the page count when it is a sent fax); it has no controls but Hang up. On an answered voice call from outside, a person with a fax box of their own has Take as fax, a round key with its word like the others (`POST /api/calls/{id}/fax`).
 

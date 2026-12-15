@@ -1769,6 +1769,8 @@
       "joined": "{name} anslöt till samtalet",
       "keypad": "Knappsats",
       "label": "Samtal med {name}",
+      "mic_off": "Mikrofonen är av: räddningstjänsten hör dig inte.",
+      "mic_turn_on": "Slå på mikrofonen",
       "mute": "Tyst",
       "noise": "Brusreducering",
       "on_hold": "Parkerat {time}",

@@ -1769,6 +1769,8 @@
       "joined": "{name} aramaya katıldı",
       "keypad": "Tuş takımı",
       "label": "{name} ile arama",
+      "mic_off": "Mikrofon kapalı: acil servis sizi duyamıyor.",
+      "mic_turn_on": "Mikrofonu aç",
       "mute": "Sessiz",
       "noise": "Gürültü azaltma",
       "on_hold": "Beklemede {time}",

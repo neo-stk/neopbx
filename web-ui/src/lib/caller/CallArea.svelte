@@ -148,6 +148,19 @@
 		}
 		replyReady = Boolean(num && num.toLowerCase() !== 'anonymous' && caller.hasSMS);
 	});
+
+	// An emergency call that went out without the microphone (P84)
+	let micBusy = $state(false);
+	async function turnOnMicrophone(id: string) {
+		micBusy = true;
+		try {
+			await phone?.phone.turnOnMicrophone(id);
+		} catch {
+			ui.say(t('softphone.error.microphone_denied'));
+		} finally {
+			micBusy = false;
+		}
+	}
 </script>
 
 {#if current}
@@ -170,6 +183,9 @@
 		waiting={waitingCall ? ringingView(named(waitingCall), nameOf) : null}
 		{moveBusy}
 		{moveNote}
+		microphoneOff={current.microphone_off
+			? { turnOn: () => void turnOnMicrophone(current.id), busy: micBusy }
+			: null}
 		on={{
 			mute: () => ui.toggleMute(),
 			hold: () => ui.toggleHold(current),

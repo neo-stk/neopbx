@@ -13,6 +13,7 @@
  * docs/web-caller.md describes the states and how a call recovers.
  */
 
+import { emergencyNumber, type EmergencyList } from './emergency.ts';
 import { dialTarget, type CreateUA, type SessionEnd, type SipSession, type SipUA } from './sip.ts';
 import { microphoneState, type AudioOutput, type Media } from './media.ts';
 import type { OwnerState, TabOwner } from './owner.ts';
@@ -138,6 +139,8 @@ interface Call {
 	transportAt: number;
 	qualityAt: number | null;
 	tracker: QualityTracker;
+	/** An emergency call that went out without the microphone (P84): it sends silence until the microphone is turned on. */
+	microphoneOff: boolean;
 	output: AudioOutput;
 	tone: { stop(): void } | null;
 	quality: CallSnapshot['quality'];
@@ -186,6 +189,7 @@ export class Softphone {
 	private error: ErrorCode | null = null;
 	private microphone: MicrophoneState = 'unknown';
 	private micStream: MediaStream | null = null;
+	private emergencyList: EmergencyList | null = null;
 	private muted = false;
 	private micId = '';
 	private speakerId = '';
@@ -265,7 +269,8 @@ export class Softphone {
 			remote_hold: c.remoteHold,
 			transferring: c.transferring,
 			quality: c.quality,
-			recovering_since: c.recoveringSince
+			recovering_since: c.recoveringSince,
+			microphone_off: c.microphoneOff
 		};
 	}
 
@@ -734,6 +739,7 @@ export class Softphone {
 			transportAt: 0,
 			qualityAt: null,
 			tracker: new QualityTracker(),
+			microphoneOff: false,
 			output,
 			tone: null,
 			quality: null,
@@ -890,19 +896,53 @@ export class Softphone {
 		if (c && c.state !== 'ended') c.moving = moving;
 	}
 
-	/** Places a call. Resolves with its id once the INVITE is out. */
+	/**
+	 * The server's emergency numbers (GET /api/emergency/numbers); null
+	 * while they are not known, and then every country's count (P90).
+	 */
+	setEmergencyList(list: EmergencyList | null): void {
+		this.emergencyList = list;
+	}
+
+	/**
+	 * Places a call. Resolves with its id once the INVITE is out. An
+	 * emergency call is never refused for the microphone (P84): without
+	 * it the call sends silence and says so until turnOnMicrophone.
+	 */
 	async call(input: string): Promise<string> {
 		const target = dialTarget(input);
 		if (!target) throw new Error('softphone: not a number');
 		if (!this.ua || this.registration !== 'registered') throw new SoftphoneError('network');
-		const stream = await this.openMicrophone();
+		let stream: MediaStream;
+		let silent = false;
+		try {
+			stream = await this.openMicrophone();
+		} catch (err) {
+			if (emergencyNumber(target, this.emergencyList) === null) throw err;
+			stream = this.deps.media.silence();
+			silent = true;
+		}
 		this.holdOthers(null);
 		const session = this.ua.call(target, stream);
 		const c = this.add(session, 'dialing');
+		c.microphoneOff = silent;
 		if (!c.remote.number) c.remote.number = target;
 		this.current = c.id;
 		this.emit();
 		return c.id;
+	}
+
+	/**
+	 * Asks for the microphone during an emergency call that went out
+	 * without it, and sends it on that call from then on.
+	 */
+	async turnOnMicrophone(id: string): Promise<void> {
+		const c = this.get(id);
+		const stream = await this.openMicrophone();
+		const track = stream.getAudioTracks()[0];
+		if (track) await c.session.replaceTrack(track);
+		c.microphoneOff = false;
+		this.emit();
 	}
 
 	/** Answers a ringing call; the current call goes on hold. */

@@ -177,6 +177,23 @@ describe('Move this call', () => {
 		expect(screen.queryByRole('button', { name: 'Move this call' })).toBeNull();
 	});
 
+	// P84 (#1883): an emergency call without the microphone says so, with
+	// the one action that turns it on
+	test('an emergency call without the microphone says so and turns it on', async () => {
+		const turnOn = vi.fn();
+		render(CallPanel, {
+			call: baseCall,
+			features: baseFeatures,
+			microphoneOff: { turnOn, busy: false },
+			on: callHandlers()
+		});
+		expect(screen.getByRole('status')).toHaveTextContent(
+			"The microphone is off: the emergency service can't hear you."
+		);
+		await fireEvent.click(screen.getByRole('button', { name: 'Turn on microphone' }));
+		expect(turnOn).toHaveBeenCalledOnce();
+	});
+
 	test('MoveCallSheet picks another device or mobile and greys out the current device', async () => {
 		const onpick = vi.fn();
 		render(MoveCallSheet, {

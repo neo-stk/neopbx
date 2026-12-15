@@ -176,9 +176,12 @@ export class FakeUA implements SipUA {
 	connectNow() {
 		this.connectNows++;
 	}
-	call(target: string, _stream: MediaStream): SipSession {
+	/** The stream each call went out with */
+	streams: MediaStream[] = [];
+	call(target: string, stream: MediaStream): SipSession {
 		const s = new FakeSession('outgoing', { number: target, name: '' });
 		this.sessions.push(s);
+		this.streams.push(stream);
 		return s;
 	}
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]) {
@@ -241,6 +244,12 @@ export class FakeMedia implements Media {
 		const stream = new FakeStream(deviceId || 'default');
 		this.opened.push({ deviceId, stream });
 		return stream as unknown as MediaStream;
+	}
+	silences: FakeStream[] = [];
+	silence() {
+		const s = new FakeStream('silence');
+		this.silences.push(s);
+		return s as unknown as MediaStream;
 	}
 	async devices() {
 		return {

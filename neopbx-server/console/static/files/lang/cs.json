@@ -1769,6 +1769,8 @@
       "joined": "{name} se připojil(a) k hovoru",
       "keypad": "Klávesnice",
       "label": "Hovor s {name}",
+      "mic_off": "Mikrofon je vypnutý: tísňová služba vás neslyší.",
+      "mic_turn_on": "Zapnout mikrofon",
       "mute": "Ztlumit",
       "noise": "Potlačení šumu",
       "on_hold": "Podrženo {time}",

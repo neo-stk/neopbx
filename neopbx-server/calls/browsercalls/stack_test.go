@@ -41,6 +41,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
+	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/console"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
@@ -87,6 +88,9 @@ const (
 	deskDevice = "a2"
 )
 
+// emergencyOperator answers emergency calls at the carrier's sink.
+const emergencyOperator = "operator"
+
 // browserTone is what Chromium's fake microphone plays: a tone of the
 // phone farm's table no phone of the test uses (they take the first ones).
 const browserTone = 2700
@@ -101,6 +105,10 @@ func setup() calls.Setup {
 		},
 		RingTimeout:  45 * time.Second,
 		PhoneTimeout: 20 * time.Second,
+		// An emergency call reaches an operator's phone at the carrier
+		// through the server's emergency route (#1883)
+		Carrier: &carriersim.Options{Phones: []carriersim.Phone{{User: emergencyOperator}}, EmergencyOperator: emergencyOperator},
+		Routing: func(p *calls.PBX) *engine.Routing { return calls.SimRouting(p, nil) },
 	}
 }
 

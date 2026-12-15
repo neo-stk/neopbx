@@ -1769,6 +1769,8 @@
       "joined": "{name} se unió a la llamada",
       "keypad": "Teclado",
       "label": "Llamada con {name}",
+      "mic_off": "El micrófono está apagado: el servicio de emergencias no te oye.",
+      "mic_turn_on": "Activar micrófono",
       "mute": "Silenciar",
       "noise": "Supresión de ruido",
       "on_hold": "En espera {time}",

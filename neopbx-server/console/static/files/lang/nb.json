@@ -1769,6 +1769,8 @@
       "joined": "{name} ble med i samtalen",
       "keypad": "Tastatur",
       "label": "Samtale med {name}",
+      "mic_off": "Mikrofonen er av: nødetatene hører deg ikke.",
+      "mic_turn_on": "Slå på mikrofonen",
       "mute": "Demp",
       "noise": "Støydemping",
       "on_hold": "På vent {time}",

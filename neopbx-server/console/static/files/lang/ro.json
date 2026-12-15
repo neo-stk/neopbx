@@ -1769,6 +1769,8 @@
       "joined": "{name} s-a alăturat apelului",
       "keypad": "Tastatură",
       "label": "Apel cu {name}",
+      "mic_off": "Microfonul este oprit: serviciul de urgență nu te aude.",
+      "mic_turn_on": "Pornește microfonul",
       "mute": "Fără sunet",
       "noise": "Reducerea zgomotului",
       "on_hold": "În așteptare {time}",
