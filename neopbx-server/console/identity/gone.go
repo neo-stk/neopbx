@@ -217,7 +217,9 @@ func CheckEntries(ctx context.Context, db *store.DB, sealer *auth.Sealer, now ti
 	if set.Enabled && set.Host != "" {
 		if cfg, err := LDAPConfigOf(sealer, set); err == nil {
 			dial := Dialer(set)
-			at = func(ctx context.Context, dn string) (string, string, bool, error) { return ldap.EntryName(ctx, cfg, dial, dn) }
+			at = func(ctx context.Context, dn string) (string, string, bool, error) {
+				return ldap.EntryName(ctx, cfg, dial, dn)
+			}
 		}
 	}
 	if err := FillDNKeys(ctx, db, now, at); err != nil {
