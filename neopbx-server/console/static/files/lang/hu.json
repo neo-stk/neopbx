@@ -12004,7 +12004,9 @@
       "test_sent": "A tesztet megkapó böngészők: {count}.",
       "test_title": "Az értesítések működnek",
       "this_browser": "Hívások fogadása ebben a böngészőben, ha nincs nyitott lap",
-      "unsupported": "Ez a böngésző nem tud push-értesítést fogadni."
+      "unsupported": "Ez a böngésző nem tud push-értesítést fogadni.",
+      "voicemail_body": "Nyissa meg a NeoPBX-et a meghallgatásához.",
+      "voicemail_title": "Új hangüzenet"
     },
     "push_call": {
       "ended": "A megnyitott hívás már véget ért.",

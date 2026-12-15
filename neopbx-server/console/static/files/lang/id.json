@@ -12004,7 +12004,9 @@
       "test_sent": "Peramban yang menerima uji: {count}.",
       "test_title": "Notifikasi berfungsi",
       "this_browser": "Terima panggilan di peramban ini saat tidak ada tab yang terbuka",
-      "unsupported": "Peramban ini tidak dapat menerima notifikasi push."
+      "unsupported": "Peramban ini tidak dapat menerima notifikasi push.",
+      "voicemail_body": "Buka NeoPBX untuk mendengarkannya.",
+      "voicemail_title": "Pesan suara baru"
     },
     "push_call": {
       "ended": "Panggilan yang kamu buka sudah berakhir.",

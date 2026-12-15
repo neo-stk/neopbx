@@ -12004,7 +12004,9 @@
       "test_sent": "Browser, die den Test bekommen haben: {count}.",
       "test_title": "Benachrichtigungen funktionieren",
       "this_browser": "Anrufe in diesem Browser bekommen, wenn kein Tab offen ist",
-      "unsupported": "Dieser Browser kann keine Push-Benachrichtigungen bekommen."
+      "unsupported": "Dieser Browser kann keine Push-Benachrichtigungen bekommen.",
+      "voicemail_body": "Öffne NeoPBX, um sie anzuhören.",
+      "voicemail_title": "Neue Voicemail"
     },
     "push_call": {
       "ended": "Der geöffnete Anruf ist schon beendet.",

@@ -478,6 +478,17 @@ describe('the service worker', () => {
 		// The tag of the page's own notice of it (caller/fax.svelte.ts): one replaces the other
 		expect(fax.options.tag).toBe('neopbx-fax-41');
 		expect((fax.options.data as { url: string }).url).toBe('/phone/fax?fax=41');
+		// A new voicemail message (#1531): no caller, and the Voicemail tab
+		const voicemail = notificationFor(
+			readPush({ type: 'voicemail', message_id: '77', at: '2026-12-05T09:00:00.000Z' })!,
+			ENGLISH_TEXTS,
+			'/',
+			'/i.png'
+		);
+		expect(voicemail.title).toBe('New voicemail');
+		expect(voicemail.options.body).toBe('Open NeoPBX to listen to it.');
+		expect(voicemail.options.tag).toBe('neopbx-voicemail-77');
+		expect((voicemail.options.data as { url: string }).url).toBe('/phone/voicemail');
 		expect(readPush({ type: 'other' })).toBeNull();
 		expect(readPush('nonsense')).toBeNull();
 	});

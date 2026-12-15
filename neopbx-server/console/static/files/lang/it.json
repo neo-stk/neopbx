@@ -12004,7 +12004,9 @@
       "test_sent": "Browser che hanno ricevuto la prova: {count}.",
       "test_title": "Le notifiche funzionano",
       "this_browser": "Ricevi le chiamate in questo browser quando nessuna scheda è aperta",
-      "unsupported": "Questo browser non può ricevere notifiche push."
+      "unsupported": "Questo browser non può ricevere notifiche push.",
+      "voicemail_body": "Apri NeoPBX per ascoltarlo.",
+      "voicemail_title": "Nuovo messaggio in segreteria"
     },
     "push_call": {
       "ended": "La chiamata che hai aperto è terminata.",

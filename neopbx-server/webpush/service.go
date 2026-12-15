@@ -369,7 +369,8 @@ func (s *Service) Delete(ctx context.Context, tx *store.Tx, id int64) error {
 type Message struct {
 	// Type is "call" (a call rings), "missed" (it stopped ringing and
 	// nobody took it), "chat" (a conversation has a new message; package
-	// chat), "fax" (a fax arrived; package fax) or "test".
+	// chat), "fax" (a fax arrived; package fax), "voicemail" (a new
+	// message in a voicemail box) or "test".
 	Type   string `json:"type"`
 	CallID string `json:"call_id,omitempty"`
 	// ConversationID is the chat conversation of a "chat" message. Such a
@@ -382,6 +383,9 @@ type Message struct {
 	// FaxID names the fax of a "fax" message (a fax arrived in a box the
 	// person reads). Such a message names no sender, number or subject.
 	FaxID string `json:"fax_id,omitempty"`
+	// MessageID names the message of a "voicemail" message (a new
+	// message in a box the person reads). Such a message names no caller.
+	MessageID string `json:"message_id,omitempty"`
 	// AsFax marks a "missed" message of a call fax detection took from the
 	// ringing phones and that brought no page: the notification says it
 	// sounded like a fax machine.
@@ -403,6 +407,9 @@ type Result struct {
 	Gone bool
 	Err  error
 }
+
+// DB is the service's store.
+func (s *Service) DB() *store.DB { return s.o.DB }
 
 // On reports whether pushes to browsers are on for the server
 // (webcaller.push, "Push incoming calls to browsers without an open tab");

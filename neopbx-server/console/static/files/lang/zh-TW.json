@@ -12004,7 +12004,9 @@
       "test_sent": "收到測試的瀏覽器：{count}。",
       "test_title": "通知運作正常",
       "this_browser": "沒有開啟分頁時在此瀏覽器接收來電",
-      "unsupported": "此瀏覽器無法接收推播通知。"
+      "unsupported": "此瀏覽器無法接收推播通知。",
+      "voicemail_body": "開啟 NeoPBX 收聽。",
+      "voicemail_title": "新語音留言"
     },
     "push_call": {
       "ended": "你開啟的通話已結束。",

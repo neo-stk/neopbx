@@ -12004,7 +12004,9 @@
       "test_sent": "Nettlesere som fikk testen: {count}.",
       "test_title": "Varsler fungerer",
       "this_browser": "Få samtaler i denne nettleseren når ingen fane er åpen",
-      "unsupported": "Denne nettleseren kan ikke få push-varsler."
+      "unsupported": "Denne nettleseren kan ikke få push-varsler.",
+      "voicemail_body": "Åpne NeoPBX for å lytte til den.",
+      "voicemail_title": "Ny talepost"
     },
     "push_call": {
       "ended": "Samtalen du åpnet, er allerede avsluttet.",
