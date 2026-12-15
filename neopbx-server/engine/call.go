@@ -254,6 +254,10 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
+	// callerFor is the extension the caller calls for (setCaller), also
+	// when the caller's leg is no device of it, such as a meeting's
+	// dial-out (CallerExtensionID).
+	callerFor string
 	// trunks counts the call against the trunks and departments its
 	// legs use, for the call limits.
 	trunk     string
@@ -428,6 +432,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 
 // setCaller fills the caller's side of the record from its device.
 func (c *Call) setCaller(dev Device, from Extension) {
+	c.callerFor = from.ID
 	c.caller.Device = dev
 	c.rec.From.DeviceID = dev.ID
 	c.rec.From.ExtensionID = dev.ExtensionID
@@ -595,6 +600,23 @@ func (c *Call) syncLeg(l *Leg) {
 }
 
 // Engine-facing helpers for applications.
+
+// CallerExtensionID is the extension the caller calls for: the caller
+// device's extension, or for a caller from an endpoint that is no device
+// (a meeting's dial-out, CallFromEndpoint) the extension it was started
+// for. It is "" for a caller from outside.
+func (c *Call) CallerExtensionID() string {
+	if c.caller == nil || c.caller.Trunk != "" {
+		return ""
+	}
+	if ext := c.caller.Device.ExtensionID; ext != "" {
+		return ext
+	}
+	if c.caller.Device.ID == "" {
+		return c.callerFor
+	}
+	return ""
+}
 
 // Caller returns the caller's leg.
 func (c *Call) Caller() *Leg { return c.caller }
