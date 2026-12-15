@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Fișierul este prea mare pentru a fi trimis prin fax.",
     "fax_upload_too_many_pages": "Fișierul are prea multe pagini, sau o pagină prea mare, pentru a fi trimis prin fax.",
     "fax_upload_unsupported": "Trimite un PDF sau o imagine: PNG, JPEG, GIF, WebP, BMP sau TIFF.",
-    "feature_code_invalid": "Un cod de apelare începe cu * sau #, are între 2 și 8 caractere și nu poate fi începutul altui cod. Nu poate fi un număr de urgență și nu poate începe cu codul care îți ascunde numărul.",
+    "feature_code_invalid": "Un cod de apelare începe cu * sau #, are între 2 și 8 caractere și nu poate fi începutul altui cod. Nu poate fi un număr de urgență și nu poate începe cu un cod care îți ascunde sau îți afișează numărul.",
     "feature_code_not_found": "Acest cod de apelare nu există.",
     "feature_code_taken": "Altă funcție folosește deja acest cod de apelare.",
     "field_required": "Lipsește un câmp obligatoriu.",

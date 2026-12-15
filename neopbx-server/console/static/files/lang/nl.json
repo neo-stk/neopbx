@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Het bestand is te groot om als fax te versturen.",
     "fax_upload_too_many_pages": "Het bestand heeft te veel pagina's, of een te grote pagina, om als fax te versturen.",
     "fax_upload_unsupported": "Verstuur een pdf of een afbeelding: PNG, JPEG, GIF, WebP, BMP of TIFF.",
-    "feature_code_invalid": "Een kiescode begint met * of #, heeft 2 tot 8 tekens en mag geen andere code inleiden. Hij mag geen alarmnummer zijn en niet beginnen met de code die je nummer verbergt.",
+    "feature_code_invalid": "Een kiescode begint met * of #, heeft 2 tot 8 tekens en mag geen andere code inleiden. Hij mag geen alarmnummer zijn en niet beginnen met een code die je nummer verbergt of toont.",
     "feature_code_not_found": "Deze kiescode bestaat niet.",
     "feature_code_taken": "Een andere functie gebruikt deze kiescode al.",
     "field_required": "Er ontbreekt een verplicht veld.",

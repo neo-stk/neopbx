@@ -338,9 +338,9 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 }
 
 // A feature code is never an emergency number in any form, nor a number
-// after the prefix that hides the caller's number: the engine takes those
-// first, so the code would never run and dialling it would call the
-// emergency services (#1235). The emergency numbers are the test plan's
+// after a code that hides or shows the caller's number (#1233): the engine
+// takes those first, so the code would never run and dialling it would
+// call the emergency services or a number (#1235). The emergency numbers are the test plan's
 // country's (Germany: 110, 112).
 func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
@@ -356,7 +356,8 @@ func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
 			t.Fatal("no *31")
 		}
 		for code, want := range map[string]error{"*31#112": forwarding.ErrFeatureCodeInvalid, "*31#110": forwarding.ErrFeatureCodeInvalid,
-			"#31#112": forwarding.ErrFeatureCodeInvalid, "#31#5": forwarding.ErrFeatureCodeInvalid, "*31#5": nil} {
+			"#31#112": forwarding.ErrFeatureCodeInvalid, "#31#5": forwarding.ErrFeatureCodeInvalid, "*31#5": forwarding.ErrFeatureCodeInvalid,
+			"*39#5": nil} {
 			r := away
 			r.Code = code
 			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, want) {

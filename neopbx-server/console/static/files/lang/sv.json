@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Filen är för stor för att skickas som fax.",
     "fax_upload_too_many_pages": "Filen har för många sidor, eller en för stor sida, för att skickas som fax.",
     "fax_upload_unsupported": "Skicka en pdf eller en bild: PNG, JPEG, GIF, WebP, BMP eller TIFF.",
-    "feature_code_invalid": "En kod börjar med * eller #, har 2 till 8 tecken och får inte inleda en annan kod. Den får inte vara ett nödnummer eller börja med koden som döljer ditt nummer.",
+    "feature_code_invalid": "En kod börjar med * eller #, har 2 till 8 tecken och får inte inleda en annan kod. Den får inte vara ett nödnummer eller börja med en kod som döljer eller visar ditt nummer.",
     "feature_code_not_found": "Den här koden finns inte.",
     "feature_code_taken": "En annan funktion använder redan den här koden.",
     "field_required": "Ett obligatoriskt fält saknas.",

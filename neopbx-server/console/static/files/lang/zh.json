@@ -497,7 +497,7 @@
     "fax_upload_too_large": "文件太大，无法作为传真发送。",
     "fax_upload_too_many_pages": "文件页数太多或页面太大，无法作为传真发送。",
     "fax_upload_unsupported": "请发送 PDF 或图片：PNG、JPEG、GIF、WebP、BMP 或 TIFF。",
-    "feature_code_invalid": "拨号代码以 * 或 # 开头，长 2 到 8 个字符，且不能是其他代码的开头。 它不能是紧急号码，也不能以隐藏号码的代码开头。",
+    "feature_code_invalid": "拨号代码以 * 或 # 开头，长 2 到 8 个字符，且不能是其他代码的开头。 它不能是紧急号码，也不能以隐藏或显示号码的代码开头。",
     "feature_code_not_found": "此拨号代码不存在。",
     "feature_code_taken": "其他功能已在使用此拨号代码。",
     "field_required": "缺少必填字段。",

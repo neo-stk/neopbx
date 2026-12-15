@@ -30,12 +30,15 @@ func TestCleanNumberKeepsEveryEmergencyForm(t *testing.T) {
 }
 
 func TestCleanNumberRefusesAPlusElsewhere(t *testing.T) {
-	for _, s := range []string{"", "+", "12+34", "3652+3317", "++4930", "+49+30", "112a", "#31#++49112"} {
+	for _, s := range []string{"", "+", "12+34", "3652+3317", "++4930", "+49+30", "112a", "#31#++49112", ",5", "03023125100,5p", "0302312510a,5"} {
 		if got := CleanNumber(s); got != "" {
 			t.Errorf("CleanNumber(%q) = %q, want refused", s, got)
 		}
 	}
-	for s, want := range map[string]string{"tel:+49 30 23125 100": "+493023125100", "201": "201", "*31#+33 112": "*31#+33112"} {
+	for s, want := range map[string]string{"tel:+49 30 23125 100": "+493023125100", "201": "201", "*31#+33 112": "*31#+33112",
+		// URI parameters, tones and a send key (#1234).
+		"tel:+49 30 23125 100;ext=5": "+493023125100", "030 23125 100,,5": "03023125100,,5", "030 23125 100 x 5": "03023125100,5",
+		"112;phone-context=+49": "112", "*30#": "*30#", "112,1": "112,1"} {
 		if got := CleanNumber(s); got != want {
 			t.Errorf("CleanNumber(%q) = %q, want %q", s, got, want)
 		}

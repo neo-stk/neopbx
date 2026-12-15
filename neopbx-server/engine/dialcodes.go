@@ -150,9 +150,16 @@ func (e *Engine) emergencyNumber(ctx context.Context, number string) bool {
 	return ok
 }
 
+// isEmergencyNumber is emergencyNumber with its own deadline.
+func (e *Engine) isEmergencyNumber(number string) bool {
+	ctx, cancel := e.command()
+	defer cancel()
+	return e.emergencyNumber(ctx, number)
+}
+
 // featureCall runs a dialled feature code. It reports false when the
-// number is no feature code: an emergency number or a number with the
-// anonymous prefix never is.
+// number is no feature code: an emergency number or a number after a code
+// that hides or shows the caller's number never is.
 func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string) bool {
 	if e.cfg.DialCodes == nil {
 		return false
@@ -163,7 +170,7 @@ func (e *Engine) featureCall(c *Call, dev Device, from Extension, number string)
 		return false
 	}
 	if r, err := e.routing(ctx); err == nil && r != nil && r.Plan != nil {
-		if _, ok := r.Plan.StripAnonymous(number); ok {
+		if _, _, ok := r.Plan.StripPresentation(number); ok {
 			return false
 		}
 	}

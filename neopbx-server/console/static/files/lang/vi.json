@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Tệp quá lớn để gửi dạng fax.",
     "fax_upload_too_many_pages": "Tệp có quá nhiều trang, hoặc một trang quá lớn, để gửi dạng fax.",
     "fax_upload_unsupported": "Gửi PDF hoặc hình ảnh: PNG, JPEG, GIF, WebP, BMP hoặc TIFF.",
-    "feature_code_invalid": "Mã quay số bắt đầu bằng * hoặc #, dài 2 đến 8 ký tự và không được là phần đầu của mã khác. Mã không được là số khẩn cấp hoặc bắt đầu bằng mã ẩn số của bạn.",
+    "feature_code_invalid": "Mã quay số bắt đầu bằng * hoặc #, dài 2 đến 8 ký tự và không được là phần đầu của mã khác. Mã không được là số khẩn cấp hoặc bắt đầu bằng mã ẩn hoặc hiện số của bạn.",
     "feature_code_not_found": "Mã quay số này không tồn tại.",
     "feature_code_taken": "Một tính năng khác đã dùng mã quay số này.",
     "field_required": "Thiếu một trường bắt buộc.",

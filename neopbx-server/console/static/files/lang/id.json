@@ -497,7 +497,7 @@
     "fax_upload_too_large": "File terlalu besar untuk dikirim sebagai faks.",
     "fax_upload_too_many_pages": "File memiliki terlalu banyak halaman, atau halaman yang terlalu besar, untuk dikirim sebagai faks.",
     "fax_upload_unsupported": "Kirim PDF atau gambar: PNG, JPEG, GIF, WebP, BMP, atau TIFF.",
-    "feature_code_invalid": "Kode panggil diawali * atau #, berisi 2 sampai 8 karakter, dan tidak boleh menjadi awal kode lain. Kode tidak boleh berupa nomor darurat atau diawali kode yang menyembunyikan nomor Anda.",
+    "feature_code_invalid": "Kode panggil diawali * atau #, berisi 2 sampai 8 karakter, dan tidak boleh menjadi awal kode lain. Kode tidak boleh berupa nomor darurat atau diawali kode yang menyembunyikan atau menampilkan nomor Anda.",
     "feature_code_not_found": "Kode panggil ini tidak ada.",
     "feature_code_taken": "Fitur lain sudah memakai kode panggil ini.",
     "field_required": "Ada kolom wajib yang kosong.",

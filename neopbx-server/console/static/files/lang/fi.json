@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Tiedosto on liian suuri faksina lähetettäväksi.",
     "fax_upload_too_many_pages": "Tiedostossa on liian monta sivua tai liian suuri sivu faksina lähetettäväksi.",
     "fax_upload_unsupported": "Lähetä PDF tai kuva: PNG, JPEG, GIF, WebP, BMP tai TIFF.",
-    "feature_code_invalid": "Valintakoodi alkaa merkillä * tai #, siinä on 2–8 merkkiä, eikä se saa olla toisen koodin alku. Se ei voi olla hätänumero eikä alkaa koodilla, joka piilottaa numerosi.",
+    "feature_code_invalid": "Valintakoodi alkaa merkillä * tai #, siinä on 2–8 merkkiä, eikä se saa olla toisen koodin alku. Se ei voi olla hätänumero eikä alkaa koodilla, joka piilottaa tai näyttää numerosi.",
     "feature_code_not_found": "Tätä valintakoodia ei ole.",
     "feature_code_taken": "Toinen toiminto käyttää jo tätä valintakoodia.",
     "field_required": "Pakollinen kenttä puuttuu.",

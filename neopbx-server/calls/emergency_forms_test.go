@@ -43,6 +43,14 @@ var emergencyForms = map[string]string{
 	"*31#0049%20110": "110",
 	// Any host after the number.
 	"sip:+49112@elsewhere.invalid": "112",
+	// Tones after the number, URI parameters and a phone's send key
+	// (#1234).
+	"112,1":                 "112",
+	"0049112,,5":            "112",
+	"112x5":                 "112",
+	"112;phone-context=+49": "112",
+	"112%23":                "112",
+	"*31#110%23":            "110",
 }
 
 func emergencyFormsSetup(noEngine bool) calls.Setup {
@@ -105,7 +113,7 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 		// E.164 without its plus is a local number with an area code.
 		"49112", "490110",
 		// Something that is no separator, and two codes before 112.
-		"11x2", "112,1", "#31#*31#112"}
+		"11x2", "11,2", "112a", "112%23%23", "#31#*31#112"}
 	for _, mode := range []string{"engine", "failsafe"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()

@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Le fichier est trop volumineux pour être envoyé par fax.",
     "fax_upload_too_many_pages": "Le fichier a trop de pages, ou une page trop grande, pour être envoyé par fax.",
     "fax_upload_unsupported": "Envoyez un PDF ou une image : PNG, JPEG, GIF, WebP, BMP ou TIFF.",
-    "feature_code_invalid": "Un code de numérotation commence par * ou #, a de 2 à 8 caractères et ne doit pas commencer un autre code. Il ne peut pas être un numéro d'urgence ni commencer par le code qui masque votre numéro.",
+    "feature_code_invalid": "Un code de numérotation commence par * ou #, a de 2 à 8 caractères et ne doit pas commencer un autre code. Il ne peut pas être un numéro d'urgence ni commencer par un code qui masque ou affiche votre numéro.",
     "feature_code_not_found": "Ce code de numérotation n'existe pas.",
     "feature_code_taken": "Une autre fonction utilise déjà ce code de numérotation.",
     "field_required": "Un champ obligatoire manque.",

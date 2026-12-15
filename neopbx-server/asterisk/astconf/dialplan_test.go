@@ -172,22 +172,35 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		digits := filterChars(numbering.EmergencyDigits)
 		seps := filterChars(numbering.EmergencySeparators)
 		raw := "${" + failsafeVar + "}"
+		num := "${" + dialledVar + "}"
 		want := []string{
-			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:,x)})",
-			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + raw + ")})",
-			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + raw + ")})} != ${LEN(" + raw + ")}]?refuse)",
-			"same => n,GotoIf($[${LEN(${" + dialledVar + "})} = 0 | ${LEN(${" + dialledVar + "})} = ${LEN(" + raw + ")}]?refuse)",
-			"same => n,Goto(" + FailsafeDeviceContext + ",${" + dialledVar + "},1)",
+			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:X,x)})",
+			"same => n,Set(" + dialledVar + "=" + raw + ")",
+			"same => n,Set(" + dialledVar + "=${SHIFT(" + dialledVar + ",x)})",
+			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + num + ")})} != ${LEN(" + num + ")}]?refuse)",
+			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + num + ")})",
+			`same => n,Set(` + dialledVar + `=${` + dialledVar + `:0:$[${LEN(` + num + `)} - ${REGEX("[0-9]#$" ` + num + `)}]})`,
+			"same => n,GotoIf($[${LEN(" + num + ")} = 0 | ${LEN(" + num + ")} = ${LEN(" + raw + ")}]?refuse)",
+			"same => n,Goto(" + FailsafeDeviceContext + "," + num + ",1)",
 			"same => n(refuse),Hangup(34)",
 		}
 		if !slices.Equal(rest, want) {
 			t.Errorf("%s: the failsafe's second try is\n%s\nwant\n%s", country, strings.Join(rest, "\n"), strings.Join(want, "\n"))
 		}
 		// A comma or colon would split Goto's arguments ("112,1" to 112):
-		// both become an x, which the failsafe refuses.
-		if strings.ContainsAny(numbering.EmergencyDigits+numbering.EmergencySeparators, "x,:") ||
-			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:,x)},1)") {
+		// both become an x, as does an X, and the failsafe ends the number
+		// at the first x. Asterisk drops what follows a semicolon
+		// (ignore_uri_user_options). So the number ends at exactly the
+		// bytes where the engine ends it (numbering.NumberEnds).
+		if strings.ContainsAny(numbering.EmergencyDigits+numbering.EmergencySeparators, "x,:X;") ||
+			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:X,x)},1)") {
 			t.Errorf("%s: the device context hands a dialled string with a comma to the failsafe as it is", country)
+		}
+		if ends := ",:X" + "x" + ";"; len(ends) != len(numbering.NumberEnds) || strings.Trim(numbering.NumberEnds, ends) != "" {
+			t.Errorf("the engine ends a number at %q, the failsafe at %q", numbering.NumberEnds, ends)
+		}
+		if !strings.Contains(renderPJSIP(cfg).b.String(), "\nignore_uri_user_options = yes\n") {
+			t.Error("Asterisk keeps URI parameters after a semicolon in the dialled number")
 		}
 		if decodeFilter(t, digits) != numbering.EmergencyDigits || decodeFilter(t, seps) != numbering.EmergencySeparators {
 			t.Errorf("%s: FILTER keeps other bytes than numbering", country)
@@ -198,14 +211,24 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 			b := byte(c)
 			kept := strings.IndexByte(numbering.EmergencyDigits, b) >= 0
 			dropped := strings.IndexByte(numbering.EmergencySeparators, b) >= 0
+			ends := strings.IndexByte(numbering.NumberEnds, b) >= 0
 			key, ok := numbering.EmergencyKey("1" + string([]byte{b}) + "2")
 			switch {
 			case kept && (!ok || key != "1"+string([]byte{b})+"2"):
 				t.Errorf("byte %#x is kept by FILTER, not by EmergencyKey", b)
 			case dropped && (!ok || key != "12"):
 				t.Errorf("byte %#x is dropped by the failsafe, not by EmergencyKey", b)
-			case !kept && !dropped && ok:
+			case ends && (!ok || key != "1"):
+				t.Errorf("byte %#x ends the number in the failsafe, not in EmergencyKey", b)
+			case !kept && !dropped && !ends && ok:
 				t.Errorf("byte %#x is refused by the failsafe, not by EmergencyKey", b)
+			}
+		}
+		// The failsafe drops a # after the last digit, and only there, as
+		// EmergencyKey does.
+		for in, want := range map[string]string{"12#": "12", "*#": "*#", "12##": "12##", "#": "#", "1#2": "1#2"} {
+			if key, ok := numbering.EmergencyKey(in); !ok || key != want {
+				t.Errorf("EmergencyKey(%q) = %q, want %q as the failsafe's REGEX [0-9]#$ reads it", in, key, want)
 			}
 		}
 	}

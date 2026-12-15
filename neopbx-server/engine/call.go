@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // LegRole says what a leg is in its call.
@@ -428,12 +429,16 @@ func (c *Call) setCaller(dev Device, from Extension) {
 // routeNumber places a call of a device to a dialled number: an internal
 // number, an emergency number or an outside number, as Decide says.
 func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string, anonymous bool) {
+	dialled, tones, _ := numbering.SplitDialled(number)
 	if e.isHelpLine(number) {
 		c.markHelpLine()
 	} else {
-		c.rec.To = Party{Number: number}
+		c.rec.To = Party{Number: dialled}
 	}
-	if !anonymous && e.featureCall(c, dev, from, number) {
+	// A dial code is matched as dialled, then without a phone's send key
+	// ("*30#"). Neither is ever an emergency number.
+	if !anonymous && (e.featureCall(c, dev, from, number) ||
+		dialled != number && tones == "" && !e.isEmergencyNumber(number) && e.featureCall(c, dev, from, dialled)) {
 		return
 	}
 	ctx, cancel := e.command()

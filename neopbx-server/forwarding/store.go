@@ -1135,9 +1135,9 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 		return ErrFeatureCodeInvalid
 	}
 	// The engine takes an emergency number in any of its forms before any
-	// dial code (#1235), and a number after the prefix that hides the
-	// caller's number never runs one: such a code would never run, and
-	// dialling it would call the emergency services.
+	// dial code (#1235), and a number after a code that hides or shows the
+	// caller's number (#31#, *31#) never runs one: such a code would never
+	// run, and dialling it would call the emergency services or a number.
 	plan, err := calling.Plan(ctx, tx)
 	if err != nil {
 		return err
@@ -1145,7 +1145,7 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 	if _, emergency := plan.Emergency(c.Code); emergency {
 		return ErrFeatureCodeInvalid
 	}
-	if _, hidden := plan.StripAnonymous(c.Code); hidden {
+	if _, _, presentation := plan.StripPresentation(c.Code); presentation {
 		return ErrFeatureCodeInvalid
 	}
 	all, err := ListFeatureCodes(ctx, tx)

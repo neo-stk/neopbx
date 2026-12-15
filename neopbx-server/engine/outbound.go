@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -144,6 +146,9 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	}
 	if leg.State == LegUp && !leg.Gone {
 		c.Connect(leg)
+		if !o.emergency && !c.ended {
+			c.sendTones(leg, o.d.Tones)
+		}
 		return
 	}
 	if !leg.Gone && leg.DialStatus.Final() && leg.DialStatus != asterisk.DialAnswer {
@@ -179,6 +184,40 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		}
 		c.GiveUp(OutcomeUnavailable, cause)
 	}
+}
+
+// TonePause is how long a comma in the tones after a number waits, as
+// phones pause for one.
+const TonePause = 2 * time.Second
+
+// sendTones sends the tones dialled after the number to an answered
+// outside leg: each comma waits TonePause, then the digits up to the next
+// comma go out. The engine's timers do the waiting, so both sides keep
+// hearing each other meanwhile. Nothing is sent once the leg has left the
+// call or the call has ended.
+func (c *Call) sendTones(leg *Leg, tones string) {
+	rest := strings.TrimLeft(tones, ",")
+	if rest == "" {
+		return
+	}
+	wait := time.Duration(len(tones)-len(rest)) * TonePause
+	digits := rest
+	rest = ""
+	if i := strings.IndexByte(digits, ','); i >= 0 {
+		digits, rest = digits[:i], digits[i:]
+	}
+	c.e.after(wait, func() {
+		if c.ended || leg.Gone || !slices.Contains(c.parties, leg) {
+			return
+		}
+		ch := leg.Channel
+		if err := c.Do("send tones", func(ctx context.Context, p asterisk.Port) error {
+			return p.SendDTMF(ctx, ch, asterisk.DTMF{Digits: digits})
+		}); err != nil {
+			return
+		}
+		c.sendTones(leg, rest)
+	})
 }
 
 // Timer ends the ringing when the outbound ring time is up.

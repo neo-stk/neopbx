@@ -497,7 +497,7 @@
     "fax_upload_too_large": "O arquivo é grande demais para enviar como fax.",
     "fax_upload_too_many_pages": "O arquivo tem páginas demais, ou uma página grande demais, para enviar como fax.",
     "fax_upload_unsupported": "Envie um PDF ou uma imagem: PNG, JPEG, GIF, WebP, BMP ou TIFF.",
-    "feature_code_invalid": "Um código de marcação começa com * ou #, tem de 2 a 8 caracteres e não pode iniciar outro código. Não pode ser um número de emergência nem começar pelo código que oculta o seu número.",
+    "feature_code_invalid": "Um código de marcação começa com * ou #, tem de 2 a 8 caracteres e não pode iniciar outro código. Não pode ser um número de emergência nem começar por um código que oculta ou mostra o seu número.",
     "feature_code_not_found": "Este código de marcação não existe.",
     "feature_code_taken": "Outra função já usa este código de marcação.",
     "field_required": "Falta um campo obrigatório.",
