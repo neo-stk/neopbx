@@ -57,6 +57,28 @@ typedef PackageInstaller = Future<bool> Function(File package, String kind, AppV
   ],
 );
 
+/// Puts [package] in the place of the AppImage at [target]: a new file of
+/// its own beside it, checked after the copy, made executable (755), then
+/// moved over the old one in one step. The target must be a plain file, not
+/// a link (which would replace whatever it points to).
+Future<void> replaceAppImage(File package, String target) async {
+  if (target.isEmpty || FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.file) {
+    throw const FileSystemException('the AppImage is not a plain file');
+  }
+  final next = File('$target.update-${DateTime.now().microsecondsSinceEpoch}');
+  await next.create(exclusive: true);
+  try {
+    await package.openRead().pipe(next.openWrite());
+    if (await next.length() != await package.length()) throw const FileSystemException('copy');
+    final chmod = await Process.run('/bin/chmod', ['755', next.path]);
+    if (chmod.exitCode != 0) throw const FileSystemException('chmod');
+    await next.rename(target);
+  } on Object {
+    if (next.existsSync()) await next.delete();
+    rethrow;
+  }
+}
+
 /// Starts a downloaded package the way its kind installs, and answers
 /// whether the app should quit for it. [hidden]: the app comes back in the
 /// tray, as it was.
@@ -105,23 +127,7 @@ Future<bool> installPackage(File package, String kind, AppVersion version, {bool
     case 'appimage':
       // The new AppImage takes the old one's place; the next start runs it.
       final target = Platform.environment['APPIMAGE'] ?? '';
-      if (target.isEmpty || FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.file) {
-        throw const FileSystemException('the AppImage is not a plain file');
-      }
-      // A new file of its own beside it, checked after the copy, then
-      // moved over the old one in one step.
-      final next = File('$target.update-${DateTime.now().microsecondsSinceEpoch}');
-      await next.create(exclusive: true);
-      try {
-        await package.openRead().pipe(next.openWrite());
-        if (await next.length() != await package.length()) throw const FileSystemException('copy');
-        final chmod = await Process.run('chmod', ['755', next.path]);
-        if (chmod.exitCode != 0) throw const FileSystemException('chmod');
-        await next.rename(target);
-      } on Object {
-        if (next.existsSync()) await next.delete();
-        rethrow;
-      }
+      await replaceAppImage(package, target);
       // Started once this app has quit: started before, it would hand its start to the app still running
       final (shell, args) = appImageRestart(pid, target, hidden: hidden);
       await Process.start(shell, args, mode: ProcessStartMode.detached);

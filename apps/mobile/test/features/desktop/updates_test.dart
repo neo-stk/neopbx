@@ -865,6 +865,23 @@ void main() {
     expect(installKind(executable: exe, environment: const {}), isNull);
   });
 
+  test('the new AppImage replaces a plain file only, and is made executable', () async {
+    final dir = await Directory.systemTemp.createTemp('neopbx-appimage-replace');
+    addTearDown(() => dir.delete(recursive: true));
+    final package = File('${dir.path}/new.AppImage')..writeAsStringSync('new build');
+    final old = File('${dir.path}/NeoPBX.AppImage')..writeAsStringSync('old build');
+    await Process.run('chmod', ['600', old.path]);
+    await replaceAppImage(package, old.path);
+    expect(old.readAsStringSync(), 'new build');
+    expect(old.statSync().mode & 0x1ff, 0x1ed, reason: '755');
+    expect(dir.listSync().map((e) => e.uri.pathSegments.last).toSet(), {'new.AppImage', 'NeoPBX.AppImage'});
+    // A link in its place: nothing it points to is replaced
+    final elsewhere = File('${dir.path}/elsewhere')..writeAsStringSync('not the app');
+    final link = Link('${dir.path}/Linked.AppImage')..createSync(elsewhere.path);
+    await expectLater(replaceAppImage(package, link.path), throwsA(isA<FileSystemException>()));
+    expect(elsewhere.readAsStringSync(), 'not the app');
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+
   test('a new AppImage starts only once the app it replaces has ended', () async {
     final dir = await Directory.systemTemp.createTemp('neopbx-appimage');
     addTearDown(() => dir.delete(recursive: true));
