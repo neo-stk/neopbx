@@ -2637,7 +2637,8 @@
         "call_language": "ngôn ngữ cuộc gọi",
         "call_seconds": "số giây cuộc gọi",
         "caller_name": "tên người gọi",
-        "caller_number": "số người gọi"
+        "caller_number": "số người gọi",
+        "caller_original": "số máy bắt đầu cuộc gọi"
       },
       "view_map": "Bản đồ",
       "view_story": "Trình tự",

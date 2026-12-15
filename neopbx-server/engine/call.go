@@ -73,6 +73,13 @@ type Leg struct {
 	// bargeInto is the call a snoop channel speaks into (a barge), ""
 	// for every other leg.
 	bargeInto string
+	// anonymous: the outside caller of this leg hid their number; it
+	// stays hidden wherever the leg goes (Call.LineCaller). e164 is the
+	// outside number of a trunk leg in E.164, mobileOf the extension whose
+	// own mobile the leg rang (TrunkChoice.MobileOf).
+	anonymous bool
+	e164      string
+	mobileOf  Extension
 	call      *Call
 	bridge    asterisk.BridgeID
 	index     int // position in the call record's Legs

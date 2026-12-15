@@ -2637,7 +2637,8 @@
         "call_language": "opkaldets sprog",
         "call_seconds": "opkaldets sekunder",
         "caller_name": "den opkaldendes navn",
-        "caller_number": "den opkaldendes nummer"
+        "caller_number": "den opkaldendes nummer",
+        "caller_original": "nummeret, opkaldet startede fra"
       },
       "view_map": "Kort",
       "view_story": "Forløb",

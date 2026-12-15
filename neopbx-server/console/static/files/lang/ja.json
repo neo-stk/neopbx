@@ -2637,7 +2637,8 @@
         "call_language": "通話の言語",
         "call_seconds": "通話の秒数",
         "caller_name": "発信者の名前",
-        "caller_number": "発信者の番号"
+        "caller_number": "発信者の番号",
+        "caller_original": "通話を始めた番号"
       },
       "view_map": "マップ",
       "view_story": "流れ",

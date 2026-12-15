@@ -2637,7 +2637,8 @@
         "call_language": "aramanın dili",
         "call_seconds": "aramanın saniyeleri",
         "caller_name": "arayanın adı",
-        "caller_number": "arayanın numarası"
+        "caller_number": "arayanın numarası",
+        "caller_original": "aramanın başladığı numara"
       },
       "view_map": "Harita",
       "view_story": "Akış sırası",

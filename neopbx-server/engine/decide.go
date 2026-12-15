@@ -65,6 +65,10 @@ type TrunkChoice struct {
 	// the caller's company may use, and the emergency service may see its
 	// number (decision P71).
 	LastResort bool
+	// MobileOf is the extension whose own mobile the leg rings ("my
+	// mobile"): flows, voicemail and webhooks name that extension as the
+	// party, never the private number (Call.LineCaller).
+	MobileOf Extension
 }
 
 // Decision is what happens to a number one extension dials.

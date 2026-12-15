@@ -2637,7 +2637,8 @@
         "call_language": "de taal van het gesprek",
         "call_seconds": "de seconden van het gesprek",
         "caller_name": "de naam van de beller",
-        "caller_number": "het nummer van de beller"
+        "caller_number": "het nummer van de beller",
+        "caller_original": "het nummer waarvan de oproep kwam"
       },
       "view_map": "Kaart",
       "view_story": "Verloop",

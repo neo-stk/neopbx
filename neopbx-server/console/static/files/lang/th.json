@@ -2637,7 +2637,8 @@
         "call_language": "ภาษาของสาย",
         "call_seconds": "วินาทีของสาย",
         "caller_name": "ชื่อผู้โทร",
-        "caller_number": "หมายเลขผู้โทร"
+        "caller_number": "หมายเลขผู้โทร",
+        "caller_original": "หมายเลขที่เริ่มการโทร"
       },
       "view_map": "แผนที่",
       "view_story": "ลำดับ",

@@ -2637,7 +2637,8 @@
         "call_language": "a hívás nyelve",
         "call_seconds": "a hívás másodpercei",
         "caller_name": "a hívó neve",
-        "caller_number": "a hívó száma"
+        "caller_number": "a hívó száma",
+        "caller_original": "a szám, ahonnan a hívás indult"
       },
       "view_map": "Térkép",
       "view_story": "Menet",

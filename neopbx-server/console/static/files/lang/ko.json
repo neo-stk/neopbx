@@ -2637,7 +2637,8 @@
         "call_language": "통화 언어",
         "call_seconds": "통화 초",
         "caller_name": "발신자 이름",
-        "caller_number": "발신자 번호"
+        "caller_number": "발신자 번호",
+        "caller_original": "통화를 시작한 번호"
       },
       "view_map": "지도",
       "view_story": "흐름 순서",

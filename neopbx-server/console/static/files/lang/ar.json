@@ -2637,7 +2637,8 @@
         "call_language": "لغة المكالمة",
         "call_seconds": "ثواني المكالمة",
         "caller_name": "اسم المتصل",
-        "caller_number": "رقم المتصل"
+        "caller_number": "رقم المتصل",
+        "caller_original": "الرقم الذي بدأت منه المكالمة"
       },
       "view_map": "الخريطة",
       "view_story": "المجرى",

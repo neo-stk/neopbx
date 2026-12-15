@@ -2637,7 +2637,8 @@
         "call_language": "कॉल की भाषा",
         "call_seconds": "कॉल के सेकंड",
         "caller_name": "कॉल करने वाले का नाम",
-        "caller_number": "कॉल करने वाले का नंबर"
+        "caller_number": "कॉल करने वाले का नंबर",
+        "caller_original": "वह नंबर जिससे कॉल शुरू हुई"
       },
       "view_map": "मैप",
       "view_story": "क्रम",

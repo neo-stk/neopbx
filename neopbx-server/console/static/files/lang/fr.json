@@ -2637,7 +2637,8 @@
         "call_language": "la langue de l'appel",
         "call_seconds": "les secondes de l'appel",
         "caller_name": "le nom de l'appelant",
-        "caller_number": "le numéro de l'appelant"
+        "caller_number": "le numéro de l'appelant",
+        "caller_original": "le numéro d'où l'appel est parti"
       },
       "view_map": "Carte",
       "view_story": "Déroulé",
