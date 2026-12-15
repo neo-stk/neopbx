@@ -214,7 +214,6 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 	}
 }
 
-
 // lineDigits are the digits a line takes off in the strings the agreement
 // test builds: 7s, and the digits that make the line run into a code of
 // digits only (3651 after a prefix 3 and two digits is "65").
