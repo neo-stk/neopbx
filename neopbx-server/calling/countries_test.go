@@ -165,3 +165,40 @@ func TestFranceItalyAndLuxembourgAreRefusedWhileTheirEmergencyNumbersAreInternal
 		})
 	}
 }
+
+// A change of country that would bring a saved dial code into a clash
+// with the new country's emergency numbers is refused; a clash the server
+// holds already does not block a change.
+func TestACountryChangeBringsNoFeatureCodeIntoAnEmergencyNumber(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		setCode := func(feature, code string) {
+			f.tx(func(tx *store.Tx) error {
+				_, err := tx.Exec(f.ctx, `UPDATE feature_codes SET code = ? WHERE feature = ?`, code, feature)
+				return err
+			})
+		}
+		// No plan today has a form beginning with * or # of its own, so a
+		// made-up one, Switzerland with *67 to hide the caller's number.
+		ch, err := numbering.Get("CH")
+		if err != nil {
+			t.Fatal(err)
+		}
+		hides := *ch
+		hides.AnonymousPrefixes = append(slices.Clone(ch.AnonymousPrefixes), "*67")
+		setCode("hotdesk", "*67117")
+		wantProblem(t, f.try(func(tx *store.Tx) error { return checkCountryChange(f.ctx, tx, &hides) }), ErrCountryFeatureCodes)
+		setCode("hotdesk", "*77*")
+		if err := f.try(func(tx *store.Tx) error { return checkCountryChange(f.ctx, tx, &hides) }); err != nil {
+			t.Fatalf("no clash: %v", err)
+		}
+		// *31#5 clashes in every country; it was saved before the check
+		// and does not keep the server in Germany.
+		setCode("status.away", "*31#5")
+		f.tx(func(tx *store.Tx) error { return f.s.SetServerEmergency(f.ctx, tx, "CH", "", "", "") })
+		clash, err := FeatureCodeClashes(f.ctx, db, ch)
+		if err != nil || !slices.Equal(clash, []DialCodeClash{{Feature: "status.away", Code: "*31#5"}}) {
+			t.Fatalf("clashes %v %v", clash, err)
+		}
+	})
+}
