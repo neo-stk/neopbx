@@ -3,6 +3,32 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## API tokens and the settings that decide where a sign-in goes
+
+API tokens no longer change the settings that decide where a sign-in, a password reset or a sign-in
+mail goes, unless the server allows it (decisions P148, P148a, P151, P151a). Scripts that set up
+servers have to allow it once; the rest notice nothing. What changes:
+
+- A new setting, **API tokens may change sign-in and mail server settings** under Settings,
+  Server, is off on every server, an updated one too. Only the console switches it, after a
+  step-up. While it is off, a token gets 403 `token_sign_in_settings_off` for a change of single
+  sign-on providers, the directory connection, the mail server (host, port, connection type, user
+  name, password), the texts of sign-in mails, the certificate's host name, the phone and desktop
+  apps' sign-in settings, and the backup target of a standby server with automatic take-over.
+  While it is on, each such change is mailed to every active owner.
+- A token's change of the mail server is told to the owners through the mail server as it was,
+  before the change; when that mail cannot go out it is refused with 409
+  `relay_notice_not_sent`. The first mail server of a new server a token may set.
+- A restore, the standby server's settings and a takeover are started only in the console or on
+  the server (`neopbx-server restore`), never by a token: 403 `restore_needs_console` or
+  `standby_needs_console`. The command line has no `neopbx backups restore`, `standby update`
+  or `standby take-over` any more.
+- A person's name, a token's name and the mail sender's name may not hold a web or mail address
+  (400 `name_has_link`), and the texts of sign-in mails carry no link of their own
+  (400 `mail_template_link`). Values saved before stay, but mails leave them out: a person is
+  greeted by username, a token's name is replaced, the sender shows the address alone, and a text
+  with a link falls back to its default.
+
 ## Stop the old servers before the new one starts
 
 An update converts the transcripts of encrypted recordings once ([speech.md](speech.md)). Stop
