@@ -7430,6 +7430,7 @@
     "unknown": "még nem ismert"
   },
   "people": {
+    "actions_for": "Műveletek: {name}",
     "add": "Személy hozzáadása",
     "all_forwarding_menu": "Minden állapot és átirányítási szabály",
     "band_disabled": "Fiók letiltva",

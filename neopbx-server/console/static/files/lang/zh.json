@@ -7430,6 +7430,7 @@
     "unknown": "尚不清楚"
   },
   "people": {
+    "actions_for": "{name} 的操作",
     "add": "添加人员",
     "all_forwarding_menu": "所有状态和转接规则",
     "band_disabled": "账户已停用",

@@ -143,6 +143,48 @@ test.describe('People', () => {
 	});
 });
 
+test.describe('The row menu of People (#1244)', () => {
+	// The link is refused until the password was proven again
+	test.use({ allowProblems: [/http 403: POST .*\/password-link$|status of 403/] });
+
+	test('makes a password link and deletes a person, as the person page does', async ({ page }) => {
+		// The fixtures name the signed-in Erika u1 in the session and 1 in the list
+		await page.route('**/api/console/bootstrap', async (route) => {
+			const response = await route.fetch();
+			const json = (await response.json()) as { data: { user: { id: string } } };
+			json.data.user.id = '1';
+			await route.fulfill({ response, json });
+		});
+		await open(page, '/admin/people', 'People');
+		await rowMenu(page, 'Actions for Noah Wolf', 'Password link…');
+		const made = page.waitForResponse(
+			(r) =>
+				r.request().method() === 'POST' &&
+				r.url().endsWith('/api/users/8/password-link') &&
+				r.status() === 201
+		);
+		await stepUp(page, 'correct horse');
+		await made;
+		const shown = dialog(page, 'Password link');
+		await expect(shown).toBeVisible();
+		await shown.getByRole('button', { name: 'Done' }).click();
+		await expect(shown).toBeHidden();
+
+		const deleted = nextRequest(page, 'DELETE', /^\/api\/users\/8$/);
+		await rowMenu(page, 'Actions for Noah Wolf', 'Delete…');
+		await confirm(page, 'Delete this account?', 'Delete account');
+		await deleted;
+		await expect(page.getByText('Noah Wolf deleted.')).toBeVisible();
+
+		// The signed-in person cannot delete themselves from the list
+		await page.getByRole('button', { name: 'Actions for Erika Mustermann' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Password link…' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Delete…' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await expectNoAxeViolations(page);
+	});
+});
+
 test.describe('Add a person', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.route('**/api/numbers/free?*', (route) =>

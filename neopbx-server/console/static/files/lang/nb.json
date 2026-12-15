@@ -7430,6 +7430,7 @@
     "unknown": "ikke kjent ennå"
   },
   "people": {
+    "actions_for": "Handlinger for {name}",
     "add": "Legg til en person",
     "all_forwarding_menu": "Alle statuser og viderekoblingsregler",
     "band_disabled": "Kontoen er deaktivert",

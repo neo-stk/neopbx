@@ -7430,6 +7430,7 @@
     "unknown": "nog niet bekend"
   },
   "people": {
+    "actions_for": "Acties voor {name}",
     "add": "Persoon toevoegen",
     "all_forwarding_menu": "Alle statussen en doorschakelregels",
     "band_disabled": "Account uitgeschakeld",

@@ -7430,6 +7430,7 @@
     "unknown": "अभी पता नहीं"
   },
   "people": {
+    "actions_for": "{name} के लिए क्रियाएँ",
     "add": "व्यक्ति जोड़ें",
     "all_forwarding_menu": "सभी स्थितियाँ और फ़ॉरवर्डिंग नियम",
     "band_disabled": "खाता बंद है",

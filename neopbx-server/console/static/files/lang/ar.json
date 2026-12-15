@@ -7430,6 +7430,7 @@
     "unknown": "غير معروف بعد"
   },
   "people": {
+    "actions_for": "إجراءات {name}",
     "add": "إضافة شخص",
     "all_forwarding_menu": "كل الحالات وقواعد التحويل",
     "band_disabled": "الحساب معطّل",

@@ -7430,6 +7430,7 @@
     "unknown": "zatím neznámé"
   },
   "people": {
+    "actions_for": "Akce pro {name}",
     "add": "Přidat osobu",
     "all_forwarding_menu": "Všechny stavy a pravidla přesměrování",
     "band_disabled": "Účet zakázán",

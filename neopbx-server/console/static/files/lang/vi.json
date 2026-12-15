@@ -7430,6 +7430,7 @@
     "unknown": "chưa biết"
   },
   "people": {
+    "actions_for": "Thao tác cho {name}",
     "add": "Thêm người",
     "all_forwarding_menu": "Tất cả trạng thái và quy tắc chuyển tiếp",
     "band_disabled": "Tài khoản đã tắt",

@@ -7430,6 +7430,7 @@
     "unknown": "not known yet"
   },
   "people": {
+    "actions_for": "Actions for {name}",
     "add": "Add a person",
     "all_forwarding_menu": "All statuses and forwarding rules",
     "band_disabled": "Account disabled",

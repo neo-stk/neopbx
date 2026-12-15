@@ -7430,6 +7430,7 @@
     "unknown": "ei vielä tiedossa"
   },
   "people": {
+    "actions_for": "Toiminnot: {name}",
     "add": "Lisää henkilö",
     "all_forwarding_menu": "Kaikki tilat ja soitonsiirtosäännöt",
     "band_disabled": "Tili poistettu käytöstä",
