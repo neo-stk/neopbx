@@ -1590,6 +1590,12 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Výtisky čekají v tiskové frontě, dokud neotevřete NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Otevřít NeoPBX, když se něco tiskne';
+
+  @override
   String get desktopFaxNotSaved => 'Nastavení tiskárny se nepodařilo uložit. Nastavte tiskárnu znovu.';
 
   @override
@@ -1654,7 +1660,21 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxSetup => 'Nastavit tiskárnu';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Pokud chceš tisknout na pozadí, spusť NeoPBX znovu bez oprávnění správce.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name je připravena.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Nastavuje se tiskárna';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faxová tiskárna se používá na počítači $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1670,6 +1690,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Správce faxovou tiskárnu vypnul.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Port faxové tiskárny používá jiný program. Nastavte tiskárnu, aby se přesunula na volný port.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

@@ -1593,6 +1593,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Hasil cetak menunggu di antrean cetak sampai Anda membuka NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Buka NeoPBX saat sesuatu dicetak';
+
+  @override
   String get desktopFaxNotSaved => 'Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.';
 
   @override
@@ -1658,7 +1664,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxSetup => 'Siapkan printer';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Untuk mencetak di latar belakang, mulai ulang NeoPBX tanpa hak administrator.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name siap.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Menyiapkan printer';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Printer faks sedang digunakan di $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1675,6 +1695,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administrator Anda mematikan printer faks.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Program lain memakai port printer faks. Siapkan printer untuk memindahkannya ke port yang kosong.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
