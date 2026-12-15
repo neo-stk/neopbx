@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -74,4 +75,52 @@ func (c *Call) stopDurationLimit() {
 		c.e.cancel(c.limit)
 		c.limit = nil
 	}
+}
+
+// becomeEmergency makes the call an emergency call (P138b): a dialled
+// emergency number, a transfer to one, or a join or merge with an
+// emergency call. Its maximum duration stops, and the call limits, the
+// recording rules for ordinary calls and the monitoring leave it alone
+// while the emergency service is on it.
+func (c *Call) becomeEmergency() {
+	if c.rec.Emergency {
+		return
+	}
+	c.rec.Emergency = true
+	c.stopDurationLimit()
+	c.dirty = true
+}
+
+// emergencyLegLeft runs when a leg to an emergency number goes. Once the
+// emergency service that answered has left and people stay on the call (a
+// merge of three), it is an ordinary call again from now on (P138b): the
+// recording rules and the call limits apply, and a maximum duration counts
+// from now. A call whose emergency leg never answered, or that ends with
+// it, stays an emergency call in its record.
+func (c *Call) emergencyLegLeft(l *Leg) {
+	if c.ended || !c.rec.Emergency || l.AnsweredAt.IsZero() {
+		return
+	}
+	people := 0
+	for _, p := range c.legs {
+		if p.Gone || p == l {
+			continue
+		}
+		if p.emergency {
+			return
+		}
+		if slices.Contains(c.parties, p) {
+			people++
+		}
+	}
+	if people < 2 {
+		return
+	}
+	c.rec.Emergency = false
+	c.dirty = true
+	c.Logger().Warn("the emergency service left; an ordinary call again", "call", c.ID)
+	if c.state == CallTalking {
+		c.startDurationLimit()
+	}
+	c.partiesChanged()
 }
