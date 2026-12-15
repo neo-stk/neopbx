@@ -2,6 +2,7 @@ package calling
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -100,6 +101,79 @@ func TestASiteGetsItsOwnCountryOnlyWithItsDepartmentsOwnEmergencyLine(t *testing
 		})
 		if list, err := SiteEmergencies(f.ctx, db); err != nil || len(list) != 1 || list[0].TrunkID != "" {
 			t.Fatalf("sites without the department's line %+v %v", list, err)
+		}
+	})
+}
+
+// A site's country and an extension saved at the same moment make no
+// clash: the country save holds the numbering lock, so the extension 144
+// saved beside it sees Austria and is refused (P156a).
+func TestASiteCountryAndAnExtensionSavedAtOnceMakeNoClash(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		at := f.genericTrunk("Carrier AT")
+		var site int64
+		f.tx(func(tx *store.Tx) error {
+			if err := f.s.SetDepartmentEmergency(f.ctx, tx, DepartmentEmergency{DepartmentID: f.main, TrunkID: idText(at)}); err != nil {
+				return err
+			}
+			now := store.TimeValue(time.Now())
+			var err error
+			site, err = tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, created_at, updated_at) VALUES ('Vienna', ?, ?, ?)`, f.main, now, now)
+			return err
+		})
+		saved, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+		go func() {
+			done <- db.InTx(f.ctx, func(tx *store.Tx) error {
+				c, err := CheckSiteCountry(f.ctx, tx, &f.main, "AT")
+				if err != nil {
+					return err
+				}
+				if _, err := tx.Exec(f.ctx, `UPDATE sites SET country = ? WHERE id = ?`, c, site); err != nil {
+					return err
+				}
+				close(saved)
+				<-release
+				return nil
+			})
+		}()
+		<-saved
+		ext := make(chan error, 1)
+		go func() {
+			ext <- db.InTx(f.ctx, func(tx *store.Tx) error {
+				_, err := f.s.CreateExtension(f.ctx, tx, Extension{Number: "144", DepartmentID: f.sales, Name: "Ambulance", Enabled: true})
+				return err
+			})
+		}()
+		time.Sleep(200 * time.Millisecond)
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-ext; !errors.Is(err, ErrNumberInvalid) && !errors.Is(err, ErrNumberEmergency) {
+			t.Fatalf("extension 144 saved beside the country: %v", err)
+		}
+	})
+}
+
+// A dial code that takes digits and starts like an emergency number of a
+// site's country clashes: 13 for voicemail beside a site in Austria, where
+// 133 is the police (numbering.Plan.CodeClash).
+func TestADialCodeClashesWithASitesEmergencyNumbers(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			now := store.TimeValue(time.Now())
+			if _, err := tx.Exec(f.ctx, `UPDATE feature_codes SET code = '13' WHERE feature = 'voicemail.leave'`); err != nil {
+				return err
+			}
+			_, err := tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, country, created_at, updated_at) VALUES ('Vienna', ?, 'AT', ?, ?)`,
+				f.main, now, now)
+			return err
+		})
+		clashes, err := FeatureCodeClashes(f.ctx, db, mustPlan(t, f))
+		if err != nil || !slices.Contains(clashes, DialCodeClash{Feature: "voicemail.leave", Code: "13"}) {
+			t.Fatalf("clashes %+v %v", clashes, err)
 		}
 	})
 }

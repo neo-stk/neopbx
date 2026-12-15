@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // Moving a live call between the devices of one person
@@ -345,20 +344,14 @@ func (c *Call) decideMoveNumber(u Extension, dev Device, e164 string) (Decision,
 	}
 	plan := routing.Plan
 	dialled := plan.Format(e164, "national")
-	plans := []*numbering.Plan{plan}
-	if dev.Country != "" && dev.Country != plan.Country {
-		if p, err := numbering.Get(dev.Country); err == nil {
-			plans = append(plans, p)
-		}
+	if _, ok := plan.Emergency(dialled); ok {
+		return Decision{}, "emergency"
 	}
-	for _, p := range plans {
-		if _, ok := p.Emergency(dialled); ok {
-			return Decision{}, "emergency"
-		}
-		if _, ok := p.Emergency(e164); ok {
-			return Decision{}, "emergency"
-		}
+	if _, ok := plan.Emergency(e164); ok {
+		return Decision{}, "emergency"
 	}
+	// Decide reads the emergency numbers of the device's site too, and
+	// answers an emergency decision for them (P156a).
 	d, err := Decide(ctx, c.Directory(), routing, u, dev, dialled, false)
 	if err != nil {
 		return d, string(DecideNoRoute)
