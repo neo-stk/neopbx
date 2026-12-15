@@ -11,6 +11,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	intclock "github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"strings"
+	"sync/atomic"
 )
 
 func TestLiveCallFollowsThePartiesAfterTransfer(t *testing.T) {
@@ -105,4 +110,119 @@ func TestLiveCallFollowsThePartiesAfterTransfer(t *testing.T) {
 			})
 		})
 	}
+}
+
+// hubSink hands the engine's live events to a hub that starts after the
+// service.
+type hubSink struct{ hub atomic.Pointer[live.Hub] }
+
+func (l *hubSink) Publish(ev engine.LiveEvent) {
+	if h := l.hub.Load(); h != nil {
+		h.Publish(ev)
+	}
+}
+
+// Ben answers Alice's call and hands it on to Kim, whose phone rings.
+// Alice keeps the call with its controls while it rings; Kim sees it as
+// it rings for her; Ben loses it in the lists and on his console socket,
+// which takes it off his views and never tells him who it is with now
+// (decision P144).
+func TestTheCallerKeepsATransferredCallAndTheTransferrerLosesItEverywhere(t *testing.T) {
+	db := storetest.Migrated(t)
+	source := &controlSource{dir: t.TempDir()}
+	sink := &hubSink{}
+	phones := fake.New(intclock.Real(), fake.Options{})
+	service, err := pbx.New(pbx.Options{ConfigDir: source.dir, Source: source, Control: &pbxControl{}, Link: controlLink{phones},
+		Journal: calling.NewJournal(db), Sink: sink})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.Start(t.Context())
+	t.Cleanup(service.Stop)
+	server := newServerWith(t, db, nil, func(options *Options) { options.PBX = service })
+	sockets := serveLive(t, server)
+	hub := live.NewHub(live.Options{Bus: server.srv.Deps().Bus})
+	go hub.Run(t.Context())
+	sink.hub.Store(hub)
+	owner := server.setup()
+	department := defaultDepartment(t, owner)
+	desk := func(name, number, address string, b fake.Behaviour) (*client, *fake.Phone) {
+		t.Helper()
+		account := server.addUser(owner, name, department, "user")
+		body := map[string]any{"number": number, "name": name, "department_id": department, "account_id": account}
+		id := owner.do("POST", "/api/extensions", body).want(t, 201, "extension").data()["id"].(string)
+		source.mu.Lock()
+		source.users = append(source.users, engine.Extension{ID: id, Number: number, DepartmentID: department})
+		source.devices = append(source.devices, engine.Device{ID: number, ExtensionID: id})
+		source.mu.Unlock()
+		return server.login(name, name+"-password", address), phones.AddPhone("dev-"+number, asterisk.Party{Number: number}, b)
+	}
+	alice, caller := desk("alice", "201", "192.0.2.63", fake.Behaviour{})
+	ben, _ := desk("ben", "202", "192.0.2.64", fake.Behaviour{AnswerAfter: time.Millisecond})
+	kim, kimPhone := desk("kim", "203", "192.0.2.65", fake.Behaviour{})
+	if _, err := service.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	benSocket, status := sockets.dial(ben)
+	if benSocket == nil {
+		t.Fatalf("Ben's socket: %d", status)
+	}
+	caller.Dial("202")
+	id := waitLive(t, ben, func(call map[string]any) bool { return call["state"] == "talking" })["id"].(string)
+	path := "/api/calls/" + id
+	for drained := false; !drained; {
+		select {
+		case <-benSocket.frames:
+		case <-time.After(300 * time.Millisecond):
+			drained = true
+		}
+	}
+	ben.do("POST", path+"/transfer", map[string]any{"number": "203"}).want(t, 200, "blind transfer")
+	for deadline := time.Now().Add(5 * time.Second); !kimPhone.Ringing(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Kim's phone does not ring")
+		}
+	}
+	shows := func(person *client) bool {
+		for _, raw := range person.do("GET", "/api/calls/live", nil).want(t, 200, "live calls").items() {
+			if raw.(map[string]any)["id"] == id {
+				return true
+			}
+		}
+		return false
+	}
+	if !shows(alice) || !shows(kim) || shows(ben) {
+		t.Errorf("while Kim rings: Alice sees it %v, Kim %v, Ben %v", shows(alice), shows(kim), shows(ben))
+	}
+	if a := alice.do("POST", path+"/hold", nil); a.status == 404 {
+		t.Errorf("Alice lost the call's controls while Kim rings: %d %s", a.status, a.code())
+	}
+	if a := ben.do("POST", path+"/hold", nil); a.status != 404 {
+		t.Errorf("Ben still reaches the call: %d %s", a.status, a.code())
+	}
+	kimPhone.Answer()
+	waitLive(t, kim, func(call map[string]any) bool { return call["id"] == id && call["state"] == "talking" })
+	taken := false
+	for done := false; !done; {
+		select {
+		case frame, ok := <-benSocket.frames:
+			if !ok {
+				done = true
+				break
+			}
+			if !strings.Contains(frame, id) {
+				continue
+			}
+			if strings.Contains(frame, `"203"`) || strings.Contains(frame, "kim") {
+				t.Errorf("Ben's socket names who the call is with now: %.300s", frame)
+			}
+			taken = taken || strings.Contains(frame, `"call.ended"`)
+		case <-time.After(1500 * time.Millisecond):
+			done = true
+		}
+	}
+	if !taken {
+		t.Error("Ben's socket did not take the call off his views")
+	}
+	owner.do("POST", path+"/hangup", nil).want(t, 200, "hang up")
 }

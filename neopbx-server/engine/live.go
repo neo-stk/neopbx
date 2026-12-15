@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -38,6 +39,13 @@ type CallSnapshot struct {
 	AnsweredBy *Party
 	// Ringing lists the ids of the devices that ring now.
 	Ringing []string
+	// OnCallIDs are the extensions with a leg up in the call while it is
+	// not talking: whoever stays on the line while it rings again (a
+	// transfer, a ring-back, a queue, a flow). While it talks, Parties say
+	// who is on it.
+	OnCallIDs []string
+	// RingingForIDs are the extensions whose devices ring for the call now.
+	RingingForIDs []string
 	// WakeDevices lists the sleeping devices offered this ring attempt.
 	WakeDevices []string
 	// DeclinedWake lists sleeping devices whose extension declined this call on another device.
@@ -73,16 +81,54 @@ type CallSnapshot struct {
 	MissedAsFax bool
 }
 
-// PresentExtensions lists the extensions that are in the call now: its
-// two sides until it is answered, then only the parties that talk in it.
-// An extension that handed the call on is no longer one of them.
-func (c CallSnapshot) PresentExtensions() []string {
+// OnCall lists the extensions that are in the call now: its caller until
+// it is answered, then those with a leg up in it. An extension that handed
+// the call on is no longer one of them; the one that stays on the line
+// while the call rings again is.
+func (c CallSnapshot) OnCall() []string {
 	if c.AnsweredBy == nil {
-		return []string{c.From.ExtensionID, c.To.ExtensionID}
+		return compact([]string{c.From.ExtensionID}, c.OnCallIDs...)
 	}
-	out := make([]string, 0, len(c.Parties))
+	out := make([]string, 0, len(c.Parties)+len(c.OnCallIDs))
 	for _, p := range c.Parties {
 		out = append(out, p.ExtensionID)
+	}
+	return compact(out, c.OnCallIDs...)
+}
+
+// RingsFor lists the extensions the call rings for or is sent to now: its
+// callee until it is answered, and every extension whose devices ring.
+func (c CallSnapshot) RingsFor() []string {
+	if c.AnsweredBy == nil {
+		return compact([]string{c.To.ExtensionID}, c.RingingForIDs...)
+	}
+	return compact(c.RingingForIDs)
+}
+
+// PresentExtensions lists the extensions that may act on the call as
+// their own (hold, transfer, hang up): its two sides until it is answered,
+// then those on it now.
+func (c CallSnapshot) PresentExtensions() []string {
+	if c.AnsweredBy == nil {
+		return compact([]string{c.From.ExtensionID, c.To.ExtensionID}, c.OnCallIDs...)
+	}
+	return c.OnCall()
+}
+
+// Audience lists the extensions that see the call as their own, in every
+// view and on every channel: those on it now and those it rings for
+// (decision P144). Whoever may see calls of its department sees it too.
+func (c CallSnapshot) Audience() []string {
+	return compact(c.OnCall(), c.RingsFor()...)
+}
+
+// compact joins the lists without "" and without repeats, in order.
+func compact(lists []string, more ...string) []string {
+	out := make([]string, 0, len(lists)+len(more))
+	for _, id := range append(append([]string{}, lists...), more...) {
+		if id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
 	}
 	return out
 }

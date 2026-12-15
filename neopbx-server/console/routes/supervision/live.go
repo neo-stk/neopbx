@@ -850,7 +850,7 @@ func callVisible(g *access.Grants, ownID string, c engine.CallSnapshot) bool {
 		return false
 	}
 	dept, _ := routeutil.ParseID(c.DepartmentID)
-	mine := ownID != "" && slices.Contains(c.PresentExtensions(), ownID)
+	mine := ownID != "" && slices.Contains(c.Audience(), ownID)
 	return g.HasIn("call.view", dept) || mine
 }
 

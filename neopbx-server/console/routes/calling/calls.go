@@ -299,7 +299,7 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	names := h.trunkNames(r)
 	for _, c := range calls {
-		if !h.mayRead(r, c.DepartmentID, c.PresentExtensions()...) {
+		if !h.mayRead(r, c.DepartmentID, c.Audience()...) {
 			continue
 		}
 		if c.Monitor != nil && !h.mayReadMonitor(r, c) {

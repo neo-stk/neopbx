@@ -51,7 +51,7 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 		return engine.CallSnapshot{}, false
 	}
 	for _, c := range calls {
-		if c.ID == id && h.mayRead(r, c.DepartmentID, c.PresentExtensions()...) {
+		if c.ID == id && h.mayRead(r, c.DepartmentID, c.Audience()...) {
 			return c, true
 		}
 	}

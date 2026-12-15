@@ -1274,6 +1274,17 @@ func (c *Call) snapshot() CallSnapshot {
 			}
 		}
 	}
+	for _, l := range c.legs {
+		if l.Gone || l.Device.ExtensionID == "" {
+			continue
+		}
+		switch {
+		case l.State == LegUp && c.state != CallTalking:
+			s.OnCallIDs = append(s.OnCallIDs, l.Device.ExtensionID)
+		case l.Role == RoleCallee && (l.State == LegNew || l.State == LegRinging):
+			s.RingingForIDs = append(s.RingingForIDs, l.Device.ExtensionID)
+		}
+	}
 	if c.state == CallTalking {
 		for _, l := range c.parties {
 			s.Parties = append(s.Parties, c.partyOf(l))

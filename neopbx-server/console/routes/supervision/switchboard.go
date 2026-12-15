@@ -153,7 +153,7 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 		if id, ok := routeutil.ParseID(c.DepartmentID); ok && g.HasIn("call.view", id) {
 			return true
 		}
-		return ownID != "" && slices.Contains(c.PresentExtensions(), ownID)
+		return ownID != "" && slices.Contains(c.Audience(), ownID)
 	}
 	byExt := map[string][]boardCall{}
 	for _, c := range calls {
