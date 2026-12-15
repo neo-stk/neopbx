@@ -28,6 +28,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
@@ -75,9 +76,30 @@ func templateOf(key string) string {
 var link = regexp.MustCompile(`(?i)[a-z][a-z0-9+.\-]*://|\b(?:mailto|tel|sms|sip|sips|callto|xmpp|javascript|data|file|ftp):|\bwww\.|[\p{L}\p{N}._%+\-]@[\p{L}\p{N}\-]|[\p{L}\p{N}\-]+\.[\p{L}\p{N}\-]*\p{L}[\p{L}\-]*\p{L}|\b\d{1,3}(?:\.\d{1,3}){3}\b|\[[0-9a-f:]*:[0-9a-f:]*\]`)
 
 // HasLink reports whether a text carries a link of its own. The server's
-// {placeholders} are not links.
+// {placeholders} are not links. Invisible format characters (a zero-width
+// space, a soft hyphen) are dropped first, and a full-width or ideographic
+// dot between Latin letters or digits reads as ".", as browsers take it, so
+// "elsewhere\u200b.example" counts as the address it shows.
 func HasLink(text string) bool {
-	return link.MatchString(placeholder.ReplaceAllString(text, " "))
+	return link.MatchString(placeholder.ReplaceAllString(plain(text), " "))
+}
+
+// plain drops invisible format characters and maps look-alike dots inside
+// a Latin word to ".". A sentence's ideographic full stop stays.
+func plain(text string) string {
+	rs := make([]rune, 0, len(text))
+	for _, r := range text {
+		if !unicode.Is(unicode.Cf, r) {
+			rs = append(rs, r)
+		}
+	}
+	latin := func(r rune) bool { return r < 0x80 && (unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-') }
+	for i, r := range rs {
+		if (r == '\uFF0E' || r == '\u3002' || r == '\uFF61') && i > 0 && i < len(rs)-1 && latin(rs[i-1]) && latin(rs[i+1]) {
+			rs[i] = '.'
+		}
+	}
+	return string(rs)
 }
 
 // Variables are the {names} a text uses, sorted, each once.

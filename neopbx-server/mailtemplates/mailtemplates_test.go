@@ -99,6 +99,8 @@ func TestASignInMailCarriesNoLinkOfItsOwn(t *testing.T) {
 		"Write to help@example.org.", "Call tel:+4930123456.", "Open pbx-reset.example.org/start", "Open münchen.beispiel",
 		"Open javascript:alert(1)", "Open //example.org", "Go to 203.0.113.7", "Open [2001:db8::1]", "Open data:text/html,x",
 		"Open ftp://example.org", "Open mailto:help",
+		"Open elsewhere\u200b.example", "Open elsewhere\u00ad.example", "Open elsewhere\uFF0Eexample", "Open elsewhere\u3002example",
+		"Open elsewhere\uFF61example", "Open https\u200b://elsewhere",
 	}
 	for _, text := range links {
 		if !HasLink(text) {
@@ -108,6 +110,7 @@ func TestASignInMailCarriesNoLinkOfItsOwn(t *testing.T) {
 	plain := []string{
 		"Choose a password: {url}", "Hello {name}, z.B. this, e.g. that, version 1.6.0.", "Sent at {time} from {address}.",
 		"Dein Benutzername ist {username}.", "パスワードを選んでください。", "The link works once, until {time}.", "",
+		"パスワードを選んでください。リンクは一度だけ使えます。", "请选择密码。链接只能使用一次。",
 	}
 	for _, text := range plain {
 		if HasLink(text) {
