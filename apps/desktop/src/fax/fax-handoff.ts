@@ -72,6 +72,8 @@ export interface HandoffDeps {
 export const BACKLOG_MS = 45_000;
 /** And after each of them, for the next one the print system hands over */
 export const BACKLOG_NEXT_MS = 20_000;
+/** How long after the printer program opened the app the print that opened it still opens the sender */
+export const WOKEN_MS = 120_000;
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -108,6 +110,10 @@ export class PrintoutHandoff {
 	private waitingNow = 0;
 	/** Every printout the printer holds, as last seen */
 	private totalNow = 0;
+	/** The printer program opened the app for a print: until then that print opens the sender (P149) */
+	private wokenUntil = 0;
+	/** The print that opened the app, come before a page listened: it opens once one does */
+	private awaiting: { id: string; until: number } | null = null;
 	private pending = Promise.resolve();
 
 	constructor(d: HandoffDeps) {
@@ -133,6 +139,15 @@ export class PrintoutHandoff {
 			}
 			await this.changed(list, !offerAll);
 		});
+	}
+
+	/**
+	 * The printer program opened the app for a print (P149): the next printout
+	 * that is not an offer opens the sender, also when it comes before the
+	 * page of the system on screen listens. Older waiting ones stay offered.
+	 */
+	woken(): void {
+		this.wokenUntil = this.now() + WOKEN_MS;
 	}
 
 	/** The printer program started: what the print system kept for it comes now, and waits to be offered */
@@ -180,6 +195,23 @@ export class PrintoutHandoff {
 			else {
 				const open = await this.payload(first);
 				if (open) return { ...this.counts(list), open };
+				this.handed = null;
+				list = await this.list();
+			}
+		}
+		// The print that opened the app came before this page listened: it opens now
+		const awaiting = this.awaiting;
+		this.awaiting = null;
+		if (!this.handed && awaiting && this.now() < awaiting.until && systemId === this.d.activeSystem()) {
+			const first = list.find((p) => p.id === awaiting.id);
+			if (first) {
+				this.handed = { systemId, ids: [first.id], pages: first.pages };
+				const open = await this.payload(first);
+				if (open) {
+					this.d.bringUp(systemId);
+					this.seen(list, false);
+					return { ...this.counts(list), open };
+				}
 				this.handed = null;
 				list = await this.list();
 			}
@@ -240,6 +272,10 @@ export class PrintoutHandoff {
 				first = fresh[0];
 			}
 			this.d.toPage(systemId, { ...this.counts(list), open: null });
+		} else if (fresh[0] && this.now() < this.wokenUntil) {
+			// The print that opened the app: it opens once the page listens
+			this.awaiting = { id: fresh[0].id, until: this.wokenUntil };
+			this.wokenUntil = 0;
 		}
 		this.seen(list, tell);
 	}
