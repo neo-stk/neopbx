@@ -29,7 +29,7 @@ func wantNumbers(t *testing.T, err error, code, numbers string) {
 // Switzerland, where 9117 would call the police, is refused and names it.
 // A clash the server already holds is listed and blocks no other change.
 func TestNoInternalNumberReadsAsAnEmergencyNumberBehindAnOutsideLine(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		f.tx(func(tx *store.Tx) error {
@@ -94,7 +94,7 @@ func TestNoInternalNumberReadsAsAnEmergencyNumberBehindAnOutsideLine(t *testing.
 // own 12112 naming that one only. An extension of Support that would read
 // as one through Sales' saved rule is refused too.
 func TestACompanysOutsideLineCountsForEveryNumberAndNamesOnlyItsOwn(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		var sales, support int64
@@ -147,7 +147,7 @@ func TestACompanysOutsideLineCountsForEveryNumberAndNamesOnlyItsOwn(t *testing.T
 // lines are capped: a rule that would add the 33rd is refused, one that
 // repeats a line is saved. A refusal names ten numbers and how many more.
 func TestARuleSaveChecksDialCodesAndTheCapOfOutsideLines(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		f.tx(func(tx *store.Tx) error {
@@ -191,7 +191,7 @@ func TestARuleSaveChecksDialCodesAndTheCapOfOutsideLines(t *testing.T) {
 // A rule save and an extension save at the same moment cannot both pass:
 // the extension waits for the rule's transaction and is then refused.
 func TestARuleAndAnExtensionSavedAtOnceMakeNoClash(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		f.tx(func(tx *store.Tx) error {
@@ -241,7 +241,7 @@ func mustPlan(t *testing.T, f *fixture) *numbering.Plan {
 // can be renamed, and given a number that clashes no more; it cannot be
 // given another number that clashes (P153b).
 func TestAnExtensionWithAHeldClashStaysEditable(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			_, err := tx.Exec(f.ctx, `UPDATE departments SET number_range_start = '9100', number_range_end = '9120' WHERE id = ?`, f.main)
