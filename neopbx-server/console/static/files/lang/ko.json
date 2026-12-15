@@ -589,6 +589,7 @@
     "mail_notice_invalid": "없는 알림이 들어 있습니다.",
     "mail_password_required": "호스트, 포트 또는 사용자 이름을 바꿀 때는 비밀번호를 다시 입력하세요. 저장된 비밀번호는 입력할 때의 서버로만 전송됩니다.",
     "mail_port_invalid": "포트는 1에서 65535 사이의 숫자여야 합니다.",
+    "mail_relay_needs_console": "API 토큰으로는 보낸 사람과 알림만 바꿀 수 있습니다. 메일 서버, 포트, 연결 유형, 사용자 이름과 비밀번호는 콘솔에서 바꾸세요.",
     "mail_security_invalid": "연결은 STARTTLS, TLS 또는 없음이어야 합니다.",
     "mail_template_key_invalid": "이 텍스트는 이 메일에 속하지 않습니다.",
     "mail_template_no_variables": "이 텍스트에는 변수를 쓸 수 없습니다.",
@@ -9858,6 +9859,19 @@
       "more_schedule": "추가 백업 옵션",
       "more_system": "추가 시스템 설정",
       "retention_targets": "보관 기간 및 복사 대상"
+    },
+    "call_flow_limits": {
+      "applies": "다음 메시지부터 적용됩니다.",
+      "description": "한도를 넘으면 흐름은 그 시간이나 그날이 끝날 때까지 더 보내지 않으며, 통화 기록에 그렇게 남습니다. 흐름이 보내려고 한 모든 메시지가 계산되며, 전달되지 않은 메시지도 마찬가지입니다.",
+      "invalid": "1부터 {max}까지의 정수를 입력하세요.",
+      "mails_per_flow_hour": "흐름별 시간당 메일",
+      "mails_per_recipient_day": "부서별 하루 동안 한 주소로 보내는 메일",
+      "more": "통화 흐름 메시지",
+      "posts_per_flow_hour": "흐름별 시간당 팀 채팅 게시물과 webhook 이벤트",
+      "range": "1부터 {max}까지. 새 서버는 {default}.",
+      "sms_per_flow_hour": "흐름별 시간당 문자",
+      "sms_per_recipient_day": "부서별 하루 동안 한 번호로 보내는 문자",
+      "title": "통화 흐름에서 보내는 메시지"
     },
     "calling": {
       "applies_now": "바로 적용",

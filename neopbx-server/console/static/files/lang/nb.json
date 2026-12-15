@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Ett av varslene finnes ikke.",
     "mail_password_required": "Skriv inn passordet på nytt når du endrer vert, port eller brukernavn. Det lagrede går bare til serveren det ble skrevet inn for.",
     "mail_port_invalid": "Porten må være et tall fra 1 til 65535.",
+    "mail_relay_needs_console": "Et API-token kan bare endre avsender og varsler. Endre e-postserver, port, tilkoblingstype, brukernavn og passord i konsollen.",
     "mail_security_invalid": "Tilkoblingen må være STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Denne teksten hører ikke til denne e-posten.",
     "mail_template_no_variables": "Denne teksten kan ikke bruke variabler.",
@@ -9858,6 +9859,19 @@
       "more_schedule": "Flere sikkerhetskopivalg",
       "more_system": "Flere systeminnstillinger",
       "retention_targets": "Aldersgrense og kopimål"
+    },
+    "call_flow_limits": {
+      "applies": "Gjelder fra neste melding.",
+      "description": "Over en grense sender en flyt ikke mer før timen eller dagen er over, og samtalens oppføring sier det. Hver melding en flyt prøver å sende, teller, også en som ikke blir levert.",
+      "invalid": "Skriv et heltall fra 1 til {max}.",
+      "mails_per_flow_hour": "E-post per flyt og time",
+      "mails_per_recipient_day": "E-post til én adresse per avdeling og dag",
+      "more": "Meldinger fra samtaleflyt",
+      "posts_per_flow_hour": "Teamchat-innlegg og webhook-hendelser per flyt og time",
+      "range": "Fra 1 til {max}. En ny server har {default}.",
+      "sms_per_flow_hour": "SMS per flyt og time",
+      "sms_per_recipient_day": "SMS til ett nummer per avdeling og dag",
+      "title": "Meldinger fra samtaleflyt"
     },
     "calling": {
       "applies_now": "Gjelder med en gang",

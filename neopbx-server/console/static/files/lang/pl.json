@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Jedno z powiadomień nie istnieje.",
     "mail_password_required": "Wpisz hasło ponownie, gdy zmieniasz host, port lub nazwę użytkownika. Zapisane hasło trafia tylko do serwera, dla którego zostało wpisane.",
     "mail_port_invalid": "Port musi być liczbą od 1 do 65535.",
+    "mail_relay_needs_console": "Token API może zmienić tylko nadawcę i powiadomienia. Serwer poczty, port, typ połączenia, nazwę użytkownika i hasło zmień w konsoli.",
     "mail_security_invalid": "Połączenie musi być STARTTLS, TLS lub żadne.",
     "mail_template_key_invalid": "Ten tekst nie należy do tej wiadomości.",
     "mail_template_no_variables": "Ten tekst nie może używać zmiennych.",
@@ -9860,6 +9861,19 @@
       "more_schedule": "Więcej opcji kopii zapasowych",
       "more_system": "Więcej ustawień systemu",
       "retention_targets": "Okres przechowywania i cele kopii"
+    },
+    "call_flow_limits": {
+      "applies": "Obowiązuje od następnej wiadomości.",
+      "description": "Powyżej limitu przepływ nie wysyła nic więcej, dopóki nie minie godzina lub dzień, a zapis połączenia o tym mówi. Liczy się każda wiadomość, którą przepływ próbuje wysłać, także ta, która nie dotarła.",
+      "invalid": "Wpisz liczbę całkowitą od 1 do {max}.",
+      "mails_per_flow_hour": "E-maile na przepływ i godzinę",
+      "mails_per_recipient_day": "E-maile na jeden adres na dział i dzień",
+      "more": "Wiadomości z przepływów połączeń",
+      "posts_per_flow_hour": "Wpisy na czacie zespołu i zdarzenia webhooków na przepływ i godzinę",
+      "range": "Od 1 do {max}. Nowy serwer ma {default}.",
+      "sms_per_flow_hour": "SMS-y na przepływ i godzinę",
+      "sms_per_recipient_day": "SMS-y na jeden numer na dział i dzień",
+      "title": "Wiadomości z przepływów połączeń"
     },
     "calling": {
       "applies_now": "Działa od razu",

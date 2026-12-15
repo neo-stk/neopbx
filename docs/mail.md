@@ -11,6 +11,12 @@ layout), `console/securitymail` (the mails about accounts and sign-in) and the r
 
 The SMTP settings are one row of `server_config`, key `mail.smtp`, as JSON. An admin with
 `server.config` changes them under Settings, Mail, or with `PUT /api/settings/mail` after a step-up.
+An API token with `server.config` may change the sender's address and name and the notice switches,
+for example with `neopbx settings mail-set`, which keeps settings you leave out; `--notices`
+replaces all notice switches, with omitted notices on. The mail server, port, connection type, user
+name and password stay with a signed-in administrator after a step-up: whoever controls the relay
+receives every password reset link, the owner's too, and a token carries no second factor. A token
+that changes one of them gets 403 `mail_relay_needs_console`.
 
 | Field | What it holds |
 |---|---|

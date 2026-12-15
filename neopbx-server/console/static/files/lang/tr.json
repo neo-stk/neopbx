@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Bildirimlerden biri mevcut değil.",
     "mail_password_required": "Ana bilgisayarı, bağlantı noktasını veya kullanıcı adını değiştirdiğinizde parolayı yeniden yazın. Kayıtlı parola yalnızca girildiği sunucuya gider.",
     "mail_port_invalid": "Bağlantı noktası 1 ile 65535 arasında bir sayı olmalı.",
+    "mail_relay_needs_console": "Bir API anahtarı yalnızca göndereni ve bildirimleri değiştirebilir. Posta sunucusunu, bağlantı noktasını, bağlantı türünü, kullanıcı adını ve parolayı konsolda değiştirin.",
     "mail_security_invalid": "Bağlantı STARTTLS, TLS veya hiçbiri olmalı.",
     "mail_template_key_invalid": "Bu metin bu e-postanın parçası değil.",
     "mail_template_no_variables": "Bu metin değişken kullanamaz.",
@@ -9858,6 +9859,19 @@
       "more_schedule": "Diğer yedekleme seçenekleri",
       "more_system": "Diğer sistem ayarları",
       "retention_targets": "Saklama süresi ve kopyalama hedefleri"
+    },
+    "call_flow_limits": {
+      "applies": "Bir sonraki mesajdan itibaren geçerlidir.",
+      "description": "Sınırın üzerinde bir akış, saat veya gün bitene kadar başka bir şey göndermez ve aramanın kaydı bunu belirtir. Akışın göndermeyi denediği her mesaj sayılır, teslim edilmeyen de.",
+      "invalid": "1 ile {max} arasında bir tam sayı girin.",
+      "mails_per_flow_hour": "Akış başına saatlik e-posta",
+      "mails_per_recipient_day": "Departman başına günlük bir adrese e-posta",
+      "more": "Arama akışı mesajları",
+      "posts_per_flow_hour": "Akış başına saatlik ekip sohbeti gönderileri ve webhook olayları",
+      "range": "1 ile {max} arası. Yeni bir sunucuda {default}.",
+      "sms_per_flow_hour": "Akış başına saatlik SMS",
+      "sms_per_recipient_day": "Departman başına günlük bir numaraya SMS",
+      "title": "Arama akışlarından mesajlar"
     },
     "calling": {
       "applies_now": "Hemen geçerli olur",

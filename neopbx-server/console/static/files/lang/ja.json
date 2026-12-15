@@ -589,6 +589,7 @@
     "mail_notice_invalid": "存在しない通知が含まれています。",
     "mail_password_required": "ホスト、ポート、ユーザー名を変更するときはパスワードを再入力してください。保存済みのパスワードは、入力したときのサーバーにだけ送られます。",
     "mail_port_invalid": "ポートは 1 から 65535 の数値にしてください。",
+    "mail_relay_needs_console": "API トークンで変更できるのは送信者と通知だけです。メールサーバー、ポート、接続の種類、ユーザー名、パスワードはコンソールで変更してください。",
     "mail_security_invalid": "接続は STARTTLS、TLS、なしのいずれかにしてください。",
     "mail_template_key_invalid": "このテキストはこのメールの一部ではありません。",
     "mail_template_no_variables": "このテキストでは変数を使えません。",
@@ -9858,6 +9859,19 @@
       "more_schedule": "その他のバックアップ設定",
       "more_system": "その他のシステム設定",
       "retention_targets": "保持期間とコピー先"
+    },
+    "call_flow_limits": {
+      "applies": "次のメッセージから適用されます。",
+      "description": "上限を超えると、その時間またはその日が終わるまでフローは何も送らず、通話の記録にそのことが残ります。フローが送ろうとしたメッセージはすべて数えられます。届かなかったものも同じです。",
+      "invalid": "1 から {max} までの整数を入力してください。",
+      "mails_per_flow_hour": "フローごと 1 時間あたりのメール",
+      "mails_per_recipient_day": "部署ごと 1 日あたり 1 つのアドレスへのメール",
+      "more": "通話フローのメッセージ",
+      "posts_per_flow_hour": "フローごと 1 時間あたりのチームチャット投稿と webhook イベント",
+      "range": "1 から {max} まで。新しいサーバーでは {default}。",
+      "sms_per_flow_hour": "フローごと 1 時間あたりの SMS",
+      "sms_per_recipient_day": "部署ごと 1 日あたり 1 つの番号への SMS",
+      "title": "通話フローからのメッセージ"
     },
     "calling": {
       "applies_now": "すぐに反映",
