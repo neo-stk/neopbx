@@ -270,7 +270,7 @@ under the site.
 
 | Table | Columns |
 |---|---|
-| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
+| `sites` | `id`, `name` (unique), `department_id` (nullable, on delete cascade), `country` (the site's own country for emergency numbers and tones, empty for the server's), `enabled`, `settings` (JSON: `sip_port`, `media_ports`, `provisioning_port`, `provisioning_http_port`, `pnp`, `log_level`), `secret_hash`, `code_hash`, `code_expires_at`, `gateway_host`, `gateway_version`, `gateway_arch`, `paired_at`, `last_seen_at`, `last_address`, timestamps |
 | `site_devices` | `site_id`, `device_id` (unique, on delete cascade) |
 | `site_phones` | `site_id`, `device_id`, `lan_address`, `user_agent`, `last_seen_at`: who registered through the gateway |
 | `site_discovered` | `site_id`, `mac`, `vendor`, `model`, `firmware`, `lan_address`, `last_seen_at`: plug and play |
@@ -289,8 +289,9 @@ department.
 |---|---|
 | `GET /api/sites` | The sites with their gateway's state |
 | `POST /api/sites` | Adds a site |
+| `GET /api/sites/countries` | The server's country and the countries a site can take, with their emergency numbers |
 | `GET /api/sites/{id}` | One site |
-| `PATCH /api/sites/{id}` | Changes a site and its gateway's settings; a connected gateway gets them at once |
+| `PATCH /api/sites/{id}` | Changes a site, its country and its gateway's settings; a connected gateway gets them at once |
 | `DELETE /api/sites/{id}` | Deletes a site; its gateway is cut off |
 | `POST /api/sites/{id}/code` | A new pairing code and the install line (step-up for browser sessions) |
 | `POST /api/sites/{id}/unpair` | Forgets the gateway: its secret stops working |
@@ -307,13 +308,15 @@ The tunnel's WebSocket is `/ws/sites`, authenticated by the gateway's secret in 
 
 ### The command line
 
-`neopbx sites list|show|create|update|delete|code|unpair|status|devices|set-devices|phones|discovered`
+`neopbx sites list|countries|show|create|update|delete|code|unpair|status|devices|set-devices|phones|discovered`;
+`neopbx sites update 2 --country AT` gives a site its own country
 ([neopbx sites](https://docs.neopbx.org/command-line/reference/sites)).
 
 ### The console
 
 **Lines › Sites** lists the sites with their department, the gateway's state and version, and the
-phones. **Add site** opens a sheet. A site's page shows the gateway's state, **Pair a gateway**
+phones. **Add site** opens a sheet, with the site's **Country** for emergency numbers and tones
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). A site's page shows the gateway's state, **Pair a gateway**
 (a step-up, then a dialog with the code and the install line), the devices of the site, the phones
 seen there and the last refusal, the gateway's settings, **Forget gateway** and **Delete site**.
 

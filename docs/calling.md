@@ -284,14 +284,16 @@ The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the out
 step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
 rest that is no form comes back and goes on with the next step. So the dialplan grows with the
 number of different outside lines, never with the forms. With the server down nothing knows a
-caller's company, so the failsafe reads the outside lines of every company for every caller: it
+caller's company or site, so the failsafe reads the outside lines of every company and the
+emergency numbers of every country in use (the server's and each site's own, see
+[A site in another country](trunks-and-call-rules.md#a-site-in-another-country)) for every caller: it
 reads everything the engine reads, and may read more. A server takes at most 32 different outside
 lines (a prefix and the digits a rule takes off); a rule that would add another is refused with
 `outside_lines_full`. When a module does not reload, the server applies again, every 2 seconds at
 first and at most a minute apart, until it does: a reload is never left owed.
 
-No internal number may read as an emergency number, through the outside lines of every company,
-as the failsafe reads them. An extension, group, queue or any other internal number is refused
+No internal number may read as an emergency number of any country in use, through the outside
+lines of every company, as the failsafe reads them. An extension, group, queue or any other internal number is refused
 with `number_emergency`; a dial code with `feature_code_invalid`. A rule that would make existing
 internal numbers or dial codes read as emergency numbers is refused with `rule_numbers_emergency`,
 naming them; in multi-company mode a company's rule names only the company's own numbers, and one
@@ -500,7 +502,9 @@ A number of the emergency list, dialled from any device in any state:
 
 The same data generates the failsafe (asterisk-config.md): the server's emergency route and, for a
 device whose route differs (its department's trunk first, or a caller ID of its own), a route of
-its own on its endpoint. Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
+its own on its endpoint. A device at a site with its own country never shows the server's
+emergency caller ID: without one of the device, the extension or the department, each trunk shows
+its own number. Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
 that trunk's format, and the failsafe tries them in turn after any failure, as the engine does. A
 department's own trunk works without a server trunk. The dialled forms with a prefix go out as the
 number itself. Trunks the server does not offer (TLS without a certificate) and trunks that are off
