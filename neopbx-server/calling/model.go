@@ -74,11 +74,14 @@ var (
 	ErrLimitInvalid         = invalid("limit_invalid")
 	ErrCountryUnknown       = invalid("country_unknown")
 	ErrCountryNumbersTaken  = conflict("country_numbers_taken")
-	ErrDIDRangeInvalid      = invalid("did_range_invalid")
-	ErrOrderStale           = conflict("rule_order_stale")
-	ErrScheduleInvalid      = invalid("schedule_invalid")
-	ErrDeviceLimit          = conflict("device_limit")
-	ErrDeviceNotOwn         = conflict("device_not_own")
+	// ErrCountryFeatureCodes: a saved dial code clashes with the new
+	// country's emergency numbers.
+	ErrCountryFeatureCodes = conflict("country_feature_codes")
+	ErrDIDRangeInvalid     = invalid("did_range_invalid")
+	ErrOrderStale          = conflict("rule_order_stale")
+	ErrScheduleInvalid     = invalid("schedule_invalid")
+	ErrDeviceLimit         = conflict("device_limit")
+	ErrDeviceNotOwn        = conflict("device_not_own")
 )
 
 // Refusals lists every refusal above, so a test can check that each code

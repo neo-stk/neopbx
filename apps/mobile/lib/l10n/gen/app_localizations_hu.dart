@@ -1663,6 +1663,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxStateBusy => 'A nyomtató beállítása folyamatban';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return 'A(z) $name a korábbiak szerint működik. Egy frissítés befejezéséhez egy rendszergazda még egyszer beállítja.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.';
 

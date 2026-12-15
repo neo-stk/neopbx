@@ -39,6 +39,14 @@ describe('the settings', () => {
 		expect(new Config(dir(), sealer()).load()).toEqual(DEFAULTS);
 	});
 
+	it('take fax printouts by default and remember opting out across restarts', () => {
+		const folder = dir();
+		const config = new Config(folder, sealer());
+		expect(config.load().faxBackground).toBe(true);
+		config.save({ ...DEFAULTS, faxBackground: false });
+		expect(new Config(folder, sealer()).load().faxBackground).toBe(false);
+	});
+
 	it('keep every system address sealed by the system’s key store', () => {
 		const d = dir();
 		const c = new Config(d, sealer());

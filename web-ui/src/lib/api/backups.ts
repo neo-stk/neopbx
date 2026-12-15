@@ -60,7 +60,9 @@ export const BackupOperation = v.object({
 			ok: v.boolean(),
 			error: v.nullable(v.string())
 		})
-	)
+	),
+	/** How far the conversion of recording transcripts got that the backup waits for */
+	speech: v.nullable(v.object({ done: v.number(), total: v.number() }))
 });
 export type BackupOperation = v.InferOutput<typeof BackupOperation>;
 
@@ -77,7 +79,14 @@ export const BackupStatus = v.object({
 			restart_pending: v.boolean(),
 			restored_env_file: v.nullable(v.string()),
 			requested_by: v.string(),
-			backup_product_version: v.string()
+			backup_product_version: v.string(),
+			/** pending, restored, or for a restore the start could not swap in rolled_back or stopped */
+			outcome: v.picklist(['pending', 'restored', 'rolled_back', 'stopped']),
+			error_code: v.nullable(v.string()),
+			/** Why it did not go through and what to do next */
+			error: v.nullable(v.string()),
+			skipped_postgres_lines: v.record(v.string(), v.number()),
+			adjusted_postgres_sequences: v.array(v.string())
 		})
 	),
 	folder: v.string(),

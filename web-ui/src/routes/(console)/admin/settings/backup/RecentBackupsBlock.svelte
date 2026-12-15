@@ -20,7 +20,7 @@
 	} from '#lib/api/backups.ts';
 	import BackupSheet from '#lib/backups/BackupSheet.svelte';
 	import RestoreDialog from '#lib/backups/RestoreDialog.svelte';
-	import { KIND_KEY, groupKey, operationFailed, operationLine } from '#lib/backups/backups.ts';
+	import { KIND_KEY, groupKey, leftOut, operationFailed, operationLine } from '#lib/backups/backups.ts';
 	import { formatBytes, formatDateTime } from '#lib/i18n/format.ts';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -209,7 +209,7 @@
 {#if running}
 	{@const line = operationLine(running)}
 	<Notice tone="info" title={t(line.title)} class="op-running">
-		{#if line.step}<p class="notice-text"><Status tone="waiting" label={t(line.step)} /></p>{/if}
+		{#if line.step}<p class="notice-text"><Status tone="waiting" label={t(line.step, line.vars)} /></p>{/if}
 		{#if running.kind === 'restore'}<p class="notice-text">{t('backups.restore_running_note')}</p>{/if}
 	</Notice>
 {/if}
@@ -222,6 +222,10 @@
 			title={t('backups.restore_pending_title')}
 			message={t('backups.restore_pending_text')}
 		/>
+	{:else if lr.outcome === 'rolled_back' || lr.outcome === 'stopped'}
+		<Notice tone="warning" title={t('backups.restore_not_done_title')} class="restore-not-done">
+			<p class="notice-text">{lr.error}</p>
+		</Notice>
 	{:else}
 		<Notice tone="ok" title={t('backups.restored_title')}>
 			<p class="notice-text">
@@ -233,6 +237,12 @@
 				</p>{/if}
 			{#if lr.restored_env_file}<p class="notice-text">
 					{t('backups.restored_env', { path: lr.restored_env_file })}
+				</p>{/if}
+			{#if leftOut(lr.skipped_postgres_lines)}<p class="notice-text">
+					{t('backups.restored_left_out', { lines: leftOut(lr.skipped_postgres_lines) })}
+				</p>{/if}
+			{#if lr.adjusted_postgres_sequences.length > 0}<p class="notice-text">
+					{t('backups.restored_sequences', { names: lr.adjusted_postgres_sequences.join(', ') })}
 				</p>{/if}
 		</Notice>
 	{/if}

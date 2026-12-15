@@ -175,3 +175,43 @@ func TestARefusedTransferToARingingOutsideCallKeepsBothCallsWithAudio(t *testing
 	must(t, in.WaitEnded(ctx))
 	pbx.AssertIdle(ctx)
 }
+
+// Alice may have one outside call at once. She sends her outside call to
+// 112 with her phone: the emergency call does not count against her
+// limit, so her next outside call goes out while the emergency service is
+// still on the first.
+func TestAnEmergencyCallDoesNotCountAgainstTheCallsAtOnce(t *testing.T) {
+	t.Parallel()
+	const first, second = "+493023125043", "+493023125044"
+	setup := outsideSetup(func(r *engine.Routing) { r.Guard = &limitGuard{max: 1, spent: map[string]bool{}} })
+	setup.Carrier = &carriersim.Options{Phones: []carriersim.Phone{{User: "outside", Number: first}, {User: "outside-two", Number: second}}}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	one, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	two, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside-two")
+	must(t, err)
+	a1 := pbx.Phone("a1")
+	out, err := a1.Dial(ctx, "0"+first[3:])
+	must(t, err)
+	in, err := one.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.Transfer(ctx, "112"))
+	must(t, in.HearsOnly(ctx, carriersim.EmergencyTone))
+	if rec, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return r.Emergency }); err != nil || rec.OutsideFor != "alice" {
+		t.Fatalf("the call sent to 112: %+v %v", rec, err)
+	}
+	next, err := a1.Dial(ctx, "0"+second[3:])
+	must(t, err)
+	in2, err := two.WaitCall(ctx)
+	must(t, err)
+	must(t, in2.Answer(ctx))
+	must(t, next.WaitAnswered(ctx))
+	must(t, next.HearsOnly(ctx, two.Tone()))
+	must(t, next.Hangup(ctx))
+	must(t, in2.WaitEnded(ctx))
+	must(t, in.Hangup(ctx))
+	pbx.AssertIdle(ctx)
+}

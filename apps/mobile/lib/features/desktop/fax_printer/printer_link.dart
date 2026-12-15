@@ -66,13 +66,18 @@ PrinterWaiting? printerWaiting(Object? value) {
 }
 
 class PrinterStatus {
-  const PrinterStatus(this.state, {this.name, this.message, this.waiting, this.pending});
+  const PrinterStatus(this.state, {this.name, this.message, this.waiting, this.pending, this.move = false});
 
   final String state;
   final String? name;
   final String? message;
   final PrinterWaiting? waiting;
   final int? pending;
+
+  /// Windows: the printer works and still writes into the earlier folder in
+  /// the roaming AppData until an administrator points it at the local one
+  /// (P140b); Settings offers Set up the printer for that step.
+  final bool move;
   bool get supportsAdmin => defaultTargetPlatform == TargetPlatform.windows || pending != null;
   bool get registrationNotSaved => state == 'failed' && message == 'registration_not_saved';
 
@@ -398,6 +403,7 @@ class LocalPrinter implements PrinterLink {
       message: message?.replaceAll(_token, '…').replaceAll(RegExp(r'[A-Za-z0-9_-]{32,}'), '…'),
       waiting: printerWaiting(reply['waiting']),
       pending: reply['pending'] as int?,
+      move: reply['move'] == true,
     );
   }
 

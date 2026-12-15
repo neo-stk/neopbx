@@ -208,8 +208,12 @@ A waiting call is diverted (`POST /api/calls/{id}/divert`,
 `engine.Divert`): the call leaves where it waited and goes to the number, resolved like a number
 the person's extension dials. A call an extension talks in is transferred blind with the call
 control API (`POST /api/calls/{id}/transfer` with that extension). Pick up diverts a waiting call
-to the person's own extension, whose phones then ring. A divert of a call that rings at the
-person's own extension needs no permission; any other needs call.control in the call's department.
+to the person's own extension, whose phones then ring. A divert of a call that rings for the
+person's own extension now needs no permission; any other needs call.control in the call's
+department. Whoever handed the call on has no part in it any more (decision P144): without
+call.view the call is not found for them, and the caller sees it but has no divert of their own.
+The switchboard's and the board's `may_divert` follow the same rule, and the board's controls
+follow who is on the call or whom it rings for.
 Emergency calls are never diverted. `call.diverted` is written.
 
 ## Live events
