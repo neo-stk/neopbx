@@ -203,9 +203,10 @@ func TestCallControlRoutes(t *testing.T) {
 		if !c1.Ringing() || a1.Calls() != 0 {
 			t.Fatalf("after the transfer: carol rings %v, uma has %d calls", c1.Ringing(), a1.Calls())
 		}
-		// Uma started the call and still sees it, but has no part in it
-		// while carol rings.
-		if a := umaC.do("POST", path+"/hold", nil); a.code() != "call_not_answered" {
+		if got := umaC.do("GET", "/api/calls/live", nil).want(t, 200, "while Carol rings").items(); len(got) != 0 {
+			t.Errorf("Uma sees the call she handed on while Carol rings: %v", got)
+		}
+		if a := umaC.do("POST", path+"/hold", nil); a.status != 404 || a.code() != "call_not_found" {
 			t.Errorf("uma acts on the call she handed on: %d %s", a.status, a.raw)
 		}
 		// Nor may she end it: it is bob's and carol's call now.

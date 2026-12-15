@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -447,13 +448,10 @@ func (h *handlers) visibleCall(w http.ResponseWriter, r *http.Request, id string
 		if authn.Grants(r).HasIn("call.view", dept) {
 			return c, true
 		}
-		if isOwn {
-			mine := strconv.FormatInt(own.ID, 10)
-			for _, p := range append([]engine.Party{c.From, c.To}, c.Parties...) {
-				if p.ExtensionID == mine {
-					return c, true
-				}
-			}
+		// The call's own people are those on it now and those it rings for
+		// (decision P144), as in every other view
+		if isOwn && slices.Contains(c.Audience(), strconv.FormatInt(own.ID, 10)) {
+			return c, true
 		}
 	}
 	notFound()
