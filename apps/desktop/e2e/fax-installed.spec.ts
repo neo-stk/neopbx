@@ -470,20 +470,26 @@ test("Windows: a print of the system on the account's printer is taken out and s
 	}
 });
 
-test('Windows: a print of the system that lands in the spool folder is deleted and said once, never a printout', async () => {
+test('Windows: a print of the system, and a file a program of the system writes into the spool folder, are each said once, never a printout', async () => {
 	test.skip(!win, 'Windows only');
 	test.setTimeout(360_000);
 	const log = path.join(userData(), 'logs', 'desktop.log');
 	const own = path.join(ownSpool(), 'printout.pdf');
 	const script = path.join('C:\\Users\\Public', 'neopbx-system-print.ps1');
 	fs.writeFileSync(script, "'Printed by a service into the open folder' | Out-Printer -Name 'NeoPBX Fax'\r\n");
-	const systemPrint = () =>
+	const asSystem = (file: string) =>
 		ps(
 			[
-				`schtasks /create /tn neopbx-system-print /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${script}" /sc once /st 23:59 /ru SYSTEM /f | Out-Null`,
+				`schtasks /create /tn neopbx-system-print /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${file}" /sc once /st 23:59 /ru SYSTEM /f | Out-Null`,
 				'schtasks /run /tn neopbx-system-print | Out-Null'
 			].join('\n')
 		);
+	const systemPrint = () => asSystem(script);
+	// A program of the system that writes a document into the account's folder itself
+	const pdf = path.join('C:\\Users\\Public', 'neopbx-system.pdf');
+	fs.writeFileSync(pdf, testPdf(1));
+	const writer = path.join('C:\\Users\\Public', 'neopbx-system-write.ps1');
+	fs.writeFileSync(writer, `Copy-Item -LiteralPath '${pdf}' -Destination '${own}'\r\n`);
 	const refusals = (from: number) => (fs.existsSync(log) ? fs.readFileSync(log).subarray(from).toString('utf8').split('fax.event refused foreign').length - 1 : 0);
 	try {
 		// While the app runs: the folder is there (as while a job of the account is released), and the
@@ -497,39 +503,18 @@ test('Windows: a print of the system that lands in the spool folder is deleted a
 		await new Promise((r) => setTimeout(r, 15_000));
 		expect(refusals(from)).toBe(1);
 		expect(await senderOpen()).toBe(false);
-		// While the app is closed nothing holds the system's job, so the spooler writes it into the folder.
-		// The next start deletes the file nobody released and says so once
+		// While the app is closed a print of the system does not land in the account's folder: Windows
+		// fails to write it there and it waits in the queue. A program of the system can still write the
+		// file itself. The next start deletes the file nobody released and says so once
 		await browser.close().catch(() => undefined);
 		child.kill();
-		// The printer program ends once the app is gone; until then it holds the system's print too
+		// The printer program ends once the app is gone; until then it would delete the file at once
 		await expect
 			.poll(() => Number(ps("@(Get-Process -Name 'neopbx-fax-printer' -ErrorAction SilentlyContinue).Count").trim()), { timeout: 60_000 })
 			.toBe(0);
 		fs.mkdirSync(ownSpool(), { recursive: true });
-		systemPrint();
-		try {
-			// A job that found no folder waits in "Error, Printing" for the spooler's next try (up to 150 s):
-			// the folder is kept and the job tried again at once, as the spooler would
-			await expect
-				.poll(
-					() => {
-						if (fs.existsSync(own)) return true;
-						fs.mkdirSync(ownSpool(), { recursive: true });
-						ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Where-Object { "$($_.JobStatus)" -like '*Error*' } | Restart-PrintJob -ErrorAction SilentlyContinue`);
-						return false;
-					},
-					{ timeout: 120_000, intervals: [10_000] }
-				)
-				.toBe(true);
-		} catch (e) {
-			// Whether the system's print reached the queue, and what the spooler did with it
-			console.log(
-				ps(
-					`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; schtasks /query /tn neopbx-system-print /v /fo list | Select-String 'Last Result|Status'; 'folder there: ' + (Test-Path -LiteralPath '${ownSpool()}'); Get-ChildItem -Force '${ownSpool()}' -ErrorAction SilentlyContinue | Out-String; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 25 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`
-				)
-			);
-			throw e;
-		}
+		asSystem(writer);
+		await expect.poll(() => fs.existsSync(own), { timeout: 60_000 }).toBe(true);
 		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
 		from = fs.existsSync(log) ? fs.statSync(log).size : 0;
 		await launch();

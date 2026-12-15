@@ -510,9 +510,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   program from letting the account's own jobs print until it is gone, so it never prints into the
   account's spool file.
 - A file in the spool folder that the program did not release a job of the account's for never
-  becomes a printout: a print of the system that lands there while the folder is there (while one
-  of the account's jobs is written, or while the app is closed and the account made the folder) is
-  deleted and said once, with the same notice as a print of another account. When the queue takes
+  becomes a printout: a file that lands there while the folder is there (a print of the system
+  while one of the account's jobs is written, or a file a program of the system writes while the
+  app is closed) is deleted and said once, with the same notice as a print of another account. When the queue takes
   that print out as it is written as well, it is still said once. The program writes a mark
   (`released`, next to the spool folder, with the job and the time) before it releases a job and
   deletes it once the job's file is taken. At the next start a file in the folder is taken only
@@ -525,11 +525,13 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   an unmarked file is never the account's.
 - What this leaves: the spool folder, and so the file the printer writes into, is there while a
   released job is written, while its printout waits for the person to sign in, and after the
-  program ended with a job on its way. A program running as the system that prints to this printer
-  in that time can replace the account's file before the program takes it, and its document is then
-  shown as the account's printout, as can one that lands there between the update and the first
-  start after it. That needs such a program installed by an administrator; the system can read the
-  account's files anyway, so nothing of the account's goes anywhere.
+  program ended with a job on its way. A print of the system to this printer does not land there:
+  on Windows Server 2025 the spooler fails to write it into the account's folder, and it waits in
+  the queue until the program takes it out. A program running as the system that writes a file into
+  the folder itself in that time can replace the account's file before the program takes it, and
+  its document is then shown as the account's printout, as can a file written there between the
+  update and the first start after it. That needs such a program installed by an administrator; the
+  system can read the account's files anyway, so nothing of the account's goes anywhere.
 - The account's descriptor leaves administrators the right to read and change it, and to manage
   documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
   them. An administrator removes the printer by uninstalling NeoPBX or with
