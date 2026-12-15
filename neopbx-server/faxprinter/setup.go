@@ -338,7 +338,26 @@ func (c *Control) set(s Status) Status {
 	return s
 }
 
+// StepError is a set-up or removal step that failed: Code is what the app
+// says in the person's language (P146b (3)): name_taken (another printer
+// has the name), profile_mismatch, step (anything else; Detail, Windows'
+// own words, goes into the log only).
+type StepError struct {
+	Code, Detail string
+}
+
+func (e StepError) Error() string {
+	if e.Detail == "" {
+		return "faxprinter: " + e.Code
+	}
+	return "faxprinter: " + e.Code + ": " + e.Detail
+}
+
 func statusOf(err error) Status {
+	var step StepError
+	if errors.As(err, &step) {
+		return Status{State: StateFailed, Message: step.Code}
+	}
 	switch {
 	case errors.Is(err, ErrNeedsAdmin):
 		return Status{State: StateNeedsAdmin}
@@ -410,7 +429,10 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		c.Reg.Queue = c.Setup.Pick(c.Reg)
 	}
 	state, err := c.Setup.State(c.Reg)
-	if err != nil && !errors.Is(err, ErrNoSpooler) {
+	// A Windows printer of the account that other accounts may print to (P146b): set up again, and said
+	// so while only an administrator's step can do it
+	again := state == StateSetUpAgain
+	if err != nil && !errors.Is(err, ErrNoSpooler) || again {
 		state = StateMissing
 	}
 	if why := ""; c.Log != nil {
@@ -429,7 +451,6 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	cups, isCUPS := c.Setup.(*CUPS)
 	// A queue made before every print was held by default gets the default (P149a); after an unclean
 	// end the queue gets a new secret, where the account may change its queue itself
-	again := false
 	if state == StateReady && isCUPS {
 		switch {
 		case cups.HoldMissing(c.Reg):
@@ -453,14 +474,18 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 			err = c.Setup.Add(candidate)
 		}
 		if err != nil {
+			var step StepError
+			if errors.As(err, &step) && step.Detail != "" {
+				c.logf("printer: the set-up step failed: %s", redact(step.Detail, candidate.Secret))
+			}
 			status := statusOf(err)
 			status.Message = redact(status.Message, candidate.Secret)
 			// The queue still sends to the port another program took: the set-up step with the
-			// admin prompt points it at this program's. A queue from before the hold default
-			// needs the same step once
-			if status.State == StateNeedsAdmin && isCUPS {
+			// admin prompt points it at this program's. A queue from before the hold default, or a
+			// Windows printer others may print to, needs the same step once
+			if status.State == StateNeedsAdmin {
 				switch {
-				case cups.Moved(c.Reg):
+				case isCUPS && cups.Moved(c.Reg):
 					status.State = StatePortTaken
 				case again:
 					status.State = StateSetUpAgain

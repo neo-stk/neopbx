@@ -160,7 +160,9 @@ func (printer *spoolPrinter) checkAccount(account string) error {
 			}
 		}
 	}
-	return errors.New("faxprinter: the printer does not belong to this account")
+	// Not the account's to delete with its own rights (a printer from before others may print to): the
+	// administrator's step removes it (P146b (4))
+	return fmt.Errorf("%w: the printer does not belong to this account", ErrNeedsAdmin)
 }
 
 func deletePrinter(name, account string) error {
@@ -195,14 +197,16 @@ func WindowsQueue(printer func() string) SpoolQueue {
 
 // systemAccountName is the local system account's name as Windows names
 // it here (S-1-5-18; "SYSTEM", or a translated name).
+// A lookup that fails falls back to Windows' English name: a job of the
+// system never counts as the account's for want of a name.
 func systemAccountName() string {
 	sid, err := windows.StringToSid("S-1-5-18")
 	if err != nil {
-		return ""
+		return "SYSTEM"
 	}
 	name, _, _, err := sid.LookupAccount("")
-	if err != nil {
-		return ""
+	if err != nil || name == "" {
+		return "SYSTEM"
 	}
 	return name
 }

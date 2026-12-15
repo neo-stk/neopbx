@@ -264,30 +264,35 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"try {",
 		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $false",
 		"  $oldPort = OldPortOf "+PSQuote(r.SID),
-		// The account's printer from before the move (P140b), on its roaming AppData's spool file (the
-		// profile's, or a redirected one), is pointed at the local folder, not replaced: its queue and
-		// whatever waits in it stay. Only a printer whose descriptor is the account's, and never one on
-		// a local AppData's spool file, which is where every account's printer is set up now
-		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and $_.PortName -notlike '*\\AppData\\Local\\NeoPBX\\fax-printer\\spool\\printout.pdf' -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_.Name "+PSQuote(r.SID)+" }) | Select-Object -First 1",
+		"  $user = (New-Object System.Security.Principal.SecurityIdentifier("+PSQuote(r.SID)+")).Translate([System.Security.Principal.NTAccount]).Value.Split('\\')[-1]",
+		// The account's printer: one on its own spool file, the local one or the one in its roaming AppData
+		// from before the move, whatever its descriptor says (only a step for this account points a printer
+		// there), or one from before on a redirected AppData's file whose descriptor is the account's
+		"  $own = @(Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ($_.PortName -eq $port -or $_.PortName -eq $oldPort) }) | Select-Object -First 1",
+		"  if (-not $own) { $own = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -notlike '*\\AppData\\Local\\NeoPBX\\fax-printer\\spool\\printout.pdf' -and $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf' } | Where-Object { IsAccounts $_.Name "+PSQuote(r.SID)+" }) | Select-Object -First 1 }",
 		"  $added = $false",
-		"  if ($moving) {",
-		"    TakeRights $moving.Name",
-		"    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
-		"    Set-Printer -Name $moving.Name -PortName $port",
-		"    $name = $moving.Name",
+		"  if ($own) {",
+		// Repaired in place (P140b, P146b): the printer stays with its queue, is pointed at the local folder
+		// and gets the account's descriptor as the last line. Prints of other accounts that waited in it go:
+		// none ever becomes the account's printout (P149a)
+		"    $name = $own.Name",
+		"    TakeRights $name",
+		"    Get-PrintJob -PrinterName $name | Where-Object { $_.UserName -ne $user } | Remove-PrintJob",
+		"    if ($own.PortName -ne $port) {",
+		"      if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
+		"      Set-Printer -Name $name -PortName $port",
+		"    }",
 		"  } else {",
 		// The name is the plain one or the account's: never one from the account's state file
-		"  if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
-		"  $old = Get-Printer -Name $name -ErrorAction SilentlyContinue",
-		// Only this account's own printer, the one writing into its folder, is replaced
-		"  if ($old -and $old.PortName -ne $port) { $name = $alt; $old = Get-Printer -Name $name -ErrorAction SilentlyContinue }",
-		"  if ($old -and $old.PortName -ne $port) { throw ('another printer is named ' + $name) }",
-		"  if ($old) { TakeRights $name; Remove-Printer -Name $name }",
-		"  if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
+		"    if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
+		"    if (Get-Printer -Name $name -ErrorAction SilentlyContinue) { $name = $alt }",
+		// Another account's printer of either name is never touched
+		"    if (Get-Printer -Name $name -ErrorAction SilentlyContinue) { throw 'name_taken' }",
+		"    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
 		// With the account's descriptor from its first moment (P149a): Windows' default would let every
 		// account print, should the step be cut off before its last line
-		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
-		"  $added = $true",
+		"    Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
+		"    $added = $true",
 		"  }",
 		// The port of the account's printer from before the move goes once no printer uses it
 		// (the spooler lets go of a port a moment after its printer moved off it)
@@ -299,15 +304,18 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  Write-Output 'OK'",
 		"} catch {",
 		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
+		"  if ($_.Exception.Message -eq 'name_taken') { Write-Output 'FAILED name_taken'; exit 2 }",
 		"  if ($_.Exception.HResult -eq -2147024891 -or $_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' }",
-		"  else { Write-Output ('FAILED ' + $_.Exception.Message) }",
+		// Windows' own words go into the program's log, never to the person (P146b (3))
+		"  else { Write-Output ('FAILED step ' + $_.Exception.Message) }",
 		"}",
 	), "\n"), nil
 }
 
 // windowsRemoveScript removes the account's printer and its port,
-// elevated: only a printer whose port is the account's spool file (from
-// its profile) and whose security descriptor is the account's.
+// elevated: a printer whose port is one of the account's spool files (from
+// its profile: the local one, or the roaming one from before the move),
+// whatever its descriptor lets others do (P146b (4)).
 func windowsRemoveScript(spool string, r Registration) (string, error) {
 	if !sidRE.MatchString(r.SID) {
 		return "", errors.New("faxprinter: not a security identifier")
@@ -315,8 +323,8 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 	return strings.Join(append(append(append([]string{"$ErrorActionPreference = 'Stop'"}, printerRights...), windowsSpoolOfAccount...),
 		"try {",
 		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $true",
-		"  foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
-		"    if (-not (IsAccounts $p.Name "+PSQuote(r.SID)+")) { throw ('the printer ' + $p.Name + ' is not the account''s') }",
+		"  $oldPort = OldPortOf "+PSQuote(r.SID),
+		"  foreach ($p in @(Get-Printer | Where-Object { ($_.PortName -eq $port -or $_.PortName -eq $oldPort) -and $_.Name -like 'NeoPBX Fax*' })) {",
 		"    TakeRights $p.Name",
 		"    Remove-Printer -Name $p.Name",
 		"  }",
@@ -325,13 +333,12 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 		"    try { Remove-PrinterPort -Name $port } catch { Start-Sleep -Milliseconds 500 }",
 		"  }",
 		// So does a port of the account's printer from before that a move left behind, once nothing uses it
-		"  $oldPort = OldPortOf "+PSQuote(r.SID),
 		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {",
 		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
 		"  }",
 		"  Write-Output 'OK'",
 		"} catch {",
-		"  if ($_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
+		"  if ($_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' } else { Write-Output ('FAILED step ' + $_.Exception.Message) }",
 		"}",
 	), "\n"), nil
 }
@@ -448,10 +455,10 @@ func (w Windows) State(r Registration) (string, error) {
 		sddl, err = read(p.Name)
 	}
 	if err != nil {
-		return StateMissing, fmt.Errorf("%w: the descriptor of %q cannot be read: %v", ErrNotAccounts, p.Name, err)
+		return StateSetUpAgain, fmt.Errorf("%w: the descriptor of %q cannot be read: %v", ErrNotAccounts, p.Name, err)
 	}
 	if !OnlyAccountPrints(sddl, r.SID) {
-		return StateMissing, fmt.Errorf("%w: the descriptor of %q is not only %s's: %s", ErrNotAccounts, p.Name, r.SID, sddl)
+		return StateSetUpAgain, fmt.Errorf("%w: the descriptor of %q is not only %s's: %s", ErrNotAccounts, p.Name, r.SID, sddl)
 	}
 	return StateReady, nil
 }
@@ -478,7 +485,13 @@ func readResult(out, errOut string, _ int) error {
 	if msg == "" {
 		msg = strings.TrimSpace(errOut)
 	}
-	return fmt.Errorf("faxprinter: %s", msg)
+	code, detail, _ := strings.Cut(msg, " ")
+	switch code {
+	case "profile_mismatch", "name_taken":
+		return StepError{Code: code}
+	}
+	// Windows' own words of a step that failed are for the log (P146b (3))
+	return StepError{Code: "step", Detail: strings.TrimPrefix(strings.TrimSpace(code+" "+detail), "step ")}
 }
 
 // prepare makes the spool folder as the account itself, before any

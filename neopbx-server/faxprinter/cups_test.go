@@ -348,9 +348,9 @@ func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
 		t.Fatalf("the printer is added without the account's descriptor: %s", script)
 	}
 	// Every change to an existing printer takes the administrators' rights first
-	for _, change := range []string{"Set-Printer -Name $moving.Name -PortName $port", "Remove-Printer -Name $name }"} {
+	for _, change := range []string{"Get-PrintJob -PrinterName $name |", "Set-Printer -Name $name -PortName $port"} {
 		i := strings.Index(script, change)
-		if i < 0 || !strings.Contains(script[max(0, i-200):i], "TakeRights ") {
+		if i < 0 || !strings.Contains(script[max(0, i-400):i], "TakeRights ") {
 			t.Fatalf("%q without taking the rights first: %s", change, script)
 		}
 	}
@@ -475,44 +475,55 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		"if ($name -ne 'NeoPBX Fax' -and $name -ne $alt) { $name = 'NeoPBX Fax' }") {
 		t.Fatal(spoofed)
 	}
-	// Another account's printer of the same name is never replaced: the account's gets the other name
-	if !strings.Contains(script, "if ($old -and $old.PortName -ne $port) { $name = $alt;") {
+	// Another account's printer of the same name is never replaced: the account's gets the other name,
+	// and when that is taken too the step stops with a code the app says in the person's words
+	if !strings.Contains(script, "if (Get-Printer -Name $name -ErrorAction SilentlyContinue) { $name = $alt }") ||
+		!strings.Contains(script, "if (Get-Printer -Name $name -ErrorAction SilentlyContinue) { throw 'name_taken' }") {
 		t.Fatal(script)
 	}
-	// Removal goes by the account's port and its own security descriptor, never by a name
-	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "if (-not (IsAccounts $p.Name 'S-1-5-21-1'))") ||
-		!strings.Contains(remove, "$_.SecurityIdentifier.Value -eq $sid") ||
-		!strings.Contains(remove, "([int64]$_.AccessMask -band 0x10008) -eq 0x10008") || strings.Contains(remove, "Get-Printer -Name") {
+	// The account's printer is found by its own ports, whatever its descriptor (P146b): repaired in place
+	// with the queue kept, never removed and added again; other accounts' prints in it go
+	if !strings.Contains(script, "($_.PortName -eq $port -or $_.PortName -eq $oldPort)") || strings.Contains(script, "Remove-Printer -Name $name }") ||
+		!strings.Contains(script, "Where-Object { $_.UserName -ne $user } | Remove-PrintJob") {
+		t.Fatal(script)
+	}
+	// Removal goes by the account's ports, never by a name, also for a printer others may print to (P146b (4))
+	if !strings.Contains(remove, "($_.PortName -eq $port -or $_.PortName -eq $oldPort)") || strings.Contains(remove, "IsAccounts $p.Name") ||
+		strings.Contains(remove, "Get-Printer -Name") {
 		t.Fatal(remove)
 	}
 	// #1722 A3: every elevated step, removal too, tries the old port again once nothing uses it
 	if !strings.Contains(remove, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(remove, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
 		t.Fatalf("the removal leaves the old port: %s", remove)
 	}
-	// #1722 A6: the move takes only a NeoPBX Fax printer, and an inherit-only ACE of the account does not make
-	// a printer the account's
-	if !strings.Contains(script, "$moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ") ||
+	// #1722 A6: the step takes only a NeoPBX Fax printer, and an inherit-only ACE of the account does not make
+	// a printer on a redirected AppData's file the account's
+	if !strings.Contains(script, "$own = @(Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ") ||
+		!strings.Contains(script, "$own = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ") ||
 		!strings.Contains(script, "[int]$_.AceType -eq 0 -and ([int]$_.AceFlags -band 8) -eq 0 }") {
-		t.Fatalf("the move's choice of printer: %s", script)
+		t.Fatalf("the step's choice of printer: %s", script)
 	}
 	if !strings.Contains(remove, "    TakeRights $p.Name\n    Remove-Printer -Name $p.Name") {
 		t.Fatalf("the elevated removal does not take the rights it needs first: %s", remove)
 	}
-	// P140b: the account's printer from before is pointed at the local folder, never deleted and added
-	// again, and only one whose descriptor is the account's; any other goes the way of a new set-up
-	repoint := "  if ($moving) {\n    TakeRights $moving.Name\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
-		"    Set-Printer -Name $moving.Name -PortName $port\n    $name = $moving.Name"
-	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_.Name 'S-1-5-21-1' }) | Select-Object -First 1") ||
-		!strings.Contains(script, "$_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf'") ||
+	// P140b, P146b: the account's printer is pointed at the local folder in place, never deleted and added
+	// again; one on a redirected AppData's file only when its descriptor is the account's
+	repoint := "    $name = $own.Name\n    TakeRights $name\n" +
+		"    Get-PrintJob -PrinterName $name | Where-Object { $_.UserName -ne $user } | Remove-PrintJob\n" +
+		"    if ($own.PortName -ne $port) {\n      if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
+		"      Set-Printer -Name $name -PortName $port\n    }"
+	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_.Name 'S-1-5-21-1' }) | Select-Object -First 1 }") ||
+		!strings.Contains(script, "$_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf' }") ||
 		!strings.Contains(script, "$_.PortName -notlike '*\\AppData\\Local\\NeoPBX\\fax-printer\\spool\\printout.pdf'") {
-		t.Fatalf("the move: %s", script)
+		t.Fatalf("the repair: %s", script)
 	}
 	// A descriptor that cannot be read, or that lets another account print, is not the account's
 	if !strings.Contains(script, "} catch { return $false }") || !strings.Contains(script, "@($sid, 'S-1-5-18', 'S-1-15-2-1', 'S-1-5-32-544') -notcontains $_.SecurityIdentifier.Value") {
 		t.Fatalf("the descriptor check: %s", script)
 	}
-	if i, j := strings.Index(script, "if ($moving) {"), strings.Index(script, "Remove-Printer -Name $name"); i < 0 || j < i || !strings.Contains(script[i:j], "} else {") {
-		t.Fatalf("the moved printer could be removed: %s", script)
+	// A printer the step repairs is never removed: only one it just added whose rights could not be set
+	if strings.Count(script, "Remove-Printer -Name") != 1 || !strings.Contains(script, "if ($added) { Remove-Printer -Name $name") {
+		t.Fatalf("a repaired printer could be removed: %s", script)
 	}
 	if _, err := windowsRemoveScript(spool, Registration{SID: "S-1-5; rm"}); err == nil {
 		t.Error("a bad identifier for removal")

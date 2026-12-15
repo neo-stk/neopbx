@@ -43,6 +43,16 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		// A deny for others takes nothing away from the account's
 		{"a deny for every account", account + "(D;;SW;;;WD)", true},
 		{"the system with FA", account + "(A;;FA;;;SY)", true},
+		// Every generic right of a printer holds the right to print (P146b (5))
+		{"generic read for every account", account + "(A;;GR;;;WD)", false},
+		{"generic write for every account", account + "(A;;GW;;;WD)", false},
+		{"generic read as a number", account + "(A;;0x80000000;;;S-1-1-0)", false},
+		// CI then OI is not inherit-only: it applies to the printer itself
+		{"flags in another order", account + "(A;CIOI;SW;;;WD)", false},
+		{"inherit-only for documents", account + "(A;CIIO;SW;;;WD)", true},
+		// A deny never excuses another account's allow, whichever comes first
+		{"another's allow, then a deny", account + "(A;;SW;;;WD)(D;;SW;;;WD)", false},
+		{"a deny, then another's allow", account + "(D;;SW;;;WD)(A;;SW;;;WD)", false},
 		// Windows adds its printing capability to a new printer: it counts only within an app container
 		{"the printing capability", account + "(A;;0x20008;;;S-1-15-3-1024-4044835139-2658482041-3127973164-329287231-3865880861-1938685643-461067658-1087000422)", true},
 		{"an app container", account + "(A;;SWRC;;;S-1-15-2-1-2-3)", true},
@@ -66,9 +76,10 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		state string
 	}{
 		{"the account's", account, nil, StateReady},
-		{"Windows' default", windowsDefault, nil, StateMissing},
-		{"the administrators' rights left", account + "(A;;LCSWSDRCWDWO;;;BA)", nil, StateMissing},
-		{"a descriptor that cannot be read", "", errors.New("access denied"), StateMissing},
+		// The printer is there but not the account's alone: set up again (P146b)
+		{"Windows' default", windowsDefault, nil, StateSetUpAgain},
+		{"the administrators' rights left", account + "(A;;LCSWSDRCWDWO;;;BA)", nil, StateSetUpAgain},
+		{"a descriptor that cannot be read", "", errors.New("access denied"), StateSetUpAgain},
 	} {
 		sddl, readErr = c.sddl, c.err
 		if st, _ := w.State(Registration{SID: sid}); st != c.state {
@@ -114,7 +125,7 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		t.Errorf("the printer from before with the account's descriptor: %s", st)
 	}
 	sddl = before
-	if st, _ := moving.State(Registration{SID: sid}); st != StateMissing {
+	if st, _ := moving.State(Registration{SID: sid}); st != StateSetUpAgain {
 		t.Errorf("the printer from before with the descriptor from before: %s", st)
 	}
 }
@@ -208,5 +219,66 @@ func TestTheComputersAdministratorsDescriptorIsReadByFullSID(t *testing.T) {
 	// A deny takes nothing from the account's own entry
 	if d := build(append(entries[:len(entries):len(entries)], ace{1, 0, 0x8, "S-1-1-0"})); !OnlyAccountPrints(d, sid) {
 		t.Errorf("a deny: %s", d)
+	}
+}
+
+// P146b (2): a printer of the account that others may print to is "set up
+// again" while only an administrator's step can repair it, and that step
+// repairs it in place: no second printer, the same name.
+func TestAPrinterOthersMayPrintToIsSetUpAgainByAnAdministrator(t *testing.T) {
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	f := &fakePrinters{rows: []winPrinter{{PrinterName, spool}}}
+	shared, _ := PrinterSDDL("S-1-5-21-1")
+	shared += "(A;;SWRC;;;BU)"
+	sddl := shared
+	f.apply = func(f *fakePrinters, script string, admin bool) error {
+		if !admin {
+			return ErrNeedsAdmin
+		}
+		sddl, _ = PrinterSDDL("S-1-5-21-1")
+		return nil
+	}
+	w := f.windows(spool, "")
+	w.descriptor = func(string) (string, error) { return sddl, nil }
+	c := &Control{Manage: true, Reg: Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}, Setup: w}
+	if st := c.Apply(true, false); st.State != StateSetUpAgain {
+		t.Fatalf("the account's own try: %+v", st)
+	}
+	if st := c.Apply(true, true); st.State != StateReady || len(f.rows) != 1 {
+		t.Fatalf("the administrator's step: %+v, %d printers", st, len(f.rows))
+	}
+	// A printer missing from the list is not one to set up again: the plain need for an administrator
+	f.rows, sddl = nil, shared
+	if st := c.Apply(true, false); st.State != StateNeedsAdmin {
+		t.Fatalf("no printer: %+v", st)
+	}
+}
+
+// P146b (3): the step's failures reach the app as codes it says in the
+// person's language; Windows' own words go into the log only.
+func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
+	for out, code := range map[string]string{
+		"FAILED name_taken":                         "name_taken",
+		"FAILED profile_mismatch":                   "profile_mismatch",
+		"FAILED step The RPC server is unavailable": "step",
+		"FAILED The spooler is gone":                "step",
+	} {
+		err := readResult(out, "", 1)
+		if st := statusOf(err); st.State != StateFailed || st.Message != code {
+			t.Errorf("%q: %+v", out, st)
+		}
+	}
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	f := &fakePrinters{apply: func(*fakePrinters, string, bool) error {
+		return readResult("FAILED step The RPC server is unavailable", "", 1)
+	}}
+	var lines []string
+	c := &Control{Manage: true, Reg: Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}, Setup: f.windows(spool, ""),
+		Log: func(line string) { lines = append(lines, line) }}
+	if st := c.Apply(true, true); st.State != StateFailed || st.Message != "step" {
+		t.Fatalf("%+v", st)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "the set-up step failed: The RPC server is unavailable") {
+		t.Fatalf("the log: %q", lines)
 	}
 }

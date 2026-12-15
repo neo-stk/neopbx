@@ -20,8 +20,26 @@ var sddlRights = map[string]uint32{
 }
 
 // The rights that let a printer's holder print: PRINTER_ACCESS_USE (SW),
-// and generic all or execute, which map to it.
-const sddlPrints = 0x8 | 0x10000000 | 0x20000000
+// and every generic right, since Windows maps generic all, execute, read
+// and write of a printer to rights that hold it (PRINTER_READ and the rest
+// carry PRINTER_ACCESS_USE).
+const sddlPrints = 0x8 | 0xF0000000
+
+// inheritOnly reads an entry's flags as Windows writes them, two letters
+// each (OI, CI, NP, IO, ID): an entry only for what is created inside the
+// printer (its documents) has IO among them. Flags it does not know make the
+// entry count as one that applies.
+func inheritOnly(flags string) bool {
+	if len(flags)%2 != 0 {
+		return false
+	}
+	for i := 0; i < len(flags); i += 2 {
+		if flags[i:i+2] == "IO" {
+			return true
+		}
+	}
+	return false
+}
 
 type sddlEntry struct {
 	kind        string
@@ -67,7 +85,7 @@ func parseSDDL(sddl string) ([]sddlEntry, bool) {
 		if len(fields) < 6 {
 			return nil, false
 		}
-		e := sddlEntry{kind: fields[0], inheritOnly: strings.Contains(fields[1], "IO"), sid: fields[5]}
+		e := sddlEntry{kind: fields[0], inheritOnly: inheritOnly(fields[1]), sid: fields[5]}
 		mask := fields[2]
 		if hex, ok := strings.CutPrefix(strings.ToLower(mask), "0x"); ok {
 			v, err := strconv.ParseUint(hex, 16, 32)
