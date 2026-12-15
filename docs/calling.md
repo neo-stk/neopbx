@@ -230,10 +230,12 @@ country-specific is data in `numbering/countries/<country>.json`:
   caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
-  `#`. Many phones dial on `#` out of the box (Yealink and Grandstream, among others), and
-  provisioning does not change a phone's dial key; the web caller, the apps and click to call
-  send the whole string. A plain emergency number has no `#` and is not affected; a hiding or
-  showing prefix before one (`#31#112`) is, on such a phone, as on any phone system;
+  `#`. Every desk phone that dials on `#` cuts `#31#` and `*31#` short this way, and Yealink and
+  Grandstream phones do out of the box; provisioning leaves a phone's dial key as it is. From
+  such a phone, hide or show the number for one call from the web caller or the phone app, which
+  send the whole string, as click to call does. A plain emergency number has no `#` and is not
+  affected; a hiding or showing prefix before one (`#31#112`) is, on such a phone, as on any
+  phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
   Luxembourg's 0);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),
