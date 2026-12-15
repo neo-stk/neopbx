@@ -116,6 +116,9 @@ const (
 	// AttentionDirectoryUnchecked: directory accounts whose entry the
 	// check could not check for longer than the set time.
 	AttentionDirectoryUnchecked = "directory_accounts_unchecked"
+	// AttentionDialCodeEmergency: saved dial codes that call the
+	// emergency services when dialled, so their feature never runs.
+	AttentionDialCodeEmergency = "dial_code_emergency"
 )
 
 // Setup step keys.
@@ -428,12 +431,18 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 
 	// 3b. Emergency calls (route.view): what an emergency call does, from
 	// the engine's own order (lines.EmergencyGap), as the Emergency calls
-	// page says it. A server without any line has the setup guide's first
-	// step instead.
+	// page says it, and saved dial codes that call the emergency services.
+	// A server without any line has the setup guide's first step instead.
 	if !g.Scope("route.view").None() && h.d.Calling != nil {
 		item, ok, err := h.emergencyAttention(ctx, g)
 		if err != nil {
 			routeutil.Internal(w, r, "home emergency", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.dialCodeAttention(ctx); err != nil {
+			routeutil.Internal(w, r, "home dial codes", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -637,7 +646,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -1513,6 +1522,22 @@ func (h *homeHandlers) emergencyAttention(ctx context.Context, g *access.Grants)
 		item.Details["department"] = names[0]
 	}
 	return item, true, nil
+}
+
+// dialCodeAttention names the saved dial codes that clash with the
+// server's emergency numbers: saved before such a code was refused. The
+// emergency number wins, so dialling one calls the emergency services.
+func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bool, error) {
+	plan, err := calling.Plan(ctx, h.d.Store)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	clashes, err := calling.FeatureCodeClashes(ctx, h.d.Store, plan)
+	if err != nil || len(clashes) == 0 {
+		return AttentionItem{}, false, err
+	}
+	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
+		Href: "/admin/lines/emergency", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature}}, true, nil
 }
 
 // departmentNames are the names of departments, by their ids as text, in
