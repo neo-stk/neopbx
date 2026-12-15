@@ -220,7 +220,8 @@ windows() {
     ask_windows "Start-Process -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','$(cygpath -w "$home/update.ps1")'"
     sleep 5
     reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the update did not wait for the running app"
-    taskkill //PID "$winpid" >/dev/null 2>&1 || true
+    # The app quits for the update itself; here it ends as it would (a close only puts it in the tray)
+    taskkill //F //PID "$winpid" >/dev/null 2>&1 || true
     sleep 5
     [ ! -f "$(cygpath -u "$result")" ] || fail "the update did not wait for the fax printer program: $(cat "$(cygpath -u "$result")")"
     reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the update did not wait for the fax printer program"
