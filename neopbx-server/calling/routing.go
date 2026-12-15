@@ -743,7 +743,66 @@ func checkCountryChange(ctx context.Context, tx *store.Tx, plan *numbering.Plan)
 	if err != nil {
 		return err
 	}
-	return newClashes(ctx, tx, before, after, "country_numbers_taken")
+	if err := newClashes(ctx, tx, before, after, "country_numbers_taken"); err != nil {
+		return err
+	}
+	// The new country may bring no dial code into a clash with its
+	// emergency numbers: the engine would read them first, and such a
+	// code never runs as itself. A clash the server holds already stays
+	// listed and does not block the change.
+	was, err := FeatureCodeClashes(ctx, tx, old)
+	if err != nil {
+		return err
+	}
+	clash, err := FeatureCodeClashes(ctx, tx, plan)
+	if err != nil {
+		return err
+	}
+	for _, c := range clash {
+		if !slices.Contains(was, c) {
+			return ErrCountryFeatureCodes
+		}
+	}
+	return nil
+}
+
+// noDigitFeatures are the features whose dial code takes nothing after it;
+// every other code (pick-up, park, voicemail, listening in, hot desk)
+// takes an extension's or a slot's digits.
+var noDigitFeatures = map[string]bool{"status.available": true, "status.away": true, "status.dnd": true, "status.custom_1": true,
+	"status.custom_2": true, "status.dnd_toggle": true, "voicemail.menu": true}
+
+// FeatureTakesDigits reports whether a feature's dial code takes digits
+// after it.
+func FeatureTakesDigits(feature string) bool { return !noDigitFeatures[feature] }
+
+// DialCodeClash is a saved dial code that clashes with the server's
+// emergency numbers (numbering.Plan.CodeClash): dialling it calls the
+// emergency services, so its feature never runs.
+type DialCodeClash struct {
+	Feature string `json:"feature"`
+	Code    string `json:"code"`
+}
+
+// FeatureCodeClashes lists the saved dial codes that clash with the
+// plan's emergency numbers, by feature.
+func FeatureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Plan) ([]DialCodeClash, error) {
+	rows, err := q.Query(ctx, `SELECT feature, code FROM feature_codes WHERE code <> '' ORDER BY feature`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DialCodeClash{}
+	for rows.Next() {
+		var c DialCodeClash
+		if err := rows.Scan(&c.Feature, &c.Code); err != nil {
+			return nil, err
+		}
+		if plan.CodeClash(c.Code, FeatureTakesDigits(c.Feature)) {
+			out = append(out, c)
+		}
+	}
+	return out, rows.Err()
 }
 
 // SetDepartmentEmergency saves a department's own emergency trunk and

@@ -280,6 +280,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				}),
 				actionLabel: t('home.att_emergency_action')
 			};
+		case 'dial_code_emergency':
+			return {
+				title: tn('home.att_dial_code_title_one', 'home.att_dial_code_title_other', item.count),
+				detail: t('home.att_dial_code_detail', { code: d.code ?? '', feature: d.feature ?? '' }),
+				actionLabel: t('home.att_emergency_action')
+			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),

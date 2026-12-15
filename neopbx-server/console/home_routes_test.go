@@ -1180,6 +1180,60 @@ func TestHomeNamesAnRTPRangeThatHoldsTheBlockedPort(t *testing.T) {
 	}
 }
 
+// A dial code saved before such codes were refused, which calls the
+// emergency services when dialled, is a row on Admin Home that leads to
+// the Emergency calls page, a line there and a mark on the code; another
+// code clears all three.
+func TestHomeNamesADialCodeThatCallsTheEmergencyServices(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	if _, err := db.Exec(ctx, `UPDATE feature_codes SET code = '*31#5' WHERE feature = 'status.away'`); err != nil {
+		t.Fatal(err)
+	}
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	schema := newSchemaCheck(t)
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	schema.want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionDialCodeEmergency]
+	if row == nil {
+		t.Fatalf("no row for *31#5: %v", h["attention"])
+	}
+	details, _ := row["details"].(map[string]any)
+	if row["severity"] != overview.SeverityWarning || row["href"] != "/admin/lines/emergency" || row["count"] != float64(1) ||
+		details["code"] != "*31#5" || details["feature"] != "status.away" {
+		t.Errorf("row %v", row)
+	}
+	em := owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency").data()
+	schema.want(em, "Emergency")
+	if fmt.Sprint(em["dial_code_clashes"]) != "[map[code:*31#5 feature:status.away]]" {
+		t.Errorf("emergency clashes %v", em["dial_code_clashes"])
+	}
+	var awayID string
+	for _, it := range owner.do("GET", "/api/feature-codes", nil).want(t, 200, "codes").items() {
+		c, _ := it.(map[string]any)
+		if c["feature"] == "status.away" {
+			awayID, _ = c["id"].(string)
+			if c["emergency_clash"] != true {
+				t.Errorf("away %v", c)
+			}
+		} else if c["emergency_clash"] != false {
+			t.Errorf("%v", c)
+		}
+	}
+
+	owner.stepUp(ownerPassword)
+	owner.do("PATCH", "/api/feature-codes/"+awayID, map[string]any{"code": "*39"}).want(t, 200, "fix")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home after").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionDialCodeEmergency]; row != nil {
+		t.Errorf("row after the code changed: %v", row)
+	}
+	em = owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency after").data()
+	if fmt.Sprint(em["dial_code_clashes"]) != "[]" {
+		t.Errorf("emergency clashes after %v", em["dial_code_clashes"])
+	}
+}
+
 // An internal number saved before an outbound rule made it read as an
 // emergency number (P153) is a row on Admin Home that leads to the
 // Emergency calls page and a line there; giving the extension another
