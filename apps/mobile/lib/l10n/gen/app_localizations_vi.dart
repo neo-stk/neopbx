@@ -1731,6 +1731,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopKeepInTray => 'Tiếp tục chạy trong khay hệ thống khi đóng cửa sổ';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Dấu cách';
+
+  @override
   String get desktopLinkEmergency => 'Đây là số khẩn cấp. Hãy kiểm tra trước khi gọi.';
 
   @override

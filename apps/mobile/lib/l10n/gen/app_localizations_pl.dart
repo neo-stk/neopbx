@@ -1739,6 +1739,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopKeepInTray => 'Działaj dalej w zasobniku po zamknięciu okna';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spacja';
+
+  @override
   String get desktopLinkEmergency => 'To numer alarmowy. Sprawdź go przed połączeniem.';
 
   @override

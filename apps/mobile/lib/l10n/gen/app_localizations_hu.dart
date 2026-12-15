@@ -1737,6 +1737,18 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopKeepInTray => 'Az ablak bezárása után fusson tovább a tálcán';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Szóköz';
+
+  @override
   String get desktopLinkEmergency => 'Ez egy segélyhívó szám. Hívás előtt ellenőrizd.';
 
   @override

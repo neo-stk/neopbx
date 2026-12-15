@@ -28,6 +28,11 @@
     {"number": "08001110550", "note": "Parents' helpline of Nummer gegen Kummer (its own page)"},
     {"number": "08002255530", "note": "Helpline on sexual abuse (its own page)"}
   ],
+  "short_numbers": [
+    {"prefix": "115", "digits": 3, "note": "Public authorities' number (Behördennummer 115)"},
+    {"prefix": "118", "digits": 5, "note": "Directory enquiries (118xy)"},
+    {"prefix": "1180", "digits": 6, "note": "Directory enquiries (1180xy)"}
+  ],
   "anonymous_prefixes": ["#31#"],
   "refused_by_default": [
     {"prefix": "+49900", "note": "Premium rate services (0900)"},

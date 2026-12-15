@@ -15,7 +15,7 @@ import (
 // The engine reads the call handling settings through Features, which
 // keeps them until a write calls Changed.
 func TestCallHandlingReachesTheEngine(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		feat := f.s.Features()
 		got, err := feat.Features(f.ctx)
@@ -44,7 +44,7 @@ func TestCallHandlingReachesTheEngine(t *testing.T) {
 // Devices suggest the class of the settings when Asterisk has it, so a
 // phone that holds plays it to the other side.
 func TestMusicPartSetsTheDevicesClass(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		model := func() pbx.Model {
 			return pbx.Model{Asterisk: astconf.Config{

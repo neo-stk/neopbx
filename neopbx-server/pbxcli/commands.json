@@ -1158,7 +1158,7 @@
     {
       "name": "pbx status",
       "summary": "Show the link to Asterisk: whether it is up, the applied configuration and whether Asterisk needs a restart.",
-      "description": "Also shows Asterisk's version and start, the last failed apply, NAT media warnings, and how many devices are registered and how many calls are up. On a server that runs without Asterisk only enabled is false.",
+      "description": "Also shows Asterisk's version and start, the last failed apply, NAT media warnings, how many devices are registered and how many calls are up, and the internal numbers and dial codes that call the emergency services when dialled (emergency_clashes). On a server that runs without Asterisk enabled is false.",
       "route": "GET /api/pbx/status",
       "permission": "server.config",
       "examples": [
@@ -9399,7 +9399,8 @@
         "id",
         "code",
         "feature",
-        "enabled"
+        "enabled",
+        "emergency_clash"
       ],
       "examples": [
         "neopbx dial-codes list"
@@ -16921,6 +16922,15 @@
       ]
     },
     {
+      "name": "sites countries",
+      "summary": "List the countries a site can take, with their emergency numbers.",
+      "route": "GET /api/sites/countries",
+      "permission": "trunk.view",
+      "examples": [
+        "neopbx sites countries"
+      ]
+    },
+    {
       "name": "sites show",
       "summary": "Show a remote site.",
       "route": "GET /api/sites/{id}",
@@ -16954,6 +16964,12 @@
           "type": "string",
           "help": "the department whose devices the site may carry; empty for all",
           "field": "department_id"
+        },
+        {
+          "name": "country",
+          "in": "body",
+          "type": "string",
+          "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
         },
         {
           "name": "enabled",
@@ -16999,6 +17015,12 @@
           "field": "department_id"
         },
         {
+          "name": "country",
+          "in": "body",
+          "type": "string",
+          "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
+        },
+        {
           "name": "enabled",
           "in": "body",
           "type": "bool",
@@ -17012,7 +17034,8 @@
         }
       ],
       "examples": [
-        "neopbx sites update 2 --settings '{\"log_level\":\"debug\"}'"
+        "neopbx sites update 2 --settings '{\"log_level\":\"debug\"}'",
+        "neopbx sites update 2 --country AT"
       ]
     },
     {
@@ -22740,6 +22763,10 @@
     {
       "route": "POST /api/me/second-factor/recovery-codes",
       "reason": "New recovery codes need a step-up in the browser and are shown once there; API tokens cannot use it."
+    },
+    {
+      "route": "POST /api/users/{id}/directory-entry/release",
+      "reason": "Letting a disabled directory account's entry go needs a step-up in the browser (the person's page, Let the directory entry go); API tokens cannot use it. On the server: neopbx-server forget-directory-entry USERNAME --release."
     },
     {
       "route": "DELETE /api/users/{id}/second-factor",

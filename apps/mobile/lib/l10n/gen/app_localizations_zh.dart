@@ -1714,6 +1714,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopKeepInTray => '关闭窗口后在托盘中继续运行';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => '空格';
+
+  @override
   String get desktopLinkEmergency => '这是紧急号码。拨打前请核对。';
 
   @override
@@ -6099,6 +6111,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopKeepInTray => '關閉視窗後在系統匣中繼續執行';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => '空白鍵';
 
   @override
   String get desktopLinkEmergency => '這是緊急號碼。撥打前請核對。';

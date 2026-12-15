@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // LegRole says what a leg is in its call.
@@ -73,6 +74,13 @@ type Leg struct {
 	// bargeInto is the call a snoop channel speaks into (a barge), ""
 	// for every other leg.
 	bargeInto string
+	// anonymous: the outside caller of this leg hid their number; it
+	// stays hidden wherever the leg goes (Call.LineCaller). e164 is the
+	// outside number of a trunk leg in E.164, mobileOf the extension whose
+	// own mobile the leg rang (TrunkChoice.MobileOf).
+	anonymous bool
+	e164      string
+	mobileOf  Extension
 	call      *Call
 	bridge    asterisk.BridgeID
 	index     int // position in the call record's Legs
@@ -299,6 +307,9 @@ type Call struct {
 	enterAfterHold Application
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
+	// emergencyFrom is when a call that was no emergency call became one
+	// (becomeEmergency); zero for a call that was one from its start.
+	emergencyFrom time.Time
 	// nameShown is set once an application chose the caller's name
 	// (ShowCallerAs); a lookup that answers later leaves it.
 	nameShown bool
@@ -442,7 +453,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
 	// code ("#31#112" and a code "#3").
-	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension)
+	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID, dev)
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
@@ -473,12 +484,18 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	// The caller dials on their own now (a voicemail call-back from the
 	// menu): no menu, flow or queue answered this call for them.
 	c.byService = false
+	dialled, tones, _ := numbering.SplitDialled(number)
 	if e.isHelpLine(number) {
 		c.markHelpLine()
 	} else {
-		c.rec.To = Party{Number: number}
+		c.rec.To = Party{Number: dialled}
 	}
-	if !anonymous && e.featureCall(c, dev, from, number) {
+	// A dial code is matched as dialled, then without a phone's send key
+	// ("*30#"). Neither is ever an emergency number: featureCall reads the
+	// number first, and an emergency number reads the same with or
+	// without the send key (numbering.EmergencyKey).
+	if !anonymous && (e.featureCall(c, dev, from, number) ||
+		dialled != number && tones == "" && e.featureCall(c, dev, from, dialled)) {
 		return
 	}
 	ctx, cancel := e.command()
@@ -1068,6 +1085,34 @@ func (c *Call) giveUpWithTone(outcome Outcome) bool {
 // PickedUp reports whether a call pickup took this call while it rang.
 func (c *Call) PickedUp() bool { return c.pickedUp }
 
+// channelGone reports whether Asterisk no longer has the channel.
+func (c *Call) channelGone(ch asterisk.ChannelID) bool {
+	err := c.Do("look up channel", func(ctx context.Context, p asterisk.Port) error {
+		_, err := p.Channel(ctx, ch)
+		return err
+	})
+	return errors.Is(err, asterisk.ErrNotFound)
+}
+
+// markAnswered records the first answer of the call: when and by whom. A
+// call answered before keeps it.
+func (c *Call) markAnswered(leg *Leg, now time.Time) {
+	if !c.rec.AnsweredAt.IsZero() {
+		return
+	}
+	c.rec.AnsweredAt = now
+	c.rec.AnsweredBy = &Party{ExtensionID: leg.Device.ExtensionID, DeviceID: leg.Device.ID, TrunkID: leg.Trunk, Number: leg.Number}
+	if leg.Device.ExtensionID != "" {
+		ctx, cancel := c.e.command()
+		u, err := c.Directory().Extension(ctx, leg.Device.ExtensionID)
+		cancel()
+		if err == nil {
+			c.rec.AnsweredBy.Extension = u.Number
+			c.rec.AnsweredBy.Name = u.Name
+		}
+	}
+}
+
 // Connect answers the caller and bridges them with leg: the call is
 // answered. The current application leaves first (the ring application
 // hangs up its other legs then), and the call enters Talk.
@@ -1104,16 +1149,43 @@ func (c *Call) Connect(leg *Leg) {
 	}
 	c.stopBridgeMOH()
 	c.presentAs(leg)
+	// A party who hung up in the instant the other side answered (its
+	// hang-up not read yet) is gone from Asterisk: the call was answered
+	// and that party ended it, also an emergency call. Asterisk is asked
+	// which channel is gone; anything else that fails ends the call as
+	// failed.
+	callerGone := func(err error) bool {
+		if !errors.Is(err, asterisk.ErrNotFound) {
+			return false
+		}
+		by := EndedByCaller
+		switch {
+		case c.channelGone(c.caller.Channel):
+		case c.channelGone(leg.Channel):
+			by = EndedByCallee
+		default:
+			return false
+		}
+		c.markAnswered(leg, now)
+		c.End(OutcomeAnswered, by, asterisk.CauseNormal)
+		return true
+	}
 	if err := c.addToBridge(leg); err != nil {
-		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		if !callerGone(err) {
+			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		}
 		return
 	}
 	if err := c.Answer(); err != nil {
-		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		if !callerGone(err) {
+			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		}
 		return
 	}
 	if err := c.addToBridge(c.caller); err != nil {
-		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		if !callerGone(err) {
+			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		}
 		return
 	}
 	// A caller who waited with music has left the holding bridge.
@@ -1121,19 +1193,7 @@ func (c *Call) Connect(leg *Leg) {
 	// A call answered before keeps its first answer: a transfer target
 	// that answers is a new talk segment, not a new answer.
 	again := !c.rec.AnsweredAt.IsZero()
-	if !again {
-		c.rec.AnsweredAt = now
-		c.rec.AnsweredBy = &Party{ExtensionID: leg.Device.ExtensionID, DeviceID: leg.Device.ID, TrunkID: leg.Trunk, Number: leg.Number}
-		if leg.Device.ExtensionID != "" {
-			ctx, cancel := c.e.command()
-			u, err := c.Directory().Extension(ctx, leg.Device.ExtensionID)
-			cancel()
-			if err == nil {
-				c.rec.AnsweredBy.Extension = u.Number
-				c.rec.AnsweredBy.Name = u.Name
-			}
-		}
-	}
+	c.markAnswered(leg, now)
 	c.state = CallTalking
 	clear(c.wakeDevices)
 	clear(c.declinedWake)
@@ -1259,6 +1319,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.rec.EndedBy = by
 	c.rec.Cause = cause
 	c.rec.EndedAt = now
+	c.closeEmergencyTime(now)
 	if c.caller.Result == "" && !c.caller.Gone {
 		c.caller.Result = callerResult(outcome)
 		c.syncLeg(c.caller)
@@ -1446,6 +1507,17 @@ func (c *Call) snapshot() CallSnapshot {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)
 			}
+		}
+	}
+	for _, l := range c.legs {
+		if l.Gone || l.Device.ExtensionID == "" {
+			continue
+		}
+		switch {
+		case l.State == LegUp && c.state != CallTalking:
+			s.OnCallIDs = append(s.OnCallIDs, l.Device.ExtensionID)
+		case l.Role == RoleCallee && (l.State == LegNew || l.State == LegRinging):
+			s.RingingForIDs = append(s.RingingForIDs, l.Device.ExtensionID)
 		}
 	}
 	if c.state == CallTalking {

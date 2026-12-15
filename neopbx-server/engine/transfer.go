@@ -490,6 +490,19 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// move into
 		c1.SetValue(ValueRecording, "no")
 	}
+	if c1.rec.OutsideFor == "" && c2.rec.OutsideFor != "" && r2.Trunk != "" {
+		// The outside party keeps counting for whom it went out: against
+		// the calls at once (not while the emergency service is on the
+		// call), its minutes, and its longest duration.
+		c1.rec.OutsideFor, c1.rec.OutsideNumber = c2.rec.OutsideFor, c2.rec.OutsideNumber
+		if c2.limitFor > 0 && (c1.limitFor == 0 || c2.limitFor < c1.limitFor) {
+			c1.limitFor = c2.limitFor
+		}
+		c1.dirty = true
+		if c1.state == CallTalking {
+			c1.startDurationLimit()
+		}
+	}
 	c1.presentAs(r2)
 	if err := c1.addToBridge(r2); err != nil {
 		c1.Logger().Error("could not move a party into the call", "leg", r2.Channel, "err", err)

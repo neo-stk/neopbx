@@ -74,6 +74,9 @@ type Device struct {
 	// EmergencyCallerID is the number the failsafe sends with this
 	// device's emergency calls; empty means Setup.EmergencyCallerID.
 	EmergencyCallerID string
+	// Country is the own country of the device's site (P156), for the
+	// engine; the failsafe takes the countries of Setup.Configure.
+	Country string
 	// Password is the device's SIP password; empty makes one. A test that
 	// writes the configuration from a store (Setup.Configure) sets the
 	// store's.
@@ -620,7 +623,7 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 			}
 			seen[d.ID] = true
 			p.devices[d.ID] = d
-			p.Directory.AddDevice(engine.Device{ID: d.ID, ExtensionID: u.ID, Name: u.Name, EmergencyCallerID: d.EmergencyCallerID})
+			p.Directory.AddDevice(engine.Device{ID: d.ID, ExtensionID: u.ID, Name: u.Name, EmergencyCallerID: d.EmergencyCallerID, Country: d.Country})
 			ad := p.deviceConfig(u, d)
 			if d.Mailbox {
 				ad.Mailbox = u.Number + "@" + astconf.MailboxContext

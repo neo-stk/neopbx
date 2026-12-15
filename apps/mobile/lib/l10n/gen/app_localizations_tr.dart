@@ -1731,6 +1731,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopKeepInTray => 'Pencereyi kapatınca sistem tepsisinde çalışmaya devam et';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Boşluk';
+
+  @override
   String get desktopLinkEmergency => 'Bu bir acil durum numarası. Aramadan önce kontrol et.';
 
   @override

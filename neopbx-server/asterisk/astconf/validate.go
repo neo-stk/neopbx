@@ -344,6 +344,9 @@ func Validate(cfg Config) error {
 	for i, d := range cfg.Devices {
 		routes = routes || len(d.EmergencyRoute) > 0
 		checkRoute(c, fmt.Sprintf("devices[%d].emergency_route", i), d.EmergencyRoute, trunks, cfg.Trunks)
+		if d.EmergencyCountry != "" && !reCountry.MatchString(d.EmergencyCountry) {
+			c.add(fmt.Sprintf("devices[%d].emergency_country", i), "must be two capital letters")
+		}
 	}
 	if routes && len(emergencyNumberSet(e)) == 0 {
 		c.add("emergency.countries", "an emergency route needs at least one country or number")

@@ -73,6 +73,35 @@ func (w Webhook) Department() int64 { return w.departmentID }
 // Wants reports whether the webhook subscribed to a type.
 func (w Webhook) Wants(typ string) bool { return slices.Contains(w.Events, typ) }
 
+// MayRead is the one check of who may see and send a webhook's events
+// (decisions P130, P151 and P151b): whether someone with these grants may
+// read the data of an event of this type that came from this department,
+// 0 for an event of the whole server. For the events a webhook carries,
+// the department is the webhook's, and 0, a webhook of every department,
+// needs the permission in all of them. Setting a webhook up, changing
+// where it delivers, moving it, switching it on, a new secret, the
+// delivery log and redelivery all go by it. Sending goes by Reaches, which
+// takes only what MayRead allowed whoever set the webhook up.
+func MayRead(g *access.Grants, typ string, department int64) bool {
+	p := ViewPermission(typ)
+	if p == "" {
+		return true
+	}
+	if department == 0 {
+		return g.Scope(p).All
+	}
+	return g.HasIn(p, department)
+}
+
+// Reaches reports whether the webhook takes an event of this type from
+// this department (0: an event of the whole server) now: it carries the
+// type, and it is the webhook of every department or of that one. The
+// fan-out and every attempt of a delivery go by it, so a delivery queued
+// before a change is never sent past it.
+func (w Webhook) Reaches(typ string, department int64) bool {
+	return w.Wants(typ) && (w.departmentID == 0 || department == w.departmentID)
+}
+
 // Input is what a person sets on a webhook.
 type Input struct {
 	Name            string
@@ -254,7 +283,17 @@ type Delivery struct {
 	DurationMS    int64             `json:"duration_ms"`
 	CreatedAt     httpx.Time        `json:"created_at"`
 	UpdatedAt     httpx.Time        `json:"updated_at"`
+	// BodyHidden is set when the request's and the answer's bodies are
+	// left out, because the reader may not see the event's data (P130).
+	BodyHidden bool `json:"body_hidden"`
+
+	eventDepartment int64
 }
+
+// EventDepartment is the department the delivery's event came from, 0 for
+// an event of the whole server. Who may see or redeliver it goes by this,
+// not by the webhook's department now (P151b).
+func (d Delivery) EventDepartment() int64 { return d.eventDepartment }
 
 // DeliveryRequest is what the last attempt sent.
 type DeliveryRequest struct {
@@ -282,18 +321,23 @@ const (
 
 const deliveryColumns = `d.id, d.webhook_id, d.event_id, d.event_type, d.status, d.test, d.attempts, d.next_attempt_at,
 	d.request_headers, d.request_body, d.response_status, d.response_headers, d.response_body, d.error, d.duration_ms,
-	d.created_at, d.updated_at, w.url`
+	d.created_at, d.updated_at, w.url, COALESCE(e.department_id, '')`
+
+// deliveryFrom joins a delivery with its webhook and its event.
+const deliveryFrom = ` FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
+	LEFT JOIN webhook_events e ON e.id = d.event_id`
 
 func scanDelivery(sc interface{ Scan(...any) error }) (Delivery, error) {
 	var d Delivery
 	var id, webhook, event int64
 	var test, status int
 	var next httpx.Time
-	var reqHeaders, respHeaders, respBody string
+	var reqHeaders, respHeaders, respBody, eventDepartment string
 	if err := sc.Scan(&id, &webhook, &event, &d.EventType, &d.Status, &test, &d.Attempts, &next, &reqHeaders, &d.Request.Body,
-		&status, &respHeaders, &respBody, &d.Error, &d.DurationMS, &d.CreatedAt, &d.UpdatedAt, &d.Request.URL); err != nil {
+		&status, &respHeaders, &respBody, &d.Error, &d.DurationMS, &d.CreatedAt, &d.UpdatedAt, &d.Request.URL, &eventDepartment); err != nil {
 		return d, err
 	}
+	d.eventDepartment, _ = ParseID(eventDepartment)
 	d.ID, d.WebhookID, d.EventID = strconv.FormatInt(id, 10), strconv.FormatInt(webhook, 10), strconv.FormatInt(event, 10)
 	d.Test = test != 0
 	if d.Status == StatusPending {
@@ -320,7 +364,7 @@ func Deliveries(ctx context.Context, q store.Querier, webhookID int64, status st
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM webhook_deliveries d WHERE `+cond, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := q.Query(ctx, `SELECT `+deliveryColumns+` FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
+	rows, err := q.Query(ctx, `SELECT `+deliveryColumns+deliveryFrom+`
 		WHERE `+cond+` ORDER BY d.id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
 		return nil, 0, err
@@ -339,7 +383,7 @@ func Deliveries(ctx context.Context, q store.Querier, webhookID int64, status st
 
 // GetDelivery reads one delivery of a webhook.
 func GetDelivery(ctx context.Context, q store.Querier, webhookID, id int64) (Delivery, error) {
-	d, err := scanDelivery(q.QueryRow(ctx, `SELECT `+deliveryColumns+` FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
+	d, err := scanDelivery(q.QueryRow(ctx, `SELECT `+deliveryColumns+deliveryFrom+`
 		WHERE d.id = ? AND d.webhook_id = ?`, id, webhookID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return d, ErrNoDeliver

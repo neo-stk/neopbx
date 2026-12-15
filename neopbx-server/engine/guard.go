@@ -87,10 +87,28 @@ func (c *Call) becomeEmergency() {
 		return
 	}
 	c.rec.Emergency = true
+	c.emergencyFrom = c.e.now()
 	c.stopDurationLimit()
 	c.dirty = true
 	for _, fn := range c.e.emergencyWatchers {
 		fn(c)
+	}
+}
+
+// closeEmergencyTime adds the talk with the emergency service up to now
+// to the record's EmergencyTime, when the call is an emergency call: at
+// its end, or when the service left.
+func (c *Call) closeEmergencyTime(now time.Time) {
+	from := c.emergencyFrom
+	c.emergencyFrom = time.Time{}
+	if !c.rec.Emergency || c.rec.AnsweredAt.IsZero() {
+		return
+	}
+	if from.IsZero() || from.Before(c.rec.AnsweredAt) {
+		from = c.rec.AnsweredAt
+	}
+	if now.After(from) {
+		c.rec.EmergencyTime += now.Sub(from)
 	}
 }
 
@@ -119,6 +137,7 @@ func (c *Call) emergencyLegLeft(l *Leg) {
 	if people < 2 {
 		return
 	}
+	c.closeEmergencyTime(c.e.now())
 	c.rec.Emergency = false
 	c.dirty = true
 	c.Logger().Warn("the emergency service left; an ordinary call again", "call", c.ID)

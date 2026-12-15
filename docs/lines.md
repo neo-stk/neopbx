@@ -73,7 +73,7 @@ and `resync` and take the calls from `trunk.calls`. They never ask on a timer.
 
 Asterisk 24 has no command that sends a registration without unregistering first
 (`res_pjsip_outbound_registration`: `pjsip send register` and the manager action `PJSIPRegister`
-both queue an unregister and then the registration, which goes out 1 to 11 seconds later; an
+both queue an unregister and schedule the registration 1 to 10 seconds later by default; an
 auth change re-registers only lines that were refused for good). So the test holds the line while
 it runs (`pbx.Service.HoldTrunk`): the engine keeps using it, its state reads `testing` (the live
 event `trunk.testing` says when a test starts and ends), and what Asterisk says meanwhile reaches neither the
@@ -88,12 +88,31 @@ are up stay up.
 
 The answer to the new sign-in is told from a stale state two ways: Asterisk first answers
 Unregistered (the unregister) and then Registered or Rejected, and each answer sets the time of the
-next registration (the provider's expiry, or the retry after a refusal) later than the 1 to 11
-seconds Asterisk waits before it sends the sign-in (`lines.freshness`).
+next registration (the provider's expiry, or the retry after a refusal) beyond the initial
+delay of the sign-in (`lines.freshness`).
 
-While the unregister still waits for the provider's answer (a slow provider, or a lossy link
-with retransmissions), Asterisk drops the sign-in it scheduled and schedules none: the line would
-stay unregistered with its registration overdue (#898). So after a test that got no answer, and
+Stock Asterisk 24.0.0 can lose the scheduled sign-in while the unregister is under way (#898,
+#1314), in two ways. When its timer fires while the unregister's request is still waiting for an
+answer, pjsip's client is busy, the REGISTER is dropped and nothing schedules it again. And between
+the provider's challenge to the unregister and Asterisk's authenticated resend the client is not
+busy, so the REGISTER goes out and the unregister goes unanswered. NeoPBX's build
+(`docker/asterisk/defer-register.patch`) marks an unregister from the moment it is sent until its
+final answer is handled, and its timer looks again a second later while the mark is set or the
+client is busy. Meanwhile `pjsip show registrations` keeps showing the
+time the sign-in was due, so the test does not take the wait for an answer. It sends the sign-in
+once the unregister is done, without starting another one. After 64 seconds without a final answer
+it registers anyway and logs a warning that names the line. Stopping or replacing the registration
+cancels the pending work.
+
+The server also watches the line itself. On a build without the patch this is a best effort and no
+more: each sign-in it sends again is another unregister followed by a REGISTER, which meets the same
+fault. In the runs of #1314 against a provider that held the unregister's answers 16 s, it brought
+the line back in 10 of 10 runs with Asterisk's default delay before the sign-in, and in none of 20
+with a delay of 1 s (all 20 still unregistered after 5 sign-ins sent again). Without the watch (a
+sign-in sent from Asterisk's own command line) stock Asterisk lost the line in every run. On this
+build the watch is not needed. Its re-send can still start a second unregister in the few
+microseconds between pjsip's callback for the first unregister's answer and Asterisk's handling of
+it; the mark then ends early (#1867). After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the
@@ -171,3 +190,16 @@ has a line at all: `none` (critical) to everyone with route.view, a gap of the s
 to someone with trunk.edit of a system role (the only one who can change it), and
 `department_trunk_off` (with the first department's name and the count) to someone with
 route.edit in a department whose own line is off.
+
+`dial_code_clashes` lists the saved dial codes that call the emergency services when dialled
+(feature and code), so their feature never runs ([forwarding.md](forwarding.md#dial-codes)). The
+page names them in one line (up to ten, and how many more), and Admin home shows them to everyone
+with route.view as the attention item `dial_code_emergency` (up to three codes in `codes`, the
+first code and feature, and the count).
+
+`number_clashes` lists the internal numbers in the departments the person sees that call the
+emergency services when dialled, also behind an outside line of an outbound rule (number, kind,
+department and the emergency number; [calling.md](calling.md#emergency-calls)). The page names them
+in one line (up to ten, and how many more), and Admin home shows them to everyone with route.view
+as the attention item `number_emergency` (up to three numbers in `numbers`, the first number, its
+emergency number and the count).

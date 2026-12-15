@@ -36,7 +36,7 @@ func countDevices(f *fixture, extension int64) int {
 // devices with their own logins, and one client gets its own device back
 // (#270).
 func TestEachClientIsADeviceOfItsOwn(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 		f.s.now = func() time.Time { return now }
@@ -133,7 +133,7 @@ func TestEachClientIsADeviceOfItsOwn(t *testing.T) {
 // The limit holds for devices clients made; a client that has a device
 // keeps it at the limit, and removing one makes room.
 func TestTheDeviceLimit(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		clara, ext := personWithExtension(f)
 		// A desk phone an admin made does not count.
@@ -169,7 +169,7 @@ func TestTheDeviceLimit(t *testing.T) {
 // one password that works (#328). On PostgreSQL the transactions run
 // side by side; without the lock both found no device.
 func TestTwoCredentialRequestsAtOnceMakeOneDevice(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		clara, ext := personWithExtension(f)
 		for _, client := range []Client{{}, {ID: "same-browser-00001", Kind: ClientWeb, Name: "Firefox on Linux"}} {
@@ -211,7 +211,7 @@ func TestTwoCredentialRequestsAtOnceMakeOneDevice(t *testing.T) {
 // The web device the web caller made before clients had ids becomes the
 // first client's; later clients get their own.
 func TestTheOldWebDeviceGoesToTheFirstClient(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		clara, ext := personWithExtension(f)
 		old, err := f.s.IssueWebCredential(f.ctx, clara, Client{}, 10, nil)
@@ -236,7 +236,7 @@ func TestTheOldWebDeviceGoesToTheFirstClient(t *testing.T) {
 // those: a desk phone stays the admin's, another person's device is not
 // found.
 func TestOwnDevicesAreTheirClients(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		clara, ext := personWithExtension(f)
 		ben := f.account("ben", f.main)

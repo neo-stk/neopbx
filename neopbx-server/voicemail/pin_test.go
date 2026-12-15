@@ -1,6 +1,8 @@
 package voicemail
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"strings"
 	"testing"
@@ -101,5 +103,27 @@ func TestSettingsCheckRefusesWhatCannotWork(t *testing.T) {
 		if _, err := s.Check(); err == nil {
 			t.Errorf("%s: taken", name)
 		}
+	}
+}
+
+func TestWAVTrimCutsAtTheMaximumAndLeavesShorterFilesAlone(t *testing.T) {
+	long := toneWAV(11020 * time.Millisecond)
+	cut := wavTrim(long, 10*time.Second)
+	if d, ok := wavDuration(cut); !ok || d != 10*time.Second || !wavComplete(cut) {
+		t.Fatalf("cut to %v (%v), complete %v", d, ok, wavComplete(cut))
+	}
+	if riff := int(binary.LittleEndian.Uint32(cut[4:8])); riff != len(cut)-8 {
+		t.Fatalf("the RIFF size says %d, the file has %d after it", riff, len(cut)-8)
+	}
+	start, _, _ := wavChunk(cut, "data")
+	if !bytes.Equal(cut[start:], long[start:len(cut)]) {
+		t.Fatal("the audio before the cut changed")
+	}
+	short := toneWAV(3 * time.Second)
+	if got := wavTrim(short, 10*time.Second); !bytes.Equal(got, short) {
+		t.Fatal("a file within the maximum changed")
+	}
+	if got := wavTrim([]byte("not a wav"), time.Second); string(got) != "not a wav" {
+		t.Fatal("a file it cannot read changed")
 	}
 }

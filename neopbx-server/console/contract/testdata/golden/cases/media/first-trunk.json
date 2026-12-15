@@ -116,7 +116,7 @@
          "proxy": ""
         },
         "main_number": "+493023125000",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "outbound": true,
         "settings": {
          "auth_username": "",
@@ -165,7 +165,7 @@
          "proxy": "proxy.example.net"
         },
         "main_number": "+493023125100",
-        "name": "Telekom sales line",
+        "name": "Sales line",
         "outbound": true,
         "settings": {
          "auth_username": "",
@@ -306,7 +306,7 @@
          "proxy": ""
         },
         "main_number": "+493023125000",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "outbound": true,
         "settings": {
          "auth_username": "",
@@ -355,7 +355,7 @@
          "proxy": "proxy.example.net"
         },
         "main_number": "+493023125100",
-        "name": "Telekom sales line",
+        "name": "Sales line",
         "outbound": true,
         "settings": {
          "auth_username": "",

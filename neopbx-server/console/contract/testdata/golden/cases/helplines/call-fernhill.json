@@ -133,7 +133,7 @@
         "target_id": "",
         "target_kind": "",
         "trunk_id": "<id>",
-        "trunk_name": "Plusnet main line"
+        "trunk_name": "Main line"
        }
       ],
       "started_at": "<time>",
@@ -142,7 +142,7 @@
       "to_name": "",
       "to_number": "",
       "trunk_id": "<id>",
-      "trunk_name": "Plusnet main line"
+      "trunk_name": "Main line"
      },
      "success": true
     }

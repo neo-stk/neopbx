@@ -17,8 +17,7 @@ import (
 // German mail text and disk events in the event log.
 func TestTheSeedHasSystemNotificationsAndAChangedMailText(t *testing.T) {
 	t.Parallel()
-	db := storetest.SQLite(t)
-	migrated(t, db)
+	db := storetest.Migrated(t)
 	ctx := context.Background()
 	if err := mark(ctx, db); err != nil {
 		t.Fatal(err)

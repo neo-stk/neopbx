@@ -158,6 +158,15 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		// space.
 		"+49-112": "112", "+49.112": "112", "(0)112": "112", "0049/112": "112", "+49\u00a0112": "112",
 		"#31# +49 112": "112", "*31#0049-110": "110",
+		// Tones after the number, URI parameters and a phone's send key
+		// (#1234).
+		"112,1": "112", "112,,5": "112", "112:1": "112", "112x5": "112", "112X": "112", "#31#112x": "112",
+		"112;phone-context=+49": "112", "+49 112;user=phone": "112", "112#": "112", "112 #": "112",
+		"#31#112#": "112", "*31#110#,1": "110",
+		// A run of # is the send key too: an app, a softphone or a phone
+		// that does not send on # passes every # on (P157b).
+		"112##": "112", "112###": "112", "#31#112##": "112", "0112##": "112", "112 # #": "112", "112##,1": "112",
+		"112" + strings.Repeat("#", 20): "112", "#31#0112" + strings.Repeat("#", 20): "112",
 	} {
 		if got, ok := p.Emergency(in); !ok || got != want {
 			t.Errorf("Emergency(%q) = %q, %v; want %q", in, got, ok, want)
@@ -170,8 +179,8 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		"+491120", "+4911", "+49 30 112", "+43112", "0043112", "+1112",
 		// E.164 without its plus: a local number with an area code.
 		"49112", "490112", "49110", "490110",
-		"491123", "4912", "4900112", "+4900112", "0+49112", "#31#112x", "049112", "0490112",
-		"11x2", "112,1", "112;phone-context=+49", "112#", "#31##31#112", "#31#*31#112",
+		"491123", "4912", "4900112", "+4900112", "0+49112", "049112", "0490112",
+		"11x2", "11,2", "1;12", ",112", "x112", "11#2", "11##2", "##112", "112a", "112a,1", "#31##31#112", "#31#*31#112",
 		"\uff11\uff11\uff12", "112\u2009",
 	} {
 		if got, ok := p.Emergency(in); ok {
@@ -312,5 +321,100 @@ func TestPlusPrefixesCoverEveryFormWithAPlusInside(t *testing.T) {
 				t.Errorf("%s: %q has a plus after %q, which PlusPrefixes() lacks", c, form, form[:i])
 			}
 		}
+	}
+}
+
+// A dialled string splits into the number, the tones for after the answer
+// and parameters that are dropped (#1234).
+func TestSplitDialled(t *testing.T) {
+	for _, c := range []struct {
+		in, number, tones string
+		ok                bool
+	}{
+		{"+49 30 23125000", "+49 30 23125000", "", true},
+		{"+49 30 23125000,,5", "+49 30 23125000", ",,5", true},
+		{"+49 30 23125000,5,1#", "+49 30 23125000", ",5,1#", true},
+		{"+49 30 23125000 x 5", "+49 30 23125000 ", ",5", true},
+		{"+49 30 23125000, 5-1", "+49 30 23125000", ",51", true},
+		{"+4930231250000x5", "+4930231250000", ",5", true},
+		{"03023125000:5", "03023125000", ",5", true},
+		{"03023125000,a*", "03023125000", ",A*", true},
+		{"03023125000;phone-context=+49", "03023125000", "", true},
+		{"03023125000,5;user=phone", "03023125000", ",5", true},
+		{"03023125000,", "03023125000", "", true},
+		{"03023125000,5p", "03023125000", "", false},
+		{"03023125000#", "03023125000", "", true},
+		{"030 23125000 # ", "030 23125000", "", true},
+		{"03023125000##", "03023125000", "", true},
+		{"112###", "112", "", true},
+		{"030 23125000 # # ", "030 23125000", "", true},
+		{"*30##", "*30", "", true},
+		{"*##", "*##", "", true},
+		{"112" + strings.Repeat("#", 20), "112", "", true},
+		{"03023125000" + strings.Repeat("#", 20) + ",5", "03023125000", ",5", true},
+		{"*30#", "*30", "", true},
+		{"#31#", "#31", "", true},
+		{"*#", "*#", "", true},
+		{"#", "#", "", true},
+	} {
+		number, tones, ok := SplitDialled(c.in)
+		if number != c.number || tones != c.tones && c.ok || ok != c.ok {
+			t.Errorf("SplitDialled(%q) = %q, %q, %v; want %q, %q, %v", c.in, number, tones, ok, c.number, c.tones, c.ok)
+		}
+	}
+}
+
+// The number SplitDialled leaves is the same emergency number as the
+// whole dialled string, in every country and with every ending, so the
+// engine reads it as the failsafe does.
+func TestSplitDialledKeepsTheEmergencyReading(t *testing.T) {
+	endings := []string{"", "#", " #", "##", "###", strings.Repeat("#", 20), " # #", "##,1", ",1", ",,5#", ":1", "x", "X2", ";user=phone", "#;user=phone", ",1;x", "a", ",a", ",p"}
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for form := range p.EmergencyForms() {
+			for _, end := range endings {
+				in := form + end
+				number, _, _ := SplitDialled(in)
+				a, aok := p.Emergency(in)
+				b, bok := p.Emergency(number)
+				if a != b || aok != bok {
+					t.Errorf("%s: %q is %q (%v), its number %q is %q (%v)", country, in, a, aok, number, b, bok)
+				}
+			}
+			if strings.ContainsAny(form, NumberEnds) || strings.HasSuffix(form, "#") {
+				t.Errorf("%s: form %q holds a byte that ends a number or ends with #", country, form)
+			}
+		}
+	}
+}
+
+// *31# shows the caller's number and #31# hides it in every country; the
+// plan's own prefixes hide it too (#1233).
+func TestStripPresentation(t *testing.T) {
+	p := germany(t)
+	for _, c := range []struct {
+		in, rest string
+		hide, ok bool
+	}{
+		{"*31#03023125000", "03023125000", false, true},
+		{"#31#03023125000", "03023125000", true, true},
+		{"*31#", "*31#", false, false},
+		{"03023125000", "03023125000", false, false},
+		{"*67 03023125000", "*67 03023125000", false, false},
+	} {
+		rest, hide, ok := p.StripPresentation(c.in)
+		if rest != c.rest || hide != c.hide || ok != c.ok {
+			t.Errorf("StripPresentation(%q) = %q, %v, %v; want %q, %v, %v", c.in, rest, hide, ok, c.rest, c.hide, c.ok)
+		}
+	}
+	fr, err := Get("fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rest, hide, ok := fr.StripPresentation("3651 0199001234"); !ok || !hide || rest != " 0199001234" {
+		t.Errorf("France's 3651 = %q, %v, %v", rest, hide, ok)
 	}
 }

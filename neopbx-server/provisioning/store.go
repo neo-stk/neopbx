@@ -229,7 +229,10 @@ type Device struct {
 	Extension string
 	// Language is the user's language, "" for the server's.
 	Language string
-	Enabled  bool
+	// Country is the own country of the device's site (P156), "" for the
+	// server's: the phone plays its tones.
+	Country string
+	Enabled bool
 	// Kind is the device's kind in core calling (desk_phone, adapter,
 	// sip, web, app); "" when the store does not know it.
 	Kind string

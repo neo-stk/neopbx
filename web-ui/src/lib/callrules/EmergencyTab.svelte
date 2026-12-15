@@ -19,11 +19,13 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import type { Department } from '#lib/api/departments.ts';
 	import type { Trunk } from '#lib/api/trunks.ts';
-	import { formatPhone, regionName } from '#lib/i18n/format.ts';
+	import { formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencyStatement } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
+	import { STATUS_KEY } from '#lib/forwarding/forwarding.ts';
+	import type { StatusValue } from '#lib/api/forwarding.ts';
 	import { toE164 } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -41,6 +43,13 @@
 	import { toast } from '#lib/ui/toasts.svelte.ts';
 	import { ICONS } from '#lib/util/display.ts';
 	import TryNumber from './TryNumber.svelte';
+
+	// A dial code as people know it: with the console's word for its
+	// feature where there is one (Away), else the code alone.
+	function dialCode(c: { code: string; feature: string }): string {
+		const status = c.feature.startsWith('status.') ? c.feature.slice('status.'.length) : '';
+		return status in STATUS_KEY ? `${c.code} (${t(STATUS_KEY[status as StatusValue])})` : c.code;
+	}
 
 	let { trunks, departments }: { trunks: Trunk[]; departments: Department[] } = $props();
 
@@ -99,7 +108,65 @@
 	);
 	const serverRoute = $derived(emergency?.routes.find((r) => r.department_id === '') ?? null);
 	const gap = $derived(serverRoute?.gap ?? '');
+	/** Up to ten items and how many more, for the grouped clash lines */
+	const firstTen = (items: string[]) =>
+		items.length > 10 ? `${items.slice(0, 10).join(', ')}, +${items.length - 10}` : items.join(', ');
 	const moreCallers = $derived(emergency ? emergency.callers_total - emergency.callers.length : 0);
+	// A site with its own country (P156): what its emergency numbers go
+	// out over, and which of them still reach someone when that line is
+	// down (those the server's country shares, over the other lines).
+	const SITE_LINE_KEY = {
+		none: 'lines.emergency_site_line_none',
+		off: 'lines.emergency_site_line_off',
+		down: 'lines.emergency_site_line_down'
+	} as const;
+	type SiteRow = { id: string; text: string; down: string; off: string };
+	function siteRow(s: Emergency['sites'][number], e: Emergency): SiteRow {
+		const country = regionName(s.country, s.country);
+		const site = s.name;
+		if (s.line !== 'ok') {
+			// The department's line is gone, off or not signed in: the
+			// site's own numbers reach nobody (P156a).
+			return {
+				id: s.site_id,
+				text: '',
+				down: '',
+				off: t(SITE_LINE_KEY[s.line], {
+					site,
+					country,
+					department: s.department_id ? deptName(s.department_id) : '',
+					line: s.trunk_id ? trunkName(s.trunk_id) : '',
+					numbers: formatWords(s.unreached)
+				})
+			};
+		}
+		const shared = s.numbers.filter((n) => e.numbers.includes(n));
+		const down = shared.length
+			? tn('lines.emergency_site_down_one', 'lines.emergency_site_down_other', shared.length, {
+					numbers: formatWords(shared),
+					country: regionName(e.country, e.country)
+				})
+			: t('lines.emergency_site_down_none');
+		return {
+			id: s.site_id,
+			text: t('lines.emergency_site', {
+				site,
+				country,
+				numbers: s.numbers.join(t('lines.emergency_or')),
+				line: trunkName(s.trunk_id)
+			}),
+			down,
+			off: ''
+		};
+	}
+	const siteRows = $derived.by(() => {
+		const e = emergency;
+		return e ? e.sites.map((s) => siteRow(s, e)) : [];
+	});
+	// The site rows join the departments' list when the page shows one.
+	const routesShown = $derived(
+		gap !== 'none' && !!statement?.top && (statement.departments.length > 0 || statement.callers.length > 0)
+	);
 
 	/* ── Departments ── */
 
@@ -151,6 +218,16 @@
 	]);
 </script>
 
+{#snippet sites()}
+	{#each siteRows as s (s.id)}
+		<li>
+			{#if s.text}<p>{s.text}</p>{/if}
+			{#if s.down}<p>{s.down}</p>{/if}
+			{#if s.off}<p class="site-off">{s.off}</p>{/if}
+		</li>
+	{/each}
+{/snippet}
+
 {#snippet numbersValue()}{(emergency?.numbers ?? []).join(', ')}{/snippet}
 {#snippet deptCell(r: Row)}{r.department.name}{/snippet}
 {#snippet trunkCell(r: Row)}{#if r.own?.trunk_id}{trunkName(r.own.trunk_id)}{:else}<Empty
@@ -173,6 +250,32 @@
 {:else}
 	<section class="section what" aria-labelledby="emergency-what-title">
 		<h2 id="emergency-what-title">{t('lines.emergency_what_title')}</h2>
+		{#if emergency.number_clashes.length}
+			<Notice
+				tone="warning"
+				message={tn(
+					'lines.emergency_number_clashes_one',
+					'lines.emergency_number_clashes_other',
+					emergency.number_clashes.length,
+					{
+						numbers: firstTen(emergency.number_clashes.map((c) => `${c.number} (${c.emergency})`))
+					}
+				)}
+			/>
+		{/if}
+		{#if emergency.dial_code_clashes.length}
+			<Notice
+				tone="warning"
+				message={tn(
+					'lines.emergency_dial_code_clashes_one',
+					'lines.emergency_dial_code_clashes_other',
+					emergency.dial_code_clashes.length,
+					{
+						codes: firstTen(emergency.dial_code_clashes.map(dialCode))
+					}
+				)}
+			/>
+		{/if}
 		{#if gap === 'none' || !statement?.top}
 			<Notice tone="danger" title={t('callrules.gap_none_title')} message={t('lines.emergency_none')} />
 		{:else}
@@ -217,8 +320,14 @@
 							</details>
 						</li>
 					{/if}
+					{@render sites()}
 				</ul>
 			{/if}
+		{/if}
+		{#if siteRows.length && !routesShown}
+			<ul class="routes">
+				{@render sites()}
+			</ul>
 		{/if}
 	</section>
 
@@ -342,6 +451,9 @@
 	}
 	.routes p {
 		margin: 0;
+	}
+	.routes .site-off {
+		color: var(--warning);
 	}
 	.routes .off {
 		margin-block-start: var(--space-1);

@@ -135,6 +135,7 @@
       "host": "<client-ip>",
       "linked_accounts": 0,
       "port": 0,
+      "released_accounts": [],
       "security": "starttls",
       "skip_verify": false,
       "timeout_seconds": 10,

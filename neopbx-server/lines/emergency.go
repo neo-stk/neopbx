@@ -1,8 +1,14 @@
 package lines
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"sort"
+	"strconv"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
@@ -140,9 +146,11 @@ func Plan(in PlanInput) EmergencyPlanAnswer {
 	r := in.Routing
 	out := EmergencyPlanAnswer{Routes: []EmergencyRoute{}, Callers: []EmergencyCaller{}}
 	route := func(department string) EmergencyRoute {
-		u := engine.Extension{DepartmentID: department}
-		er := EmergencyRoute{DepartmentID: department, Lines: []EmergencyHop{}, CallerID: r.EmergencyCallerID(u, engine.Device{})}
-		for _, c := range r.EmergencyTrunks(u, engine.Device{}, "") {
+		// A department with its own country takes it for its devices at
+		// no site too (P156a).
+		u, dev := engine.Extension{DepartmentID: department}, r.DepartmentDevice(department)
+		er := EmergencyRoute{DepartmentID: department, Lines: []EmergencyHop{}, CallerID: r.EmergencyCallerID(u, dev)}
+		for _, c := range r.EmergencyTrunks(u, dev, "") {
 			if in.SeesLine(c.TrunkID) {
 				er.Lines = append(er.Lines, EmergencyHop{TrunkID: c.TrunkID, CallerID: c.CallerIDE164, LastResort: c.LastResort})
 				continue
@@ -196,10 +204,11 @@ func Plan(in PlanInput) EmergencyPlanAnswer {
 		if !in.SeesDepartment(u.DepartmentID) {
 			continue
 		}
-		base := r.EmergencyCallerID(engine.Extension{DepartmentID: u.DepartmentID}, engine.Device{})
+		dept := r.DepartmentDevice(u.DepartmentID)
+		base := r.EmergencyCallerID(engine.Extension{DepartmentID: u.DepartmentID}, dept)
 		// Only numbers that differ from what the department's calls show
 		// are named.
-		if cid := r.EmergencyCallerID(u, engine.Device{}); cid != base {
+		if cid := r.EmergencyCallerID(u, dept); cid != base {
 			out.Callers = append(out.Callers, EmergencyCaller{ExtensionID: u.ID, Extension: u.Number, Name: u.Name,
 				DepartmentID: u.DepartmentID, CallerID: cid})
 			base = cid
@@ -288,4 +297,38 @@ func Warning(r *engine.Routing, serverRoute bool, editsDepartment func(departmen
 	}
 	sort.Slice(depts, func(i, j int) bool { return idLess(depts[i], depts[j]) })
 	return EmergencyWarning{Gap: EmergencyDepartmentLineOff, Departments: depts}, true
+}
+
+// SiteLines says for each site with its own country whether its
+// department's emergency line carries its emergency calls (P156a): none
+// when the department has no line of its own, off when the line is off
+// or carries no outside calls, down when its sign-in fails or the
+// provider does not answer.
+func (rd Reader) SiteLines(ctx context.Context, q store.Querier, sites []calling.SiteEmergency) error {
+	for i := range sites {
+		s := &sites[i]
+		if s.TrunkID == "" {
+			s.Line = calling.SiteLineNone
+			continue
+		}
+		id, err := strconv.ParseInt(s.TrunkID, 10, 64)
+		if err != nil {
+			s.Line = calling.SiteLineNone
+			continue
+		}
+		t, err := calling.GetTrunk(ctx, q, id)
+		switch {
+		case errors.Is(err, calling.ErrTrunkNotFound):
+			s.Line = calling.SiteLineNone
+		case err != nil:
+			return err
+		case !t.Enabled || !t.Outbound:
+			s.Line = calling.SiteLineOff
+		case rd.Of(t).State == StateDown:
+			s.Line = calling.SiteLineDown
+		default:
+			s.Line = calling.SiteLineOK
+		}
+	}
+	return nil
 }

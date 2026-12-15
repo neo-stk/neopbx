@@ -1733,6 +1733,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopKeepInTray => 'Працювати далі в системному лотку після закриття вікна';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Пробіл';
+
+  @override
   String get desktopLinkEmergency => 'Це номер екстреної служби. Перевірте його перед дзвінком.';
 
   @override

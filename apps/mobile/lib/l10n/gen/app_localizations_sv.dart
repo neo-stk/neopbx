@@ -1735,6 +1735,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopKeepInTray => 'Fortsätt köra i systemfältet när du stänger fönstret';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Skift';
+
+  @override
+  String get desktopKeySpace => 'Blanksteg';
+
+  @override
   String get desktopLinkEmergency => 'Det här är ett nödnummer. Kontrollera det innan du ringer.';
 
   @override

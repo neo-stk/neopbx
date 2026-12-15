@@ -1734,6 +1734,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopKeepInTray => 'Tetap berjalan di baki sistem saat jendela ditutup';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spasi';
+
+  @override
   String get desktopLinkEmergency => 'Ini nomor darurat. Periksa sebelum menelepon.';
 
   @override

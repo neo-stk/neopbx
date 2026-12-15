@@ -26,6 +26,7 @@ func init() {
 	}
 	contract.Group("sites",
 		contract.Case{Name: "list", Path: "/api/sites"},
+		contract.Case{Name: "countries", Path: "/api/sites/countries"},
 		contract.Case{
 			Name: "create-name-taken", Method: "POST", Path: "/api/sites", Roles: owner,
 			Body: map[string]any{"name": "Potsdam warehouse"},
@@ -46,6 +47,11 @@ func init() {
 				"sip_port": 70000, "media_ports": "20000-20999", "provisioning_port": 3377,
 				"provisioning_http_port": 0, "pnp": false, "log_level": "info",
 			}},
+		},
+		// A site without a department gets no country of its own (P156)
+		contract.Case{
+			Name: "update-country-without-department", Method: "PATCH", Path: "/api/sites/{site}", Roles: owner,
+			Body: map[string]any{"country": "AT"},
 		},
 		contract.Case{Name: "status", Path: "/api/sites/{site}/status"},
 		contract.Case{Name: "devices", Path: "/api/sites/{site}/devices"},

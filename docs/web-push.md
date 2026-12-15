@@ -64,6 +64,7 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 | `call.ringing` | `{"type":"call","call_id":"...","at":"..."}`, TTL 45 s, Urgency high, Topic the call's id | the accounts of the called extension and of every extension whose device rings, once per call and account |
 | `call.ended` without an answer, or taken by fax detection without a page | `{"type":"missed","call_id":"...","at":"..."}`, with `"as_fax":true` for a call fax detection took that brought no page; TTL 1 hour | the accounts that got the call's push |
 | A fax arrives in a box (`fax.Service.SetReceivedPush`) | `{"type":"fax","fax_id":"...","at":"..."}`, never with a sender, number or subject | the people who read the box (`fax.Readers`, the same as the phone app's fax push; a person's own box only them, P107) |
+| A new voicemail message (`voicemail.Service.SetPush`, `notifications.Notifier.Voicemail`) | `{"type":"voicemail","message_id":"...","at":"..."}`, never with the caller; the notification "New voicemail" opens the Voicemail tab | the box's people (`mobilepush.VoicemailAccounts`: the person of a personal box, the people of the extensions a shared box has as members), the same as the phone app's voicemail push |
 | `POST /api/webcaller/push/test` | `{"type":"test","at":"..."}`, at most 3 a minute per person (429 `push_test_rate_limited`, #465) | the signed-in account |
 
 - No push goes to the caller's own extension, to an extension without an account or switched off,
@@ -82,7 +83,11 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 
 A `fax` push shows "New fax" with "Open NeoPBX to read it." and opens `/phone/fax?fax=<id>`; the
 tab opens the fax only if the person still reads it. It has the tag of the page's own notice of a new
-fax (`neopbx-fax-<id>`), so a hidden open tab and the push show one notification.
+fax (`neopbx-fax-<id>`), so a hidden open tab and the push show one notification. While a web
+caller tab is visible, it says a new fax or chat message in the page, so the service worker closes
+the push's notification as soon as it showed it: the browser still sees a notification for the push
+(Safari counts silent pushes against the subscription, Chrome shows its own notice for one), and
+the person sees the page's line only. A ringing or missed call keeps its notification.
 
 The service worker shows `call` and `missed` with the same tag (a `missed` with `as_fax` says "Missed call, sounded like a fax machine"), so "Missed call" replaces "Incoming
 call". It takes the sentences in the person's language from the app (the app hands them over when it

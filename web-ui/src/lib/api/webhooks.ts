@@ -56,7 +56,9 @@ export const Delivery = v.object({
 	error: v.string(),
 	duration_ms: v.number(),
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** The bodies are left out: the reader may not see the event's data */
+	body_hidden: v.boolean()
 });
 export type Delivery = v.InferOutput<typeof Delivery>;
 

@@ -130,9 +130,16 @@ the server's state, and it cannot loop.
   `\t`), numbers, `true`, `false`.
 - Operators: `+` (adds numbers, joins strings), `-`, `*`, `/`, `%`, comparisons, `&&`, `||`, `!`
   with the usual precedence and short-circuiting.
-- Names: the flow's variables and the built-in `caller.number`, `caller.name`, `call.id`,
-  `call.did`, `call.language`, `call.seconds` (how long the call has been going, waits included),
-  `flow.id`, `flow.version`.
+- Names: the flow's variables and the built-in `caller.number`, `caller.name`,
+  `caller.original`, `call.id`, `call.did`, `call.language`, `call.seconds` (how long the call has
+  been going, waits included), `flow.id`, `flow.version`. `caller.number` and `caller.name` are
+  the person on the line now: after a transfer or a join, the one who was transferred in, never
+  whoever started the call. A person of the phone system is named by their extension's number,
+  also one who took the call on their own mobile; a party from outside by the number in E.164
+  (`+493023125017`), however the line writes it; a caller who hid their number by no number and no
+  name, however they reached the flow. `caller.original` is the number the call started from; a
+  flow cannot set it. The webhook event of a flow carries the same caller as `caller.number` and
+  `caller.name`.
 - Functions: `len`, `upper`, `lower`, `trim`, `digits`, `contains`, `starts_with`, `ends_with`,
   `substr`, `replace`, `number`, `is_number`, `string`, `round`, `floor`, `ceil`, `abs`, `min`,
   `max`, `if`, and for the call's time in the flow's zone `hour`, `minute`, `weekday`, `day`,

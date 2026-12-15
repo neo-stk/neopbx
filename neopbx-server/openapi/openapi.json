@@ -11664,6 +11664,73 @@
         }
       }
     },
+    "/api/users/{id}/directory-entry/release": {
+      "post": {
+        "operationId": "releaseUserDirectoryEntry",
+        "tags": [
+          "users"
+        ],
+        "summary": "Let a disabled directory account's entry go",
+        "description": "Clears the DN and the entry id of a disabled directory account, so the person whose entry is at that DN now (one whose entry moved there) signs in and takes it. The account stays disabled; neopbx-server forget-directory-entry gives it an entry again. Writes account.directory_entry_released. A browser session with a step-up only; 409 `directory_release_needs_disabled` for an account that is not disabled, 409 `not_directory_account` for one that does not sign in through the directory.",
+        "x-permission": "account.edit",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The account's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/users/{id}/panel-access": {
       "get": {
         "operationId": "getUserPanelAccess",
@@ -18375,7 +18442,7 @@
         "operationId": "createExtension",
         "tags": ["extensions"],
         "summary": "Add an extension",
-        "description": "Reserves the number in the number space. In multi-company mode the number lies in the department's range.",
+        "description": "Reserves the number in the number space. In multi-company mode the number lies in the department's range. A number that reads as an emergency number behind an outside line of an outbound rule for those who can dial it is refused with 400 (number_emergency).",
         "x-permission": "extension.edit",
         "security": [
           { "session": [] },
@@ -22488,7 +22555,7 @@
         "operationId": "createOutboundRule",
         "tags": ["call_rules"],
         "summary": "Add an outbound rule",
-        "description": "",
+        "description": "A rule whose outside line would make internal numbers or dial codes read as emergency numbers is refused with 409 (rule_numbers_emergency), naming the saver's own; one that would only make another company's numbers do so with 409 (rule_server_numbers_emergency), naming none. A rule that would add a 33rd different outside line is refused with 409 (outside_lines_full).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -22736,7 +22803,7 @@
         "operationId": "updateOutboundRule",
         "tags": ["call_rules"],
         "summary": "Change an outbound rule",
-        "description": "",
+        "description": "A rule whose outside line would make internal numbers or dial codes read as emergency numbers is refused with 409 (rule_numbers_emergency), naming the saver's own; one that would only make another company's numbers do so with 409 (rule_server_numbers_emergency), naming none. A rule that would add a 33rd different outside line is refused with 409 (outside_lines_full).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -23418,7 +23485,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken) while an internal number is one of its emergency numbers.",
+        "description": "A new country is refused with 409 (country_numbers_taken), naming the numbers, when an internal number would read as one of its emergency numbers, also behind an outside line of an outbound rule, and with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers; a clash the server holds already does not block it.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -24061,7 +24128,7 @@
         "operationId": "hangUpCall",
         "tags": ["calls"],
         "summary": "End a live call",
-        "description": "One's own calls, or any call of a department where call.control is held.",
+        "description": "One's own calls, or any call of a department where call.control is held. The person a call rings for and who is not on it yet declines it: their phones stop ringing and the call goes on (audit call.declined).",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -25720,7 +25787,7 @@
           "statuses"
         ],
         "summary": "Change a dial code",
-        "description": "Codes: feature_code_invalid (the form, or a code that starts another one), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "Codes: feature_code_invalid (the form, a code that starts another one, an emergency number in any form, the start of one for a code that takes digits after it, a code that starts with #31# or *31#, or the start of #31# such as #3), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "server.config",
         "security": [
           {
@@ -40472,7 +40539,7 @@
         "operationId": "createWebhook",
         "tags": ["webhooks"],
         "summary": "Add a webhook",
-        "description": "Needs a step-up from a browser session; an API token with integration.edit needs none. The answer holds the signing secret, which is shown this once. 400 webhook_name_invalid, webhook_url_invalid, webhook_events_invalid, networks_invalid, department_invalid.",
+        "description": "Needs a step-up from a browser session; an API token with integration.edit needs none. The answer holds the signing secret, which is shown this once. 400 webhook_name_invalid, webhook_url_invalid, webhook_events_invalid, networks_invalid, department_invalid. Each event type also needs the permission over its data in every department the webhook reaches (fax.view for fax events, call.view for calls and route points, and so on; decision P130), else 403 webhook_events_not_allowed.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "requestBody": {
@@ -40583,7 +40650,7 @@
         "operationId": "updateWebhook",
         "tags": ["webhooks"],
         "summary": "Change a webhook",
-        "description": "Members left out keep their value. Needs a step-up from a browser session. Switching it off cancels the deliveries that wait.",
+        "description": "Members left out keep their value. Needs a step-up from a browser session. Switching it off cancels the deliveries that wait. Event types added need the permission over their data in the webhook's department (decision P130). Changing the address, the allowed networks or the department, or switching it on, needs it for every event type it carried, in the department it was in, and every one it carries, in the department it goes to (decisions P151a and P151b); else 403 webhook_events_not_allowed. Deliveries that wait for a retry are dropped on such a change.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40783,7 +40850,7 @@
         "operationId": "listWebhookDeliveries",
         "tags": ["webhooks"],
         "summary": "List a webhook's deliveries",
-        "description": "The delivery log, newest first, kept 30 days after a delivery ended. 400 filter_invalid for an unknown status.",
+        "description": "The delivery log, newest first, kept 30 days after a delivery ended. 400 filter_invalid for an unknown status. Whoever may not see the data of a delivery's event type in the department the event came from gets it without the request's and the answer's bodies and with `body_hidden` set (decision P130).",
         "x-permission": "integration.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40846,7 +40913,7 @@
         "operationId": "getWebhookDelivery",
         "tags": ["webhooks"],
         "summary": "Show a delivery",
-        "description": "With the last attempt's request and the receiver's answer.",
+        "description": "With the last attempt's request and the receiver's answer. Whoever may not see the data of a delivery's event type in the department the event came from gets it without the request's and the answer's bodies and with `body_hidden` set (decision P130).",
         "x-permission": "integration.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40894,7 +40961,7 @@
         "operationId": "redeliverWebhookDelivery",
         "tags": ["webhooks"],
         "summary": "Send a delivery again",
-        "description": "Queues it again, due now, with its attempts counted from zero.",
+        "description": "Queues it again, due now, with its attempts counted from zero. Needs the permission over the delivery's event type in the department the event came from (decision P151b), else 403 webhook_events_not_allowed. The webhook sends it only while it still takes the event.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -53308,6 +53375,10 @@
                     "type": "string",
                     "description": "The department whose devices the site may carry; empty for every department. Required in multi-company mode."
                   },
+                  "country": {
+                    "type": "string",
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "false refuses the site's gateway."
@@ -53442,6 +53513,37 @@
         }
       }
     },
+    "/api/sites/countries": {
+      "get": {
+        "operationId": "listSiteCountries",
+        "tags": ["sites"],
+        "summary": "List the countries a site can take",
+        "description": "The server's country and every country with a number plan, each with its emergency numbers. A site's own country sets its emergency numbers and its phones' tones.",
+        "x-permission": "trunk.view",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/SiteCountries" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/sites/{id}": {
       "get": {
         "operationId": "getSite",
@@ -53550,6 +53652,10 @@
                   "department_id": {
                     "type": "string",
                     "description": "The department whose devices the site may carry; empty for every department. Required in multi-company mode."
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -68009,8 +68115,42 @@
       "PBXStatus": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["enabled", "link", "asterisk", "config", "restart", "registered_devices", "active_calls", "emergency"],
+        "required": ["enabled", "link", "asterisk", "config", "restart", "registered_devices", "active_calls", "emergency", "emergency_clashes"],
         "properties": {
+          "emergency_clashes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["numbers", "dial_codes"],
+            "description": "Internal numbers and dial codes that call the emergency services when dialled, as Admin Home lists them.",
+            "properties": {
+              "numbers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["number", "kind", "department_id", "emergency"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "number": { "type": "string" },
+                    "kind": { "type": "string", "description": "What has the number, such as extension or queue." },
+                    "department_id": { "type": "string", "description": "An id: digits as text." },
+                    "emergency": { "type": "string", "description": "The emergency number it calls." }
+                  }
+                }
+              },
+              "dial_codes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["feature", "code"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "feature": { "type": "string", "description": "What the code starts, such as status.away." },
+                    "code": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
           "enabled": {
             "type": "boolean",
             "description": "False when the server runs without Asterisk (`NEOPBX_ASTERISK` off); every other member is then null or 0."
@@ -68969,7 +69109,7 @@
           "default_role",
           "group_map",
           "bind_password_set",
-          "linked_accounts"
+          "linked_accounts", "released_accounts"
         ],
         "properties": {
           "enabled": { "type": "boolean" },
@@ -69041,6 +69181,7 @@
             "type": "boolean",
             "description": "Whether a bind password is stored. The password itself is never answered."
           },
+          "released_accounts": { "type": "array", "description": "The accounts whose directory entry the server let go last, newest first: reason shared_dn when an older account held the same DN, admin when an administrator let a disabled account's entry go.", "items": { "type": "object", "required": ["username", "dn", "reason", "at"], "additionalProperties": false, "properties": { "username": { "type": "string" }, "dn": { "type": "string" }, "reason": { "type": "string", "enum": ["shared_dn", "admin"] }, "at": { "type": "string", "format": "date-time" } } } },
           "linked_accounts": { "type": "integer", "description": "Accounts that sign in through the directory." }
         }
       },
@@ -73201,7 +73342,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -73227,7 +73368,54 @@
             "items": { "$ref": "#/components/schemas/EmergencyCaller" },
             "description": "The extensions that are on, and their devices, in departments the person may see with route.view, whose emergency calls show another number than their department's; at most 200. Only extensions the person may also see with extension.view are named, and their devices only with device.view."
           },
-          "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." }
+          "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." },
+          "number_clashes": {
+            "type": "array",
+            "description": "Internal numbers in the departments the person sees that call the emergency services when dialled, also behind an outside line of an outbound rule: saved before such a number was refused, or under other rules or another country.",
+            "items": {
+              "type": "object",
+              "required": ["number", "kind", "department_id", "emergency"],
+              "additionalProperties": false,
+              "properties": {
+                "number": { "type": "string" },
+                "kind": { "type": "string", "description": "What has the number, such as extension or queue." },
+                "department_id": { "type": "string", "description": "An id: digits as text." },
+                "emergency": { "type": "string", "description": "The emergency number it calls." }
+              }
+            }
+          },
+          "dial_code_clashes": {
+            "type": "array",
+            "description": "Saved dial codes that call the emergency services when dialled, so their feature never runs: saved before such a code was refused.",
+            "items": {
+              "type": "object",
+              "required": ["feature", "code"],
+              "additionalProperties": false,
+              "properties": {
+                "feature": { "type": "string", "description": "What the code starts, such as status.away." },
+                "code": { "type": "string" }
+              }
+            }
+          },
+          "sites": {
+            "type": "array",
+            "description": "The sites with their own country: their emergency numbers leave through their department's own emergency line.",
+            "items": {
+              "type": "object",
+              "required": ["site_id", "name", "country", "numbers", "department_id", "trunk_id", "unreached", "line"],
+              "additionalProperties": false,
+              "properties": {
+                "site_id": { "type": "string", "description": "An id: digits as text." },
+                "name": { "type": "string" },
+                "country": { "type": "string" },
+                "numbers": { "type": "array", "items": { "type": "string" }, "description": "The country's emergency numbers." },
+                "department_id": { "type": ["string", "null"] },
+                "trunk_id": { "type": "string", "description": "The department's own emergency line; empty when it has none any more, so the site's emergency calls take the server's lines." },
+                "unreached": { "type": "array", "items": { "type": "string" }, "description": "The site's emergency numbers the server's country does not share: without the department's line they reach nobody." },
+                "line": { "type": "string", "enum": ["ok", "none", "off", "down"], "description": "Whether the department's line carries the site's emergency calls: none when the department has no line of its own, off when it is off or carries no outside calls, down when its sign-in fails." }
+              }
+            }
+          }
         }
       },
       "EmergencyRoute": {
@@ -74845,7 +75033,8 @@
           "feature",
           "code",
           "enabled",
-          "updated_at"
+          "updated_at",
+          "emergency_clash"
         ],
         "additionalProperties": false,
         "properties": {
@@ -74856,6 +75045,10 @@
           "feature": {
             "type": "string",
             "description": "What the code starts, such as status.dnd."
+          },
+          "emergency_clash": {
+            "type": "boolean",
+            "description": "Dialling the code calls the emergency services, so it never runs: it was saved before such a code was refused."
           },
           "code": {
             "type": "string",
@@ -77092,7 +77285,12 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
-              "call_flow_messages_capped"
+              "rtp_too_small",
+              "call_flow_messages_capped",
+              "dial_code_emergency",
+              "site_emergency_line",
+              "number_emergency",
+              "phone_config_not_loaded"
             ]
           },
           "severity": {
@@ -83639,7 +83837,8 @@
           "error",
           "duration_ms",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "body_hidden"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83674,6 +83873,10 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "body_hidden": {
+            "type": "boolean",
+            "description": "The request's and the answer's bodies are left out: the reader may not see the data of the event type where the webhook reaches (decision P130)."
           }
         }
       },
@@ -87398,6 +87601,27 @@
           }
         }
       },
+      "SiteCountries": {
+        "type": "object",
+        "required": ["server_country", "server_emergency_numbers", "items"],
+        "additionalProperties": false,
+        "properties": {
+          "server_country": { "type": "string" },
+          "server_emergency_numbers": { "type": "array", "items": { "type": "string" } },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["country", "emergency_numbers"],
+              "additionalProperties": false,
+              "properties": {
+                "country": { "type": "string" },
+                "emergency_numbers": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      },
       "SiteSettings": {
         "type": "object",
         "required": [
@@ -87449,6 +87673,7 @@
           "id",
           "name",
           "department_id",
+          "country",
           "enabled",
           "settings",
           "paired",
@@ -87482,6 +87707,10 @@
               "null"
             ],
             "description": "The department whose devices the site may carry; null for every department."
+          },
+          "country": {
+            "type": "string",
+            "description": "The country of the site's department for emergency numbers and phone tones (ISO 3166-1 alpha-2), the same on every site of that department; empty for the server's."
           },
           "enabled": {
             "type": "boolean"

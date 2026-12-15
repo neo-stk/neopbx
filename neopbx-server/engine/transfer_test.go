@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -366,10 +367,26 @@ func TestBlindTransferRingsTheTransferrerBack(t *testing.T) {
 	if s.b1.Calls() != 0 || !s.c1.Ringing() {
 		t.Fatalf("bob has %d calls, carol rings %v", s.b1.Calls(), s.c1.Ringing())
 	}
+	// Alice stays on the call while it rings for carol, then for bob
+	// again; bob is out of it until his phone rings (decision P144)
+	audience := func(what string, onCall, ringsFor []string) {
+		t.Helper()
+		calls := s.liveCalls()
+		if len(calls) != 1 {
+			t.Fatalf("%s: %d live calls", what, len(calls))
+		}
+		c := calls[0]
+		if !slices.Equal(c.OnCall(), onCall) || !slices.Equal(c.RingsFor(), ringsFor) ||
+			!slices.Equal(c.Audience(), append(append([]string{}, onCall...), ringsFor...)) {
+			t.Errorf("%s: on the call %v, rings for %v, audience %v; want %v and %v", what, c.OnCall(), c.RingsFor(), c.Audience(), onCall, ringsFor)
+		}
+	}
+	audience("while carol rings", []string{"alice"}, []string{"carol"})
 	s.advance(10 * time.Second)
 	if s.c1.Ringing() || !s.b1.Ringing() {
 		t.Fatalf("after the transfer ring time: carol rings %v, bob rings %v", s.c1.Ringing(), s.b1.Ringing())
 	}
+	audience("while bob rings again", []string{"alice"}, []string{"bob"})
 	if got := s.b1.ShownCaller(); got.Number != "201" {
 		t.Errorf("bob's phone shows %+v, want alice", got)
 	}

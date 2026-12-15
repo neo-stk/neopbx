@@ -224,7 +224,18 @@ country-specific is data in `numbering/countries/<country>.json`:
   prefixes people dial before them out of habit (`0`, so `0112` is an emergency call and goes out
   as `112`; this settles #36);
 - the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
-  that can begin an internal number, which then wins);
+  that can begin an internal number, which then wins). In every country `#31#` hides the number
+  and `*31#` shows it for one call (3GPP TS 22.030); `*31#` does not override an API call that
+  asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
+  caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
+  soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
+  `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
+  `#`. Every desk phone that dials on `#` cuts `#31#` and `*31#` short this way, and Yealink and
+  Grandstream phones do out of the box; provisioning leaves a phone's dial key as it is. From
+  such a phone, hide or show the number for one call from the web caller or the phone app, which
+  send the whole string, as click to call does. A plain emergency number has no `#` and is not
+  affected; a hiding or showing prefix before one (`#31#112`) is, on such a phone, as on any
+  phone system;
 - starts of national numbers nobody can dial from a public line (`not_public_prefixes`:
   Luxembourg's 0);
 - the mobile ranges, and the ranges refused by default: premium rate (0900), mass traffic (0137),
@@ -244,7 +255,20 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each of these after the code that hides or shows the caller's number for one call: `#31#112`,
   `*31#+49112` (an emergency call always shows it);
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
-  `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`).
+  `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`);
+- each with something after it that ends the number (below): `112,1`, `112;user=phone`,
+  `112#`, `112##`.
+
+A dialled number ends at the first comma, colon, x or semicolon (`numbering.SplitDialled`). URI
+parameters after a semicolon (`112;phone-context=+49`) are dropped; Asterisk drops them itself
+before the engine or the failsafe reads the number (`ignore_uri_user_options`). What follows a
+comma, colon or x are tones the engine sends to an outside number once it answers, two seconds
+for each of these pauses: `+49 30 23125000,,5` dials the number, waits four seconds after the
+answer and sends 5. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
+unknown. An emergency call and a call that stays inside NeoPBX never send tones. A `#` after the
+last digit is the send key of a phone and is dropped, also a run of them, since an app, a
+softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
+a dial code is matched with it first, then without it (`*30#`).
 
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
@@ -264,8 +288,60 @@ numbers`): the apps decide by them which calls go out with the microphone off an
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,
 lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
 
+An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
+each of these forms after those digits an emergency number too. The engine reads the rules that
+apply to the caller: a rule without a department for everyone, a department's rule for that
+department's callers. With a rule that takes a 9 off, `9112`, `90112`, `9+49112` and `#31#9112`
+are emergency calls to 112, whatever the rule's extensions or lengths and whatever it would put
+before the rest (an area code, a carrier code). A rule that takes off more digits than its prefix
+names reads every digit there: with a rule that takes two digits off, `12112` is 112. The
+emergency reading comes before every rule, block and barring, so no rule turns such a number into
+an ordinary call (`numbering.Plan.EmergencyVia`, `engine.OutsideLines`).
+
+The engine and the failsafe read the outside lines the same way: in the rules' order, the first
+whose rest is a form wins, and for each line the rest alone before the rest after what the rule
+puts in front. Only when no line reads a string is one code that hides or shows the number taken
+off and the lines read again; a second code is not taken off. With a rule that takes two digits
+off before a rule that takes a 9 off, France's `9115` is 15; the other way round it is 115. Since
+the failsafe also reads other companies' lines, a string both read can reach another emergency
+service through the failsafe than through the engine (France: another company's line that takes
+two digits off before Alice's company's 9 makes her `9115` the 15 in the failsafe and the 115 in
+the engine); both are emergency calls.
+
+The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the outside lines as one
+step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
+rest that is no form comes back and goes on with the next step. So the dialplan grows with the
+number of different outside lines, never with the forms. With the server down nothing knows a
+caller's company or site, so the failsafe reads the outside lines of every company and the
+emergency numbers of every country in use (the server's and each site's own, see
+[A site in another country](trunks-and-call-rules.md#a-site-in-another-country)) for every caller: it
+reads everything the engine reads, and may read more. A server takes at most 32 different outside
+lines, a line being a prefix, the digits a rule takes off and what it puts in front: the failsafe
+writes one per line, so the cap is what it writes. A rule that would add another is refused with
+`outside_lines_full`. When a module does not reload, the server applies again, after 2, 4, 8, 16
+and 32 seconds and then every minute, until it does: a reload is never left owed. While Asterisk
+refuses it, it runs the configuration before, and Admin Home shows the critical item
+`phone_config_not_loaded`.
+
+No internal number may read as an emergency number of any country in use, through the outside
+lines of every company, as the failsafe reads them. An extension, group, queue or any other internal number is refused
+with `number_emergency`; a dial code with `feature_code_invalid`. A rule that would make existing
+internal numbers or dial codes read as emergency numbers is refused with `rule_numbers_emergency`,
+naming them; in multi-company mode a company's rule names only the company's own numbers, and one
+that would only make another company's number read as one is refused with
+`rule_server_numbers_emergency`, naming none. A change of country is refused with
+`country_numbers_taken`, naming the numbers. These saves and the save of an internal number wait
+for each other (a PostgreSQL transaction lock), so two of them cannot pass their checks at the same
+moment. The list of free numbers and the number space leave such numbers out. A server that
+already holds one (saved before the check) starts as usual and the emergency number wins:
+`GET /api/emergency` lists it in `number_clashes`, the Emergency calls page names the clashing
+numbers in one line, Admin Home shows the attention item `number_emergency` with up to three of
+them, and `neopbx pbx status` (`GET /api/pbx/status`, `emergency_clashes`) lists every one, with
+the dial codes. The item that has such a number stays editable; only a new number that clashes is
+refused.
+
 Only these whole forms match, and a number with any other character is no emergency number
-(`112,1`, `11x2`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
+(`112a`, `11x2`, which ends after `11`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
 number) and other countries' emergency numbers (`+43112`) are ordinary numbers. So is E.164
 without its plus, `49112`: with an area code that is a local number, and NeoPBX reads no other
 number that way. Emergency numbers come before everything else: the engine checks them first
@@ -383,8 +459,14 @@ emergency number (`numbering.Plan.HelpLineForms`, the twin of `EmergencyForms`):
 A call to a help line is an ordinary call by every rule: barring, block lists, outbound rules and
 call limits apply, and a short code goes out as it is (116 123 is no local number after the area
 code, 3114 and 1522 are no numbers the plan would refuse: `Plan.Dialled` and the national dial
-format keep a help line's short code bare). Other short service numbers that are no help lines
-still cannot be dialled (#1283). The engine marks the call
+format keep a help line's short code bare). Short service numbers that are neither emergency
+numbers nor help lines are data in the plan too (`short_numbers`: a prefix and a length): they go
+out as dialled the same way, never after the area code and never refused for being short, and the
+national dial format keeps them bare (`Plan.ShortNumber`). An emergency number is never one of
+them. Germany: 115 and the directory enquiries 118xy and 1180xy, which a new server refuses by
+default (`refused_by_default`, +49118) until an admin allows them; France: 118 XYZ and the 3BPQ
+numbers; Italy: only the assigned 117, 187 and 1515, so an unassigned number such as 150 inside
+the default internal number space stays an unknown extension. The engine marks the call
 (`engine.Call.HelpLine`, `CallRecord.HelpLine`) when the number is dialled from a phone, the web
 caller or an app, placed by click-to-call, reached by a blind transfer, a forward or a call flow,
 also when an outbound rule's digits to strip or prepend make the number that goes out a help line,
@@ -454,7 +536,14 @@ A number of the emergency list, dialled from any device in any state:
 
 The same data generates the failsafe (asterisk-config.md): the server's emergency route and, for a
 device whose route differs (its department's trunk first, or a caller ID of its own), a route of
-its own on its endpoint. Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
+its own on its endpoint. A device at a site takes the route of the site's department, the server's
+for a site of no department, whoever's extension is on it. A device at a site with its own country,
+or of a department whose sites have one, takes that department's route and never shows the
+server's emergency caller ID: without
+one of the device, of its extension when it belongs to that department, or of the department, each
+trunk shows its own number. With more than one country in use each device also carries its
+country (`NPBX_EMERGENCY_COUNTRY`), and the failsafe reads that country's forms first
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
 that trunk's format, and the failsafe tries them in turn after any failure, as the engine does. A
 department's own trunk works without a server trunk. The dialled forms with a prefix go out as the
 number itself. Trunks the server does not offer (TLS without a certificate) and trunks that are off
@@ -521,7 +610,9 @@ The tables:
 - `calls`: direction, department (for scoping), from and to (number, name, extension, device),
   who answered on which device, trunk, DID, outbound rule, the caller ID as received and as
   presented, anonymous, emergency, start, answer and end (RFC 3339 UTC with milliseconds),
-  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause;
+  `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause, and `emergency_ms`, the part of
+  `talk_ms` with the emergency service, which no daily minutes count
+  ([security.md](security.md#limits-of-outside-calls));
 - `call_legs`: every channel with its role, extension, device, trunk, number, times, result and
   cause;
 - `call_segments`: the stretches of a call (ring, talk; queues and the rest add theirs) with

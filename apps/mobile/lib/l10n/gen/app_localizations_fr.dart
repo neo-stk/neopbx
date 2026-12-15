@@ -1743,6 +1743,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopKeepInTray => 'Continuer dans la zone de notification quand vous fermez la fenêtre';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Maj';
+
+  @override
+  String get desktopKeySpace => 'Espace';
+
+  @override
   String get desktopLinkEmergency => 'C\'est un numéro d\'urgence. Vérifiez-le avant d\'appeler.';
 
   @override

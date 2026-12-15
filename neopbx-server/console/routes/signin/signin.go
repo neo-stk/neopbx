@@ -808,7 +808,7 @@ func (h *handlers) startImpersonation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "start", err)
 		return
 	}
-	_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "impersonation.started", TargetType: "account",
+	_ = auditlog.WriteForAccount(ctx, h.d.Store, authn.Actor(r), id, auditlog.Entry{Action: "impersonation.started", TargetType: "account",
 		TargetID: routeutil.IDText(id), Details: map[string]any{"reason": reason, "username": target.Username}})
 	kit.OK(w, r, impersonationState{Active: true, Username: target.Username, AdminUsername: p.Account.Username, Reason: reason,
 		StartedAt: httpx.TimeOf(h.a.Now()), ExpiresAt: httpx.TimeOf(end), CanExtend: true})
@@ -840,7 +840,7 @@ func (h *handlers) extendImpersonation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.impersonation_extended", "impersonation_extended")
 		return
 	}
-	_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "impersonation.extended", TargetType: "account",
+	_ = auditlog.WriteForAccount(ctx, h.d.Store, authn.Actor(r), p.Account.ID, auditlog.Entry{Action: "impersonation.extended", TargetType: "account",
 		TargetID: routeutil.IDText(p.Account.ID)})
 	kit.OK(w, r, impersonationState{Active: true, Username: p.Account.Username, AdminUsername: p.Impersonator.Username,
 		Reason: p.Session.ImpersonateReason, StartedAt: httpx.TimeOf(p.Session.ImpersonateStart), ExpiresAt: httpx.TimeOf(end)})
@@ -856,7 +856,7 @@ func (h *handlers) stopImpersonation(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "stop", err)
 		return
 	}
-	_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "impersonation.stopped", TargetType: "account",
+	_ = auditlog.WriteForAccount(ctx, h.d.Store, authn.Actor(r), p.Account.ID, auditlog.Entry{Action: "impersonation.stopped", TargetType: "account",
 		TargetID: routeutil.IDText(p.Account.ID)})
 	kit.OK(w, r, nil)
 }

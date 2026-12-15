@@ -31,9 +31,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	f := &fixture{t: t, ctx: ctx, db: db, bus: events.NewBus(), now: start}
 	f.s = forwarding.New(db, f.bus)
 	f.s.SetClock(func() time.Time { return f.now })
@@ -70,7 +67,7 @@ func (f *fixture) try(fn func(tx *store.Tx) error) error { return f.db.InTx(f.ct
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestStatusesAreSavedAndTemporaryOnesRevert(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		sub := f.bus.Subscribe(forwarding.EventStatusChanged)
 		defer f.bus.Unsubscribe(sub)
@@ -129,7 +126,7 @@ func TestStatusesAreSavedAndTemporaryOnesRevert(t *testing.T) {
 }
 
 func TestScheduleChangesTheStatusInTheDepartmentsZone(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			_, err := f.s.CreateScheduleEntry(f.ctx, tx, forwarding.ScheduleEntry{ExtensionID: f.alice, Days: []int{1, 2, 3, 4, 5}, Time: "12:00", Status: forwarding.Custom1})
@@ -167,7 +164,7 @@ func TestScheduleChangesTheStatusInTheDepartmentsZone(t *testing.T) {
 }
 
 func TestScheduleOffChangesNoStatusButTemporaryStatusesStillEnd(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.s.SetSchedule(false)
 		f.tx(func(tx *store.Tx) error {
@@ -200,7 +197,7 @@ func TestScheduleOffChangesNoStatusButTemporaryStatusesStillEnd(t *testing.T) {
 }
 
 func TestForwardingSettingsRoundTrip(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		fw, err := forwarding.GetForwarding(f.ctx, db, f.alice)
 		if err != nil || len(fw.Profiles) != 5 || fw.Profiles[2].Status != forwarding.DND || fw.Profiles[2].RingDevices {
@@ -259,7 +256,7 @@ func TestForwardingSettingsRoundTrip(t *testing.T) {
 }
 
 func TestExceptionsAreKeptInOrder(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var first, second int64
 		f.tx(func(tx *store.Tx) error {
@@ -304,7 +301,7 @@ func TestExceptionsAreKeptInOrder(t *testing.T) {
 }
 
 func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		codes, err := f.s.FeatureCodes(f.ctx)
 		// The status codes, call pickup's (presence.md), parking's and hot
@@ -337,10 +334,99 @@ func TestFeatureCodesAreDataAndStayUnique(t *testing.T) {
 	})
 }
 
+// A feature code is never an emergency number in any form, nor a number
+// after a code that hides or shows the caller's number (#1233): the engine
+// takes those first, so the code would never run and dialling it would
+// call the emergency services or a number (#1235). The emergency numbers are the test plan's
+// country's (Germany: 110, 112).
+func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		rows, _ := forwarding.ListFeatureCodes(f.ctx, db)
+		byFeature := map[string]forwarding.FeatureCodeRow{}
+		for _, r := range rows {
+			byFeature[r.Feature] = r
+			if r.EmergencyClash {
+				t.Errorf("the default %s clashes", r.Code)
+			}
+		}
+		away, pickup := byFeature["status.away"], byFeature["pickup"]
+		if away.Code != "*31" || pickup.Code != "*20*" {
+			t.Fatalf("away %+v, pickup %+v", away, pickup)
+		}
+		for _, c := range []struct {
+			row  forwarding.FeatureCodeRow
+			code string
+			want error
+		}{
+			// Another feature's code is taken first, also when it would
+			// clash for a code that takes digits.
+			{pickup, "*31", forwarding.ErrFeatureCodeTaken},
+			{away, "*31#112", forwarding.ErrFeatureCodeInvalid},
+			{away, "*31#110", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31#112", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31#5", forwarding.ErrFeatureCodeInvalid},
+			{away, "*31#5", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31#", forwarding.ErrFeatureCodeInvalid},
+			{away, "*31#", forwarding.ErrFeatureCodeInvalid},
+			{away, "*39#5", nil},
+			// Pick-up takes an extension after it: #3 and 1#112 would be
+			// an emergency call. A status code takes nothing after it.
+			{pickup, "#3", forwarding.ErrFeatureCodeInvalid},
+			{pickup, "#31", forwarding.ErrFeatureCodeInvalid},
+			{pickup, "*31#1", forwarding.ErrFeatureCodeInvalid},
+			{pickup, "*22*", nil},
+			// The start of the code that hides the number, whatever the
+			// code takes: a digit map cannot tell #31 from the start of
+			// #31#.
+			{away, "#3", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31", forwarding.ErrFeatureCodeInvalid},
+			{away, "#30", nil},
+		} {
+			r := c.row
+			r.Code = c.code
+			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, c.want) {
+				t.Errorf("%s %s: %v, want %v", r.Feature, c.code, err, c.want)
+			}
+		}
+	})
+}
+
+// A code saved before the check, which clashes with an emergency number,
+// is listed with the clash; it never runs as itself.
+func TestASavedClashIsListed(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE feature_codes SET code = '*31#5' WHERE feature = 'status.away'`)
+			return err
+		})
+		rows, err := forwarding.ListFeatureCodes(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var away forwarding.FeatureCodeRow
+		for _, r := range rows {
+			if r.Feature == "status.away" {
+				away = r
+			} else if r.EmergencyClash {
+				t.Errorf("%s %s clashes", r.Feature, r.Code)
+			}
+		}
+		if !away.EmergencyClash {
+			t.Fatalf("away %+v", away)
+		}
+		one, err := forwarding.GetFeatureCode(f.ctx, db, away.ID)
+		if err != nil || !one.EmergencyClash {
+			t.Fatalf("one %+v %v", one, err)
+		}
+	})
+}
+
 // A rule or an exception that forwards to an extension goes when the
 // extension is deleted, so no forward points at nothing.
 func TestDeletingAnExtensionRemovesTheForwardsToIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		p := forwarding.DefaultProfile(forwarding.Available)
 		p.Forward.NoAnswer.Internal = &forwarding.Target{Kind: "extension", ID: itoa(f.bob)}
@@ -370,7 +456,7 @@ func TestDeletingAnExtensionRemovesTheForwardsToIt(t *testing.T) {
 // In multi-company mode a rule or an exception may not send calls to
 // another company's extension; in single-company mode it may.
 func TestForwardsStayInTheirCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var other int64
 		f.tx(func(tx *store.Tx) error {
@@ -416,6 +502,34 @@ func TestForwardsStayInTheirCompany(t *testing.T) {
 		}
 		if err := exception(); !errors.Is(err, forwarding.ErrTargetInvalid) {
 			t.Errorf("multi-company exception to another company: %v", err)
+		}
+	})
+}
+
+// A dial code that reads as an emergency number behind the outside line of
+// a rule is refused (P153): with a rule that takes *7 off, *7112 would
+// call 112 and never run; *7200 is saved.
+func TestAFeatureCodeIsNeverAnEmergencyNumberBehindAnOutsideLine(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		now := store.TimeValue(time.Now())
+		if _, err := db.Exec(f.ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
+			strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Star line', '*7', 0, 0, '', 2, '', '[]', ?, ?)`, now, now); err != nil {
+			t.Fatal(err)
+		}
+		rows, _ := forwarding.ListFeatureCodes(f.ctx, db)
+		var away forwarding.FeatureCodeRow
+		for _, r := range rows {
+			if r.Feature == "status.away" {
+				away = r
+			}
+		}
+		for code, want := range map[string]error{"*7112": forwarding.ErrFeatureCodeInvalid, "*7200": nil} {
+			r := away
+			r.Code = code
+			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, want) {
+				t.Errorf("%s: %v, want %v", code, err, want)
+			}
 		}
 	})
 }

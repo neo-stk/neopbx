@@ -172,7 +172,7 @@ static const char *player(const char *report, const char *dev)
 }
 
 /* Whether dev hears only hz: at least 80 % of every block of the last
- * 200 ms at hz, no other table tone above 5 %. */
+ * 200 ms that carries sound at hz, no other table tone above 5 %. */
 static int hears_only(const char *report, const char *dev, int hz)
 {
 	static const int tones[] = {1550, 1700, 1900, 2000, 2200, 2500, 2700,

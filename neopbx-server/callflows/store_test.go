@@ -23,11 +23,8 @@ func want(t *testing.T, err, target error) {
 }
 
 func TestTheStoreKeepsDraftsVersionsAndSecrets(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		dept, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)
@@ -244,11 +241,8 @@ func TestADestinationToADeletedFlowLetsGo(t *testing.T) {
 // does not move to another one, and neither does the record it transfers
 // to. Once the published version lets go, both move.
 func TestAPublishedFlowKeepsItsTransfersInsideItsCompany(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		s, err := New(db, testSecret)
 		if err != nil {
 			t.Fatal(err)
@@ -313,11 +307,8 @@ func TestAPublishedFlowKeepsItsTransfersInsideItsCompany(t *testing.T) {
 // it or runs it as a sub-flow. Once that version lets go, the delete goes
 // through; drafts do not hold it.
 func TestADestinationAPublishedFlowNamesIsNotDeleted(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		s, err := New(db, testSecret)
 		if err != nil {
 			t.Fatal(err)
@@ -375,11 +366,8 @@ func TestADestinationAPublishedFlowNamesIsNotDeleted(t *testing.T) {
 // A draft whose lookup asks the server's lookup providers runs on a call
 // that tries it, as the published version would (#954 with #953).
 func TestADraftThatAsksTheLookupProvidersRuns(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		dept, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

@@ -1723,6 +1723,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopKeepInTray => 'مواصلة العمل في شريط النظام عند إغلاق النافذة';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'مسافة';
+
+  @override
   String get desktopLinkEmergency => 'هذا رقم طوارئ. تحقق منه قبل الاتصال.';
 
   @override

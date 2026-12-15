@@ -24,12 +24,17 @@ type Notifier struct {
 	sendBrowsers func(ctx context.Context, accounts []int64, m webpush.Message) (int, int, error)
 	// browsersOn reports the server's switch for browser pushes; nil is web.On
 	browsersOn func(ctx context.Context) bool
+	// boxReaders are the accounts a new voicemail message is for; nil is
+	// mobilepush.VoicemailAccounts on the web service's store
+	boxReaders func(ctx context.Context, box int64) ([]int64, error)
 }
 
 // browserNotice is a push for the browsers of some accounts: a chat
-// message or a fax that arrived.
+// message, a fax that arrived, or a voicemail message, whose accounts the
+// queue looks up from its box (box) so the caller never waits.
 type browserNotice struct {
 	accounts []int64
+	box      int64
 	message  webpush.Message
 }
 
@@ -96,6 +101,17 @@ func (n *Notifier) Voicemail(box, message int64, at time.Time) {
 	if n.mobile != nil {
 		n.mobile.Voicemail(box, message, at)
 	}
+	// The browsers of the same people, also with no NeoPBX tab open
+	// (#1531): which message, no caller, so the page shows it if the
+	// person still may
+	if n.web != nil {
+		select {
+		case n.chat <- browserNotice{box: box, message: webpush.Message{Type: "voicemail", MessageID: strconv.FormatInt(message, 10),
+			At: httpx.TimeOf(at).String()}}:
+		default:
+			logging.Logf("push", "browser push queue is full, a voicemail push is dropped")
+		}
+	}
 }
 
 // Fax wakes the phones of accounts for a fax (fax.Service.SetPush).
@@ -126,6 +142,22 @@ func (n *Notifier) Run(ctx context.Context) {
 			}
 			if !on(ctx) {
 				continue
+			}
+			if notice.box != 0 {
+				readers := n.boxReaders
+				if readers == nil {
+					readers = func(ctx context.Context, box int64) ([]int64, error) {
+						return mobilepush.VoicemailAccounts(ctx, n.web.DB(), box)
+					}
+				}
+				accounts, err := readers(ctx, notice.box)
+				if err != nil {
+					logging.Logf("push", "browser voicemail push: the box's people: %v", err)
+					continue
+				}
+				if notice.accounts = accounts; len(accounts) == 0 {
+					continue
+				}
 			}
 			send := n.sendBrowsers
 			if send == nil {

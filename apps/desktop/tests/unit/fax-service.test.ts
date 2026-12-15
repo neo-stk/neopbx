@@ -35,7 +35,7 @@ function fixture() {
 			? { signed_in: state.signedIn } : { items: [{ id: '1', name: 'Office' }] } }),
 		offline: () => state.offline, settingOn: () => state.enabled, policyAllows: () => true,
 		activeSystem: () => 'office', quiet: () => true, secret: { load: () => '', save: vi.fn() },
-		showSystem: vi.fn(), openSettings: vi.fn(), icon: vi.fn(), info: vi.fn(), warn: vi.fn(), bringUp: vi.fn(), toPage: vi.fn()
+		showSystem: vi.fn(), openSettings: vi.fn(), addSystem: vi.fn(), icon: vi.fn(), info: vi.fn(), warn: vi.fn(), bringUp: vi.fn(), toPage: vi.fn()
 	};
 	const service = new FaxService(deps);
 	return { state, pages, deps, service, apply };
@@ -497,4 +497,25 @@ it('hands the wake from the printer at sign-in to the handoff, so the print that
 	const woken = vi.spyOn(service.handoff, 'woken');
 	await service.woken();
 	expect(woken).toHaveBeenCalledOnce();
+});
+
+// #1568: the waiting notification's words fit one printout or several, and with no phone system left it leads to adding one
+it('says one waiting printout or several in the right words, and with no system left leads to adding one', async () => {
+	const { state, service, deps } = fixture();
+	state.signedIn = true;
+	const notify = vi
+		.spyOn(service as unknown as { notify: (title: string, body: string, onClick?: () => void) => boolean }, 'notify')
+		.mockImplementation(() => true);
+	const note = (count: number, systemId: string) =>
+		(service as unknown as { noteWaiting: (count: number, systemId: string) => void }).noteWaiting(count, systemId);
+	note(1, 'office');
+	note(3, 'office');
+	expect(notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_printouts_open_one', 'desktop.fax_printouts_open_other']);
+	notify.mockClear();
+	deps.systems = () => [];
+	note(2, '');
+	expect(notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_printouts_add_system_other']);
+	notify.mock.calls[0]![2]!();
+	expect(deps.addSystem).toHaveBeenCalledOnce();
+	expect(deps.showSystem).not.toHaveBeenCalled();
 });
