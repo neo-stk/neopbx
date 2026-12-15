@@ -95,6 +95,12 @@ function diskDetail(d: Record<string, string>): string {
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 	const d = item.details;
 	switch (item.kind) {
+		case 'phone_config_not_loaded':
+			return {
+				title: t('home.att_config_title'),
+				detail: t('home.att_config_detail'),
+				actionLabel: t('home.att_engine_action')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),
@@ -274,16 +280,15 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 		case 'number_emergency':
 			return {
 				title: tn('home.att_number_emergency_title_one', 'home.att_number_emergency_title_other', item.count),
-				detail: t('home.att_number_emergency_detail', {
-					number: d.number ?? '',
-					emergency: d.emergency ?? ''
-				}),
+				detail: t('home.att_number_emergency_detail', { numbers: d.numbers ?? d.number ?? '' }),
 				actionLabel: t('home.att_emergency_action')
 			};
 		case 'dial_code_emergency':
 			return {
 				title: tn('home.att_dial_code_title_one', 'home.att_dial_code_title_other', item.count),
-				detail: t('home.att_dial_code_detail', { code: d.code ?? '', feature: d.feature ?? '' }),
+				detail: tn('home.att_dial_code_detail_one', 'home.att_dial_code_detail_other', item.count, {
+					codes: d.codes ?? d.code ?? ''
+				}),
 				actionLabel: t('home.att_emergency_action')
 			};
 		case 'rtp_blocked_port':

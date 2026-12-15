@@ -507,6 +507,43 @@ func TestAFailedReloadIsRetried(t *testing.T) {
 	})
 }
 
+// A reload Asterisk keeps refusing is tried again later each time: after
+// 2, 4, 8, 16 and 32 seconds, then every minute; one that works starts
+// over (P153b).
+func TestARefusedReloadIsRetriedLessOftenUpToAMinute(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.link.mu.Lock()
+	h.link.reloadErr["res_rtp_asterisk.so"] = &asterisk.Error{Op: "reload module", Kind: asterisk.ErrFailed, Status: 409}
+	h.link.mu.Unlock()
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 11999 })
+	backoff := func() time.Duration {
+		h.svc.cmu.Lock()
+		defer h.svc.cmu.Unlock()
+		return h.svc.reloadBackoff
+	}
+	for _, want := range []time.Duration{2, 4, 8, 16, 32, 60, 60} {
+		want *= time.Second
+		if got := backoff(); got != want {
+			t.Fatalf("backoff %s, want %s", got, want)
+		}
+		applies := h.svc.applies.Load()
+		h.clk.Advance(want - time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
+		if h.svc.applies.Load() != applies {
+			t.Fatalf("applied again before %s", want)
+		}
+		h.clk.Advance(time.Millisecond)
+		h.eventually("the next try", func() bool { return h.svc.applies.Load() > applies })
+	}
+	h.link.mu.Lock()
+	delete(h.link.reloadErr, "res_rtp_asterisk.so")
+	h.link.mu.Unlock()
+	h.clk.Advance(time.Minute)
+	h.eventually("the reload to work and the backoff to start over", func() bool { return backoff() == 0 && h.status().Config.LastError == nil })
+}
+
 // The restart astconf owes for a transport change shows in every apply's
 // result until a connect to an Asterisk that started after the files were
 // written settles it.
