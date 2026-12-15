@@ -77,6 +77,9 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 	h.svc.rulesV.Store(&rules)
 	h.svc.CheckStorage(context.Background())
 	h.svc.SetPort(h.ast)
+	// As on a server: the service sees every event, also of recordings
+	// that finish after the engine forgot their call.
+	h.ast.SetObserver(h.svc.Observe)
 	cfg := engine.Config{
 		Asterisk: h.ast, Directory: h.dir, Journal: h.journal, Clock: h.clk, RingTimeout: 30 * time.Second,
 		Logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),

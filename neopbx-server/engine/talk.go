@@ -43,6 +43,11 @@ func (t *Talk) Event(c *Call, leg *Leg, ev asterisk.Event) {
 			c.stopBridgeMOH()
 			c.holder = nil
 			c.notifyCompanions()
+			if c.ended {
+				// A companion ended the call: nothing goes on, and its
+				// record keeps whom it was for
+				return
+			}
 			c.publish(LiveCallChanged)
 			c.sendTo(ref)
 			return
