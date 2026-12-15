@@ -961,6 +961,9 @@ func (p *PBX) waitNoSession(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
+			if running, state := p.Asterisk.State(context.Background()); !running {
+				return fmt.Errorf("calls: Asterisk stopped during the test: %s", state)
+			}
 			return fmt.Errorf("calls: Asterisk still has a WebSocket session for the application: %v %q", err, out)
 		case <-time.After(50 * time.Millisecond):
 		}

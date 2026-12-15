@@ -666,14 +666,33 @@ jobs:
           go vet -tags calls ./...
           go vet -tags asterisk ./...
 
+      # A crashed Asterisk leaves its core in its container, where a failed
+      # test's report finds it (calls/sandbox, #1270); the runner's
+      # default pipes cores to apport instead
+      - name: Keep the cores of a crashed Asterisk
+        run: sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p.%t
+
       # Each test starts its own Asterisk containers on an internal Docker
       # network without a way out; see docs/call-tests.md.
       - name: Calls, the carrier simulator, the phone farm, ARI, the config writer and the server's link through Asterisk
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+          NEOPBX_CALLS_CORES: ${{ runner.temp }}/asterisk-cores
           CALLS_PART: ${{ matrix.part }}
         timeout-minutes: 15
         run: .github/test-stack/run.sh
+
+      - name: Backtraces of a crashed Asterisk
+        if: failure()
+        run: .github/test-stack/backtrace.sh neopbx-asterisk:dev "$RUNNER_TEMP/asterisk-cores"
+
+      - name: Keep the cores of a crashed Asterisk
+        if: failure() && hashFiles(format('{0}/asterisk-cores/*', runner.temp)) != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: asterisk-cores-${{ matrix.part }}
+          path: ${{ runner.temp }}/asterisk-cores
+          retention-days: 7
 
   # The web caller in Chromium against a real Asterisk: the browser call
   # specs (web-ui/e2e/calls) run in a Playwright container on the
