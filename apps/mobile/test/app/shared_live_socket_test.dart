@@ -532,6 +532,8 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await _waitFor(tester, () => serverA.disconnected && serverB.disconnected);
-    await tester.pump(const Duration(seconds: 6));
+    // Past HttpClient's idle timeout of 15 seconds: a request that ended in
+    // the fake zone leaves that timer behind, even with the server gone (#793)
+    await tester.pump(const Duration(seconds: 16));
   });
 }

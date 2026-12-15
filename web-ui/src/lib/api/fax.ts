@@ -107,7 +107,9 @@ export const Fax = v.object({
 	pages_done: v.optional(v.number()),
 	page: v.optional(v.number()),
 	/** Whether Send again would go through for this person, from the retry route's own checks (#1576) */
-	retryable: v.optional(v.boolean())
+	retryable: v.optional(v.boolean()),
+	/** The reason in error as a sentence in the reader's language */
+	error_text: v.optional(v.string())
 });
 export type Fax = v.InferOutput<typeof Fax>;
 export const FaxPage = pageOf(Fax);

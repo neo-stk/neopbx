@@ -55,6 +55,9 @@ const (
 	// handed the call to Asterisk's failsafe, which passes emergency
 	// numbers and refuses the rest.
 	OutcomeFailsafe Outcome = "failsafe"
+	// OutcomeInterrupted: the server stopped while the call ran; the
+	// record ends where it last knew the call (#1470).
+	OutcomeInterrupted Outcome = "interrupted"
 )
 
 // Direction says where a call comes from and goes to.
@@ -155,6 +158,11 @@ type CallRecord struct {
 	// number (E.164). Empty for a call that never went out (#461).
 	OutsideFor    string
 	OutsideNumber string
+	// EmergencyTime is how long the answered call talked with the
+	// emergency service: all of its talk for a dialled emergency number,
+	// the stretch after a transfer, join or merge to one until the service
+	// left. The daily minutes leave it out.
+	EmergencyTime time.Duration
 }
 
 // LegRecord is one channel of a call.

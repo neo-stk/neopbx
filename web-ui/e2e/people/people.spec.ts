@@ -143,6 +143,48 @@ test.describe('People', () => {
 	});
 });
 
+test.describe('The row menu of People (#1244)', () => {
+	// The link is refused until the password was proven again
+	test.use({ allowProblems: [/http 403: POST .*\/password-link$|status of 403/] });
+
+	test('makes a password link and deletes a person, as the person page does', async ({ page }) => {
+		// The fixtures name the signed-in Erika u1 in the session and 1 in the list
+		await page.route('**/api/console/bootstrap', async (route) => {
+			const response = await route.fetch();
+			const json = (await response.json()) as { data: { user: { id: string } } };
+			json.data.user.id = '1';
+			await route.fulfill({ response, json });
+		});
+		await open(page, '/admin/people', 'People');
+		await rowMenu(page, 'Actions for Noah Wolf', 'Password link…');
+		const made = page.waitForResponse(
+			(r) =>
+				r.request().method() === 'POST' &&
+				r.url().endsWith('/api/users/8/password-link') &&
+				r.status() === 201
+		);
+		await stepUp(page, 'correct horse');
+		await made;
+		const shown = dialog(page, 'Password link');
+		await expect(shown).toBeVisible();
+		await shown.getByRole('button', { name: 'Done' }).click();
+		await expect(shown).toBeHidden();
+
+		const deleted = nextRequest(page, 'DELETE', /^\/api\/users\/8$/);
+		await rowMenu(page, 'Actions for Noah Wolf', 'Delete…');
+		await confirm(page, 'Delete this account?', 'Delete account');
+		await deleted;
+		await expect(page.getByText('Noah Wolf deleted.')).toBeVisible();
+
+		// The signed-in person cannot delete themselves from the list
+		await page.getByRole('button', { name: 'Actions for Erika Mustermann' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Password link…' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Delete…' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await expectNoAxeViolations(page);
+	});
+});
+
 test.describe('Add a person', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.route('**/api/numbers/free?*', (route) =>
@@ -202,6 +244,31 @@ test.describe('Add a person', () => {
 		await sheet.getByRole('button', { name: 'Done' }).click();
 		await expect(sheet).toBeHidden();
 		expect(others).toEqual([]);
+	});
+
+	test('a missing console address leaves a choice to create the account without mail', async ({
+		page,
+		problems
+	}) => {
+		problems.allow.push(/http 409: POST .*\/api\/people|status of 409/);
+		await page.route('**/api/people', (route) => {
+			if (route.request().method() !== 'POST' || bodyOf(route.request()).send_mail === false)
+				return route.fallback();
+			return route.fulfill({
+				status: 409,
+				json: { success: false, error: 'Set the console address first.', code: 'public_url_required' }
+			});
+		});
+		await open(page, '/admin/people', 'People');
+		await addPerson(page, { firstName: 'Ida', lastName: 'Krause', email: 'ida@fernhill-it.example' });
+		const sheet = dialog(page, 'Add a person');
+		await expect(sheet.getByRole('link', { name: 'Console address' })).toHaveAttribute(
+			'href',
+			/\/admin\/settings\/server#public-url$/
+		);
+		await sheet.getByRole('checkbox', { name: /Send by mail/ }).uncheck();
+		await sheet.getByRole('button', { name: 'Create person' }).click();
+		await expect(dialog(page, 'Ready for Ida Krause')).toBeVisible();
 	});
 
 	test('a desk phone asks for the password first, and a cancelled step-up makes nothing', async ({
@@ -469,6 +536,37 @@ test.describe('One person', () => {
 		await expect(page.getByText('The invitation was withdrawn.').first()).toBeVisible();
 	});
 
+	test('a missing console address points to the setting for password links and app invitations', async ({
+		page,
+		problems
+	}) => {
+		problems.allow.push(/http 409: POST .*\/(password-link|app-invitations)|status of 409/);
+		await page.route(/\/api\/users\/2\/(password-link|app-invitations)$/, (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			return route.fulfill({
+				status: 409,
+				json: { success: false, error: 'Set the console address first.', code: 'public_url_required' }
+			});
+		});
+		await open(page, '/admin/people/users/2', 'Jonas Becker');
+		await moreAction(page, 'Password link…');
+		await expect(page.getByRole('alert').getByRole('link', { name: 'Console address' })).toHaveAttribute(
+			'href',
+			/\/admin\/settings\/server#public-url$/
+		);
+		await page
+			.getByRole('region', { name: 'App invitations' })
+			.getByRole('button', { name: 'Invite to the app' })
+			.click();
+		const invite = dialog(page, 'Invite to the app');
+		await invite.getByRole('checkbox', { name: /Send by mail/ }).check();
+		await invite.getByRole('button', { name: 'Make invitation' }).click();
+		await expect(invite.getByRole('link', { name: 'Console address' })).toHaveAttribute(
+			'href',
+			/\/admin\/settings\/server#public-url$/
+		);
+	});
+
 	test.describe('a password link', () => {
 		// The link is refused until the password was proven again, and the wrong password on purpose
 		test.use({
@@ -507,6 +605,49 @@ test.describe('One person', () => {
 			await expectNoAxeViolations(page);
 			expect(links).toBe(3);
 		});
+
+		// The console offers to send a link by mail only when the server can
+		// send mail; without mail the link is shown to copy (decision P143)
+		for (const mailReady of [true, false]) {
+			test(`a link goes by mail only when the server can send mail (mail ready: ${mailReady})`, async ({
+				page
+			}) => {
+				await page.route('**/api/numbers/free?*', (route) =>
+					route.fulfill({ json: { success: true, data: { department_id: '1', numbers: ['204'] } } })
+				);
+				await page.route('**/api/console/bootstrap', async (route) => {
+					const answer = await route.fetch();
+					const body = (await answer.json()) as { data: Record<string, unknown> };
+					body.data.mail_ready = mailReady;
+					await route.fulfill({ response: answer, json: body });
+				});
+				await open(page, '/admin/people/users/2', 'Jonas Becker');
+				const asked: Record<string, unknown>[] = [];
+				page.on('request', (r) => {
+					if (r.method() === 'POST' && r.url().endsWith('/api/users/2/password-link')) asked.push(bodyOf(r));
+				});
+				await moreAction(page, 'Password link…');
+				await stepUp(page, 'correct horse');
+				await expect(
+					dialog(page, 'Password link').getByText('http://localhost:3376/set-password#example-link-token')
+				).toBeVisible();
+				expect(asked.at(-1)?.send_mail === true).toBe(mailReady);
+				await dialog(page, 'Password link').getByRole('button', { name: 'Done' }).click();
+				await page
+					.getByRole('region', { name: 'App invitations' })
+					.getByRole('button', { name: 'Invite to the app' })
+					.click();
+				await expect(
+					dialog(page, 'Invite to the app').getByRole('checkbox', { name: /Send by mail/ })
+				).toHaveCount(mailReady ? 1 : 0);
+				await dialog(page, 'Invite to the app').getByRole('button', { name: 'Cancel' }).click();
+				await open(page, '/admin/people', 'People');
+				await page.getByRole('button', { name: 'Add a person' }).first().click();
+				const sheet = dialog(page, 'Add a person');
+				await sheet.getByLabel('Email', { exact: true }).fill('ida@fernhill-it.example');
+				await expect(sheet.getByRole('checkbox', { name: /Send by mail/ })).toHaveCount(mailReady ? 1 : 0);
+			});
+		}
 	});
 
 	test('disable asks first and says it worked', async ({ page }) => {

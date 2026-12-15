@@ -168,11 +168,9 @@ func (h *handlers) onCall(ctx context.Context) map[string]bool {
 		return out
 	}
 	for _, c := range calls {
-		if c.From.ExtensionID != "" {
-			out[c.From.ExtensionID] = true
-		}
-		if c.AnsweredBy != nil && c.AnsweredBy.ExtensionID != "" {
-			out[c.AnsweredBy.ExtensionID] = true
+		// Whoever handed a call on is no longer on it (decision P144)
+		for _, ext := range c.OnCall() {
+			out[ext] = true
 		}
 	}
 	return out

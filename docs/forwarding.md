@@ -116,7 +116,8 @@ A forward to `external_number` or `my_mobile` is placed as if the forwarding ext
 number: `engine.Decide` with its barring (`outbound_calls`), the block lists, the refused ranges,
 its department's outbound rules and the trunks its department may use, and the call limits. When
 an extension called, that caller must be allowed to reach the number too, so a forward never opens
-what barring or a block closes. A forward never makes an emergency call, and the store refuses an
+what barring or a block closes. A meeting's dial-out counts as a call of the extension it dials for
+(`engine.Call.CallerExtensionID`). A forward never makes an emergency call, and the store refuses an
 emergency number as target or mobile number. A forward that may not go out ends the call:
 `barred`, `blocked` or `no_route`.
 

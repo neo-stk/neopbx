@@ -127,7 +127,7 @@ stop() {
         done
         kill -KILL "$pid" 2>/dev/null || true
     fi
-    docker rm -f "$pg" >/dev/null 2>&1 || true
+    docker rm -f -v "$pg" >/dev/null 2>&1 || true
     rm -rf "$dir"
     release_ports
 }
@@ -227,8 +227,10 @@ case "$cmd" in
         if [ "${STACK_DB:-sqlite}" = "postgres" ]; then
             password="$(rand)"
             pgport="$(free_port)"
+            # The data lives in memory: a test database needs no volume, and
+            # an anonymous one would stay behind after docker rm
             docker run -d --name "$pg" -e POSTGRES_PASSWORD="$password" -p "127.0.0.1:$pgport:5432" \
-                postgres:17-alpine >/dev/null
+                --tmpfs /var/lib/postgresql/data postgres:17-alpine >/dev/null
             for _ in $(seq 1 60); do
                 docker exec "$pg" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
                 sleep 1

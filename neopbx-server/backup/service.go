@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 )
 
@@ -38,7 +39,8 @@ type Operation struct {
 	// is prepared and waits for the server's restart, "restarting".
 	State string `json:"state"`
 	// Step names what runs: "database", "upload", "retention", "check",
-	// "safety_backup", "prepare".
+	// "safety_backup", "prepare", and "speech" while the backup waits for
+	// the conversion of recording transcripts (see Speech).
 	Step       string         `json:"step"`
 	StartedAt  time.Time      `json:"started_at"`
 	FinishedAt time.Time      `json:"finished_at"`
@@ -48,7 +50,39 @@ type Operation struct {
 	Uploads    []UploadResult `json:"uploads"`
 	// SafetyBackupID is the backup a restore made of the install first.
 	SafetyBackupID string `json:"safety_backup_id"`
-	actor          auditlog.Actor
+	// Speech is how far the conversion of recording transcripts got that
+	// the backup waits for before it copies the database (step "speech"),
+	// nil when it did not wait.
+	Speech *SpeechProgress `json:"speech"`
+	actor  auditlog.Actor
+}
+
+// SpeechProgress is how many recordings with transcripts the conversion
+// did of those it had to do.
+type SpeechProgress struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
+// speech returns the progress report of a backup in op: it shows the
+// step "speech" while recordings are left, then the step it was in.
+func (s *Service) speech(op *Operation) func(storage.Converted) {
+	before := ""
+	return func(c storage.Converted) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if c.Total == 0 {
+			return
+		}
+		if op.Step != "speech" {
+			before = op.Step
+			op.Step = "speech"
+		}
+		op.Speech = &SpeechProgress{Done: c.Done, Total: c.Total}
+		if c.Done >= c.Total {
+			op.Step = before
+		}
+	}
 }
 
 // UploadResult is the copy of a backup to one target.
@@ -250,7 +284,8 @@ func ErrorCode(err error) string {
 		{ErrFormat, "backup_newer"}, {ErrNewer, "backup_newer"}, {ErrDialect, "backup_database_kind"},
 		{ErrSecret, "backup_secret_missing"}, {ErrSecretEnv, "backup_secret_env"}, {ErrPostgresTools, "backup_postgres_tools"},
 		{ErrNotFound, "backup_not_found"}, {ErrLeaveOut, "backup_leave_out"}, {ErrTargetNotFound, "backup_target_not_found"},
-		{ErrTooLarge, "backup_too_large"}, {ErrExists, "backup_exists"},
+		{ErrTooLarge, "backup_too_large"}, {ErrExists, "backup_exists"}, {ErrSpeechStalled, "backup_speech_stalled"},
+		{ErrSpeechFailed, "backup_speech_failed"},
 	}
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
@@ -301,6 +336,7 @@ func (s *Service) StartBackup(ctx context.Context, req BackupRequest, actor audi
 // retention rules for scheduled backups.
 func (s *Service) runBackup(ctx context.Context, op *Operation, o CreateOptions, targetIDs []int64, keepCount, keepDays int) error {
 	s.step(op, "database")
+	o.Speech = s.speech(op)
 	info, err := Create(ctx, s.env, o)
 	if err != nil {
 		return err
@@ -433,7 +469,8 @@ func (s *Service) runRestore(ctx context.Context, op *Operation, info *Info, req
 		s.step(op, "safety_backup")
 		// With the restore's passphrase the safety backup holds this
 		// install's keys too, which the restore replaces.
-		si, err := Create(ctx, s.env, CreateOptions{Kind: KindSafety, Name: info.Manifest.ID, Passphrase: req.Passphrase})
+		si, err := Create(ctx, s.env, CreateOptions{Kind: KindSafety, Name: info.Manifest.ID, Passphrase: req.Passphrase,
+			Speech: s.speech(op)})
 		if err != nil {
 			_ = discardStaged(s.env.Config.DataDir)
 			return fmt.Errorf("the safety backup: %w", err)

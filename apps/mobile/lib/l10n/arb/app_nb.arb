@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "Faksskriver",
   "desktopFaxSetup": "Sett opp skriveren",
   "desktopFaxStateBusy": "Setter opp skriveren",
+  "desktopFaxStateMove": "{name} virker som før. En administrator setter den opp én gang til for å fullføre en oppdatering.",
   "desktopFaxStateNeedsAdmin": "Kontoen din har ikke lov til å legge til skrivere. En administrator kan tillate det én gang.",
   "desktopFaxStateNoSpooler": "Denne datamaskinen har ikke noe utskriftssystem. Installer CUPS for å bruke faksskriveren.",
   "desktopFaxStatePolicyOff": "Administratoren har slått av faksskriveren.",

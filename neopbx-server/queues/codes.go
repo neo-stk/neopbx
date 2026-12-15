@@ -54,7 +54,10 @@ func (m *Manager) resolveCode(c *engine.Call, ref engine.Ref) (engine.Applicatio
 	return &codeApp{m: m, login: code == CodeLogin, queue: queue}, nil
 }
 
-// codeApp logs the calling extension in or out, says so and hangs up.
+// codeApp logs the extension whose own phone dialled the code in or out,
+// says so and hangs up. A call that someone else put here (a transfer, a
+// forward, a pick-up, a park) changes nobody's log-in and hears that this
+// is not possible from this call (P147a).
 type codeApp struct {
 	m        *Manager
 	login    bool
@@ -65,8 +68,12 @@ type codeApp struct {
 func (a *codeApp) Name() string { return "queue_agent_code" }
 
 func (a *codeApp) Enter(c *engine.Call) {
-	ext := c.Record().From.ExtensionID
-	if ext == "" || !a.m.loginAll(ext, a.queue, a.login) {
+	if c.HandedOn() {
+		c.RefuseNotFromThisCall()
+		return
+	}
+	ext := c.DialledBy()
+	if ext == "" || !a.m.loginAll(ext, a.queue, a.login, c.ID) {
 		c.End(engine.OutcomeUnknownNumber, engine.EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}

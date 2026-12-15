@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -127,4 +128,142 @@ func TestEmergencyCallsPassTheCallGuard(t *testing.T) {
 	if !rec.Emergency || rec.AnsweredAt.IsZero() || !rec.EndedAt.IsZero() {
 		t.Fatalf("emergency call: %+v", rec)
 	}
+}
+
+// An outside call that became an emergency call does not count against
+// the calls at once of whom it went out for: while the emergency service
+// is on it, the same person's next outside call goes out.
+func TestAnEmergencyCallDoesNotCountAgainstTheCallsAtOnce(t *testing.T) {
+	g := &testGuard{maxCalls: 1}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.carrierA.SetNumber("+493023125010", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("030 23125010")
+	h.advance(2 * time.Second)
+	if rec := h.call("c1"); rec.OutsideFor != "alice" {
+		t.Fatalf("the outside call counts for %q", rec.OutsideFor)
+	}
+	if err := h.eng.Transfer(context.Background(), "c1", "alice", "112"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(2 * time.Second)
+	if rec := h.call("c1"); !rec.Emergency {
+		t.Fatalf("the call sent to 112 is no emergency call: %+v", rec)
+	}
+	h.a2.Dial("030 23125011")
+	h.advance(2 * time.Second)
+	if rec := h.call("c2"); rec.Outcome == OutcomeLimited {
+		t.Fatal("the emergency call counted against Alice's calls at once")
+	}
+	dials := h.carrierA.Dials()
+	if len(dials) != 3 || dials[1].Number != "112" || dials[2].Number != "+493023125011" {
+		t.Fatalf("dials %+v", dials)
+	}
+	h.a2.HangUp()
+	h.settle()
+	h.carrierA.HangUp()
+	h.assertClean()
+}
+
+// A merge with an emergency call makes the outside call one while the
+// emergency service is on it; once the service leaves and Alice and the
+// outside party stay, the call counts again against Alice's calls at once
+// and its maximum duration runs from that moment, in either order of the
+// merge. The talk with the service is the record's EmergencyTime. Outside
+// calls go out on trunk 2, the emergency call on trunk 1, so the service
+// can leave alone.
+func TestAMergedOutsideCallCountsAgainOnceTheServiceLeaves(t *testing.T) {
+	for _, tc := range []struct {
+		order     string
+		emergency time.Duration // c1's talk with the service
+	}{
+		{"outside call first", time.Second},       // from the merge on
+		{"emergency call first", 4 * time.Second}, // from its answer on
+	} {
+		t.Run(tc.order, func(t *testing.T) {
+			g := &testGuard{maxCalls: 1, max: 90 * time.Second}
+			h := newRoutingHarness(t, func(r *Routing) {
+				r.Guard = g
+				r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{"2"}}}
+			})
+			h.carrierB.SetNumber("03023125010", fake.Behaviour{AnswerAfter: time.Second})
+			first, second := "030 23125010", "112"
+			if tc.order == "emergency call first" {
+				first, second = second, first
+			}
+			h.a1.Dial(first)
+			h.advance(2 * time.Second)
+			h.a1.Hold()
+			h.a1.Dial(second)
+			h.advance(2 * time.Second)
+			if err := h.eng.Merge(context.Background(), "c1", "c2", "alice"); err != nil {
+				t.Fatal(err)
+			}
+			h.advance(time.Second)
+			if rec := h.call("c1"); !rec.Emergency || rec.OutsideFor != "alice" {
+				t.Fatalf("after the merge: %+v", rec)
+			}
+			h.carrierA.HangUp()
+			h.advance(time.Second)
+			rec := h.call("c1")
+			if rec.Emergency || !rec.EndedAt.IsZero() || rec.EmergencyTime != tc.emergency {
+				t.Fatalf("after the service left: emergency %v, ended %v, emergency time %s", rec.Emergency, rec.EndedAt, rec.EmergencyTime)
+			}
+			h.a2.Dial("030 23125011")
+			h.advance(2 * time.Second)
+			if rec := h.call("c3"); rec.Outcome != OutcomeLimited {
+				t.Errorf("Alice's next outside call: %q, want limited", rec.Outcome)
+			}
+			h.a2.HangUp()
+			// The service left at 5 s; the call may last until 95 s.
+			h.advance(86 * time.Second)
+			if rec := h.call("c1"); !rec.EndedAt.IsZero() {
+				t.Fatalf("the call ended before its maximum duration from the service leaving: %s after start, %+v", rec.EndedAt.Sub(rec.StartedAt), rec)
+			}
+			h.advance(2 * time.Second)
+			if rec := h.call("c1"); rec.EndedAt.IsZero() || rec.EmergencyTime != tc.emergency {
+				t.Fatalf("at its maximum duration: %+v", rec)
+			}
+			h.settle()
+			h.assertClean()
+		})
+	}
+}
+
+// An attended transfer that hands Alice's outside call to Bob keeps it
+// one of Alice's outside calls: it counts against her calls at once, and
+// its maximum duration runs from the transfer.
+func TestATransferredOutsideCallKeepsCountingForWhomItWentOut(t *testing.T) {
+	g := &testGuard{maxCalls: 1, max: 90 * time.Second}
+	h := newRoutingHarness(t, func(r *Routing) { r.Guard = g })
+	h.carrierA.SetNumber("+493023125010", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("202")
+	h.settle()
+	h.b1.Answer()
+	h.settle()
+	h.a1.Hold()
+	h.a1.Dial("030 23125010")
+	h.advance(2 * time.Second)
+	if err := h.eng.JoinCalls(context.Background(), "c1", "c2", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(time.Second)
+	if rec := h.call("c1"); rec.OutsideFor != "alice" || !rec.EndedAt.IsZero() || !h.b1.TalksTo(h.carrierA) {
+		t.Fatalf("after the transfer: %+v", rec)
+	}
+	h.a2.Dial("030 23125011")
+	h.advance(2 * time.Second)
+	if rec := h.call("c3"); rec.Outcome != OutcomeLimited {
+		t.Errorf("Alice's next outside call: %q, want limited", rec.Outcome)
+	}
+	h.a2.HangUp()
+	h.advance(86 * time.Second)
+	if rec := h.call("c1"); !rec.EndedAt.IsZero() {
+		t.Fatalf("ended early: %+v", rec)
+	}
+	h.advance(2 * time.Second)
+	if rec := h.call("c1"); rec.EndedAt.IsZero() {
+		t.Fatal("the transferred call outlived its maximum duration")
+	}
+	h.settle()
+	h.assertClean()
 }

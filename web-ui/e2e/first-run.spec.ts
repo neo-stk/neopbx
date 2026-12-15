@@ -49,6 +49,7 @@ test.describe('a new server', () => {
 		await expectNoAxeViolations(page);
 		const order = [
 			page.getByLabel('Company name'),
+			...((await page.getByLabel('Console address').isVisible()) ? [page.getByLabel('Console address')] : []),
 			page.getByLabel('First name'),
 			page.getByLabel('Last name'),
 			page.getByLabel('Username'),

@@ -3,10 +3,11 @@
   meets now, the name and extension, a quiet line with the department and
   the devices (or which devices are offline, in amber), and at the end the
   state with the direct number or the role. The line never repeats the
-  state. The whole row is one link
-  to the person's page.
+  state. The row is one link to the person's page; actions, when given,
+  are the row menu at its end, outside the link (#1244).
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Person } from '#lib/api/people.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -14,7 +15,7 @@
 	import PersonMark from './PersonMark.svelte';
 	import { deviceWords, markOf, personState } from './reach.ts';
 
-	let { person, href }: { person: Person; href: string } = $props();
+	let { person, href, actions }: { person: Person; href: string; actions?: Snippet<[Person]> } = $props();
 
 	const shown = $derived(personState(person));
 	const warn = $derived(
@@ -46,7 +47,7 @@
 	const mark = $derived(markOf(person));
 </script>
 
-<li class="person-row">
+<li class={['person-row', actions && 'has-actions']}>
 	<a class="row" {href}>
 		<PersonMark name={person.user.display_name} {mark} id={person.user.id} />
 		<span class="main">
@@ -60,13 +61,29 @@
 			<span class={['state', `is-${shown.tone}`, mark === 'live' && 'is-live']}>{t(shown.key)}</span>
 			{#if meta}<span class="meta">{meta}</span>{/if}
 		</span>
-		<Icon name="chevron_right" class="chev" />
+		{#if !actions}<Icon name="chevron_right" class="chev" />{/if}
 	</a>
+	{#if actions}<span class="actions">{@render actions(person)}</span>{/if}
 </li>
 
 <style>
 	.person-row {
 		display: block;
+	}
+	.person-row.has-actions {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		border-bottom: 1px solid var(--np-line);
+	}
+	.person-row.has-actions .row {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		border-bottom: none;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		padding: 0 4px;
 	}
 	.row {
 		display: grid;
@@ -150,7 +167,8 @@
 		color: var(--np-ink-2);
 	}
 	@media (max-width: 640px) {
-		.row {
+		.row,
+		.person-row.has-actions .row {
 			grid-template-columns: auto minmax(0, 1fr) auto;
 			gap: 12px;
 			padding: 12px 4px;

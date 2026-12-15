@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "传真打印机",
   "desktopFaxSetup": "设置打印机",
   "desktopFaxStateBusy": "正在设置打印机",
+  "desktopFaxStateMove": "{name} 照常工作。管理员需要再设置一次以完成更新。",
   "desktopFaxStateNeedsAdmin": "你的账户不能添加打印机。管理员可以允许一次。",
   "desktopFaxStateNoSpooler": "这台电脑没有打印系统。请安装 CUPS 以使用传真打印机。",
   "desktopFaxStatePolicyOff": "管理员已关闭传真打印机。",

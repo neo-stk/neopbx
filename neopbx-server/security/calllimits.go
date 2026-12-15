@@ -453,9 +453,10 @@ func (c *CallLimits) Refresh(ctx context.Context) error {
 	used := map[string]map[string]int64{}
 	// Every call that went out counts for whom it went out for: the
 	// extension that dialled, transferred or forwarded it, or the
-	// department of a DID or rule that points outside (#461).
-	rows, err := c.db.Query(ctx, `SELECT outside_for, outside_number, talk_ms FROM calls
-		WHERE outside_for <> '' AND talk_ms > 0 AND started_at >= ?`, store.TimeValue(start))
+	// department of a DID or rule that points outside (#461). The talk
+	// with the emergency service counts toward no daily minutes.
+	rows, err := c.db.Query(ctx, `SELECT outside_for, outside_number, talk_ms - emergency_ms FROM calls
+		WHERE outside_for <> '' AND talk_ms > emergency_ms AND started_at >= ?`, store.TimeValue(start))
 	if err != nil {
 		return err
 	}

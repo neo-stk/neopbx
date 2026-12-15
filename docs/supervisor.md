@@ -48,9 +48,28 @@ of its own:
   call when someone starts to listen. The supervisor's call shows only to the supervisor and to
   call.listen in the department of the call listened to, in `GET /api/calls/live` and on the
   events socket (the engine's `CallSnapshot.Monitor`).
+- **A barge and the recording.** Barging puts the supervisor's voice into the call, so the
+  recorder treats it like someone joining: the recording of the call ends before the supervisor
+  is heard, and while they barge in the call is recorded only if the rules record the supervisor
+  without asking, as the first rule that applies to them alone decides: their extension's rule,
+  else a rule of the call's trunk, their department's or the whole server's (neither the other
+  parties' rules nor a caller's yes cover them). Nobody starts a recording on demand meanwhile.
+  When they leave or switch to listening or whispering, the rules decide again; a recording the
+  parties had paused stays paused. The barge waits until Asterisk has answered the stop of the
+  recording, without holding up anything else. When the recording cannot be stopped, the barge
+  is refused: only the supervisor hears `status.monitor_refused` (the API answers
+  `recording_not_stopped`), the call hears nothing, and a supervisor who was listening or
+  whispering goes on doing so ([recording.md](recording.md)). While a barge waits, the last
+  request wins: a switch to listening or whispering replaces it (the API answers the barge's
+  request `monitor_mode_replaced`), and a barge whose API request ends or times out during the
+  wait is not carried out. Listening and whispering put no voice into the call or its recording
+  and change nothing. A stereo recording holds each party's own voice only, so it never holds a
+  supervisor, also one whose own rule records the barge; a mixed recording holds them then.
 - **Never an emergency call**, and never a call the supervisor takes part in or another listen-in
   call. The engine refuses them in `Call.TargetOf` and again when it makes the snoop channel, so a
-  call that became an emergency call in between is refused too.
+  call that became an emergency call in between is refused too. A session whose call becomes an
+  emergency call while it runs (a transfer or a merge with one) ends at once: the snoop channel
+  goes and the supervisor hears `status.monitor_refused` (`Engine.OnEmergency`).
 - **The session ends** when the supervisor hangs up, when the call listened to ends or the agent
   leaves it (Asterisk destroys the snoop channel with the channel it snoops on), or with
   `DELETE /api/monitor/sessions/{id}`.
@@ -189,8 +208,12 @@ A waiting call is diverted (`POST /api/calls/{id}/divert`,
 `engine.Divert`): the call leaves where it waited and goes to the number, resolved like a number
 the person's extension dials. A call an extension talks in is transferred blind with the call
 control API (`POST /api/calls/{id}/transfer` with that extension). Pick up diverts a waiting call
-to the person's own extension, whose phones then ring. A divert of a call that rings at the
-person's own extension needs no permission; any other needs call.control in the call's department.
+to the person's own extension, whose phones then ring. A divert of a call that rings for the
+person's own extension now needs no permission; any other needs call.control in the call's
+department. Whoever handed the call on has no part in it any more (decision P144): without
+call.view the call is not found for them, and the caller sees it but has no divert of their own.
+The switchboard's and the board's `may_divert` follow the same rule, and the board's controls
+follow who is on the call or whom it rings for.
 Emergency calls are never diverted. `call.diverted` is written.
 
 ## Live events
@@ -217,7 +240,8 @@ list|get|create|update|delete|live|kiosk-link|kiosk-revoke`, `neopbx switchboard
 cd neopbx-server
 go test ./monitor/ ./engine/ -run 'Listen|Whisper|Barge|Mode|Refused|Emergency|Tone|Divert|Target|NoCall|OwnCall'
 go test ./console/ -run 'Supervisor|Wallboard|ListenIn|Switchboard'
-go test -tags calls -run 'TestListenLets|TestWhisperReaches|TestBargeLets' ./calls/
+go test ./recording/ -run 'Barge|Barging'
+go test -tags calls -run 'TestListenLets|TestWhisperReaches|TestBargeLets|TestAWhisperIsNotInTheRecording' ./calls/
 cd ../web-ui && npx vitest run tests/unit/supervisor
 ```
 
@@ -228,7 +252,13 @@ API's session that rings first, and that the call listened to never changes. `ca
 places the calls through the real Asterisk with the phone farm and checks by frequency that in
 listen the supervisor hears both and nobody hears the supervisor, in whisper only the agent hears
 the supervisor, and in barge all three hear each other; each test fails when the snoop directions
-are wrong. The route tests check the rights of supervisors and departments, the kiosk token and
+are wrong; `TestAWhisperIsNotInTheRecording` records a whispered call mixed and does not find the
+supervisor's tone in the file. `recording/barge_test.go`, `recording/bargestop_test.go` and
+`recording/bargewait_test.go` check who a barge records, a barge the recording refuses (only the
+supervisor hears it, the listening goes on), a pause that lasts through a barge, that nothing
+starts on demand during one, that the last mode change wins while a barge waits, that a barge
+whose request gave up is not carried out, and that a session ends when its call becomes an
+emergency call. The route tests check the rights of supervisors and departments, the kiosk token and
 the step-ups; the contract group `supervision` records every route's answers.
 
 ## Not built yet

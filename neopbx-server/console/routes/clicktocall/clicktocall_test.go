@@ -44,3 +44,36 @@ func TestCleanNumberRefusesAPlusElsewhere(t *testing.T) {
 		}
 	}
 }
+
+// Click to call places phone numbers, never dial codes (P147a), and every
+// form of an emergency number is a phone number, also after the code that
+// hides or shows the caller's number.
+func TestDialCodesAreNoPhoneNumbers(t *testing.T) {
+	for _, code := range []string{"*63", "*62700", "*32*7", "#31#*30", "*31#*35", "#", "*"} {
+		if !DialCode(code) {
+			t.Errorf("DialCode(%q) is false", code)
+		}
+	}
+	for _, c := range numbering.Countries() {
+		p, err := numbering.Get(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for form := range p.EmergencyForms() {
+			if DialCode(CleanNumber(form)) {
+				t.Errorf("%s: the emergency form %q is taken for a dial code", c, form)
+			}
+		}
+	}
+	// Numbers that end with a send key or carry tones after a comma,
+	// which the engine reads once a dialled number ends at # or a comma
+	// (P150): emergency forms among them, and an ordinary number with a
+	// conference PIN.
+	for _, n := range []string{"+493023125000", "03023125000", "#31#03023125000", "*31#+493023125000", "201",
+		"112#", "110#", "0112#", "00112#", "+49112#", "#31#112#", "*31#112#", "#31#+49112#", "112,#", "112,*1",
+		"03023125100,,1234#", "+493023125100,1#", "03023125100,,*5"} {
+		if DialCode(n) {
+			t.Errorf("DialCode(%q) is true", n)
+		}
+	}
+}

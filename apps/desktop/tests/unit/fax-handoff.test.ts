@@ -5,6 +5,7 @@ import {
 	BACKLOG_NEXT_MS,
 	PrintoutHandoff,
 	readPrintoutDone,
+	WOKEN_MS,
 	type PrintoutsEvent
 } from '../../src/fax/fax-handoff.ts';
 import type { PrintoutView } from '../../src/fax/fax-printer-link.ts';
@@ -137,6 +138,31 @@ describe("a printout for the web caller's fax sender", () => {
 		// Only when asked: the oldest first
 		expect((await t.h.take('sys-a'))?.id).toBe('p1');
 		expect(t.dropped).toEqual([]);
+	});
+
+	it('the print that opened the app opens the sender once the page listens; older ones and later ones are offered (P149)', async () => {
+		const t = setup();
+		await t.print({ ...printout('old', 1, '2026-12-14T08:00:00.000Z'), offer_only: true });
+		t.h.woken();
+		t.clock.now += 5_000;
+		await t.print({ ...printout('p1', 1), offer_only: false });
+		await t.print({ ...printout('p2', 1), offer_only: false });
+		expect(t.events).toEqual([]);
+		const heard = await t.h.listen('sys-a');
+		expect(heard.open?.id).toBe('p1');
+		expect(heard.waiting).toBe(2);
+		expect(t.shown).toEqual(['sys-a']);
+	});
+
+	it('the print that opened the app is only offered when the page listens minutes later, or on another system', async () => {
+		for (const late of [true, false]) {
+			const t = setup(late ? 'sys-a' : 'sys-b');
+			t.h.woken();
+			await t.print({ ...printout('p1', 1), offer_only: false });
+			if (late) t.clock.now += WOKEN_MS + 1;
+			expect((await t.h.listen('sys-a')).open).toBeNull();
+			expect(t.shown).toEqual([]);
+		}
 	});
 
 	it('printed while the app was closed: the print system hands them over once the program runs, and they are offered, not opened', async () => {

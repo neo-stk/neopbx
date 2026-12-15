@@ -40,6 +40,11 @@ type Spool struct {
 	Queue SpoolQueue
 	// Tick is how often the spool looks; 0 is 100 ms.
 	Tick time.Duration
+	// Ready reports whether an app shows printouts (nil: always): until
+	// one does, the jobs stay held in the spooler and Knock opens the app.
+	Ready func() bool
+	// Knock opens the app; true when it did
+	Knock func() bool
 
 	tidy    atomic.Bool
 	control *Control
@@ -99,6 +104,9 @@ func (c *Control) spoolDelivery(id uint32, submitted time.Time) *Delivery {
 	}
 	old, seen := c.spoolOffers[id]
 	offer := seen && (old.IsZero() || old.Equal(submitted)) || !submitted.After(c.activatedAt) || submitted.After(c.now())
+	if c.wokeByJob(int64(id)) && !submitted.After(c.now()) {
+		offer = false
+	}
 	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format(StampLayout)}
 }
 
@@ -183,19 +191,25 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		_ = os.MkdirAll(folder, 0o700)
 	}
 	_ = os.MkdirAll(s.Dir, 0o700)
-	defer os.RemoveAll(s.Dir)
 	// One printout is drawn at a time, in the order they were printed
 	type acceptedPDF struct {
 		file string
 		work *admission
 	}
 	taken := make(chan acceptedPDF, 64)
+	takes := make(chan struct{})
 	go func() {
 		for pdf := range taken {
 			s.take(pdf.file, pdf.work)
 		}
+		close(takes)
 	}()
-	defer close(taken)
+	// The folder of the printouts being drawn goes only once the last one is drawn
+	defer func() {
+		close(taken)
+		<-takes
+		_ = os.RemoveAll(s.Dir)
+	}()
 	// Often enough to hold a job that came before the one ahead of it is done
 	tick := s.Tick
 	if tick == 0 {
@@ -218,6 +232,9 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			_ = os.Remove(folder)
 		}
 	}
+	// The jobs looked at so far: those of the first look waited before this program ran
+	seen := map[uint32]bool{}
+	looked := false
 	// hold holds every job but the released one, and says an error once, not ten times a second
 	hold := func() bool {
 		if err := s.Queue.Hold(released); err != nil {
@@ -237,6 +254,16 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		case <-t.C:
 		}
 		if fi, err := os.Stat(s.File); err == nil {
+			if s.Ready != nil && !s.Ready() {
+				if s.Knock != nil {
+					s.Knock()
+				}
+				// The file waits for the app: every other job stays held, or it writes over it
+				if gate {
+					hold()
+				}
+				continue
+			}
 			if fi.Size() != lastSize || !fi.ModTime().Equal(lastMod) {
 				lastSize, lastMod, sameSince = fi.Size(), fi.ModTime(), time.Now()
 			}
@@ -259,11 +286,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				}
 				continue
 			}
+			// Counted before the file moves: a program ended right after the move still says it was lost
+			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			if err := os.Rename(s.File, to); err != nil {
 				s.Jobs.finish(work, nil, "", "")
 				continue
 			}
-			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			select {
 			case taken <- acceptedPDF{to, work}:
 			case <-stop:
@@ -310,6 +338,23 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		all, err := s.Queue.Waiting()
 		if err != nil {
+			continue
+		}
+		if s.Ready != nil && !s.Ready() {
+			// The print that opens the app, made since this program runs, opens the fax window (P149)
+			if len(all) > 0 && s.Knock != nil && s.Knock() && looked {
+				for _, id := range all {
+					if !seen[id] {
+						s.control.wokeBy(int64(id))
+					}
+				}
+			}
+		}
+		for _, id := range all {
+			seen[id] = true
+		}
+		looked = true
+		if s.Ready != nil && !s.Ready() {
 			continue
 		}
 		var waiting []uint32

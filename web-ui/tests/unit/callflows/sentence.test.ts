@@ -107,6 +107,22 @@ describe('sentence', () => {
 		);
 	});
 
+	test('the agent login says what it does to which queues, and its ways whether the caller is an agent there', () => {
+		const login = node('agent_login', { action: 'login', queue_id: '7' });
+		expect(sentence(login, names, t)).toBe('Log the caller in to the queue Support queue (801)');
+		expect(sentence(node('agent_login', { action: 'logout', queue_id: '' }), names, t)).toBe(
+			'Log the caller out of all their queues'
+		);
+		expect(sentence(node('agent_login', { action: 'login', queue_id: '' }), names, t)).toBe(
+			'Log the caller in to all their queues'
+		);
+		expect(sentence(node('agent_login', { action: 'logout', queue_id: '7' }), names, t)).toBe(
+			'Log the caller out of the queue Support queue (801)'
+		);
+		expect(wayText(login, ['done'], t, names)).toBe('If they are an agent there');
+		expect(wayText(login, ['not_agent'], t, names)).toBe('If they are no agent there');
+	});
+
 	test('the recording step says whether the call is recorded', () => {
 		expect(sentence(node('record_call', { record: 'yes' }), names, t)).toBe(
 			'Record the call once someone answers'

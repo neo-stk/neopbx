@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "طابعة الفاكس",
   "desktopFaxSetup": "إعداد الطابعة",
   "desktopFaxStateBusy": "جارٍ إعداد الطابعة",
+  "desktopFaxStateMove": "يعمل {name} كما كان. يُعدّه المسؤول مرة أخرى لإكمال تحديث.",
   "desktopFaxStateNeedsAdmin": "لا يحق لحسابك إضافة طابعات. يمكن للمسؤول السماح بذلك مرة واحدة.",
   "desktopFaxStateNoSpooler": "لا يوجد نظام طباعة على هذا الحاسوب. ثبّت CUPS لاستخدام طابعة الفاكس.",
   "desktopFaxStatePolicyOff": "أوقف المسؤول طابعة الفاكس.",

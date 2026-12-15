@@ -13,6 +13,7 @@
 	import { getAuthState, runSetup } from '#lib/api/signin.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
+	import { checkPublicUrl } from '#lib/settings/tabs/general.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
@@ -33,6 +34,7 @@
 	let phase = $state<'loading' | 'failed' | 'form' | 'done'>('loading');
 	let heading = $state<HTMLElement | null>(null);
 	let codeRequired = $state(false);
+	let offerAddress = $state(false);
 
 	async function load() {
 		phase = 'loading';
@@ -40,6 +42,8 @@
 			const state = await getAuthState();
 			setCsrfToken(state.csrf_token);
 			codeRequired = state.setup_code_required;
+			offerAddress = state.setup_public_url === true;
+			if (offerAddress) form.values.public_url = location.origin;
 			phase = state.setup_needed ? 'form' : 'done';
 		} catch {
 			phase = 'failed';
@@ -51,6 +55,7 @@
 	/** The field each refusal of the server belongs to */
 	const FIELD_OF: Record<string, string> = {
 		setup_code_wrong: 'setup_code',
+		public_url_invalid: 'public_url',
 		department_name_invalid: 'department_name',
 		department_name_taken: 'department_name',
 		username_invalid: 'username',
@@ -64,6 +69,7 @@
 	const form = createForm({
 		initial: {
 			setup_code: '',
+			public_url: '',
 			department_name: '',
 			first_name: '',
 			last_name: '',
@@ -74,7 +80,9 @@
 		},
 		validate: (v) => {
 			const problem = passwordProblem(v.password);
+			const addressError = offerAddress && checkPublicUrl(v.public_url);
 			return {
+				public_url: addressError ? t(addressError) : undefined,
 				setup_code: !codeRequired || v.setup_code.trim() ? undefined : t('setup.enter_code'),
 				department_name: v.department_name.trim() ? undefined : t('setup.enter_company'),
 				username: v.username.trim() ? undefined : t('setup.enter_username'),
@@ -92,6 +100,7 @@
 					email: v.email.trim(),
 					password: v.password,
 					language: i18n.lang,
+					...(offerAddress ? { public_url: v.public_url.trim() } : {}),
 					...(codeRequired ? { setup_code: v.setup_code.trim() } : {})
 				});
 			} catch (err) {
@@ -148,6 +157,17 @@
 					<Input {...f} autocomplete="organization" bind:value={form.values.department_name} />
 				{/snippet}
 			</Field>
+			{#if offerAddress}
+				<Field
+					label={t('settings.public_url')}
+					hint={t('settings.public_url_help')}
+					error={form.errors.public_url}
+				>
+					{#snippet children(field)}
+						<Input {...field} type="url" autocomplete="url" bind:value={form.values.public_url} />
+					{/snippet}
+				</Field>
+			{/if}
 			<div class="setup-names">
 				<Field label={t('setup.first_name')} error={form.errors.first_name}>
 					{#snippet children(f)}
