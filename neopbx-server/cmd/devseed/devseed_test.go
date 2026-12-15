@@ -37,12 +37,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func migrated(t *testing.T, db *store.DB) {
-	t.Helper()
-	if _, err := db.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func readSecret(t *testing.T, dir, name string) string {
 	t.Helper()
@@ -94,8 +88,7 @@ func TestMarkRefusesADatabaseWithAccounts(t *testing.T) {
 
 func TestSeedFillsFernhillIT(t *testing.T) {
 	t.Parallel()
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		migrated(t, db)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		if err := mark(ctx, db); err != nil {
 			t.Fatal(err)
