@@ -1720,6 +1720,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopKeepInTray => 'Im Infobereich weiterlaufen, wenn du das Fenster schließt';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Strg';
+
+  @override
+  String get desktopKeyShift => 'Umschalt';
+
+  @override
+  String get desktopKeySpace => 'Leertaste';
+
+  @override
   String get desktopLinkEmergency => 'Das ist eine Notrufnummer. Prüfe sie, bevor du anrufst.';
 
   @override

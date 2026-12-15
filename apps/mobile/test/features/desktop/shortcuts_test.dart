@@ -93,6 +93,29 @@ class _Starter implements CallStarter {
 
 void main() {
   group('Hotkey', () {
+    test('shows keys in the person\'s language, and on macOS with its symbols in its order (#1466)', () {
+      final keys = Hotkey.parse('Ctrl+Shift+Space')!;
+      const german = HotkeyWords(ctrl: 'Strg', alt: 'Alt', shift: 'Umschalt', space: 'Leertaste');
+      expect(keys.display(german, platform: TargetPlatform.windows), 'Strg+Umschalt+Leertaste');
+      expect(keys.display(const HotkeyWords(), platform: TargetPlatform.linux), 'Ctrl+Shift+Space');
+      // Kept the same in every language: what the settings store and read back
+      expect(keys.label(), 'Ctrl+Shift+Space');
+      // macOS: ⌃⌥⇧⌘ in that order before the key, the key's own symbol where macOS has one
+      const all = Hotkey(ctrl: true, alt: true, shift: true, meta: true, key: 'Up');
+      expect(all.display(german, platform: TargetPlatform.macOS), '⌃⌥⇧⌘↑');
+      expect(Hotkey.parse('Cmd+Option+Space')!.display(german, platform: TargetPlatform.macOS), '⌥⌘Leertaste');
+      // The Windows key: Win on Windows, Super on Linux
+      const win = Hotkey(meta: true, shift: true, key: 'D');
+      expect(win.display(const HotkeyWords(), platform: TargetPlatform.windows), 'Shift+Win+D');
+      expect(win.display(const HotkeyWords(), platform: TargetPlatform.linux), 'Shift+Super+D');
+      // The tray: names for the Linux panel, which writes them itself; the shown form elsewhere
+      final shown = {ShortcutAction.show: keys};
+      expect(showShortcutLabel(shown, german, platform: TargetPlatform.linux), 'Ctrl+Shift+Space');
+      expect(showShortcutLabel(shown, german, platform: TargetPlatform.windows), 'Strg+Umschalt+Leertaste');
+      expect(showShortcutLabel(shown, german, platform: TargetPlatform.macOS), '⌃⇧Leertaste');
+      expect(showShortcutLabel(null, german), '');
+    });
+
     test('reads and writes "Ctrl+Shift+D"; Shift alone is typing', () {
       expect(Hotkey.parse('ctrl+shift+d'), const Hotkey(ctrl: true, shift: true, key: 'D'));
       expect(Hotkey.parse('Cmd+Option+Space')!.label(mac: true), 'Option+Cmd+Space');

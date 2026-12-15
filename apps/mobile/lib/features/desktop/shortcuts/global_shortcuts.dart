@@ -222,6 +222,11 @@ Future<void> _act(Ref ref, ShortcutAction action, GlobalShortcuts shortcuts) asy
   }
 }
 
-/// The keys for the tray menu's Show NeoPBX, as the person reads them.
-String showShortcutLabel(Map<ShortcutAction, Hotkey>? keys) =>
-    keys?[ShortcutAction.show]?.label(mac: defaultTargetPlatform == TargetPlatform.macOS) ?? '';
+/// The keys for the tray menu's Show NeoPBX, as the person reads them. The
+/// Linux tray menu gets them as names, and the panel writes them itself.
+String showShortcutLabel(Map<ShortcutAction, Hotkey>? keys, HotkeyWords words, {TargetPlatform? platform}) {
+  final key = keys?[ShortcutAction.show];
+  final on = platform ?? defaultTargetPlatform;
+  if (key == null) return '';
+  return on == TargetPlatform.linux ? key.label() : key.display(words, platform: on);
+}

@@ -82,7 +82,6 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
     final keys = ref.watch(hotkeySettingsProvider).value ?? const {};
     final taken = ref.watch(shortcutConflictsProvider);
     final fixed = (ref.watch(desktopPolicyProvider).value ?? DesktopPolicy.none).shortcuts;
-    final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final linux = defaultTargetPlatform == TargetPlatform.linux;
 
     String title(ShortcutAction a) => switch (a) {
@@ -128,7 +127,10 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
                 },
                 onPressed: fixed.containsKey(a) ? null : () => _wait(a),
                 trailing: Text(
-                  _waiting == a ? '…' : keys[a]?.label(mac: mac) ?? l10n.desktopShortcutNone,
+                  _waiting == a
+                      ? '…'
+                      : keys[a]?.display(HotkeyWords.of(l10n), platform: defaultTargetPlatform) ??
+                            l10n.desktopShortcutNone,
                   style: NeoText.body.copyWith(
                     color: taken.contains(a) || _invalid == a ? c.red : c.ink2,
                     fontFeatures: const [FontFeature.tabularFigures()],

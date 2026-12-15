@@ -1709,6 +1709,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopKeepInTray => 'विंडो बंद करने पर ट्रे में चलता रहे';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'स्पेस';
+
+  @override
   String get desktopLinkEmergency => 'यह आपातकालीन नंबर है। कॉल करने से पहले इसे जाँच लें।';
 
   @override

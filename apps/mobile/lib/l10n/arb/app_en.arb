@@ -2493,6 +2493,22 @@
   "@desktopKeepInTray": {
     "description": "Product key mobile.desktop.keep_in_tray"
   },
+  "desktopKeyAlt": "Alt",
+  "@desktopKeyAlt": {
+    "description": "Product key mobile.desktop.key_alt"
+  },
+  "desktopKeyCtrl": "Ctrl",
+  "@desktopKeyCtrl": {
+    "description": "Product key mobile.desktop.key_ctrl"
+  },
+  "desktopKeyShift": "Shift",
+  "@desktopKeyShift": {
+    "description": "Product key mobile.desktop.key_shift"
+  },
+  "desktopKeySpace": "Space",
+  "@desktopKeySpace": {
+    "description": "Product key mobile.desktop.key_space"
+  },
   "desktopLinkEmergency": "This is an emergency number. Check it before you call.",
   "@desktopLinkEmergency": {
     "description": "Product key mobile.desktop.link_emergency"

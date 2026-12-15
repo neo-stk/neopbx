@@ -1716,6 +1716,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopKeepInTray => 'Blijf actief in het systeemvak als je het venster sluit';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spatiebalk';
+
+  @override
   String get desktopLinkEmergency => 'Dit is een alarmnummer. Controleer het voordat je belt.';
 
   @override
