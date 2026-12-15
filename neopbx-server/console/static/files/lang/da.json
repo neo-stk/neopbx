@@ -6603,6 +6603,10 @@
       "tray_call_from": "Ring fra {system}",
       "tray_keep_running": "Bliv ved med at køre",
       "update_install": "Installer version {version}",
+      "update_failed": "Version {version} kunne ikke installeres. NeoPBX kører videre som før.",
+      "update_not_writable": "NeoPBX kan ikke erstatte sig selv i sin mappe. Flyt AppImage-filen til en mappe, du kan ændre, for at få opdateringer.",
+      "update_by_admin": "Version {version} er udkommet. Din administrator installerer den på denne computer.",
+      "update_others_open": "En anden på denne computer har NeoPBX åben. Installer opdateringen, når de har lukket den.",
       "voicemail_mic_denied": "NeoPBX skal bruge mikrofonen for at optage en hilsen. Tillad mikrofonen for NeoPBX i computerens indstillinger, og prøv igen."
     },
     "dial": {

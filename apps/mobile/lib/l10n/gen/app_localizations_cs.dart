@@ -1988,9 +1988,27 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopTrayShow => 'Zobrazit NeoPBX';
 
   @override
+  String desktopUpdateByAdmin(String version) {
+    return 'Vyšla verze $version. Na tomto počítači ji instaluje váš správce.';
+  }
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'Verzi $version se nepodařilo nainstalovat. NeoPBX běží dál jako dosud.';
+  }
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Nainstalovat verzi $version';
   }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.';
 
   @override
   String get desktopVoicemailMicDenied =>

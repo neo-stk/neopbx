@@ -1989,9 +1989,27 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopTrayShow => 'Hiện NeoPBX';
 
   @override
+  String desktopUpdateByAdmin(String version) {
+    return 'Đã có phiên bản $version. Quản trị viên của bạn cài nó trên máy tính này.';
+  }
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'Không thể cài phiên bản $version. NeoPBX vẫn chạy như trước.';
+  }
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Cài đặt phiên bản $version';
   }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX không thể tự thay thế trong thư mục của nó. Để nhận bản cập nhật, hãy chuyển AppImage sang thư mục bạn có thể thay đổi.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Một người khác đang mở NeoPBX trên máy tính này. Hãy cài bản cập nhật sau khi họ đóng nó.';
 
   @override
   String get desktopVoicemailMicDenied =>

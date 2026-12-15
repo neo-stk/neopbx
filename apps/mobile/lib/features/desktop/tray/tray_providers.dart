@@ -214,7 +214,7 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
     try {
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
-          .confirmQuit((count) => _confirmQuit(ref, ref.read(desktopWindowProvider), count));
+          .confirmQuit((count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count));
       return confirmed;
     } finally {
       if (!confirmed) decision = null;
@@ -224,7 +224,9 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   return () => decision ??= decide();
 });
 
-Future<bool> _confirmQuit(Ref ref, DesktopWindow window, int? count) async {
+/// Quit's question when printouts wait: true when the person lets them go.
+/// Also asked before an update installs.
+Future<bool> askAboutWaitingPrintouts(Ref ref, DesktopWindow window, int? count) async {
   if (count != 0) {
     await window.show();
     if (ref.read(stripDockedProvider) && !ref.read(stripProvider).expanded) {
@@ -260,9 +262,16 @@ Future<bool> _confirmQuit(Ref ref, DesktopWindow window, int? count) async {
 }
 
 Future<void> _quit(Ref ref, DesktopWindow window) async {
+  // A waiting update installs as the app quits (never during a call or a fax being sent), asks what
+  // Quit asks, and then quits the app itself; one that did not start leaves Quit to quit (P155)
+  switch (await ref.read(updatesProvider.notifier).installOnQuit()) {
+    case InstallOutcome.started || InstallOutcome.cancelled:
+      return;
+    case InstallOutcome.notNow || InstallOutcome.refused || InstallOutcome.failed || InstallOutcome.opened:
+      break;
+  }
   if (!await ref.read(desktopQuitProvider)()) return;
-  // A waiting update installs as the app quits (never during a call), and then quits the app itself
-  if (!await ref.read(updatesProvider.notifier).installOnQuit()) await window.quit();
+  await window.quit();
 }
 
 /// The window was closed while the tray is there. The first time the app

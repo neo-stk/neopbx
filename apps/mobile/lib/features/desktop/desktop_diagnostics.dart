@@ -74,6 +74,7 @@ List<String> policyDiagnosticLines(DesktopPolicy policy, {int maxProblems = 20})
   return [
     'Policy file: server=${policy.server != null}, start_at_sign_in=${policy.startAtSignIn}, '
         'open_phone_links=${policy.openPhoneLinks}, shortcuts=${policy.shortcuts.length}, '
+        'updates=${policy.updates}, update_channel=${policy.updateChannel}, '
         'problems=${policy.problems.length}',
     for (final p in policy.problems.take(maxProblems)) 'Policy file problem: ${code.hasMatch(p) ? p : '?'}',
   ];

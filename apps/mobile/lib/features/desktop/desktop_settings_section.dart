@@ -7,6 +7,7 @@ import '../../core/platform/desktop_window.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
+import '../fax/fax_providers.dart';
 import '../settings/setting_target.dart';
 import 'desktop_providers.dart';
 import 'policy.dart';
@@ -33,8 +34,10 @@ class DesktopSettingsSection extends ConsumerWidget {
     // The administrator's server only: a flag of the start is not theirs.
     final preset = ref.watch(presetServerProvider).value;
     final presetHost = preset?.source == PresetSource.policy ? serverHostText(preset!.server) : null;
-    final update = ref.watch(updatesProvider).ready;
-    final inCall = ref.watch(currentCallProvider).value != null;
+    final updates = ref.watch(updatesProvider);
+    final update = updates.ready;
+    // Never during a call or while a fax is being sent (P155)
+    final busy = ref.watch(currentCallProvider).value != null || ref.watch(faxUploadsProvider) > 0;
     // One sentence where the system does not give the strip all it wants.
     final note = switch (mode) {
       DockMode.window => l10n.desktopStripNoDock,
@@ -69,14 +72,25 @@ class DesktopSettingsSection extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
             child: Text(l10n.signInPresetServer(presetHost), style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
-        if (update != null)
+        if (update != null && updates.failed == null)
           LineRow(
             key: const ValueKey('desktop-update-install'),
             icon: NeoIcons.desktop,
             label: l10n.desktopUpdateInstall('${update.update.version}'),
             opens: false,
-            // Never during a call.
-            onPressed: inCall ? null : () => unawaited(ref.read(updatesProvider.notifier).installNow()),
+            onPressed: busy ? null : () => unawaited(ref.read(updatesProvider.notifier).installNow()),
+          ),
+        if (switch (updates) {
+              UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),
+              UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),
+              UpdateState(cannotReplace: true) => l10n.desktopUpdateNotWritable,
+              _ => null,
+            }
+            case final note?)
+          Padding(
+            key: const ValueKey('desktop-update-note'),
+            padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+            child: Text(note, style: NeoText.caption.copyWith(color: context.neo.ink2)),
           ),
         LineRow(
           key: const ValueKey('desktop-start-at-sign-in'),

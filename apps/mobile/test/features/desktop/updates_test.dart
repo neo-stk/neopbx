@@ -13,10 +13,12 @@ import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/calls/call_state.dart';
+import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
 import 'package:neopbx/features/desktop/updates/release_key.dart';
 import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/fax/fax_providers.dart';
 
 /// A release source in memory: GitHub's release list, the signed manifest,
 /// the package, at the hosts the updater fetches from.
@@ -42,9 +44,12 @@ class _Releases {
     int? signedSize,
     String arch = 'x64',
     Object? signedPrerelease,
+    String kind = 'exe',
   }) {
     final pkg = package ?? Uint8List.fromList(utf8.encode('installer $version'));
-    final name = 'neopbx-desktop-$version-windows-$arch-setup.exe';
+    final name = kind == 'exe'
+        ? 'neopbx-desktop-$version-windows-$arch-setup.exe'
+        : 'neopbx-desktop-$version-${kind == 'appimage' ? 'linux' : 'windows'}-$arch.$kind';
     final manifest = utf8.encode(
       jsonEncode({
         'schema_version': 1,
@@ -546,8 +551,12 @@ void main() {
     late List<String> installed;
     late Future<bool> Function(File, String) installer;
     late int folders;
+    late InstallGate gate;
+    late DesktopPolicy policy;
 
     setUp(() async {
+      gate = InstallGate.none;
+      policy = DesktopPolicy.none;
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
       source = _Releases()..release('1.1.0');
       dir = await Directory.systemTemp.createTemp('neopbx-update');
@@ -565,16 +574,20 @@ void main() {
       await dir.delete(recursive: true);
     });
 
-    ProviderContainer start() {
+    ProviderContainer start({String kind = 'exe', bool admin = true, bool replaceable = true}) {
       final c = ProviderContainer(
         overrides: [
           preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
-          updaterProvider.overrideWithValue(source.updater()),
+          updaterProvider.overrideWithValue(source.updater(kind: kind)),
+          windowsAdministratorProvider.overrideWithValue(() async => admin),
+          appImageReplaceableProvider.overrideWithValue(() async => replaceable),
           updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
           desktopWindowProvider.overrideWithValue(window),
           callStateSourceProvider.overrideWithValue(calls),
           packageInstallerProvider.overrideWithValue((file, kind) => installer(file, kind)),
+          installGateProvider.overrideWithValue(gate),
+          desktopPolicyProvider.overrideWith((ref) async => policy),
         ],
       );
       addTearDown(c.dispose);
@@ -588,12 +601,20 @@ void main() {
 
       calls.set(CallSamples.active);
       expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
-      expect(await c.read(updatesProvider.notifier).installOnQuit(), isFalse, reason: 'the tray quits by itself');
+      expect(
+        await c.read(updatesProvider.notifier).installOnQuit(),
+        InstallOutcome.notNow,
+        reason: 'the tray quits by itself',
+      );
       expect(installed, isEmpty);
       expect(window.events, isEmpty);
 
       calls.set(null);
-      expect(await c.read(updatesProvider.notifier).installOnQuit(), isTrue, reason: 'the install quits the app');
+      expect(
+        await c.read(updatesProvider.notifier).installOnQuit(),
+        InstallOutcome.started,
+        reason: 'the install quits the app',
+      );
       expect(installed, ['neopbx-desktop-1.1.0-windows-x64-setup.exe exe']);
       expect(window.events, ['quit']);
     });
@@ -613,6 +634,102 @@ void main() {
       expect(await first, InstallOutcome.started);
       expect(installed, ['exe']);
       expect(window.events, ['quit']);
+    });
+
+    test('an install that does not start says so, puts the fax printer back and leaves Quit to quit (P155)', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async => throw const FileSystemException('blocked');
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.failed);
+      expect(steps, ['ask', 'resume'], reason: 'the fax printer goes on, it is never stopped');
+      expect(window.events, isEmpty, reason: 'the app stays');
+      expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+      // Not tried again at the next Quit: the tray quits by itself
+      expect(await c.read(updatesProvider.notifier).installOnQuit(), InstallOutcome.notNow);
+      expect(steps, ['ask', 'resume']);
+    });
+
+    test('every install asks what Quit asks, and the fax printer stops only once the install started', () async {
+      final steps = <String>[];
+      var answer = false;
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return answer;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async {
+        steps.add('install');
+        return true;
+      };
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      // The person goes back at the question about waiting printouts: nothing installs
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.cancelled);
+      expect(steps, ['ask']);
+      answer = true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+      expect(steps, ['ask', 'ask', 'install', 'stop']);
+      expect(window.events, ['quit']);
+    });
+
+    test('a fax being sent holds the install back', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      final upload = Completer<void>();
+      final sending = c.read(faxUploadsProvider.notifier).during(() => upload.future);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      upload.complete();
+      await sending;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+    });
+
+    test('the policy file switches updates off or fixes the channel', () async {
+      source.release('1.2.0-rc.1', prerelease: true);
+      policy = const DesktopPolicy(updates: false);
+      final off = start();
+      await off.read(updatesProvider.notifier).check();
+      expect(off.read(updatesProvider).ready, isNull);
+      expect(source.fetched, isEmpty, reason: 'nothing is looked up');
+      policy = const DesktopPolicy(updateChannel: 'prerelease');
+      final pre = start();
+      await pre.read(updatesProvider.notifier).check();
+      expect(pre.read(updatesProvider).ready!.update.version, AppVersion.parse('1.2.0-rc.1'));
+      expect(DesktopPolicy.parse('{"updates": false, "update_channel": "prerelease"}').updates, isFalse);
+      expect(DesktopPolicy.parse('{"update_channel": "nightly"}').problems, ['update_channel_invalid']);
+    });
+
+    test(
+      'an app installed for the whole computer is not updated from an account without administrator rights',
+      () async {
+        source = _Releases()..release('1.1.0', kind: 'msi');
+        final c = start(kind: 'msi', admin: false);
+        await c.read(updatesProvider.notifier).check();
+        expect(c.read(updatesProvider).byAdministrator, AppVersion.parse('1.1.0'));
+        expect(c.read(updatesProvider).ready, isNull);
+        expect(source.fetched.where((u) => u.endsWith('.msi')), isEmpty, reason: 'nothing is downloaded');
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      },
+    );
+
+    test('an AppImage the account cannot replace is not offered', () async {
+      final c = start(kind: 'appimage', replaceable: false);
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).cannotReplace, isTrue);
+      expect(c.read(updatesProvider).ready, isNull);
+      expect(source.fetched, isEmpty);
     });
 
     test('a call that starts while the installer is handed the package wins: the app quits after it', () async {

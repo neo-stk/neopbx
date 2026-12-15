@@ -5,9 +5,14 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/logging/app_log.dart';
 import '../../../core/platform/desktop_platform.dart';
 import '../../calls/call_providers.dart';
+import '../../fax/fax_providers.dart';
+import '../fax_printer/printer_controller.dart';
+import '../policy.dart';
 import '../strip/strip_state.dart';
+import '../tray/tray_providers.dart';
 import 'desktop_updater.dart';
 import 'release_key.dart';
 
@@ -87,13 +92,67 @@ Future<bool> installPackage(File package, String kind) async {
 
 @immutable
 class UpdateState {
-  const UpdateState({this.ready, this.problem, this.checkedAt});
+  const UpdateState({
+    this.ready,
+    this.problem,
+    this.checkedAt,
+    this.failed,
+    this.byAdministrator,
+    this.cannotReplace = false,
+  });
 
   /// A checked update, downloaded and waiting to be installed.
   final ({AvailableUpdate update, File file})? ready;
   final UpdateProblem? problem;
   final DateTime? checkedAt;
+
+  /// The version whose install did not go through: Settings says so, and
+  /// Quit no longer tries it (P155).
+  final AppVersion? failed;
+
+  /// A newer version for an app installed for the whole computer, which a
+  /// person without administrator rights does not install: Settings says
+  /// who does (P155).
+  final AppVersion? byAdministrator;
+
+  /// The AppImage is in a folder the account cannot change: Settings says
+  /// so instead of offering the update.
+  final bool cannotReplace;
 }
+
+/// Whether an install can start now and what it does to the fax printer, as
+/// Quit asks it (P155): [ask] puts the question about waiting printouts with
+/// the printer paused; then [stop] ends it (the install started) or
+/// [resume] lets it go on (it did not).
+@immutable
+class InstallGate {
+  const InstallGate({required this.ask, required this.stop, required this.resume});
+
+  /// Asks the person; false when they go back.
+  final Future<bool> Function() ask;
+  final Future<void> Function() stop;
+  final Future<void> Function() resume;
+
+  static Future<bool> _yes() async => true;
+  static Future<void> _nothing() async {}
+
+  /// No fax printer to ask (tests, a computer without one).
+  static const none = InstallGate(ask: _yes, stop: _nothing, resume: _nothing);
+}
+
+/// The gate an install goes through: Quit's question about waiting
+/// printouts, with the fax printer held until the install started or not.
+final installGateProvider = Provider<InstallGate>((ref) {
+  FaxPrinterController printer() => ref.read(faxPrinterProvider.notifier);
+  return InstallGate(
+    ask: () => printer().confirmQuit(
+      (count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count),
+      stop: false,
+    ),
+    stop: () => printer().finishQuit(),
+    resume: () => printer().cancelQuit(),
+  );
+});
 
 /// Why this build does not look for updates; null when it does.
 final updaterOffProvider = Provider<String?>(
@@ -212,6 +271,37 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
 
 final packageInstallerProvider = Provider<PackageInstaller>((ref) => installPackage);
 
+/// Whether the account may replace the running AppImage: its folder takes a
+/// new file (one in /opt or /usr/local/bin that root put there does not).
+Future<bool> appImageReplaceable({Map<String, String>? environment}) async {
+  final target = (environment ?? Platform.environment)['APPIMAGE'] ?? '';
+  if (target.isEmpty) return false;
+  final probe = File('${File(target).parent.path}/.neopbx-update-${DateTime.now().microsecondsSinceEpoch}');
+  try {
+    await probe.create(exclusive: true);
+    await probe.delete();
+    return true;
+  } on Object {
+    return false;
+  }
+}
+
+final appImageReplaceableProvider = Provider<Future<bool> Function()>((ref) => appImageReplaceable);
+
+/// Whether this Windows account is an administrator (also one whose rights
+/// wait behind the system's prompt): Windows' own whoami by its full path.
+Future<bool> windowsAdministrator() async {
+  try {
+    final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
+    final r = await Process.run('$root\\System32\\whoami.exe', const ['/groups', '/fo', 'csv', '/nh']);
+    return r.exitCode == 0 && '${r.stdout}'.contains('"S-1-5-32-544"');
+  } on Object {
+    return false;
+  }
+}
+
+final windowsAdministratorProvider = Provider<Future<bool> Function()>((ref) => windowsAdministrator);
+
 /// A new folder for a download that only this account may use (the
 /// system's temp folder makes it with a name of its own, mode 700).
 final updateFolderProvider = Provider<Future<Directory> Function()>(
@@ -226,8 +316,16 @@ final updatesProvider = NotifierProvider<Updates, UpdateState>(Updates.new);
 
 /// What an install did.
 enum InstallOutcome {
-  /// Nothing waits, a call runs, or another install is under way.
+  /// Nothing waits, a call runs, a fax is being sent, or another install is
+  /// under way.
   notNow,
+
+  /// The person went back at the question about waiting printouts.
+  cancelled,
+
+  /// The install step did not start: said in Settings, the app and the fax
+  /// printer go on.
+  failed,
 
   /// The package did not check again before its start: deleted, not run.
   refused,
@@ -277,7 +375,31 @@ class Updates extends Notifier<UpdateState> {
     if (updater == null || _checking || _installing) return;
     _checking = true;
     try {
-      final update = await updater.check();
+      // The administrator's policy can switch updates off and fix the channel (P155)
+      final policy = await ref.read(desktopPolicyProvider.future);
+      if (policy.updates == false) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(checkedAt: DateTime.now());
+        return;
+      }
+      // An AppImage the account cannot replace is not offered: Settings says why
+      if (updater.kind == 'appimage' && !await ref.read(appImageReplaceableProvider)()) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(cannotReplace: true, checkedAt: DateTime.now());
+        return;
+      }
+      final update = await updater.check(prerelease: policy.updateChannel == 'prerelease');
+      // An app installed for the whole computer is updated by an administrator, not from a person's
+      // account: without those rights Settings only says that a version is out and who installs it (P155)
+      if (update != null && updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)()) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(byAdministrator: update.version, checkedAt: DateTime.now());
+        _log('by_administrator', version: update.version);
+        return;
+      }
       final ready = state.ready;
       if (ready != null && update != null && update.version == ready.update.version) {
         state = UpdateState(ready: ready, checkedAt: DateTime.now());
@@ -317,6 +439,16 @@ class Updates extends Notifier<UpdateState> {
 
   bool _callRuns() => ref.read(callStateSourceProvider).current != null;
 
+  /// A call runs, or a fax is being handed to the phone system.
+  bool _busy() => _callRuns() || ref.read(faxUploadsProvider) > 0;
+
+  void _log(String step, {UpdateProblem? problem, AppVersion? version, String? reason}) => appLog?.log('update', {
+    'step': step,
+    'problem': ?problem?.name,
+    'reason': ?reason,
+    if (version != null) 'version': '$version',
+  });
+
   /// Installs the waiting update unless a call runs; one install at a
   /// time. The app quits for a package that replaces it, here and nowhere
   /// else; a call that starts while the installer is handed the package
@@ -324,19 +456,45 @@ class Updates extends Notifier<UpdateState> {
   Future<InstallOutcome> installNow() async {
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
-    if (ready == null || updater == null || _installing || _callRuns()) return InstallOutcome.notNow;
+    if (ready == null || updater == null || _installing || _busy() || state.failed != null) {
+      return InstallOutcome.notNow;
+    }
     _installing = true;
     try {
       if (!await updater.verify(ready.file, ready.update)) {
         await _remove(ready.file);
         state = UpdateState(problem: UpdateProblem.badDownload, checkedAt: state.checkedAt);
+        _log('refused', problem: UpdateProblem.badDownload, version: ready.update.version);
         return InstallOutcome.refused;
       }
-      // A call that came while the package was checked again.
-      if (_callRuns()) return InstallOutcome.notNow;
-      final quit = await ref.read(packageInstallerProvider)(ready.file, updater.kind);
+      // A call or a fax that came while the package was checked again.
+      if (_busy()) return InstallOutcome.notNow;
+      // The same question as Quit: waiting printouts go only when the person says so (P155)
+      final gate = ref.read(installGateProvider);
+      if (!await gate.ask()) return InstallOutcome.cancelled;
+      if (_busy()) {
+        await gate.resume();
+        return InstallOutcome.notNow;
+      }
+      final bool quit;
+      try {
+        quit = await ref.read(packageInstallerProvider)(ready.file, updater.kind);
+      } on Object catch (e) {
+        // Nothing replaced: the app and the fax printer go on, Settings says so, Quit quits
+        await gate.resume();
+        state = UpdateState(ready: ready, failed: ready.update.version, checkedAt: state.checkedAt);
+        _log('install_failed', version: ready.update.version, reason: e.runtimeType.toString());
+        return InstallOutcome.failed;
+      }
+      if (!quit) {
+        await gate.resume();
+        state = UpdateState(checkedAt: state.checkedAt);
+        _log('opened', version: ready.update.version);
+        return InstallOutcome.opened;
+      }
+      _log('installing', version: ready.update.version);
       state = UpdateState(checkedAt: state.checkedAt);
-      if (!quit) return InstallOutcome.opened;
+      await gate.stop();
       if (_callRuns()) {
         _quitAfterCall();
         return InstallOutcome.started;
@@ -360,9 +518,7 @@ class Updates extends Notifier<UpdateState> {
   }
 
   /// The person quits from the tray: a waiting update installs first (never
-  /// during a call). True when the install took over the quitting.
-  Future<bool> installOnQuit() async {
-    final outcome = await installNow();
-    return outcome == InstallOutcome.started;
-  }
+  /// during a call or a fax being sent). What the install did; Quit goes on
+  /// unless it [InstallOutcome.started] or the person went back.
+  Future<InstallOutcome> installOnQuit() => installNow();
 }

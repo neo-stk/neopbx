@@ -6603,6 +6603,10 @@
       "tray_call_from": "Ligar a partir de {system}",
       "tray_keep_running": "Continuar",
       "update_install": "Instalar a versão {version}",
+      "update_failed": "Não foi possível instalar a versão {version}. O NeoPBX continua funcionando como antes.",
+      "update_not_writable": "O NeoPBX não consegue se substituir na própria pasta. Para receber atualizações, mova o AppImage para uma pasta que você possa alterar.",
+      "update_by_admin": "A versão {version} já saiu. O seu administrador a instala neste computador.",
+      "update_others_open": "Outra pessoa está com o NeoPBX aberto neste computador. Instale a atualização depois que ela o fechar.",
       "voicemail_mic_denied": "O NeoPBX precisa do microfone para gravar uma saudação. Permita o microfone para o NeoPBX nas definições do computador e tente novamente."
     },
     "dial": {

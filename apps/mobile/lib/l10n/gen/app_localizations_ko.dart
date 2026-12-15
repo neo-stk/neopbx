@@ -1967,9 +1967,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX 보기';
 
   @override
+  String desktopUpdateByAdmin(String version) {
+    return '버전 $version이(가) 나왔습니다. 이 컴퓨터에서는 관리자가 설치합니다.';
+  }
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return '버전 $version을(를) 설치하지 못했습니다. NeoPBX는 지금처럼 계속 실행됩니다.';
+  }
+
+  @override
   String desktopUpdateInstall(String version) {
     return '버전 $version 설치';
   }
+
+  @override
+  String get desktopUpdateNotWritable => 'NeoPBX가 자신의 폴더에서 스스로를 교체할 수 없습니다. 업데이트를 받으려면 AppImage를 변경할 수 있는 폴더로 옮기세요.';
+
+  @override
+  String get desktopUpdateOthersOpen => '이 컴퓨터에서 다른 사람이 NeoPBX를 열어 두었습니다. 그 사람이 닫은 후에 업데이트를 설치하세요.';
 
   @override
   String get desktopVoicemailMicDenied => '인사말을 녹음하려면 NeoPBX에 마이크가 필요합니다. 컴퓨터 설정에서 NeoPBX의 마이크를 허용한 다음 다시 시도하세요.';

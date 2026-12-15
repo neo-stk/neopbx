@@ -39,6 +39,8 @@ class DesktopPolicy {
     this.faxPrinter,
     this.shortcuts = const {},
     this.callPage,
+    this.updates,
+    this.updateChannel,
     this.problems = const [],
   });
 
@@ -140,7 +142,26 @@ class DesktopPolicy {
       problems.add('call_page_not_object');
     }
 
-    const known = {'server', 'start_at_sign_in', 'open_phone_links', 'fax_printer', 'shortcuts', 'call_page'};
+    // Updates of the app (P155): false switches them off, the channel fixes stable or pre-release. Nothing
+    // a phone system says reaches these.
+    String? channel;
+    final c = raw['update_channel'];
+    if (c == 'stable' || c == 'prerelease') {
+      channel = c! as String;
+    } else if (c != null) {
+      problems.add('update_channel_invalid');
+    }
+
+    const known = {
+      'server',
+      'start_at_sign_in',
+      'open_phone_links',
+      'fax_printer',
+      'shortcuts',
+      'call_page',
+      'updates',
+      'update_channel',
+    };
     for (final k in raw.keys.where((k) => !known.contains(k))) {
       problems.add('unknown_key:${policyProblemField(k)}');
     }
@@ -151,6 +172,8 @@ class DesktopPolicy {
       faxPrinter: flag('fax_printer'),
       shortcuts: shortcuts,
       callPage: callPage,
+      updates: flag('updates'),
+      updateChannel: channel,
       problems: problems,
     );
   }
@@ -167,6 +190,14 @@ class DesktopPolicy {
 
   /// The page for incoming calls; an empty address means none.
   final CallPageSettings? callPage;
+
+  /// Whether the app looks for and installs updates of itself; false
+  /// switches them off. Null: the app's own way (on).
+  final bool? updates;
+
+  /// The update channel the administrator fixed: `stable` or `prerelease`.
+  /// Null: stable.
+  final String? updateChannel;
 
   /// What the app did not understand in the file, or why it did not read
   /// it: codes such as `file_writable` or `unknown_key:colour`, for the

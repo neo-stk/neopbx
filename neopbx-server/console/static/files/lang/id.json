@@ -6603,6 +6603,10 @@
       "tray_call_from": "Telepon dari {system}",
       "tray_keep_running": "Tetap berjalan",
       "update_install": "Pasang versi {version}",
+      "update_failed": "Versi {version} tidak dapat dipasang. NeoPBX tetap berjalan seperti biasa.",
+      "update_not_writable": "NeoPBX tidak dapat mengganti dirinya di foldernya. Untuk mendapat pembaruan, pindahkan AppImage ke folder yang dapat Anda ubah.",
+      "update_by_admin": "Versi {version} sudah tersedia. Administrator Anda yang memasangnya di komputer ini.",
+      "update_others_open": "Orang lain di komputer ini sedang membuka NeoPBX. Pasang pembaruan setelah mereka menutupnya.",
       "voicemail_mic_denied": "NeoPBX memerlukan mikrofon untuk merekam salam. Izinkan mikrofon untuk NeoPBX di pengaturan komputer, lalu coba lagi."
     },
     "dial": {

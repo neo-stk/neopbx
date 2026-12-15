@@ -2002,9 +2002,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopTrayShow => 'Afficher NeoPBX';
 
   @override
+  String desktopUpdateByAdmin(String version) {
+    return 'La version $version est disponible. Votre administrateur l\'installe sur cet ordinateur.';
+  }
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'La version $version n\'a pas pu être installée. NeoPBX continue de fonctionner comme avant.';
+  }
+
+  @override
   String desktopUpdateInstall(String version) {
     return 'Installer la version $version';
   }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX ne peut pas se remplacer dans son dossier. Pour recevoir les mises à jour, déplacez l\'AppImage dans un dossier que vous pouvez modifier.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Une autre personne a NeoPBX ouvert sur cet ordinateur. Installez la mise à jour quand elle l\'aura fermé.';
 
   @override
   String get desktopVoicemailMicDenied =>
