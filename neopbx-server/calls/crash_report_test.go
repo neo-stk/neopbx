@@ -16,11 +16,11 @@ import (
 
 // A farm Asterisk that dies says how in a failed test's report: Docker's
 // state with the signal (here SIGABRT from TakeCore, which also takes the
-// core of a hung Asterisk with NEOPBX_CALLS_CORE_ON_FAILURE), its log files read from the stopped container,
-// and the core it left, saved for .github/test-stack/backtrace.sh, when
-// the kernel's core_pattern puts cores into the container (CI sets
-// /tmp/core.%e.%p.%t). #1270 lost all of that: the report read the files
-// with docker exec, which a stopped container refuses.
+// core of a hung Asterisk with NEOPBX_CALLS_CORE_ON_FAILURE), its log
+// files read from the stopped container, and the core it left, saved for
+// .github/test-stack/backtrace.sh, when the kernel's core_pattern puts
+// cores into the container. #1270 lost all of that: the report read the
+// files with docker exec, which a stopped container refuses.
 func TestADeadAsteriskSaysHowItDied(t *testing.T) {
 	t.Parallel()
 	p := calls.Start(t, calls.Setup{Extensions: aliceAndBob(), OmitFailureLogs: true})

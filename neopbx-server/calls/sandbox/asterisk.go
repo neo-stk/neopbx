@@ -439,7 +439,7 @@ func CoreDir() string {
 }
 
 // coreFolders are where a core of the container can be: the folder of an
-// absolute core_pattern such as /tmp/core.%e.%p.%t (CI sets it), and
+// absolute core_pattern such as /tmp/core.%e.%p.%t, and
 // Asterisk's run folder, where a bare "core" pattern puts it.
 var coreFolders = []string{"/tmp", "/var/run/asterisk", "/var/lib/asterisk"}
 
