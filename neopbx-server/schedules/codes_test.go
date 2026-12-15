@@ -25,10 +25,7 @@ import (
 // the real directory over SQLite and the fake Asterisk.
 func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	calls, err := calling.New(db, "test-only-server-secret-of-some-length")
 	if err != nil {
 		t.Fatal(err)
@@ -141,10 +138,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 // office stays open, and the transferred call ends refused.
 func TestAnOfficeHoursCodeReachedByAHandOverChangesNothing(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	calls, err := calling.New(db, "test-only-server-secret-of-some-length")
 	if err != nil {
 		t.Fatal(err)

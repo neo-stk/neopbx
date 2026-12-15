@@ -16,10 +16,7 @@ import (
 // memory (#383).
 func TestOfficeHoursAreReadAgainInTheBackground(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	dept, err := access.DefaultDepartment(ctx, db)
 	if err != nil {
 		t.Fatal(err)

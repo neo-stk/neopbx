@@ -44,9 +44,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	cat, err := prompts.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +90,7 @@ func (f *fixture) folder(class string) []string {
 }
 
 func TestUploadedClassPlaysItsFilesInOrder(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		if err := f.tx(func(tx *store.Tx) error { return f.s.CreateClass(f.ctx, tx, "fernhill-jazz", SortAlpha) }); err != nil {
 			t.Fatal(err)
@@ -161,7 +158,7 @@ func TestUploadedClassPlaysItsFilesInOrder(t *testing.T) {
 }
 
 func TestUploadsThatAreNoMusicAreRefused(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	if err := f.tx(func(tx *store.Tx) error { return f.s.CreateClass(f.ctx, tx, "lobby", "") }); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +184,7 @@ func TestUploadsThatAreNoMusicAreRefused(t *testing.T) {
 }
 
 func TestDepartmentClassReachesItsDevicesAndKeepsTheClass(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		dept, err := access.DefaultDepartment(f.ctx, db)
 		if err != nil {
@@ -259,7 +256,7 @@ func TestDepartmentClassReachesItsDevicesAndKeepsTheClass(t *testing.T) {
 }
 
 func TestTheDefaultPackClassIsListed(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	list, err := f.s.Classes(f.ctx)
 	if err != nil || len(list) == 0 || list[0].Name != "default" || list[0].Source != SourcePack || list[0].Files != 1 ||
 		!slices.Contains(list[0].InUse, "default") {

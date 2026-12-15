@@ -237,11 +237,8 @@ func TestRangesAndHolidaysAreChecked(t *testing.T) {
 // The store, on SQLite and on PostgreSQL when the test has one.
 
 func TestTheStoreKeepsSchedulesAndAnswersTheEngine(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		dept, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

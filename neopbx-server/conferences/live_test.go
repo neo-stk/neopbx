@@ -15,7 +15,7 @@ import (
 )
 
 func TestAChangeOfARoomReachesItsModeratorsSockets(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	var ext int64
 	if err := f.try(func(tx *store.Tx) error {
 		var err error
@@ -55,7 +55,7 @@ func TestAChangeOfARoomReachesItsModeratorsSockets(t *testing.T) {
 // The room's PIN lockout (all callers' wrong PINs together) goes into the
 // audit log with the room's department (#483).
 func TestARoomsPINLockoutIsAudited(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	id, err := f.create(Input{Number: str("800"), Name: str("Weekly call"), ParticipantPIN: str("4826")})
 	if err != nil {
 		t.Fatal(err)
