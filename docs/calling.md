@@ -225,6 +225,13 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
   `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`).
 
+Some international forms also read as an outside-line 0 followed by a number of the country
+(`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
+such a form is an emergency call, and that number cannot be dialled after an outside-line 0 in that
+form. `numbering/testdata/emergency_outside_line.json` lists every such form with the number it
+would also be; `TestEmergencyFormsAfterAnOutsideLineZeroAreReviewed` fails when a plan adds or drops
+one, so a new form is checked against its regulator's list of assigned numbers before it goes in.
+
 The clients take every one of these forms and send it to the server as dialled: the web caller,
 the phone and desktop apps, the browser extension and `neopbx calls make` keep a plus right after
 `#31#`, `*31#` or a plan's anonymous prefix (`3651 +33 17`). Each of their tests reads every form
