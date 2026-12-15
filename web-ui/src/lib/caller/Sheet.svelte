@@ -38,8 +38,18 @@
 		foot?: Snippet;
 	}
 
-	let { open, title, mode, anchor = null, kind, wide = false, narrow = false, onclose, children, foot }: Props =
-		$props();
+	let {
+		open,
+		title,
+		mode,
+		anchor = null,
+		kind,
+		wide = false,
+		narrow = false,
+		onclose,
+		children,
+		foot
+	}: Props = $props();
 
 	const uid = `np-sheet-${Math.random().toString(36).slice(2, 8)}`;
 	let element = $state<HTMLElement | null>(null);
