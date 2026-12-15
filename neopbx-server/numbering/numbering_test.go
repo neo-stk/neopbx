@@ -166,6 +166,7 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		// A run of # is the send key too: an app, a softphone or a phone
 		// that does not send on # passes every # on (P157b).
 		"112##": "112", "112###": "112", "#31#112##": "112", "0112##": "112", "112 # #": "112", "112##,1": "112",
+		"112" + strings.Repeat("#", 20): "112", "#31#0112" + strings.Repeat("#", 20): "112",
 	} {
 		if got, ok := p.Emergency(in); !ok || got != want {
 			t.Errorf("Emergency(%q) = %q, %v; want %q", in, got, ok, want)
@@ -349,6 +350,8 @@ func TestSplitDialled(t *testing.T) {
 		{"030 23125000 # # ", "030 23125000", "", true},
 		{"*30##", "*30", "", true},
 		{"*##", "*##", "", true},
+		{"112" + strings.Repeat("#", 20), "112", "", true},
+		{"03023125000" + strings.Repeat("#", 20) + ",5", "03023125000", ",5", true},
 		{"*30#", "*30", "", true},
 		{"#31#", "#31", "", true},
 		{"*#", "*#", "", true},
@@ -365,7 +368,7 @@ func TestSplitDialled(t *testing.T) {
 // whole dialled string, in every country and with every ending, so the
 // engine reads it as the failsafe does.
 func TestSplitDialledKeepsTheEmergencyReading(t *testing.T) {
-	endings := []string{"", "#", " #", "##", "###", " # #", "##,1", ",1", ",,5#", ":1", "x", "X2", ";user=phone", "#;user=phone", ",1;x", "a", ",a", ",p"}
+	endings := []string{"", "#", " #", "##", "###", strings.Repeat("#", 20), " # #", "##,1", ",1", ",,5#", ":1", "x", "X2", ";user=phone", "#;user=phone", ",1;x", "a", ",a", ",p"}
 	for _, country := range Countries() {
 		p, err := Get(country)
 		if err != nil {

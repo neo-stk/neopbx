@@ -27,7 +27,7 @@ func TestInternationalFormsOfAnEmergencyNumberAreEmergencyCalls(t *testing.T) {
 		// (#1234).
 		"112,1": "112", "112,,5": "112", "112x5": "112", "112;phone-context=+49": "112", "112#": "112", "*31#110#": "110",
 		// A run of # too (P157b).
-		"112##": "112", "112###": "112", "#31#112##": "112", "0112##": "112",
+		"112##": "112", "112###": "112", "#31#112##": "112", "0112##": "112", "112" + strings.Repeat("#", 20): "112",
 		// The emergency reading comes before the check of the tones:
 		// tones no phone can send still make an emergency call.
 		"112,p": "112", "112x5p": "112", "112,zz": "112",

@@ -85,10 +85,12 @@ func TestEveryFormOfAnEmergencyNumberReachesTheEmergencySink(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
-			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
 			seen, calls := 0, 0
 			for dialled, want := range emergencyForms {
+				// Each call has its own time budget: all forms in one
+				// would not fit (#1877 review).
+				ctx := pbx.Context()
 				calls++
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
@@ -115,7 +117,7 @@ func TestEveryFormOfAnEmergencyNumberReachesTheEmergencySink(t *testing.T) {
 					}
 				}
 			}
-			pbx.AssertIdle(ctx)
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }
@@ -206,12 +208,13 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 			}
 			setup.Configure = outsideLineConfig(rules)
 			pbx := calls.Start(t, setup)
-			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
 			// With the endings a phone or a link adds (#1233): the
 			// failsafe cleans them off before it reads the outside lines.
 			for i, dialled := range []string{"9112", "90112", "9110", "8112", "#31#9112", "47112",
-				"9112#", "9112,5", "9112x5", "#31#9112#", "*31#9112,5", "9112##", "#31#9112###"} {
+				"9112#", "9112,5", "9112x5", "#31#9112#", "*31#9112,5", "9112##", "#31#9112###",
+				"9112" + strings.Repeat("#", 20)} {
+				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
@@ -229,7 +232,7 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 					t.Errorf("%s reached the carrier as %+v", dialled, recs)
 				}
 			}
-			pbx.AssertIdle(ctx)
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }

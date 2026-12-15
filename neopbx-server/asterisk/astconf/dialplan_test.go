@@ -237,6 +237,7 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		for in, want := range map[string]string{
 			"12#": "12", "12##": "12", "12###": "12", "*#": "*#", "*##": "*##", "#": "#", "##": "##",
 			"1#2": "1#2", "1#2##": "1#2", "#31#112##": "#31#112", "1*#": "1*#",
+			"112" + strings.Repeat("#", 20): "112",
 		} {
 			if key, ok := numbering.EmergencyKey(in); !ok || key != want {
 				t.Errorf("EmergencyKey(%q) = %q, want %q", in, key, want)
