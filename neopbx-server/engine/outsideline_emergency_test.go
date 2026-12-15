@@ -28,7 +28,7 @@ func TestAnEmergencyNumberAfterAnOutsideLinePrefixIsAnEmergencyCall(t *testing.T
 		ordinary []string
 	}{
 		{name: "0", rule: &OutboundRule{Prefix: "0", StripDigits: 1}, dialled: []string{"0112", "00112"}},
-		{name: "9", rule: &OutboundRule{Prefix: "9", StripDigits: 1}, dialled: []string{"9112", "90112", "9+49112"}},
+		{name: "9", rule: &OutboundRule{Prefix: "9", StripDigits: 1}, dialled: []string{"9112", "90112", "9+49112", "9112#", "9112,,5"}},
 		{name: "8", rule: &OutboundRule{Prefix: "8", StripDigits: 1}, dialled: []string{"8112", "80049112"}},
 		{name: "99", rule: &OutboundRule{Prefix: "99", StripDigits: 2}, dialled: []string{"99112", "990112"}},
 		{name: "two digits", rule: &OutboundRule{StripDigits: 2}, dialled: []string{"12112", "#31#47112"}},

@@ -189,7 +189,10 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 			pbx := calls.Start(t, setup)
 			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
-			for i, dialled := range []string{"9112", "90112", "9110", "8112", "#31#9112", "47112"} {
+			// With the endings a phone or a link adds (#1233): the
+			// failsafe cleans them off before it reads the outside lines.
+			for i, dialled := range []string{"9112", "90112", "9110", "8112", "#31#9112", "47112",
+				"9112#", "9112,5", "9112x5", "#31#9112#", "*31#9112,5"} {
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {
