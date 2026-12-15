@@ -32,9 +32,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	s, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +87,7 @@ func (f *fixture) setDevices(s Site, ids ...int64) error {
 }
 
 func TestSitesKeepTheirDevicesApart(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var other int64
 		if err := f.tx(func(tx *store.Tx) error {
@@ -167,7 +164,7 @@ func TestSitesKeepTheirDevicesApart(t *testing.T) {
 }
 
 func TestPairingCodesWorkOnceAndANewPairingCutsTheOldGatewayOff(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		s := f.site("Hamburg office", nil)
 		now := time.Now()
@@ -256,7 +253,7 @@ type relayFixture struct {
 }
 
 func newRelay(t *testing.T) *relayFixture {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	ast, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
 		t.Fatal(err)

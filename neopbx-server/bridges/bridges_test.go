@@ -28,9 +28,6 @@ type fixture struct {
 func newFixture(t *testing.T, db *store.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	s, err := calling.New(db, testSecret)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +74,7 @@ func berlin() Bridge {
 }
 
 func TestPairingTwoServersInTwoSteps(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		a := newFixture(t, db)
 		master := a.mustCreate(berlin(), "")
 		if master.Mode != ModeAccept || master.Username != "trk-b"+itoa(master.ID) || !master.HasPassword {
@@ -150,7 +147,7 @@ func TestPairingCodeRefusesWhatDoesNotRead(t *testing.T) {
 }
 
 func TestBridgePrefixAndNumbersStayApart(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		if err := f.extension("201"); err != nil {
 			t.Fatal(err)
@@ -187,7 +184,7 @@ func TestBridgePrefixAndNumbersStayApart(t *testing.T) {
 func TestBridgePrefixInACountryWithoutANationalPrefix(t *testing.T) {
 	for _, country := range []string{"IT", "LU"} {
 		t.Run(country, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 				f := newFixture(t, db)
 				if err := f.db.InTx(f.ctx, func(tx *store.Tx) error {
 					return f.s.SetServerEmergency(f.ctx, tx, country, "", "", "")
@@ -217,7 +214,7 @@ func TestBridgePrefixInACountryWithoutANationalPrefix(t *testing.T) {
 }
 
 func TestBridgeFieldsAreChecked(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	for name, tc := range map[string]struct {
 		edit func(*Bridge)
 		want error
@@ -246,7 +243,7 @@ func TestBridgeFieldsAreChecked(t *testing.T) {
 }
 
 func TestPartWritesTheBridgesThatAreOn(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	on := f.mustCreate(berlin(), "")
 	off := berlin()
 	off.Name, off.Prefix, off.Enabled = "Hamburg office", "7", false
@@ -269,7 +266,7 @@ type staticRouting struct{ r *engine.Routing }
 func (s staticRouting) Routing(context.Context) (*engine.Routing, error) { return s.r, nil }
 
 func TestRoutingAddsTheBridgesToTheDirectorysRouting(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	base := &engine.Routing{Trunks: map[string]engine.Trunk{"1": {ID: "1", Enabled: true}}}
 	r := NewRouting(f.ctx, staticRouting{base}, f.db)
 	got, _ := r.Routing(f.ctx)
@@ -302,7 +299,7 @@ func itoa(id int64) string { return TrunkID(id)[1:] }
 // A bridge limited to a department never outlives it as a bridge for
 // every department: that would open every extension to the other side.
 func TestDeletingTheDepartmentRemovesItsBridge(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var dept int64
 		if err := db.InTx(f.ctx, func(tx *store.Tx) error {

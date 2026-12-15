@@ -100,7 +100,7 @@ func serveGateways(t *testing.T, svc *Service) (url, pin string) {
 // another site never reaches Asterisk.
 func TestCallsThroughTheGatewayCarryAudioBothWays(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	anna := f.device("201", calling.DeviceDeskPhone, f.dept)  // office
 	ben := f.device("202", calling.DeviceDeskPhone, f.dept)   // office
 	clara := f.device("203", calling.DeviceDeskPhone, f.dept) // at the server
