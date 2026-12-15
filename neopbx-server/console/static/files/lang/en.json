@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Cancelled",
     "outcome_failed": "Failed",
     "outcome_in_progress": "Still up",
+    "outcome_interrupted": "Server restarted",
     "outcome_no_answer": "Not answered",
     "outcome_no_route": "No route",
     "outcome_self_call": "Own extension",

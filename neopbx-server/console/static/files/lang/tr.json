@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "İptal edildi",
     "outcome_failed": "Başarısız",
     "outcome_in_progress": "Sürüyor",
+    "outcome_interrupted": "Sunucu yeniden başlatıldı",
     "outcome_no_answer": "Cevaplanmadı",
     "outcome_no_route": "Yol yok",
     "outcome_self_call": "Kendi dahilisi",

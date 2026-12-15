@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "已取消",
     "outcome_failed": "失败",
     "outcome_in_progress": "进行中",
+    "outcome_interrupted": "服务器已重启",
     "outcome_no_answer": "未接听",
     "outcome_no_route": "无路由",
     "outcome_self_call": "自己的分机",

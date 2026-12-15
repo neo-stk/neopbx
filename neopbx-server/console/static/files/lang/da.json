@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Afbrudt",
     "outcome_failed": "Mislykkedes",
     "outcome_in_progress": "I gang",
+    "outcome_interrupted": "Server genstartet",
     "outcome_no_answer": "Ikke besvaret",
     "outcome_no_route": "Ingen rute",
     "outcome_self_call": "Eget lokalnummer",

@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "أُلغيت",
     "outcome_failed": "فشلت",
     "outcome_in_progress": "جارية",
+    "outcome_interrupted": "أُعيد تشغيل الخادم",
     "outcome_no_answer": "لم يتم الرد",
     "outcome_no_route": "لا يوجد مسار",
     "outcome_self_call": "التحويلة نفسها",
