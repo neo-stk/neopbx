@@ -200,6 +200,10 @@ func TestAFileLeftAtStartIsTakenOnlyWhenItWasReleased(t *testing.T) {
 		if err := os.WriteFile(file, []byte("%PDF left"), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		// A program that marks its releases ran on this folder before
+		if err := os.WriteFile(filepath.Join(dir, "release-marks"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 		if released {
 			if err := os.WriteFile(filepath.Join(dir, "released"), []byte(fmt.Sprintf("%d %d", 4, time.Now().UnixNano())), 0o600); err != nil {
 				t.Fatal(err)
@@ -322,6 +326,9 @@ func TestAFileWrittenLongAfterItsReleaseIsNotTakenAtStart(t *testing.T) {
 			if err := os.WriteFile(file, []byte("%PDF left"), 0o600); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.WriteFile(filepath.Join(dir, "release-marks"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
 			mark := fmt.Sprintf("%d %d", 4, time.Now().Add(c.released).UnixNano())
 			if err := os.WriteFile(filepath.Join(dir, "released"), []byte(mark), 0o600); err != nil {
 				t.Fatal(err)
@@ -349,5 +356,42 @@ func TestAFileWrittenLongAfterItsReleaseIsNotTakenAtStart(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The first start of a program that marks its releases takes a file an
+// earlier version left (it marked nothing), once; from then on an unmarked
+// file is never the account's.
+func TestTheFirstStartAfterAnUpdateTakesTheEarlierVersionsPrintoutOnce(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	start := func() bool {
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("%PDF left"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		q := &fakeSpooler{submitted: map[uint32]time.Time{}, done: map[uint32]bool{}, printed: map[uint32]bool{}, content: map[uint32]string{}}
+		drawn := make(chan string, 4)
+		jobs := NewJobs()
+		jobs.pause(false, false)
+		spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond, Queue: q,
+			Render: func(pdf, _ string) ([]string, error) { drawn <- pdf; return nil, errors.New("nothing to draw") }}
+		stop, stopped := make(chan struct{}), make(chan struct{})
+		go func() { spool.Run(stop); close(stopped) }()
+		defer func() { close(stop); <-stopped }()
+		select {
+		case <-drawn:
+			return true
+		case <-time.After(500 * time.Millisecond):
+			return false
+		}
+	}
+	if !start() {
+		t.Fatal("the first start did not take the printout the earlier version left")
+	}
+	if start() {
+		t.Fatal("a later start took a file nobody released")
 	}
 }

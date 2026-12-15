@@ -519,13 +519,17 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   when the mark is there and the file was written between that release and the five minutes a
   released job has to land; any other file is deleted and said to the app once it connects. A
   printout that waited in the folder from before the move (P140b) comes along marked as released
-  when it was written, and is offered.
+  when it was written, and is offered. An earlier version of the program marked nothing: at the
+  first start of one that does (no `release-marks` file beside the spool folder yet), a file there
+  is that version's printout and is taken once; the file is written then, and from that start on
+  an unmarked file is never the account's.
 - What this leaves: the spool folder, and so the file the printer writes into, is there while a
   released job is written, while its printout waits for the person to sign in, and after the
   program ended with a job on its way. A program running as the system that prints to this printer
   in that time can replace the account's file before the program takes it, and its document is then
-  shown as the account's printout. That needs such a program installed by an administrator; the
-  system can read the account's files anyway, so nothing of the account's goes anywhere.
+  shown as the account's printout, as can one that lands there between the update and the first
+  start after it. That needs such a program installed by an administrator; the system can read the
+  account's files anyway, so nothing of the account's goes anywhere.
 - The account's descriptor leaves administrators the right to read and change it, and to manage
   documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
   them. An administrator removes the printer by uninstalling NeoPBX or with

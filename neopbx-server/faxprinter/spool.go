@@ -70,6 +70,14 @@ func (s *Spool) markRelease(id uint32, now time.Time) error {
 	return os.WriteFile(s.releasedMark(), []byte(fmt.Sprintf("%d %d", id, now.UnixNano())), 0o600)
 }
 
+// marksKept is the file that says a program that marks its releases ran on
+// this folder before. Without it, a file in the spool folder is one an
+// earlier version of the program left (it marked nothing): taken once, at
+// the first start of this one.
+func (s *Spool) marksKept() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(s.File)), "release-marks")
+}
+
 // leftByRelease reports whether the file in the spool folder is the one a
 // job an earlier run released wrote: there is a mark, and the file was
 // written in the time that job had to land (from its release until
@@ -245,6 +253,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		_, err := os.Stat(s.File)
 		left = s.leftByRelease()
+		if _, kept := os.Stat(s.marksKept()); err == nil && !left && os.IsNotExist(kept) {
+			// The first start since an update: the earlier version's printout, from before marks
+			s.log("spool: took the printout an earlier version left")
+			left = true
+		}
+		_ = os.WriteFile(s.marksKept(), nil, 0o600)
 		if !left {
 			if err == nil {
 				s.log("spool: deleted a print that was not released")
