@@ -226,8 +226,9 @@ test('a printout the print system kept until the printer program ran is offered 
 	const offer = phone.getByText(/^1 printout waiting since \d/).first();
 	await expect(offer.or(sheet()).first()).toBeVisible({ timeout: 60_000 });
 	await expect(offer).toBeVisible();
-	// Not opened, so said outside the page too: the window may be in the tray
-	await expect.poll(notes).toContainEqual({ title: '1 printout waiting', body: 'Open the Fax tab to send or discard them.' });
+	// Not opened, so said outside the page too: the window may be in the tray. Its line says why where the
+	// app knows it, as of its look at that moment (right after the start that may be before the sign-in)
+	await expect.poll(async () => (await notes()).map((n) => n.title)).toContain('1 printout waiting');
 	await phone.waitForTimeout(2000);
 	await expect(sheet()).toBeHidden();
 	await phone.getByRole('link', { name: 'Fax', exact: true }).first().click();
