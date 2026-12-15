@@ -350,12 +350,20 @@ func TestAClientNameNeverStopsThePairing(t *testing.T) {
 		benID := s.addUser(owner, "ben", main, "user")
 		owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Ben Schulz", "account_id": benID}).want(t, 201, "extension")
 		ben := s.login("ben", "ben-password", "192.0.2.61")
-		for client, want := range map[string]string{
+		cases := map[string]string{
 			"Firefox (Linux)":                    "Click to call: Firefox (Linux)",
 			"Outlook.com add-in":                 "Click to call: Outlook.com add-in",
 			"Dialer for pbx.fernhill-it.example": "Click to call: Dialer for pbx.fernhill-it.example",
 			"Dialer https://elsewhere.example/x": "Click to call",
-		} {
+		}
+		// A long name is cut in letters so the token's name fits its 80
+		// (decision P151c): 65 letters after the prefix
+		for _, letter := range []string{"a", "я"} {
+			for _, n := range []int{65, 66, 80} {
+				cases[strings.Repeat(letter, n)] = "Click to call: " + strings.Repeat(letter, 65)
+			}
+		}
+		for client, want := range cases {
 			ext := extensionClient(s, pollSecret)
 			st := ext.do("POST", "/api/clicktocall/pairings", map[string]any{"client_name": client}).want(t, 201, "start").data()
 			ben.do("POST", "/api/clicktocall/pairings/approve", map[string]any{"code": st["code"]}).want(t, 200, "approve")
