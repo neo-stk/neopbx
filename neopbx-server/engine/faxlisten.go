@@ -371,7 +371,9 @@ func (c *Call) noteFaxMissed(last Application) {
 
 // missedFor makes a missed call that had no person as its target the
 // missed call of the extension's person: the journal counts a missed call
-// for its target (to_extension_id). A call with a target keeps it; that
+// for its target (to_extension_id). The person becomes the whole target,
+// name too, also when a ring group or another destination named the call
+// before (#1555). A call with a person as its target keeps it; that
 // person missed it already.
 func (c *Call) missedFor(extensionID string) {
 	if extensionID == "" || c.rec.To.ExtensionID != "" {
@@ -384,10 +386,7 @@ func (c *Call) missedFor(extensionID string) {
 		c.Logger().Warn("the person of a missed fax call", "extension", extensionID, "err", err)
 		return
 	}
-	c.rec.To.ExtensionID, c.rec.To.Extension = u.ID, u.Number
-	if c.rec.To.Name == "" {
-		c.rec.To.Name = u.Name
-	}
+	c.rec.To.ExtensionID, c.rec.To.Extension, c.rec.To.Name = u.ID, u.Number, u.Name
 }
 
 // faxArrival waits for the caller's channel to come back from the "fax"

@@ -297,9 +297,10 @@ greeting or leaves a message (`engine.ForAPerson`): the message is discarded
 ([below](#fax-calls-are-not-recorded)), and when no page began the call is a missed call. It counts
 for the extension the call was for, so the box's person sees it when the call came to the box from
 their extension (busy, not answered, forwarded). A call that had no person as its target (a number
-whose destination is the person's box, also through a call flow or a voice menu) becomes the
-missed call of the box's extension: `ForAPerson` names it, and the engine makes it the call's target
-(`to_extension_id`) when the call ends missed. A shared box names nobody: its members get no missed
+whose destination is the person's box, also through a call flow, a voice menu or a ring group)
+becomes the missed call of the box's extension: `ForAPerson` names it, and the engine makes the
+person the call's whole target (`to_extension_id`, `to_extension` and `to_name`) when the call ends
+missed, so the call log does not show a ring group's name with the person's extension. A shared box names nobody: its members get no missed
 call, as the members of a ring group or a queue get none for a call nobody answered; such a call
 shows in the call log with `missed_as_fax`.
 
