@@ -472,3 +472,43 @@ func TestALogInCodeReachedByATransferLogsNobodyIn(t *testing.T) {
 		}
 	}
 }
+
+// A divert of a ringing call to the log-in code, to its number or straight
+// to its destination, is handed on before the code resolves (P147a): the
+// divert is taken, Alice hears that this is not possible from this call,
+// and no phone logs anybody in.
+func TestALogInCodeReachedByADivertLogsNobodyIn(t *testing.T) {
+	for _, way := range []string{"number", "destination"} {
+		t.Run(way, func(t *testing.T) {
+			w := newEngineWorld(t)
+			aliceDev := w.device(w.alice, "Alice's phone", "desk_phone")
+			bobDev := w.device(w.bob, "Bob's phone", "desk_phone")
+			alice := w.ast.AddPhone("dev-"+idText(aliceDev), asterisk.Party{Number: "201"}, fake.Behaviour{})
+			w.ast.AddPhone("dev-"+idText(bobDev), asterisk.Party{Number: "202"}, fake.Behaviour{})
+			w.calls.Changed()
+			alice.Dial("202")
+			w.settle()
+			calls, err := w.eng.Calls(w.ctx)
+			if err != nil || len(calls) != 1 {
+				t.Fatalf("calls %v %v", calls, err)
+			}
+			if way == "number" {
+				err = w.eng.Divert(w.ctx, calls[0].ID, "*77*201", idText(w.bob))
+			} else {
+				err = w.eng.DivertTo(w.ctx, calls[0].ID, engine.Destination{Kind: KindCode, ID: "201"}, idText(w.bob))
+			}
+			if err != nil {
+				t.Fatalf("divert: %v", err)
+			}
+			w.settle()
+			if !strings.Contains(strings.Join(w.ast.Actions(), "\n"), "sound:"+engine.PromptNotFromThisCall) {
+				t.Errorf("Alice did not hear that this is not possible from this call: %v", w.ast.Actions())
+			}
+			for _, dev := range []string{w.deskID, idText(aliceDev), idText(bobDev)} {
+				if got := w.s.LoggedIn(w.ctx, dev); got != "" {
+					t.Errorf("device %s: %q logged in", dev, got)
+				}
+			}
+		})
+	}
+}

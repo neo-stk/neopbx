@@ -62,7 +62,13 @@ func TestDialCodesAreNoPhoneNumbers(t *testing.T) {
 			}
 		}
 	}
-	for _, n := range []string{"+493023125000", "03023125000", "#31#03023125000", "*31#+493023125000", "201"} {
+	// Numbers that end with a send key or carry tones after a comma,
+	// which the engine reads once a dialled number ends at # or a comma
+	// (P150): emergency forms among them, and an ordinary number with a
+	// conference PIN.
+	for _, n := range []string{"+493023125000", "03023125000", "#31#03023125000", "*31#+493023125000", "201",
+		"112#", "110#", "0112#", "00112#", "+49112#", "#31#112#", "*31#112#", "#31#+49112#", "112,#", "112,*1",
+		"03023125100,,1234#", "+493023125100,1#", "03023125100,,*5"} {
 		if DialCode(n) {
 			t.Errorf("DialCode(%q) is true", n)
 		}

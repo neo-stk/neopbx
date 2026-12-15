@@ -245,3 +245,21 @@ func TestADialCodeRunsOnlyOnTheExtensionsOwnCall(t *testing.T) {
 		})
 	}
 }
+
+// A divert that is refused leaves the call as it was: still Alice's own
+// direct call (P147a).
+func TestARefusedDivertLeavesTheCallUnmarked(t *testing.T) {
+	h := newHarness(t)
+	a1 := h.device(h.user("alice", "201", "Alice"), "a1", fake.Behaviour{})
+	h.device(h.user("bob", "202", "Bob"), "b1", fake.Behaviour{})
+	a1.Dial("202")
+	h.settle()
+	if err := h.eng.DivertTo(context.Background(), "c1", Destination{Kind: "nowhere", ID: "1"}, "bob"); err == nil {
+		t.Fatal("a divert to nowhere was taken")
+	}
+	if got := dialledByIn(t, h, "c1"); got != "alice" {
+		t.Fatalf("DialledBy %q after a refused divert, want alice", got)
+	}
+	a1.HangUp()
+	h.settle()
+}

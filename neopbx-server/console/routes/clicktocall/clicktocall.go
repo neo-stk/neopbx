@@ -371,11 +371,25 @@ var dialable = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`^(?:` + strings.Join(alt, "|") + `)?[0-9*#]{1,32}$`)
 })
 
+// emergencyNumber reports whether the server's number plan reads a
+// cleaned number as an emergency number. A plan that cannot be read
+// counts as one, so the call is placed and the engine decides.
+func (h *handlers) emergencyNumber(r *http.Request, number string) bool {
+	plan, err := calling.Plan(r.Context(), h.d.Store)
+	if err != nil || plan == nil {
+		return true
+	}
+	_, ok := plan.Emergency(number)
+	return ok
+}
+
 // DialCode reports whether a cleaned number is a dial code rather than a
-// phone number: it holds * or # after the code that hides or shows the
-// caller's number, if it starts with one ("#31#+49112" is a number,
-// "*32*7" and "*63" are dial codes). Click to call places phone numbers
-// only, so a link or a token never runs a dial code (P147a).
+// phone number: it begins with * or #, after the code that hides or shows
+// the caller's number if it starts with one ("#31#+49112" and "112#" are
+// numbers, "*32*7", "*63" and "#31#*30" dial codes). Tones after the
+// number may hold * and # ("030 23125 100,,1234#"). Click to call places
+// phone numbers only, so a link or a token never runs a dial code (P147a,
+// P152); an emergency number is placed before this is asked.
 func DialCode(number string) bool {
 	rest := number
 	for _, p := range numbering.PlusPrefixes() {
@@ -384,7 +398,7 @@ func DialCode(number string) bool {
 			break
 		}
 	}
-	return strings.ContainsAny(rest, "*#")
+	return strings.HasPrefix(rest, "*") || strings.HasPrefix(rest, "#")
 }
 
 // CleanNumber takes away what people write numbers with (spaces,
@@ -427,7 +441,9 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.dial_number_invalid", "dial_number_invalid")
 		return
 	}
-	if DialCode(number) {
+	// Whatever the plan reads as an emergency number is placed as one,
+	// before any other check can refuse it (P152)
+	if !h.emergencyNumber(r, number) && DialCode(number) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.click_to_call_dial_code", "click_to_call_dial_code")
 		return
 	}

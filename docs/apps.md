@@ -236,10 +236,12 @@ The token is an API token with the purpose `click_to_call`: it holds no permissi
 `GET /api/clicktocall/me`, `GET /api/clicktocall/calls`, `POST /api/clicktocall/call`,
 `GET /api/emergency/numbers`, `GET /api/tokens/current` and revoking itself; every other route
 answers 403 `token_purpose`. It works 365 days. Click to call places phone numbers only: a number
-with `*` or `#` (after the code that hides or shows the caller's number) is a dial code and is
-refused with `click_to_call_dial_code`. A call placed with a token is never the person's own call
-for what changes their settings (P147a): only a person signed in to the console or an app places
-one. The page Click to call lists the paired browsers
+that begins with `*` or `#` (after the code that hides or shows the caller's number) is a dial code
+and is refused with `click_to_call_dial_code`; tones after a comma may hold `*` and `#`, and
+whatever the server's number plan reads as an emergency number is placed before this check. A call
+placed with a token is never the person's own call for what changes their settings (P147a): only
+a person signed in to the console or an app for themselves places one, never an administrator
+signed in as them. The page Click to call lists the paired browsers
 with End access…; they also show under API tokens. Unpair in the extension's settings revokes the
 token and drops the server's host permission.
 
