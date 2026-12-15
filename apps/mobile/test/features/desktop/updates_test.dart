@@ -41,6 +41,7 @@ class _Releases {
     String? signedVersion,
     int? signedSize,
     String arch = 'x64',
+    Object? signedPrerelease,
   }) {
     final pkg = package ?? Uint8List.fromList(utf8.encode('installer $version'));
     final name = 'neopbx-desktop-$version-windows-$arch-setup.exe';
@@ -51,7 +52,7 @@ class _Releases {
         'version': signedVersion ?? version,
         'commit': 'a' * 40,
         'created_at': '2026-12-10T09:00:00.000Z',
-        'prerelease': prerelease,
+        'prerelease': signedPrerelease ?? prerelease,
         'files': [
           {
             'name': name,
@@ -80,10 +81,17 @@ class _Releases {
 
   Future<Uint8List> fetch(Uri url, int maxBytes) async {
     fetched.add('$url');
-    final body = url.host == 'api.github.com' ? Uint8List.fromList(utf8.encode(jsonEncode(releases))) : files['$url'];
+    final body = url.host == 'api.github.com' ? Uint8List.fromList(utf8.encode(jsonEncode(page(url)))) : files['$url'];
     if (body == null) throw HttpException('404', uri: url);
     if (body.length > maxBytes) throw HttpException('too large', uri: url);
     return body;
+  }
+
+  /// The page of the release list [url] asks for, as GitHub pages it.
+  List<Object?> page(Uri url) {
+    final per = int.parse(url.queryParameters['per_page'] ?? '30');
+    final number = int.parse(url.queryParameters['page'] ?? '1');
+    return releases.skip((number - 1) * per).take(per).toList();
   }
 
   Future<Stream<List<int>>> open(Uri url) async {
@@ -252,6 +260,48 @@ void main() {
 
       expect((await source.updater().check(prerelease: true))!.version, AppVersion.parse('1.2.0'));
       expect(await source.updater(current: '1.2.0').check(), isNull);
+    });
+
+    test(
+      'a desktop release behind more than a page of server releases is found, and the reading stops there',
+      () async {
+        Map<String, Object?> server(int i) => {
+          'tag_name': 'v4.0.$i',
+          'draft': false,
+          'prerelease': false,
+          'assets': <Object>[],
+        };
+        source.releases.addAll([for (var i = 0; i < 150; i++) server(i)]);
+        source
+          ..release('1.1.0')
+          ..release('1.0.5');
+        source.releases.addAll([for (var i = 0; i < 300; i++) server(1000 + i)]);
+        final update = await source.updater().check();
+        expect(update!.version, AppVersion.parse('1.1.0'));
+        final pages = source.fetched.where((u) => u.contains('api.github.com')).toList();
+        expect(pages, hasLength(2), reason: 'the page with the newest desktop release is the last one read: $pages');
+        expect(pages.first, contains('per_page=$releasesPerPage'));
+
+        // None at all: every page up to the last one, at most maxReleasePages
+        final none = _Releases();
+        none.releases.addAll([for (var i = 0; i < 250; i++) server(i)]);
+        expect(await none.updater().check(), isNull);
+        expect(none.fetched, hasLength(3));
+        final many = _Releases();
+        many.releases.addAll([for (var i = 0; i < 1500; i++) server(i)]);
+        expect(await many.updater().check(), isNull);
+        expect(many.fetched, hasLength(maxReleasePages));
+      },
+    );
+
+    test('the channel is the signed manifest\'s: a pre-release GitHub calls a release is refused', () async {
+      source.release('1.1.0', signedPrerelease: true);
+      expect(await _problem(() => source.updater().check()), UpdateProblem.badManifest);
+      expect((await source.updater().check(prerelease: true))!.version, AppVersion.parse('1.1.0'));
+      // A manifest that does not say its channel is refused on both
+      final unsaid = _Releases()..release('1.1.0', signedPrerelease: 'no');
+      expect(await _problem(() => unsaid.updater().check()), UpdateProblem.badManifest);
+      expect(await _problem(() => unsaid.updater().check(prerelease: true)), UpdateProblem.badManifest);
     });
 
     test('a changed manifest, another key, a wrong version, another system, a changed package: refused', () async {
@@ -584,6 +634,26 @@ void main() {
     File('${dir.path}/package-kind').writeAsStringSync('zip');
     expect(installKind(executable: exe, environment: const {}), isNull);
   });
+
+  test('a new AppImage starts only once the app it replaces has ended', () async {
+    final dir = await Directory.systemTemp.createTemp('neopbx-appimage');
+    addTearDown(() => dir.delete(recursive: true));
+    final started = File('${dir.path}/started');
+    final target = File('${dir.path}/NeoPBX.AppImage')..writeAsStringSync('#!/bin/sh\ntouch "${started.path}"\n');
+    await Process.run('chmod', ['755', target.path]);
+    // The app being replaced, still running
+    final app = await Process.start('sleep', ['30']);
+    final (shell, args) = appImageRestart(app.pid, target.path);
+    await Process.start(shell, args, mode: ProcessStartMode.detached);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(started.existsSync(), isFalse, reason: 'started while the old app still runs');
+    app.kill();
+    await app.exitCode;
+    for (var i = 0; i < 50 && !started.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(started.existsSync(), isTrue, reason: 'not started after the old app ended');
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
 }
 
 class _Calls implements CallStateSource {

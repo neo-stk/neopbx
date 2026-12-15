@@ -34,10 +34,17 @@ String? installKind({String? executable, Map<String, String>? environment}) {
   return null;
 }
 
-/// Starts a downloaded package the way its kind installs, and answers
-/// whether the app should quit for it.
 typedef PackageInstaller = Future<bool> Function(File package, String kind);
 
+/// The command that starts the AppImage at [target] once the process [app]
+/// has ended: a small shell that waits for it.
+(String, List<String>) appImageRestart(int app, String target) => (
+  '/bin/sh',
+  ['-c', r'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec "$2"', 'neopbx-update', '$app', target],
+);
+
+/// Starts a downloaded package the way its kind installs, and answers
+/// whether the app should quit for it.
 Future<bool> installPackage(File package, String kind) async {
   switch (kind) {
     case 'exe':
@@ -67,7 +74,9 @@ Future<bool> installPackage(File package, String kind) async {
         if (next.existsSync()) await next.delete();
         rethrow;
       }
-      await Process.start(target, const [], mode: ProcessStartMode.detached);
+      // Started once this app has quit: started before, it would hand its start to the app still running
+      final (shell, args) = appImageRestart(pid, target);
+      await Process.start(shell, args, mode: ProcessStartMode.detached);
       return true;
     default:
       // A disk image, deb or rpm: the system's installer asks the person.

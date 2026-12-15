@@ -1291,7 +1291,12 @@ Who else can use the install key and the session on the same computer:
   after the start and every six hours the app looks for the newest `desktop-vX.Y.Z` release on
   GitHub newer than itself, checks its `manifest.json` against the ed25519 release key (the
   server's, copied into `release_key.dart`), and downloads the package for its system and kind.
-  It looks again while a release waits: one withdrawn or replaced meanwhile goes, with its files.
+  It reads the release list a page of 100 at a time, newest first, up to the page with the newest
+  desktop release (at most 10 pages), so server releases after it do not hide it. The channel is
+  the signed manifest's `prerelease`: on the stable channel a release whose manifest says
+  pre-release is refused, whatever GitHub's unsigned flag says, and a manifest without it is
+  refused on both. It looks again while a release waits: one withdrawn or replaced meanwhile
+  goes, with its files.
   The update installs when the person quits from the tray or presses "Install version …" in
   Settings, and never while a call runs; one install at a time, and a call that comes while the
   installer is handed the package wins: the app quits for the update once that call has ended.
@@ -1302,7 +1307,9 @@ Who else can use the install key and the session on the same computer:
   is streamed into a new file in a folder made for it that only the account may use, never more
   than its signed size and within 20 minutes, its SHA-256 counted as it comes; a part that does
   not match is deleted. Right before the package starts, the app checks the file once more (a
-  plain file of its size and SHA-256). Versions follow SemVer order.
+  plain file of its size and SHA-256). Versions follow SemVer order. An AppImage's new file
+  starts from a small shell that waits until the app it replaces has ended, so the new one does
+  not hand its start to the old one still running.
 
   The updater is off, decided at the start, without a valid release key (one that is missing,
   malformed, all zero or of small order), without the build's own version

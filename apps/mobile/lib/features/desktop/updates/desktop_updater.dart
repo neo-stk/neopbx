@@ -59,8 +59,14 @@ bool updateUrlAllowed(Uri url) =>
     (!url.hasPort || url.port == 443) &&
     updateHosts.contains(url.host.toLowerCase());
 
-/// Largest release list, manifest and signature read.
+/// Largest page of the release list, manifest and signature read.
 const maxReleaseListBytes = 2 * 1024 * 1024;
+
+/// The release list is read in pages of this many, newest first, at most
+/// [maxReleasePages] of them: up to the page with the newest desktop release
+/// of the channel, also when many server releases came after it.
+const releasesPerPage = 100;
+const maxReleasePages = 10;
 const maxManifestBytes = 64 * 1024;
 const maxSignatureBytes = 1024;
 
@@ -256,7 +262,7 @@ class DesktopUpdater {
     required this._open,
     required this._key,
     this.packageDeadline = const Duration(minutes: 20),
-    this.source = 'https://api.github.com/repos/neodeskapp/neopbx/releases?per_page=30',
+    this.source = 'https://api.github.com/repos/neodeskapp/neopbx/releases',
   });
 
   final AppVersion current;
@@ -287,29 +293,47 @@ class DesktopUpdater {
     }
   }
 
-  /// The newest release newer than this build, checked; null when there is
-  /// none.
-  Future<AvailableUpdate?> check({bool prerelease = false}) async {
-    final Object? releases;
-    try {
-      releases = jsonDecode(utf8.decode(await _get(Uri.parse(source), maxReleaseListBytes)));
-    } on FormatException {
-      throw const UpdateException(UpdateProblem.badManifest, 'releases');
-    }
-    if (releases is! List) throw const UpdateException(UpdateProblem.badManifest, 'releases');
-    Map<String, Object?>? best;
-    AppVersion? bestVersion;
-    for (final r in releases) {
+  /// The desktop releases of the channel in one page of the release list.
+  Iterable<(Map<String, Object?>, AppVersion)> _desktop(List<Object?> page, bool prerelease) sync* {
+    for (final r in page) {
       if (r is! Map<String, Object?>) continue;
       final tag = r['tag_name'];
       if (tag is! String || !tag.startsWith(desktopTagPrefix) || r['draft'] != false) continue;
       if (r['prerelease'] != false && !prerelease) continue;
       final v = AppVersion.parse(tag.substring(desktopTagPrefix.length));
-      if (v == null || !(v > current)) continue;
-      if (bestVersion == null || v > bestVersion) {
-        best = r;
-        bestVersion = v;
+      if (v != null) yield (r, v);
+    }
+  }
+
+  /// The newest release newer than this build, checked; null when there is
+  /// none. [prerelease] is the channel: on the stable one a release whose
+  /// signed manifest says it is a pre-release is refused, whatever GitHub's
+  /// unsigned flag says.
+  Future<AvailableUpdate?> check({bool prerelease = false}) async {
+    final base = Uri.parse(source);
+    Map<String, Object?>? best;
+    AppVersion? bestVersion;
+    for (var number = 1; number <= maxReleasePages; number++) {
+      final url = base.replace(
+        queryParameters: {...base.queryParameters, 'per_page': '$releasesPerPage', 'page': '$number'},
+      );
+      final Object? page;
+      try {
+        page = jsonDecode(utf8.decode(await _get(url, maxReleaseListBytes)));
+      } on FormatException {
+        throw const UpdateException(UpdateProblem.badManifest, 'releases');
       }
+      if (page is! List) throw const UpdateException(UpdateProblem.badManifest, 'releases');
+      var found = false;
+      for (final (r, v) in _desktop(page, prerelease)) {
+        found = true;
+        if (v > current && (bestVersion == null || v > bestVersion)) {
+          best = r;
+          bestVersion = v;
+        }
+      }
+      // Newest first: the page with the channel's newest desktop release is the last one needed
+      if (found || page.length < releasesPerPage) break;
     }
     if (best == null || bestVersion == null) return null;
 
@@ -341,6 +365,7 @@ class DesktopUpdater {
     if (!good) throw const UpdateException(UpdateProblem.badSignature);
     final m = _parseManifest(manifest);
     if (m.$1 != bestVersion) throw UpdateException(UpdateProblem.badManifest, 'version ${m.$1} in ${best['tag_name']}');
+    if (m.$3 && !prerelease) throw UpdateException(UpdateProblem.badManifest, 'pre-release ${m.$1}');
     final package = m.$2.where((p) => p.os == os && p.arch == arch && p.name.endsWith('.$kind')).firstOrNull;
     if (package == null) throw UpdateException(UpdateProblem.noPackage, '$os $arch $kind');
     final url = asset(package.name);
@@ -349,7 +374,8 @@ class DesktopUpdater {
     return AvailableUpdate(version: bestVersion, package: package, url: url, notes: notes is String ? notes : '');
   }
 
-  (AppVersion, List<UpdatePackage>) _parseManifest(Uint8List data) {
+  /// The manifest's version, packages and whether it is a pre-release.
+  (AppVersion, List<UpdatePackage>, bool) _parseManifest(Uint8List data) {
     final Object? raw;
     try {
       raw = jsonDecode(utf8.decode(data));
@@ -361,7 +387,8 @@ class DesktopUpdater {
     }
     final version = AppVersion.parse('${raw['version']}');
     final files = raw['files'];
-    if (version == null || files is! List || files.length > 64) {
+    final pre = raw['prerelease'];
+    if (version == null || files is! List || files.length > 64 || pre is! bool) {
       throw const UpdateException(UpdateProblem.badManifest, 'version');
     }
     final out = <UpdatePackage>[];
@@ -381,7 +408,7 @@ class DesktopUpdater {
       }
       out.add(UpdatePackage(name: name, os: os, arch: arch, size: size, sha256: sum));
     }
-    return (version, out);
+    return (version, out, pre);
   }
 
   /// Downloads [update]'s package into [folder] (a folder only this account
