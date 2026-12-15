@@ -93,7 +93,7 @@
       "items": [
        {
         "changed": 0,
-        "keys": 17,
+        "keys": 19,
         "name": "common",
         "subject": ""
        },
@@ -105,7 +105,7 @@
        },
        {
         "changed": 0,
-        "keys": 4,
+        "keys": 5,
         "name": "app_invitation_used",
         "subject": "Dein Konto wurde eingerichtet"
        }

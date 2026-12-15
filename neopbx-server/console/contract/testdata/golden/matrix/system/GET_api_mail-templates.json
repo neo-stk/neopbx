@@ -99,7 +99,7 @@
       "items": [
        {
         "changed": 0,
-        "keys": 17,
+        "keys": 19,
         "name": "common",
         "subject": ""
        },
@@ -111,7 +111,7 @@
        },
        {
         "changed": 0,
-        "keys": 4,
+        "keys": 5,
         "name": "app_invitation_used",
         "subject": "Your account was set up"
        },
@@ -207,13 +207,13 @@
        },
        {
         "changed": 0,
-        "keys": 3,
+        "keys": 4,
         "name": "second_factor_added",
         "subject": "A second factor was added to your account"
        },
        {
         "changed": 0,
-        "keys": 4,
+        "keys": 5,
         "name": "second_factor_removed",
         "subject": "A second factor was removed from your account"
        },
@@ -225,7 +225,7 @@
        },
        {
         "changed": 0,
-        "keys": 10,
+        "keys": 12,
         "name": "settings_by_token",
         "subject": "An API token changed where sign-ins go"
        },
@@ -243,7 +243,7 @@
        },
        {
         "changed": 0,
-        "keys": 3,
+        "keys": 4,
         "name": "token_created",
         "subject": "A new API token for your account"
        },
