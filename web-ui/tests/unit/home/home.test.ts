@@ -516,8 +516,8 @@ describe('setup guide and activity helpers', () => {
 		expect(activityLine({ ...base, action: 'schedule.updated', summary: 'Berlin' }).title).toBe(
 			'Mira Novak updated Berlin in Office hours'
 		);
-		expect(activityLine({ ...base, action: 'trunk.deleted', summary: 'Plusnet main line' }).title).toBe(
-			'Mira Novak removed Plusnet main line from Trunks'
+		expect(activityLine({ ...base, action: 'trunk.deleted', summary: 'Main line' }).title).toBe(
+			'Mira Novak removed Main line from Trunks'
 		);
 		// A failure keeps its reason on the second line
 		expect(activityLine({ ...base, actor_name: '', action: 'backup.failed', summary: 'disk full' })).toEqual({

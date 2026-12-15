@@ -131,7 +131,7 @@
       "destination": null,
       "dialled": "040 66969123",
       "emergency": false,
-      "kind": "no_route",
+      "kind": "outbound",
       "number": "+494066969123",
       "rule_id": "{inbound}",
       "trunks": [
@@ -143,7 +143,17 @@
         "number": "",
         "skipped": "disabled",
         "trunk_id": "{ext200}",
-        "trunk_name": "Plusnet main line"
+        "trunk_name": "Main line"
+       },
+       {
+        "caller_id": "",
+        "caller_id_e164": "",
+        "carries_caller_id": true,
+        "last_resort": false,
+        "number": "+494066969123",
+        "skipped": "",
+        "trunk_id": "<id>",
+        "trunk_name": "Fernhill backup line"
        }
       ]
      },
@@ -181,7 +191,7 @@
       "destination": null,
       "dialled": "040 66969123",
       "emergency": false,
-      "kind": "no_route",
+      "kind": "outbound",
       "number": "+494066969123",
       "rule_id": "<id>",
       "trunks": [
@@ -193,7 +203,17 @@
         "number": "",
         "skipped": "disabled",
         "trunk_id": "{ext200}",
-        "trunk_name": "Plusnet main line"
+        "trunk_name": "Main line"
+       },
+       {
+        "caller_id": "",
+        "caller_id_e164": "",
+        "carries_caller_id": true,
+        "last_resort": false,
+        "number": "+494066969123",
+        "skipped": "",
+        "trunk_id": "{inbound}",
+        "trunk_name": "Fernhill backup line"
        }
       ]
      },

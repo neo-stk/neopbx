@@ -115,12 +115,12 @@
 			},
 			{
 				"id": "1",
-				"name": "Plusnet main line",
+				"name": "Main line",
 				"number": ""
 			},
 			{
 				"id": "2",
-				"name": "Telekom sales line",
+				"name": "Sales line",
 				"number": ""
 			}
 		],

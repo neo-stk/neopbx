@@ -90,14 +90,14 @@ func seedExtensions(ctx context.Context, s *seeder, tx *store.Tx) (string, error
 // logins, and their numbers as DIDs.
 func seedTrunks(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	plusnet, err := s.calling.CreateTrunk(ctx, tx, calling.Trunk{
-		Name: "Plusnet main line", TemplateID: "plusnet-ipfonie-extended", Inbound: true, Outbound: true,
+		Name: "Main line", TemplateID: "plusnet-ipfonie-extended", Inbound: true, Outbound: true,
 		MainNumber: "+493023125000", Inputs: calling.TrunkInputs{Login: "3023125"},
 	}, "seed-only-not-a-login")
 	if err != nil {
 		return "", fmt.Errorf("plusnet: %w", err)
 	}
 	telekom, err := s.calling.CreateTrunk(ctx, tx, calling.Trunk{
-		Name: "Telekom sales line", TemplateID: "telekom-companyflex", Inbound: true, Outbound: true, CallLimit: 4,
+		Name: "Sales line", TemplateID: "telekom-companyflex", Inbound: true, Outbound: true, CallLimit: 4,
 		MainNumber: "+493023125100",
 		Inputs:     calling.TrunkInputs{Login: "+493023125100", AuthLogin: "sales@fernhill.example", Proxy: "proxy.example.net"},
 	}, "seed-only-not-a-login")

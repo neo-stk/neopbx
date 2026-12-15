@@ -22,9 +22,9 @@ func realAsterisk() bool {
 // seedCallingPages adds what the trunk and call rule pages show besides
 // the core calling seed: a generic trunk that is on (off for a server with
 // a real Asterisk, see realAsterisk), outbound only and
-// reached by address (192.0.2.0/24 is a documentation network), a third
-// outbound rule so the order has three places, and a block of hidden
-// callers for Sales.
+// reached by address (192.0.2.0/24 is a documentation network), which
+// "Everyone else" goes on to after the main line, a third outbound rule
+// so the order has three places, and a block of hidden callers for Sales.
 func seedCallingPages(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	backup, err := s.calling.CreateTrunk(ctx, tx, calling.Trunk{
 		Name: "Fernhill backup line", TemplateID: calling.GenericTemplate, Transport: "udp", Enabled: !realAsterisk(),
@@ -36,6 +36,16 @@ func seedCallingPages(ctx context.Context, s *seeder, tx *store.Tx) (string, err
 		return "", fmt.Errorf("backup trunk: %w", err)
 	}
 	s.trunks["backup"] = backup
+	// Outside numbers reach a line: the main line is off (its login is made
+	// up), so "Everyone else" goes on over this one
+	var everyone int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM outbound_rules WHERE name = ? AND department_id IS NULL`, "Everyone else").Scan(&everyone); err != nil {
+		return "", fmt.Errorf("everyone else rule: %w", err)
+	}
+	if err := s.calling.UpdateOutboundRule(ctx, tx, calling.OutboundRule{ID: everyone, Position: 10, Name: "Everyone else",
+		TrunkIDs: []string{fmt.Sprint(s.trunks["plusnet"]), fmt.Sprint(backup)}}); err != nil {
+		return "", fmt.Errorf("everyone else rule: %w", err)
+	}
 	if _, err := s.calling.CreateOutboundRule(ctx, tx, calling.OutboundRule{Position: 5, Name: "Mobile numbers",
 		Prefix: "01", MinLength: 11, MaxLength: 12,
 		TrunkIDs: []string{fmt.Sprint(s.trunks["plusnet"]), fmt.Sprint(backup)}}); err != nil {

@@ -527,7 +527,7 @@ func newSMSWorld(t *testing.T, db *store.DB) *smsWorld {
 	w.extension("203", w.main, w.dan)
 	w.tx(func(tx *store.Tx) error {
 		now := store.TimeValue(w.clock.now())
-		trunk, err := tx.Insert(w.ctx, `INSERT INTO trunks (name, created_at, updated_at) VALUES ('Plusnet main line', ?, ?)`, now, now)
+		trunk, err := tx.Insert(w.ctx, `INSERT INTO trunks (name, created_at, updated_at) VALUES ('Main line', ?, ?)`, now, now)
 		if err != nil {
 			return err
 		}

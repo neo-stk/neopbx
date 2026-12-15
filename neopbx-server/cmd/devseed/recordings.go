@@ -55,13 +55,13 @@ func seedRecordings(ctx context.Context, s *seeder, tx *store.Tx) (string, error
 			Mode: recording.ModeOnDemand, Protect: true},
 		{Name: "Reception, external calls", AppliesTo: recording.AppliesExtension, TargetID: ext("202"), Direction: recording.DirectionExternal,
 			Mode: recording.ModeAlways, Announcement: recording.AnnounceNotice, AllowControl: true},
-		{Name: "Telekom line", AppliesTo: recording.AppliesTrunk, TargetID: fmt.Sprint(s.trunks["telekom"]), Direction: recording.DirectionOutbound,
+		{Name: "Sales line calls", AppliesTo: recording.AppliesTrunk, TargetID: fmt.Sprint(s.trunks["telekom"]), Direction: recording.DirectionOutbound,
 			Mode: recording.ModeAlways, Announcement: recording.AnnounceNotice},
 		{Name: "Emergency calls", AppliesTo: recording.AppliesServer, Direction: recording.DirectionEmergency, Mode: recording.ModeNever},
 	}
 	ruleIDs := map[string]string{}
 	for i, r := range rules {
-		r.Enabled = r.Name != "Telekom line"
+		r.Enabled = r.Name != "Sales line calls"
 		r.Position = i
 		if err := recording.CheckRule(ctx, tx, &r); err != nil {
 			return "", fmt.Errorf("rule %s: %w", r.Name, err)

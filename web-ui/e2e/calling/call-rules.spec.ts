@@ -47,7 +47,7 @@ test.describe('Outbound rules', () => {
 		// As a readable line: which numbers, and the lines in the order they are
 		// tried; the seeded main line is off and says so (#878)
 		await expect(mobile).toContainText(
-			'Numbers starting with 01 go out over Plusnet main line (off), then Fernhill backup line'
+			'Numbers starting with 01 go out over Main line (off), then Fernhill backup line'
 		);
 		await expect(mobile).toContainText('11 to 12 digits');
 		await expectNoAxeViolations(page);
@@ -92,7 +92,7 @@ test.describe('Outbound rules', () => {
 			const sheet = dialog(page, 'Add outbound rule');
 			await sheet.getByLabel(/^Name/).fill(name);
 			await sheet.getByLabel(/^Starts with/).fill('030231259');
-			// Trunks in order: take Plusnet out, add the backup line
+			// Trunks in order: take the main line out, add the backup line
 			await sheet.getByRole('button', { name: /^Remove / }).click();
 			await sheet
 				.getByRole('combobox', { name: 'Trunk to add' })
@@ -215,7 +215,7 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 				'The line chosen for emergency calls is off, so they take the lines that are on in the order above.'
 			)
 		).toBeVisible();
-		await expect(page.getByRole('row', { name: /Sales/ })).toContainText('Telekom sales line');
+		await expect(page.getByRole('row', { name: /Sales/ })).toContainText('Sales line');
 		await expectNoAxeViolations(page);
 		const tryBox = page.getByRole('form', { name: 'Try an emergency call' });
 		await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
