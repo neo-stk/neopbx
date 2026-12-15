@@ -607,7 +607,7 @@ test('a second, standard account gets its own printer from an administrator, pri
 		const localData = (await asAccount('faxstd', pw, '$env:LOCALAPPDATA')).split(/\r?\n/).pop()!.trim();
 		const spoolDir = path.join(localData, 'NeoPBX', 'fax-printer', 'spool');
 		// Windows lets a standard account add no printer: the app says an administrator is needed
-		const self = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+		const self = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(self);
 		expect(self).toContain('"state":"needs-admin"');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
@@ -723,7 +723,7 @@ test("Windows: a standard account's printer from before keeps working until an a
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(old)}' | Out-Null; 'made'`));
 		oldPrinter(name, old, sid, 'account');
 		// Its app's first start after the update: the account may not change the printer, so it stays as it was
-		const first = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+		const first = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(first);
 		expect(first).toContain('"state":"ready"');
 		expect(first).toContain('"move":true');
@@ -772,7 +772,7 @@ test("Windows: a standard account's printer from before keeps working until an a
 			'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)';
 		for (const cut of [account + '(A;;LCSWSDRCWDWO;;;BA)', windowsDefault]) {
 			setPrinterAccess(name, cut);
-			const own = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+			const own = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 			console.log(own);
 			expect(own).not.toContain('"state":"ready"');
 			expect(own).toContain('"state":"needs-admin"');
