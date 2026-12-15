@@ -19,15 +19,17 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
-  /// Set when macOS says the session ends (logout, restart, shutdown).
-  private var sessionEnding = false
+  /// When macOS said the session ends (logout, restart, shutdown). A quit
+  /// within 30 seconds is the session's; after a logout another program
+  /// cancelled, a later Quit asks again.
+  private var sessionEndingAt: Date?
 
   override func applicationWillFinishLaunching(_ notification: Notification) {
     super.applicationWillFinishLaunching(notification)
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
     ) { [weak self] _ in
-      self?.sessionEnding = true
+      self?.sessionEndingAt = Date()
     }
   }
 
@@ -38,7 +40,8 @@ class AppDelegate: FlutterAppDelegate {
   /// app and takes nothing more: what the print system still queues stays
   /// there, printouts it held are said lost at the next start.
   override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    if sessionEnding || AppDelegate.endsSession(NSAppleEventManager.shared().currentAppleEvent) {
+    let powerOff = sessionEndingAt.map { Date().timeIntervalSince($0) < 30 } ?? false
+    if powerOff || AppDelegate.endsSession(NSAppleEventManager.shared().currentAppleEvent) {
       return .terminateNow
     }
     return super.applicationShouldTerminate(sender)
