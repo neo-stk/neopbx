@@ -376,7 +376,7 @@ check "the server with HTTPS on high ports holds no capability" "CapabilityBound
 # The firewall set of blocked SIP addresses (#1187): only on request, and
 # an update keeps the choice of the installed unit
 check "without --sip-firewall the server may not change the firewall" no \
-	"$(server_unit | grep -q CAP_NET_ADMIN && echo yes || echo no)"
+	"$(grep -q CAP_NET_ADMIN <<<"$(server_unit)" && echo yes || echo no)"
 SIP_FIREWALL=true
 check "--sip-firewall grants only the right to change the firewall" \
 	"AmbientCapabilities=CAP_NET_ADMIN CapabilityBoundingSet=CAP_NET_ADMIN" \
@@ -385,7 +385,7 @@ mkdir -p "$ROOT$UNIT_DIR"
 server_unit >"$ROOT$UNIT_DIR/$SERVER_UNIT"
 SIP_FIREWALL=
 check "an update keeps the firewall right of the installed unit" yes \
-	"$(server_unit | grep -q 'AmbientCapabilities=CAP_NET_ADMIN' && echo yes || echo no)"
+	"$(grep -q 'AmbientCapabilities=CAP_NET_ADMIN' <<<"$(server_unit)" && echo yes || echo no)"
 SIP_FIREWALL=false
 check "--no-sip-firewall takes it away" "CapabilityBoundingSet=" \
 	"$(server_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
