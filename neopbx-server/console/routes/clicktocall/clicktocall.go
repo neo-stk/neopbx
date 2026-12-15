@@ -371,16 +371,14 @@ var dialable = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`^(?:` + strings.Join(alt, "|") + `)?[0-9*#]{1,32}$`)
 })
 
-// emergencyNumber reports whether the server's number plan reads a
-// cleaned number as an emergency number. A plan that cannot be read
-// counts as one, so the call is placed and the engine decides.
-func (h *handlers) emergencyNumber(r *http.Request, number string) bool {
-	plan, err := calling.Plan(r.Context(), h.d.Store)
-	if err != nil || plan == nil {
-		return true
-	}
-	_, ok := plan.Emergency(number)
-	return ok
+// emergencyNumber reports whether a cleaned number reads as an emergency
+// number for a caller of the department, also behind the outside lines
+// of the rules that apply to them, as the engine reads it. A plan or rules
+// that cannot be read count as one, so the call is placed and the engine
+// decides.
+func (h *handlers) emergencyNumber(r *http.Request, number string, department int64) bool {
+	ok, err := calling.EmergencyNumberFor(r.Context(), h.d.Store, number, department)
+	return ok || err != nil
 }
 
 // DialCode reports whether a cleaned number is a dial code rather than a
@@ -452,12 +450,6 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.dial_number_invalid", "dial_number_invalid")
 		return
 	}
-	// Whatever the plan reads as an emergency number is placed as one,
-	// before any other check can refuse it (P152)
-	if !h.emergencyNumber(r, number) && DialCode(number) {
-		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.click_to_call_dial_code", "click_to_call_dial_code")
-		return
-	}
 	ctx := r.Context()
 	x, found, err := ownExtension(r, h.d.Store)
 	if err != nil {
@@ -466,6 +458,13 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 	}
 	if !found {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_extension", "no_extension")
+		return
+	}
+	// Whatever the caller's plan and outside lines read as an emergency
+	// number is placed as one, before any other check can refuse it
+	// (P152): "*9112" with an outside line *9 is 112, not a dial code.
+	if !h.emergencyNumber(r, number, x.DepartmentID) && DialCode(number) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.click_to_call_dial_code", "click_to_call_dial_code")
 		return
 	}
 	if in.DeviceID != "" {

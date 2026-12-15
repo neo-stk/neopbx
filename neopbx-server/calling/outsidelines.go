@@ -249,3 +249,19 @@ func featureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Pl
 func outsideLineCount(rules []engine.OutboundRule) int {
 	return len(engine.AllOutsideLines(rules))
 }
+
+// EmergencyNumberFor reports whether a number a caller of the department
+// dials reads as an emergency number, also behind the outside lines of
+// the rules that apply to them, as the engine reads it (engine.Decide).
+func EmergencyNumberFor(ctx context.Context, q store.Querier, number string, department int64) (bool, error) {
+	plan, err := Plan(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	rules, err := outsideRules(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	_, ok := plan.EmergencyVia(number, engine.OutsideLines(rules, idText(department)))
+	return ok, nil
+}
