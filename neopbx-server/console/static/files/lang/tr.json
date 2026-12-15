@@ -791,6 +791,7 @@
     "permission_denied": "{permission} iznin yok.",
     "permission_service_unavailable": "İzinler şu anda denetlenemiyor. Biraz sonra tekrar dene.",
     "permission_unknown": "İzinlerden biri mevcut değil.",
+    "phone_delete_redirect_removed": "Telefon silinmedi, ancak yönlendirme hizmeti artık onu bu sunucuya göndermiyor. Yönlendirme hizmeti üzerinden yeniden gönderin veya yeniden silin.",
     "phone_device_choice": "Telefon için bir cihaz seç ya da yeni bir cihaz oluştur, ikisini birden değil.",
     "phone_device_kind": "Masa telefonu için masa telefonu, adaptör veya SIP türünde bir cihaz gerekir. Web arayıcı ve uygulama cihazları tarayıcı ve uygulamalar içindir.",
     "phone_device_not_found": "Bu cihaz yok veya izniniz ona ulaşmıyor.",

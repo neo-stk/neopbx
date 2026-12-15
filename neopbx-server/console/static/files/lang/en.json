@@ -791,6 +791,7 @@
     "permission_denied": "You do not have the permission {permission}.",
     "permission_service_unavailable": "Permissions cannot be checked right now. Try again shortly.",
     "permission_unknown": "One of the permissions does not exist.",
+    "phone_delete_redirect_removed": "The phone was not deleted, but the redirect service no longer sends it to this server. Send it through the redirect service again, or delete it again.",
     "phone_device_choice": "Pick a device or make a new one for the phone, not both.",
     "phone_device_kind": "A desk phone needs a desk phone, adapter or SIP device. Web caller and app devices are for the browser and the apps.",
     "phone_device_not_found": "This device does not exist, or your permission does not reach it.",

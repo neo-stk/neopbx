@@ -791,6 +791,7 @@
     "permission_denied": "Não tem a permissão {permission}.",
     "permission_service_unavailable": "De momento, não é possível verificar as permissões. Tente novamente daqui a pouco.",
     "permission_unknown": "Uma das permissões não existe.",
+    "phone_delete_redirect_removed": "O telefone não foi eliminado, mas o serviço de redirecionamento já não o envia para este servidor. Envie-o de novo pelo serviço de redirecionamento ou elimine-o novamente.",
     "phone_device_choice": "Escolha um dispositivo ou crie um novo para o telefone, não os dois.",
     "phone_device_kind": "Um telefone de mesa precisa de um dispositivo do tipo telefone de mesa, adaptador ou SIP. Os dispositivos do chamador web e dos apps são para o navegador e os apps.",
     "phone_device_not_found": "Este dispositivo não existe ou a sua permissão não o alcança.",

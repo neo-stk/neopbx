@@ -791,6 +791,7 @@
     "permission_denied": "Vous ne disposez pas de l’autorisation {permission}.",
     "permission_service_unavailable": "Impossible de vérifier les autorisations pour le moment. Réessayez dans quelques instants.",
     "permission_unknown": "L’une des autorisations n’existe pas.",
+    "phone_delete_redirect_removed": "Le téléphone n’a pas été supprimé, mais le service de redirection ne l’envoie plus vers ce serveur. Envoyez-le de nouveau par le service de redirection, ou supprimez-le à nouveau.",
     "phone_device_choice": "Choisissez un appareil ou créez-en un nouveau pour le téléphone, pas les deux.",
     "phone_device_kind": "Un téléphone de bureau a besoin d'un appareil de type téléphone de bureau, adaptateur ou SIP. Les appareils de l'appel web et des applications servent au navigateur et aux applications.",
     "phone_device_not_found": "Cet appareil n'existe pas, ou votre autorisation ne l'atteint pas.",

@@ -791,6 +791,7 @@
     "permission_denied": "Nem rendelkezel a következő jogosultsággal: {permission}.",
     "permission_service_unavailable": "A jogosultságokat jelenleg nem lehet ellenőrizni. Próbáld újra kis idő múlva.",
     "permission_unknown": "Az egyik jogosultság nem létezik.",
+    "phone_delete_redirect_removed": "A telefon nem lett törölve, de az átirányító szolgáltatás már nem küldi erre a kiszolgálóra. Küldje újra az átirányító szolgáltatáson át, vagy törölje újra.",
     "phone_device_choice": "Válassz eszközt, vagy hozz létre újat a telefonhoz, de ne mindkettőt.",
     "phone_device_kind": "Az asztali telefonhoz asztali telefon, adapter vagy SIP típusú eszköz kell. A webes hívó és az alkalmazások eszközei a böngészőhöz és az alkalmazásokhoz valók.",
     "phone_device_not_found": "Ez az eszköz nem létezik, vagy a jogosultságod nem terjed ki rá.",

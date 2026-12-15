@@ -791,6 +791,7 @@
     "permission_denied": "Bạn không có quyền {permission}.",
     "permission_service_unavailable": "Hiện chưa thể kiểm tra quyền. Hãy thử lại sau giây lát.",
     "permission_unknown": "Một trong các quyền không tồn tại.",
+    "phone_delete_redirect_removed": "Điện thoại chưa bị xóa, nhưng dịch vụ chuyển hướng không còn gửi nó đến máy chủ này. Hãy gửi lại qua dịch vụ chuyển hướng, hoặc xóa lại.",
     "phone_device_choice": "Hãy chọn một thiết bị hoặc tạo thiết bị mới cho điện thoại, không phải cả hai.",
     "phone_device_kind": "Điện thoại bàn cần một thiết bị loại điện thoại bàn, bộ chuyển đổi hoặc SIP. Thiết bị gọi web và ứng dụng dành cho trình duyệt và ứng dụng.",
     "phone_device_not_found": "Thiết bị này không tồn tại hoặc quyền của bạn không áp dụng cho nó.",

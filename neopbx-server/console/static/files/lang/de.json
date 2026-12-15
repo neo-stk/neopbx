@@ -791,6 +791,7 @@
     "permission_denied": "Dir fehlt die Berechtigung {permission}.",
     "permission_service_unavailable": "Berechtigungen können gerade nicht geprüft werden. Versuche es gleich erneut.",
     "permission_unknown": "Eine der Berechtigungen gibt es nicht.",
+    "phone_delete_redirect_removed": "Das Telefon wurde nicht gelöscht, aber der Umleitungsdienst schickt es nicht mehr an diesen Server. Schick es wieder über den Umleitungsdienst oder lösche es erneut.",
     "phone_device_choice": "Wähle ein Gerät oder lege ein neues für das Telefon an, nicht beides.",
     "phone_device_kind": "Ein Tischtelefon braucht ein Gerät der Art Tischtelefon, Adapter oder SIP. Geräte für den Web-Caller und die Apps sind für den Browser und die Apps da.",
     "phone_device_not_found": "Dieses Gerät gibt es nicht, oder deine Berechtigung reicht nicht bis dorthin.",

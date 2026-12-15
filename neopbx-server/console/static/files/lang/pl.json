@@ -791,6 +791,7 @@
     "permission_denied": "Nie masz uprawnienia {permission}.",
     "permission_service_unavailable": "Nie można teraz sprawdzić uprawnień. Spróbuj ponownie za chwilę.",
     "permission_unknown": "Jedno z uprawnień nie istnieje.",
+    "phone_delete_redirect_removed": "Telefon nie został usunięty, ale usługa przekierowania nie kieruje go już na ten serwer. Wyślij go ponownie przez usługę przekierowania albo usuń go jeszcze raz.",
     "phone_device_choice": "Wybierz urządzenie albo utwórz nowe dla telefonu, nie oba naraz.",
     "phone_device_kind": "Telefon biurkowy wymaga urządzenia typu telefon biurkowy, adapter lub SIP. Urządzenia przeglądarkowego dzwonienia i aplikacji są dla przeglądarki i aplikacji.",
     "phone_device_not_found": "To urządzenie nie istnieje albo Twoje uprawnienie do niego nie sięga.",

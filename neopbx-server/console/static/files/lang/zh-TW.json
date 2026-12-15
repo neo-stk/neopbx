@@ -791,6 +791,7 @@
     "permission_denied": "您沒有 {permission} 權限。",
     "permission_service_unavailable": "目前無法檢查權限。請稍後再試。",
     "permission_unknown": "其中一項權限不存在。",
+    "phone_delete_redirect_removed": "電話未刪除，但重新導向服務已不再將其送往此伺服器。請再次通過重定向服務傳送，或再次刪除。",
     "phone_device_choice": "請為電話選擇一個裝置或建立新裝置，不能兩者都選。",
     "phone_device_kind": "桌上電話需要桌上電話、轉接器或 SIP 類型的裝置。網頁撥號和 App 的裝置是給瀏覽器和 App 用的。",
     "phone_device_not_found": "此裝置不存在，或你的權限不涵蓋它。",

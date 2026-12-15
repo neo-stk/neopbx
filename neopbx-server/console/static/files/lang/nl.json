@@ -791,6 +791,7 @@
     "permission_denied": "Je hebt de machtiging {permission} niet.",
     "permission_service_unavailable": "Machtigingen kunnen nu niet worden gecontroleerd. Probeer het zo meteen opnieuw.",
     "permission_unknown": "Een van de machtigingen bestaat niet.",
+    "phone_delete_redirect_removed": "De telefoon is niet verwijderd, maar de doorverwijsdienst stuurt hem niet meer naar deze server. Stuur hem opnieuw via de doorverwijsdienst, of verwijder hem opnieuw.",
     "phone_device_choice": "Kies een apparaat of maak een nieuw apparaat voor het toestel, niet allebei.",
     "phone_device_kind": "Een bureautoestel heeft een apparaat van het type bureautoestel, adapter of SIP nodig. Apparaten van de webbeller en de apps zijn voor de browser en de apps.",
     "phone_device_not_found": "Dit apparaat bestaat niet, of je recht reikt er niet tot.",

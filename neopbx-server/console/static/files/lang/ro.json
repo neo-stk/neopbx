@@ -791,6 +791,7 @@
     "permission_denied": "Nu ai permisiunea {permission}.",
     "permission_service_unavailable": "Permisiunile nu pot fi verificate acum. Încearcă din nou în câteva clipe.",
     "permission_unknown": "Una dintre permisiuni nu există.",
+    "phone_delete_redirect_removed": "Telefonul nu a fost șters, dar serviciul de redirecționare nu îl mai trimite către acest server. Trimite-l din nou prin serviciul de redirecționare sau șterge-l din nou.",
     "phone_device_choice": "Alege un dispozitiv sau creează unul nou pentru telefon, nu amândouă.",
     "phone_device_kind": "Un telefon de birou are nevoie de un dispozitiv de tip telefon de birou, adaptor sau SIP. Dispozitivele apelantului web și ale aplicațiilor sunt pentru browser și aplicații.",
     "phone_device_not_found": "Acest dispozitiv nu există sau permisiunea ta nu ajunge la el.",
