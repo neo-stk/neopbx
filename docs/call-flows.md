@@ -183,11 +183,11 @@ Tables `call_flows`, `call_flow_versions` and `call_flow_secrets` (migration 002
   cannot send them to a host of their own.
 - Deleting a flow releases its number and removes it as the destination of DIDs, rules and options.
 - A flow, or any other destination, that a published flow points at (a transfer, the fallback, a
-  sub-flow, an extension it calls or checks) is not deleted: the delete answers
+  sub-flow, an extension it calls or checks, a queue its `queue_status` step checks) is not deleted: the delete answers
   `destination_in_use` until that flow publishes a version without it or is deleted itself (#592).
   Drafts do not hold it; their check names the step once it is gone.
 - In multi-company mode a flow moves to another department only when what its published version
-  points at (destinations, extensions, office hours) lies there, and a record moves to another
+  points at (destinations, extensions, queues it checks, office hours) lies there, and a record moves to another
   department only while no published flow of the one it leaves points at it (#585). Both are
   refused with `used_by_another_company`.
 
@@ -220,7 +220,13 @@ loads the published version through a cache that a publish clears, and enters th
   ([calling.md](calling.md)) for every kind of destination (#584): what they reach must lie in the
   call's department and in the flow's, also for a call without a department. Anything else is an
   error, which takes the fallback.
-- An error or a limit that allows a fallback sends the call there. Without a fallback the
+- A flow that takes over a call stops the hold music of a blind transfer or of a parked call that
+  came back, so the caller hears the flow alone. After a queue, the flow starts once the caller has
+  left the queue's waiting music: Asterisk lets them out a moment after the server asked, and a
+  prompt played in that moment would be lost (the engine waits at most two seconds).
+- An error or a limit that allows a fallback sends the call there. The fallback follows the same
+  reach rule as a transfer: in multi-company mode it must lie in the call's department and in the
+  flow's, also for a call without a department. Without a fallback, or with one out of reach, the
   caller hears that the service is not available and the call ends.
 - The call's journal gets a segment `call_flow` with the flow as target, the result (`transfer`,
   `disconnect`, `error`, `limit`, `loop_limit`, `not_published`, `left`) and the path of node ids as
@@ -313,6 +319,10 @@ the success path and uses none of the limits across calls. Every other call to t
 published version. It needs `callflow.edit`, an extension of one's own with a device online
 (`no_extension`, `no_device_online`) and the phone system on. The audit log has
 `call_flow.tested` with the call's id, and the call is in the call log like any other.
+
+A person has one trial at a time. While their trial rings or runs, another one is refused with
+`call_flow_trial_running`, and the designer says to hang up first. A trial whose call never came
+up (no device rang, the attempt failed) frees the person at once. There is no other waiting time.
 
 ## Figures
 

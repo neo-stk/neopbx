@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	engineToneHz = 2700.0
+	engineToneHz = 2200.0
 	phoneBToneHz = 1550.0
 	phoneCToneHz = 1700.0
 	stepTimeout  = 25 * time.Second
@@ -137,7 +137,7 @@ func run() error {
 		}
 	}()
 
-	// Start PulseAudio 2700 Hz virtual mic stream and speaker analyser.
+	// Start PulseAudio virtual mic stream and speaker analyser.
 	audioCtx, stopAudio := context.WithCancel(ctx)
 	defer stopAudio()
 
@@ -222,7 +222,7 @@ func run() error {
 }
 
 func startPulseAudioStreams(ctx context.Context, speaker *speakerAnalyser) error {
-	// Feed continuous 2700 Hz sine wave into mic_sink (remapped as virt_mic).
+	// Feed a continuous sine wave into mic_sink (remapped as virt_mic).
 	pacat := exec.CommandContext(ctx, "pacat",
 		"--playback",
 		"--device=mic_sink",

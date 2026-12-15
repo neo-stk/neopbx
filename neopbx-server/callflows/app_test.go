@@ -382,6 +382,45 @@ func TestATransferStaysInTheFlowsCompanyForACallWithoutADepartment(t *testing.T)
 	h.clean()
 }
 
+// The fallback is checked like a transfer (#1648): one of another company
+// takes no call, whether the call has a department or not, and the caller
+// hears that the service is not available. One of the flow's own company
+// takes the call.
+func TestTheFallbackStaysInTheFlowsCompany(t *testing.T) {
+	for _, tc := range []struct {
+		name, to   string
+		department bool
+	}{{"other company", "carol", true}, {"other company, call without a department", "carol", false}, {"own company", "bob", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newFlow().node("start", TypeStart, StartConfig{}).node("go", TypeTransfer, TransferConfig{Target: "number", Number: "203"}).
+				edge("start", "next", "go").Document
+			d.Fallback = &calling.Destination{Kind: calling.KindExtension, ID: tc.to}
+			h := newHarness(t, d)
+			carol := h.companies()
+			if !tc.department {
+				did := h.routing.DIDs["+493023125100"]
+				did.DepartmentID = ""
+				h.routing.DIDs["+493023125100"] = did
+			}
+			h.callIn()
+			h.settle()
+			if carol.Ringing() {
+				t.Fatal("the fallback sent the call to another company")
+			}
+			if tc.to == "bob" {
+				if !h.bob.Ringing() {
+					t.Fatal("the fallback of the flow's own company did not take the call")
+				}
+				h.trunk.HangUp()
+			} else if !slices.Contains(h.plays(), "1400") {
+				t.Fatalf("the caller did not hear that the service is not available: %v", h.plays())
+			}
+			h.advance(5 * time.Second)
+			h.clean()
+		})
+	}
+}
+
 // make_call places no call to an extension of another company, and none
 // from one (#584).
 func TestMakeCallStaysInTheFlowsCompany(t *testing.T) {

@@ -42,8 +42,55 @@ When the call is answered the recorder applies the rules (below). When they say 
    a channel in a bridge cannot be recorded by itself, so snooping each party is the way ARI offers
    to keep them apart. A call of three, or a snoop that fails, is recorded from the bridge, mixed:
    `npr-<id>-m`.
-4. When the parties change, the span ends and a new one starts with the new parties, so one file
-   never mixes two pairs of people. When the call ends, the span ends.
+4. The recording ends before anyone else joins the call: a blind transfer (from a phone, through
+   the API or the console), parking (on a park number or through the API), an attended transfer
+   and a merge. The engine asks every companion that implements `engine.PartyGuard` before the
+   bridge changes; the recorder asks Asterisk to stop its recording there. A transfer the engine
+   refuses for another reason (a number out of reach, an outside call not allowed) leaves the
+   recording as it is. When people talk again, the recorder decides afresh, the same way as at
+   the start: the rules for the new parties; a caller's yes in a call flow, as long as the rules
+   let it record them; a start on demand, while the person who started it may still control it.
+   A manual stop and an objection keep the recording off for the rest of the call. A recording
+   the parties paused stays paused through every change of parties: nothing is recorded until
+   someone resumes it (`*2` or `resume`), and the resume records the people on the call then, as
+   the rules, a caller's yes or the person who started it allow.
+5. The engine never waits for Asterisk to answer a stop: the request goes out next to the
+   engine's loop (`engine.Call.StopRecordingLater`), and every other call goes on meanwhile.
+   A stop Asterisk refuses is asked once more the same way. Either way the span ends in the
+   journal at the moment the stop was asked for, and its file is cut there, measured from the
+   moment Asterisk started the file, so nothing it writes after that is kept. The cut goes into
+   the recording's row (`limit_ms`) in the same step that asks for the stop, before anything
+   else runs (the row itself is written in the step that starts the span), so a server that
+   stops right after, or restarts while Asterisk still writes, cuts the file there too. Only
+   when the database does not answer within two seconds does the service's queue write it
+   later. A track that never reported its start has no place in the
+   file and is left out. While the answer is out, and when the stop still fails:
+   - A party who leaves: the others go on talking. No second recording starts next to the one
+     Asterisk may still be writing; a new one starts only once the stop worked.
+   - A stop someone asked for (dial code or API): both sides hear `recording.stopped` once
+     Asterisk stopped it, or `recording.not_stopped`, and the API answers then, with
+     `recording_stop_failed` for the second. `GET` says `recording: false` from the moment the
+     stop was asked for. The next stop, by `*1` again or through the API, asks Asterisk again; no
+     new recording starts while the old one runs (a `start` answers `recording_stop_failed`).
+   - A transfer, park, join or merge waits for Asterisk's answer without holding up anything
+     else, and asks once more for a recording whose stop failed before. The wait belongs to the
+     request: an API request that ends or times out before the wait is over gets its error and
+     nothing is carried out, and a phone that hangs up has its transfer refused. If the recording still
+     runs, the change is refused (`recording_not_stopped` through the API, a declined transfer
+     on a phone), both sides hear `recording.not_stopped`, and the call goes on with the parties
+     it had, a consultation that still rings included; the rules then record them again in a
+     file of their own. The call's record names no outside number it did not dial.
+   - An emergency call, a transfer to an emergency number and a join or merge with an emergency
+     call never wait and are never refused or ended because of a recording: the stop is asked
+     for, the call goes on at once, and the file is cut at that moment. The server logs a
+     recording that could not be stopped as an error. A call that reaches an emergency number
+     by a transfer, a join or a merge is an emergency call while the emergency service is on
+     it, as one dialled directly: recorded only by rules with the direction `emergency`, and its
+     maximum duration and the other call limits stop. Their recording starts once the old one
+     has stopped; with a stop that never works, it never starts. When the emergency service
+     leaves a call that people stay on (a merge of three), it is an ordinary call again from
+     then on: the ordinary rules record it, and the call limits and a maximum duration apply,
+     counted from then.
 
 Asterisk writes 16-bit PCM WAV files at 8 kHz (`format=wav`) into the spool folder's `recording/`.
 When a span ended and every track finished, the service fetches the tracks over ARI
@@ -51,7 +98,8 @@ When a span ended and every track finished, the service fetches the tracks over 
 by the time each track started, writes it to `<media>/recordings/YYYY/MM/<id>.wav` (encrypted:
 `.wav.enc`), stores size, SHA-256, length and pauses, and deletes Asterisk's copies. A track Asterisk
 never reported done is fetched after 30 seconds anyway. Spans a stopped server left are finished at
-the next start from what Asterisk kept, or marked failed (`server_stopped`).
+the next start from what Asterisk kept, cut where their stop was asked for, or marked failed
+(`server_stopped`).
 
 Asterisk does not make its `recording/` folder; the installs do (`docker/entrypoint.sh`,
 `install/neopbx.sh`, `install/neopbx-docker.sh`, the call test harness).
@@ -72,7 +120,8 @@ where Asterisk would carry the digits past its core unseen). The same actions ar
 `POST /api/calls/{id}/recording` with `start`, `pause`, `resume` or `stop`; `GET` says how the call
 is recorded. A start on demand plays the announcement the rules ask for first, or
 `recording.started`; pause, resume and stop play `recording.paused`, `recording.resumed` and
-`recording.stopped` to both sides.
+`recording.stopped` to both sides, or `recording.not_stopped` when Asterisk refused the stop
+(see above).
 
 ### Storage
 
@@ -122,6 +171,11 @@ start again, and on-demand recording answers `call_is_fax`
   the call an attended transfer joins them to; "yes" records it once someone answers, with the reason
   `call_flow` and the announcement the rules ask for. A caller's yes cannot override a protected
   extension, including one set to `never`. Protection is checked again when the parties change.
+- A yes covers the people who were on the call when it was given, and people of the phone system on
+  their own devices, whom the rules cover. When an attended transfer or a merge brings in someone
+  from another call, the yes records them only if they said yes in their own call
+  (`engine.ValueRecordingAsked` carries that over); otherwise only a rule that records them without
+  asking starts a recording, with the reason `rule`.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.

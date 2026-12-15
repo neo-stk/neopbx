@@ -183,6 +183,10 @@ func (c *Call) ReleaseHold() {
 	})
 	if err == nil || errors.Is(err, asterisk.ErrNotFound) {
 		c.holdBridgeAlive = false
+		if err == nil && c.caller != nil && !c.caller.Gone && c.caller.bridge == c.holdBridge {
+			// The caller leaves it a moment later (ChannelLeftBridge)
+			c.leavingHold = c.holdBridge
+		}
 	}
 }
 

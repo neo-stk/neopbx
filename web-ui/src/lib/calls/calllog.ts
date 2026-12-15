@@ -127,6 +127,7 @@ export const OUTCOME_KEY: Readonly<Record<string, string>> = {
 	blocked: 'calls.outcome_blocked',
 	barred: 'calls.outcome_barred',
 	trunks_failed: 'calls.outcome_trunks_failed',
+	interrupted: 'calls.outcome_interrupted',
 	voicemail: 'calls.outcome_voicemail'
 };
 const OUTCOME_VALUES = Object.keys(OUTCOME_KEY);
