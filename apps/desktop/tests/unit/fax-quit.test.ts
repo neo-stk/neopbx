@@ -89,6 +89,23 @@ describe('the question at quit in the app', () => {
 		expect(b.asked).toEqual([]);
 	});
 
+	it('a session end that does not come is taken back: after 30 seconds a Quit asks again', async () => {
+		const a = asker(0);
+		let now = 1_000;
+		const q = new QuitQuestion(() => tr, a.ask, () => undefined, () => now);
+		const printer = { confirmQuit: (ask: (count: number) => Promise<boolean>) => ask(2) };
+		q.sessionEnds();
+		now += 29_000;
+		expect(q.sessionEnding).toBe(true);
+		expect(q.allows(printer)).toBe(true);
+		// A logout another program cancelled: the person quits later, and is asked
+		now += 2_000;
+		expect(q.sessionEnding).toBe(false);
+		expect(q.allows(printer)).toBe(false);
+		await new Promise((r) => setTimeout(r));
+		expect(a.asked).toHaveLength(1);
+	});
+
 	it('without a printer the quit goes through unasked', () => {
 		const a = app(0);
 		expect(a.q.allows(null)).toBe(true);

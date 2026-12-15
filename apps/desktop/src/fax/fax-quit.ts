@@ -31,6 +31,13 @@ export async function quitWithPrintouts(count: number, tr: T, ask: Ask): Promise
 }
 
 /**
+ * How long the end of the computer's session lets quits through: its quit
+ * comes within seconds; after a logout another program cancelled, a later
+ * Quit asks again (P141).
+ */
+export const SESSION_END_HOLDS_MS = 30_000;
+
+/**
  * The question at quit as the app asks it (main.ts, before-quit): one
  * question at a time however often Quit is chosen meanwhile, and after
  * Quit and discard the quit goes through. When the computer's session
@@ -39,22 +46,29 @@ export async function quitWithPrintouts(count: number, tr: T, ask: Ask): Promise
 export class QuitQuestion {
 	private asking = false;
 	private discard = false;
-	private ending = false;
+	/** Until when the session counts as ending: a logout another program cancelled is taken back */
+	private endingUntil = 0;
 
 	constructor(
 		private readonly tr: () => T,
 		private readonly ask: Ask,
-		private readonly quit: () => void
+		private readonly quit: () => void,
+		private readonly now: () => number = Date.now
 	) {}
 
-	/** The session ends: every quit from now on goes through, also one held while asking */
+	/** The session ends: every quit in the next 30 seconds goes through, also one held while asking */
 	sessionEnds(): void {
-		this.ending = true;
+		this.endingUntil = this.now() + SESSION_END_HOLDS_MS;
+	}
+
+	/** Whether the session is ending now: the quit for it comes within SESSION_END_HOLDS_MS. */
+	get sessionEnding(): boolean {
+		return this.now() < this.endingUntil;
 	}
 
 	/** At before-quit: true lets the quit go on, false holds it while the person is asked */
 	allows(printer: { confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> } | null): boolean {
-		if (!printer || this.discard || this.ending) return true;
+		if (!printer || this.discard || this.sessionEnding) return true;
 		if (this.asking) return false;
 		this.asking = true;
 		void printer.confirmQuit((count) => quitWithPrintouts(count, this.tr(), this.ask)).then(

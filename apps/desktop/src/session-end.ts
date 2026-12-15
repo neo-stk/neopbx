@@ -32,6 +32,38 @@ export interface SessionEndSources {
 	app: On<'browser-window-created', (event: unknown, window: On<'session-end', () => void>) => void>;
 }
 
+/** What the app does when the session ends, given each time a source says so. */
+export interface SessionEndActions {
+	log: (source: SessionEndSource) => void;
+	/** Lets every quit through for a while (QuitQuestion.sessionEnds) */
+	sessionEnds: () => void;
+	/** Stops the fax printer taking printouts */
+	stopPrinter: () => void;
+	quit: () => void;
+	/** Ends the app at once, without waiting on any page */
+	exit: () => void;
+	/** Runs after a time, not keeping the app alive */
+	later: (run: () => void, ms: number) => void;
+}
+
+/** How long a quit on a session-ending signal may take before the app ends anyway. */
+export const SESSION_END_QUIT_MS = 5_000;
+
+/**
+ * The app at the session's end (P141): no question; on Windows, which ends
+ * the process without before-quit, the printer stops now; a signal quits,
+ * and should anything still hold that quit, the app ends a moment later.
+ */
+export function onSessionEnd(source: SessionEndSource, a: SessionEndActions): void {
+	a.log(source);
+	a.sessionEnds();
+	if (source === 'session-end') a.stopPrinter();
+	if (source === 'SIGTERM' || source === 'SIGHUP') {
+		a.quit();
+		a.later(a.exit, SESSION_END_QUIT_MS);
+	}
+}
+
 /** Calls ended with what said so, for every signal: after 'shutdown' the SIGTERM still has to quit the app. */
 export function watchSessionEnd(s: SessionEndSources, ended: (source: SessionEndSource) => void): void {
 	s.powerMonitor.on('shutdown', () => ended('shutdown'));

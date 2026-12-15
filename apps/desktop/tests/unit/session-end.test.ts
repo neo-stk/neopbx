@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { watchSessionEnd, type SessionEndSource } from '../../src/session-end.ts';
+import { onSessionEnd, SESSION_END_QUIT_MS, watchSessionEnd, type SessionEndSource } from '../../src/session-end.ts';
 
 function sources(signals = true) {
 	const powerMonitor = new EventEmitter();
@@ -39,5 +39,46 @@ describe('the end of the computer session', () => {
 		s.powerMonitor.emit('lock-screen');
 		s.process!.emit('SIGINT');
 		expect(s.said).toEqual([]);
+	});
+});
+
+describe("what the app does at the session's end", () => {
+	function app() {
+		const did: string[] = [];
+		const later: [() => void, number][] = [];
+		return {
+			did,
+			later,
+			actions: {
+				log: (s: SessionEndSource) => did.push(`log ${s}`),
+				sessionEnds: () => did.push('sessionEnds'),
+				stopPrinter: () => did.push('stopPrinter'),
+				quit: () => did.push('quit'),
+				exit: () => did.push('exit'),
+				later: (run: () => void, ms: number) => later.push([run, ms])
+			}
+		};
+	}
+
+	it("Windows' session end stops the printer at once: no before-quit follows", () => {
+		const a = app();
+		onSessionEnd('session-end', a.actions);
+		expect(a.did).toEqual(['log session-end', 'sessionEnds', 'stopPrinter']);
+	});
+
+	it('a signal quits, and ends the app should anything still hold that quit', () => {
+		const a = app();
+		onSessionEnd('SIGTERM', a.actions);
+		expect(a.did).toEqual(['log SIGTERM', 'sessionEnds', 'quit']);
+		expect(a.later.map(([, ms]) => ms)).toEqual([SESSION_END_QUIT_MS]);
+		a.later[0]![0]();
+		expect(a.did.at(-1)).toBe('exit');
+	});
+
+	it('the power-off notice only lets the quit that follows through', () => {
+		const a = app();
+		onSessionEnd('shutdown', a.actions);
+		expect(a.did).toEqual(['log shutdown', 'sessionEnds']);
+		expect(a.later).toEqual([]);
 	});
 });

@@ -136,7 +136,7 @@ import { registerFaxBridge } from './fax/fax-bridge.ts';
 import { FaxService } from './fax/fax-service.ts';
 import { faxSecretStore } from './fax/fax-secret.ts';
 import { QuitQuestion } from './fax/fax-quit.ts';
-import { watchSessionEnd } from './session-end.ts';
+import { onSessionEnd, watchSessionEnd } from './session-end.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
 
@@ -2460,7 +2460,13 @@ function start(): void {
 		if (host && parseOrigin(url) === host.system.origin) enterOffline(host, true);
 	});
 
-	app.on('web-contents-created', (_e, contents) => hardenContents(contents));
+	app.on('web-contents-created', (_e, contents) => {
+		hardenContents(contents);
+		// At the session's end no page holds the quit with its beforeunload (P141)
+		contents.on('will-prevent-unload', (e) => {
+			if (quitQuestion.sessionEnding) e.preventDefault();
+		});
+	});
 	app.on('before-quit', (e) => {
 		// Printouts live only in the printer program: ask once before they are lost
 		if (!quitQuestion.allows(faxService)) {
@@ -2521,13 +2527,20 @@ function start(): void {
 		startSystemMonitors();
 		// The computer's session ends: never held or delayed, nothing asked (P141). Once ready: a signal
 		// handler set before that is replaced by Electron's own, which quits through the question
-		watchSessionEnd({ powerMonitor, signals: process.platform === 'win32' ? null : process, app }, (source) => {
-			diagnostics.info('session.ending', `source=${source}`);
-			quitQuestion.sessionEnds();
-			// Windows ends the process without before-quit: the printer stops taking printouts now
-			if (source === 'session-end') faxService?.stop();
-			if (source === 'SIGTERM' || source === 'SIGHUP') app.quit();
-		});
+		watchSessionEnd({ powerMonitor, signals: process.platform === 'win32' ? null : process, app }, (source) =>
+			onSessionEnd(source, {
+				log: (s) => diagnostics.info('session.ending', `source=${s}`),
+				sessionEnds: () => quitQuestion.sessionEnds(),
+				stopPrinter: () => faxService?.stop(),
+				quit: () => app.quit(),
+				exit: () => {
+					diagnostics.warn('session.quit_held');
+					faxService?.stop();
+					app.exit(0);
+				},
+				later: (run, ms) => setTimeout(run, ms).unref()
+			})
+		);
 
 		const startHidden = argv.includes('--hidden');
 		const preset = serverOrigin(arg('server') ?? '');
