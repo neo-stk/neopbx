@@ -216,6 +216,13 @@ class Rules(unittest.TestCase):
         self.assertNotEqual(changes, base)
         self.assertEqual(run(wf, workflow=(base, changes)), ALL - {"vm-image"} - set(jobs.NIGHTLY))
 
+    def test_a_change_to_static_checks_exercises_all_their_parts(self):
+        base = ci_yml()
+        workflow = ".github/workflows/static.yml"
+        self.assertIn(workflow, base)
+        for selected in (run(workflow), run(jobs.WORKFLOW, workflow=(base, base.replace(workflow, workflow + "x")))):
+            self.assertTrue({"checks", "go", "web", "mobile"} <= selected, selected)
+
     def test_a_nightly_job_runs_in_no_pull_request_and_every_night(self):
         for f in ("apps/desktop/src/main.ts", "web-ui/src/app.html", ".github/workflows/ci.yml", "Makefile"):
             with self.subTest(f=f):
@@ -587,13 +594,41 @@ class Workflow(unittest.TestCase):
         text = ci_yml()
         body = text[text.index("\njobs:\n"):]
         ids = re.findall(r"^  ([a-z0-9-]+):\n", body, re.M)
-        self.assertEqual(set(ids) - {"changes", "passed"}, ALL)
+        self.assertEqual(set(ids) - {"changes", "static", "passed", "report"}, ALL)
         for job in jobs.JOBS:
             with self.subTest(job=job):
-                want = "  %s:\n    needs: changes\n    if: contains(fromJSON(needs.changes.outputs.jobs), '%s')\n" % (job, job)
+                heavy = job.startswith(("apps", "desktop-", "mobile", "sip-core-")) or job in {
+                    "asterisk", "calls", "browser-calls", "e2e", "meetings",
+                    "install", "native-install", "vm-image", "helm", "contract", "sbc",
+                }
+                needs = "[changes, static]" if heavy else "changes"
+                want = "  %s:\n    needs: %s\n    if: contains(fromJSON(needs.changes.outputs.jobs), '%s')\n" % (job, needs, job)
                 self.assertIn(want, text)
         needs = re.search(r"^  passed:\n    needs: \[([^\]]*)\]", text, re.M).group(1)
-        self.assertEqual({n.strip() for n in needs.split(",")}, set(ids) - {"passed"})
+        self.assertEqual({n.strip() for n in needs.split(",")}, set(ids) - {"passed", "report"})
+
+    def test_only_static_checks_gate_the_heavy_jobs(self):
+        _, workflow = jobs.blocks(ci_yml())
+        self.assertIn("needs: changes\n", workflow["static"])
+        self.assertIn("jobs: ${{ needs.changes.outputs.jobs }}", workflow["static"])
+        with open(os.path.join(ROOT, ".github", "workflows", "static.yml"), encoding="utf-8") as source:
+            text = source.read()
+        _, parts = jobs.blocks(text)
+        self.assertNotIn("    if:", parts["repo"].split("steps:")[0])
+        for part in ("go", "web", "mobile"):
+            self.assertIn("if: contains(fromJSON(inputs.jobs), '%s')" % part, parts[part])
+        for command in ("gofmt -l .", "go vet ./...", "npm run lint", "flutter analyze", "shellcheck:"):
+            self.assertIn(command, text)
+        for command in ("go test ", "npx vitest", "flutter test", "unittest discover", "install/test/unit.sh"):
+            self.assertNotIn(command, text)
+            self.assertIn(command, ci_yml())
+
+    def test_only_main_reports_issues_after_the_verdict(self):
+        _, workflow = jobs.blocks(ci_yml())
+        self.assertNotIn("write", workflow["passed"])
+        self.assertIn("needs: passed", workflow["report"])
+        self.assertIn("if: always() && github.ref == 'refs/heads/main'", workflow["report"])
+        self.assertIn("needs.passed.result", workflow["report"])
 
 
 def need(result, **outputs):
@@ -601,7 +636,7 @@ def need(result, **outputs):
 
 
 def needs_for(expected, results=None):
-    n = {"changes": need("success", jobs=json.dumps(expected))}
+    n = {"changes": need("success", jobs=json.dumps(expected)), "static": need("success")}
     for job in jobs.JOBS:
         n[job] = need("success" if job in expected else "skipped")
     for job, r in (results or {}).items():
@@ -610,6 +645,12 @@ def needs_for(expected, results=None):
 
 
 class Verdict(unittest.TestCase):
+    def test_a_missing_or_skipped_static_gate_fails_the_run(self):
+        needs = needs_for(["checks"], {"static": "skipped"})
+        self.assertTrue(passed.verdict(needs))
+        del needs["static"]
+        self.assertTrue(passed.verdict(needs))
+
     def test_the_jobs_that_had_to_run_succeeded(self):
         self.assertEqual(passed.verdict(needs_for(["checks", "mobile"])), [])
 

@@ -7,6 +7,7 @@
  *   NEOPBX_URL=http://127.0.0.1:<port> E2E_SECRETS_DIR=<secrets> npx playwright test e2e/forwarding
  */
 import { test, expect, expectNoAxeViolations } from '../fixtures.ts';
+import { expectToast } from '../ringgroups/actions.ts';
 import { UI } from '../roles.ts';
 
 test.skip(process.env.NEOPBX_FIXTURES === '1', 'needs a real server');
@@ -80,7 +81,7 @@ test.describe('my status', () => {
 		await expectNoAxeViolations(page);
 		await sheet.getByRole('button', { name: 'Add exception' }).click();
 		await expect(sheet).toBeHidden();
-		await expect(page.getByText('Exception saved.')).toBeVisible();
+		await expectToast(page, 'Exception saved.');
 		const row = page.getByRole('row', { name: /Hidden numbers/ });
 		await expect(row).toBeVisible();
 		await expect(row.getByText('My mobile')).toBeVisible();
@@ -91,7 +92,7 @@ test.describe('my status', () => {
 			.getByRole('dialog', { name: 'Delete exception' })
 			.getByRole('button', { name: 'Delete' })
 			.click();
-		await expect(page.getByText('Exception deleted.').first()).toBeVisible();
+		await expectToast(page, 'Exception deleted.');
 		await expect(row).toHaveCount(0);
 
 		await page.getByRole('button', { name: 'Add time' }).click();
@@ -99,13 +100,13 @@ test.describe('my status', () => {
 		await dialog.getByLabel('Time').fill('17:30');
 		await dialog.getByRole('combobox', { name: 'Status' }).selectOption('away');
 		await dialog.getByRole('button', { name: 'Add time' }).click();
-		await expect(page.getByText('Time added.').first()).toBeVisible();
+		await expectToast(page, 'Time added.');
 		const entry = page.getByRole('row', { name: /17:30/ });
 		await expect(entry.getByText('Monday to Friday')).toBeVisible();
 		await entry.getByRole('button', { name: /Actions for/ }).click();
 		await page.getByRole('menuitem', { name: 'Delete…' }).click();
 		await page.getByRole('dialog', { name: 'Delete time' }).getByRole('button', { name: 'Delete' }).click();
-		await expect(page.getByText('Time deleted.').first()).toBeVisible();
+		await expectToast(page, 'Time deleted.');
 		await expect(entry).toHaveCount(0);
 	});
 

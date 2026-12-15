@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -30,6 +31,12 @@ var (
 	ErrStorageFull    = errors.New("recording: the recording storage is full")
 	ErrAnnouncing     = errors.New("recording: the announcement is still playing")
 	ErrNoRecorder     = errors.New("recording: the call has no recorder")
+	// ErrStopFailed says Asterisk did not stop the recording. The span
+	// ends in the journal all the same and its file ends at the moment the
+	// stop was asked for. Another stop (the dial code or the API) asks
+	// again, and so does the recorder before anyone else joins the call;
+	// no new recording starts while the old one runs.
+	ErrStopFailed = errors.New("recording: the recording could not be stopped")
 )
 
 // Actions of the recording controls.
@@ -96,12 +103,35 @@ type pendingStart struct {
 
 // recorder is the companion that records one call.
 type recorder struct {
-	svc       *Service
-	decision  Decision
-	span      *span
-	pending   *pendingStart
-	announced bool
-	objected  bool
+	svc        *Service
+	decision   Decision
+	span       *span
+	pending    *pendingStart
+	announced  bool
+	continuing bool
+	objected   bool
+	// stopping are the Asterisk recordings whose stop was asked for and
+	// not answered yet (engine.Call.StopRecordingLater). stuck are those
+	// whose stop failed: their spans ended and their files are cut, but
+	// Asterisk may still be writing. They are asked again by the next stop
+	// and before anyone else joins (BeforePartyChange). finished are the
+	// recordings Asterisk reported done.
+	stopping map[string]bool
+	tries    map[string]int
+	stuck    []string
+	finished map[string]bool
+	// manualStop: someone stopped the recording and hears how it went
+	// once every stop is answered; stopWaiters are the API requests
+	// waiting for that (Service.Control).
+	manualStop  bool
+	stopWaiters []chan struct{}
+	// restart: Changed ended the span for new parties and starts the
+	// next one once the stops are answered, unless one of them failed.
+	restart *restartAfterStop
+	// carryPause: the last span was paused when the parties changed, so
+	// the next one waits in held until someone resumes it (P138a).
+	carryPause bool
+	held       *heldStart
 	// stopped is set when someone stopped the recording, so a change of
 	// parties does not start it again.
 	stopped   bool
@@ -113,6 +143,16 @@ type recorder struct {
 	by        string
 	account   int64
 	digits    map[asterisk.ChannelID]*dtmfBuffer
+}
+
+// restartAfterStop is a start Changed put off until the stops are answered.
+type restartAfterStop struct{ failed bool }
+
+// heldStart is a recording that goes on paused after a change of parties:
+// nothing runs in Asterisk until someone resumes it.
+type heldStart struct {
+	reason, by, ruleID string
+	account            int64
 }
 
 type dtmfBuffer struct {
@@ -140,6 +180,17 @@ func partyKey(c *engine.Call) string {
 func (r *recorder) facts(c *engine.Call) Facts {
 	rec := c.Record()
 	f := Facts{Direction: string(rec.Direction), Emergency: rec.Emergency, TrunkID: rec.TrunkID, DepartmentID: rec.DepartmentID}
+	if rec.Direction == engine.DirectionEmergency && !rec.Emergency {
+		// An emergency call the emergency service left while people stay
+		// on it is an ordinary call again (P138b): outbound when someone
+		// outside is on it, internal otherwise
+		f.Direction = string(engine.DirectionInternal)
+		for _, l := range c.Parties() {
+			if !l.Gone && l.Trunk != "" {
+				f.Direction = string(engine.DirectionOutbound)
+			}
+		}
+	}
 	if r.svc.queuesOf != nil {
 		f.QueueIDs = r.svc.queuesOf(rec)
 	}
@@ -167,6 +218,137 @@ func (r *recorder) facts(c *engine.Call) Facts {
 	return f
 }
 
+var _ engine.PartyGuard = (*recorder)(nil)
+
+// BeforePartyChange ends the recording of the parties so far before anyone
+// else joins (engine.PartyGuard), and stops a notice that still plays for
+// them. Changed then decides about the new parties, who hear the notice
+// again. The stops go out without waiting (the engine holds the change
+// until they are answered and asks again with change.Again); a recording
+// whose stop failed before is asked once more on the first ask. When one
+// still runs after the answers, the change is refused and the call hears
+// why. An emergency never waits and is never refused: its file is cut at
+// this moment whatever Asterisk answers.
+func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) bool {
+	r.announced = false
+	if r.pending != nil {
+		playback := r.pending.playback
+		r.pending = nil
+		_ = c.StopPlaybackFor(playback)
+		r.continuing = true
+	}
+	if r.span != nil {
+		r.endSpan(c, "parties_changed")
+		r.continuing = true
+	}
+	if !change.Again {
+		r.retryStuck(c)
+	}
+	if change.Emergency || len(r.stopping) > 0 || len(r.stuck) == 0 {
+		return true
+	}
+	c.Logger().Error("a recording could not be stopped before another party joins the call", "tracks", r.stuck)
+	r.play(c, "recording.not_stopped")
+	return false
+}
+
+var _ engine.MoveGuard = (*recorder)(nil)
+
+// BeforeMove ends a recording a caller's yes started before a move to a
+// phone number bridges whoever answers there (engine.MoveGuard): they were
+// not asked (P139), so nothing of them may be recorded on that yes. It
+// answers as BeforePartyChange: the move waits for the stop, and a stop
+// that fails refuses it. A recording by a rule or on demand goes on across
+// the move and changes nothing here.
+func (r *recorder) BeforeMove(c *engine.Call, from, to *engine.Leg, change engine.PartyChange) bool {
+	flow := (r.span != nil && r.reason == ReasonFlow) || (r.pending != nil && r.pending.reason == ReasonFlow)
+	if !flow && !change.Again {
+		return true
+	}
+	return r.BeforePartyChange(c, change)
+}
+
+// stopLater asks Asterisk to stop a recording without waiting for the
+// answer, which stopAnswered handles; a stop that fails is asked once
+// more the same way.
+func (r *recorder) stopLater(c *engine.Call, name string) {
+	if r.stopping == nil {
+		r.stopping, r.tries = map[string]bool{}, map[string]int{}
+	}
+	if r.stopping[name] {
+		return
+	}
+	r.stopping[name] = true
+	r.tries[name]++
+	c.StopRecordingLater(name, func(err error) { r.stopAnswered(c, name, err) })
+}
+
+// stopAnswered takes Asterisk's answer to a stop. Once every stop is
+// answered, a person who stopped the recording hears whether it stopped,
+// the API requests waiting for it go on, and a start Changed put off
+// happens unless a stop failed.
+func (r *recorder) stopAnswered(c *engine.Call, name string, err error) {
+	delete(r.stopping, name)
+	if err != nil && !errors.Is(err, asterisk.ErrNotFound) && !r.finished[name] {
+		if r.tries[name] < 2 {
+			r.stopLater(c, name)
+			return
+		}
+		if !slices.Contains(r.stuck, name) {
+			r.stuck = append(r.stuck, name)
+		}
+		if r.restart != nil {
+			r.restart.failed = true
+		}
+		c.Logger().Error("a recording could not be stopped; its file ends where the stop was asked for", "recording", name, "err", err)
+	} else {
+		r.unstuck(name)
+	}
+	if len(r.stopping) > 0 {
+		return
+	}
+	if r.manualStop {
+		r.manualStop = false
+		if len(r.stuck) > 0 {
+			r.play(c, "recording.not_stopped")
+		} else {
+			r.play(c, "recording.stopped")
+		}
+	}
+	for _, w := range r.stopWaiters {
+		close(w)
+	}
+	r.stopWaiters = nil
+	if rs := r.restart; rs != nil {
+		r.restart = nil
+		if !rs.failed && !c.Ended() {
+			r.continuing = true
+			r.Changed(c)
+		}
+	}
+}
+
+// busyStopping reports whether a stop is out or has failed: no new
+// recording starts then.
+func (r *recorder) busyStopping() bool { return len(r.stopping) > 0 || len(r.stuck) > 0 }
+
+// retryStuck asks Asterisk once more to stop the recordings whose stop
+// failed.
+func (r *recorder) retryStuck(c *engine.Call) {
+	stuck := r.stuck
+	r.stuck = nil
+	for _, name := range stuck {
+		r.tries[name] = 0
+		r.stopLater(c, name)
+	}
+}
+
+// unstuck forgets a recording whose stop worked or which Asterisk
+// reported finished.
+func (r *recorder) unstuck(name string) {
+	r.stuck = slices.DeleteFunc(r.stuck, func(n string) bool { return n == name })
+}
+
 func (r *recorder) Changed(c *engine.Call) {
 	r.decision = Decide(r.svc.rules(), r.facts(c))
 	if r.pending != nil && r.pending.parties != partyKey(c) {
@@ -178,15 +360,22 @@ func (r *recorder) Changed(c *engine.Call) {
 	if len(c.Parties()) < 2 {
 		r.endSpan(c, "parties_changed")
 		r.autoTried, r.flowTried, r.announced = false, false, false
+		r.restart = nil
 		return
 	}
-	if r.span != nil {
-		key := partyKey(c)
-		if key == r.span.key && (r.reason != ReasonFlow || r.decision.MayStart("")) {
+	if r.span != nil || r.continuing {
+		r.continuing = false
+		if r.span != nil && partyKey(c) == r.span.key && (r.reason != ReasonFlow || (r.decision.MayStart("") && consentCovers(c))) {
 			return
 		}
 		r.endSpan(c, "parties_changed")
 		if refused(c) {
+			return
+		}
+		if len(r.stopping) > 0 {
+			// The new parties are recorded once the old recording has
+			// stopped, never next to it.
+			r.restart = &restartAfterStop{}
 			return
 		}
 		// The new parties are recorded only when the rules still ask for it
@@ -202,9 +391,15 @@ func (r *recorder) Changed(c *engine.Call) {
 			if r.decision.Rule != nil {
 				ruleID = r.decision.Rule.ID
 			}
-		case reason == ReasonFlow && !r.decision.MayStart(""):
+		case reason == ReasonFlow && (!r.decision.MayStart("") || !consentCovers(c)):
+			// The yes does not cover the new parties: only a rule that
+			// records them without asking does
 			r.flowTried = false
-			return
+			if !r.decision.Auto || r.decision.Rule == nil {
+				return
+			}
+			reason, ruleID = ReasonRule, r.decision.Rule.ID
+			r.autoTried = true
 		case !r.decision.MayStart(by):
 			return
 		}
@@ -220,15 +415,20 @@ func (r *recorder) Changed(c *engine.Call) {
 		return
 	}
 	if c.StringValue(engine.ValueRecording) == "yes" {
-		if !r.flowTried && r.decision.MayStart("") {
-			r.flowTried = true
-			if !r.svc.MayRecord() {
-				r.svc.storageFullHit()
-				return
+		markAsked(c)
+		if consentCovers(c) {
+			if !r.flowTried && r.decision.MayStart("") {
+				r.flowTried = true
+				if !r.svc.MayRecord() {
+					r.svc.storageFullHit()
+					return
+				}
+				r.begin(c, ReasonFlow, "", 0, "")
 			}
-			r.begin(c, ReasonFlow, "", 0, "")
+			return
 		}
-		return
+		// Someone the yes does not cover is on the call: the rules
+		// decide, as on a call without one
 	}
 	if !r.autoTried && r.decision.Auto {
 		r.autoTried = true
@@ -245,6 +445,12 @@ func (r *recorder) Changed(c *engine.Call) {
 func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleID string) {
 	r.reason, r.by, r.account = reason, by, account
 	r.ruleID = ruleID
+	if r.carryPause {
+		// Paused stays paused through a change of parties: nothing is
+		// recorded until someone resumes.
+		r.held = &heldStart{reason: reason, by: by, account: account, ruleID: ruleID}
+		return
+	}
 	key := ""
 	switch {
 	case r.decision.Announcement == AnnounceNoticeKey && !r.announced:
@@ -347,6 +553,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 			m.Extensions = append(m.Extensions, l.Device.ExtensionID)
 		}
 	}
+	r.svc.saveStart(&m)
 	r.svc.enqueue(m)
 	r.svc.publish(c, "recording.started", sp.id)
 }
@@ -416,11 +623,13 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			r.svc.mute(t.name, true)
 		}
 	case asterisk.RecordingFinished:
+		r.finishedTrack(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, e.Recording.State == asterisk.RecordingStateFailed)
 		if t := r.trackByName(e.Recording.Name); t != nil {
 			t.done = true
 		}
 	case asterisk.RecordingFailed:
+		r.finishedTrack(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, true)
 		if t := r.trackByName(e.Recording.Name); t != nil {
 			t.done = true
@@ -460,17 +669,19 @@ func (r *recorder) dtmf(c *engine.Call, leg *engine.Leg, e asterisk.ChannelDTMF)
 		if ext == "" {
 			return
 		}
-		if r.span != nil {
+		if r.span != nil || r.held != nil || r.busyStopping() {
+			// A recording whose stop failed is asked to stop again,
+			// never joined by a second one.
 			_ = r.control(c, ActionStop, ext, 0)
 		} else {
 			_ = r.control(c, ActionStart, ext, 0)
 		}
 	case strings.HasSuffix(b.keys, s.PauseCode):
 		b.keys = ""
-		if ext == "" || r.span == nil {
+		if ext == "" || (r.span == nil && r.held == nil) {
 			return
 		}
-		if r.span.paused {
+		if r.held != nil || r.span.paused {
 			_ = r.control(c, ActionResume, ext, 0)
 		} else {
 			_ = r.control(c, ActionPause, ext, 0)
@@ -494,11 +705,12 @@ func (r *recorder) object(c *engine.Call, leg *engine.Leg) {
 }
 
 // control runs a recording action for an extension ("" for someone
-// outside the call with call.control).
+// outside the call with call.control). A stop goes out without waiting:
+// the call hears how it went once Asterisk answered (stopAnswered).
 func (r *recorder) control(c *engine.Call, action, ext string, account int64) error {
 	switch action {
 	case ActionStart:
-		if r.span != nil {
+		if r.span != nil || r.held != nil {
 			return ErrAlreadyRunning
 		}
 		if r.pending != nil {
@@ -507,29 +719,47 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 		if !r.decision.MayStart(ext) || refused(c) {
 			return ErrNotAllowed
 		}
+		if r.busyStopping() {
+			// The last recording has not stopped: no second one next to it
+			return ErrStopFailed
+		}
 		if !r.svc.MayRecord() {
 			r.svc.storageFullHit()
 			return ErrStorageFull
 		}
 		r.stopped = false
 		r.objected = false
+		r.carryPause = false
 		r.begin(c, ReasonOnDemand, ext, account, "")
 		return nil
-	case ActionStop, ActionPause, ActionResume:
-		if r.span == nil {
+	case ActionStop:
+		if r.span == nil && r.held == nil && !r.busyStopping() {
 			return ErrNotRecording
 		}
-		if !r.decision.MayStart(ext) && ext != r.by {
-			return ErrNotAllowed
+	case ActionPause, ActionResume:
+		if r.span == nil && r.held == nil {
+			return ErrNotRecording
 		}
 	default:
 		return fmt.Errorf("recording: unknown action %q", action)
 	}
+	if !r.decision.MayStart(ext) && ext != r.by {
+		return ErrNotAllowed
+	}
+	if r.held != nil {
+		return r.controlHeld(c, action)
+	}
 	switch action {
 	case ActionStop:
 		r.stopped = true
+		r.carryPause = false
 		r.endSpan(c, "stopped")
-		r.play(c, "recording.stopped")
+		r.retryStuck(c)
+		if len(r.stopping) == 0 && len(r.stuck) == 0 {
+			r.play(c, "recording.stopped")
+			return nil
+		}
+		r.manualStop = true
 	case ActionPause:
 		if r.span.paused {
 			return nil
@@ -554,6 +784,49 @@ func (r *recorder) control(c *engine.Call, action, ext string, account int64) er
 	return nil
 }
 
+// controlHeld runs an action on a recording that waits paused after a
+// change of parties: a resume starts it, as the rules, the caller's yes or
+// the person who started it allow for the parties now on the call; a stop
+// drops it.
+func (r *recorder) controlHeld(c *engine.Call, action string) error {
+	h := r.held
+	switch action {
+	case ActionStop:
+		r.held, r.carryPause, r.stopped = nil, false, true
+		r.play(c, "recording.stopped")
+	case ActionResume:
+		r.held, r.carryPause = nil, false
+		if !r.mayGoOn(c, h.reason, h.by) {
+			return ErrNotAllowed
+		}
+		if !r.svc.MayRecord() {
+			r.svc.storageFullHit()
+			return ErrStorageFull
+		}
+		r.begin(c, h.reason, h.by, h.account, h.ruleID)
+		if r.span != nil {
+			r.play(c, "recording.resumed")
+			r.svc.publish(c, "recording.resumed", r.span.id)
+		}
+	}
+	return nil
+}
+
+// mayGoOn reports whether a recording of reason, started by by, may go on
+// with the parties now on the call, as Changed decides after a change.
+func (r *recorder) mayGoOn(c *engine.Call, reason, by string) bool {
+	if refused(c) || len(c.Parties()) < 2 {
+		return false
+	}
+	switch reason {
+	case ReasonRule:
+		return r.decision.Auto
+	case ReasonFlow:
+		return r.decision.MayStart("")
+	}
+	return r.decision.MayStart(by)
+}
+
 func (r *recorder) resume(c *engine.Call) {
 	sp := r.span
 	now := c.Now()
@@ -576,13 +849,22 @@ func (r *recorder) play(c *engine.Call, key string) {
 	}
 }
 
-// endSpan stops the span's recordings and hands the span to the service.
+// endSpan asks Asterisk to stop the span's recordings and hands the span
+// to the service. The stops go out without waiting (stopLater); one that
+// fails goes on the stuck list and the call goes on in any case. The span
+// ends in the journal now, and its file is cut at this moment, measured
+// from when the file started (the first RecordingStarted), so nothing
+// Asterisk writes after the stop was asked for is kept. A track that never
+// reported its start has no place in the file and is left out. A span
+// paused when the parties changed leaves the next one paused
+// (carryPause).
 func (r *recorder) endSpan(c *engine.Call, result string) {
 	sp := r.span
 	if sp == nil {
 		return
 	}
 	r.span = nil
+	r.carryPause = result == "parties_changed" && sp.paused
 	now := c.Now()
 	if sp.paused {
 		sp.pauses = append(sp.pauses, Pause{FromMS: sp.pausedAt.Sub(sp.start).Milliseconds(), ToMS: now.Sub(sp.start).Milliseconds()})
@@ -603,7 +885,7 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 	e := ended{ID: sp.id, At: now, Pauses: sp.pauses, Result: result}
 	for i, t := range sp.tracks {
 		if t.asked && !t.done {
-			_ = c.StopRecordingFor(t.name)
+			r.stopLater(c, t.name)
 		}
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
@@ -622,22 +904,48 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		}
 		e.Tracks = append(e.Tracks, trackInfo{Name: t.name, OffsetMS: t.started.Sub(first).Milliseconds(), Channel: channel})
 	}
-	if result == ResultFax && !first.IsZero() {
+	switch {
+	case first.IsZero():
+	case result == ResultFax:
 		// Nothing of the fax goes into the file, also when Asterisk
 		// stops the tracks late (a slow or lost stop command).
 		e.LimitMS = (now.Sub(first) + faxCutSlack).Milliseconds()
+	case result != "call_ended":
+		// The call goes on: the file ends where the stop was asked for,
+		// however late Asterisk stops (or never does).
+		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
+	// The cut reaches the row before anything else runs (P138b)
+	r.svc.saveEnd(&e)
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
 }
 
-// Moved follows a party to its new device (engine.Mover). A mixed
+// finishedTrack notes a recording Asterisk reported done.
+func (r *recorder) finishedTrack(name string) {
+	if r.finished == nil {
+		r.finished = map[string]bool{}
+	}
+	r.finished[name] = true
+	r.unstuck(name)
+}
+
+// Moved follows a party to its new device (engine.Mover). A recording a
+// caller's yes started does not follow a move to a phone number: whoever
+// answers there is a new party for the consent. A mixed
 // recording of the bridge goes on by itself; a stereo track ends its
 // piece on the old leg and starts the next on the new one, so the file
 // has the party in its channel before and after, with silence only for
 // the moment the move took.
 func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
+	if to.Trunk != "" {
+		// A call moved to a phone number: whoever answers there was not
+		// asked, also when the person who moved it was (P139). Changed
+		// then decides about the recording as for a new party.
+		asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+		c.SetValue(engine.ValueRecordingAsked, slices.DeleteFunc(slices.Clone(asked), func(s string) bool { return s == from.Seat() }))
+	}
 	sp := r.span
 	if sp == nil || !sp.stereo {
 		return
@@ -647,7 +955,7 @@ func (r *recorder) Moved(c *engine.Call, from, to *engine.Leg) {
 			continue
 		}
 		if t.asked && !t.done {
-			_ = c.StopRecordingFor(t.name)
+			r.stopLater(c, t.name)
 		}
 		if t.snoop != "" {
 			c.HangupSnoop(t.snoop)
@@ -668,6 +976,11 @@ func (r *recorder) End(c *engine.Call) {
 	if r.pending != nil {
 		r.pending = nil
 	}
+	r.held = nil
+	for _, w := range r.stopWaiters {
+		close(w)
+	}
+	r.stopWaiters = nil
 	if c.FaxCall() {
 		// The call became a fax (decision P106): the recording stops now,
 		// before the engine hands the call to the fax helper, and what was
@@ -708,11 +1021,46 @@ func (r *recorder) state(c *engine.Call, ext string) State {
 	}
 	if r.span != nil {
 		s.Recording, s.Paused, s.RecordingID = true, r.span.paused, r.span.id
-		if ext != "" && ext == r.by {
-			s.MayControl = true
-		}
+	} else if r.held != nil {
+		s.Recording, s.Paused = true, true
+	}
+	if (s.Recording || r.busyStopping()) && ext != "" && ext == r.by {
+		s.MayControl = true
 	}
 	return s
+}
+
+// markAsked notes, the first time the recorder sees a caller's yes, who it
+// covers: the people on the call when it was given. In a call flow that is
+// the caller; the answering party is not asked, and the rules decide about
+// them as about every person of the phone system.
+func markAsked(c *engine.Call) {
+	if _, ok := c.Value(engine.ValueRecordingAsked).([]string); ok {
+		return
+	}
+	if l := c.Caller(); l != nil {
+		c.SetValue(engine.ValueRecordingAsked, []string{l.Seat()})
+	}
+}
+
+// consentCovers reports whether a caller's yes covers everyone on the call
+// (P139): a person of the phone system on one of their own devices is
+// covered by the rules, everyone else only by a yes they gave themselves
+// (ValueRecordingAsked).
+func consentCovers(c *engine.Call) bool {
+	asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+	for _, l := range c.Parties() {
+		if l.Gone {
+			continue
+		}
+		if l.Trunk == "" && l.Device.ExtensionID != "" {
+			continue
+		}
+		if !slices.Contains(asked, l.Seat()) {
+			return false
+		}
+	}
+	return true
 }
 
 // refused reports whether the caller said no to recording in a call flow

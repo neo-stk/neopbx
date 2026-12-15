@@ -11,6 +11,12 @@ layout), `console/securitymail` (the mails about accounts and sign-in) and the r
 
 The SMTP settings are one row of `server_config`, key `mail.smtp`, as JSON. An admin with
 `server.config` changes them under Settings, Mail, or with `PUT /api/settings/mail` after a step-up.
+An API token with `server.config` may change the sender's address and name and the notice switches,
+for example with `neopbx settings mail-set`, which keeps settings you leave out; `--notices`
+replaces all notice switches, with omitted notices on. The mail server, port, connection type, user
+name and password stay with a signed-in administrator after a step-up: whoever controls the relay
+receives every password reset link, the owner's too, and a token carries no second factor. A token
+that changes one of them gets 403 `mail_relay_needs_console`.
 
 | Field | What it holds |
 |---|---|
@@ -43,6 +49,17 @@ status, tries and the last refusal stay for the outbox list (`GET /api/settings/
 Housekeeping deletes rows after 30 days.
 
 ## The mails
+
+Mail always uses the console address under Settings, Server, even when the administrator
+opens the console under a different name. First-run setup suggests the address in the browser
+unless the server already has one. Without it, notifications omit the console link and footer
+address, and a link mail (welcome, password link, app invitation, address confirmation) is
+refused with 409 `public_url_required` when it would really go out: mail is set up, or the
+request asked for the mail with `send_mail`. Without mail, an administrator still gets the link
+to copy, built from the console address or, when none is saved, from the address their own
+request came in on; it is never mailed. The console offers to send a link by mail only when the
+server can send mail (`mail_ready` in the console's bootstrap). Whoever lacks `server.config` is
+told to ask an administrator for the console address.
 
 All mails are written in the recipient's language (the account's, else the server's default
 language) from the keys `server.mail.*` in the language files, and laid out by `brandmail`: an HTML

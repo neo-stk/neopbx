@@ -97,7 +97,9 @@ func runAtHours(t *testing.T, m ivr.Menu, asFlow bool, keys []string, state engi
 		h.advance(5 * time.Second)
 		look()
 	}
-	for range 6 {
+	// Long enough for a caller whom the flow answered to hear why the
+	// call ends after nobody took it (#1484)
+	for range 8 {
 		h.advance(5 * time.Second)
 		look()
 	}

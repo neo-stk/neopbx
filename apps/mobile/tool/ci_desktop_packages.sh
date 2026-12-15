@@ -59,6 +59,16 @@ started() {
   echo "$label: started as $version"
 }
 
+# Waits up to 20 seconds for process $1 to end; $2 says when.
+gone() {
+  for _ in $(seq 1 20); do
+    kill -0 "$1" 2>/dev/null || { wait "$1" 2>/dev/null || true; return 0; }
+    sleep 1
+  done
+  kill "$1" 2>/dev/null || true
+  fail "the app still ran 20 seconds $2"
+}
+
 check_queue_removal() (
   local fixture script="$1" action
   fixture="$(mktemp -d)"
@@ -242,8 +252,24 @@ macos() {
   HOME="$home" "$app/Contents/MacOS/NeoPBX" >"$home/out.log" 2>&1 &
   local pid=$!
   started "$home/Library/Application Support/org.neopbx.app/logs" "$pid" "disk image" "$home/out.log"
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
+
+  # Quit asks the app first: AppKit answers the quit event as cancelled
+  # while the app decides, then the app ends by itself.
+  local answer
+  answer="$(swift tool/quit_event.swift "$pid")"
+  [ "${answer%% *}" = cancelled ] || fail "a plain quit was answered with: $answer"
+  gone "$pid" "after Quit"
+
+  # The end of the session (P141): loginwindow's quit event with its reason
+  # (logout, restart, shutdown) is answered at once, never held to ask.
+  home="$(mktemp -d)"
+  HOME="$home" "$app/Contents/MacOS/NeoPBX" >"$home/out.log" 2>&1 &
+  pid=$!
+  started "$home/Library/Application Support/org.neopbx.app/logs" "$pid" "disk image" "$home/out.log"
+  answer="$(swift tool/quit_event.swift "$pid" logout)"
+  [ "${answer%% *}" = quit ] || fail "the quit at logout was answered with: $answer"
+  gone "$pid" "at logout"
+  echo "disk image: a plain quit asks first, the quit at logout goes through at once"
 
   # Removed as a person would: the app to the bin.
   rm -rf "$app"

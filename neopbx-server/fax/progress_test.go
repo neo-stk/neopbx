@@ -426,8 +426,16 @@ func TestARunningFaxIsSentToTheSocketAtMostOnceASecond(t *testing.T) {
 			time.Sleep(100 * time.Millisecond)
 		}
 		time.Sleep(1200 * time.Millisecond)
+		// Count only the messages of the changes the loop made (a rate
+		// above 9600): a message of the send's start can reach the watcher
+		// late on a slow runner (#1682)
 		w.mu.Lock()
-		n := len(w.live) - before
+		n := 0
+		for _, m := range w.live[before:] {
+			if m.Fax.RateBPS > 9600 {
+				n++
+			}
+		}
 		w.mu.Unlock()
 		took := time.Since(start)
 		if most := int(took/time.Second) + 1; n < 1 || n > most {

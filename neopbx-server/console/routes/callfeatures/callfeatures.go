@@ -184,6 +184,8 @@ func engineFailed(w http.ResponseWriter, r *http.Request, err error) {
 		code = "call_held_by_other"
 	case errors.Is(err, engine.ErrParkFull), errors.Is(err, engine.ErrTransferRefused):
 		code = "park_full"
+	case errors.Is(err, engine.ErrRecordingNotStopped):
+		code = "recording_not_stopped"
 	case errors.Is(err, engine.ErrParkNotAllowed):
 		code = "park_not_allowed"
 	case errors.Is(err, engine.ErrNotParked):
