@@ -124,7 +124,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// caller's number, and after the digits an outbound rule takes off
 		// (an outside-line 9, P152); the dialled string is matched as the
 		// failsafe matches it.
-		if n, ok := r.Plan.EmergencyVia(dialled, OutsideLines(r.Outbound, u.DepartmentID)); ok {
+		if n, ok := r.EmergencyNumber(dialled, u.DepartmentID, dev); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
 	}
@@ -312,15 +312,77 @@ func emergencyDecision(r *Routing, u Extension, dev Device, d Decision, number s
 // EmergencyCallerID is the number (E.164) an emergency call of u from
 // dev shows on every trunk: the device's emergency caller ID, else the
 // extension's, else its department's, else the server's; "" when none is
-// set and each trunk shows its own main number.
+// set and each trunk shows its own main number. A device at a site with
+// its own country (P156) never shows the server's: the head office's
+// number would send the emergency service to the wrong address, so
+// without a department number of its own each trunk shows its own.
 func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
-	switch {
-	case dev.EmergencyCallerID != "":
+	if dev.EmergencyCallerID != "" {
 		return dev.EmergencyCallerID
-	case u.EmergencyCallerID != "":
+	}
+	if r.siteCountry(dev) {
+		// Where the phone is decides (P156a): the extension's number only
+		// when it belongs to the site's department, else the department's
+		// own, else each trunk's.
+		dept := r.EmergencyDepartment(u, dev)
+		if u.EmergencyCallerID != "" && u.DepartmentID == dept {
+			return u.EmergencyCallerID
+		}
+		return r.DepartmentEmergency[dept].CallerID
+	}
+	if dev.AtSite && !r.samePlace(u.DepartmentID, dev.EmergencyDepartment) {
+		// A site in the server's country (P156b): someone whose
+		// department calls from elsewhere (a line or country of its own)
+		// shows the site's number, its department's or the server's.
+		return r.emergencyRoute(dev.EmergencyDepartment).CallerID
+	}
+	if u.EmergencyCallerID != "" {
 		return u.EmergencyCallerID
 	}
 	return r.emergencyRoute(u.DepartmentID).CallerID
+}
+
+// samePlace reports whether an extension of the department calls from
+// the place of a site of the department site ("" for a site of no
+// department): the same department, or a department with neither an
+// emergency line nor a country of its own at a site of no department,
+// whose calls go out as the head office's do anyway.
+func (r *Routing) samePlace(department, site string) bool {
+	if department == site {
+		return true
+	}
+	return site == "" && r.DepartmentEmergency[department].TrunkID == "" && r.DepartmentCountry[department] == ""
+}
+
+// DepartmentDevice is a device of the department at no site: it has the
+// department's country, if any (P156a). The Emergency calls page says
+// what a department's calls do with it.
+func (r *Routing) DepartmentDevice(department string) Device {
+	if c := r.DepartmentCountry[department]; c != "" {
+		return Device{Country: c, EmergencyDepartment: department}
+	}
+	return Device{}
+}
+
+// siteCountry reports whether the device has another country than the
+// server's (P156a).
+func (r *Routing) siteCountry(dev Device) bool {
+	return dev.Country != "" && r.Plan != nil && dev.Country != r.Plan.Country
+}
+
+// EmergencyDepartment is the department whose emergency line an emergency
+// call of u from dev takes: at a site the site's department, "" (the
+// server's line) for a site of no department, whoever's extension is on
+// the device (P156b); at no site the department whose country the device
+// has, else the extension's.
+func (r *Routing) EmergencyDepartment(u Extension, dev Device) string {
+	if dev.AtSite {
+		return dev.EmergencyDepartment
+	}
+	if r.siteCountry(dev) && dev.EmergencyDepartment != "" {
+		return dev.EmergencyDepartment
+	}
+	return u.DepartmentID
 }
 
 // EmergencyTrunks is the trunks an emergency call of u from dev to number
@@ -329,15 +391,16 @@ func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
 // such a call does with it (package lines), so both agree.
 func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []TrunkChoice {
 	callerID := r.EmergencyCallerID(u, dev)
+	dept := r.EmergencyDepartment(u, dev)
 	var out []TrunkChoice
-	for _, id := range r.EmergencyOrder(u.DepartmentID) {
+	for _, id := range r.EmergencyOrder(dept) {
 		t := r.Trunks[id]
 		cid := callerID
 		if cid == "" {
 			cid = t.MainNumber
 		}
 		c := TrunkChoice{TrunkID: id, Number: number, CallerIDE164: cid, For: u, E164: number, Emergency: true,
-			LastResort: r.lastResort(u.DepartmentID, id)}
+			LastResort: r.lastResort(dept, id)}
 		if r.Plan != nil {
 			c.CallerID = r.Plan.Format(cid, t.CallerIDFormat)
 		}

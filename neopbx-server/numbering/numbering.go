@@ -397,7 +397,7 @@ const NumberEnds = ";,:xX"
 // gives ",5"); ok is false when that part holds anything but pauses,
 // separators, 0-9, A-D, * and #. A
 // # after the number's last digit is the send key of a phone and is
-// dropped ("112#" gives "112").
+// dropped, also a run of them ("112#" and "112##" give "112").
 func SplitDialled(dialled string) (number, tones string, ok bool) {
 	number, ok = dialled, true
 	if i := strings.IndexAny(number, NumberEnds); i >= 0 {
@@ -416,8 +416,8 @@ func SplitDialled(dialled string) (number, tones string, ok bool) {
 		}
 	}
 	t := strings.TrimRight(number, EmergencySeparators)
-	if rest, found := strings.CutSuffix(t, "#"); found {
-		rest = strings.TrimRight(rest, EmergencySeparators)
+	if strings.HasSuffix(t, "#") {
+		rest := strings.TrimRight(t, "#"+EmergencySeparators)
 		if rest != "" && rest[len(rest)-1] >= '0' && rest[len(rest)-1] <= '9' {
 			number = rest
 		}
@@ -428,8 +428,8 @@ func SplitDialled(dialled string) (number, tones string, ok bool) {
 // EmergencyKey is a dialled string without separators, as Emergency
 // compares it with the forms; false when it holds a byte that is neither a
 // separator nor in EmergencyDigits. It reads the number as SplitDialled
-// does: it ends at the first byte of NumberEnds, and a # after its last
-// digit is dropped. It works on bytes, as FILTER does.
+// does: it ends at the first byte of NumberEnds, and the # after its last
+// digit is dropped, also a run of them ("112##" gives "112"). It works on bytes, as FILTER does.
 func EmergencyKey(dialled string) (string, bool) {
 	if i := strings.IndexAny(dialled, NumberEnds); i >= 0 {
 		dialled = dialled[:i]
@@ -446,7 +446,7 @@ func EmergencyKey(dialled string) (string, bool) {
 		}
 	}
 	key := b.String()
-	if rest, ok := strings.CutSuffix(key, "#"); ok && rest != "" && rest[len(rest)-1] >= '0' && rest[len(rest)-1] <= '9' {
+	if rest := strings.TrimRight(key, "#"); rest != key && rest != "" && rest[len(rest)-1] >= '0' && rest[len(rest)-1] <= '9' {
 		key = rest
 	}
 	return key, true

@@ -40552,7 +40552,7 @@
         "operationId": "createWebhook",
         "tags": ["webhooks"],
         "summary": "Add a webhook",
-        "description": "Needs a step-up from a browser session; an API token with integration.edit needs none. The answer holds the signing secret, which is shown this once. 400 webhook_name_invalid, webhook_url_invalid, webhook_events_invalid, networks_invalid, department_invalid.",
+        "description": "Needs a step-up from a browser session; an API token with integration.edit needs none. The answer holds the signing secret, which is shown this once. 400 webhook_name_invalid, webhook_url_invalid, webhook_events_invalid, networks_invalid, department_invalid. Each event type also needs the permission over its data in every department the webhook reaches (fax.view for fax events, call.view for calls and route points, and so on; decision P130), else 403 webhook_events_not_allowed.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "requestBody": {
@@ -40663,7 +40663,7 @@
         "operationId": "updateWebhook",
         "tags": ["webhooks"],
         "summary": "Change a webhook",
-        "description": "Members left out keep their value. Needs a step-up from a browser session. Switching it off cancels the deliveries that wait.",
+        "description": "Members left out keep their value. Needs a step-up from a browser session. Switching it off cancels the deliveries that wait. Event types added need the permission over their data in the webhook's department (decision P130). Changing the address, the allowed networks or the department, or switching it on, needs it for every event type it carried, in the department it was in, and every one it carries, in the department it goes to (decisions P151a and P151b); else 403 webhook_events_not_allowed. Deliveries that wait for a retry are dropped on such a change.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40863,7 +40863,7 @@
         "operationId": "listWebhookDeliveries",
         "tags": ["webhooks"],
         "summary": "List a webhook's deliveries",
-        "description": "The delivery log, newest first, kept 30 days after a delivery ended. 400 filter_invalid for an unknown status.",
+        "description": "The delivery log, newest first, kept 30 days after a delivery ended. 400 filter_invalid for an unknown status. Whoever may not see the data of a delivery's event type in the department the event came from gets it without the request's and the answer's bodies and with `body_hidden` set (decision P130).",
         "x-permission": "integration.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40926,7 +40926,7 @@
         "operationId": "getWebhookDelivery",
         "tags": ["webhooks"],
         "summary": "Show a delivery",
-        "description": "With the last attempt's request and the receiver's answer.",
+        "description": "With the last attempt's request and the receiver's answer. Whoever may not see the data of a delivery's event type in the department the event came from gets it without the request's and the answer's bodies and with `body_hidden` set (decision P130).",
         "x-permission": "integration.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40974,7 +40974,7 @@
         "operationId": "redeliverWebhookDelivery",
         "tags": ["webhooks"],
         "summary": "Send a delivery again",
-        "description": "Queues it again, due now, with its attempts counted from zero.",
+        "description": "Queues it again, due now, with its attempts counted from zero. Needs the permission over the delivery's event type in the department the event came from (decision P151b), else 403 webhook_events_not_allowed. The webhook sends it only while it still takes the event.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -53388,6 +53388,10 @@
                     "type": "string",
                     "description": "The department whose devices the site may carry; empty for every department. Required in multi-company mode."
                   },
+                  "country": {
+                    "type": "string",
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "false refuses the site's gateway."
@@ -53522,6 +53526,37 @@
         }
       }
     },
+    "/api/sites/countries": {
+      "get": {
+        "operationId": "listSiteCountries",
+        "tags": ["sites"],
+        "summary": "List the countries a site can take",
+        "description": "The server's country and every country with a number plan, each with its emergency numbers. A site's own country sets its emergency numbers and its phones' tones.",
+        "x-permission": "trunk.view",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/SiteCountries" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/sites/{id}": {
       "get": {
         "operationId": "getSite",
@@ -53630,6 +53665,10 @@
                   "department_id": {
                     "type": "string",
                     "description": "The department whose devices the site may carry; empty for every department. Required in multi-company mode."
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -73316,7 +73355,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -73368,6 +73407,25 @@
               "properties": {
                 "feature": { "type": "string", "description": "What the code starts, such as status.away." },
                 "code": { "type": "string" }
+              }
+            }
+          },
+          "sites": {
+            "type": "array",
+            "description": "The sites with their own country: their emergency numbers leave through their department's own emergency line.",
+            "items": {
+              "type": "object",
+              "required": ["site_id", "name", "country", "numbers", "department_id", "trunk_id", "unreached", "line"],
+              "additionalProperties": false,
+              "properties": {
+                "site_id": { "type": "string", "description": "An id: digits as text." },
+                "name": { "type": "string" },
+                "country": { "type": "string" },
+                "numbers": { "type": "array", "items": { "type": "string" }, "description": "The country's emergency numbers." },
+                "department_id": { "type": ["string", "null"] },
+                "trunk_id": { "type": "string", "description": "The department's own emergency line; empty when it has none any more, so the site's emergency calls take the server's lines." },
+                "unreached": { "type": "array", "items": { "type": "string" }, "description": "The site's emergency numbers the server's country does not share: without the department's line they reach nobody." },
+                "line": { "type": "string", "enum": ["ok", "none", "off", "down"], "description": "Whether the department's line carries the site's emergency calls: none when the department has no line of its own, off when it is off or carries no outside calls, down when its sign-in fails." }
               }
             }
           }
@@ -77243,6 +77301,7 @@
               "rtp_too_small",
               "call_flow_messages_capped",
               "dial_code_emergency",
+              "site_emergency_line",
               "number_emergency",
               "phone_config_not_loaded"
             ]
@@ -83791,7 +83850,8 @@
           "error",
           "duration_ms",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "body_hidden"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83826,6 +83886,10 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "body_hidden": {
+            "type": "boolean",
+            "description": "The request's and the answer's bodies are left out: the reader may not see the data of the event type where the webhook reaches (decision P130)."
           }
         }
       },
@@ -87550,6 +87614,27 @@
           }
         }
       },
+      "SiteCountries": {
+        "type": "object",
+        "required": ["server_country", "server_emergency_numbers", "items"],
+        "additionalProperties": false,
+        "properties": {
+          "server_country": { "type": "string" },
+          "server_emergency_numbers": { "type": "array", "items": { "type": "string" } },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["country", "emergency_numbers"],
+              "additionalProperties": false,
+              "properties": {
+                "country": { "type": "string" },
+                "emergency_numbers": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      },
       "SiteSettings": {
         "type": "object",
         "required": [
@@ -87601,6 +87686,7 @@
           "id",
           "name",
           "department_id",
+          "country",
           "enabled",
           "settings",
           "paired",
@@ -87634,6 +87720,10 @@
               "null"
             ],
             "description": "The department whose devices the site may carry; null for every department."
+          },
+          "country": {
+            "type": "string",
+            "description": "The country of the site's department for emergency numbers and phone tones (ISO 3166-1 alpha-2), the same on every site of that department; empty for the server's."
           },
           "enabled": {
             "type": "boolean"

@@ -453,7 +453,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
 	// code ("#31#112" and a code "#3").
-	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID)
+	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID, dev)
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
@@ -1085,6 +1085,15 @@ func (c *Call) giveUpWithTone(outcome Outcome) bool {
 // PickedUp reports whether a call pickup took this call while it rang.
 func (c *Call) PickedUp() bool { return c.pickedUp }
 
+// channelGone reports whether Asterisk no longer has the channel.
+func (c *Call) channelGone(ch asterisk.ChannelID) bool {
+	err := c.Do("look up channel", func(ctx context.Context, p asterisk.Port) error {
+		_, err := p.Channel(ctx, ch)
+		return err
+	})
+	return errors.Is(err, asterisk.ErrNotFound)
+}
+
 // markAnswered records the first answer of the call: when and by whom. A
 // call answered before keeps it.
 func (c *Call) markAnswered(leg *Leg, now time.Time) {
@@ -1140,21 +1149,32 @@ func (c *Call) Connect(leg *Leg) {
 	}
 	c.stopBridgeMOH()
 	c.presentAs(leg)
-	if err := c.addToBridge(leg); err != nil {
-		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
-		return
-	}
-	// The caller who hung up in the instant the other side answered (its
+	// A party who hung up in the instant the other side answered (its
 	// hang-up not read yet) is gone from Asterisk: the call was answered
-	// and the caller ended it, also an emergency call. Anything else that
-	// fails ends the call as failed.
+	// and that party ended it, also an emergency call. Asterisk is asked
+	// which channel is gone; anything else that fails ends the call as
+	// failed.
 	callerGone := func(err error) bool {
 		if !errors.Is(err, asterisk.ErrNotFound) {
 			return false
 		}
+		by := EndedByCaller
+		switch {
+		case c.channelGone(c.caller.Channel):
+		case c.channelGone(leg.Channel):
+			by = EndedByCallee
+		default:
+			return false
+		}
 		c.markAnswered(leg, now)
-		c.End(OutcomeAnswered, EndedByCaller, asterisk.CauseNormal)
+		c.End(OutcomeAnswered, by, asterisk.CauseNormal)
 		return true
+	}
+	if err := c.addToBridge(leg); err != nil {
+		if !callerGone(err) {
+			c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		}
+		return
 	}
 	if err := c.Answer(); err != nil {
 		if !callerGone(err) {

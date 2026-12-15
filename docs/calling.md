@@ -257,7 +257,7 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
   `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`);
 - each with something after it that ends the number (below): `112,1`, `112;user=phone`,
-  `112#`.
+  `112#`, `112##`.
 
 A dialled number ends at the first comma, colon, x or semicolon (`numbering.SplitDialled`). URI
 parameters after a semicolon (`112;phone-context=+49`) are dropped; Asterisk drops them itself
@@ -266,8 +266,9 @@ comma, colon or x are tones the engine sends to an outside number once it answer
 for each of these pauses: `+49 30 23125000,,5` dials the number, waits four seconds after the
 answer and sends 5. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
 unknown. An emergency call and a call that stays inside NeoPBX never send tones. A `#` after the
-last digit is the send key of a phone and is dropped (`112#`); a dial code is matched with it
-first, then without it (`*30#`).
+last digit is the send key of a phone and is dropped, also a run of them, since an app, a
+softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
+a dial code is matched with it first, then without it (`*30#`).
 
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
@@ -311,7 +312,9 @@ The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the out
 step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
 rest that is no form comes back and goes on with the next step. So the dialplan grows with the
 number of different outside lines, never with the forms. With the server down nothing knows a
-caller's company, so the failsafe reads the outside lines of every company for every caller: it
+caller's company or site, so the failsafe reads the outside lines of every company and the
+emergency numbers of every country in use (the server's and each site's own, see
+[A site in another country](trunks-and-call-rules.md#a-site-in-another-country)) for every caller: it
 reads everything the engine reads, and may read more. A server takes at most 32 different outside
 lines, a line being a prefix, the digits a rule takes off and what it puts in front: the failsafe
 writes one per line, so the cap is what it writes. A rule that would add another is refused with
@@ -320,8 +323,8 @@ and 32 seconds and then every minute, until it does: a reload is never left owed
 refuses it, it runs the configuration before, and Admin Home shows the critical item
 `phone_config_not_loaded`.
 
-No internal number may read as an emergency number, through the outside lines of every company,
-as the failsafe reads them. An extension, group, queue or any other internal number is refused
+No internal number may read as an emergency number of any country in use, through the outside
+lines of every company, as the failsafe reads them. An extension, group, queue or any other internal number is refused
 with `number_emergency`; a dial code with `feature_code_invalid`. A rule that would make existing
 internal numbers or dial codes read as emergency numbers is refused with `rule_numbers_emergency`,
 naming them; in multi-company mode a company's rule names only the company's own numbers, and one
@@ -533,7 +536,14 @@ A number of the emergency list, dialled from any device in any state:
 
 The same data generates the failsafe (asterisk-config.md): the server's emergency route and, for a
 device whose route differs (its department's trunk first, or a caller ID of its own), a route of
-its own on its endpoint. Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
+its own on its endpoint. A device at a site takes the route of the site's department, the server's
+for a site of no department, whoever's extension is on it. A device at a site with its own country,
+or of a department whose sites have one, takes that department's route and never shows the
+server's emergency caller ID: without
+one of the device, of its extension when it belongs to that department, or of the department, each
+trunk shows its own number. With more than one country in use each device also carries its
+country (`NPBX_EMERGENCY_COUNTRY`), and the failsafe reads that country's forms first
+([A site in another country](trunks-and-call-rules.md#a-site-in-another-country)). Both list the trunks in the engine's order (`engine.Routing.EmergencyOrder`), each with the caller ID in
 that trunk's format, and the failsafe tries them in turn after any failure, as the engine does. A
 department's own trunk works without a server trunk. The dialled forms with a prefix go out as the
 number itself. Trunks the server does not offer (TLS without a certificate) and trunks that are off

@@ -29,7 +29,7 @@
 		type SitePhone,
 		type SiteStatus
 	} from '#lib/api/sites.ts';
-	import { formatNumber } from '#lib/i18n/format.ts';
+	import { formatNumber, regionName } from '#lib/i18n/format.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
@@ -231,6 +231,11 @@
 			);
 		}
 		facts.push(
+			{
+				label: t('sites.fact_country'),
+				value: s.country ? regionName(s.country, s.country) : '',
+				empty: t('sites.country_server_short')
+			},
 			{ label: t('sites.fact_gateway'), value: gatewayParts(s).join(', '), empty: t('common.none') },
 			{ label: t('sites.fact_seen'), value: seenValue },
 			{ label: t('sites.code_label'), value: s.code_expires_at ? codeValue : '', empty: t('common.none') }

@@ -54,6 +54,22 @@ type Device struct {
 	// EmergencyCallerID is the number (E.164) this device's emergency
 	// calls carry, for a device at another address than the rest.
 	EmergencyCallerID string
+	// Country is the own country of the site the device is at, or of
+	// its extension's department when the device is at no site (P156a),
+	// "" for the server's: that country's emergency numbers are emergency
+	// numbers for the device too, read before the server's, and its
+	// emergency calls never show the server's caller ID.
+	Country string
+	// EmergencyDepartment is the department whose emergency line and
+	// caller ID the device's emergency calls take when it is at a site
+	// or has a Country: the site's, whoever's extension is on the device
+	// (an extension moved to another department, a hot desk). At a site
+	// "" is the server's line; at no site "" takes the extension's.
+	EmergencyDepartment string
+	// AtSite says the device is at a site: where the phone is decides its
+	// emergency calls, for a site with or without a country of its own
+	// (P156b).
+	AtSite bool
 }
 
 // EndpointPrefix starts the PJSIP endpoint name of every device.

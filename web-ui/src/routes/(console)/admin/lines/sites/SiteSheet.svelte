@@ -1,13 +1,23 @@
 <!--
   Add a remote site or edit one (trunk.edit from a system role): its name,
-  the department whose devices it may carry, whether it is on, and the
-  gateway's settings, which a connected gateway gets at once.
+  the department whose devices it may carry, its own country for emergency
+  numbers and tones (P156), whether it is on, and the gateway's settings,
+  which a connected gateway gets at once.
 -->
 <script lang="ts">
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
-	import { createSite, updateSite, type Site, type SiteSettings } from '#lib/api/sites.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { LOG_LEVEL_KEY, settingsErrors } from '#lib/sites/sites.ts';
+	import {
+		createSite,
+		listSites,
+		siteCountries,
+		updateSite,
+		type Site,
+		type SiteCountries,
+		type SiteSettings
+	} from '#lib/api/sites.ts';
+	import { formatWords, regionName } from '#lib/i18n/format.ts';
+	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
+	import { LOG_LEVEL_KEY, countryChange, settingsErrors } from '#lib/sites/sites.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -16,6 +26,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 
 	let {
@@ -38,6 +49,7 @@
 		initial: {
 			name: initial?.name ?? '',
 			department_id: initial?.department_id ?? '',
+			country: initial?.country ?? '',
 			enabled: initial?.enabled ?? true,
 			sip_port: String(s?.sip_port ?? 5060),
 			media_ports: s?.media_ports ?? '20000-20999',
@@ -66,7 +78,19 @@
 				pnp: v.pnp,
 				log_level: v.log_level
 			};
-			const fields = { name: v.name.trim(), department_id: v.department_id, enabled: v.enabled, settings };
+			const fields = {
+				name: v.name.trim(),
+				department_id: v.department_id,
+				country: v.country,
+				enabled: v.enabled,
+				settings
+			};
+			// A site moved into a department with sites takes their
+			// country (P156b), also when the list came after the move.
+			if (initial && fields.department_id !== (initial.department_id ?? '') && others.length) {
+				fields.country = others[0]?.country ?? fields.country;
+			}
+			if (!(await confirmCountry(fields))) return;
 			onsaved(initial ? await updateSite(initial.id, fields) : await createSite(fields));
 		}
 	});
@@ -81,6 +105,121 @@
 		);
 		return () => ctrl.abort();
 	});
+	let countries = $state.raw<SiteCountries | null>(null);
+	$effect(() => {
+		const ctrl = new AbortController();
+		siteCountries(ctrl.signal).then(
+			(c) => (countries = c),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+	const countryOptions = $derived(
+		countries
+			? [
+					{ value: '', label: t('sites.country_server', { country: regionName(countries.server_country) }) },
+					...countries.items
+						.filter((c) => c.country !== countries?.server_country)
+						.map((c) => ({ value: c.country, label: regionName(c.country, c.country) }))
+						.sort((a, b) => a.label.localeCompare(b.label))
+				]
+			: []
+	);
+	// Every site of a department has its country (P156a): the select sets
+	// it for all of them, and a site moved into a department takes the
+	// department's.
+	let allSites = $state.raw<Site[]>([]);
+	$effect(() => {
+		const ctrl = new AbortController();
+		listSites(ctrl.signal).then(
+			(list) => (allSites = list),
+			() => {}
+		);
+		return () => ctrl.abort();
+	});
+	const others = $derived(
+		form.values.department_id
+			? allSites.filter((x) => x.department_id === form.values.department_id && x.id !== initial?.id)
+			: []
+	);
+	let lastDepartment = initial?.department_id ?? '';
+	$effect(() => {
+		const dep = form.values.department_id;
+		if (dep === lastDepartment) return;
+		lastDepartment = dep;
+		form.values.country = others[0]?.country ?? (dep ? form.values.country : '');
+	});
+	const countryHint = $derived.by(() => {
+		const parts = [t('sites.country_hint')];
+		if (others.length) {
+			parts.push(
+				t('sites.country_applies', {
+					sites: formatWords([form.values.name.trim() || t('sites.this_site'), ...others.map((x) => x.name)])
+				})
+			);
+		}
+		const known = countries;
+		const picked = known?.items.find((c) => c.country === form.values.country);
+		if (known && picked && form.values.country) {
+			const shared = picked.emergency_numbers.filter((n) => known.server_emergency_numbers.includes(n));
+			parts.push(
+				shared.length
+					? tn('lines.emergency_site_down_one', 'lines.emergency_site_down_other', shared.length, {
+							numbers: formatWords(shared),
+							country: regionName(known.server_country, known.server_country)
+						})
+					: t('lines.emergency_site_down_none')
+			);
+		}
+		return parts.join(' ');
+	});
+	// Before a save that changes the country of sites, the sheet names
+	// them and the emergency numbers their phones gain or lose (P156b,
+	// P156c).
+	async function confirmCountry(fields: {
+		name: string;
+		country: string;
+		department_id: string;
+	}): Promise<boolean> {
+		const change = countryChange(countries, initial, fields, others);
+		if (!change || !countries) return true;
+		const country = change.country || countries.server_country;
+		const items = [];
+		if (change.lost.length) {
+			items.push(
+				tn('sites.numbers_lost_one', 'sites.numbers_lost_other', change.lost.length, {
+					numbers: formatWords(change.lost)
+				})
+			);
+		}
+		if (change.gained.length) {
+			items.push(
+				tn('sites.numbers_gained_one', 'sites.numbers_gained_other', change.gained.length, {
+					numbers: formatWords(change.gained)
+				})
+			);
+		}
+		if (change.kind === 'move') {
+			const department = fields.department_id
+				? (departments.find((d) => d.id === fields.department_id)?.name ?? '')
+				: t('sites.department_all');
+			return confirm({
+				title: t('sites.move_title', { name: fields.name, department }),
+				message: t('sites.move_country', { name: fields.name, country: regionName(country, country) }),
+				items,
+				confirmLabel: t('sites.move_confirm')
+			});
+		}
+		return confirm({
+			title: t('sites.country_change_title', { country: regionName(country, country) }),
+			message: tn('sites.country_change_sites_one', 'sites.country_change_sites_other', change.sites.length, {
+				sites: formatWords(change.sites)
+			}),
+			items,
+			confirmLabel: t('sites.country_change_confirm'),
+			danger: change.lost.length > 0
+		});
+	}
 	const departmentOptions = $derived([
 		{ value: '', label: t('sites.department_all') },
 		...departments.map((d) => ({ value: d.id, label: d.name }))
@@ -114,6 +253,15 @@
 						{...f}
 						options={departmentOptions}
 						bind:value={form.values.department_id}
+					/>{/snippet}
+			</Field>
+		{/if}
+		{#if countryOptions.length}
+			<Field label={t('sites.country')} hint={countryHint} width="medium">
+				{#snippet children(f)}<Select
+						{...f}
+						options={countryOptions}
+						bind:value={form.values.country}
 					/>{/snippet}
 			</Field>
 		{/if}
