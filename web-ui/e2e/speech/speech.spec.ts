@@ -101,12 +101,26 @@ test.describe('Transcripts', () => {
 		await open(page, '/supervisor/calls/seed0101', 'Caller from Berlin');
 		const panel = page.getByRole('region', { name: 'Transcript', exact: true });
 		const button = panel.getByRole('button', { name: 'Transcribe again' });
-		for (let attempt = 1; attempt <= 6; attempt++) {
+		// A request the server refuses queues nothing and does not count against the limit
+		for (let attempt = 1; attempt <= 7; attempt++) {
 			const response = page.waitForResponse((reply) => reply.url().endsWith('/transcribe'));
 			await button.click();
-			expect((await response).status()).toBe(attempt <= 5 ? 409 : 429);
+			expect((await response).status()).toBe(409);
 			if (attempt === 1) await expect(panel.getByText(/No speech engine is ready for this/)).toBeVisible();
 		}
+		// Once the limit is used up, the panel says when to try again
+		await page.route(/\/api\/speech\/recordings\/[^/]+\/transcribe$/, (route) =>
+			route.fulfill({
+				status: 429,
+				headers: { 'Retry-After': '120' },
+				json: {
+					success: false,
+					error: 'You have requested several transcripts or summaries. Wait a few minutes and try again.',
+					code: 'speech_rate_limited'
+				}
+			})
+		);
+		await button.click();
 		await expect(
 			panel.getByText(
 				'You have requested several transcripts or summaries. Wait a few minutes and try again.'

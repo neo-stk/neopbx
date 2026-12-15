@@ -589,6 +589,7 @@
     "mail_notice_invalid": "存在しない通知が含まれています。",
     "mail_password_required": "ホスト、ポート、ユーザー名を変更するときはパスワードを再入力してください。保存済みのパスワードは、入力したときのサーバーにだけ送られます。",
     "mail_port_invalid": "ポートは 1 から 65535 の数値にしてください。",
+    "mail_relay_needs_console": "API トークンで変更できるのは送信者と通知だけです。メールサーバー、ポート、接続の種類、ユーザー名、パスワードはコンソールで変更してください。",
     "mail_security_invalid": "接続は STARTTLS、TLS、なしのいずれかにしてください。",
     "mail_template_key_invalid": "このテキストはこのメールの一部ではありません。",
     "mail_template_no_variables": "このテキストでは変数を使えません。",

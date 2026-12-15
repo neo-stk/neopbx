@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Eine der Benachrichtigungen gibt es nicht.",
     "mail_password_required": "Gib das Passwort erneut ein, wenn du Hostname, Port oder Benutzernamen änderst. Das gespeicherte geht nur an den Server, für den es eingegeben wurde.",
     "mail_port_invalid": "Der Port muss eine Zahl von 1 bis 65535 sein.",
+    "mail_relay_needs_console": "Ein API-Token kann nur Absender und Hinweise ändern. Mailserver, Port, Verbindungsart, Benutzername und Passwort änderst du in der Konsole.",
     "mail_security_invalid": "Die Verbindung muss STARTTLS, TLS oder keine sein.",
     "mail_template_key_invalid": "Dieser Text gehört nicht zu dieser Mail.",
     "mail_template_no_variables": "Dieser Text darf keine Variablen verwenden.",

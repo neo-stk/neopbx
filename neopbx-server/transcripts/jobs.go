@@ -56,14 +56,14 @@ func (r recordingSeam) Queue(row recording.Row) {
 	s.queueRecording(row.ID)
 }
 
-func (s *Service) queueRecording(id string) bool {
+func (s *Service) queueRecording(id string) (ok, added bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ok, _ := s.addMarked(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1}, func() error {
+	ok, added, _ = s.addMarked(&job{Kind: JobTranscript, Source: SourceRecording, SourceID: id, Priority: 1}, func() error {
 		_, err := s.o.Store.Exec(ctx, `UPDATE recordings SET transcript_state = ? WHERE id = ?`, recording.TranscriptPending, id)
 		return err
 	})
-	return ok
+	return ok, added
 }
 
 // language is the language a transcript expects: the settings' language,
@@ -99,80 +99,100 @@ var (
 // RequestTranscript queues a new transcript of a message or a recording,
 // on someone's request.
 func (s *Service) RequestTranscript(ctx context.Context, source, id string) error {
+	_, err := s.AskTranscript(ctx, source, id)
+	return err
+}
+
+// AskTranscript is RequestTranscript that also reports whether a new job
+// was queued: false when the same one already waits or runs.
+func (s *Service) AskTranscript(ctx context.Context, source, id string) (bool, error) {
 	if !s.Ready(speech.RoleSpeechToText) {
-		return ErrNotReady
+		return false, ErrNotReady
 	}
 	switch source {
 	case SourceVoicemail:
 		n, _ := strconv.ParseInt(id, 10, 64)
 		m, err := voicemail.GetMessage(ctx, s.o.Store, n)
 		if err != nil {
-			return err
+			return false, err
 		}
 		b, err := voicemail.GetBox(ctx, s.o.Store, m.BoxID)
 		if err != nil {
-			return err
+			return false, err
 		}
-		ok, err := s.addMarked(&job{Kind: JobTranscript, Source: source, SourceID: id, Language: s.language(b.Language), Priority: 0}, func() error {
+		ok, added, err := s.addMarked(&job{Kind: JobTranscript, Source: source, SourceID: id, Language: s.language(b.Language), Priority: 0}, func() error {
 			_, err := s.o.Store.Exec(ctx, `UPDATE voicemail_messages SET transcript_status = ? WHERE id = ?`, voicemail.TranscriptPending, n)
 			return err
 		})
 		if err != nil {
-			return err
+			return false, err
 		}
 		if !ok {
-			return ErrQueueFull
+			return false, ErrQueueFull
 		}
 		if s.o.Voicemail != nil {
 			s.o.Voicemail.PublishMessageUpdated(ctx, b.ID, n)
 		}
-		return nil
+		return added, nil
 	case SourceRecording:
 		row, err := recording.Get(ctx, s.o.Store, id)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if row.State != recording.StateReady {
-			return ErrNotPlayable
+			return false, ErrNotPlayable
 		}
-		if !s.queueRecording(id) {
-			return ErrQueueFull
+		ok, added := s.queueRecording(id)
+		if !ok {
+			return false, ErrQueueFull
 		}
-		return nil
+		return added, nil
 	}
-	return errors.New("transcripts: unknown source")
+	return false, errors.New("transcripts: unknown source")
 }
 
 // RequestSummary queues a summary of a message or a recording that has a
 // transcript, in a department that gets summaries.
 func (s *Service) RequestSummary(ctx context.Context, source, id, department string) error {
+	_, err := s.AskSummary(ctx, source, id, department)
+	return err
+}
+
+// AskSummary is RequestSummary that also reports whether a new job was
+// queued: false when the same one already waits or runs.
+func (s *Service) AskSummary(ctx context.Context, source, id, department string) (bool, error) {
 	if !s.Ready(speech.RoleTextGeneration) {
-		return ErrNotReady
+		return false, ErrNotReady
 	}
 	if !s.Settings().SummarizesDepartment(department) {
-		return ErrDepartment
+		return false, ErrDepartment
 	}
 	result, err := s.Result(ctx, source, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if strings.TrimSpace(result.Text) == "" {
-		return ErrNoTranscript
+		return false, ErrNoTranscript
 	}
-	return s.queueSummary(ctx, source, id)
+	return s.addSummary(ctx, source, id)
 }
 
 func (s *Service) queueSummary(ctx context.Context, source, id string) error {
-	ok, err := s.addMarked(&job{Kind: JobSummary, Source: source, SourceID: id, Priority: 2}, func() error {
+	_, err := s.addSummary(ctx, source, id)
+	return err
+}
+
+func (s *Service) addSummary(ctx context.Context, source, id string) (bool, error) {
+	ok, added, err := s.addMarked(&job{Kind: JobSummary, Source: source, SourceID: id, Priority: 2}, func() error {
 		return setSummary(ctx, s.o.Store, source, id, SummaryPending, "", "", "", "", s.o.Now())
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !ok {
-		return ErrQueueFull
+		return false, ErrQueueFull
 	}
-	return nil
+	return added, nil
 }
 
 // sourceText is the transcript text of a message or a recording.

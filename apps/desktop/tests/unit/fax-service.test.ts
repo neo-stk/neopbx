@@ -401,3 +401,47 @@ it("says that a print of another account was taken out of the account's queue, o
 	(service as unknown as { onEvent: (e: { type: string; reason?: string }) => void }).onEvent({ type: 'refused', reason: 'foreign' });
 	expect(notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_refused_foreign']);
 });
+
+it('signs in again while the sign-out still waits, and sets the printer up once the sign-out is done', async () => {
+	const { state, service, apply } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	expect(service.printerStatus().state).toBe('ready');
+	// The sign-out waits for the program, as it does while the program ends
+	let done!: () => void;
+	apply.mockImplementationOnce(async (_want, _admin, keep) => {
+		await new Promise<void>((r) => (done = r));
+		return keep ? { state: 'kept' } : { state: 'off' };
+	});
+	state.signedIn = false;
+	const out = service.refresh();
+	await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(2));
+	state.signedIn = true;
+	const back = service.refresh();
+	done();
+	await Promise.all([out, back]);
+	expect(apply).toHaveBeenCalledTimes(3);
+	expect(apply).toHaveBeenLastCalledWith(true, false);
+	expect(service.printerStatus().state).toBe('ready');
+});
+
+it('looks once more for every call made while a look runs, keeping a removal as administrator', async () => {
+	const { state, service, apply } = fixture();
+	state.signedIn = true;
+	let done!: () => void;
+	apply.mockImplementationOnce(async () => {
+		await new Promise<void>((r) => (done = r));
+		return { state: 'ready' };
+	});
+	const first = service.refresh();
+	await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+	// Turned off in Settings meanwhile, and the timer's look on top
+	state.enabled = false;
+	const second = service.refresh(true);
+	const third = service.refresh();
+	done();
+	await Promise.all([first, second, third]);
+	expect(apply).toHaveBeenCalledTimes(2);
+	expect(apply).toHaveBeenLastCalledWith(false, true, false);
+	expect(service.printerStatus().state).toBe('off');
+});
