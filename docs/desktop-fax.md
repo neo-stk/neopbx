@@ -291,7 +291,7 @@ not its group memberships. The native app never requests the older CUPS setup th
 |---|---|---|---|
 | Linux | A CUPS queue `NeoPBX_Fax` (Linux's print dialogs show the queue's name; a second account of the computer gets `NeoPBX_Fax_<account>`), described as "NeoPBX Fax", whose driver CUPS builds from the printer itself (`ppd-name everywhere`). The program adds it over cupsd's local socket. | An account that administers the computer (in `sudo`, `wheel` or `admin`) adds it itself, without a password. Any other account sees "An administrator adds the fax printer for your account once." and **Set up the printer**: pkexec asks for an administrator's password (on a deb or rpm with the sentence "NeoPBX wants to add its fax printer for your account, or take it out again."), and `neopbx-fax-printer cups-setup` adds the queue of the account at the prompt as root, under a fax queue's name only; from pkexec the program runs that step and nothing else, since polkit cannot limit its arguments. The account never joins CUPS's admin group, which would let it change every queue of the computer, another account's fax queue among them. Such a queue stays while the person is signed out: what they print waits in CUPS, and at the next sign-in the window says how many waited and since when, and offers them. Turning the printer off asks an administrator once. | Removing the deb or rpm takes every account's fax queue out of CUPS; an upgrade keeps them. The AppImage has no uninstall step: turn the printer off in the settings before deleting it. |
 | macOS | The same CUPS queue, shown as "NeoPBX Fax". macOS's cupsd does not build the driver itself: `lpadmin -m everywhere` builds it from the printer's address without the secret, and the address with the secret goes in over the socket. | Administrators add it themselves. A standard account gets **Set up the printer**, which shows macOS's password dialog once ("NeoPBX wants to add its fax printer for your account to this Mac."); the admin step adds the account's queue as root. The queue stays while the person is signed out, as on Linux. | None: a macOS app is removed by moving it to the Bin, which runs nothing. Turn the printer off in the settings first, or remove it in System Settings, Printers. |
-| Windows 10 and 11 | A printer "NeoPBX Fax" on Windows' own Microsoft Print To PDF driver, whose port is a file in the account's local AppData (`NeoPBX\fax-printer\spool\printout.pdf`). The program takes each printout from there and draws its pages with Windows' own PDF renderer (`Windows.Data.Pdf`). Its security descriptor lets only this account print to it. Windows' IPP class driver against the IPP printer was the first choice: Windows adds that printer and renders a printout, but on the GitHub runners its IPP port never sent the job (#1112). | Windows adds local printers only for administrators: the app tries with the account's rights, and when Windows refuses, **Set up the printer** asks for elevation (UAC) once. The printer's security descriptor lets the account delete it, so turning the printer off, signing out and uninstalling need no administrator; its port stays behind (only administrators delete ports) and the next set-up takes it again. If a printer cannot be removed, Settings says so and **Remove the printer** asks for elevation once. The elevated step takes the account's spool file from the account's profile in the machine's registry (by the SID of the app's token, under `AppData\Local`; removal also takes a printer from before under `AppData\Roaming`), refuses a junction anywhere on the way and a folder other than the one the app writes to, makes no folder itself (the app makes it first, as the account), and removes only a printer whose port is that file and whose security descriptor is the account's. When another account's printer has the name "NeoPBX Fax", it names the account's "NeoPBX Fax (<account>)". | Uninstalling runs `neopbx-fax-printer remove`, which removes this account's printer. An update keeps it. |
+| Windows 10 and 11 | A printer "NeoPBX Fax" on Windows' own Microsoft Print To PDF driver, whose port is a file in the account's local AppData (`NeoPBX\fax-printer\spool\printout.pdf`). The program takes each printout from there and draws its pages with Windows' own PDF renderer (`Windows.Data.Pdf`). Its security descriptor lets only this account (and the system, which Windows needs) print to it; administrators may not. Windows' IPP class driver against the IPP printer was the first choice: Windows adds that printer and renders a printout, but on the GitHub runners its IPP port never sent the job (#1112). | Windows adds local printers only for administrators: the app tries with the account's rights, and when Windows refuses, **Set up the printer** asks for elevation (UAC) once. The printer's security descriptor lets the account delete it, so turning the printer off, signing out and uninstalling need no administrator; its port stays behind (only administrators delete ports) and the next set-up takes it again. If a printer cannot be removed, Settings says so and **Remove the printer** asks for elevation once. The elevated step takes the account's spool file from the account's profile in the machine's registry (by the SID of the app's token, under `AppData\Local`; removal also takes a printer from before under `AppData\Roaming`), refuses a junction anywhere on the way and a folder other than the one the app writes to, makes no folder itself (the app makes it first, as the account), and removes only a printer whose port is that file and whose security descriptor is the account's. When another account's printer has the name "NeoPBX Fax", it names the account's "NeoPBX Fax (<account>)". | Uninstalling runs `neopbx-fax-printer remove`, which removes this account's printer. An update keeps it. |
 
 Setup and removal leave the account's existing group memberships alone, including any rights an
 administrator already gave it to manage printers.
@@ -328,19 +328,26 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   cannot print through it: CUPS takes jobs for the queue only from its account
   (`requesting-user-name-allowed`) and checks who is on its socket instead of the name a program
   claims (`printer-op-policy` `authenticated`, so `lp -U` with another account's name is
-  refused), and the Windows printer's security descriptor grants printing to its account only
-  (P146): not to the system and not to administrators, who keep managing and removing the printer.
-- On Windows the account may manage every document on its own printer. Windows' spooler says
-  nothing of a job's owner by SID (the security descriptor of `JOB_INFO_2` is empty, seen on the
-  runners), but it checks it: only the account may print to the printer, and on a printer that
-  still has the descriptor from before (until the administrator's step of P140b gives it the
-  account's) the account may manage only the jobs it printed itself. A job the account may not
-  manage is another account's. The program takes it out when it may, and says once "A print from
-  another account was removed. NeoPBX Fax takes prints from your account only."; it is never
-  taken, counted or offered as the account's. One it may not take out keeps the program from
-  letting the account's own jobs print until it is gone, so it never prints into the account's
-  spool file. The name of a job's user is never used: names differ on Entra ID and can repeat
-  across domains.
+  refused), and the Windows printer's security descriptor grants printing to its account and to the
+  system only (P146a; Windows does not create the printer without the system's right). Administrators
+  cannot print to it.
+- On Windows the account may manage every document on its own printer. Windows' spooler says nothing
+  of a job's owner by SID (the security descriptor of `JOB_INFO_2` is empty, seen on the runners), so
+  the rule goes by who may print at all: a job whose user is the system account (its name looked up
+  from S-1-5-18) is taken out, and the app says once "A print from another account was removed.
+  NeoPBX Fax takes prints from your account only."; it is never taken, counted or offered as the
+  account's. Every other job is the account's own; no name of a user is compared with the account's,
+  which also holds on Entra ID. On a printer that still has the descriptor from before (until the
+  administrator's step of P140b gives it the account's), a job the account may not take out keeps the
+  program from letting the account's own jobs print until it is gone, so it never prints into the
+  account's spool file.
+- The account's descriptor leaves administrators the right to read and change it, and to manage
+  documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
+  them. An administrator removes the printer by uninstalling NeoPBX or with
+  `neopbx-fax-printer remove --dir <folder> --admin`. The elevated set-up step sets the descriptor
+  once, as its last step after adding or re-pointing the printer; a later elevated step on such a
+  printer first adds full rights for the administrators to its descriptor, then sets the account's
+  again at its end.
 - On Windows the printouts go into the account's own local AppData folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the
