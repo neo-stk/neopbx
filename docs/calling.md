@@ -252,19 +252,22 @@ the plan alone, so a new country's file brings them with it. For Germany's 112:
   `0049112`, `00490112`;
 - after a plus or `00` alone: `+112`, `00112` (no number of any country is that short);
 - the national and the `00` forms after an outside-line 0: `00112`, `00049112`, `000490112`;
-- each of these after the code that hides or shows the caller's number for one call: `#31#112`,
-  `*31#+49112` (an emergency call always shows it);
+- each of these after the codes that hide or show the caller's number for one call, any number
+  of them: `#31#112`, `*31#+49112`, `#31#*31#112` (an emergency call always shows it, and a code
+  too many must not stop it; an ordinary number takes one code only);
 - each written with spaces, also no-break spaces, tabs, hyphens, dots, slashes or brackets, as a
   `tel:` link or a contact carries them (`+49 (0) 112`, `0049-112`);
 - each with something after it that ends the number (below): `112,1`, `112;user=phone`,
-  `112#`, `112##`.
+  `112p4`, `112 ext 5`, `112#`, `112##`.
 
-A dialled number ends at the first comma, colon, x or semicolon (`numbering.SplitDialled`). URI
-parameters after a semicolon (`112;phone-context=+49`) are dropped; Asterisk drops them itself
-before the engine or the failsafe reads the number (`ignore_uri_user_options`). What follows a
-comma, colon or x are tones the engine sends to an outside number once it answers, two seconds
-for each of these pauses: `+49 30 23125000,,5` dials the number, waits four seconds after the
-answer and sends 5. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
+A dialled number ends at the first comma, colon, x, p, w (in either case), the word `ext` or a
+semicolon (`numbering.SplitDialled`, `numbering.NumberEnd`). URI parameters after a semicolon
+(`112;phone-context=+49`) are dropped; Asterisk drops them itself before the engine or the
+failsafe reads the number (`ignore_uri_user_options`). What follows a comma, colon, x, p, w or
+`ext` are tones the engine sends to an outside number once it answers, two seconds for each of
+these pauses: `+49 30 23125000,,5` and `+49 30 23125000p5` dial the number, wait after the answer
+and send 5. A w, which on a phone waits for a key press, is a pause too: nobody is there to press
+it. Tones may hold 0 to 9, A to D, `*` and `#`; anything else makes the number
 unknown. An emergency call and a call that stays inside NeoPBX never send tones. A `#` after the
 last digit is the send key of a phone and is dropped, also a run of them, since an app, a
 softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
@@ -298,10 +301,13 @@ names reads every digit there: with a rule that takes two digits off, `12112` is
 emergency reading comes before every rule, block and barring, so no rule turns such a number into
 an ordinary call (`numbering.Plan.EmergencyVia`, `engine.OutsideLines`).
 
-The engine and the failsafe read the outside lines the same way: in the rules' order, the first
-whose rest is a form wins, and for each line the rest alone before the rest after what the rule
-puts in front. Only when no line reads a string is one code that hides or shows the number taken
-off and the lines read again; a second code is not taken off. With a rule that takes two digits
+The engine and the failsafe read the outside lines the same way: the lines first, in the rules'
+order, the first whose rest is a form wins, and for each line the rest alone before the rest after
+what the rule puts in front; after a line codes that hide or show the number may come off, but no
+second line. When no line reads the string, a code comes off and the rest is read again, lines
+and all, any number of times. So `#31#*31#9112` and `9#31#*31#112` are 112, `99112` with only a
+rule for 9 is none, and a rule whose prefix runs into a code (a rule for 365 and France's 3651)
+loses nothing: `365112` is 112. With a rule that takes two digits
 off before a rule that takes a 9 off, France's `9115` is 15; the other way round it is 115. Since
 the failsafe also reads other companies' lines, a string both read can reach another emergency
 service through the failsafe than through the engine (France: another company's line that takes
@@ -310,8 +316,11 @@ the engine); both are emergency calls.
 
 The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the outside lines as one
 step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
-rest that is no form comes back and goes on with the next step. So the dialplan grows with the
-number of different outside lines, never with the forms. With the server down nothing knows a
+rest that is no form comes back and goes on with the next step, after any codes it starts with
+come off; after the last step a code comes off the whole string and it is read again. A form goes
+out as the number itself, never as dialled: Asterisk skips a hyphen while it matches (`11-2` is
+the extension 112). So the dialplan grows with the number of different outside lines, never with
+the forms. With the server down nothing knows a
 caller's company or site, so the failsafe reads the outside lines of every company and the
 emergency numbers of every country in use (the server's and each site's own, see
 [A site in another country](trunks-and-call-rules.md#a-site-in-another-country)) for every caller: it
