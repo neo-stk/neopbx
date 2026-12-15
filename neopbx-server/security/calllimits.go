@@ -330,8 +330,7 @@ func SaveServerLimits(ctx context.Context, tx *store.Tx, now time.Time, l Limits
 	}
 	sort.Strings(l.AllowedCountries)
 	b, _ := json.Marshal(l)
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, keyLimits, string(b), store.TimeValue(now))
+	err := store.PutConfig(ctx, tx, keyLimits, string(b), now)
 	return err
 }
 

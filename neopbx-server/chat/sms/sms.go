@@ -157,11 +157,9 @@ func (s *Service) get(ctx context.Context, q store.Querier, key string) (string,
 
 func (s *Service) set(ctx context.Context, tx *store.Tx, key, value string) error {
 	if value == "" {
-		_, err := tx.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key)
-		return err
+		return store.DropConfig(ctx, tx, key)
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, key, value, store.TimeValue(s.now()))
+	err := store.PutConfig(ctx, tx, key, value, s.now())
 	return err
 }
 
@@ -186,8 +184,7 @@ func (s *Service) WebhookToken(ctx context.Context) (string, error) {
 	}
 	t = hex.EncodeToString(b)
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING`,
-			KeyWebhookToken, t, store.TimeValue(s.now())); err != nil {
+		if err := store.AddConfig(ctx, tx, KeyWebhookToken, t, s.now()); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, KeyWebhookToken).Scan(&t)

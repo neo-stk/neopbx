@@ -52,7 +52,7 @@ func seedBackupSettings(ctx context.Context, s *seeder, tx *store.Tx) (string, e
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES ('backup.schedule', ?, ?)`, string(raw), now); err != nil {
+	if err := store.PutConfig(ctx, tx, "backup.schedule", string(raw), s.now); err != nil {
 		return "", err
 	}
 	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "devseed.backups_seeded", TargetType: "backup_target",

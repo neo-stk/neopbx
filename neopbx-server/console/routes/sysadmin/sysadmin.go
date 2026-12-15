@@ -98,9 +98,7 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 
 // setConfig saves a setting inside a transaction, like store.SetConfig.
 func setConfig(ctx context.Context, q store.Querier, key, value string) error {
-	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		key, value, store.TimeValue(time.Now()))
+	err := store.PutConfig(ctx, q, key, value, time.Now())
 	return err
 }
 

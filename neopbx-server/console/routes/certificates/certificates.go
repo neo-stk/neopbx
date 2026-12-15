@@ -277,12 +277,9 @@ func (h *handlers) applied(ctx context.Context) {
 
 func setConfig(ctx context.Context, tx *store.Tx, key, value string) error {
 	if value == "" {
-		_, err := tx.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key)
-		return err
+		return store.DropConfig(ctx, tx, key)
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		key, value, store.TimeValue(time.Now()))
+	err := store.PutConfig(ctx, tx, key, value, time.Now())
 	return err
 }
 

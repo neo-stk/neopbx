@@ -244,9 +244,7 @@ func Save(ctx context.Context, q store.Querier, current map[string]string, texts
 	if err != nil {
 		return nil, err
 	}
-	_, err = q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		configKey(lang), string(raw), store.TimeValue(now))
+	err = store.PutConfig(ctx, q, configKey(lang), string(raw), now)
 	return next, err
 }
 

@@ -466,8 +466,7 @@ func SetServerNames(ctx context.Context, tx *store.Tx, n Names, now time.Time) e
 		return err
 	}
 	for k, v := range map[string]string{KeyCustom1Name: n.Custom1, KeyCustom2Name: n.Custom2} {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, k, v, store.TimeValue(now)); err != nil {
+		if err := store.PutConfig(ctx, tx, k, v, now); err != nil {
 			return err
 		}
 	}

@@ -256,7 +256,6 @@ func Store(ctx context.Context, q store.Querier, sealer *auth.Sealer, s Settings
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, SettingsKey, string(raw), store.TimeValue(now))
+	err = store.PutConfig(ctx, q, SettingsKey, string(raw), now)
 	return err
 }
