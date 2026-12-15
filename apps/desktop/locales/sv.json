@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} går inte att nå just nu.",
 	"desktop.fax_printouts_waiting_one": "1 utskrift väntar",
 	"desktop.fax_printouts_waiting_other": "{count} utskrifter väntar",
+	"desktop.fax_printouts_lost_one": "1 utskrift gick förlorad när NeoPBX stängdes. Skriv ut den igen.",
+	"desktop.fax_printouts_lost_other": "{count} utskrifter gick förlorade när NeoPBX stängdes. Skriv ut dem igen.",
 	"desktop.fax_printouts_open": "Öppna fliken Fax för att skicka eller slänga dem.",
 	"desktop.fax_quit_waiting_one": "1 utskrift väntar och slängs.",
 	"desktop.fax_quit_waiting_other": "{count} utskrifter väntar och slängs.",

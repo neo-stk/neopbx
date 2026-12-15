@@ -55,7 +55,10 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
       'no-spooler' => l10n.desktopFaxStateNoSpooler,
       'stuck' => l10n.desktopFaxStateStuck(next.status.name ?? 'NeoPBX Fax'),
       'storage' => l10n.desktopFaxStorage,
+      'lost' when notice?.max == 1 => l10n.desktopFaxPrintoutsLostOne,
+      'lost' => l10n.desktopFaxPrintoutsLostOther('${notice?.max ?? 0}'),
       'failed' when next.status.registrationNotSaved => l10n.desktopFaxNotSaved,
+      'failed' when next.status.profileMismatch => l10n.desktopFaxStateProfileMismatch,
       null => waitingText(l10n, next),
       _ => l10n.desktopFaxUnavailable,
     };

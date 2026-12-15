@@ -82,6 +82,8 @@
 	"desktop.fax_offline": "{system} kan ikke nås akkurat nå.",
 	"desktop.fax_printouts_waiting_one": "1 utskrift venter",
 	"desktop.fax_printouts_waiting_other": "{count} utskrifter venter",
+	"desktop.fax_printouts_lost_one": "1 utskrift gikk tapt da NeoPBX ble lukket. Skriv den ut igjen.",
+	"desktop.fax_printouts_lost_other": "{count} utskrifter gikk tapt da NeoPBX ble lukket. Skriv dem ut igjen.",
 	"desktop.fax_printouts_open": "Åpne Faks-fanen for å sende eller forkaste dem.",
 	"desktop.fax_quit_waiting_one": "1 utskrift venter og blir forkastet.",
 	"desktop.fax_quit_waiting_other": "{count} utskrifter venter og blir forkastet.",

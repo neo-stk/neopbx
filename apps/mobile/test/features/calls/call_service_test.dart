@@ -670,7 +670,7 @@ class _FakePushApi implements PushServerApi {
   /// What `GET .../push/pending?handle=` answers, by handle.
   final Map<String, List<PushItem>> items = <String, List<PushItem>>{};
   String serverId = 'srv-fernhill';
-  ApiException? pendingError;
+  Future<void> Function()? beforeReply;
 
   @override
   Future<String> register({
@@ -701,7 +701,7 @@ class _FakePushApi implements PushServerApi {
   @override
   Future<List<PushItem>> pending({required String deviceId, required String deviceCredential, String? handle}) async {
     pendingReads.add((deviceId: deviceId, credential: deviceCredential, handle: handle));
-    if (pendingError != null) throw pendingError!;
+    if (beforeReply != null) await beforeReply!();
     return items[handle] ?? const [];
   }
 }
@@ -3041,6 +3041,30 @@ void main() {
         expect(telecom.config.pushServerIds, isEmpty);
       });
 
+      Future<void> Function({required bool offline}) controlReplies() {
+        final requests = StreamController<Completer<void>>();
+        final pending = StreamIterator(requests.stream);
+        addTearDown(() async {
+          pushApi.beforeReply = null;
+          await pending.cancel();
+          await requests.close();
+        });
+        pushApi.beforeReply = () {
+          final reply = Completer<void>();
+          requests.add(reply);
+          return reply.future;
+        };
+        return ({required bool offline}) async {
+          expect(await pending.moveNext(), isTrue);
+          if (offline) {
+            pending.current.completeError(const ApiException(ApiFailure.network));
+          } else {
+            pending.current.complete();
+          }
+          await _pumpMicrotasks();
+        };
+      }
+
       test('a pushed call stops ringing after three reads without contact and says so (#870)', () async {
         await sync([_system('fernhill')]);
         await startPush();
@@ -3049,19 +3073,13 @@ void main() {
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
 
         // The phone loses the network: two failed reads keep it ringing.
-        pushApi.pendingError = const ApiException(ApiFailure.network);
-        final reads = pushApi.pendingReads.length;
-        while (pushApi.pendingReads.length < reads + 2) {
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-        }
-        await _pumpMicrotasks(12);
+        final reply = controlReplies();
+        await reply(offline: true);
+        await reply(offline: true);
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
         expect(alerts.endedOffline, isEmpty);
 
-        while (pushApi.pendingReads.length < reads + 3) {
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-        }
-        await _pumpMicrotasks(12);
+        await reply(offline: true);
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ended);
         expect(telecom.calls[provisional]?.endReason, tc.TelecomEndReason.unanswered);
         expect(alerts.endedOffline, ['fernhill']);
@@ -3073,19 +3091,12 @@ void main() {
         await startPush();
         pushApi.items['h-2'] = [_ringing('h-2', 'pending-78')];
         final provisional = await wake('h-2');
+        final reply = controlReplies();
         for (var round = 0; round < 3; round++) {
-          pushApi.pendingError = const ApiException(ApiFailure.network);
-          var reads = pushApi.pendingReads.length;
-          while (pushApi.pendingReads.length < reads + 2) {
-            await Future<void>.delayed(const Duration(milliseconds: 5));
-          }
-          pushApi.pendingError = null;
-          reads = pushApi.pendingReads.length;
-          while (pushApi.pendingReads.length < reads + 1) {
-            await Future<void>.delayed(const Duration(milliseconds: 5));
-          }
+          await reply(offline: true);
+          await reply(offline: true);
+          await reply(offline: false);
         }
-        await _pumpMicrotasks(12);
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
         expect(alerts.endedOffline, isEmpty);
       });

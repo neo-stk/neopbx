@@ -33,7 +33,11 @@ void main() {
       // The initials stay under it, so nothing flashes while it decodes
       expect(find.text('LB'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final picture = find.byType(Image);
+      await precacheImage(
+        tester.widget<Image>(picture).image,
+        tester.element(picture),
+      ).timeout(const Duration(seconds: 5));
     });
     await tester.pump();
     // Decoded and drawn: the frame builder hands over the picture
@@ -44,7 +48,14 @@ void main() {
   testWidgets('a picture that does not decode leaves the initials', (tester) async {
     await tester.runAsync(() async {
       await tester.pumpWidget(host(Avatar(name: 'Lea Brandt', picture: Uint8List.fromList([1, 2, 3, 4]))));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final picture = find.byType(Image);
+      Object? failure;
+      await precacheImage(
+        tester.widget<Image>(picture).image,
+        tester.element(picture),
+        onError: (error, stack) => failure = error,
+      ).timeout(const Duration(seconds: 5));
+      expect(failure, isNotNull);
     });
     await tester.pump();
     expect(find.text('LB'), findsOneWidget);

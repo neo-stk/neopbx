@@ -480,6 +480,7 @@ func New(o Options) (*Server, error) {
 		Permitted:    o.Seams.Permitted,
 		Restart:      o.Restart,
 	}
+	d.Router.ReadJSONBodies(cfg.BodyLimitBytes)
 	var phones *provisioning.Service
 	if auth != nil {
 		store := o.PhoneStore

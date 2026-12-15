@@ -176,7 +176,7 @@ c=$(post /api/setup "$owner,\"setup_code\":\"$code\"}")
 [[ $c == 20? ]] || fail "the setup with the code answered $c: $(cat "$work/answer")"
 pass "the setup with the code makes the owner"
 sign_in
-curl -fsSk -b "$work/jar" "$HTTPS/api/pbx/status" | grep -q '"connected":true' || fail "GET /api/pbx/status is not connected"
+curl -fsSk -b "$work/jar" "$HTTPS/api/pbx/status" | grep '"connected":true' >/dev/null || fail "GET /api/pbx/status is not connected"
 pass "GET /api/pbx/status is connected"
 total=$(curl -fsSk -b "$work/jar" "$HTTPS/api/system/storage" | grep -o '"total_bytes":[0-9]*' | head -n 1 | cut -d: -f2)
 [ -n "$total" ] && [ "$total" -gt "$image_bytes" ] || fail "the root file system has $total bytes, the image's disk $image_bytes"

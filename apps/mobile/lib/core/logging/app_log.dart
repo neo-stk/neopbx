@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 
+import '../platform/file_mode.dart';
 import '../platform/windows_paths.dart';
 
 /// What a field of the log may hold. A value that is not of its kind is
@@ -193,6 +194,7 @@ class AppLog {
     DateTime Function()? clock,
     @visibleForTesting this.stallWriter = Duration.zero,
     @visibleForTesting this.stallAfterStart = Duration.zero,
+    @visibleForTesting this.chmodProgram = 'chmod',
   }) : _clock = clock ?? DateTime.now;
 
   final String directory;
@@ -207,6 +209,10 @@ class AppLog {
   /// How long the writer waits after it answered, before it writes: tests
   /// make it stall there too.
   final Duration stallAfterStart;
+
+  /// The program that removes access lists on macOS (`chmod -N`): tests
+  /// name one that does not exist, as when a busy system cannot start it.
+  final String chmodProgram;
 
   String get path => '$directory${Platform.pathSeparator}neopbx.log';
 
@@ -328,6 +334,7 @@ class AppLog {
           mac: defaultTargetPlatform == TargetPlatform.macOS,
           stall: stallWriter,
           stallAfterStart: stallAfterStart,
+          chmodProgram: chmodProgram,
         ),
         debugName: 'app log',
         onExit: replies.sendPort,
@@ -360,6 +367,7 @@ class _WriterSetup {
     required this.mac,
     required this.stall,
     required this.stallAfterStart,
+    required this.chmodProgram,
   });
 
   final SendPort replies;
@@ -371,6 +379,7 @@ class _WriterSetup {
   final bool mac;
   final Duration stall;
   final Duration stallAfterStart;
+  final String chmodProgram;
 }
 
 /// The writer isolate: makes the folder the account's alone, then appends
@@ -444,10 +453,11 @@ class _Writer {
     }
   }
 
-  /// Mode [mode] with no access list on macOS (`chmod -N`), checked after.
-  bool _private(String path, String mode) {
-    if (setup.mac && Process.runSync('chmod', ['-N', path]).exitCode != 0) return false;
-    if (Process.runSync('chmod', [mode, path]).exitCode != 0) return false;
+  /// Mode [mode] with no access list on macOS (`chmod -N`, with [acl]),
+  /// checked after. The mode is set without starting a program.
+  bool _private(String path, String mode, {bool acl = true}) {
+    if (setup.mac && acl && Process.runSync(setup.chmodProgram, ['-N', path]).exitCode != 0) return false;
+    if (!setFileMode(path, int.parse(mode, radix: 8))) return false;
     return FileStat.statSync(path).mode & 0x3f == 0;
   }
 
@@ -590,8 +600,10 @@ foreach ($path in ($env:NEOPBX_LOG_FILES -split '\|')) {
       if (type == FileSystemEntityType.file && file.lengthSync() + bytes.length > setup.maxBytes) _rotate();
       if (!file.existsSync()) {
         file.createSync(exclusive: true);
-        // Before anything is in it: the account's alone.
-        if (!setup.windows && !_private(setup.path, '600')) return false;
+        // Before anything is in it: the account's alone. It takes no access
+        // list from the folder, which has none (prepare), so a rotation
+        // starts no program that could fail on a busy system (#1674).
+        if (!setup.windows && !_private(setup.path, '600', acl: false)) return false;
       }
       file.writeAsBytesSync(bytes, mode: FileMode.append, flush: true);
       return true;

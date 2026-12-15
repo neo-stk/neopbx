@@ -565,7 +565,9 @@ use the last two routes ([cli.md](cli.md)).
 address), what (the action, a target, details) and where (the department). Details whose name holds
 password, secret, token, code, hash or key are stored as `[redacted]`. `GET /api/audit-log` lists
 entries with filters, `limit`, `offset` and `total`: everything for a system role with audit.view,
-else the entries of the departments audit.view reaches. Entries are kept 365 days.
+else the entries of the departments audit.view reaches. When an administrator changes an account,
+each department the person belongs to gets an entry. Deletion uses the memberships before removal.
+An account without a department gets one server-wide entry. Entries are kept 365 days.
 
 ## Local commands
 
@@ -604,6 +606,9 @@ neopbx-server api-token revoke ID
   still holds it (a scoped token, as in the console). A token that follows the whole account
   cannot be made here.
 - **It always ends**: `--expires-in` is required (such as `720h` or `30d`, at most 366 days).
+- **Notice**: the server emails the account the token's name, never the token itself. This uses
+  the same mail settings and notification switch as creating a token in the console. If the
+  server is stopped, it sends the queued notice when it starts.
 - **It never reaches the terminal**: it goes into the file `--out` names, made with mode 0600 and
   owned by the user who ran the command. An existing file or link is refused unless `--replace`
   is given, which replaces it through a temporary file. If the file cannot be written, the token

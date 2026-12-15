@@ -8,6 +8,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
@@ -22,8 +23,8 @@ func init() {
 }
 
 // Reference is a record a document points at: a destination (the
-// fallback, a transfer), an extension (make_call, extension status) or
-// office hours.
+// fallback, a transfer), an extension (make_call, extension status), a
+// queue (queue status) or office hours.
 type Reference struct {
 	Destination calling.Destination
 	Schedule    string
@@ -44,6 +45,10 @@ func References(doc Document) []Reference {
 		},
 		Schedule: func(id string) bool {
 			out = append(out, Reference{Schedule: id})
+			return true
+		},
+		Queue: func(id string) bool {
+			out = append(out, Reference{Destination: calling.Destination{Kind: queues.Kind, ID: id}})
 			return true
 		},
 		Flow: func(id string) bool {
@@ -148,7 +153,7 @@ func publishedNaming(ctx context.Context, q store.Querier, d calling.Destination
 
 // refuseWhilePublished refuses to delete a destination a published flow
 // points at (a transfer, the fallback, a flow it runs, an extension it
-// calls or checks), so no published flow is left pointing at nothing
+// calls or checks, a queue it checks), so no published flow is left pointing at nothing
 // (#592). Publishing a version without it, or deleting that flow, lets
 // the delete through.
 func refuseWhilePublished(ctx context.Context, tx *store.Tx, d calling.Destination) (calling.Released, error) {

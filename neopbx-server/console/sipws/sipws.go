@@ -337,7 +337,6 @@ type credentialsAnswer struct {
 func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 	pr := authn.From(r)
 	var c Credential
-	var client Client
 	var err error
 	if r.URL.Path == "/api/app/sip-credentials" {
 		if pr.App == nil {
@@ -352,14 +351,14 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 		c, err = apps.IssueApp(r.Context(), *pr.App, func(tx *store.Tx, c Credential) error {
 			if c.Created {
 				if err := auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{
-					Action: "device.client_added", TargetType: "device", TargetID: c.DeviceID,
+					Action: "device.client_added", TargetType: "device", TargetID: c.DeviceID, DepartmentID: c.DepartmentID,
 					Details: map[string]any{"name": c.DeviceName, "client_kind": c.ClientKind},
 				}); err != nil {
 					return err
 				}
 			}
 			return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{
-				Action: "app_session.sip_credentials_issued", TargetType: "device", TargetID: c.DeviceID,
+				Action: "app_session.sip_credentials_issued", TargetType: "device", TargetID: c.DeviceID, DepartmentID: c.DepartmentID,
 				Details: map[string]any{"expires_at": httpx.TimeOf(c.ExpiresAt)}})
 		})
 	} else {
@@ -367,13 +366,32 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 		if !kit.BindOptional(w, r, &in) {
 			return
 		}
-		var ok bool
-		client, ok = clientOf(r, in)
+		client, ok := clientOf(r, in)
 		if !ok {
 			routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.client_invalid", "client_invalid")
 			return
 		}
-		c, err = p.devices.Issue(r.Context(), pr.Account.ID, client)
+		c, err = p.devices.Issue(r.Context(), pr.Account.ID, client, func(tx *store.Tx, device Credential) error {
+			var writer store.Querier = tx
+			if tx == nil {
+				if p.d.Store == nil {
+					return nil
+				}
+				writer = p.d.Store
+			}
+			if device.Created && client.ID != "" {
+				if err := auditlog.Write(r.Context(), writer, authn.Actor(r), auditlog.Entry{
+					Action: "device.client_added", TargetType: "device", TargetID: device.DeviceID, DepartmentID: device.DepartmentID,
+					Details: map[string]any{"name": device.DeviceName, "client_kind": device.ClientKind},
+				}); err != nil {
+					return err
+				}
+			}
+			return auditlog.Write(r.Context(), writer, authn.Actor(r), auditlog.Entry{
+				Action: "webcaller.credentials_issued", TargetType: "device", TargetID: device.DeviceID, DepartmentID: device.DepartmentID,
+				Details: map[string]any{"expires_at": httpx.TimeOf(device.ExpiresAt)},
+			})
+		})
 	}
 	switch {
 	case errors.Is(err, ErrLimit):
@@ -391,24 +409,6 @@ func (p *Proxy) credentials(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		routeutil.Internal(w, r, "web caller credentials", err)
 		return
-	}
-	if pr.App == nil && c.Created && client.ID != "" && p.d.Store != nil {
-		if err := auditlog.Write(r.Context(), p.d.Store, authn.Actor(r), auditlog.Entry{
-			Action: "device.client_added", TargetType: "device", TargetID: c.DeviceID,
-			Details: map[string]any{"name": c.DeviceName, "client_kind": c.ClientKind},
-		}); err != nil {
-			routeutil.Internal(w, r, "web caller credentials", err)
-			return
-		}
-	}
-	if pr.App == nil && c.Issued && p.d.Store != nil {
-		if err := auditlog.Write(r.Context(), p.d.Store, authn.Actor(r), auditlog.Entry{
-			Action: "webcaller.credentials_issued", TargetType: "device", TargetID: c.DeviceID,
-			Details: map[string]any{"expires_at": httpx.TimeOf(c.ExpiresAt)},
-		}); err != nil {
-			routeutil.Internal(w, r, "web caller credentials", err)
-			return
-		}
 	}
 	host := kit.Host(r)
 	if h, _, err := net.SplitHostPort(host); err == nil {

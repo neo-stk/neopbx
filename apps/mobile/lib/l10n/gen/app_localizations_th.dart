@@ -1604,6 +1604,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxPopupMore => 'ตัวเลือกเพิ่มเติม';
 
   @override
+  String get desktopFaxPrintoutsLostOne => 'งานพิมพ์ 1 รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'งานพิมพ์ $count รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => 'งานพิมพ์ 1 รายการรออยู่';
 
   @override
@@ -1651,6 +1659,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'ผู้ดูแลระบบปิดเครื่องพิมพ์แฟกซ์แล้ว';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'เครื่องพิมพ์แฟกซ์ใช้โฟลเดอร์ที่ NeoPBX เก็บข้อมูลไม่ได้ ติดต่อผู้ดูแลระบบ';
 
   @override
   String desktopFaxStateReady(String name) {

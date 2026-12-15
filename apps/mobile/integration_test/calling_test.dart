@@ -200,7 +200,7 @@ void main() {
     );
     await waitForFinder(tester, find.byType(ActiveCallScreen));
 
-    // 4. Real two-way audio by frequency (2700 Hz mic -> B, 1550 Hz B ->
+    // 4. Real two-way audio by frequency (2200 Hz mic -> B, 1550 Hz B ->
     // speaker). The route the app shows is the device Android routes the call
     // to (dumpsys audio), at the start and after each switch from the app to a
     // route Telecom offers. The emulator offers only its speaker; a phone also
