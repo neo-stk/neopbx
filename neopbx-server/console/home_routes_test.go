@@ -1274,3 +1274,50 @@ func TestHomeNamesAnInternalNumberThatCallsTheEmergencyServices(t *testing.T) {
 		t.Errorf("number clashes after %v", em["number_clashes"])
 	}
 }
+
+// A site with its own country (P156) through the API: refused without its
+// department's own emergency line (the text says so), saved with it, and
+// listed on the Emergency calls page with that line. Once the line is
+// gone, Home has the critical item and the page lists the site without a
+// line.
+func TestASiteInAnotherCountryNeedsItsDepartmentsEmergencyLine(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	schema := newSchemaCheck(t)
+	deptID := firstDepartment(t, owner)
+	trunk := newTrunk(t, owner)
+	site := owner.do("POST", "/api/sites", map[string]any{"name": "Vienna office", "department_id": deptID}).want(t, 201, "site").data()
+	id := site["id"].(string)
+	if got := owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": "AT"}).want(t, 409, "country without a line").code(); got != "site_country_department" {
+		t.Fatalf("refusal %s", got)
+	}
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": trunk, "caller_id": "+431234567"}).want(t, 200, "department line")
+	saved := owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": "at"}).want(t, 200, "country").data()
+	schema.want(saved, "Site")
+	if saved["country"] != "AT" {
+		t.Fatalf("site %v", saved)
+	}
+	em := owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency").data()
+	schema.want(em, "Emergency")
+	sites, _ := em["sites"].([]any)
+	if len(sites) != 1 || sites[0].(map[string]any)["trunk_id"] != trunk || sites[0].(map[string]any)["country"] != "AT" {
+		t.Fatalf("sites %v", em["sites"])
+	}
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionSiteEmergencyLine]; row != nil {
+		t.Fatalf("a site with its line: %v", row)
+	}
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": "", "caller_id": ""}).want(t, 200, "no department line")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home without the line").data()
+	schema.want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionSiteEmergencyLine]
+	details, _ := row["details"].(map[string]any)
+	if row == nil || row["severity"] != overview.SeverityCritical || details["site"] != "Vienna office" || row["href"] != "/admin/lines/emergency" {
+		t.Fatalf("row %v in %v", row, h["attention"])
+	}
+	em = owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency without the line").data()
+	if sites, _ := em["sites"].([]any); len(sites) != 1 || sites[0].(map[string]any)["trunk_id"] != "" {
+		t.Fatalf("sites without the line %v", em["sites"])
+	}
+}
