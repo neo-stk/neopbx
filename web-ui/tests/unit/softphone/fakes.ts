@@ -132,6 +132,11 @@ export class FakeSession implements SipSession {
 	async replaceTrack(track: MediaStreamTrack) {
 		this.tracks.push(track);
 	}
+	/** What setMuted was told, in order */
+	mutes: boolean[] = [];
+	setMuted(muted: boolean) {
+		this.mutes.push(muted);
+	}
 	peerConnection() {
 		return this.pc as unknown as RTCPeerConnection | null;
 	}

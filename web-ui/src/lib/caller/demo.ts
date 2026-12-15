@@ -68,6 +68,9 @@ export class DemoSession implements SipSession {
 			this.emit('confirmed');
 		}, 50);
 	}
+	setMuted() {
+		// The demo sends no audio
+	}
 	hangup() {
 		this.did.push('hangup');
 	}

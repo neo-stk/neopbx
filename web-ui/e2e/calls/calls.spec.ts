@@ -125,6 +125,13 @@ test('mute sends silence', async ({ page }) => {
 	const { id, far } = await browserCalls(page, '202', 'b1');
 	await page.getByTestId('mute').check();
 	await far.do('hears-silence');
+	// Still muted after a hold and a resume: the SIP library must not
+	// turn the microphone on again behind the Mute key
+	await page.getByTestId('hold').click();
+	await expectCallState(page, id, 'held');
+	await page.getByTestId('resume').click();
+	await expectCallState(page, id, 'active');
+	await far.do('hears-silence');
 	await page.getByTestId('mute').uncheck();
 	await far.do('hears-only', { hz: BROWSER_TONE });
 	await far.do('hangup');

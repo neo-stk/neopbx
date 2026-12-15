@@ -138,11 +138,36 @@ class JsSIPSession implements SipSession {
 			pc.addEventListener('connectionstatechange', state);
 		};
 		if (rtc.connection) watch(rtc.connection);
-		rtc.on('peerconnection', (e: { peerconnection: RTCPeerConnection }) => watch(e.peerconnection));
+		rtc.on('peerconnection', (e: { peerconnection: RTCPeerConnection }) => {
+			watch(e.peerconnection);
+			this.applyMute();
+		});
 	}
 
 	answer(stream: MediaStream) {
 		this.rtc.answer({ mediaStream: stream, pcConfig: pcConfig() });
+		this.applyMute();
+	}
+
+	/**
+	 * Whether the person muted this call. JsSIP turns the sender's track
+	 * on again after a hold ends or a re-INVITE unless it knows the call
+	 * is muted, so the mute goes through its own mute().
+	 */
+	private muted = false;
+
+	setMuted(muted: boolean) {
+		this.muted = muted;
+		this.applyMute();
+	}
+
+	private applyMute() {
+		// Before the peer connection exists JsSIP has no sender to mute;
+		// the mute is applied once it does.
+		if (!this.rtc.connection) return;
+		const { audio } = this.rtc.isMuted();
+		if (this.muted && !audio) this.rtc.mute({ audio: true, video: false });
+		else if (!this.muted && audio) this.rtc.unmute({ audio: true, video: false });
 	}
 
 	hangup() {
@@ -194,7 +219,11 @@ class JsSIPSession implements SipSession {
 	async replaceTrack(track: MediaStreamTrack) {
 		const pc = this.rtc.connection;
 		const sender = pc?.getSenders().find((s) => s.track?.kind === 'audio' || s.track === null);
-		if (sender) await sender.replaceTrack(track);
+		if (!sender) return;
+		await sender.replaceTrack(track);
+		// The new track follows the call: off while muted or held
+		const hold = this.rtc.isOnHold();
+		track.enabled = !this.muted && !hold.local && !hold.remote;
 	}
 
 	peerConnection(): RTCPeerConnection | null {

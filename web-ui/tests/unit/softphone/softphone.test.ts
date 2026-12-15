@@ -362,6 +362,23 @@ describe('calls', () => {
 		expect(r.media.opened[0]!.stream.tracks[0]!.enabled).toBe(false);
 	});
 
+	// The SIP library turns the track on again when a hold ends or a call
+	// renegotiates, unless it knows the call is muted: every call, new or
+	// running, is told.
+	test('every call is told the mute, so a resume keeps it muted', async () => {
+		await registered();
+		await phone.call('202');
+		const first = r.ua().sessions[0]!;
+		expect(first.mutes).toEqual([false]);
+		phone.setMuted(true);
+		expect(first.mutes).toEqual([false, true]);
+		await phone.call('203');
+		expect(r.ua().sessions[1]!.mutes).toEqual([true]);
+		phone.setMuted(false);
+		expect(first.mutes.at(-1)).toBe(false);
+		expect(r.ua().sessions[1]!.mutes.at(-1)).toBe(false);
+	});
+
 	test('keys go out as RFC 4733 events, only while talking and only real keys', async () => {
 		await registered();
 		const id = await phone.call('202');

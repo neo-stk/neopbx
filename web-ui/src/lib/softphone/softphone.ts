@@ -690,6 +690,8 @@ export class Softphone {
 	setMuted(muted: boolean): void {
 		this.muted = muted;
 		for (const t of this.micStream?.getAudioTracks() ?? []) t.enabled = !muted;
+		// The SIP library too, or a resume turns the microphone on again
+		for (const c of this.liveCalls()) c.session.setMuted(muted);
 		this.emit();
 	}
 
@@ -741,6 +743,7 @@ export class Softphone {
 		};
 		this.calls.set(c.id, c);
 		this.order.push(c.id);
+		session.setMuted(this.muted);
 		session.on('track', (stream) => c.output.play(stream));
 		session.on('progress', (early) => {
 			if (c.state !== 'dialing' && c.state !== 'ringing_out') return;

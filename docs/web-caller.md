@@ -237,7 +237,9 @@ What it does:
   one and holds the others. Hold and resume are re-INVITEs; the far end's hold shows as
   remote_held when it sends one.
 - Mute disables the microphone track, so every call sends silence; a microphone opened while muted
-  stays muted.
+  stays muted. Every call is muted in JsSIP too (`SipSession.setMuted`), because JsSIP turns the
+  sender's track on again when a hold ends or a call renegotiates unless it knows the call is
+  muted; a track that replaces another (a device change) is off while the call is muted or held.
 - Keys go out as RFC 4733 events. A browser does not hand received RFC 4733 events to the page.
 - Blind transfer (REFER) and attended transfer (REFER with Replaces of the consultation call);
   both calls end as transferred when the far end reports success.
