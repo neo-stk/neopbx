@@ -168,14 +168,14 @@ func (c *Call) blindTransfer(x *Leg, number string, phone bool) error {
 // plannedTransfer is a blind transfer whose target is resolved and which
 // the transferring extension may make; carryOut hands the call over.
 type plannedTransfer struct {
-	c      *Call
-	x, r   *Leg
-	u      Extension
-	d      Decision
+	c    *Call
+	x, r *Leg
+	u    Extension
+	d    Decision
 	// guarded: the PartyGuards were asked before (join, for a
 	// consultation that still rings).
 	guarded bool
-	number string
+	number  string
 }
 
 // planTransfer resolves number for a blind transfer of x's call and checks
