@@ -2953,6 +2953,12 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_background_switch
+  ///
+  /// In en, this message translates to:
+  /// **'Take printouts while NeoPBX is closed'**
+  String get desktopFaxBackgroundSwitch;
+
   /// Product key mobile.desktop.fax_not_saved
   ///
   /// In en, this message translates to:
@@ -3066,6 +3072,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set up the printer'**
   String get desktopFaxSetup;
+
+  /// Product key mobile.desktop.fax_state_background_elevated
+  ///
+  /// In en, this message translates to:
+  /// **'To print in the background, restart NeoPBX without administrator rights.'**
+  String get desktopFaxStateBackgroundElevated;
+
+  /// Product key mobile.desktop.fax_state_background_ready
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is ready.'**
+  String desktopFaxStateBackgroundReady(String name);
 
   /// Product key mobile.desktop.fax_state_busy
   ///

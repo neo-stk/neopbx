@@ -31,6 +31,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     final policy = ref.watch(desktopPolicyProvider);
     final fixed = policy.value?.faxPrinter;
     final enabled = ref.watch(desktopSettingsProvider).value?.faxPrinter ?? false;
+    final background = ref.watch(desktopSettingsProvider).value?.faxBackground ?? true;
     final view = ref.watch(faxPrinterProvider);
     final controller = ref.read(faxPrinterProvider.notifier);
     final state = view.status.state;
@@ -46,6 +47,8 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       _ when !enabled => null,
       _ when view.busy => l10n.desktopFaxStateBusy,
       'ready' when view.status.move => l10n.desktopFaxStateMove(name),
+      'ready' when view.backgroundElevated && background => l10n.desktopFaxStateBackgroundElevated,
+      'ready' when view.background => l10n.desktopFaxStateBackgroundReady(name),
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
@@ -80,6 +83,20 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
                   }
                 },
         ),
+        // Printing while the app is closed (#1720): the program runs from the computer's sign-in
+        if (enabled && fixed != false)
+          LineRow(
+            key: const ValueKey('desktop-fax-background'),
+            icon: NeoIcons.signIn,
+            label: l10n.desktopFaxBackgroundSwitch,
+            switchValue: background,
+            onPressed: view.busy
+                ? null
+                : () async {
+                    await ref.read(desktopSettingsProvider.notifier).setFaxBackground(!background);
+                    await controller.backgroundChanged();
+                  },
+          ),
         if (!view.busy && admin)
           NeoButton(
             key: const ValueKey('desktop-fax-setup'),

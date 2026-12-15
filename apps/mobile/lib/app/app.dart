@@ -69,6 +69,11 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
         _handleEnrolmentLink(raw);
       case SignInReturnLink(:final uri):
         ref.read(desktopBrowserSignInProvider).complete(uri);
+      case FaxWakeLink():
+        // Something was printed while the app was closed: the window comes up, and the printouts come
+        // over from the program at sign-in and are offered (never opened or sent by themselves)
+        unawaited(ref.read(desktopWindowProvider).show());
+        ref.read(faxPrinterProvider.notifier).woken();
       case final PhoneLink link:
         // Phone links off (the person's choice or the administrator's): a
         // link the system still hands over is not taken.

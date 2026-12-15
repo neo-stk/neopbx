@@ -119,6 +119,17 @@ class _Printer implements PrinterLink {
   final PrinterWaiting? waiting;
   @override
   final int lost;
+  @override
+  bool background = false;
+  @override
+  bool backgroundElevated = false;
+  int agentQuits = 0;
+  @override
+  Future<bool> quitAgent() async {
+    agentQuits++;
+    return true;
+  }
+
   PrinterWaiting? resuming;
   final changes = StreamController<PrinterEvent>.broadcast();
   final items = <Printout>[];
@@ -242,6 +253,7 @@ Future<ProviderContainer> _desktop(
   _Popup? popup,
   ContactsRepository? contacts,
   Map<String, String> extraPrefs = const {},
+  BackgroundCommands? background,
 }) async {
   addTearDown(printer.changes.close);
   return pumpApp(
@@ -258,6 +270,7 @@ Future<ProviderContainer> _desktop(
         DesktopIntegration(platform: TargetPlatform.android, environment: const {}),
       ),
       startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+      backgroundPrinterProvider.overrideWithValue(() => background),
       if (policy != null) policyReaderProvider.overrideWithValue(policy),
       if (calls != null) currentCallProvider.overrideWith((ref) => calls),
     ],
@@ -1196,6 +1209,74 @@ void main() {
     expect(repo.sent, hasLength(1));
     expect(printer.removed, ['invoice']);
     expect(container.read(faxPrinterProvider).count, 0);
+  }, variant: linux);
+
+  testWidgets('the printer at sign-in keeps its printouts when the app quits, so nothing is asked', (tester) async {
+    final printer = _Printer()..background = true;
+    await _desktop(tester, printer, FakeFaxRepository());
+    printer.printPage('invoice');
+    await _settle(tester);
+    final quit = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    expect(find.text('Quit and discard'), findsNothing);
+    expect(await quit, AppExitResponse.exit);
+    expect(printer.removed, isEmpty);
+    expect(printer.stopped, isTrue);
+  }, variant: linux);
+
+  testWidgets('signing out of every system takes the start at sign-in away with the printer', (tester) async {
+    final printer = _Printer()
+      ..background = true
+      ..pending = 0
+      ..onSignOut = 'off';
+    final background = _Background();
+    final container = await _desktop(tester, printer, FakeFaxRepository(), background: background);
+    await _settle(tester);
+    expect(background.calls, isEmpty);
+    await container.read(phoneSystemsProvider.notifier).markSignedOut('fernhill');
+    await _settle(tester);
+    expect(background.calls, ['off']);
+  }, variant: linux);
+
+  testWidgets('Settings offer printing while the app is closed, and an elevated app says why it cannot', (
+    tester,
+  ) async {
+    final printer = _Printer()..backgroundElevated = true;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(
+      find.descendant(of: row, matching: find.textContaining('restart NeoPBX without administrator rights')),
+      findsOneWidget,
+    );
+    final background = find.byKey(const ValueKey('desktop-fax-background'));
+    expect(
+      find.descendant(of: background, matching: find.text('Take printouts while NeoPBX is closed')),
+      findsOneWidget,
+    );
+    expect(container.read(desktopSettingsProvider).value?.faxBackground, isTrue);
+    await tester.tap(background);
+    await _settle(tester);
+    expect(container.read(desktopSettingsProvider).value?.faxBackground, isFalse);
+  }, variant: linux);
+
+  testWidgets('with the printer at sign-in Settings no longer say printouts wait while the app is closed', (
+    tester,
+  ) async {
+    final printer = _Printer()..background = true;
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(find.descendant(of: row, matching: find.text('NeoPBX Fax is ready.')), findsOneWidget);
+    expect(find.textContaining('wait in the print queue'), findsNothing);
   }, variant: linux);
 
   testWidgets('native quit can be cancelled with a printout in the sender', (tester) async {
@@ -2142,4 +2223,23 @@ cat >/dev/null
       expect(container.read(faxPrinterProvider).status.state, 'off');
     }
   });
+}
+
+class _Background implements BackgroundCommands {
+  final calls = <String>[];
+
+  @override
+  Future<BackgroundStart> on() async {
+    calls.add('on');
+    return BackgroundStart.started;
+  }
+
+  @override
+  Future<bool> off() async {
+    calls.add('off');
+    return true;
+  }
+
+  @override
+  String version() => '';
 }

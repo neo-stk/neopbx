@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../../core/platform/desktop_platform.dart';
 
-/// The schemes the app always takes: setup links and the identity
-/// provider's way back.
-const appLinkSchemes = ['neopbx', 'org.neopbx.app'];
+/// The schemes the app always takes: setup links, the identity provider's
+/// way back and the fax printer's link (#1720).
+const appLinkSchemes = ['neopbx', 'org.neopbx.app', 'neopbx-fax'];
 
 /// The phone links the app takes when the person lets it (Settings).
 const phoneLinkSchemes = ['tel', 'callto', 'sip'];

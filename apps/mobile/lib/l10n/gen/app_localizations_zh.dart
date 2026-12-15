@@ -1581,6 +1581,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'NeoPBX 关闭时也接收打印';
+
+  @override
   String get desktopFaxNotSaved => '无法保存打印机设置。请重新设置打印机。';
 
   @override
@@ -1642,6 +1645,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => '设置打印机';
+
+  @override
+  String get desktopFaxStateBackgroundElevated => '如需在后台打印，请以非管理员身份重新启动 NeoPBX。';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name 已就绪。';
+  }
 
   @override
   String get desktopFaxStateBusy => '正在设置打印机';
@@ -5946,6 +5957,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'NeoPBX 關閉時也接收列印';
+
+  @override
   String get desktopFaxNotSaved => '無法儲存印表機設定。請重新設定印表機。';
 
   @override
@@ -6007,6 +6021,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxSetup => '設定印表機';
+
+  @override
+  String get desktopFaxStateBackgroundElevated => '如要在背景列印，請以非系統管理員身分重新啟動 NeoPBX。';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name 已就緒。';
+  }
 
   @override
   String get desktopFaxStateBusy => '正在設定印表機';

@@ -1597,6 +1597,9 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Afdrukken ontvangen terwijl NeoPBX gesloten is';
+
+  @override
   String get desktopFaxNotSaved => 'De printerinstellingen konden niet worden opgeslagen. Stel de printer opnieuw in.';
 
   @override
@@ -1660,6 +1663,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Printer instellen';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Start NeoPBX opnieuw zonder beheerdersrechten om op de achtergrond af te drukken.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name is klaar.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Printer wordt ingesteld';

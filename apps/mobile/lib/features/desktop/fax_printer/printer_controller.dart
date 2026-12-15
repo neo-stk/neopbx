@@ -66,17 +66,49 @@ final printerAccessProvider = FutureProvider<PrinterAccess>((ref) async {
 
 typedef StartPrinter = Future<PrinterLink?> Function({required bool wanted});
 
+/// The fax printer program's commands for its start at sign-in, for this
+/// app's install (#1720); null where the app has no printer folder.
+final backgroundPrinterProvider = Provider<BackgroundCommands? Function()>((ref) {
+  final handshake = PrinterHandshake(ref.watch(secretStoreProvider));
+  return () {
+    final directory = printerDirectory();
+    if (directory == null) return null;
+    final prefix = '${File(Platform.resolvedExecutable).parent.path}${Platform.pathSeparator}';
+    final country = WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+    return BackgroundPrinter(
+      program: '${prefix}neopbx-fax-printer${Platform.isWindows ? '.exe' : ''}',
+      directory: directory,
+      handshake: handshake,
+      args: ['--icons=${prefix}fax-printer-icons', if (LocalPrinter.letter(country)) '--media=letter'],
+    );
+  };
+});
+
 final startPrinterProvider = Provider<StartPrinter>((ref) {
   final handshake = PrinterHandshake(ref.watch(secretStoreProvider));
   return ({required wanted}) async {
     final directory = printerDirectory();
     if (directory == null) throw const PrinterFailure();
-    if (!wanted && !File('$directory${Platform.pathSeparator}state.json').existsSync()) return null;
-    return LocalPrinter.start(
-      folder: File(Platform.resolvedExecutable).parent.path,
-      directory: directory,
-      country: WidgetsBinding.instance.platformDispatcher.locale.countryCode,
-      handshake: handshake,
+    final settings = await ref.read(desktopSettingsProvider.future);
+    return choosePrinter(
+      wanted: wanted,
+      backgroundOn: settings.faxBackground,
+      hasState: File('$directory${Platform.pathSeparator}state.json').existsSync(),
+      background: ref.read(backgroundPrinterProvider)()!,
+      attach: () async {
+        final link = await LocalPrinter.attach(directory: directory, handshake: handshake);
+        return link == null ? null : (link: link as PrinterLink, version: link.version);
+      },
+      start: ({required elevated}) async {
+        final link = await LocalPrinter.start(
+          folder: File(Platform.resolvedExecutable).parent.path,
+          directory: directory,
+          country: WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+          handshake: handshake,
+        );
+        link.backgroundElevated = elevated;
+        return link;
+      },
     );
   };
 });
@@ -132,6 +164,8 @@ class PrinterView {
     this.canOpen = false,
     this.busy = false,
     this.notice,
+    this.backgroundElevated = false,
+    this.background = false,
   });
 
   final PrinterStatus status;
@@ -146,6 +180,12 @@ class PrinterView {
   final bool canOpen;
   final bool busy;
   final PrinterNotice? notice;
+
+  /// The app runs elevated: the printer ends with it instead of running from sign-in.
+  final bool backgroundElevated;
+
+  /// The printer runs from the computer's sign-in: what is printed while the app is closed opens it.
+  final bool background;
   int get count => bufferedCount ?? waiting.length + (held == null ? 0 : 1);
   bool get mayHavePrintouts => unlisted || count > 0;
 }
@@ -227,6 +267,14 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Future<bool> confirmQuit(Future<bool> Function(int? count) ask) async {
     final link = _link;
     if (link == null) return ask(state.unlisted ? null : state.count);
+    // The program at sign-in keeps its printouts when the app goes: nothing to ask
+    if (link.background) {
+      _exiting = true;
+      _link = null;
+      unawaited(_events?.cancel());
+      await link.stop();
+      return true;
+    }
     if (_resuming) return false;
     _resumeRetry?.cancel();
     try {
@@ -306,6 +354,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
       canOpen: _access.active != null && _popup == null,
       busy: _busy,
       notice: _notice,
+      backgroundElevated: _link?.backgroundElevated ?? false,
+      background: _link?.background ?? false,
     );
   }
 
@@ -435,6 +485,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _queue = PrintoutQueue();
     unawaited(_events?.cancel());
     await link.stop();
+    // The printer is out or kept with nothing in it: its start at sign-in goes with it
+    if (link.background) await ref.read(backgroundPrinterProvider)()?.off();
   }
 
   static const _moveAskedKey = 'desktop.fax_printer.move_asked';
@@ -450,6 +502,28 @@ class FaxPrinterController extends Notifier<PrinterView> {
       return false;
     }
   }
+
+  /// The setting "Take printouts while NeoPBX is closed" changed: the app
+  /// changes program once nothing waits, and not before.
+  Future<void> backgroundChanged() => _run(() async {
+    final link = _link;
+    if (link == null || _disposed) return;
+    final on = (await ref.read(desktopSettingsProvider.future)).faxBackground;
+    if (link.background == on || state.mayHavePrintouts || _queue.held != null || state.outstanding > 0) return;
+    if (link.background && !await link.quitAgent()) return;
+    _link = null;
+    _jobs = null;
+    _offerOnly.clear();
+    _boundaryNeeded = false;
+    _queue = PrintoutQueue();
+    unawaited(_events?.cancel());
+    await link.stop();
+    if (!on) await ref.read(backgroundPrinterProvider)()?.off();
+    await _apply(admin: false);
+  });
+
+  /// The program at sign-in opened the app (its link): what waits comes over.
+  void woken() => refresh();
 
   Future<void> setup() {
     final requested = _access;

@@ -1591,6 +1591,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'NeoPBX kapalıyken de çıktıları al';
+
+  @override
   String get desktopFaxNotSaved => 'Yazıcı ayarları kaydedilemedi. Yazıcıyı yeniden kurun.';
 
   @override
@@ -1653,6 +1656,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Yazıcıyı kur';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Arka planda yazdırmak için NeoPBX’i yönetici hakları olmadan yeniden başlat.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name hazır.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Yazıcı kuruluyor';

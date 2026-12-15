@@ -1590,6 +1590,9 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Přijímat výtisky, i když je NeoPBX zavřený';
+
+  @override
   String get desktopFaxNotSaved => 'Nastavení tiskárny se nepodařilo uložit. Nastavte tiskárnu znovu.';
 
   @override
@@ -1652,6 +1655,15 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Nastavit tiskárnu';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Pokud chceš tisknout na pozadí, spusť NeoPBX znovu bez oprávnění správce.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name je připravena.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Nastavuje se tiskárna';

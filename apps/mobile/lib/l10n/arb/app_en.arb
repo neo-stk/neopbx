@@ -2331,6 +2331,10 @@
       }
     }
   },
+  "desktopFaxBackgroundSwitch": "Take printouts while NeoPBX is closed",
+  "@desktopFaxBackgroundSwitch": {
+    "description": "Product key mobile.desktop.fax_background_switch"
+  },
   "desktopFaxNotSaved": "The printer settings could not be saved. Set up the printer again.",
   "@desktopFaxNotSaved": {
     "description": "Product key mobile.desktop.fax_not_saved"
@@ -2421,6 +2425,19 @@
   "desktopFaxSetup": "Set up the printer",
   "@desktopFaxSetup": {
     "description": "Product key mobile.desktop.fax_setup"
+  },
+  "desktopFaxStateBackgroundElevated": "To print in the background, restart NeoPBX without administrator rights.",
+  "@desktopFaxStateBackgroundElevated": {
+    "description": "Product key mobile.desktop.fax_state_background_elevated"
+  },
+  "desktopFaxStateBackgroundReady": "{name} is ready.",
+  "@desktopFaxStateBackgroundReady": {
+    "description": "Product key mobile.desktop.fax_state_background_ready",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "desktopFaxStateBusy": "Setting up the printer",
   "@desktopFaxStateBusy": {

@@ -1596,6 +1596,9 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Nyomatok fogadása, amikor a NeoPBX be van zárva';
+
+  @override
   String get desktopFaxNotSaved => 'A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.';
 
   @override
@@ -1658,6 +1661,15 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Nyomtató beállítása';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'A háttérben történő nyomtatáshoz indítsd újra a NeoPBX-et rendszergazdai jogosultság nélkül.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name kész.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'A nyomtató beállítása folyamatban';

@@ -1590,6 +1590,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Nhận bản in khi NeoPBX đang đóng';
+
+  @override
   String get desktopFaxNotSaved => 'Không thể lưu cài đặt máy in. Hãy thiết lập lại máy in.';
 
   @override
@@ -1653,6 +1656,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Thiết lập máy in';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Để in trong nền, hãy khởi động lại NeoPBX mà không dùng quyền quản trị viên.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name đã sẵn sàng.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Đang thiết lập máy in';

@@ -1591,6 +1591,9 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Modtag udskrifter, mens NeoPBX er lukket';
+
+  @override
   String get desktopFaxNotSaved => 'Printerindstillingerne kunne ikke gemmes. Indstil printeren igen.';
 
   @override
@@ -1654,6 +1657,15 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Opsæt printeren';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Genstart NeoPBX uden administratorrettigheder for at udskrive i baggrunden.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name er klar.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Printeren sættes op';

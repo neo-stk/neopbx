@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/platform/desktop_platform.dart';
@@ -171,6 +173,18 @@ enum PrinterQuit { pause, resume, discard }
 
 abstract interface class PrinterLink {
   bool get registered;
+
+  /// The program runs from the computer's sign-in (#1720) and outlives the
+  /// app: its printouts stay with it when the app quits.
+  bool get background;
+
+  /// The program could not run from the sign-in because the app runs
+  /// elevated; this one ends with the app.
+  bool get backgroundElevated;
+
+  /// Ends the program at sign-in when it holds no printout; false when it
+  /// holds some. A program that ends with the app: true.
+  Future<bool> quitAgent();
   PrinterWaiting? get waiting;
 
   /// Printouts the program before this one held when it ended without a decision.
@@ -195,18 +209,114 @@ class LocalPrinter implements PrinterLink {
     this._port,
     this._token,
     this.registered,
-    this.waiting,
-    this.lost,
+    this._waiting,
+    this._lost,
     this._handshake,
-    this._timeout,
-  ) {
+    this._timeout, {
+    this.version = '',
+  }) {
+    final child = _child;
+    if (child == null) return;
     unawaited(
-      _child.exitCode.then((_) {
+      child.exitCode.then((_) {
         _ended = true;
         cancelPending();
         _events?.close(force: true);
       }),
     );
+  }
+
+  /// Follows the program that runs from the computer's sign-in for
+  /// [directory] (#1720), or null when none does. The token in its
+  /// agent.json goes only to a program that first proves it knows it: an
+  /// agent.json left behind names a port anything may listen on.
+  static Future<LocalPrinter?> attach({
+    required String directory,
+    required PrinterHandshake handshake,
+    Duration timeout = const Duration(seconds: 45),
+  }) async {
+    final Map<String, Object?> info;
+    try {
+      info = jsonDecode(
+        await File('$directory${Platform.pathSeparator}agent.json').readAsString(),
+      ) as Map<String, Object?>;
+    } on Object {
+      return null;
+    }
+    final port = info['port'];
+    final token = info['token'];
+    if (port is! int || port < 1 || port > 65535 || token is! String || token.isEmpty) return null;
+    if (!await provesToken(port, token)) return null;
+    final link = LocalPrinter._(
+      null,
+      port,
+      token,
+      true,
+      null,
+      0,
+      handshake,
+      timeout,
+      version: info['version'] is String ? info['version']! as String : '',
+    );
+    link._directory = directory;
+    try {
+      final reply = await link._json('printer') as Map<String, Object?>;
+      link._waitingAtStart = printerWaiting(reply['waiting']);
+      link._lostAtStart = printerLost(reply['lost']);
+      // The program keeps the count until an app took it
+      if (link._lostAtStart > 0) await link._read('lost', (response) => response.drain<void>(), method: 'POST');
+    } on Object {
+      return null;
+    }
+    return link;
+  }
+
+  /// Asks the program on [port] to prove it knows [token] (an HMAC of a
+  /// fresh nonce at /app/proof) before anything is sent with the token.
+  static Future<bool> provesToken(int port, String token) async {
+    final random = Random.secure();
+    final nonce = [for (var i = 0; i < 16; i++) random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 3)
+      ..findProxy = (_) => 'DIRECT';
+    try {
+      final request = await client.getUrl(Uri.parse('http://127.0.0.1:$port/app/proof?nonce=$nonce'));
+      request.followRedirects = false;
+      final response = await request.close().timeout(const Duration(seconds: 3));
+      if (response.statusCode != 200) {
+        await response.drain<void>();
+        return false;
+      }
+      final body = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 3));
+      final proof = (jsonDecode(body) as Map<String, Object?>)['proof'];
+      final want = Hmac(sha256, utf8.encode(token)).convert(utf8.encode('neopbx-fax-printer proof\n$nonce')).toString();
+      if (proof is! String || proof.length != want.length) return false;
+      var diff = 0;
+      for (var i = 0; i < want.length; i++) {
+        diff |= proof.codeUnitAt(i) ^ want.codeUnitAt(i);
+      }
+      return diff == 0;
+    } on Object {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<bool> quitAgent() async {
+    if (_child != null) return true;
+    try {
+      await _read('agent/quit', (response) => response.drain<void>(), method: 'POST');
+    } on PrinterFailure {
+      return false;
+    }
+    await stop();
+    for (var i = 0; i < 100; i++) {
+      if (!File('$_directory${Platform.pathSeparator}agent.json').existsSync()) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return false;
   }
 
   static Future<LocalPrinter> start({
@@ -269,16 +379,32 @@ class LocalPrinter implements PrinterLink {
     throw const PrinterFailure();
   }
 
-  final Process _child;
+  final Process? _child;
   final int _port;
   final String _token;
   final PrinterHandshake _handshake;
   @override
   final bool registered;
+  final PrinterWaiting? _waiting;
+  PrinterWaiting? _waitingAtStart;
   @override
-  final PrinterWaiting? waiting;
+  PrinterWaiting? get waiting => _waiting ?? _waitingAtStart;
+  final int _lost;
+  int _lostAtStart = 0;
   @override
-  final int lost;
+  int get lost => _lost + _lostAtStart;
+
+  /// The build of the program at sign-in this link follows ('' otherwise).
+  final String version;
+  String _directory = '';
+
+  @override
+  bool get background => _child == null;
+  @override
+  bool backgroundElevated = false;
+
+  /// The paper of a country that prints on Letter.
+  static bool letter(String? country) => _letter.contains(country);
   final Duration _timeout;
   final _pending = <Completer<Never>>{};
   HttpClient? _events;
@@ -306,13 +432,16 @@ class LocalPrinter implements PrinterLink {
     }
   }
 
+  /// Stops following the program; one this link started ends with it, the
+  /// program at sign-in runs on.
   @override
   Future<void> stop() async {
     if (_ended) return;
     _ended = true;
     cancelPending();
     _events?.close(force: true);
-    await _close(_child);
+    final child = _child;
+    if (child != null) await _close(child);
   }
 
   Future<HttpClientResponse> _request(
@@ -342,7 +471,7 @@ class LocalPrinter implements PrinterLink {
     String path,
     Future<Result> Function(HttpClientResponse) consume, {
     String method = 'GET',
-    Map<String, bool>? body,
+    Map<String, Object>? body,
   }) async {
     if (_ended) throw const PrinterFailure();
     final client = _client();
@@ -466,4 +595,130 @@ class LocalPrinter implements PrinterLink {
 
   @override
   Future<void> delete(String id) => _read('printouts/$id', (response) => response.drain<void>(), method: 'DELETE');
+}
+
+enum BackgroundStart { started, elevated, notInstalled, failed }
+
+/// The commands of the fax printer program for its start at the computer's
+/// sign-in (#1720, docs/desktop-fax.md): the program itself writes the
+/// sign-in entry, keeps the queue's secret in the system's key store and
+/// refuses to run elevated.
+/// What [choosePrinter] needs of the program's sign-in commands.
+abstract interface class BackgroundCommands {
+  Future<BackgroundStart> on();
+  Future<bool> off();
+  String version();
+}
+
+/// Which printer program the app uses (#1720, docs/desktop-fax.md): the
+/// one at sign-in when it runs; one of another build or with the setting
+/// off goes when it holds nothing, else the app follows it still. With the
+/// setting on the app starts one at sign-in; elevated, or on macOS from
+/// outside Applications, the printer ends with the app instead.
+Future<PrinterLink?> choosePrinter({
+  required bool wanted,
+  required bool backgroundOn,
+  required bool hasState,
+  required BackgroundCommands background,
+  required Future<({PrinterLink link, String version})?> Function() attach,
+  required Future<PrinterLink> Function({required bool elevated}) start,
+}) async {
+  final attached = await attach();
+  if (attached != null) {
+    final own = background.version();
+    final replace = !backgroundOn || (wanted && own.isNotEmpty && attached.version != own);
+    if (!replace || !await attached.link.quitAgent()) return attached.link;
+    if (!backgroundOn) await background.off();
+  }
+  if (!wanted && !hasState) return null;
+  var elevated = false;
+  if (wanted && backgroundOn) {
+    switch (await background.on()) {
+      case BackgroundStart.started:
+        final started = await attach();
+        if (started != null) return started.link;
+        await background.off();
+      case BackgroundStart.elevated:
+        elevated = true;
+      case BackgroundStart.notInstalled:
+        // macOS: the entry comes at a start from Applications
+        break;
+      case BackgroundStart.failed:
+        await background.off();
+    }
+  }
+  return start(elevated: elevated);
+}
+
+class BackgroundPrinter implements BackgroundCommands {
+  BackgroundPrinter({required this.program, required this.directory, required this.handshake, this.args = const []});
+
+  final String program;
+  final String directory;
+  final PrinterHandshake handshake;
+
+  /// The paper and the icons, as the app starts the program itself.
+  final List<String> args;
+
+  /// Adds the start at sign-in and starts the program now.
+  @override
+  Future<BackgroundStart> on() async {
+    final Process child;
+    try {
+      child = await Process.start(program, ['background', 'on', '--from-stdin', '--dir', directory, ...args]);
+    } on Object {
+      return BackgroundStart.failed;
+    }
+    unawaited(child.stdout.drain<void>());
+    unawaited(child.stderr.drain<void>());
+    try {
+      await handshake.start(child.stdin);
+      await child.stdin.close();
+    } on PrinterStoreFailure {
+      child.kill();
+      rethrow;
+    } on Object {
+      // The exit code says what happened
+    }
+    final int code;
+    try {
+      code = await child.exitCode.timeout(const Duration(seconds: 75));
+    } on Object {
+      child.kill();
+      return BackgroundStart.failed;
+    }
+    return switch (code) {
+      0 => BackgroundStart.started,
+      4 => BackgroundStart.elevated,
+      5 => BackgroundStart.notInstalled,
+      _ => BackgroundStart.failed,
+    };
+  }
+
+  /// Ends an idle program at sign-in, removes the entry and its copy of the
+  /// queue's secret; false when it holds printouts or failed.
+  @override
+  Future<bool> off() async {
+    try {
+      final result = await Process.run(program, [
+        'background',
+        'off',
+        '--dir',
+        directory,
+      ]).timeout(const Duration(seconds: 75));
+      return result.exitCode == 0;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// This app's build of the program, as agent.json names it.
+  @override
+  String version() {
+    try {
+      return sha256.convert(File(program).readAsBytesSync()).toString().substring(0, 16);
+    } on Object {
+      return '';
+    }
+  }
 }

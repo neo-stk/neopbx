@@ -1592,6 +1592,9 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Ota tulosteet vastaan, kun NeoPBX on suljettu';
+
+  @override
   String get desktopFaxNotSaved => 'Tulostimen asetuksia ei voitu tallentaa. Määritä tulostin uudelleen.';
 
   @override
@@ -1655,6 +1658,15 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Ota tulostin käyttöön';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Jos haluat tulostaa taustalla, käynnistä NeoPBX uudelleen ilman järjestelmänvalvojan oikeuksia.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name on valmis.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Tulostinta otetaan käyttöön';

@@ -1588,6 +1588,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'استقبال المطبوعات أثناء إغلاق NeoPBX';
+
+  @override
   String get desktopFaxNotSaved => 'تعذّر حفظ إعدادات الطابعة. أعد إعداد الطابعة.';
 
   @override
@@ -1650,6 +1653,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'إعداد الطابعة';
+
+  @override
+  String get desktopFaxStateBackgroundElevated => 'للطباعة في الخلفية، أعد تشغيل NeoPBX دون صلاحيات المسؤول.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name جاهزة.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'جارٍ إعداد الطابعة';

@@ -1586,6 +1586,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'รับงานพิมพ์ขณะที่ NeoPBX ปิดอยู่';
+
+  @override
   String get desktopFaxNotSaved => 'บันทึกการตั้งค่าเครื่องพิมพ์ไม่ได้ โปรดตั้งค่าเครื่องพิมพ์อีกครั้ง';
 
   @override
@@ -1647,6 +1650,15 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'ตั้งค่าเครื่องพิมพ์';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'หากต้องการพิมพ์ในเบื้องหลัง ให้เปิด NeoPBX ใหม่โดยไม่ใช้สิทธิ์ผู้ดูแลระบบ';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name พร้อมแล้ว';
+  }
 
   @override
   String get desktopFaxStateBusy => 'กำลังตั้งค่าเครื่องพิมพ์';

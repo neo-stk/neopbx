@@ -1595,6 +1595,9 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Primește tipăriturile cât timp NeoPBX este închis';
+
+  @override
   String get desktopFaxNotSaved => 'Nu s-au putut salva setările imprimantei. Configurează din nou imprimanta.';
 
   @override
@@ -1658,6 +1661,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Configurează imprimanta';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Pentru a imprima în fundal, repornește NeoPBX fără drepturi de administrator.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name este gata.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Se configurează imprimanta';

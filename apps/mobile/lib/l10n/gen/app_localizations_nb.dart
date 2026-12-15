@@ -1590,6 +1590,9 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'Ta imot utskrifter mens NeoPBX er lukket';
+
+  @override
   String get desktopFaxNotSaved => 'Skriverinnstillingene kunne ikke lagres. Sett opp skriveren på nytt.';
 
   @override
@@ -1653,6 +1656,15 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => 'Sett opp skriveren';
+
+  @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Start NeoPBX på nytt uten administratorrettigheter for å skrive ut i bakgrunnen.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name er klar.';
+  }
 
   @override
   String get desktopFaxStateBusy => 'Setter opp skriveren';

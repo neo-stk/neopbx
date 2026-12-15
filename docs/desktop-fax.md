@@ -11,13 +11,13 @@ PDF driver writing into the account's folder, and Windows' own PDF renderer draw
 The printer is a program of its own, `neopbx-fax-printer` (`neopbx-server/cmd/neopbx-fax-printer`,
 package `neopbx-server/faxprinter`), written in Go without Electron or Node. Flutter hands its
 printouts directly to its own sender; only Electron needs a bridge to the web caller. Each app
-ships the program next to itself and starts it. In the installed Electron app on Linux and macOS
-the program runs from the account's sign-in for as long as the account has a fax queue, and every
-print waits held in the queue until that program releases it to itself for an app (P149);
-**Open NeoPBX when something is printed** (on by default) decides whether a print opens it.
-On Windows that setting decides whether the program runs from sign-in at all. With it
-off on Windows, and in the native app, the program stops on a normal quit once the app has dealt
-with every printout it accepted.
+ships the program next to itself and starts it. In both installed apps, **Open NeoPBX when
+something is printed** is on by default. On Linux and macOS the program runs from the account's
+sign-in for as long as the account has a fax queue, and every print waits held in the queue until
+that program releases it to itself for an app (P149); the setting decides whether a print opens
+the app. On Windows that setting decides whether the program runs from sign-in at all. Both apps
+use the same program at sign-in, its link and its proof. With the setting off on Windows the
+program stops on a normal quit once the app has dealt with every printout it accepted.
 
 | Part | What it is |
 |---|---|
@@ -223,7 +223,8 @@ What the native app does:
 - run `neopbx-fax-printer remove` when uninstalled on Windows (not on an update); on Linux the
   deb and rpm remove the computer's fax queues. The AppImage and macOS have no uninstall hook.
 
-In Electron the Windows uninstaller also takes out the sign-in entry and stops the background program.
+The Windows uninstallers of both apps run `remove --discard`: it also takes out the sign-in entry
+and ends the program at sign-in, with the printouts it holds.
 
 Everything else stays in the program.
 
@@ -357,8 +358,7 @@ and treats a known zero as empty. No timer turns a waiting printout into a new o
 app. Without a count or a marker, Electron treats printouts in the first 45 seconds after startup
 and in the 20 seconds after each of them as waiting ones.
 
-In the native app, printing while the app is closed leaves the job in the system queue until
-the app starts. In Electron, printing while the app is closed opens it and offers the printout. The printer
+Printing while the app is closed opens it and offers the printout, in both apps. The printer
 program runs from the account's sign-in for that, as the account and never elevated, and takes
 no printout while no app follows its channel, so the job waits in the computer's print queue,
 and it opens the app through its link `neopbx-fax://printouts` with the system's
@@ -540,7 +540,9 @@ All of this is NeoPBX's own code under AGPL-3.0; no tool of the computer is call
 
 ## Settings and policy
 
-In the native app, **Settings → Fax → Fax printer** is on by default. In Electron, **Settings →
+In the native app, **Settings → Fax → Fax printer** is on by default, and below it **Open
+NeoPBX when something is printed**, on by default too; the administrator's `fax_printer` policy
+wins over both. In Electron, **Settings →
 Fax printer** offers **Send faxes from any program with the printer NeoPBX Fax** and, in an
 installed app with its default profile, **Open NeoPBX when something is printed**. Both switches
 are on by default. Below the settings one

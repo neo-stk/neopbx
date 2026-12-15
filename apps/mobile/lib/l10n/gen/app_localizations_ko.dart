@@ -1581,6 +1581,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundSwitch => 'NeoPBX가 닫혀 있을 때도 인쇄물 받기';
+
+  @override
   String get desktopFaxNotSaved => '프린터 설정을 저장하지 못했습니다. 프린터를 다시 설정하세요.';
 
   @override
@@ -1642,6 +1645,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopFaxSetup => '프린터 설정';
+
+  @override
+  String get desktopFaxStateBackgroundElevated => '백그라운드에서 인쇄하려면 관리자 권한 없이 NeoPBX를 다시 시작하세요.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name이 준비되었습니다.';
+  }
 
   @override
   String get desktopFaxStateBusy => '프린터를 설정하는 중';
