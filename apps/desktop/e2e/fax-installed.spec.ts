@@ -501,7 +501,10 @@ test('Windows: a print of the system that lands in the spool folder is deleted a
 		// The next start deletes the file nobody released and says so once
 		await browser.close().catch(() => undefined);
 		child.kill();
-		await new Promise((r) => setTimeout(r, 5000));
+		// The printer program ends once the app is gone; until then it holds the system's print too
+		await expect
+			.poll(() => Number(ps("@(Get-Process -Name 'neopbx-fax-printer' -ErrorAction SilentlyContinue).Count").trim()), { timeout: 60_000 })
+			.toBe(0);
 		fs.mkdirSync(ownSpool(), { recursive: true });
 		systemPrint();
 		await expect.poll(() => fs.existsSync(own), { timeout: 120_000 }).toBe(true);
