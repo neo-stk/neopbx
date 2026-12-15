@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -126,6 +126,8 @@ class PushService {
   StreamSubscription<AppDevice>? _devicesSub;
   tc.PushTokens? _tokens;
   bool _disposed = false;
+  // The alert wakes the notification settings turned off, sorted.
+  List<String> _alertsOff = const [];
 
   static String stateKey(String systemId) => 'push.$systemId';
 
@@ -201,6 +203,19 @@ class PushService {
     await _calls.setPushServerIds(ids);
   }
 
+  /// The alert wakes the notification settings turned off (`message`,
+  /// `voicemail`, `fax`). A change registers again with every signed-in
+  /// phone system, so the server stops or starts sending them (#1527).
+  void setAlertsOff(Iterable<String> kinds) {
+    final next = kinds.toSet().toList()..sort();
+    if (_disposed || listEquals(next, _alertsOff)) return;
+    _alertsOff = List.unmodifiable(next);
+    _registered.clear();
+    for (final id in _signedIn) {
+      unawaited(_sync(id));
+    }
+  }
+
   void _setTokens(tc.PushTokens tokens) {
     if (_tokens == tokens) return;
     _tokens = tokens;
@@ -215,11 +230,11 @@ class PushService {
     if (t == null) return const [];
     return [
       if (t.fcmToken case final token? when token.isNotEmpty)
-        PushRegistration(platform: 'android', token: token, deviceCredential: credential),
+        PushRegistration(platform: 'android', token: token, deviceCredential: credential, alertsOff: _alertsOff),
       if (t.voipToken case final token? when token.isNotEmpty)
-        PushRegistration(platform: 'ios_voip', token: token, deviceCredential: credential),
+        PushRegistration(platform: 'ios_voip', token: token, deviceCredential: credential, alertsOff: _alertsOff),
       if (t.alertToken case final token? when token.isNotEmpty)
-        PushRegistration(platform: 'ios_alert', token: token, deviceCredential: credential),
+        PushRegistration(platform: 'ios_alert', token: token, deviceCredential: credential, alertsOff: _alertsOff),
     ];
   }
 
