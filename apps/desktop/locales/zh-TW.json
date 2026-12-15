@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "管理員已關閉傳真印表機。",
 	"desktop.fax_state_busy": "正在設定印表機",
 	"desktop.fax_state_storage_error": "NeoPBX 無法儲存印表機設定的變更。請重新設定印表機。",
-	"desktop.fax_state_failed": "無法設定印表機：{reason}"
+	"desktop.fax_state_failed": "無法設定傳真印表機。請再試一次；如果還是不行，請重新啟動電腦後再試一次。",
+	"desktop.fax_state_set_up_again": "需要管理員重新設定傳真印表機。",
+	"desktop.fax_state_name_taken": "這台電腦上的另一台印表機已經使用傳真印表機的名稱。管理員先將它重新命名或移除，再設定傳真印表機。"
 }

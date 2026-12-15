@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",
 	"desktop.fax_state_busy": "Đang thiết lập máy in",
 	"desktop.fax_state_storage_error": "NeoPBX không thể lưu thay đổi trong cài đặt máy in. Hãy thiết lập lại máy in.",
-	"desktop.fax_state_failed": "Không thể thiết lập máy in: {reason}"
+	"desktop.fax_state_failed": "Không thể thiết lập máy in fax. Hãy thử lại; nếu vẫn không được, hãy khởi động lại máy tính và thử thêm một lần nữa.",
+	"desktop.fax_state_set_up_again": "Quản trị viên cần thiết lập lại máy in fax.",
+	"desktop.fax_state_name_taken": "Một máy in khác trên máy tính này đã dùng tên của máy in fax. Quản trị viên đổi tên hoặc gỡ máy in đó, rồi thiết lập máy in fax."
 }

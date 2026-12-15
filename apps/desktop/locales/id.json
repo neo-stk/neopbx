@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Administrator Anda mematikan printer faks.",
 	"desktop.fax_state_busy": "Menyiapkan printer",
 	"desktop.fax_state_storage_error": "NeoPBX tidak dapat menyimpan perubahan pengaturan printer. Siapkan ulang printer.",
-	"desktop.fax_state_failed": "Printer tidak dapat disiapkan: {reason}"
+	"desktop.fax_state_failed": "Printer faks tidak dapat disiapkan. Coba lagi; jika tidak berhasil, mulai ulang komputer dan coba sekali lagi.",
+	"desktop.fax_state_set_up_again": "Printer faks perlu disiapkan ulang oleh administrator.",
+	"desktop.fax_state_name_taken": "Printer lain di komputer ini sudah memakai nama printer faks. Administrator mengganti namanya atau menghapusnya, lalu menyiapkan printer faks."
 }

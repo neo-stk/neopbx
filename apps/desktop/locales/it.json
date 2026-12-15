@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Il tuo amministratore ha disattivato la stampante fax.",
 	"desktop.fax_state_busy": "Configurazione della stampante",
 	"desktop.fax_state_storage_error": "NeoPBX non ha potuto salvare le modifiche alle impostazioni della stampante. Configurala di nuovo.",
-	"desktop.fax_state_failed": "Non è stato possibile configurare la stampante: {reason}"
+	"desktop.fax_state_failed": "Non è stato possibile configurare la stampante fax. Riprova; se non basta, riavvia il computer e riprova.",
+	"desktop.fax_state_set_up_again": "La stampante fax deve essere configurata di nuovo da un amministratore.",
+	"desktop.fax_state_name_taken": "Un'altra stampante di questo computer ha già il nome della stampante fax. Un amministratore la rinomina o la rimuove, poi configura la stampante fax."
 }

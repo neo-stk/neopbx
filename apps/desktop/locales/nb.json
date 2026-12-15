@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Administratoren har slått av faksskriveren.",
 	"desktop.fax_state_busy": "Setter opp skriveren",
 	"desktop.fax_state_storage_error": "NeoPBX kunne ikke lagre endringene i skriverinnstillingene. Sett opp skriveren på nytt.",
-	"desktop.fax_state_failed": "Skriveren kunne ikke settes opp: {reason}"
+	"desktop.fax_state_failed": "Faksskriveren kunne ikke settes opp. Prøv igjen; hjelper ikke det, start datamaskinen på nytt og prøv en gang til.",
+	"desktop.fax_state_set_up_again": "En administrator må sette opp faksskriveren på nytt.",
+	"desktop.fax_state_name_taken": "En annen skriver på denne datamaskinen har allerede navnet til faksskriveren. En administrator gir den nytt navn eller fjerner den og setter deretter opp faksskriveren."
 }

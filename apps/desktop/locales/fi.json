@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",
 	"desktop.fax_state_busy": "Tulostinta otetaan käyttöön",
 	"desktop.fax_state_storage_error": "NeoPBX ei voinut tallentaa tulostimen asetusten muutoksia. Määritä tulostin uudelleen.",
-	"desktop.fax_state_failed": "Tulostinta ei voitu ottaa käyttöön: {reason}"
+	"desktop.fax_state_failed": "Faksitulostinta ei voitu ottaa käyttöön. Yritä uudelleen; jos se ei auta, käynnistä tietokone uudelleen ja yritä vielä kerran.",
+	"desktop.fax_state_set_up_again": "Järjestelmänvalvojan on otettava faksitulostin käyttöön uudelleen.",
+	"desktop.fax_state_name_taken": "Toisella tämän tietokoneen tulostimella on jo faksitulostimen nimi. Järjestelmänvalvoja nimeää sen uudelleen tai poistaa sen ja ottaa sitten faksitulostimen käyttöön."
 }

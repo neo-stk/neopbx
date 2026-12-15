@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Yöneticin faks yazıcısını kapattı.",
 	"desktop.fax_state_busy": "Yazıcı kuruluyor",
 	"desktop.fax_state_storage_error": "NeoPBX yazıcı ayarlarındaki değişiklikleri kaydedemedi. Yazıcıyı yeniden kurun.",
-	"desktop.fax_state_failed": "Yazıcı kurulamadı: {reason}"
+	"desktop.fax_state_failed": "Faks yazıcısı kurulamadı. Yeniden dene; işe yaramazsa bilgisayarı yeniden başlat ve bir kez daha dene.",
+	"desktop.fax_state_set_up_again": "Faks yazıcısının bir yönetici tarafından yeniden kurulması gerekiyor.",
+	"desktop.fax_state_name_taken": "Bu bilgisayardaki başka bir yazıcı zaten faks yazıcısının adını taşıyor. Bir yönetici onu yeniden adlandırır veya kaldırır, ardından faks yazıcısını kurar."
 }

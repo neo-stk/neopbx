@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "A rendszergazda kikapcsolta a faxnyomtatót.",
 	"desktop.fax_state_busy": "A nyomtató beállítása folyamatban",
 	"desktop.fax_state_storage_error": "A NeoPBX nem tudta menteni a nyomtató beállításainak módosítását. Állítsd be újra a nyomtatót.",
-	"desktop.fax_state_failed": "A nyomtatót nem sikerült beállítani: {reason}"
+	"desktop.fax_state_failed": "A faxnyomtatót nem sikerült beállítani. Próbáld újra; ha ez nem segít, indítsd újra a számítógépet, és próbáld meg még egyszer.",
+	"desktop.fax_state_set_up_again": "Egy rendszergazdának újra be kell állítania a faxnyomtatót.",
+	"desktop.fax_state_name_taken": "A számítógép egy másik nyomtatója már a faxnyomtató nevét viseli. Egy rendszergazda átnevezi vagy eltávolítja, majd beállítja a faxnyomtatót."
 }

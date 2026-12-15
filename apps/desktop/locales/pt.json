@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "O seu administrador desativou a impressora de fax.",
 	"desktop.fax_state_busy": "A configurar a impressora",
 	"desktop.fax_state_storage_error": "O NeoPBX não conseguiu salvar as alterações nas configurações da impressora. Configure a impressora novamente.",
-	"desktop.fax_state_failed": "Não foi possível configurar a impressora: {reason}"
+	"desktop.fax_state_failed": "Não foi possível configurar a impressora de fax. Tenta outra vez; se não resultar, reinicia o computador e tenta de novo.",
+	"desktop.fax_state_set_up_again": "A impressora de fax tem de ser configurada de novo por um administrador.",
+	"desktop.fax_state_name_taken": "Outra impressora deste computador já tem o nome da impressora de fax. Um administrador muda-lhe o nome ou remove-a e depois configura a impressora de fax."
 }

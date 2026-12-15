@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
 	"desktop.fax_state_busy": "Installation de l'imprimante",
 	"desktop.fax_state_storage_error": "NeoPBX n’a pas pu enregistrer les modifications des paramètres de l’imprimante. Configurez-la de nouveau.",
-	"desktop.fax_state_failed": "L'imprimante n'a pas pu être installée : {reason}"
+	"desktop.fax_state_failed": "L'imprimante fax n'a pas pu être installée. Réessaie ; si cela ne suffit pas, redémarre l'ordinateur et réessaie.",
+	"desktop.fax_state_set_up_again": "L'imprimante fax doit être réinstallée par un administrateur.",
+	"desktop.fax_state_name_taken": "Une autre imprimante de cet ordinateur porte déjà le nom de l'imprimante fax. Un administrateur la renomme ou la supprime, puis installe l'imprimante fax."
 }

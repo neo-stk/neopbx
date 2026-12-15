@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Správce faxovou tiskárnu vypnul.",
 	"desktop.fax_state_busy": "Nastavuje se tiskárna",
 	"desktop.fax_state_storage_error": "Změny nastavení tiskárny se nepodařilo uložit. Nastav tiskárnu znovu.",
-	"desktop.fax_state_failed": "Tiskárnu se nepodařilo nastavit: {reason}"
+	"desktop.fax_state_failed": "Faxovou tiskárnu se nepodařilo nastavit. Zkus to znovu; pokud to nepomůže, restartuj počítač a zkus to ještě jednou.",
+	"desktop.fax_state_set_up_again": "Správce musí faxovou tiskárnu nastavit znovu.",
+	"desktop.fax_state_name_taken": "Jiná tiskárna na tomto počítači už má název faxové tiskárny. Správce ji přejmenuje nebo odebere a pak faxovou tiskárnu nastaví."
 }

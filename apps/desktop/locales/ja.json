@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "管理者がファクスプリンターをオフにしました。",
 	"desktop.fax_state_busy": "プリンターを設定しています",
 	"desktop.fax_state_storage_error": "プリンター設定の変更を保存できませんでした。もう一度プリンターを設定してください。",
-	"desktop.fax_state_failed": "プリンターを設定できませんでした: {reason}"
+	"desktop.fax_state_failed": "FAX プリンターを設定できませんでした。もう一度試してください。それでもうまくいかない場合は、コンピューターを再起動してからもう一度試してください。",
+	"desktop.fax_state_set_up_again": "FAX プリンターを管理者がもう一度設定する必要があります。",
+	"desktop.fax_state_name_taken": "このコンピューターの別のプリンターが、すでに FAX プリンターの名前を使っています。管理者がその名前を変えるか削除してから、FAX プリンターを設定します。"
 }

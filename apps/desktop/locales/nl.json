@@ -126,5 +126,7 @@
 	"desktop.fax_state_policy_off": "Je beheerder heeft de faxprinter uitgeschakeld.",
 	"desktop.fax_state_busy": "Printer wordt ingesteld",
 	"desktop.fax_state_storage_error": "NeoPBX kon de gewijzigde printerinstellingen niet opslaan. Stel de printer opnieuw in.",
-	"desktop.fax_state_failed": "De printer kon niet worden ingesteld: {reason}"
+	"desktop.fax_state_failed": "De faxprinter kon niet worden ingesteld. Probeer het opnieuw; helpt dat niet, start de computer dan opnieuw op en probeer het nog eens.",
+	"desktop.fax_state_set_up_again": "Een beheerder moet de faxprinter opnieuw instellen.",
+	"desktop.fax_state_name_taken": "Een andere printer op deze computer heeft al de naam van de faxprinter. Een beheerder geeft die een andere naam of verwijdert hem en stelt dan de faxprinter in."
 }

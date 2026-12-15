@@ -4,7 +4,7 @@
  */
 
 import type { HotkeyAction, HotkeyError } from '../hotkey.ts';
-import { faxSetupAction, type FaxPrinterStatus } from '../fax/fax-view.ts';
+import { faxSetupAction, faxStateText, type FaxPrinterStatus } from '../fax/fax-view.ts';
 import { appApi, setUpTexts, type AppSettings, type CheckResult } from './app-api.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -197,38 +197,12 @@ async function main(): Promise<void> {
 	};
 
 	/** The fax printer's state in one sentence, and the one action that fixes it */
-	const FAX_STATE_KEY = {
-		'background-elevated': 'desktop.fax_state_background_elevated',
-		missing: 'desktop.fax_state_missing',
-		'needs-admin': 'desktop.fax_state_needs_admin',
-		'port-taken': 'desktop.fax_state_port_taken',
-		'no-spooler': 'desktop.fax_state_no_spooler',
-		'profile-mismatch': 'desktop.fax_state_profile_mismatch',
-		'signed-out': 'desktop.fax_state_signed_out',
-		'policy-off': 'desktop.fax_state_policy_off',
-		'storage-error': 'desktop.fax_state_storage_error',
-		busy: 'desktop.fax_state_busy'
-	} as const;
 	const renderFax = (st: FaxPrinterStatus) => {
 		const box = $<HTMLInputElement>('fax-printer');
 		box.disabled = st.state === 'policy-off';
 		if (st.state === 'policy-off') box.checked = false;
-		const text =
-			st.state === 'ready'
-				? tr(st.move ? 'desktop.fax_state_move' : st.background ? 'desktop.fax_state_background_ready' : 'desktop.fax_state_ready', { name: st.name })
-				: st.state === 'set-up-again'
-					? tr('desktop.fax_state_move', { name: st.name })
-				: st.state === 'stuck'
-					? tr('desktop.fax_state_stuck', { name: st.name })
-					: st.state === 'kept'
-						? tr('desktop.fax_state_kept', { name: st.name })
-						: st.state === 'elsewhere'
-							? tr('desktop.fax_state_elsewhere', { host: st.host })
-						: st.state === 'failed'
-							? tr('desktop.fax_state_failed', { reason: st.message || '-' })
-							: st.state === 'off'
-								? ''
-								: tr(FAX_STATE_KEY[st.state]);
+		const said = faxStateText(st);
+		const text = said ? tr(said[0], said[1]) : '';
 		$('fax-state').textContent = text;
 		const action = faxSetupAction(st);
 		$('fax-setup').hidden = action === null;
