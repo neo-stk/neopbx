@@ -8,10 +8,13 @@
 #
 # Usage: run.sh [go test flags...]     for example: run.sh -count=20 -failfast
 #
-# CALLS_PART splits the run in three for CI, whose job runs them side by
-# side (#1465, #1389): "fax" runs only the fax tests (package
+# CALLS_PART splits the run in four for CI, whose job runs them side by
+# side (#1465, #1389, #1499): "fax" runs only the fax tests (package
 # calls/faxcalls), "tryout" only the comparison of every try-out with a real
-# call (each case brings its own phone system), "rest" everything else.
+# call (each case brings its own phone system), "slow" the five call tests
+# that took a third of the package's time (the connection tests against the
+# carrier simulator and the real network, the slow provider, the incoming
+# paths), "rest" everything else.
 # Unset runs all of it.
 #
 # The image is NEOPBX_ASTERISK_IMAGE, by default neopbx-asterisk:dev
@@ -24,6 +27,7 @@ export NEOPBX_ASTERISK_IMAGE=${NEOPBX_ASTERISK_IMAGE:-neopbx-asterisk:dev}
 go=${GO:-go}
 part=${CALLS_PART:-}
 tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
+slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying)$'
 
 case "$part" in
 fax)
@@ -32,9 +36,12 @@ fax)
 tryout)
 	exec "$go" test -race -count=1 -tags calls -run "$tryout" "$@" ./calls/
 	;;
+slow)
+	exec "$go" test -race -count=1 -tags calls -run "$slow" "$@" ./calls/
+	;;
 rest | "") ;;
 *)
-	echo "run.sh: CALLS_PART is fax, tryout, rest or unset, not $part" >&2
+	echo "run.sh: CALLS_PART is fax, tryout, slow, rest or unset, not $part" >&2
 	exit 2
 	;;
 esac
@@ -43,7 +50,7 @@ calls=$("$go" list -tags calls ./calls/...)
 skip=()
 if [ "$part" = rest ]; then
 	calls=$(echo "$calls" | grep -v '/calls/faxcalls$')
-	skip=(-skip "$tryout")
+	skip=(-skip "$tryout|$slow")
 fi
 # shellcheck disable=SC2086 # one package per word
 "$go" test -race -count=1 -tags calls "${skip[@]}" "$@" $calls ./carriersim/... ./provisioning/...

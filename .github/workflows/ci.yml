@@ -602,7 +602,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [rest, fax, tryout]
+        part: [rest, fax, tryout, slow]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: false
     permissions:
