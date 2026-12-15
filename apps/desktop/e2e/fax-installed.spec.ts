@@ -146,7 +146,9 @@ function adminPrint(name: string): string {
 }
 /** Windows: pauses or resumes a printer's whole queue, as an administrator. */
 function pausePrinter(name: string, pause: boolean): void {
-	ps(`Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='${name.replace(/'/g, "''")}'") -MethodName ${pause ? 'Pause' : 'Resume'} | Out-Null`);
+	// Windows answers a refused pause or resume with a code, not an error
+	const code = ps(`(Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='${name.replace(/'/g, "''")}'") -MethodName ${pause ? 'Pause' : 'Resume'}).ReturnValue`).trim();
+	if (code !== '0') throw new Error(`${pause ? 'pausing' : 'resuming'} ${name}: ${code}`);
 }
 const jobsIn = (name: string) => Number(ps(`@(Get-PrintJob -PrinterName '${name.replace(/'/g, "''")}' -ErrorAction SilentlyContinue).Count`).trim());
 
@@ -223,6 +225,8 @@ test.beforeAll(async () => {
 	fs.writeFileSync(path.join(work, 'offer.pdf'), testPdf(2));
 	fs.writeFileSync(path.join(work, 'offer.txt'), ['Fernhill IT', '', 'Offer for Hotel am See', '', ...Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
 	if (win) {
+		// The spooler's own record of each job, read when a printout does not arrive
+		ps('wevtutil sl Microsoft-Windows-PrintService/Operational /e:true');
 		// A printout left waiting in its folder, and a job held in its paused queue
 		const old = path.join(oldSpool(), 'printout.pdf');
 		fs.mkdirSync(oldSpool(), { recursive: true });
@@ -254,7 +258,12 @@ test('Windows: an administrator\'s app points the printer from before at the loc
 	await expect(w.locator('#offer')).toBeHidden();
 	// The held job prints into the local folder once the queue goes on
 	pausePrinter('NeoPBX Fax', false);
-	await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
+	try {
+		await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
+	} finally {
+		// What the queue did with the job, for a run where it never arrives
+		console.log(ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`));
+	}
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
 	expect(jobsIn('NeoPBX Fax')).toBe(0);
