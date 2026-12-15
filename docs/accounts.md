@@ -587,6 +587,7 @@ neopbx-server reset-password USERNAME --remove-second-factor  # also turns the s
 neopbx-server console-allow-from show
 neopbx-server console-allow-from clear
 neopbx-server forget-directory-entry USERNAME [--dn DN]      # after the person's directory entry moved; ends every credential
+neopbx-server forget-directory-entry USERNAME --release      # a disabled directory account lets its entry go (identity.md)
 neopbx-server api-token create USERNAME --name NAME --permission P --expires-in 30d --out FILE
 neopbx-server api-token revoke ID
 ```

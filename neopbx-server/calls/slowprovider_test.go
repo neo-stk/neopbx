@@ -31,11 +31,12 @@ type slowRelay struct {
 	unregisterDelay time.Duration
 	mu              sync.Mutex
 	peer            *net.UDPAddr
-	// held are the transactions whose answers wait unregisterDelay;
-	// unregisters counts them.
-	held        map[string]bool
-	unregisters int
-	wg          sync.WaitGroup
+	unregisters     map[string]bool
+	// unregistered is when the relay handed Asterisk the final answer to
+	// the held unregister, registerAfter when the next REGISTER with a
+	// positive Expires came after it
+	unregistered, registerAfter time.Time
+	wg                          sync.WaitGroup
 }
 
 func newSlowRelay(t *testing.T, ip, target string, delay, unregisterDelay time.Duration) *slowRelay {
@@ -52,7 +53,7 @@ func newSlowRelay(t *testing.T, ip, target string, delay, unregisterDelay time.D
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &slowRelay{front: front, back: back, delay: delay, unregisterDelay: unregisterDelay, held: map[string]bool{}}
+	r := &slowRelay{front: front, back: back, delay: delay, unregisterDelay: unregisterDelay, unregisters: map[string]bool{}}
 	r.wg.Add(2)
 	go r.forward()
 	go r.backward()
@@ -95,10 +96,12 @@ func (r *slowRelay) forward() {
 		r.mu.Lock()
 		r.peer = from
 		if strings.HasPrefix(msg, "REGISTER ") && sipHeader(msg, "Expires") == "0" {
-			if tx := transaction(msg); !r.held[tx] && r.unregisters < 2 {
-				r.held[tx] = true
-				r.unregisters++
+			tx := transaction(msg)
+			if _, seen := r.unregisters[tx]; !seen {
+				r.unregisters[tx] = len(r.unregisters) < 2
 			}
+		} else if strings.HasPrefix(msg, "REGISTER ") && !r.unregistered.IsZero() && r.registerAfter.IsZero() {
+			r.registerAfter = time.Now()
 		}
 		r.mu.Unlock()
 		_, _ = r.back.Write(buf[:n])
@@ -116,13 +119,18 @@ func (r *slowRelay) backward() {
 		pkt := append([]byte(nil), buf[:n]...)
 		delay := r.delay
 		r.mu.Lock()
-		if strings.HasPrefix(string(pkt), "SIP/2.0 ") && r.held[transaction(string(pkt))] {
+		if strings.HasPrefix(string(pkt), "SIP/2.0 ") && r.unregisters[transaction(string(pkt))] {
 			delay = r.unregisterDelay
 		}
 		r.mu.Unlock()
+		final := strings.HasPrefix(string(pkt), "SIP/2.0 2")
+		held := delay == r.unregisterDelay
 		time.AfterFunc(delay, func() {
 			r.mu.Lock()
 			peer := r.peer
+			if held && final && r.unregistered.IsZero() {
+				r.unregistered = time.Now()
+			}
 			r.mu.Unlock()
 			if peer != nil {
 				_, _ = r.front.WriteToUDP(pkt, peer)
@@ -131,20 +139,25 @@ func (r *slowRelay) backward() {
 	}
 }
 
-// A connection test of a line whose provider answers slowly can end
-// "still trying" with the line unregistered and nothing scheduled (#898):
-// "pjsip send register" sends an unregister first and the new sign-in 1 to
-// 11 seconds later, and while the unregister still waits for the
-// provider's answer Asterisk drops that sign-in. With every packet of the
-// simulator 1.5 seconds late this happens in about one test of eight;
-// here the answers to the first unregister also take 12 seconds, so it
-// happens in the first test. After such a test the server watches the
-// sign-in and sends it again, so the line is registered again soon, and
-// the live state hears it.
-func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T) {
-	t.Parallel()
+// slowLine is a PBX whose registration trunk reaches the carrier
+// simulator through a slowRelay, with the server's control of its sign-in.
+type slowLine struct {
+	p        *calls.PBX
+	relay    *slowRelay
+	svc      *pbx.Service
+	heard    *heardTrunks
+	ctx      context.Context
+	resource string
+}
+
+// startSlowLine starts the PBX with answers 1.5 s late and the first
+// unregister's answers held for unregisterDelay, and waits until the line
+// is registered through the relay.
+func startSlowLine(t *testing.T, unregisterDelay time.Duration) *slowLine {
+	t.Helper()
 	sb := sandbox.Get(t)
-	p := calls.Start(t, calls.Setup{
+	l := &slowLine{resource: engine.TrunkEndpointPrefix + calls.TrunkRegistration}
+	l.p = calls.Start(t, calls.Setup{
 		Extensions:   outsideUsers(),
 		Carrier:      &carriersim.Options{},
 		PhoneTimeout: 10 * time.Minute,
@@ -153,50 +166,172 @@ func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T)
 			return calls.SimRouting(p, nil)
 		},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
-			relay := newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, 12*time.Second)
+			l.relay = newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, unregisterDelay)
 			for i := range cfg.Trunks {
 				if cfg.Trunks[i].ID == calls.TrunkRegistration {
-					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, relay.Port()
+					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, l.relay.Port()
 				}
 			}
 			return nil
 		},
 	})
-	ctx := p.WaitRegistered()
-	heard := &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
-	svc := pbx.NewControlOnly(cliControl{ast: p.Asterisk}, heard)
-	resource := engine.TrunkEndpointPrefix + calls.TrunkRegistration
-	waitRegistered := func(within time.Duration) pbx.RegistrationLine {
-		t.Helper()
-		deadline := time.Now().Add(within)
-		for {
-			reg, err := svc.RegistrationNow(ctx, resource)
-			must(t, err)
-			if reg.Status == "Registered" && reg.Next > 12 {
-				return reg
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("the line is not registered after %s: %+v", within, reg)
-			}
-			time.Sleep(time.Second)
-		}
-	}
-	// The first registration, through the slow relay.
-	waitRegistered(60 * time.Second)
+	l.ctx = l.p.WaitRegistered()
+	l.heard = &heardTrunks{regs: map[string][]string{}, testing: map[string][]bool{}}
+	l.svc = pbx.NewControlOnly(cliControl{ast: l.p.Asterisk}, l.heard)
+	l.waitRegistered(t, 60*time.Second)
+	return l
+}
 
+// waitRegistered waits until Asterisk has the line registered with a
+// fresh expiry.
+func (l *slowLine) waitRegistered(t *testing.T, within time.Duration) pbx.RegistrationLine {
+	t.Helper()
+	deadline := time.Now().Add(within)
+	for {
+		reg, err := l.svc.RegistrationNow(l.ctx, l.resource)
+		must(t, err)
+		if reg.Status == "Registered" && reg.Next > 12 {
+			return reg
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the line is not registered after %s: %+v", within, reg)
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+// unregisters is how many unregister transactions the relay saw.
+func (l *slowLine) unregisters() int {
+	l.relay.mu.Lock()
+	defer l.relay.mu.Unlock()
+	return len(l.relay.unregisters)
+}
+
+// sendRegisterAndWaitForTheChallenge has Asterisk send the sign-in again
+// (an unregister first) and waits until it answered the unregister's
+// challenge, which the relay holds.
+func (l *slowLine) sendRegisterAndWaitForTheChallenge(t *testing.T) {
+	t.Helper()
+	must(t, l.svc.RefreshRegistration(l.ctx, l.resource))
+	for limit := time.Now().Add(25 * time.Second); l.unregisters() != 2; {
+		if time.Now().After(limit) {
+			t.Fatal("the challenge to the unregister was not answered")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying: Test
+// connection of a line whose unregister is answered 16 s late ends still
+// trying, and the line is signed in again with no more than the first
+// unregister. It guards that exit; it is no proof of the fix for #1314:
+// through the line test the server's own re-send brings the line back on a
+// stock Asterisk too, at Asterisk's default delay before the sign-in. The
+// two tests below without the line test are the ones stock fails.
+func TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying(t *testing.T) {
+	t.Parallel()
+	l := startSlowLine(t, 16*time.Second)
 	tctx, cancel := context.WithTimeout(context.Background(), lines.MaxTestTime)
 	res, err := lines.Test(tctx, lines.ServiceProbe(lines.Probe{Engine: lines.EngineConnected, Enabled: true, Registers: true,
-		Host: sb.IP, Transport: "udp"}, svc, resource))
+		Host: sandbox.Get(t).IP, Transport: "udp"}, l.svc, l.resource))
 	cancel()
 	must(t, err)
 	t.Logf("the test: %s after %d ms (%s)", res.Result, res.WaitedMS, res.Registration)
 	if res.Result != lines.TestStillTrying {
 		t.Fatalf("the test of a line whose unregister is answered late: %+v", res)
 	}
-	reg := waitRegistered(90 * time.Second)
+	reg := l.waitRegistered(t, 90*time.Second)
 	t.Logf("registered again: %+v", reg)
-	regs, _ := heard.heard(resource)
+	if n := l.unregisters(); n != 2 {
+		t.Errorf("got %d unregister transactions, want only the first request and its answer to the challenge", n)
+	}
+	regs, _ := l.heard.heard(l.resource)
 	if len(regs) == 0 || regs[len(regs)-1] != "Registered" {
 		t.Errorf("the live listener heard %v", regs)
 	}
+}
+
+// TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister: the
+// sign-in Asterisk scheduled waits for the held unregister and goes out
+// right after its final answer, with no second unregister (#1314).
+func TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister(t *testing.T) {
+	t.Parallel()
+	l := startSlowLine(t, 12*time.Second)
+	l.sendRegisterAndWaitForTheChallenge(t)
+	reg := l.waitRegistered(t, 90*time.Second)
+	if n := l.unregisters(); n != 2 {
+		t.Fatalf("got %d unregister transactions, want the first request and its answer to the challenge", n)
+	}
+	l.relay.mu.Lock()
+	done, sent := l.relay.unregistered, l.relay.registerAfter
+	l.relay.mu.Unlock()
+	if done.IsZero() || sent.IsZero() || sent.Sub(done) > 5*time.Second {
+		t.Fatalf("the sign-in went out %v after the unregister's final answer (at %v, sign-in at %v); want within 5 s", sent.Sub(done), done, sent)
+	}
+	t.Logf("registered again %v after the unregister's final answer, without another command: %+v", sent.Sub(done), reg)
+}
+
+// TestAnExplicitUnregisterCancelsTheDeferredSignIn: an unregister while
+// the sign-in waits for the earlier one ends it; the line stays
+// unregistered (#1314). It guards that exit of the patch; a stock Asterisk
+// passes it too, so it is no proof of the fix.
+func TestAnExplicitUnregisterCancelsTheDeferredSignIn(t *testing.T) {
+	t.Parallel()
+	l := startSlowLine(t, 12*time.Second)
+	l.sendRegisterAndWaitForTheChallenge(t)
+	_, err := l.p.Asterisk.CLI(l.ctx, "pjsip send unregister "+l.resource)
+	must(t, err)
+	for limit := time.Now().Add(25 * time.Second); ; {
+		reg, err := l.svc.RegistrationNow(l.ctx, l.resource)
+		must(t, err)
+		if reg.Status == "Unregistered" {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatalf("the unregister did not finish: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+	for deadline := time.Now().Add(12 * time.Second); time.Now().Before(deadline); {
+		reg, err := l.svc.RegistrationNow(l.ctx, l.resource)
+		must(t, err)
+		if reg.Status != "Unregistered" {
+			t.Fatalf("the sign-in came back after an explicit unregister: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+// TestChangingThePasswordWhileTheUnregisterWaits: a reload while the
+// sign-in waits for the unregister lets go of it; the new settings decide
+// (#1314).
+func TestChangingThePasswordWhileTheUnregisterWaits(t *testing.T) {
+	t.Parallel()
+	l := startSlowLine(t, 12*time.Second)
+	l.sendRegisterAndWaitForTheChallenge(t)
+	change := func(password string) {
+		_, err := l.p.Reconfigure(l.ctx, func(cfg *astconf.Config) {
+			for i := range cfg.Trunks {
+				if cfg.Trunks[i].ID == calls.TrunkRegistration {
+					cfg.Trunks[i].Password = password
+				}
+			}
+		})
+		must(t, err)
+	}
+	change("test-only-wrong-password")
+	for limit := time.Now().Add(45 * time.Second); ; {
+		reg, err := l.svc.RegistrationNow(l.ctx, l.resource)
+		must(t, err)
+		if reg.Status == "Rejected" && reg.Next > 12 {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatalf("the waiting sign-in did not take the changed settings: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+	change(l.p.Carrier.RegistrationPassword())
+	must(t, l.svc.RefreshRegistration(l.ctx, l.resource))
+	l.waitRegistered(t, 60*time.Second)
 }

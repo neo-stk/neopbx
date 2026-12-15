@@ -43,6 +43,7 @@
 		deleteUser,
 		disableUser,
 		enableUser,
+		releaseDirectoryEntry,
 		removeSecondFactor,
 		removeUserAvatar,
 		setUserAvatar,
@@ -548,6 +549,26 @@
 		}
 	}
 
+	/** A disabled directory account lets its entry go to whoever has it in the directory now */
+	async function releaseEntry() {
+		if (!person) return;
+		const u = person.user;
+		const ok = await confirm({
+			title: t('users.release_entry_title'),
+			message: t('users.release_entry_confirm', { name: u.display_name }),
+			confirmLabel: t('users.release_entry'),
+			danger: true
+		});
+		if (!ok) return;
+		try {
+			await withStepUp(() => releaseDirectoryEntry(u.id));
+			toast.success(t('users.entry_released', { name: u.display_name }));
+			void load();
+		} catch (err) {
+			failed(err);
+		}
+	}
+
 	async function setDisabled(disable: boolean) {
 		if (!person) return;
 		const u = person.user;
@@ -770,6 +791,11 @@
 							>{t('account.picture_remove')}</MenuItem
 						>
 					{/if}
+				{/if}
+				{#if canEditAccount && p.user.identity_source === 'ldap' && p.user.status === 'disabled'}
+					<MenuItem class="act-release" icon={ICONS.unlink} onselect={() => void releaseEntry()}
+						>{t('users.release_entry_menu')}</MenuItem
+					>
 				{/if}
 				{#if canEditAccount && p.user.second_factor}
 					<MenuItem class="act-factor" icon={ICONS.password} onselect={() => void dropFactor()}

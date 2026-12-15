@@ -20,11 +20,8 @@ import (
 // party's extension, or a supervisor of a queue the call went through
 // when the party is its agent; never an emergency call.
 func TestMayListenFollowsDepartmentsAndQueueSupervisors(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		main, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

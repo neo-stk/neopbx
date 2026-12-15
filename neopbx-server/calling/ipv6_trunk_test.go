@@ -13,7 +13,7 @@ import (
 // A line to an IPv6 address (#1134) is saved, and stays out of Asterisk
 // while SIP over IPv6 is off, so the rest still applies.
 func TestPartLeavesOutAnIPv6TrunkWhileIPv6IsOff(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		var id int64
 		f.tx(func(tx *store.Tx) error {

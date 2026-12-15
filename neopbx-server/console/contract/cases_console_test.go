@@ -67,6 +67,10 @@ func init() {
 			Volatile: []string{"$"}},
 		contract.Case{Name: "avatar-set-by-admin", Method: "PUT", Path: "/api/users/{me}/avatar", RawBody: picture, ContentType: "image/png"},
 		contract.Case{Name: "avatar-removed-by-admin", Method: "DELETE", Path: "/api/users/{me}/avatar"},
+		// Releasing a directory entry: only for a disabled directory
+		// account, after a step-up; a session without one, or this local
+		// account, is refused
+		contract.Case{Name: "directory-entry-release-local", Method: "POST", Path: "/api/users/{me}/directory-entry/release"},
 		contract.Case{Name: "avatar-remove", Method: "DELETE", Path: "/api/me/avatar"},
 		contract.Case{Name: "boot-script", Path: "/console-boot.js", Roles: contract.Roles("signed-out", "owner"), Volatile: []string{"$"}},
 		contract.Case{Name: "branding-css", Path: "/css/branding.css", Roles: contract.Roles("signed-out", "owner")},

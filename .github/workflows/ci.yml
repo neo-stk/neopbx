@@ -2618,7 +2618,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
-            -x apps/mobile/tool/ci_android_calling.sh
+            -x apps/mobile/tool/ci_android_calling.sh .github/emulator/route.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -3038,6 +3038,13 @@ jobs:
           sudo install -d -m 2750 -o "$USER" -g 5060 "$ast_dir/etc" "$ast_dir/media"
           sudo install -d -m 0750 -o 5060 -g 5060 "$ast_dir/spool" "$ast_dir/spool/recording" "$ast_dir/lib" "$ast_dir/run"
           sudo install -d -m 2770 -o 5060 -g 5060 "$ast_dir/spool/fax"
+          # The carrier simulator's network (#1177): internal, so nothing on
+          # it has a route out; the calling test's harness starts the
+          # simulator there and makes it the emergency route's line
+          carrier_net="neopbx-desktop-app-carrier"
+          carrier_subnet="10.231.77.0/24"
+          docker network rm "$carrier_net" >/dev/null 2>&1 || true
+          docker network create --internal --subnet "$carrier_subnet" "$carrier_net" >/dev/null
           sg neopbx-asterisk -c "cd '$PWD' && STACK_SESSION_LIMIT=off .github/test-stack/up.sh start '$stack_name' '$RUNNER_TEMP/bin' \
             NEOPBX_ASTERISK=on \
             NEOPBX_ASTERISK_CONFIG_DIR='$ast_dir/etc' \
@@ -3045,7 +3052,7 @@ jobs:
             NEOPBX_ASTERISK_CONTROL='$ast_dir/run/asterisk.ctl' \
             NEOPBX_MEDIA_DIR='$ast_dir/media' \
             NEOPBX_EXTERNAL_ADDRESS=192.0.2.10 \
-            NEOPBX_LOCAL_NETWORKS=127.0.0.0/8"
+            NEOPBX_LOCAL_NETWORKS=127.0.0.0/8,$carrier_subnet"
           for _ in $(seq 1 60); do
             [ -f "$ast_dir/etc/pjsip_transports.conf" ] && break
             sleep 0.5
@@ -3083,6 +3090,8 @@ jobs:
             echo "NEOPBX_URL=$server_url"
             echo "NEOPBX_PASSWORD=$pw"
             echo "NEOPBX_SIP_ADDR=127.0.0.1:5060"
+            echo "NEOPBX_CARRIER_NETWORK=$carrier_net"
+            echo "NEOPBX_ASTERISK_IMAGE=$ast_image"
           } >> "$GITHUB_ENV"
 
       - name: Smoke test on Linux
@@ -3119,6 +3128,8 @@ jobs:
             docker logs --tail 120 neopbx-desktop-app-asterisk || true
           fi
           docker rm -f neopbx-desktop-app-asterisk >/dev/null 2>&1 || true
+          docker ps -aq --filter label=io.neopbx.sandbox.run=desktop-carrier | xargs -r docker rm -f >/dev/null 2>&1 || true
+          docker network rm neopbx-desktop-app-carrier >/dev/null 2>&1 || true
           .github/test-stack/up.sh stop desktop-app >/dev/null 2>&1 || true
           pulseaudio --kill >/dev/null 2>&1 || true
           pkill -f "Xvfb :99" >/dev/null 2>&1 || true
@@ -3242,7 +3253,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
             koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
-            -x apps/mobile/tool/ci_android_car.sh
+            -x apps/mobile/tool/ci_android_car.sh .github/emulator/route.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

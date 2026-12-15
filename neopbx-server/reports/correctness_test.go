@@ -343,9 +343,6 @@ func runScript(t *testing.T) (played, error) {
 func seed(t *testing.T, db *store.DB, p played) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	now := store.TimeValue(day.Add(-time.Hour))
 	exec := func(q string, args ...any) {
 		t.Helper()
@@ -469,7 +466,7 @@ func TestReportsMatchTheScriptedMorning(t *testing.T) {
 		}
 		t.Fatalf("the script made %d calls, want 13", len(p.records))
 	}
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		seed(t, db, p)
 		now := p.end
 		run := func(t *testing.T, id string, extra ...string) *reports.Result {

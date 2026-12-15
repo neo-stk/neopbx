@@ -312,3 +312,41 @@ func TestLocalPasswordResetShowsInEachDepartment(t *testing.T) {
 		t.Errorf("%d entries in %d departments, want one in each of two", entries, departments)
 	}
 }
+
+// forget-directory-entry --release lets a disabled directory account's
+// entry go; an active one keeps it.
+func TestForgetDirectoryEntryReleasesADisabledAccountsEntry(t *testing.T) {
+	isolate(t)
+	db := account(t)
+	ctx := context.Background()
+	err := db.InTx(ctx, func(tx *store.Tx) error {
+		for _, name := range []string{"lea", "max"} {
+			if _, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP,
+				ExternalID: "uid=" + name + ",ou=people,dc=fernhill,dc=test"}, time.Now()); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(ctx, `UPDATE accounts SET status = 'disabled' WHERE username = 'lea'`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"forget-directory-entry", "max", "--release"}, &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "not disabled") {
+		t.Errorf("an active account: %d %s", code, errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"forget-directory-entry", "lea", "--release"}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "let go of uid=lea") {
+		t.Fatalf("a disabled account: %d %s %s", code, out.String(), errOut.String())
+	}
+	var dn, maxDN string
+	var audit int
+	_ = db.QueryRow(ctx, `SELECT external_id FROM accounts WHERE username = 'lea'`).Scan(&dn)
+	_ = db.QueryRow(ctx, `SELECT external_id FROM accounts WHERE username = 'max'`).Scan(&maxDN)
+	_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'account.directory_entry_released' AND via = 'local'`).Scan(&audit)
+	if dn != "" || maxDN == "" || audit != 1 {
+		t.Errorf("after the release: lea %q, max %q, %d audit entries", dn, maxDN, audit)
+	}
+}

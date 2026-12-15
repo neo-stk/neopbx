@@ -374,6 +374,33 @@ func Get(t testing.TB) *Sandbox {
 	return s
 }
 
+// Outside returns the sandbox of a program that runs outside the tests,
+// next to a server of the test stack, as the phone app's call harness does
+// (apps/mobile/packages/call_engine/tool/asterisk_test). The internal
+// network must exist already (docker network create --internal), so its
+// containers have no route out; Outside refuses a network that has one.
+// The program is not on the network itself and reaches its containers
+// from the host. Containers started here carry run in LabelRun; the
+// program removes them.
+func Outside(ctx context.Context, network, run string) (*Sandbox, error) {
+	if network == "" || run == "" {
+		return nil, errors.New("sandbox: Outside needs a network and a run name")
+	}
+	socket, err := docker.SocketPath()
+	if err != nil {
+		return nil, err
+	}
+	dc := docker.New(socket).OnlyNetwork(network)
+	n, err := dc.InspectNetwork(ctx, network)
+	if err != nil {
+		return nil, fmt.Errorf("sandbox: network %s: %w", network, err)
+	}
+	if !n.Internal {
+		return nil, fmt.Errorf("sandbox: network %s has a route out; make it with docker network create --internal", network)
+	}
+	return &Sandbox{Docker: dc, Network: network, Run: run, Image: Image()}, nil
+}
+
 func load() (*Sandbox, error) {
 	v := os.Getenv(envInside)
 	network, run, ok := strings.Cut(v, "/")

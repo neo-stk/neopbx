@@ -18,7 +18,7 @@ import (
 // dump or backup carries it; an ordinary outside number stays (decision
 // P86).
 func TestTheStoreKeepsNoNumberOfAHelpLine(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		start := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 		rec := func(id, number string, marked bool) engine.CallRecord {

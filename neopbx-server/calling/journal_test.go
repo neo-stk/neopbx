@@ -38,7 +38,7 @@ func storedCalls(t *testing.T, db *store.DB) map[string]bool {
 // is split, the others go in, and the bad one is skipped after three
 // flushes (#240).
 func TestJournalSkipsARecordTheDatabaseRefuses(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		j := NewJournal(db)
 		j.write = func(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
@@ -77,7 +77,7 @@ func TestJournalSkipsARecordTheDatabaseRefuses(t *testing.T) {
 // A database that refuses every write loses nothing: the records wait
 // until it takes them again.
 func TestJournalKeepsEveryRecordWhileTheDatabaseRefusesWrites(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	j := NewJournal(f.db)
 	down := true
 	j.write = func(ctx context.Context, tx *store.Tx, r engine.CallRecord) error {
@@ -111,7 +111,7 @@ func TestJournalKeepsEveryRecordWhileTheDatabaseRefusesWrites(t *testing.T) {
 // call and counts it, takes newer versions of queued calls and always
 // takes an emergency call (#240).
 func TestJournalQueueIsBounded(t *testing.T) {
-	f := newFixture(t, storetest.SQLite(t))
+	f := newFixture(t, storetest.Migrated(t))
 	j := NewJournal(f.db)
 	j.maxPending = 3
 	at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)

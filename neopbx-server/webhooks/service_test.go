@@ -77,9 +77,6 @@ type rig struct {
 
 func newRig(t *testing.T, db *store.DB) *rig {
 	t.Helper()
-	if _, err := db.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 	sealer, err := auth.NewSealerFor(strings.Repeat("s", 64), "neopbx webhook secrets")
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +130,7 @@ func (r *rig) deliveries(w Webhook) []Delivery {
 }
 
 func TestADeliveryIsSignedAndLogged(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		r := newRig(t, db)
 		recv := newReceiver(t)
 		w, secret := r.create("Ticket system", recv.URL+"/hook?key=1", []string{TypeCallAnswered}, 0)
@@ -183,7 +180,7 @@ func TestADeliveryIsSignedAndLogged(t *testing.T) {
 }
 
 func TestEventsReachOnlyTheWebhooksThatWantThem(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		r := newRig(t, db)
 		all := newReceiver(t)
 		sales := newReceiver(t)
@@ -215,7 +212,7 @@ func TestEventsReachOnlyTheWebhooksThatWantThem(t *testing.T) {
 }
 
 func TestFailedDeliveriesAreRetriedWithBackoff(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		r := newRig(t, db)
 		recv := newReceiver(t, 503, 503, 200)
 		w, _ := r.create("Flaky", recv.URL, []string{TypeCallStarted}, 0)
@@ -264,7 +261,7 @@ func TestBackoffDoublesUpToSixHours(t *testing.T) {
 }
 
 func TestAWebhookIsPausedAfterRepeatedFailures(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		r := newRig(t, db)
 		recv := newReceiver(t, 500)
 		watcher := newReceiver(t)
@@ -299,7 +296,7 @@ func TestAWebhookIsPausedAfterRepeatedFailures(t *testing.T) {
 }
 
 func TestABurstOfFailuresDoesNotPause(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	recv := newReceiver(t, 500)
 	w, _ := r.create("Burst", recv.URL, []string{TypeCallStarted}, 0)
 	for i := 0; i < DisableAfterFailures+5; i++ {
@@ -313,7 +310,7 @@ func TestABurstOfFailuresDoesNotPause(t *testing.T) {
 }
 
 func TestGoneReceiverPausesAtOnce(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	recv := newReceiver(t, http.StatusGone)
 	w, _ := r.create("Gone", recv.URL, []string{TypeCallStarted}, 0)
 	r.s.Emit(context.Background(), TypeCallStarted, "1", exampleCall(TypeCallStarted))
@@ -328,7 +325,7 @@ func TestGoneReceiverPausesAtOnce(t *testing.T) {
 }
 
 func TestPrivateTargetsNeedAnAllowedNetwork(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	recv := newReceiver(t)
 	var w Webhook
 	err := r.db.InTx(context.Background(), func(tx *store.Tx) error {
@@ -352,7 +349,7 @@ func TestPrivateTargetsNeedAnAllowedNetwork(t *testing.T) {
 }
 
 func TestTheTestButtonSendsOnceAndRedeliverQueuesAgain(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	recv := newReceiver(t, 500, 200)
 	w, _ := r.create("Test", recv.URL, []string{TypeCallStarted}, 0)
 	d, err := r.s.Test(context.Background(), w.id(), "clara")
@@ -377,7 +374,7 @@ func TestTheTestButtonSendsOnceAndRedeliverQueuesAgain(t *testing.T) {
 }
 
 func TestInputIsChecked(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	cases := map[string]struct {
 		in   Input
 		want error
@@ -405,7 +402,7 @@ func TestInputIsChecked(t *testing.T) {
 }
 
 func TestTheAuditFeedStartsAtTheNewestEntry(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	recv := newReceiver(t)
 	ctx := context.Background()
 	write := func(action string) {
@@ -465,7 +462,7 @@ func mustID(s string) int64 {
 // that writes no ERROR line (the docker install test fails on unknown
 // ones).
 func TestAStopWritesNoError(t *testing.T) {
-	r := newRig(t, storetest.SQLite(t))
+	r := newRig(t, storetest.Migrated(t))
 	ctx := context.Background()
 	r.s.FollowAudit(ctx) // sets the cursor
 	if err := auditlog.Write(ctx, r.db, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "trunk.updated", TargetType: "trunk", TargetID: "1"}); err != nil {

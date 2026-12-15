@@ -42,11 +42,8 @@ func TestSchedulesRunAtTheirHourAndCoverThePeriodBefore(t *testing.T) {
 }
 
 func TestDueSchedulesRunOnceAndMoveOn(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		now := time.Date(2026, 12, 9, 7, 0, 30, 0, time.UTC)
 		if _, err := db.Exec(ctx, `INSERT INTO accounts (id, username, email, status, created_at, updated_at) VALUES (5, 'clara', 'clara@fernhill.example', 'active', ?, ?)`,
 			store.TimeValue(now), store.TimeValue(now)); err != nil {

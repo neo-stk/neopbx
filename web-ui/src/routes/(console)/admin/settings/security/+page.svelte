@@ -26,7 +26,7 @@
 		type SecuritySettings,
 		type WeakPassword
 	} from '#lib/api/security.ts';
-	import { formatNumber, formatWords, regionName } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatNumber, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tf, tn } from '#lib/i18n/i18n.svelte.ts';
 	import GroupMapEditor from '#lib/identity/GroupMapEditor.svelte';
 	import { choices } from '#lib/identity/choices.svelte.ts';
@@ -1044,6 +1044,25 @@
 									<p class="linked-note">
 										{tn('identity.linked_one', 'identity.linked_other', ldap.linked_accounts)}
 									</p>
+									{#if ldap.released_accounts.length}
+										<div class="released" id="ldap-released">
+											<p class="released-title">{t('identity.released_title')}</p>
+											<p class="released-help">{t('identity.released_help')}</p>
+											<ul>
+												{#each ldap.released_accounts as r (r.username + r.at)}
+													<li>
+														<span class="released-name">{r.username}</span>
+														<span
+															>{r.reason === 'admin'
+																? t('identity.released_admin', { dn: r.dn })
+																: t('identity.released_shared_dn', { dn: r.dn })}</span
+														>
+														<span class="released-at">{formatDateTime(r.at)}</span>
+													</li>
+												{/each}
+											</ul>
+										</div>
+									{/if}
 								</SettingsGroup>
 							</div>
 						</Disclosure>
@@ -1591,6 +1610,37 @@
 		margin: var(--space-3) 0 0;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.released {
+		margin-top: var(--space-4);
+	}
+	.released-title {
+		margin: 0;
+		font-weight: 600;
+	}
+	.released-help {
+		margin: var(--space-1) 0 var(--space-2);
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+	}
+	.released ul {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.released li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-3);
+		padding: var(--space-2) 0;
+		border-top: 1px solid var(--rule);
+		font-size: var(--text-sm);
+	}
+	.released-name {
+		font-weight: 600;
+	}
+	.released-at {
+		color: var(--text-muted);
 	}
 	@media (pointer: coarse) {
 		.ldap-test :global(.btn),
