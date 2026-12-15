@@ -107,19 +107,19 @@ test('a trunk gets settings of its own and the defaults again', async ({ page })
 	await page.getByRole('button', { name: 'Add device or trunk…' }).click();
 	const s = dialog(page, 'Settings of a device or trunk');
 	await s.getByRole('radio', { name: /^Trunk/ }).check();
-	await s.getByRole('combobox', { name: /^Trunk/ }).selectOption({ label: 'Plusnet main line' });
+	await s.getByRole('combobox', { name: /^Trunk/ }).selectOption({ label: 'Main line' });
 	await s.getByRole('combobox', { name: 'DTMF' }).selectOption('inband');
 	await expectNoAxeViolations(page);
 	const sent = nextRequest(page, 'PUT', /^\/api\/media\/trunks\/\d+$/);
 	await s.getByRole('button', { name: 'Save' }).click();
 	expect(bodyOf(await sent)).toMatchObject({ dtmf: 'inband' });
-	await expectToast(page, 'Saved for Plusnet main line.');
+	await expectToast(page, 'Saved for Main line.');
 	const own = page.getByRole('table', { name: 'Devices and trunks with their own settings' });
-	await expect(own.getByRole('row', { name: /Plusnet main line/ })).toContainText('DTMF: In the audio');
-	await rowMenu(page, 'Actions for Plusnet main line', 'Use the defaults…');
+	await expect(own.getByRole('row', { name: /Main line/ })).toContainText('DTMF: In the audio');
+	await rowMenu(page, 'Actions for Main line', 'Use the defaults…');
 	await confirm(page, 'Use the defaults', 'Use the defaults');
-	await expectToast(page, 'Plusnet main line uses the defaults again.');
-	await expect(own.getByRole('row', { name: /Plusnet main line/ })).toHaveCount(0);
+	await expectToast(page, 'Main line uses the defaults again.');
+	await expect(own.getByRole('row', { name: /Main line/ })).toHaveCount(0);
 });
 
 test.describe('as a manager', () => {

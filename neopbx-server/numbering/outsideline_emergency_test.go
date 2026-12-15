@@ -22,7 +22,7 @@ func TestEmergencyAfterAnOutsideLine(t *testing.T) {
 		"112": "112", "0112": "112", "9112": "112", "9 110": "110", "90112": "112", "9+49112": "112",
 		"8 0049 112": "112", "99112": "112", "#31#9112": "112", "*31# 9 112": "112", "7112": "112", "9#31#112": "112",
 		"6112": "112", "5112": "112", "5110": "110", "12112": "112", "#31#12112": "112", "4000112": "112", "4987110": "110",
-		"1x112": "", "3112": "", "4x0112": "",
+		"1x112": "", "3112": "", "4x0112": "", "#31#*31#9112": "", "#31##31#9112": "",
 	} {
 		got, ok := p.EmergencyVia(in, lines)
 		if want == "" {
@@ -46,7 +46,7 @@ func TestEmergencyAfterAnOutsideLine(t *testing.T) {
 // renderOutsideLines): the plain forms; else each line in the rules'
 // order, the rest alone, then the rest after the line's prepend, as a
 // plain form; else the first code that hides or shows the number (the
-// longest first) taken off, and the lines again.
+// longest first) taken off, and the lines again, once.
 func failsafeReads(p *Plan, lines []OutsideLine, dialled string) (string, bool) {
 	return failsafeReading(p, lines)(dialled)
 }
@@ -56,8 +56,8 @@ func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 	forms := p.EmergencyForms()
 	codes := slices.Clone(p.PresentationCodes())
 	slices.SortStableFunc(codes, func(a, b string) int { return len(b) - len(a) })
-	var viaLines func(k string) (string, bool)
-	viaLines = func(k string) (string, bool) {
+	var viaLines func(k string, coded bool) (string, bool)
+	viaLines = func(k string, coded bool) (string, bool) {
 		for _, l := range lines {
 			rest, ok := l.cut(k)
 			if !ok {
@@ -72,9 +72,12 @@ func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 				}
 			}
 		}
+		if coded {
+			return "", false
+		}
 		for _, c := range codes {
 			if rest, ok := strings.CutPrefix(k, c); ok && rest != "" {
-				return viaLines(rest)
+				return viaLines(rest, true)
 			}
 		}
 		return "", false
@@ -87,7 +90,7 @@ func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 		if n, ok := forms[key]; ok {
 			return n, true
 		}
-		return viaLines(key)
+		return viaLines(key, false)
 	}
 }
 
@@ -165,6 +168,12 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 					}
 				}
 			}
+		}
+	}
+	// One code that hides or shows the number, as the engine reads it.
+	for _, in := range []string{"#31#*31#9112", "#31##31#9112", "*31##31#9112"} {
+		if n, ok := failsafeReads(p, []OutsideLine{{Prefix: "9"}}, in); ok {
+			t.Errorf("%s: the failsafe reads %q after two codes", country, in+" as "+n)
 		}
 	}
 	// One precedence: with a line that takes two digits before a 9,

@@ -1257,7 +1257,7 @@ func TestHomeNamesAnInternalNumberThatCallsTheEmergencyServices(t *testing.T) {
 	schema.want(h, "ConsoleHome")
 	row := homeAttentionMap(t, h)[overview.AttentionNumberEmergency]
 	details, _ := row["details"].(map[string]any)
-	if row == nil || row["href"] != "/admin/lines/emergency" || row["count"] != float64(1) || details["number"] != "9112" || details["emergency"] != "112" {
+	if row == nil || row["href"] != "/admin/lines/emergency" || row["count"] != float64(1) || details["number"] != "9112" || details["emergency"] != "112" || details["numbers"] != "9112" {
 		t.Fatalf("row %v in %v", row, h["attention"])
 	}
 	em := owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency").data()
@@ -1319,5 +1319,54 @@ func TestASiteInAnotherCountryNeedsItsDepartmentsEmergencyLine(t *testing.T) {
 	em = owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency without the line").data()
 	if sites, _ := em["sites"].([]any); len(sites) != 1 || sites[0].(map[string]any)["trunk_id"] != "" {
 		t.Fatalf("sites without the line %v", em["sites"])
+	}
+}
+
+// refusingLink is the fake Asterisk that refuses every module reload.
+type refusingLink struct{ *pbxLink }
+
+func (refusingLink) ReloadModule(context.Context, string) error {
+	return &asterisk.Error{Op: "reload module", Kind: asterisk.ErrFailed, Status: 409}
+}
+
+// Info says Asterisk started before the files were written, so what an
+// apply owes stays owed.
+func (refusingLink) Info(context.Context) (ari.Info, error) {
+	return ari.Info{Version: "24.0.0", StartedAt: time.Now().Add(-time.Hour)}, nil
+}
+
+// When Asterisk refuses to reload the phone system's configuration, Admin
+// Home says so: it runs the configuration before, and the server tries
+// again on its own (P153b).
+func TestHomeSaysWhenThePhoneSystemsConfigurationWasNotLoaded(t *testing.T) {
+	dir := t.TempDir()
+	src := &pbxSource{dir: dir}
+	svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{},
+		Link: refusingLink{&pbxLink{Fake: fake.New(iclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Start(context.Background())
+	t.Cleanup(svc.Stop)
+	s := newPBXServer(t, svc)
+	owner := s.setup()
+	for deadline := time.Now().Add(5 * time.Second); !svc.Connected(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the link did not connect")
+		}
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if e := svc.Status(context.Background()).Config.LastError; e != nil && e.Code == pbx.ErrCodeReload {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no failed reload")
+		}
+	}
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	newSchemaCheck(t).want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionPhoneConfigNotLoaded]
+	if row == nil || row["severity"] != overview.SeverityCritical || row["href"] != "/admin/settings/network#phone-engine" {
+		t.Fatalf("row %v in %v", row, h["attention"])
 	}
 }

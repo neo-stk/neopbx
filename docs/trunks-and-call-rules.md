@@ -71,7 +71,7 @@ once it reserves numbers.
 ## Call rules
 
 - **Outbound**: the rules in the order the engine tries them, each as a line ("Numbers starting
-  with 01 go out over Plusnet main line, then Fernhill backup line") with its name, department, the
+  with 01 go out over Main line, then Fernhill backup line") with its name, department, the
   other conditions and what it does to the number below. The order changes by dragging a rule or with its
   arrow buttons; the buttons keep the keyboard focus on the moved rule and a status line says
   where it went. `PUT /api/outbound-rules/order` takes the ids of every rule the person sees; an

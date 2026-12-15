@@ -92,8 +92,8 @@ default), Support, Sales and Accounting. The people are invented.
 
 Core calling (calling.md): most of these people have an extension (200 to 203 in Fernhill IT,
 300 to 302 in Support, 400 in Sales, 500 in Accounting) with a desk phone, a web caller or an app.
-Two trunks from templates are there and off, with made-up logins: "Plusnet main line" for Fernhill
-IT, Support and Accounting, and "Telekom sales line" for Sales, each with ten DIDs from +49 30
+Two trunks from templates are there and off, with made-up logins: "Main line" for Fernhill
+IT, Support and Accounting, and "Sales line" for Sales, each with ten DIDs from +49 30
 23125 000 and 100. Some DIDs point at extensions, anonymous callers on the main number go to
 Support, Sales has an outbound rule and an emergency caller ID of its own, one range is blocked,
 the refused ranges of Germany are in, and the journal has four calls, plus 45 calls of every kind
@@ -142,8 +142,9 @@ Trunks and call rules pages (trunks-and-call-rules.md): the step `calling-pages`
 backup line", a generic trunk that is on (off when the server drives a real Asterisk, see
 [With a real Asterisk](#with-a-real-asterisk)), outbound only and reached by address in the
 documentation network 192.0.2.0/24; the server rule "Mobile numbers" (01, 11 to 12 digits) on the
-Plusnet line and the backup line, so the outbound rules have three places; and a block of hidden
-callers for Sales.
+main line and the backup line, so the outbound rules have three places; the backup line after the
+main line in "Everyone else", so an outside number reaches a line that is on (a fax can be sent and
+previewed without setting anything up); and a block of hidden callers for Sales.
 
 Chat (chat.md): the step `chat` adds a direct conversation of Clara and Ben, the group "Project
 Elbe" (Clara, Jonas, Mira and Ben), a line in Fernhill IT's department conversation, three quick

@@ -68048,8 +68048,42 @@
       "PBXStatus": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["enabled", "link", "asterisk", "config", "restart", "registered_devices", "active_calls", "emergency"],
+        "required": ["enabled", "link", "asterisk", "config", "restart", "registered_devices", "active_calls", "emergency", "emergency_clashes"],
         "properties": {
+          "emergency_clashes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["numbers", "dial_codes"],
+            "description": "Internal numbers and dial codes that call the emergency services when dialled, as Admin Home lists them.",
+            "properties": {
+              "numbers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["number", "kind", "department_id", "emergency"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "number": { "type": "string" },
+                    "kind": { "type": "string", "description": "What has the number, such as extension or queue." },
+                    "department_id": { "type": "string", "description": "An id: digits as text." },
+                    "emergency": { "type": "string", "description": "The emergency number it calls." }
+                  }
+                }
+              },
+              "dial_codes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["feature", "code"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "feature": { "type": "string", "description": "What the code starts, such as status.away." },
+                    "code": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
           "enabled": {
             "type": "boolean",
             "description": "False when the server runs without Asterisk (`NEOPBX_ASTERISK` off); every other member is then null or 0."
@@ -77184,7 +77218,9 @@
               "call_flow_messages_capped",
               "dial_code_emergency",
               "site_emergency_line",
-              "number_emergency"
+              "number_emergency",
+              "rtp_too_small",
+              "phone_config_not_loaded"
             ]
           },
           "severity": {

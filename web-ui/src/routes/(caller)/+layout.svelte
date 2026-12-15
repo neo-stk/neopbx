@@ -312,6 +312,8 @@
 					missed_fax: t('caller.recent.missed_fax'),
 					fax: t('webcaller.push.fax_title'),
 					fax_body: t('webcaller.push.fax_body'),
+					voicemail: t('webcaller.push.voicemail_title'),
+					voicemail_body: t('webcaller.push.voicemail_body'),
 					test: t('webcaller.push.test_title'),
 					test_body: t('webcaller.push.test_body'),
 					chat: t('webcaller.push.chat_title'),

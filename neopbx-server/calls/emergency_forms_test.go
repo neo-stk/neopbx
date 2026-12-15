@@ -108,11 +108,22 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 		// E.164 without its plus is a local number with an area code.
 		"49112", "490110",
 		// Something that is no separator, and two codes before 112.
-		"11x2", "112,1", "#31#*31#112"}
+		"11x2", "112,1", "#31#*31#112",
+		// With an outside-line 9: two codes before it, and two lines.
+		"#31#*31#9112", "#31##31#9112", "99112"}
+	rules := []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}}}
 	for _, mode := range []string{"engine", "failsafe"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
-			pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
+			setup := emergencyFormsSetup(mode == "failsafe")
+			base := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := base(p)
+				r.Outbound = append(append([]engine.OutboundRule(nil), rules...), r.Outbound...)
+				return r
+			}
+			setup.Configure = outsideLineConfig(rules)
+			pbx := calls.Start(t, setup)
 			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
 			for i, dialled := range lookalikes {

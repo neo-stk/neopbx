@@ -41,10 +41,18 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 		// Dialling a help line must reach the help line (decision P86).
 		return ErrNumberInvalid
 	}
-	// Nor may it read as one behind an outside line of a rule for those
-	// who can dial it (P153).
-	if _, emergency := nr.emergency(number); emergency {
-		return ErrNumberEmergency
+	// Nor may it read as one behind an outside line of a rule (P153). A
+	// number the space holds already is left to its owner: an extension
+	// whose number clashes since a rule came stays editable (P153b), and
+	// another owner's number is taken anyway.
+	held, err := count(ctx, q, `SELECT COUNT(*) FROM numbers WHERE number = ?`, number)
+	if err != nil {
+		return err
+	}
+	if held == 0 {
+		if _, emergency := nr.emergency(number); emergency {
+			return ErrNumberEmergency
+		}
 	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
