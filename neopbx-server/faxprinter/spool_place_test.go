@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -126,8 +127,9 @@ type fakeMover struct {
 	calls   *[]bool
 }
 
-func (m fakeMover) MovePending() bool { return m.pending }
-func (m fakeMover) Moved() Setup      { return fakeMover{fakeSetup: m.fakeSetup, calls: m.calls} }
+func (m fakeMover) MovePending() bool          { return m.pending }
+func (m fakeMover) OnTarget(Registration) bool { return false }
+func (m fakeMover) Moved() Setup               { return fakeMover{fakeSetup: m.fakeSetup, calls: m.calls} }
 func (m fakeMover) Move(_ Registration, admin bool) error {
 	*m.calls = append(*m.calls, admin)
 	return m.allow(admin)
@@ -150,6 +152,9 @@ func TestTheSetUpMovesThePrinterWhenAllowedAndOtherwiseKeepsItWorking(t *testing
 	if st.State != StateReady || !st.Move {
 		t.Fatalf("a standard account's start: %+v", st)
 	}
+	// The app's refreshes: the account's own attempt is not repeated in this run (A4)
+	c.Apply(true, false)
+	c.Apply(true, false)
 	if st := c.Apply(true, true); st.State != StateReady || !st.Move {
 		t.Fatalf("the prompt cancelled: %+v", st)
 	}
@@ -175,5 +180,91 @@ func TestTheSetUpMovesThePrinterWhenAllowedAndOtherwiseKeepsItWorking(t *testing
 	c.Apply(true, false)
 	if len(calls) != 0 {
 		t.Fatalf("moved again: %v", calls)
+	}
+}
+
+// fakePrinters is Windows' printer list and the set-up script's run, for
+// the Windows set-up without PowerShell.
+type fakePrinters struct {
+	rows    []winPrinter
+	scripts []string
+	admin   []bool
+	// apply is what a run of the set-up script does to the list
+	apply func(f *fakePrinters, script string, admin bool) error
+}
+
+func (f *fakePrinters) windows(spool, target string) Windows {
+	return Windows{Spool: spool, Target: target, lister: func() []winPrinter { return append([]winPrinter(nil), f.rows...) },
+		runner: func(script string, admin bool) error {
+			f.scripts = append(f.scripts, script)
+			f.admin = append(f.admin, admin)
+			if f.apply == nil {
+				return nil
+			}
+			return f.apply(f, script, admin)
+		}}
+}
+
+// #1722 A1: with a pending move a running program follows a move another
+// step made (an administrator's add for the account), and a set-up while
+// the move is pending builds for the local file and then follows it. The
+// Roaming file is never sent to the elevated step, which would refuse it.
+func TestAPendingMoveFollowsAMoveMadeElsewhereAndSetsUpForTheLocalFile(t *testing.T) {
+	old, local := `C:\Users\clara\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf`, `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	reg := Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}
+
+	// Moved elsewhere: the printer is on the local file already
+	f := &fakePrinters{rows: []winPrinter{{PrinterName, local}}}
+	var told Setup
+	c := &Control{Manage: true, Reg: reg, Setup: f.windows(old, local), OnMoved: func(s Setup) { told = s }}
+	if st := c.Apply(true, false); st.State != StateReady || st.Move {
+		t.Fatalf("after a move elsewhere: %+v", st)
+	}
+	if w, ok := told.(Windows); !ok || w.Spool != local || w.MovePending() {
+		t.Fatalf("the spool was told %#v", told)
+	}
+	if len(f.scripts) != 0 {
+		t.Fatalf("a set-up ran: %d", len(f.scripts))
+	}
+
+	// Turned off and on with the move pending: the set-up is for the local file, and the spool follows
+	g := &fakePrinters{apply: func(f *fakePrinters, script string, _ bool) error {
+		f.rows = []winPrinter{{PrinterName, local}}
+		return nil
+	}}
+	told = nil
+	c = &Control{Manage: true, Reg: reg, Setup: g.windows(old, local), OnMoved: func(s Setup) { told = s }}
+	if st := c.Apply(true, true); st.State != StateReady || st.Move {
+		t.Fatalf("set up with a move pending: %+v", st)
+	}
+	if len(g.scripts) != 1 || !strings.Contains(g.scripts[0], PSQuote(local)+" $false") || strings.Contains(g.scripts[0], PSQuote(old)) {
+		t.Fatalf("the set-up was not for the local file: %d scripts", len(g.scripts))
+	}
+	if w, ok := told.(Windows); !ok || w.Spool != local {
+		t.Fatalf("the spool was told %#v", told)
+	}
+}
+
+// #1722 A6: the move with the account's own rights never asks for
+// elevation, and counts only when the printer is on the local file
+// afterwards.
+func TestTheMoveNeverPromptsUnaskedAndChecksThePrinterMoved(t *testing.T) {
+	old, local := `C:\p\Roaming\NeoPBX\fax-printer\spool\printout.pdf`, `C:\p\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	reg := Registration{SID: "S-1-5-21-1", User: "clara"}
+	// The script says OK but nothing moved
+	f := &fakePrinters{rows: []winPrinter{{PrinterName, old}}}
+	w := f.windows(old, local)
+	if err := w.Move(reg, false); err == nil {
+		t.Fatal("a move that left the printer on the old file counted")
+	}
+	if len(f.admin) != 1 || f.admin[0] {
+		t.Fatalf("the account's own attempt ran elevated: %v", f.admin)
+	}
+	f.apply = func(f *fakePrinters, _ string, _ bool) error {
+		f.rows = []winPrinter{{PrinterName, local}}
+		return nil
+	}
+	if err := w.Move(reg, true); err != nil || !f.admin[1] {
+		t.Fatalf("the administrator's move: %v %v", err, f.admin)
 	}
 }

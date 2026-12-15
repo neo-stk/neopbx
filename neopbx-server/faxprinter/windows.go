@@ -38,6 +38,11 @@ type Windows struct {
 	// still writes into the earlier folder, an administrator's step points it
 	// there (P140b). "" or Spool when there is nothing to move.
 	Target string
+
+	// lister and runner stand in for PowerShell in the tests: the printer
+	// list, and running a script with the account's rights or elevated
+	lister func() []winPrinter
+	runner func(script string, admin bool) error
 }
 
 // MovePending reports a printer that still writes into the earlier folder.
@@ -46,28 +51,72 @@ func (w Windows) MovePending() bool {
 }
 
 // Moved is the set-up once the printer writes into the local folder.
-func (w Windows) Moved() Setup { return Windows{Spool: w.Target} }
+func (w Windows) Moved() Setup { return Windows{Spool: w.target(), lister: w.lister, runner: w.runner} }
+
+// target is the spool file a set-up points the printer at: the local one,
+// also while the printer still writes into the earlier folder. The
+// elevated step accepts no other (P140).
+func (w Windows) target() string {
+	if w.Target != "" {
+		return w.Target
+	}
+	return w.Spool
+}
+
+// OnTarget reports a pending move that happened elsewhere (an
+// administrator's step for the account, its app in another session): the
+// account's printer already writes into the local file.
+func (w Windows) OnTarget(r Registration) bool {
+	return w.MovePending() && Windows{Spool: w.Target}.mine(w.rows(), r) != nil
+}
 
 // Move points the account's printer at the local folder, with the
 // account's own rights or, with admin, in the elevated step (asking once).
 // The printer itself stays, with its queue and whatever waits in it.
 func (w Windows) Move(r Registration, admin bool) error {
-	to := Windows{Spool: w.Target}
+	to := Windows{Spool: w.Target, lister: w.lister, runner: w.runner}
 	to.prepare(r)
 	script, err := to.addScript(r)
 	if err != nil {
 		return err
 	}
-	if admin {
-		err = elevated(script)
-	} else {
-		err = readResult(powershell(script, 2*time.Minute))
-	}
-	if err != nil {
+	if err := w.runScript(script, admin); err != nil {
 		return err
 	}
-	if st, _ := to.State(r); st != StateReady {
+	if to.mine(to.rows(), r) == nil {
 		return errors.New("faxprinter: the printer did not move")
+	}
+	return nil
+}
+
+// runScript runs a set-up script with the account's rights, or elevated
+// (asking once) with admin.
+func (w Windows) runScript(script string, admin bool) error {
+	if w.runner != nil {
+		return w.runner(script, admin)
+	}
+	if admin {
+		return elevated(script)
+	}
+	return readResult(powershell(script, 2*time.Minute))
+}
+
+// rows is the printer list.
+func (w Windows) rows() []winPrinter {
+	if w.lister != nil {
+		return w.lister()
+	}
+	return listPrinters()
+}
+
+// own finds the account's printer: on its spool file, or on the local one
+// when a move is pending and was made elsewhere.
+func (w Windows) own(rows []winPrinter, r Registration) *winPrinter {
+	if p := w.mine(rows, r); p != nil {
+		return p
+	}
+	if w.MovePending() {
+		return Windows{Spool: w.Target}.mine(rows, r)
 	}
 	return nil
 }
@@ -206,6 +255,11 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue); $i++) {",
 		"    try { Remove-PrinterPort -Name $port } catch { Start-Sleep -Milliseconds 500 }",
 		"  }",
+		// So does a port of the account's printer from before that a move left behind, once nothing uses it
+		"  $oldPort = OldPortOf "+PSQuote(r.SID),
+		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {",
+		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
+		"  }",
 		"  Write-Output 'OK'",
 		"} catch {",
 		"  if ($_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
@@ -222,7 +276,7 @@ func powershell(script string, timeout time.Duration) (string, string, int) {
 
 type winPrinter struct{ Name, Port string }
 
-func (Windows) list() []winPrinter {
+func listPrinters() []winPrinter {
 	out, _, _ := powershell(windowsListScript, time.Minute)
 	var rows []winPrinter
 	for _, line := range strings.Split(out, "\n") {
@@ -240,7 +294,7 @@ func (Windows) list() []winPrinter {
 // Printers lists the NeoPBX Fax printers and their ports.
 func (w Windows) Printers() []WinPrinter {
 	var out []WinPrinter
-	for _, p := range w.list() {
+	for _, p := range w.rows() {
 		out = append(out, WinPrinter(p))
 	}
 	return out
@@ -265,8 +319,8 @@ func (w Windows) Pick(Registration) string { return PrinterName }
 
 // Taken reports whether a printer of the account's printer's name writes elsewhere: another account's.
 func (w Windows) Taken(r Registration) bool {
-	for _, p := range w.list() {
-		if p.Name == r.Queue && !strings.EqualFold(p.Port, w.Spool) {
+	for _, p := range w.rows() {
+		if p.Name == r.Queue && !strings.EqualFold(p.Port, w.Spool) && !strings.EqualFold(p.Port, w.target()) {
 			return true
 		}
 	}
@@ -278,8 +332,8 @@ func (w Windows) DisplayName(r Registration) string {
 	if r.Queue != "" {
 		return r.Queue
 	}
-	rows := w.list()
-	if p := w.mine(rows, r); p != nil {
+	rows := w.rows()
+	if p := w.own(rows, r); p != nil {
 		return p.Name
 	}
 	for _, p := range rows {
@@ -292,7 +346,7 @@ func (w Windows) DisplayName(r Registration) string {
 
 // State says whether the account's printer is there.
 func (w Windows) State(r Registration) (string, error) {
-	if w.mine(w.list(), r) != nil {
+	if w.own(w.rows(), r) != nil {
 		return StateReady, nil
 	}
 	return StateMissing, nil
@@ -322,12 +376,14 @@ func readResult(out, errOut string, _ int) error {
 // printer up for another account finds the folder that account's app made.
 func (w Windows) prepare(r Registration) {
 	if r.SID != "" && r.SID == WindowsSID() {
-		_ = os.MkdirAll(filepath.Dir(w.Spool), 0o700)
+		_ = os.MkdirAll(filepath.Dir(w.target()), 0o700)
 	}
 }
 
+// addScript is the set-up step for the local spool file, also while a move
+// is pending: it points a printer from before there or adds one (P140b).
 func (w Windows) addScript(r Registration) (string, error) {
-	return WindowsAddScript(w.DisplayName(r), fmt.Sprintf("%s (%s)", PrinterName, r.User), w.Spool, r)
+	return WindowsAddScript(w.DisplayName(r), fmt.Sprintf("%s (%s)", PrinterName, r.User), w.target(), r)
 }
 
 // Add adds the printer with the account's rights.
@@ -337,14 +393,14 @@ func (w Windows) Add(r Registration) error {
 	if err != nil {
 		return err
 	}
-	return readResult(powershell(script, 2*time.Minute))
+	return w.runScript(script, false)
 }
 
 // Actual is the name of the account's printer in the system, found by its
 // port: the elevated step may have chosen it (a printer of another account
 // the account cannot see may have the plain name).
 func (w Windows) Actual(r Registration) string {
-	if p := w.mine(w.list(), r); p != nil {
+	if p := w.own(w.rows(), r); p != nil {
 		return p.Name
 	}
 	return ""
@@ -381,7 +437,7 @@ func (w Windows) AddAsAdmin(r Registration) error {
 	if err != nil {
 		return err
 	}
-	if err := elevated(script); err != nil {
+	if err := w.runScript(script, true); err != nil {
 		return err
 	}
 	if st, _ := w.State(r); st != StateReady {
@@ -394,14 +450,14 @@ func (w Windows) AddAsAdmin(r Registration) error {
 // it (PrinterSDDL). The port stays: only an administrator may delete ports,
 // and the next set-up takes it again.
 func (w Windows) Remove(r Registration) error {
-	p := w.mine(w.list(), r)
+	p := w.own(w.rows(), r)
 	if p == nil {
 		return nil
 	}
 	if err := deletePrinter(p.Name, r.SID); err != nil {
 		return err
 	}
-	if w.mine(w.list(), r) != nil {
+	if w.own(w.rows(), r) != nil {
 		return errors.New("faxprinter: the printer is still there")
 	}
 	return nil
@@ -409,20 +465,20 @@ func (w Windows) Remove(r Registration) error {
 
 // RemoveAsAdmin asks for elevation once and removes the printer and its port.
 func (w Windows) RemoveAsAdmin(r Registration) error {
-	p := w.mine(w.list(), r)
+	p := w.own(w.rows(), r)
 	if p == nil {
 		return nil
 	}
 	// The elevated step finds the port by the account's folders, which the spool may have taken away
 	w.prepare(r)
-	script, err := windowsRemoveScript(w.Spool, r)
+	script, err := windowsRemoveScript(p.Port, r)
 	if err != nil {
 		return err
 	}
-	if err := elevated(script); err != nil {
+	if err := w.runScript(script, true); err != nil {
 		return err
 	}
-	if w.mine(w.list(), r) != nil {
+	if w.own(w.rows(), r) != nil {
 		return errors.New("faxprinter: the printer is still there")
 	}
 	return nil
