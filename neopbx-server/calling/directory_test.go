@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -632,6 +633,49 @@ func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 			if u == "" {
 				t.Fatalf("an empty account user: %v", got)
 			}
+		}
+	})
+}
+
+// The failsafe reads emergency numbers after the outside lines the
+// outbound rules take off (P152): the rule for everyone that takes a 9 off
+// and Sales' rule that takes two digits off both reach Asterisk's
+// configuration, in the rules' order, as steps of the one context of
+// outside lines; with the server down nothing knows a caller's company
+// (P153a).
+func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		a := f.genericTrunk("Carrier A")
+		f.extension("201", f.main)
+		desk := f.extension("302", f.sales)
+		f.tx(func(tx *store.Tx) error {
+			if _, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: desk, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
+				return err
+			}
+			if _, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Outside line 9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{idText(a)}}); err != nil {
+				return err
+			}
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Sales carrier code", DepartmentID: &f.sales, MinLength: 12, StripDigits: 2, TrunkIDs: []string{idText(a)}})
+			return err
+		})
+		m := pbx.Model{Asterisk: astconf.Defaults()}
+		m.Asterisk.System.ARIPassword = "test-only-ari-password"
+		m.Asterisk.Modules = pbx.Modules()
+		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(m.Asterisk.Emergency.OutsideLines, []numbering.OutsideLine{{Prefix: "9"}, {Digits: 2}}) {
+			t.Fatalf("outside lines %+v", m.Asterisk.Emergency.OutsideLines)
+		}
+		files, err := astconf.Render(m.Asterisk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		conf := string(files[astconf.FileExtensions])
+		if !strings.Contains(conf, "["+astconf.FailsafeLinesContext+"]") || !strings.Contains(conf, `"${EXTEN:0:1}" = "9"`) ||
+			!strings.Contains(conf, "${LEN(${FILTER(0123456789,${EXTEN:0:2})})} = 2") {
+			t.Errorf("the failsafe lacks the lines:\n%s", conf)
 		}
 	})
 }

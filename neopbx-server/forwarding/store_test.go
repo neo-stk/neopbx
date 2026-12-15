@@ -508,3 +508,31 @@ func TestForwardsStayInTheirCompany(t *testing.T) {
 		}
 	})
 }
+
+// A dial code that reads as an emergency number behind the outside line of
+// a rule is refused (P153): with a rule that takes *7 off, *7112 would
+// call 112 and never run; *7200 is saved.
+func TestAFeatureCodeIsNeverAnEmergencyNumberBehindAnOutsideLine(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		now := store.TimeValue(time.Now())
+		if _, err := db.Exec(f.ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
+			strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Star line', '*7', 0, 0, '', 2, '', '[]', ?, ?)`, now, now); err != nil {
+			t.Fatal(err)
+		}
+		rows, _ := forwarding.ListFeatureCodes(f.ctx, db)
+		var away forwarding.FeatureCodeRow
+		for _, r := range rows {
+			if r.Feature == "status.away" {
+				away = r
+			}
+		}
+		for code, want := range map[string]error{"*7112": forwarding.ErrFeatureCodeInvalid, "*7200": nil} {
+			r := away
+			r.Code = code
+			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, want) {
+				t.Errorf("%s: %v, want %v", code, err, want)
+			}
+		}
+	})
+}

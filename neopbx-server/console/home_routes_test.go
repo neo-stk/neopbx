@@ -1233,3 +1233,44 @@ func TestHomeNamesADialCodeThatCallsTheEmergencyServices(t *testing.T) {
 		t.Errorf("emergency clashes after %v", em["dial_code_clashes"])
 	}
 }
+
+// An internal number saved before an outbound rule made it read as an
+// emergency number (P153) is a row on Admin Home that leads to the
+// Emergency calls page and a line there; giving the extension another
+// number clears both.
+func TestHomeNamesAnInternalNumberThatCallsTheEmergencyServices(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	schema := newSchemaCheck(t)
+	deptID := firstDepartment(t, owner)
+	extID := owner.do("POST", "/api/extensions", map[string]any{"number": "9112", "name": "Olivia", "department_id": deptID}).
+		want(t, 201, "9112").data()["id"].(string)
+	// The rule as an older server saved it, without the check
+	if _, err := db.Exec(ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
+		strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Outside line 9', '9', 0, 0, '', 1, '', '[]', ?, ?)`,
+		store.TimeValue(time.Now()), store.TimeValue(time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	schema.want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionNumberEmergency]
+	details, _ := row["details"].(map[string]any)
+	if row == nil || row["href"] != "/admin/lines/emergency" || row["count"] != float64(1) || details["number"] != "9112" || details["emergency"] != "112" {
+		t.Fatalf("row %v in %v", row, h["attention"])
+	}
+	em := owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency").data()
+	schema.want(em, "Emergency")
+	if fmt.Sprint(em["number_clashes"]) != "[map[department_id:"+deptID+" emergency:112 kind:extension number:9112]]" {
+		t.Errorf("number clashes %v", em["number_clashes"])
+	}
+	owner.do("PATCH", "/api/extensions/"+extID, map[string]any{"number": "9101"}).want(t, 200, "renumber")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home after").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionNumberEmergency]; row != nil {
+		t.Errorf("row after the new number: %v", row)
+	}
+	if em := owner.do("GET", "/api/emergency", nil).want(t, 200, "emergency after").data(); fmt.Sprint(em["number_clashes"]) != "[]" {
+		t.Errorf("number clashes after %v", em["number_clashes"])
+	}
+}

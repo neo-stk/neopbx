@@ -350,6 +350,18 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'number_emergency',
+				severity: 'warning',
+				count: 2,
+				href: '/admin/lines/emergency',
+				details: { number: '9112', emergency: '112' }
+			},
+			title: '2 internal numbers call the emergency services',
+			detail: 'Dialling 9112 calls 112.',
+			action: 'Open emergency calls'
+		},
+		{
+			item: {
 				kind: 'dial_code_emergency',
 				severity: 'warning',
 				count: 2,

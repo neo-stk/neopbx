@@ -268,9 +268,11 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		State:     LegNew,
 		StartedAt: now,
 		emergency: choice.Emergency,
+		e164:      choice.E164,
+		mobileOf:  choice.MobileOf,
 	}
 	if c.helpLine {
-		l.Number = ""
+		l.Number, l.e164 = "", ""
 	}
 	c.addLeg(l)
 	// chan_pjsip writes From and P-Asserted-Identity from the outgoing

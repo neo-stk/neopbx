@@ -116,6 +116,9 @@ const (
 	// AttentionDirectoryUnchecked: directory accounts whose entry the
 	// check could not check for longer than the set time.
 	AttentionDirectoryUnchecked = "directory_accounts_unchecked"
+	// AttentionNumberEmergency: internal numbers that call the emergency
+	// services when dialled (P153), so nobody reaches what they belong to.
+	AttentionNumberEmergency = "number_emergency"
 	// AttentionDialCodeEmergency: saved dial codes that call the
 	// emergency services when dialled, so their feature never runs.
 	AttentionDialCodeEmergency = "dial_code_emergency"
@@ -441,6 +444,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		if item, ok, err := h.numberAttention(ctx, g.Scope("route.view")); err != nil {
+			routeutil.Internal(w, r, "home internal numbers", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
 		if item, ok, err := h.dialCodeAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home dial codes", err)
 			return
@@ -646,7 +655,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -1522,6 +1531,28 @@ func (h *homeHandlers) emergencyAttention(ctx context.Context, g *access.Grants)
 		item.Details["department"] = names[0]
 	}
 	return item, true, nil
+}
+
+// numberAttention names the internal numbers in the scope that call the
+// emergency services when dialled: saved before such a number was
+// refused, or under other rules or another country. The emergency number
+// wins.
+func (h *homeHandlers) numberAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	all, err := calling.NumberClashes(ctx, h.d.Store)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var seen []calling.NumberClash
+	for _, c := range all {
+		if scope.Contains(c.DepartmentID) {
+			seen = append(seen, c)
+		}
+	}
+	if len(seen) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	return AttentionItem{Kind: AttentionNumberEmergency, Severity: SeverityWarning, Count: len(seen), Href: "/admin/lines/emergency",
+		Details: map[string]string{"number": seen[0].Number, "emergency": seen[0].Emergency}}, true, nil
 }
 
 // dialCodeAttention names the saved dial codes that clash with the

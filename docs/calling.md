@@ -285,6 +285,46 @@ numbers`): the apps decide by them which calls go out with the microphone off an
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,
 lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
 
+An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
+each of these forms after those digits an emergency number too. The engine reads the rules that
+apply to the caller: a rule without a department for everyone, a department's rule for that
+department's callers. With a rule that takes a 9 off, `9112`, `90112`, `9+49112` and `#31#9112`
+are emergency calls to 112, whatever the rule's extensions or lengths and whatever it would put
+before the rest (an area code, a carrier code). A rule that takes off more digits than its prefix
+names reads every digit there: with a rule that takes two digits off, `12112` is 112. The
+emergency reading comes before every rule, block and barring, so no rule turns such a number into
+an ordinary call (`numbering.Plan.EmergencyVia`, `engine.OutsideLines`).
+
+One precedence holds in the engine and the failsafe: the outside lines are read in the rules'
+order, the first whose rest is a form wins, and for each line the rest alone before the rest after
+what the rule puts in front. Only when no line reads a string is a code that hides or shows the
+number taken off and the lines read again. With a rule that takes two digits off before a rule
+that takes a 9 off, France's `9115` is 15; the other way round it is 115.
+
+The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the outside lines as one
+step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
+rest that is no form comes back and goes on with the next step. So the dialplan grows with the
+number of different outside lines, never with the forms. With the server down nothing knows a
+caller's company, so the failsafe reads the outside lines of every company for every caller: it
+reads everything the engine reads, and may read more. A server takes at most 32 different outside
+lines (a prefix and the digits a rule takes off); a rule that would add another is refused with
+`outside_lines_full`. When a module does not reload, the server applies again, every 2 seconds at
+first and at most a minute apart, until it does: a reload is never left owed.
+
+No internal number may read as an emergency number, through the outside lines of every company,
+as the failsafe reads them. An extension, group, queue or any other internal number is refused
+with `number_emergency`; a dial code with `feature_code_invalid`. A rule that would make existing
+internal numbers or dial codes read as emergency numbers is refused with `rule_numbers_emergency`,
+naming them; in multi-company mode a company's rule names only the company's own numbers, and one
+that would only make another company's number read as one is refused with
+`rule_server_numbers_emergency`, naming none. A change of country is refused with
+`country_numbers_taken`, naming the numbers. These saves and the save of an internal number wait
+for each other (a PostgreSQL transaction lock), so two of them cannot pass their checks at the same
+moment. The list of free numbers and the number space leave such numbers out. A server that
+already holds one (saved before the check) starts as usual and the emergency number wins:
+`GET /api/emergency` lists it in `number_clashes`, the Emergency calls page names it, and Admin Home
+shows the attention item `number_emergency`.
+
 Only these whole forms match, and a number with any other character is no emergency number
 (`112a`, `11x2`, which ends after `11`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
 number) and other countries' emergency numbers (`+43112`) are ordinary numbers. So is E.164
