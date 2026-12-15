@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "待機中の印刷データがある可能性があります。戻ってプリンターを確認するか、印刷データを破棄して終了してください。",
       "fax_quit_waiting_one": "印刷物 1 件が待機中で、破棄されます。",
       "fax_quit_waiting_other": "印刷物 {count} 件が待機中で、破棄されます。",
+      "fax_refused_foreign": "別のアカウントからの印刷を削除しました。NeoPBX Fax はあなたのアカウントからの印刷だけを受け付けます。",
       "fax_refused_full": "印刷を受け付けませんでした。待っているページが多すぎます。先に送信するかキャンセルしてください。",
       "fax_remove": "プリンターを削除",
       "fax_settings_title": "ファクスプリンター",

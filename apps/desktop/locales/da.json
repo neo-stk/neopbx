@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Afslut og kassér",
 	"desktop.fax_printout_too_many": "Udskriften har mere end {max} sider, flere end en fax må have.",
 	"desktop.fax_refused_full": "Udskriften blev ikke taget imod: For mange sider venter. Send eller annuller dem først.",
+	"desktop.fax_refused_foreign": "En udskrift fra en anden konto blev fjernet. NeoPBX Fax tager kun imod udskrifter fra din konto.",
 	"desktop.fax_note_title": "Fax til {number}",
 	"desktop.fax_note_queued": "Venter på at blive sendt.",
 	"desktop.fax_note_sent": "Sendt, {pages} sider.",

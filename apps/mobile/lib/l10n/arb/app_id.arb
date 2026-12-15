@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Mungkin ada cetakan yang menunggu. Kembali untuk memeriksa printer atau keluar dan buang cetakan tersebut.",
   "desktopFaxQuitWaitingOne": "1 cetakan menunggu dan akan dibuang.",
   "desktopFaxQuitWaitingOther": "{count} cetakan menunggu dan akan dibuang.",
+  "desktopFaxRefusedForeign": "Cetakan dari akun lain telah dihapus. NeoPBX Fax hanya menerima cetakan dari akun Anda.",
   "desktopFaxRefusedFull": "Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.",
   "desktopFaxRemove": "Hapus printer",
   "desktopFaxSettingsTitle": "Printer faks",

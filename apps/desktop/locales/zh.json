@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "退出并丢弃",
 	"desktop.fax_printout_too_many": "打印件超过 {max} 页，超出一份传真的上限。",
 	"desktop.fax_refused_full": "未接收打印件：等待的页面太多。请先发送或取消它们。",
+	"desktop.fax_refused_foreign": "已移除来自其他账户的打印。NeoPBX Fax 只接受你账户的打印。",
 	"desktop.fax_note_title": "发往 {number} 的传真",
 	"desktop.fax_note_queued": "等待发送。",
 	"desktop.fax_note_sent": "已发送，{pages} 页。",

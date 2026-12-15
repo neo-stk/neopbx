@@ -1637,6 +1637,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => 'นำงานพิมพ์จากบัญชีอื่นออกแล้ว NeoPBX Fax รับงานพิมพ์จากบัญชีของคุณเท่านั้น';
+
+  @override
   String get desktopFaxRefusedFull => 'ไม่ได้รับงานพิมพ์: มีหน้ารออยู่มากเกินไป ส่งหรือยกเลิกก่อน';
 
   @override

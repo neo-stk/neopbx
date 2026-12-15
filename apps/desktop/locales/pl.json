@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Zakończ i odrzuć",
 	"desktop.fax_printout_too_many": "Wydruk ma ponad {max} stron, więcej niż może mieć faks.",
 	"desktop.fax_refused_full": "Wydruk nie został przyjęty: czeka zbyt wiele stron. Najpierw je wyślij lub anuluj.",
+	"desktop.fax_refused_foreign": "Usunięto wydruk z innego konta. NeoPBX Fax przyjmuje tylko wydruki z Twojego konta.",
 	"desktop.fax_note_title": "Faks do {number}",
 	"desktop.fax_note_queued": "Czeka na wysłanie.",
 	"desktop.fax_note_sent": "Wysłano, strony: {pages}.",

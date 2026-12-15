@@ -1642,6 +1642,10 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'En utskrift fra en annen konto ble fjernet. NeoPBX Fax tar bare imot utskrifter fra kontoen din.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Utskriften ble ikke tatt imot: For mange sider venter. Send eller avbryt dem først.';
 

@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Lopeta ja hylkää",
 	"desktop.fax_printout_too_many": "Tulosteessa on yli {max} sivua, enemmän kuin faksissa saa olla.",
 	"desktop.fax_refused_full": "Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.",
+	"desktop.fax_refused_foreign": "Toisen tilin tuloste poistettiin. NeoPBX Fax ottaa vastaan vain sinun tilisi tulosteet.",
 	"desktop.fax_note_title": "Faksi numeroon {number}",
 	"desktop.fax_note_queued": "Odottaa lähetystä.",
 	"desktop.fax_note_sent": "Lähetetty, {pages} sivua.",

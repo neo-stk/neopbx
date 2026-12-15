@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Bekleyen çıktılar olabilir. Yazıcıyı kontrol etmek için geri dön veya çıktıları silip uygulamadan çık.",
       "fax_quit_waiting_one": "1 çıktı bekliyor ve atılacak.",
       "fax_quit_waiting_other": "{count} çıktı bekliyor ve atılacak.",
+      "fax_refused_foreign": "Başka bir hesaptan gelen bir baskı kaldırıldı. NeoPBX Fax yalnızca senin hesabından gelen baskıları alır.",
       "fax_refused_full": "Çıktı alınmadı: çok fazla sayfa bekliyor. Önce onları gönder veya iptal et.",
       "fax_remove": "Yazıcıyı kaldır",
       "fax_settings_title": "Faks yazıcısı",

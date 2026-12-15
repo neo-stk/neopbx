@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Вийти й відкинути",
 	"desktop.fax_printout_too_many": "Друк має понад {max} сторінок, більше, ніж може мати факс.",
 	"desktop.fax_refused_full": "Друк не прийнято: чекає забагато сторінок. Спершу надішліть або скасуйте їх.",
+	"desktop.fax_refused_foreign": "Друк з іншого облікового запису видалено. NeoPBX Fax приймає друк лише з вашого облікового запису.",
 	"desktop.fax_note_title": "Факс на {number}",
 	"desktop.fax_note_queued": "Чекає на надсилання.",
 	"desktop.fax_note_sent": "Надіслано, сторінок: {pages}.",

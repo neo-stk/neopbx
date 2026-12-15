@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "待機中の印刷データがある可能性があります。戻ってプリンターを確認するか、印刷データを破棄して終了してください。",
   "desktopFaxQuitWaitingOne": "印刷物 1 件が待機中で、破棄されます。",
   "desktopFaxQuitWaitingOther": "印刷物 {count} 件が待機中で、破棄されます。",
+  "desktopFaxRefusedForeign": "別のアカウントからの印刷を削除しました。NeoPBX Fax はあなたのアカウントからの印刷だけを受け付けます。",
   "desktopFaxRefusedFull": "印刷を受け付けませんでした。待っているページが多すぎます。先に送信するかキャンセルしてください。",
   "desktopFaxRemove": "プリンターを削除",
   "desktopFaxSettingsTitle": "ファクスプリンター",

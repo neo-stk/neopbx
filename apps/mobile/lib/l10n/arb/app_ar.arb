@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "قد تكون هناك مطبوعات قيد الانتظار. ارجع للتحقق من الطابعة أو اخرج وتجاهل المطبوعات.",
   "desktopFaxQuitWaitingOne": "مطبوعة واحدة تنتظر وسيتم تجاهلها.",
   "desktopFaxQuitWaitingOther": "{count} مطبوعات تنتظر وسيتم تجاهلها.",
+  "desktopFaxRefusedForeign": "أُزيلت طباعة من حساب آخر. يقبل NeoPBX Fax الطباعة من حسابك فقط.",
   "desktopFaxRefusedFull": "لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.",
   "desktopFaxRemove": "إزالة الطابعة",
   "desktopFaxSettingsTitle": "طابعة الفاكس",

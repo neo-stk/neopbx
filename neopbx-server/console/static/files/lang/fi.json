@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Tulosteita saattaa olla jonossa. Palaa tarkistamaan tulostin tai lopeta ja hylkää tulosteet.",
       "fax_quit_waiting_one": "1 tuloste odottaa ja hylätään.",
       "fax_quit_waiting_other": "{count} tulostetta odottaa ja hylätään.",
+      "fax_refused_foreign": "Toisen tilin tuloste poistettiin. NeoPBX Fax ottaa vastaan vain sinun tilisi tulosteet.",
       "fax_refused_full": "Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.",
       "fax_remove": "Poista tulostin",
       "fax_settings_title": "Faksitulostin",

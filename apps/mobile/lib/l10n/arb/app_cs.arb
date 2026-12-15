@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Na zpracování možná čekají výtisky. Vrať se a zkontroluj tiskárnu, nebo aplikaci ukonči a výtisky zahoď.",
   "desktopFaxQuitWaitingOne": "1 výtisk čeká a bude zahozen.",
   "desktopFaxQuitWaitingOther": "Čekající výtisky ({count}) budou zahozeny.",
+  "desktopFaxRefusedForeign": "Tisk z jiného účtu byl odstraněn. NeoPBX Fax přijímá tisky jen z tvého účtu.",
   "desktopFaxRefusedFull": "Výtisk nebyl přijat: čeká příliš mnoho stran. Nejdřív je odešlete nebo zrušte.",
   "desktopFaxRemove": "Odebrat tiskárnu",
   "desktopFaxSettingsTitle": "Faxová tiskárna",

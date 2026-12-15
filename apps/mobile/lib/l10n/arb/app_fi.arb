@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Tulosteita saattaa olla jonossa. Palaa tarkistamaan tulostin tai lopeta ja hylkää tulosteet.",
   "desktopFaxQuitWaitingOne": "1 tuloste odottaa ja hylätään.",
   "desktopFaxQuitWaitingOther": "{count} tulostetta odottaa ja hylätään.",
+  "desktopFaxRefusedForeign": "Toisen tilin tuloste poistettiin. NeoPBX Fax ottaa vastaan vain sinun tilisi tulosteet.",
   "desktopFaxRefusedFull": "Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.",
   "desktopFaxRemove": "Poista tulostin",
   "desktopFaxSettingsTitle": "Faksitulostin",

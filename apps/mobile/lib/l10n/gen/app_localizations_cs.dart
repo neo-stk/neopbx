@@ -1642,6 +1642,9 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => 'Tisk z jiného účtu byl odstraněn. NeoPBX Fax přijímá tisky jen z tvého účtu.';
+
+  @override
   String get desktopFaxRefusedFull => 'Výtisk nebyl přijat: čeká příliš mnoho stran. Nejdřív je odešlete nebo zrušte.';
 
   @override

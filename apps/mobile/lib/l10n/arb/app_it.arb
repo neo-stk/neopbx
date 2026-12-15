@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Potrebbero esserci stampe in attesa. Torna indietro per controllare la stampante oppure esci e scartale.",
   "desktopFaxQuitWaitingOne": "1 stampa è in attesa e verrà scartata.",
   "desktopFaxQuitWaitingOther": "{count} stampe sono in attesa e verranno scartate.",
+  "desktopFaxRefusedForeign": "Una stampa di un altro account è stata rimossa. NeoPBX Fax accetta solo stampe dal tuo account.",
   "desktopFaxRefusedFull": "La stampa non è stata accettata: ci sono troppe pagine in attesa. Inviale o annullale prima.",
   "desktopFaxRemove": "Rimuovi la stampante",
   "desktopFaxSettingsTitle": "Stampante fax",

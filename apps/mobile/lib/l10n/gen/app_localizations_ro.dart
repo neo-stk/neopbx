@@ -1647,6 +1647,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'O imprimare de la alt cont a fost eliminată. NeoPBX Fax acceptă doar imprimări de la contul tău.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Imprimarea nu a fost preluată: așteaptă prea multe pagini. Trimite-le sau anulează-le mai întâi.';
 

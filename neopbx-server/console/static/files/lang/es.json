@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Puede haber impresiones pendientes. Vuelve para comprobar la impresora o sal y descártalas.",
       "fax_quit_waiting_one": "1 impresión está en espera y se descartará.",
       "fax_quit_waiting_other": "{count} impresiones están en espera y se descartarán.",
+      "fax_refused_foreign": "Se ha quitado una impresión de otra cuenta. NeoPBX Fax solo acepta impresiones de tu cuenta.",
       "fax_refused_full": "No se ha aceptado la impresión: hay demasiadas páginas esperando. Envíalas o cancélalas primero.",
       "fax_remove": "Quitar la impresora",
       "fax_settings_title": "Impresora de fax",

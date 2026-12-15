@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Bekleyen çıktılar olabilir. Yazıcıyı kontrol etmek için geri dön veya çıktıları silip uygulamadan çık.",
   "desktopFaxQuitWaitingOne": "1 çıktı bekliyor ve atılacak.",
   "desktopFaxQuitWaitingOther": "{count} çıktı bekliyor ve atılacak.",
+  "desktopFaxRefusedForeign": "Başka bir hesaptan gelen bir baskı kaldırıldı. NeoPBX Fax yalnızca senin hesabından gelen baskıları alır.",
   "desktopFaxRefusedFull": "Çıktı alınmadı: çok fazla sayfa bekliyor. Önce onları gönder veya iptal et.",
   "desktopFaxRemove": "Yazıcıyı kaldır",
   "desktopFaxSettingsTitle": "Faks yazıcısı",

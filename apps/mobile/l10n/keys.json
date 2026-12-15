@@ -483,6 +483,7 @@
   "desktopFaxQuitUnknown": "mobile.desktop.fax_quit_unknown",
   "desktopFaxQuitWaitingOne": "mobile.desktop.fax_quit_waiting_one",
   "desktopFaxQuitWaitingOther": "mobile.desktop.fax_quit_waiting_other",
+  "desktopFaxRefusedForeign": "mobile.desktop.fax_refused_foreign",
   "desktopFaxRefusedFull": "mobile.desktop.fax_refused_full",
   "desktopFaxRemove": "mobile.desktop.fax_remove",
   "desktopFaxSettingsTitle": "mobile.desktop.fax_settings_title",

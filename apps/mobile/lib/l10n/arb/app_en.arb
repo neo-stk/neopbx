@@ -2406,6 +2406,10 @@
       }
     }
   },
+  "desktopFaxRefusedForeign": "A print from another account was removed. NeoPBX Fax takes prints from your account only.",
+  "@desktopFaxRefusedForeign": {
+    "description": "Product key mobile.desktop.fax_refused_foreign"
+  },
   "desktopFaxRefusedFull": "The printout was not taken: too many pages are waiting. Send or cancel them first.",
   "@desktopFaxRefusedFull": {
     "description": "Product key mobile.desktop.fax_refused_full"

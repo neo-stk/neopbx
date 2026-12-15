@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "إنهاء وتجاهل",
 	"desktop.fax_printout_too_many": "تحتوي المطبوعة على أكثر من {max} صفحة، أكثر مما يسمح به الفاكس.",
 	"desktop.fax_refused_full": "لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.",
+	"desktop.fax_refused_foreign": "أُزيلت طباعة من حساب آخر. يقبل NeoPBX Fax الطباعة من حسابك فقط.",
 	"desktop.fax_note_title": "فاكس إلى {number}",
 	"desktop.fax_note_queued": "بانتظار الإرسال.",
 	"desktop.fax_note_sent": "أُرسل، {pages} صفحات.",

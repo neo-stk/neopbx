@@ -394,3 +394,10 @@ it('says once, ever, that an administrator finishes moving the Windows printer f
 	expect(next.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', move: true });
 	expect(next.notify).not.toHaveBeenCalled();
 });
+
+it("says that a print of another account was taken out of the account's queue, once each", () => {
+	const { service } = fixture();
+	const notify = vi.spyOn(service as unknown as { notify: (...a: unknown[]) => void }, 'notify').mockImplementation(() => undefined);
+	(service as unknown as { onEvent: (e: { type: string; reason?: string }) => void }).onEvent({ type: 'refused', reason: 'foreign' });
+	expect(notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_refused_foreign']);
+});

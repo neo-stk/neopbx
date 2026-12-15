@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Salir y descartar",
 	"desktop.fax_printout_too_many": "La impresión tiene más de {max} páginas, más de las que puede tener un fax.",
 	"desktop.fax_refused_full": "No se ha aceptado la impresión: hay demasiadas páginas esperando. Envíalas o cancélalas primero.",
+	"desktop.fax_refused_foreign": "Se ha quitado una impresión de otra cuenta. NeoPBX Fax solo acepta impresiones de tu cuenta.",
 	"desktop.fax_note_title": "Fax a {number}",
 	"desktop.fax_note_queued": "Esperando para enviarse.",
 	"desktop.fax_note_sent": "Enviado, {pages} páginas.",

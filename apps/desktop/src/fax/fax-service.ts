@@ -412,7 +412,9 @@ export class FaxService {
 					? tr('desktop.fax_printout_too_many', { max: e.max ?? 200 })
 					: e.reason === 'full'
 						? tr('desktop.fax_refused_full')
-						: tr('desktop.fax_unreadable')
+						: e.reason === 'foreign'
+							? tr('desktop.fax_refused_foreign')
+							: tr('desktop.fax_unreadable')
 			);
 			return;
 		}

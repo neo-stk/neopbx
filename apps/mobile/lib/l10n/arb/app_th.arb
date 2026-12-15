@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "อาจมีงานพิมพ์รออยู่ กลับไปตรวจสอบเครื่องพิมพ์ หรือออกและทิ้งงานพิมพ์เหล่านั้น",
   "desktopFaxQuitWaitingOne": "งานพิมพ์ 1 รายการรออยู่และจะถูกทิ้ง",
   "desktopFaxQuitWaitingOther": "งานพิมพ์ {count} รายการรออยู่และจะถูกทิ้ง",
+  "desktopFaxRefusedForeign": "นำงานพิมพ์จากบัญชีอื่นออกแล้ว NeoPBX Fax รับงานพิมพ์จากบัญชีของคุณเท่านั้น",
   "desktopFaxRefusedFull": "ไม่ได้รับงานพิมพ์: มีหน้ารออยู่มากเกินไป ส่งหรือยกเลิกก่อน",
   "desktopFaxRemove": "ลบเครื่องพิมพ์",
   "desktopFaxSettingsTitle": "เครื่องพิมพ์แฟกซ์",

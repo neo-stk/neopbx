@@ -1632,6 +1632,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => '다른 계정에서 보낸 인쇄를 삭제했습니다. NeoPBX Fax는 내 계정의 인쇄만 받습니다.';
+
+  @override
   String get desktopFaxRefusedFull => '인쇄물을 받지 않았습니다. 기다리는 페이지가 너무 많습니다. 먼저 보내거나 취소하세요.';
 
   @override

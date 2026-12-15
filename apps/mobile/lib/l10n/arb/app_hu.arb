@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Lehet, hogy nyomatok várakoznak. Lépj vissza a nyomtató ellenőrzéséhez, vagy lépj ki, és vesd el a nyomatokat.",
   "desktopFaxQuitWaitingOne": "1 nyomat vár, és el lesz vetve.",
   "desktopFaxQuitWaitingOther": "{count} nyomat vár, és el lesz vetve.",
+  "desktopFaxRefusedForeign": "Egy másik fiókból érkező nyomtatás el lett távolítva. A NeoPBX Fax csak a te fiókodból fogad nyomtatást.",
   "desktopFaxRefusedFull": "A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.",
   "desktopFaxRemove": "Nyomtató eltávolítása",
   "desktopFaxSettingsTitle": "Faxnyomtató",

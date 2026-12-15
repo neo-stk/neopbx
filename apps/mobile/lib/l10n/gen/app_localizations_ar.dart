@@ -1640,6 +1640,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => 'أُزيلت طباعة من حساب آخر. يقبل NeoPBX Fax الطباعة من حسابك فقط.';
+
+  @override
   String get desktopFaxRefusedFull => 'لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.';
 
   @override

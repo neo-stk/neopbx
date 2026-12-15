@@ -1653,6 +1653,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Ein Druck von einem anderen Konto wurde entfernt. NeoPBX Fax nimmt nur Drucke von deinem Konto an.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Der Ausdruck wurde nicht angenommen: Es warten zu viele Seiten. Sende oder verwirf sie zuerst.';
 

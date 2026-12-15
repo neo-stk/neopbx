@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Det kan være utskrifter i kø. Gå tilbake og sjekk skriveren, eller avslutt og forkast dem.",
       "fax_quit_waiting_one": "1 utskrift venter og blir forkastet.",
       "fax_quit_waiting_other": "{count} utskrifter venter og blir forkastet.",
+      "fax_refused_foreign": "En utskrift fra en annen konto ble fjernet. NeoPBX Fax tar bare imot utskrifter fra kontoen din.",
       "fax_refused_full": "Utskriften ble ikke tatt imot: For mange sider venter. Send eller avbryt dem først.",
       "fax_remove": "Fjern skriveren",
       "fax_settings_title": "Faksskriver",

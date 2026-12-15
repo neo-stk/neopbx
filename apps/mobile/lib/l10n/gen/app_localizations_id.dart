@@ -1645,6 +1645,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Cetakan dari akun lain telah dihapus. NeoPBX Fax hanya menerima cetakan dari akun Anda.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.';
 

@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Afsluiten en verwijderen",
 	"desktop.fax_printout_too_many": "De afdruk heeft meer dan {max} pagina's, meer dan een fax mag hebben.",
 	"desktop.fax_refused_full": "De afdruk is niet aangenomen: er wachten te veel pagina's. Verstuur of annuleer ze eerst.",
+	"desktop.fax_refused_foreign": "Een afdruk van een ander account is verwijderd. NeoPBX Fax neemt alleen afdrukken van je eigen account aan.",
 	"desktop.fax_note_title": "Fax naar {number}",
 	"desktop.fax_note_queued": "Wacht om verstuurd te worden.",
 	"desktop.fax_note_sent": "Verstuurd, {pages} pagina's.",

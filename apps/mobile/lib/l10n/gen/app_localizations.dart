@@ -3043,6 +3043,12 @@ abstract class AppLocalizations {
   /// **'{count} printouts are waiting and will be discarded.'**
   String desktopFaxQuitWaitingOther(String count);
 
+  /// Product key mobile.desktop.fax_refused_foreign
+  ///
+  /// In en, this message translates to:
+  /// **'A print from another account was removed. NeoPBX Fax takes prints from your account only.'**
+  String get desktopFaxRefusedForeign;
+
   /// Product key mobile.desktop.fax_refused_full
   ///
   /// In en, this message translates to:

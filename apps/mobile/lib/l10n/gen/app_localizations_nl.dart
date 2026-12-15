@@ -1649,6 +1649,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Een afdruk van een ander account is verwijderd. NeoPBX Fax neemt alleen afdrukken van je eigen account aan.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'De afdruk is niet aangenomen: er wachten te veel pagina\'s. Verstuur of annuleer ze eerst.';
 

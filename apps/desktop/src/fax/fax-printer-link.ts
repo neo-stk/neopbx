@@ -40,7 +40,8 @@ export interface PrintoutView {
 
 export interface PrinterEvent {
 	type: 'printouts' | 'refused';
-	reason?: 'unreadable' | 'too_many_pages' | 'full';
+	/** foreign: a print of another account was taken out of the account's queue (Windows, P146) */
+	reason?: 'unreadable' | 'too_many_pages' | 'full' | 'foreign';
 	name?: string;
 	max?: number;
 }

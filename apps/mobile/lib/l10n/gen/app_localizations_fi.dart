@@ -1644,6 +1644,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Toisen tilin tuloste poistettiin. NeoPBX Fax ottaa vastaan vain sinun tilisi tulosteet.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.';
 

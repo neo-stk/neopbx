@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Avsluta och släng",
 	"desktop.fax_printout_too_many": "Utskriften har fler än {max} sidor, fler än ett fax får ha.",
 	"desktop.fax_refused_full": "Utskriften togs inte emot: För många sidor väntar. Skicka eller avbryt dem först.",
+	"desktop.fax_refused_foreign": "En utskrift från ett annat konto togs bort. NeoPBX Fax tar bara emot utskrifter från ditt konto.",
 	"desktop.fax_note_title": "Fax till {number}",
 	"desktop.fax_note_queued": "Väntar på att skickas.",
 	"desktop.fax_note_sent": "Skickat, {pages} sidor.",

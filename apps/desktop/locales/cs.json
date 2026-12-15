@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Ukončit a zahodit",
 	"desktop.fax_printout_too_many": "Výtisk má víc než {max} stran, víc, než smí mít fax.",
 	"desktop.fax_refused_full": "Výtisk nebyl přijat: čeká příliš mnoho stran. Nejdřív je odešlete nebo zrušte.",
+	"desktop.fax_refused_foreign": "Tisk z jiného účtu byl odstraněn. NeoPBX Fax přijímá tisky jen z tvého účtu.",
 	"desktop.fax_note_title": "Fax na {number}",
 	"desktop.fax_note_queued": "Čeká na odeslání.",
 	"desktop.fax_note_sent": "Odesláno, stran: {pages}.",

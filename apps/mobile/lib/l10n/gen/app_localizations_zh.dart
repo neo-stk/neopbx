@@ -1632,6 +1632,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => '已移除来自其他账户的打印。NeoPBX Fax 只接受你账户的打印。';
+
+  @override
   String get desktopFaxRefusedFull => '未接收打印件：等待的页面太多。请先发送或取消它们。';
 
   @override
@@ -5990,6 +5993,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String desktopFaxQuitWaitingOther(String count) {
     return '$count 份列印文件正在等待，將會捨棄。';
   }
+
+  @override
+  String get desktopFaxRefusedForeign => '已移除來自其他帳戶的列印。NeoPBX Fax 只接受您帳戶的列印。';
 
   @override
   String get desktopFaxRefusedFull => '未接收列印件：等待的頁面太多。請先傳送或取消它們。';

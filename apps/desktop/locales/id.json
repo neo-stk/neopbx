@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Keluar dan buang",
 	"desktop.fax_printout_too_many": "Cetakan berisi lebih dari {max} halaman, lebih banyak dari yang boleh dimiliki faks.",
 	"desktop.fax_refused_full": "Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.",
+	"desktop.fax_refused_foreign": "Cetakan dari akun lain telah dihapus. NeoPBX Fax hanya menerima cetakan dari akun Anda.",
 	"desktop.fax_note_title": "Faks ke {number}",
 	"desktop.fax_note_queued": "Menunggu dikirim.",
 	"desktop.fax_note_sent": "Terkirim, {pages} halaman.",

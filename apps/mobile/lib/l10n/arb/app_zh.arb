@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "可能有打印件正在等待。请返回检查打印机，或退出并丢弃这些打印件。",
   "desktopFaxQuitWaitingOne": "1 份打印件正在等待，将被丢弃。",
   "desktopFaxQuitWaitingOther": "{count} 份打印件正在等待，将被丢弃。",
+  "desktopFaxRefusedForeign": "已移除来自其他账户的打印。NeoPBX Fax 只接受你账户的打印。",
   "desktopFaxRefusedFull": "未接收打印件：等待的页面太多。请先发送或取消它们。",
   "desktopFaxRemove": "移除打印机",
   "desktopFaxSettingsTitle": "传真打印机",

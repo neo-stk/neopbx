@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "ออกและทิ้ง",
 	"desktop.fax_printout_too_many": "งานพิมพ์มีมากกว่า {max} หน้า มากกว่าที่แฟกซ์มีได้",
 	"desktop.fax_refused_full": "ไม่ได้รับงานพิมพ์: มีหน้ารออยู่มากเกินไป ส่งหรือยกเลิกก่อน",
+	"desktop.fax_refused_foreign": "นำงานพิมพ์จากบัญชีอื่นออกแล้ว NeoPBX Fax รับงานพิมพ์จากบัญชีของคุณเท่านั้น",
 	"desktop.fax_note_title": "แฟกซ์ถึง {number}",
 	"desktop.fax_note_queued": "รอส่ง",
 	"desktop.fax_note_sent": "ส่งแล้ว {pages} หน้า",

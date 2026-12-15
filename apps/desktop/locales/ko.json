@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "종료 후 삭제",
 	"desktop.fax_printout_too_many": "인쇄물이 {max}페이지를 넘어 팩스에 담을 수 있는 양보다 많습니다.",
 	"desktop.fax_refused_full": "인쇄물을 받지 않았습니다. 기다리는 페이지가 너무 많습니다. 먼저 보내거나 취소하세요.",
+	"desktop.fax_refused_foreign": "다른 계정에서 보낸 인쇄를 삭제했습니다. NeoPBX Fax는 내 계정의 인쇄만 받습니다.",
 	"desktop.fax_note_title": "{number}(으)로 보내는 팩스",
 	"desktop.fax_note_queued": "보내기를 기다리는 중입니다.",
 	"desktop.fax_note_sent": "보냈습니다. {pages}페이지.",

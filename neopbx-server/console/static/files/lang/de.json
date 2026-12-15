@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Es könnten noch Ausdrucke warten. Geh zurück und prüfe den Drucker oder beende die App und verwirf die Ausdrucke.",
       "fax_quit_waiting_one": "1 Ausdruck wartet und wird verworfen.",
       "fax_quit_waiting_other": "{count} Ausdrucke warten und werden verworfen.",
+      "fax_refused_foreign": "Ein Druck von einem anderen Konto wurde entfernt. NeoPBX Fax nimmt nur Drucke von deinem Konto an.",
       "fax_refused_full": "Der Ausdruck wurde nicht angenommen: Es warten zu viele Seiten. Sende oder verwirf sie zuerst.",
       "fax_remove": "Drucker entfernen",
       "fax_settings_title": "Faxdrucker",

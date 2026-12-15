@@ -1523,21 +1523,26 @@ void main() {
     expect(container.read(faxPrinterProvider).status.state, 'kept');
   }, variant: linux);
 
-  testWidgets('refused printouts explain the page limit, full queue and unreadable document', (tester) async {
-    final printer = _Printer();
-    await _desktop(tester, printer, FakeFaxRepository());
-    for (final (reason, words) in [
-      ('too_many_pages', 'at most 17 pages'),
-      ('full', 'too many pages are waiting'),
-      ('unreadable', 'Print it again'),
-    ]) {
-      printer.changes.add(PrinterEvent('refused', reason: reason, max: 17));
-      await _settle(tester);
-      expect(find.textContaining(words), findsOneWidget);
-      await tester.pump(const Duration(seconds: 6));
-      await _settle(tester);
-    }
-  }, variant: linux);
+  testWidgets(
+    'refused printouts explain the page limit, full queue, unreadable document and another account\'s print',
+    (tester) async {
+      final printer = _Printer();
+      await _desktop(tester, printer, FakeFaxRepository());
+      for (final (reason, words) in [
+        ('too_many_pages', 'at most 17 pages'),
+        ('full', 'too many pages are waiting'),
+        ('unreadable', 'Print it again'),
+        ('foreign', 'NeoPBX Fax takes prints from your account only.'),
+      ]) {
+        printer.changes.add(PrinterEvent('refused', reason: reason, max: 17));
+        await _settle(tester);
+        expect(find.textContaining(words), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        await _settle(tester);
+      }
+    },
+    variant: linux,
+  );
 
   test('Windows uses the Roaming spool the administrator step checks, never Local', () {
     expect(

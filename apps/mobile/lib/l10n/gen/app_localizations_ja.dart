@@ -1632,6 +1632,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => '別のアカウントからの印刷を削除しました。NeoPBX Fax はあなたのアカウントからの印刷だけを受け付けます。';
+
+  @override
   String get desktopFaxRefusedFull => '印刷を受け付けませんでした。待っているページが多すぎます。先に送信するかキャンセルしてください。';
 
   @override

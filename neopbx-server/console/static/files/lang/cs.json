@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Na zpracování možná čekají výtisky. Vrať se a zkontroluj tiskárnu, nebo aplikaci ukonči a výtisky zahoď.",
       "fax_quit_waiting_one": "1 výtisk čeká a bude zahozen.",
       "fax_quit_waiting_other": "Čekající výtisky ({count}) budou zahozeny.",
+      "fax_refused_foreign": "Tisk z jiného účtu byl odstraněn. NeoPBX Fax přijímá tisky jen z tvého účtu.",
       "fax_refused_full": "Výtisk nebyl přijat: čeká příliš mnoho stran. Nejdřív je odešlete nebo zrušte.",
       "fax_remove": "Odebrat tiskárnu",
       "fax_settings_title": "Faxová tiskárna",

@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Можливо, є роздруківки в черзі. Повернися, щоб перевірити принтер, або вийди й відкинь їх.",
   "desktopFaxQuitWaitingOne": "1 роздруківка чекає і буде відкинута.",
   "desktopFaxQuitWaitingOther": "Роздруківки, що чекають ({count}), буде відкинуто.",
+  "desktopFaxRefusedForeign": "Друк з іншого облікового запису видалено. NeoPBX Fax приймає друк лише з вашого облікового запису.",
   "desktopFaxRefusedFull": "Друк не прийнято: чекає забагато сторінок. Спершу надішліть або скасуйте їх.",
   "desktopFaxRemove": "Видалити принтер",
   "desktopFaxSettingsTitle": "Факсовий принтер",

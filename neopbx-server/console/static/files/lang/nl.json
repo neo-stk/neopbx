@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Er staan mogelijk afdrukken in de wachtrij. Ga terug om de printer te controleren of sluit af en verwijder de afdrukken.",
       "fax_quit_waiting_one": "1 afdruk wacht en wordt verwijderd.",
       "fax_quit_waiting_other": "{count} afdrukken wachten en worden verwijderd.",
+      "fax_refused_foreign": "Een afdruk van een ander account is verwijderd. NeoPBX Fax neemt alleen afdrukken van je eigen account aan.",
       "fax_refused_full": "De afdruk is niet aangenomen: er wachten te veel pagina's. Verstuur of annuleer ze eerst.",
       "fax_remove": "Printer verwijderen",
       "fax_settings_title": "Faxprinter",

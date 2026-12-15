@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "बंद करें और हटाएं",
 	"desktop.fax_printout_too_many": "प्रिंट में {max} से ज़्यादा पेज हैं, जितने फ़ैक्स में हो सकते हैं उससे ज़्यादा।",
 	"desktop.fax_refused_full": "प्रिंट नहीं लिया गया: बहुत सारे पेज इंतज़ार कर रहे हैं। पहले उन्हें भेजें या रद्द करें।",
+	"desktop.fax_refused_foreign": "किसी दूसरे अकाउंट का प्रिंट हटा दिया गया। NeoPBX Fax सिर्फ़ आपके अकाउंट के प्रिंट लेता है।",
 	"desktop.fax_note_title": "{number} को फ़ैक्स",
 	"desktop.fax_note_queued": "भेजे जाने का इंतज़ार।",
 	"desktop.fax_note_sent": "भेजा गया, {pages} पेज।",

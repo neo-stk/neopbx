@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "Kilépés és elvetés",
 	"desktop.fax_printout_too_many": "A nyomat több mint {max} oldalas, több, mint amennyi egy faxban lehet.",
 	"desktop.fax_refused_full": "A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.",
+	"desktop.fax_refused_foreign": "Egy másik fiókból érkező nyomtatás el lett távolítva. A NeoPBX Fax csak a te fiókodból fogad nyomtatást.",
 	"desktop.fax_note_title": "Fax ide: {number}",
 	"desktop.fax_note_queued": "Küldésre vár.",
 	"desktop.fax_note_sent": "Elküldve, {pages} oldal.",

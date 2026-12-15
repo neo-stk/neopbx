@@ -49,6 +49,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     final words = switch (notice?.reason) {
       'too_many_pages' => l10n.faxRefuseTooManyPages('${notice?.max ?? 200}'),
       'full' => l10n.desktopFaxRefusedFull,
+      'foreign' => l10n.desktopFaxRefusedForeign,
       'unreadable' => l10n.desktopFaxUnreadable,
       'cancelled' => l10n.desktopFaxPopupCancelled,
       'needs-admin' => l10n.desktopFaxStateNeedsAdmin,

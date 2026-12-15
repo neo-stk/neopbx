@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Mogą czekać wydruki. Wróć, by sprawdzić drukarkę, albo zamknij aplikację i odrzuć wydruki.",
       "fax_quit_waiting_one": "1 wydruk czeka i zostanie odrzucony.",
       "fax_quit_waiting_other": "Czekające wydruki ({count}) zostaną odrzucone.",
+      "fax_refused_foreign": "Usunięto wydruk z innego konta. NeoPBX Fax przyjmuje tylko wydruki z Twojego konta.",
       "fax_refused_full": "Wydruk nie został przyjęty: czeka zbyt wiele stron. Najpierw je wyślij lub anuluj.",
       "fax_remove": "Usuń drukarkę",
       "fax_settings_title": "Drukarka faksu",

@@ -1642,6 +1642,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Đã xóa một bản in từ tài khoản khác. NeoPBX Fax chỉ nhận bản in từ tài khoản của bạn.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Bản in không được nhận: có quá nhiều trang đang chờ. Hãy gửi hoặc hủy chúng trước.';
 

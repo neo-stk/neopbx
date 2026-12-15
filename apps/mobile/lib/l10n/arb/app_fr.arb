@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Des impressions sont peut-être en attente. Revenez en arrière pour vérifier l’imprimante ou quittez pour les supprimer.",
   "desktopFaxQuitWaitingOne": "1 impression est en attente et sera supprimée.",
   "desktopFaxQuitWaitingOther": "{count} impressions sont en attente et seront supprimées.",
+  "desktopFaxRefusedForeign": "Une impression d’un autre compte a été supprimée. NeoPBX Fax n’accepte que les impressions de votre compte.",
   "desktopFaxRefusedFull": "L'impression n'a pas été prise : trop de pages attendent. Envoyez-les ou annulez-les d'abord.",
   "desktopFaxRemove": "Supprimer l'imprimante",
   "desktopFaxSettingsTitle": "Imprimante fax",

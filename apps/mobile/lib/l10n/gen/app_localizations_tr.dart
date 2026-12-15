@@ -1643,6 +1643,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Başka bir hesaptan gelen bir baskı kaldırıldı. NeoPBX Fax yalnızca senin hesabından gelen baskıları alır.';
+
+  @override
   String get desktopFaxRefusedFull => 'Çıktı alınmadı: çok fazla sayfa bekliyor. Önce onları gönder veya iptal et.';
 
   @override

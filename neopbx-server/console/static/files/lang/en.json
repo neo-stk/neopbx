@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "Printouts may be waiting. Go back to check the printer or quit and discard them.",
       "fax_quit_waiting_one": "1 printout is waiting and will be discarded.",
       "fax_quit_waiting_other": "{count} printouts are waiting and will be discarded.",
+      "fax_refused_foreign": "A print from another account was removed. NeoPBX Fax takes prints from your account only.",
       "fax_refused_full": "The printout was not taken: too many pages are waiting. Send or cancel them first.",
       "fax_remove": "Remove the printer",
       "fax_settings_title": "Fax printer",

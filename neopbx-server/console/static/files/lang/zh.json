@@ -6481,6 +6481,7 @@
       "fax_quit_unknown": "可能有打印件正在等待。请返回检查打印机，或退出并丢弃这些打印件。",
       "fax_quit_waiting_one": "1 份打印件正在等待，将被丢弃。",
       "fax_quit_waiting_other": "{count} 份打印件正在等待，将被丢弃。",
+      "fax_refused_foreign": "已移除来自其他账户的打印。NeoPBX Fax 只接受你账户的打印。",
       "fax_refused_full": "未接收打印件：等待的页面太多。请先发送或取消它们。",
       "fax_remove": "移除打印机",
       "fax_settings_title": "传真打印机",

@@ -1648,6 +1648,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Foi removida uma impressão de outra conta. O NeoPBX Fax só aceita impressões da sua conta.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'A impressão não foi aceite: há demasiadas páginas à espera. Envie-as ou cancele-as primeiro.';
 

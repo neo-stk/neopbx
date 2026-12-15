@@ -484,6 +484,7 @@
   "desktopFaxQuitUnknown": "Der kan være udskrifter i kø. Gå tilbage og tjek printeren, eller afslut og kassér dem.",
   "desktopFaxQuitWaitingOne": "1 udskrift venter og bliver kasseret.",
   "desktopFaxQuitWaitingOther": "{count} udskrifter venter og bliver kasseret.",
+  "desktopFaxRefusedForeign": "En udskrift fra en anden konto blev fjernet. NeoPBX Fax tager kun imod udskrifter fra din konto.",
   "desktopFaxRefusedFull": "Udskriften blev ikke taget imod: For mange sider venter. Send eller annuller dem først.",
   "desktopFaxRemove": "Fjern printeren",
   "desktopFaxSettingsTitle": "Faxprinter",

@@ -91,6 +91,7 @@
 	"desktop.fax_quit_discard": "終了して破棄",
 	"desktop.fax_printout_too_many": "印刷が {max} ページを超えています。ファクスに入るページ数を超えています。",
 	"desktop.fax_refused_full": "印刷を受け付けませんでした。待っているページが多すぎます。先に送信するかキャンセルしてください。",
+	"desktop.fax_refused_foreign": "別のアカウントからの印刷を削除しました。NeoPBX Fax はあなたのアカウントからの印刷だけを受け付けます。",
 	"desktop.fax_note_title": "{number} へのファクス",
 	"desktop.fax_note_queued": "送信待ちです。",
 	"desktop.fax_note_sent": "送信しました。{pages} ページ。",

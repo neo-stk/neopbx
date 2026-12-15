@@ -1644,6 +1644,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'किसी दूसरे अकाउंट का प्रिंट हटा दिया गया। NeoPBX Fax सिर्फ़ आपके अकाउंट के प्रिंट लेता है।';
+
+  @override
   String get desktopFaxRefusedFull =>
       'प्रिंट नहीं लिया गया: बहुत सारे पेज इंतज़ार कर रहे हैं। पहले उन्हें भेजें या रद्द करें।';
 

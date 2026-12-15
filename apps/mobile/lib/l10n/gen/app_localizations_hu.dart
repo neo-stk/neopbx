@@ -1648,6 +1648,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Egy másik fiókból érkező nyomtatás el lett távolítva. A NeoPBX Fax csak a te fiókodból fogad nyomtatást.';
+
+  @override
   String get desktopFaxRefusedFull => 'A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.';
 
   @override
