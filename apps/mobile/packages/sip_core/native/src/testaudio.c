@@ -12,10 +12,12 @@
  * Players ("sctest,<name>") pull what the call plays and cut it into 20 ms
  * blocks; for each block they keep the level and the share of the block's
  * energy at each of the phone farm's eight table tones. "hears" reports
- * the last 200 ms of every open player.
+ * the last 200 ms of every open player; a block of nothing but zeros is a
+ * gap, not a sound (summarise).
  */
 #include <math.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #ifdef __APPLE__
 #include <pthread/qos.h>
@@ -80,7 +82,18 @@ struct block {
 	uint64_t at;            /* ms */
 	double dbfs;
 	double frac[NTONES];
+	bool gap;               /* nothing but zeros: the player had no audio */
 };
+
+/* What a player heard in the last 200 ms (testaudio_hears_json). */
+struct heard {
+	size_t n, gaps;
+	uint64_t newest;
+	double maxdb, mindb;
+	double minf[NTONES], maxf[NTONES];
+};
+
+static void summarise(const struct block *blocks, size_t nblocks, uint64_t now, struct heard *h);
 
 struct auplay_st {
 	struct le le;
@@ -352,6 +365,7 @@ static void analyse_block(struct auplay_st *st)
 	rms = sqrt(energy / st->blockn);
 	b.at = tmr_jiffies();
 	b.dbfs = rms > 0 ? 20 * log10(rms / 32768.0) : -120;
+	b.gap = energy == 0;
 	for (i = 0; i < NTONES; i++)
 		b.frac[i] = goertzel_share(st->buf, st->blockn, st->prm.srate,
 					   tones[i], energy);
@@ -473,10 +487,56 @@ static int play_alloc(struct auplay_st **stp, const struct auplay *ap,
 }
 
 
-/* {"type":"hears","players":[{"id":1,"blocks":10,"age_ms":12,
+/* What blocks of the last 200 ms say: their number and gaps, the newest,
+ * the loudest and quietest, and each tone's smallest and largest share.
+ * A gap is a block of nothing but zeros: the player had no audio for those
+ * 20 ms, as when a busy runner stalls a thread (macOS runners stall them
+ * for up to 300 ms). A gap holds no other sound, so the smallest shares
+ * leave it out (#1791); when fewer than half the blocks carry sound, they
+ * are all 0, and the player counts as hearing nothing. */
+static void summarise(const struct block *blocks, size_t nblocks, uint64_t now, struct heard *h)
+{
+	size_t i, k;
+
+	memset(h, 0, sizeof(*h));
+	h->maxdb = -200;
+	h->mindb = 200;
+	for (k = 0; k < NTONES; k++)
+		h->minf[k] = 1e9;
+	for (i = 0; i < nblocks; i++) {
+		const struct block *b = &blocks[i];
+		if (now - b->at > 200)
+			continue;
+		h->n++;
+		if (b->at > h->newest)
+			h->newest = b->at;
+		if (b->dbfs > h->maxdb)
+			h->maxdb = b->dbfs;
+		if (b->dbfs < h->mindb)
+			h->mindb = b->dbfs;
+		if (b->gap) {
+			h->gaps++;
+			continue;
+		}
+		for (k = 0; k < NTONES; k++) {
+			if (b->frac[k] < h->minf[k])
+				h->minf[k] = b->frac[k];
+			if (b->frac[k] > h->maxf[k])
+				h->maxf[k] = b->frac[k];
+		}
+	}
+	if (h->n == 0 || (h->n - h->gaps) * 2 < h->n) {
+		for (k = 0; k < NTONES; k++)
+			h->minf[k] = 0;
+	}
+}
+
+
+/* {"type":"hears","players":[{"id":1,"blocks":10,"gaps":0,"age_ms":12,
  *  "max_dbfs":-12.1,"min_dbfs":-12.3,"tones":{"1550":0.99,...}}]}
- * "tones" holds each tone's smallest share over the blocks, "max" its
- * largest. Only blocks of the last 200 ms count. */
+ * "tones" holds each tone's smallest share over the blocks that carry
+ * sound, "max" its largest; "gaps" counts the blocks without audio (see
+ * summarise). Only blocks of the last 200 ms count. */
 int testaudio_hears_json(struct re_printf *pf, void *arg)
 {
 	uint64_t now = tmr_jiffies();
@@ -489,47 +549,24 @@ int testaudio_hears_json(struct re_printf *pf, void *arg)
 	mtx_lock(&probes_lock);
 	for (le = probes.head; le; le = le->next) {
 		struct auplay_st *st = le->data;
-		double minf[NTONES], maxf[NTONES];
-		double maxdb = -200, mindb = 200;
-		uint64_t newest = 0;
-		size_t i, k, n = 0;
+		struct heard h;
+		size_t k;
 
-		for (k = 0; k < NTONES; k++) {
-			minf[k] = 1e9;
-			maxf[k] = 0;
-		}
-		for (i = 0; i < st->nblocks; i++) {
-			const struct block *b = &st->blocks[i];
-			if (now - b->at > 200)
-				continue;
-			n++;
-			if (b->at > newest)
-				newest = b->at;
-			if (b->dbfs > maxdb)
-				maxdb = b->dbfs;
-			if (b->dbfs < mindb)
-				mindb = b->dbfs;
-			for (k = 0; k < NTONES; k++) {
-				if (b->frac[k] < minf[k])
-					minf[k] = b->frac[k];
-				if (b->frac[k] > maxf[k])
-					maxf[k] = b->frac[k];
-			}
-		}
+		summarise(st->blocks, st->nblocks, now, &h);
 		err |= re_hprintf(pf, "%s{\"id\":%u,\"device\":\"%s\","
-				  "\"blocks\":%zu,"
+				  "\"blocks\":%zu,\"gaps\":%zu,"
 				  "\"age_ms\":%llu,\"max_dbfs\":%.1f,"
 				  "\"min_dbfs\":%.1f,\"tones\":{",
-				  first ? "" : ",", st->id, st->dev, n,
-				  n ? (unsigned long long)(now - newest) : 0ULL,
-				  n ? maxdb : -120.0, n ? mindb : -120.0);
+				  first ? "" : ",", st->id, st->dev, h.n, h.gaps,
+				  h.n ? (unsigned long long)(now - h.newest) : 0ULL,
+				  h.n ? h.maxdb : -120.0, h.n ? h.mindb : -120.0);
 		for (k = 0; k < NTONES; k++)
 			err |= re_hprintf(pf, "%s\"%d\":%.3f", k ? "," : "",
-					  tones[k], n ? minf[k] : 0.0);
+					  tones[k], h.n ? h.minf[k] : 0.0);
 		err |= re_hprintf(pf, "},\"max\":{");
 		for (k = 0; k < NTONES; k++)
 			err |= re_hprintf(pf, "%s\"%d\":%.3f", k ? "," : "",
-					  tones[k], maxf[k]);
+					  tones[k], h.maxf[k]);
 		err |= re_hprintf(pf, "}}");
 		first = false;
 	}
@@ -537,6 +574,58 @@ int testaudio_hears_json(struct re_printf *pf, void *arg)
 	err |= re_hprintf(pf, "]}");
 	return err;
 }
+
+
+#ifdef TESTAUDIO_TESTS
+/* The summary of a hears report, with blocks made up here: 0 when it says
+ * what it should, else 1 and why on stderr (sipcore-patches-test hears). */
+int testaudio_test_summary(void)
+{
+	struct block bl[NBLOCKS];
+	struct heard h;
+	size_t i;
+	int k1700 = 1;
+
+	memset(bl, 0, sizeof(bl));
+	/* Ten blocks of 1700 Hz, one of them a gap, as on a stalled runner */
+	for (i = 0; i < NBLOCKS; i++) {
+		bl[i].at = 1000 + 20 * i;
+		bl[i].dbfs = -15;
+		bl[i].frac[k1700] = 0.999;
+	}
+	bl[4].gap = true;
+	bl[4].dbfs = -120;
+	bl[4].frac[k1700] = 0;
+	summarise(bl, NBLOCKS, 1200, &h);
+	if (h.n != 10 || h.gaps != 1 || h.minf[k1700] < 0.99 || h.maxf[k1700] < 0.99 || h.mindb > -119) {
+		fprintf(stderr, "one gap: n %zu gaps %zu share %.3f..%.3f min %.1f dBFS\n",
+			h.n, h.gaps, h.minf[k1700], h.maxf[k1700], h.mindb);
+		return 1;
+	}
+	/* A block of another sound still counts */
+	bl[4].gap = false;
+	bl[4].dbfs = -15;
+	summarise(bl, NBLOCKS, 1200, &h);
+	if (h.minf[k1700] != 0) {
+		fprintf(stderr, "a block without the tone: share %.3f\n", h.minf[k1700]);
+		return 1;
+	}
+	/* Mostly gaps: nothing heard */
+	for (i = 0; i < 6; i++) {
+		bl[i].gap = true;
+		bl[i].dbfs = -120;
+		bl[i].frac[k1700] = 0;
+	}
+	for (i = 6; i < NBLOCKS; i++)
+		bl[i].frac[k1700] = 0.999;
+	summarise(bl, NBLOCKS, 1200, &h);
+	if (h.gaps != 6 || h.minf[k1700] != 0) {
+		fprintf(stderr, "six gaps: gaps %zu share %.3f\n", h.gaps, h.minf[k1700]);
+		return 1;
+	}
+	return 0;
+}
+#endif
 
 
 int testaudio_register(void)

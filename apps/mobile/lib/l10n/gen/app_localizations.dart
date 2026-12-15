@@ -2953,6 +2953,18 @@ abstract class AppLocalizations {
   /// **'This computer already has {account} on this phone system. Continuing replaces that sign-in.'**
   String desktopEnrolReplaceNote(String account);
 
+  /// Product key mobile.desktop.fax_background_off
+  ///
+  /// In en, this message translates to:
+  /// **'Printouts wait in the print queue until you open NeoPBX.'**
+  String get desktopFaxBackgroundOff;
+
+  /// Product key mobile.desktop.fax_background_switch
+  ///
+  /// In en, this message translates to:
+  /// **'Open NeoPBX when something is printed'**
+  String get desktopFaxBackgroundSwitch;
+
   /// Product key mobile.desktop.fax_not_saved
   ///
   /// In en, this message translates to:
@@ -3073,11 +3085,29 @@ abstract class AppLocalizations {
   /// **'Set up the printer'**
   String get desktopFaxSetup;
 
+  /// Product key mobile.desktop.fax_state_background_elevated
+  ///
+  /// In en, this message translates to:
+  /// **'To print in the background, restart NeoPBX without administrator rights.'**
+  String get desktopFaxStateBackgroundElevated;
+
+  /// Product key mobile.desktop.fax_state_background_ready
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is ready.'**
+  String desktopFaxStateBackgroundReady(String name);
+
   /// Product key mobile.desktop.fax_state_busy
   ///
   /// In en, this message translates to:
   /// **'Setting up the printer'**
   String get desktopFaxStateBusy;
+
+  /// Product key mobile.desktop.fax_state_elsewhere
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer is in use on {host}.'**
+  String desktopFaxStateElsewhere(String host);
 
   /// Product key mobile.desktop.fax_state_move
   ///
@@ -3108,6 +3138,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your administrator turned the fax printer off.'**
   String get desktopFaxStatePolicyOff;
+
+  /// Product key mobile.desktop.fax_state_port_taken
+  ///
+  /// In en, this message translates to:
+  /// **'Another program uses the fax printer\'s port. Set up the printer to move it to a free port.'**
+  String get desktopFaxStatePortTaken;
 
   /// Product key mobile.desktop.fax_state_profile_mismatch
   ///
@@ -3168,6 +3204,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep running in the tray when you close the window'**
   String get desktopKeepInTray;
+
+  /// Product key mobile.desktop.key_alt
+  ///
+  /// In en, this message translates to:
+  /// **'Alt'**
+  String get desktopKeyAlt;
+
+  /// Product key mobile.desktop.key_ctrl
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl'**
+  String get desktopKeyCtrl;
+
+  /// Product key mobile.desktop.key_shift
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get desktopKeyShift;
+
+  /// Product key mobile.desktop.key_space
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get desktopKeySpace;
 
   /// Product key mobile.desktop.link_emergency
   ///

@@ -1591,6 +1591,12 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Çıktılar, NeoPBX\'i açana kadar yazdırma kuyruğunda bekler.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Bir şey yazdırıldığında NeoPBX\'i aç';
+
+  @override
   String get desktopFaxNotSaved => 'Yazıcı ayarları kaydedilemedi. Yazıcıyı yeniden kurun.';
 
   @override
@@ -1659,7 +1665,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxSetup => 'Yazıcıyı kur';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Arka planda yazdırmak için NeoPBX’i yönetici hakları olmadan yeniden başlat.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name hazır.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Yazıcı kuruluyor';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faks yazıcısı $host üzerinde kullanımda.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1679,6 +1699,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Yöneticin faks yazıcısını kapattı.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Faks yazıcısının bağlantı noktasını başka bir program kullanıyor. Boş bir bağlantı noktasına taşımak için yazıcıyı kurun.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1716,6 +1740,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Pencereyi kapatınca sistem tepsisinde çalışmaya devam et';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Boşluk';
 
   @override
   String get desktopLinkEmergency => 'Bu bir acil durum numarası. Aramadan önce kontrol et.';

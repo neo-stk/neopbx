@@ -65,13 +65,23 @@ type TrunkChoice struct {
 	// the caller's company may use, and the emergency service may see its
 	// number (decision P71).
 	LastResort bool
+	// MobileOf is the extension whose own mobile the leg rings ("my
+	// mobile"): flows, voicemail and webhooks name that extension as the
+	// party, never the private number (Call.LineCaller).
+	MobileOf Extension
 }
 
 // Decision is what happens to a number one extension dials.
 type Decision struct {
 	Kind DecisionKind
-	// Dialled is the number as dialled, without an anonymous prefix.
+	// Dialled is the number as dialled, without a code that hides or
+	// shows the caller's number, URI parameters, tones or a send key
+	// (numbering.SplitDialled).
 	Dialled string
+	// Tones are sent to the outside number after it answers, each comma
+	// a pause ("+49 30 23125000,,5"). An emergency call and a call that
+	// stays inside NeoPBX have none.
+	Tones string
 	// Number is the E.164 number, or the emergency number that goes out.
 	Number string
 	// Destination is set for an internal number.
@@ -90,28 +100,37 @@ type Decision struct {
 // Decide works out what happens when u dials a number from dev. The call
 // engine routes every call from a device with it, and the API answers its
 // dry run with it, so both always agree. anonymous asks to hide the
-// caller's number for this call; an anonymous prefix of the country (#31#)
-// does the same. What only shows when the call is placed (a trunk's
-// registration, its call limit, a provider that fails) is up to the
-// engine.
+// caller's number for this call; an anonymous prefix of the country or
+// 3GPP's #31# does the same. *31# shows the number unless anonymous asks
+// to hide it. URI parameters, tones after a comma and a phone's send key
+// are read as numbering.SplitDialled reads them. What only shows when the
+// call is placed (a trunk's registration, its call limit, a provider that
+// fails) is up to the engine.
 func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
-	d := Decision{Dialled: dialled, Anonymous: anonymous}
+	number, tones, tonesOK := numbering.SplitDialled(dialled)
+	d := Decision{Dialled: number, Anonymous: anonymous}
 	if r != nil && r.Plan != nil {
-		if rest, ok := r.Plan.StripAnonymous(dialled); ok {
+		if rest, hide, ok := r.Plan.StripPresentation(number); ok {
 			// A prefix of digits (France's 3651) can also begin an
 			// internal number: the internal number wins.
-			if _, err := dir.ResolveNumber(ctx, dialled); err != nil {
-				d.Dialled, d.Anonymous = rest, true
+			if _, err := dir.ResolveNumber(ctx, number); err != nil {
+				d.Dialled, d.Anonymous = rest, anonymous || hide
 			}
 		}
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
 		// Emergency numbers come first: from any device, in any state,
-		// past every rule, block and barring. The forms include those
-		// after an anonymous prefix; the whole dialled string is matched,
-		// as the failsafe matches it.
-		if n, ok := r.Plan.Emergency(dialled); ok {
+		// past every rule, block and barring, whatever follows them. The
+		// forms include those after a code that hides or shows the
+		// caller's number, and after the digits an outbound rule takes off
+		// (an outside-line 9, P152); the dialled string is matched as the
+		// failsafe matches it.
+		if n, ok := r.EmergencyNumber(dialled, u.DepartmentID, dev); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
+	}
+	if !tonesOK {
+		d.Kind = DecideUnknown
+		return d, nil
 	}
 	dest, err := dir.ResolveNumber(ctx, d.Dialled)
 	switch {
@@ -140,7 +159,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		d.Kind = DecideUnknown
 		return d, nil
 	}
-	d.Number = e164
+	d.Number, d.Tones = e164, tones
 	d.Kind = DecideNoRoute
 	if !d.HelpLine {
 		// The number that goes out decides: a form the plan's list does
@@ -293,15 +312,77 @@ func emergencyDecision(r *Routing, u Extension, dev Device, d Decision, number s
 // EmergencyCallerID is the number (E.164) an emergency call of u from
 // dev shows on every trunk: the device's emergency caller ID, else the
 // extension's, else its department's, else the server's; "" when none is
-// set and each trunk shows its own main number.
+// set and each trunk shows its own main number. A device at a site with
+// its own country (P156) never shows the server's: the head office's
+// number would send the emergency service to the wrong address, so
+// without a department number of its own each trunk shows its own.
 func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
-	switch {
-	case dev.EmergencyCallerID != "":
+	if dev.EmergencyCallerID != "" {
 		return dev.EmergencyCallerID
-	case u.EmergencyCallerID != "":
+	}
+	if r.siteCountry(dev) {
+		// Where the phone is decides (P156a): the extension's number only
+		// when it belongs to the site's department, else the department's
+		// own, else each trunk's.
+		dept := r.EmergencyDepartment(u, dev)
+		if u.EmergencyCallerID != "" && u.DepartmentID == dept {
+			return u.EmergencyCallerID
+		}
+		return r.DepartmentEmergency[dept].CallerID
+	}
+	if dev.AtSite && !r.samePlace(u.DepartmentID, dev.EmergencyDepartment) {
+		// A site in the server's country (P156b): someone whose
+		// department calls from elsewhere (a line or country of its own)
+		// shows the site's number, its department's or the server's.
+		return r.emergencyRoute(dev.EmergencyDepartment).CallerID
+	}
+	if u.EmergencyCallerID != "" {
 		return u.EmergencyCallerID
 	}
 	return r.emergencyRoute(u.DepartmentID).CallerID
+}
+
+// samePlace reports whether an extension of the department calls from
+// the place of a site of the department site ("" for a site of no
+// department): the same department, or a department with neither an
+// emergency line nor a country of its own at a site of no department,
+// whose calls go out as the head office's do anyway.
+func (r *Routing) samePlace(department, site string) bool {
+	if department == site {
+		return true
+	}
+	return site == "" && r.DepartmentEmergency[department].TrunkID == "" && r.DepartmentCountry[department] == ""
+}
+
+// DepartmentDevice is a device of the department at no site: it has the
+// department's country, if any (P156a). The Emergency calls page says
+// what a department's calls do with it.
+func (r *Routing) DepartmentDevice(department string) Device {
+	if c := r.DepartmentCountry[department]; c != "" {
+		return Device{Country: c, EmergencyDepartment: department}
+	}
+	return Device{}
+}
+
+// siteCountry reports whether the device has another country than the
+// server's (P156a).
+func (r *Routing) siteCountry(dev Device) bool {
+	return dev.Country != "" && r.Plan != nil && dev.Country != r.Plan.Country
+}
+
+// EmergencyDepartment is the department whose emergency line an emergency
+// call of u from dev takes: at a site the site's department, "" (the
+// server's line) for a site of no department, whoever's extension is on
+// the device (P156b); at no site the department whose country the device
+// has, else the extension's.
+func (r *Routing) EmergencyDepartment(u Extension, dev Device) string {
+	if dev.AtSite {
+		return dev.EmergencyDepartment
+	}
+	if r.siteCountry(dev) && dev.EmergencyDepartment != "" {
+		return dev.EmergencyDepartment
+	}
+	return u.DepartmentID
 }
 
 // EmergencyTrunks is the trunks an emergency call of u from dev to number
@@ -310,15 +391,16 @@ func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
 // such a call does with it (package lines), so both agree.
 func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []TrunkChoice {
 	callerID := r.EmergencyCallerID(u, dev)
+	dept := r.EmergencyDepartment(u, dev)
 	var out []TrunkChoice
-	for _, id := range r.EmergencyOrder(u.DepartmentID) {
+	for _, id := range r.EmergencyOrder(dept) {
 		t := r.Trunks[id]
 		cid := callerID
 		if cid == "" {
 			cid = t.MainNumber
 		}
 		c := TrunkChoice{TrunkID: id, Number: number, CallerIDE164: cid, For: u, E164: number, Emergency: true,
-			LastResort: r.lastResort(u.DepartmentID, id)}
+			LastResort: r.lastResort(dept, id)}
 		if r.Plan != nil {
 			c.CallerID = r.Plan.Format(cid, t.CallerIDFormat)
 		}

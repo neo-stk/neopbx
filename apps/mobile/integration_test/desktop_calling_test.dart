@@ -13,7 +13,9 @@
 //     from the in-call keypad, hang up
 //   - Incoming call from phone B: rings in the app, answered, two-way audio,
 //     hang up
-//   - 112 goes to the phone system, journalled as an emergency call (#1098)
+//   - 112 goes to the phone system, journalled as an emergency call (#1098),
+//     and out over the emergency route's line to the carrier simulator's
+//     emergency sink with the device's caller ID (#1177)
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -34,6 +36,7 @@ import 'package:neopbx/features/calls/call_sheets.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/call_notifications.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 
 const _serverUrl = String.fromEnvironment('NEOPBX_TEST_URL');
 const _password = String.fromEnvironment('NEOPBX_TEST_PASSWORD');
@@ -56,6 +59,21 @@ class _ControlApi {
     }
     if (raw.trim().isEmpty) return const <String, Object?>{};
     return (jsonDecode(raw) as Map<String, Object?>?) ?? const <String, Object?>{};
+  }
+
+  /// What the carrier simulator's emergency sink saw of the call to
+  /// [number], or null when the harness runs without the simulator.
+  Future<Map<String, Object?>?> carrierEmergency(String number) async {
+    final req = await _http.postUrl(_base.resolve('/step/carrier-emergency'));
+    req.headers.contentType = ContentType.json;
+    req.write(jsonEncode({'number': number}));
+    final resp = await req.close();
+    final raw = await utf8.decodeStream(resp);
+    if (resp.statusCode == HttpStatus.notFound) return null;
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      throw StateError('Control API carrier-emergency failed (${resp.statusCode}): $raw');
+    }
+    return jsonDecode(raw) as Map<String, Object?>;
   }
 
   void close() => _http.close(force: true);
@@ -276,19 +294,60 @@ void main() {
     inFront = true;
     await pumpWhileWaiting(tester, bus.close());
 
+    // 8d. In the tray: a ringing call brings up the small incoming-call window (#1483), 360 by 104, over
+    // other programs; Answer in it answers, and the app is back with the call. A hidden window draws no
+    // frames, so everything while it is hidden waits in real time (runAsync), never on pump.
+    final window = container.read(desktopWindowProvider);
+    await pumpWhileWaiting(tester, window.hide());
+    inFront = false;
+    var frame = '';
+    await tester.runAsync(() async {
+      await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(end)) {
+        frame = '${(await Process.run('xwininfo', ['-name', 'NeoPBX'])).stdout}';
+        if (container.read(stripProvider).popup && frame.contains('Width: 360') && frame.contains('Height: 104')) {
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    });
+    expect(container.read(stripProvider).popup, isTrue, reason: 'no incoming-call window for the call in the tray');
+    expect(frame, allOf(contains('Width: 360'), contains('Height: 104')), reason: frame);
+    await waitForFinder(tester, find.text('Answer'));
+    await shot('desktop-call-window');
+    await tester.tap(find.text('Answer'));
+    await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'answered in the call window');
+    await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+    await waitUntil(tester, () => !container.read(stripProvider).popup, label: 'the call window gave way');
+    expect(await pumpWhileWaiting(tester, window.visible()), isTrue, reason: 'the app is back with the call');
+    expect(container.read(stripProvider).section, StripSection.call);
+    callService.hangUp();
+    await waitUntil(tester, () => callService.current == null, label: 'call window call ended');
+    await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+    inFront = true;
+
     // 9. On a computer an emergency number goes through the phone system, as
-    // in the web caller (#1098), and no phone dialer is offered. The test
-    // stack's trunks are off, so the call ends at the phone system, which
-    // journals it as an emergency call: nothing leaves the test stack.
+    // in the web caller (#1098), and no phone dialer is offered. The
+    // emergency route's line goes to the carrier simulator on an internal
+    // network (#1177), whose emergency sink answers; nothing leaves the
+    // runner. Without the simulator (a run outside CI) the stack's lines are
+    // off and the call ends at the phone system.
     await waitForFinder(tester, find.byKey(const ValueKey('strip-call')), timeout: const Duration(seconds: 10));
     final before = DateTime.now().toUtc();
     await typeAndCall('112');
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Open phone dialer'), findsNothing);
+    final sink = await pumpWhileWaiting(tester, control.carrierEmergency('112'));
+    if (sink == null) {
+      debugPrint('desktop_calling_test: no carrier simulator, the emergency sink is not checked');
+    } else {
+      callService.hangUp();
+    }
     await waitUntil(
       tester,
       () => callService.current == null,
-      label: 'the emergency call ended at the phone system',
+      label: 'the emergency call ended',
       timeout: const Duration(seconds: 60),
     );
     // The phone system writes the journal when the call has ended.
@@ -308,6 +367,16 @@ void main() {
       reason: 'the phone system journals the desktop app\'s 112 as an emergency call; seen: $seen',
     );
     expect(emergency.first.fromDeviceId, deviceId);
+    if (sink != null) {
+      // The sink took 112 from the emergency route's line, with the caller
+      // ID the phone system presented for this device, in P-Asserted-Identity
+      final presented = emergency.first.callerIdPresented;
+      expect(sink['sink'], isTrue, reason: 'the carrier simulator\'s emergency sink took the call: $sink');
+      expect(sink['trunk'], 'address', reason: 'the call came over the line to the simulator: $sink');
+      expect(presented, isNotEmpty, reason: 'the journal names the caller ID the emergency call presented');
+      expect(sink['caller_number'], presented, reason: 'the sink saw the device\'s emergency caller ID: $sink');
+      expect(sink['pai'].toString(), contains(presented));
+    }
   });
 }
 

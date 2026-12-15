@@ -30,9 +30,6 @@ func (c *clock) add(d time.Duration) {
 func setup(t *testing.T, db *store.DB) (*Store, *clock, int64) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	id, err := db.Insert(ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('ben', ?, ?)`,
 		store.TimeValue(time.Now()), store.TimeValue(time.Now()))
 	if err != nil {
@@ -72,7 +69,7 @@ func TestCodesAreReadAsPeopleTypeThem(t *testing.T) {
 }
 
 func TestAnApprovedPairingDeliversOneTokenForItsPurpose(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s, _, ben := setup(t, db)
 		st, err := s.Start(ctx, secret, "Firefox on Linux", "192.0.2.7")
@@ -124,7 +121,7 @@ func TestAnApprovedPairingDeliversOneTokenForItsPurpose(t *testing.T) {
 }
 
 func TestDeniedAndRunOutPairingsGiveNoToken(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s, c, ben := setup(t, db)
 		denied, _ := s.Start(ctx, secret, "Chrome", "192.0.2.8")
@@ -156,7 +153,7 @@ func TestDeniedAndRunOutPairingsGiveNoToken(t *testing.T) {
 // An approved pairing whose time ran out before the extension asked gives
 // no token any more (#571).
 func TestAnApprovedPairingGivesNoTokenAfterItsEnd(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s, c, ben := setup(t, db)
 		st, err := s.Start(ctx, secret, "Chrome on Windows", "192.0.2.10")
@@ -180,7 +177,7 @@ func TestAnApprovedPairingGivesNoTokenAfterItsEnd(t *testing.T) {
 }
 
 func TestAPairingNeedsASecretAndAName(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		s, _, _ := setup(t, db)
 		if _, err := s.Start(ctx, "short", "Chrome", ""); !errors.Is(err, ErrSecret) {
@@ -198,7 +195,7 @@ func TestAPairingNeedsASecretAndAName(t *testing.T) {
 }
 
 func TestATokenOfAPurposeHoldsNoPermissions(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		_, _, ben := setup(t, db)
 		tokens := admintoken.NewStore(db, nil)

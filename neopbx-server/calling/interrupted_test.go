@@ -16,7 +16,7 @@ import (
 // record knew of the call, with its open legs and segments (#1470). Calls
 // of the running server and calls that ended are left alone.
 func TestARestartEndsTheCallsAStoppedServerLeftOpen(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		at := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 		talking := journalCall("talking", at)
@@ -82,7 +82,7 @@ func TestARestartEndsTheCallsAStoppedServerLeftOpen(t *testing.T) {
 // The journal ends them when it starts, before it writes anything of the
 // running server.
 func TestTheJournalEndsTheLeftCallsWhenItStarts(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		left := journalCall("left", time.Now().Add(-time.Hour))
 		if err := db.InTx(f.ctx, func(tx *store.Tx) error { return writeCall(f.ctx, tx, left) }); err != nil {

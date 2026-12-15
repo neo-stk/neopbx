@@ -192,12 +192,23 @@ export const LdapSettings = v.object({
 	default_department_id: v.string(),
 	default_role: v.string(),
 	group_map: v.array(GroupRule),
-	linked_accounts: v.number()
+	linked_accounts: v.number(),
+	/** Accounts whose directory entry the server let go last, and why */
+	released_accounts: v.array(
+		v.object({
+			username: v.string(),
+			dn: v.string(),
+			reason: v.picklist(['shared_dn', 'admin']),
+			at: v.string()
+		})
+	)
 });
 export type LdapSettings = v.InferOutput<typeof LdapSettings>;
 
 /** What a change or a test sends; bind_password left out keeps it, '' removes it */
-export type LdapInput = Partial<Omit<LdapSettings, 'bind_password_set' | 'linked_accounts'>> & {
+export type LdapInput = Partial<
+	Omit<LdapSettings, 'bind_password_set' | 'linked_accounts' | 'released_accounts'>
+> & {
 	bind_password?: string;
 };
 

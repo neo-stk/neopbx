@@ -109,6 +109,12 @@ int main(int argc, char *argv[])
 	/* Each test needs a fresh process: libre and baresip keep state. */
 	if (argc > 1 && !strcmp(argv[1], "mwi"))
 		return mwi_subscribe_once();
-	printf("usage: sipcore-patches-test mwi\n");
+	if (argc > 1 && !strcmp(argv[1], "hears")) {
+		if (testaudio_test_summary())
+			return 1;
+		printf("patches: ok hears-gaps\n");
+		return 0;
+	}
+	printf("usage: sipcore-patches-test mwi|hears\n");
 	return 2;
 }

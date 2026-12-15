@@ -228,9 +228,13 @@ func (e env) Lookup(name string) (expr.Value, bool) {
 	rec := e.c.Record()
 	switch name {
 	case "caller.number":
-		return expr.Str(e.c.CallerNumber()), true
+		// The person on the line now, also after a transfer (P147)
+		return expr.Str(e.c.LineCaller().Number), true
 	case "caller.name":
-		return expr.Str(rec.From.Name), true
+		return expr.Str(e.c.LineCaller().Name), true
+	case "caller.original":
+		// Whoever started the call
+		return expr.Str(e.c.CallerNumber()), true
 	case "call.id":
 		return expr.Str(e.c.ID), true
 	case "call.did":
@@ -1852,8 +1856,9 @@ func (a *app) webhook(c *engine.Call, cfg *WebhookConfig) {
 		}
 	}
 	rec := c.Record()
+	line := c.LineCaller()
 	ev := FlowEvent{DepartmentID: a.run.Flow.DepartmentID, Name: cfg.Event, CallID: c.ID, FlowID: a.run.Flow.ID, Flow: a.run.Flow.Name,
-		CallerNumber: c.CallerNumber(), CallerName: rec.From.Name, DID: rec.DID, Values: values}
+		CallerNumber: line.Number, CallerName: line.Name, DID: rec.DID, Values: values}
 	a.trace(c, "request", "", "webhooks "+cfg.Event)
 	if a.draftMessage(c, MessageEvent, "next", cfg.Event) {
 		return

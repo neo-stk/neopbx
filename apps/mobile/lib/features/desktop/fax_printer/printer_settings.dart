@@ -31,6 +31,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     final policy = ref.watch(desktopPolicyProvider);
     final fixed = policy.value?.faxPrinter;
     final enabled = ref.watch(desktopSettingsProvider).value?.faxPrinter ?? false;
+    final background = ref.watch(desktopSettingsProvider).value?.faxBackground ?? true;
     final view = ref.watch(faxPrinterProvider);
     final controller = ref.read(faxPrinterProvider.notifier);
     final state = view.status.state;
@@ -48,9 +49,15 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       _ when !enabled => null,
       _ when view.busy => l10n.desktopFaxStateBusy,
       'ready' when view.status.move => l10n.desktopFaxStateMove(name),
+      'ready' when view.backgroundElevated && background => l10n.desktopFaxStateBackgroundElevated,
+      'ready' when view.background => l10n.desktopFaxStateBackgroundReady(name),
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
+      'port-taken' => l10n.desktopFaxStatePortTaken,
+      // A printer that needs the set-up step again: a queue from before the hold default, a Windows printer
+      // others may print to (P146b)
       'set-up-again' => l10n.desktopFaxStateSetUpAgain,
+      'elsewhere' => l10n.desktopFaxStateElsewhere(view.status.name ?? ''),
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
       'offline' => l10n.errorNetwork,
       'off' || 'kept' => l10n.desktopFaxStateSignedOut,
@@ -58,7 +65,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     };
     final admin =
         view.status.supportsAdmin &&
-        (const {'needs-admin', 'cancelled', 'stuck', 'set-up-again'}.contains(state) ||
+        (const {'needs-admin', 'cancelled', 'stuck', 'port-taken', 'set-up-again'}.contains(state) ||
             state == 'ready' && view.status.move);
     // Trying again cannot help while the app's folder is not the one the printer may write to
     final retry =
@@ -84,6 +91,22 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
                   }
                 },
         ),
+        // Printing while the app is closed (#1720): the program runs from the computer's sign-in
+        if (enabled && fixed != false)
+          LineRow(
+            key: const ValueKey('desktop-fax-background'),
+            icon: NeoIcons.signIn,
+            label: l10n.desktopFaxBackgroundSwitch,
+            // Off, NeoPBX does not open for a print; what is printed waits for it
+            subtitle: background ? null : l10n.desktopFaxBackgroundOff,
+            switchValue: background,
+            onPressed: view.busy
+                ? null
+                : () async {
+                    await ref.read(desktopSettingsProvider.notifier).setFaxBackground(!background);
+                    await controller.backgroundChanged();
+                  },
+          ),
         if (!view.busy && admin)
           NeoButton(
             key: const ValueKey('desktop-fax-setup'),

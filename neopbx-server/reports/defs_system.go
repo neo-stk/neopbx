@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"strings"
 )
 
@@ -61,7 +62,7 @@ func init() {
 			}
 			from := ` FROM audit_log a LEFT JOIN departments d ON d.id = a.department_id WHERE ` + strings.Join(w, " AND ")
 			return q.listPage("", `a.at AS at, a.actor_name AS actor, a.action AS action, a.target_type AS target_type,
-				a.target_id AS target_id, COALESCE(d.name, '') AS department, a.via AS via, a.ip AS address`, from, `a.at DESC, a.id DESC`)
+				a.target_id AS target_id, COALESCE(d.name, '') AS department, a.via AS via, `+auditlog.AddressSQL("a.ip", q.scope.All)+` AS address`, from, `a.at DESC, a.id DESC`)
 		},
 	})
 }

@@ -34,7 +34,7 @@ func init() {
 		run:   runResetPassword,
 	}
 	subcommands["forget-directory-entry"] = subcommand{
-		usage: "forget-directory-entry USERNAME [--dn DN]   give a directory account the entry its person has now (after the entry moved)",
+		usage: "forget-directory-entry USERNAME [--dn DN | --release]   give a directory account the entry its person has now (after the entry moved), or let a disabled account's entry go",
 		run:   runForgetDirectoryEntry,
 	}
 	subcommands["console-allow-from"] = subcommand{
@@ -159,7 +159,7 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 				return err
 			}
 		}
-		return auditlog.Write(ctx, tx, localActor(), auditlog.Entry{Action: "account.password_reset_locally", TargetType: "account",
+		return auditlog.WriteForAccount(ctx, tx, localActor(), a.ID, auditlog.Entry{Action: "account.password_reset_locally", TargetType: "account",
 			TargetID: fmt.Sprint(a.ID), Details: map[string]any{"username": a.Username, "second_factor_removed": *dropFactor}})
 	})
 	if err != nil {
@@ -240,11 +240,12 @@ func runForgetDirectoryEntry(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("forget-directory-entry", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dn := fs.String("dn", "", "the DN of the person's entry now")
+	releaseEntry := fs.Bool("release", false, "let a disabled account's entry go, so the person whose entry is there now can sign in")
 	var username string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		username, args = args[0], args[1:]
 	}
-	if err := fs.Parse(args); err != nil || username == "" || fs.NArg() != 0 {
+	if err := fs.Parse(args); err != nil || username == "" || fs.NArg() != 0 || (*releaseEntry && *dn != "") {
 		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["forget-directory-entry"].usage)
 		return exitUsage
 	}
@@ -260,6 +261,9 @@ func runForgetDirectoryEntry(args []string, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	defer db.Close()
+	if *releaseEntry {
+		return releaseDirectoryEntry(ctx, db, username, stdout, stderr)
+	}
 	secret, err := cfg.LoadSecret()
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
@@ -313,6 +317,27 @@ func runForgetDirectoryEntry(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: the directory has no entry %s that its user filter finds\n", *dn)
 	case errors.Is(err, identity.ErrNoEntry):
 		fmt.Fprintf(stderr, "neopbx-server: the directory has no entry that signs in as %s\n", r.Username)
+	default:
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+	}
+	return exitFailed
+}
+
+// releaseDirectoryEntry is "forget-directory-entry --release": a disabled
+// directory account lets its entry go, so the person whose entry is at
+// that DN now (one whose entry moved there) signs in and takes it.
+func releaseDirectoryEntry(ctx context.Context, db *store.DB, username string, stdout, stderr io.Writer) int {
+	r, err := identity.ReleaseEntry(ctx, db, username, localActor(), time.Now())
+	switch {
+	case err == nil:
+		fmt.Fprintf(stdout, "%s let go of %s. The person whose entry is there now can sign in; %s stays disabled.\n", r.Username, r.DN, r.Username)
+		return exitOK
+	case errors.Is(err, authn.ErrNoAccount):
+		fmt.Fprintf(stderr, "neopbx-server: there is no account %q\n", authn.NormalizeUsername(username))
+	case errors.Is(err, identity.ErrNotDirectoryAccount):
+		fmt.Fprintf(stderr, "neopbx-server: %s does not sign in through the directory\n", authn.NormalizeUsername(username))
+	case errors.Is(err, identity.ErrNotDisabled):
+		fmt.Fprintf(stderr, "neopbx-server: %s is not disabled; only a disabled account lets its entry go\n", authn.NormalizeUsername(username))
 	default:
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 	}

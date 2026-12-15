@@ -263,6 +263,9 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if routeutil.CallLimitPastRTP(w, r, h.d, t.Enabled, t.CallLimit, 0, 0) {
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
@@ -341,7 +344,13 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.trunk_fixed", "trunk_fixed")
 		return
 	}
+	before := t
 	in.apply(&t)
+	// A limit already past the range stays until it changes (P96)
+	if (t.CallLimit != before.CallLimit || t.Enabled != before.Enabled) &&
+		routeutil.CallLimitPastRTP(w, r, h.d, t.Enabled, t.CallLimit, t.ID, 0) {
+		return
+	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
 		if err := h.s.UpdateTrunk(r.Context(), tx, t, in.Password); err != nil {
 			return err

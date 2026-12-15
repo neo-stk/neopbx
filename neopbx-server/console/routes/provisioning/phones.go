@@ -437,7 +437,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	// A deleted phone must not stay at its vendor's redirect service,
 	// which would send it to a URL that answers 404 after a factory reset.
 	// keep_redirect=true deletes it anyway, for a service that is gone
-	kept := false
+	kept, unredirected := false, false
 	if ph.Redirect != "" {
 		if err := h.svc.Unredirect(r.Context(), ph); err != nil {
 			if r.URL.Query().Get("keep_redirect") != "true" {
@@ -446,15 +446,40 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			}
 			kept = true
 		} else {
+			unredirected = true
 			h.audit(r, "phone.redirect_removed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": ph.Redirect, "why": "deleted"})
 		}
 	}
 	details := map[string]any{"mac": prov.FormatMAC(ph.MAC), "model": ph.Model, "redirect_kept": kept}
 	if err := h.changeAssignment(r, ph, nil, "phone.deleted", details, nil); err != nil {
+		if unredirected {
+			h.redirectLost(w, r, ph, err)
+			return
+		}
 		engineError(w, r, "delete phone", err)
 		return
 	}
 	kit.OK(w, r, nil)
+}
+
+// redirectLost answers a delete that failed after the vendor's redirect
+// service already let the phone go (#1675, #1667): the phone stays, and
+// is written down as no longer redirected, so its page offers to assign
+// the redirect again (POST /api/phones/{id}/redirect) instead of showing
+// one that is gone. The answer and the audit entry name the service,
+// never the phone's provisioning URL.
+func (h *handlers) redirectLost(w http.ResponseWriter, r *http.Request, ph prov.Phone, cause error) {
+	logging.Logf("provisioning", "WARN: %s left its redirect service, but its delete failed: %v", ph, cause)
+	ctx := r.Context()
+	if cur, err := h.svc.Store.Phone(ctx, ph.ID); err == nil && cur.Redirect != "" {
+		cur.Redirect = ""
+		cur.UpdatedAt = h.now().UTC()
+		if err := h.svc.Store.UpdatePhone(ctx, cur); err != nil {
+			logging.Logf("provisioning", "WARN: %s: write down the lost redirect: %v", ph, err)
+		}
+	}
+	h.audit(r, "phone.delete_failed", ph, map[string]any{"mac": prov.FormatMAC(ph.MAC), "service": ph.Redirect, "redirect_removed": true})
+	fail(w, r, http.StatusConflict, "api_errors.phone_delete_redirect_removed", "phone_delete_redirect_removed", nil)
 }
 
 // redirectError answers a redirect service that could not be told: the

@@ -70,6 +70,9 @@ func directoryAccounts(t *testing.T, db *store.DB, now time.Time, n int, ou func
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := identity.FillDNKeys(context.Background(), db, now, nil); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func uuidOf(i int) string { return fmt.Sprintf("%08x-0000-4000-8000-%012x", i, i) }

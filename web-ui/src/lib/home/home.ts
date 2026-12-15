@@ -12,12 +12,18 @@ import type {
 	HomeSetupStep,
 	SetupStepKey
 } from '#lib/api/home.ts';
-import { formatBytes, formatDateTime, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+import { formatBytes, formatDateTime, formatNumber, formatPercent, formatWords } from '#lib/i18n/format.ts';
 import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 import { lineWords, sinceKey } from '#lib/lines/lines.ts';
 import { AUDIT_AREA_KEY } from '#lib/people/labels.ts';
 import { auditArea } from '#lib/people/people.ts';
 
+/** The detail of the site_emergency_line item by the line's state (P156a) */
+const SITE_LINE_DETAIL = {
+	none: 'home.att_site_line_detail_none',
+	off: 'home.att_site_line_detail_off',
+	down: 'home.att_site_line_detail_down'
+} as const;
 export interface AttentionCopy {
 	title: string;
 	detail: string;
@@ -95,6 +101,12 @@ function diskDetail(d: Record<string, string>): string {
 export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 	const d = item.details;
 	switch (item.kind) {
+		case 'phone_config_not_loaded':
+			return {
+				title: t('home.att_config_title'),
+				detail: t('home.att_config_detail'),
+				actionLabel: t('home.att_engine_action')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),
@@ -271,16 +283,42 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_mail_action')
 			};
 		}
+		case 'number_emergency':
+			return {
+				title: tn('home.att_number_emergency_title_one', 'home.att_number_emergency_title_other', item.count),
+				detail: t('home.att_number_emergency_detail', { numbers: d.numbers ?? d.number ?? '' }),
+				actionLabel: t('home.att_emergency_action')
+			};
 		case 'dial_code_emergency':
 			return {
 				title: tn('home.att_dial_code_title_one', 'home.att_dial_code_title_other', item.count),
-				detail: t('home.att_dial_code_detail', { code: d.code ?? '', feature: d.feature ?? '' }),
+				detail: tn('home.att_dial_code_detail_one', 'home.att_dial_code_detail_other', item.count, {
+					codes: d.codes ?? d.code ?? ''
+				}),
+				actionLabel: t('home.att_emergency_action')
+			};
+		case 'site_emergency_line':
+			return {
+				title: tn('home.att_site_line_title_one', 'home.att_site_line_title_other', item.count, {
+					site: d.site ?? ''
+				}),
+				detail: t(SITE_LINE_DETAIL[d.line_state as keyof typeof SITE_LINE_DETAIL] ?? SITE_LINE_DETAIL.none, {
+					department: d.department ?? '',
+					line: d.line ?? '',
+					numbers: formatWords((d.numbers ?? '').split(', ').filter(Boolean))
+				}),
 				actionLabel: t('home.att_emergency_action')
 			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
+				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'rtp_too_small':
+			return {
+				title: t('home.att_rtp_small_title'),
+				detail: t('home.att_rtp_small_detail', { calls: d.calls ?? '', limits: d.limits ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
 			};
 		case 'update_ready':

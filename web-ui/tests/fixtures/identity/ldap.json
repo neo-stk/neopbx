@@ -33,6 +33,7 @@
 				"department_id": "1"
 			}
 		],
-		"linked_accounts": 0
+		"linked_accounts": 0,
+		"released_accounts": []
 	}
 }

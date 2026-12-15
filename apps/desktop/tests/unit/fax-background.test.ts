@@ -42,6 +42,7 @@ function service(signedIn: boolean, toPage = vi.fn(), background = () => true, k
 		offline: () => false,
 		showSystem: () => undefined,
 		openSettings: () => undefined,
+		addSystem: () => undefined,
 		activeSystem: () => 'a',
 		bringUp: vi.fn(),
 		toPage,

@@ -7,6 +7,7 @@ package users
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"net/http"
 	"slices"
 	"strings"
@@ -48,6 +49,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"))
 	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp)
+	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp)
 	d.Router.Put("/api/users/{id}/avatar", h.setPicture, d.RequirePermission("account.edit"),
 		kit.TakesUpload("*/*"))
 	d.Router.Delete("/api/users/{id}/avatar", h.removePicture, d.RequirePermission("account.edit"))
@@ -65,34 +67,10 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 	routeutil.Fail(w, r, http.StatusNotFound, "api_errors.account_not_found", "account_not_found")
 }
 
+// auditAccount writes an entry about an account for each of its
+// departments (auditlog.WriteForAccount).
 func auditAccount(r *http.Request, tx *store.Tx, account int64, entry auditlog.Entry) error {
-	ctx := r.Context()
-	rows, err := tx.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, account)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	var departments []int64
-	for rows.Next() {
-		var department int64
-		if err := rows.Scan(&department); err != nil {
-			return err
-		}
-		departments = append(departments, department)
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	if len(departments) == 0 {
-		departments = []int64{0}
-	}
-	for _, department := range departments {
-		entry.DepartmentID = department
-		if err := auditlog.Write(ctx, tx, authn.Actor(r), entry); err != nil {
-			return err
-		}
-	}
-	return nil
+	return auditlog.WriteForAccount(r.Context(), tx, authn.Actor(r), account, entry)
 }
 
 // target reads the account of the path that the permission reaches; it
@@ -616,6 +594,36 @@ func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "enable", err)
+		return
+	}
+	h.answer(w, r, a.ID)
+}
+
+// releaseEntry lets a disabled directory account's entry go, so the person
+// whose entry is at that DN now (one whose entry moved there) signs in and
+// takes it (identity.ReleaseEntry). A browser session with a step-up only.
+func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
+	a, ok := h.manageable(w, r, "account.edit")
+	if !ok {
+		return
+	}
+	// Only the server's local command binds the account again, so letting
+	// its entry go takes the right to administer accounts on the whole
+	// server, not a department's (decision P151)
+	if !authn.Grants(r).Scope("account.edit").All {
+		routeutil.Forbidden(w, r)
+		return
+	}
+	_, err := identity.ReleaseEntry(r.Context(), h.d.Store, a.Username, authn.Actor(r), h.a.Now())
+	switch {
+	case errors.Is(err, identity.ErrNotDirectoryAccount):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.not_directory_account", "not_directory_account")
+		return
+	case errors.Is(err, identity.ErrNotDisabled):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.directory_release_needs_disabled", "directory_release_needs_disabled")
+		return
+	case err != nil:
+		routeutil.Internal(w, r, "release", err)
 		return
 	}
 	h.answer(w, r, a.ID)

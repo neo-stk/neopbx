@@ -444,10 +444,11 @@ class FilterChips<T> extends StatelessWidget {
     final c = context.neo;
     return Padding(
       padding: const EdgeInsets.only(top: NeoSpace.s3, bottom: NeoSpace.s1),
-      // One line of words; more than fit scroll sideways rather than wrap.
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
+      // Words on one line while they fit; on a narrow window or with large text the rest goes to the next
+      // line, whole: no filter is hidden behind the edge or cut mid-word (#1454).
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Wrap(
           children: [
             for (final value in values)
               NeoPressable(

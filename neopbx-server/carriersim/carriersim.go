@@ -344,6 +344,29 @@ func secret() string {
 // simulator's configuration.
 func Start(t testing.TB, opts Options) *Sim {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	s, err := StartIn(ctx, sandbox.Get(t), opts)
+	if s != nil && s.ast != nil {
+		t.Cleanup(func() {
+			if t.Failed() {
+				t.Logf("%s", s.ast.Report(context.Background()))
+			}
+			_ = s.ast.Remove(context.Background())
+		})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// StartIn starts a simulator on the network of sb, for a program outside
+// the tests (sandbox.Outside) as well as for Start. It fails when Asterisk
+// warns while loading the simulator's configuration. When the container
+// exists, the simulator is returned with the error too, so the caller can
+// read its report and remove it (Close).
+func StartIn(ctx context.Context, sb *sandbox.Sandbox, opts Options) (*Sim, error) {
 	s := &Sim{opts: opts, http: &http.Client{Timeout: 10 * time.Second}}
 	s.data = templateData{
 		ExtraRegistrationDID: opts.ExtraRegistrationDID,
@@ -357,15 +380,15 @@ func Start(t testing.TB, opts Options) *Sim {
 	for _, hz := range phonefarm.Tones {
 		s.data.Tones = append(s.data.Tones, int(hz))
 	}
-	subnet, err := sandbox.Get(t).Subnet(context.Background())
+	subnet, err := sb.Subnet(ctx)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	s.data.Network = subnet
 	if len(opts.EmergencyNumbers) > 0 {
 		for _, n := range opts.EmergencyNumbers {
 			if !reEmergencySim.MatchString(n) {
-				t.Fatalf("carriersim: %q is no emergency number", n)
+				return nil, fmt.Errorf("carriersim: %q is no emergency number", n)
 			}
 		}
 		s.data.EmergencyNumbers = append([]string(nil), opts.EmergencyNumbers...)
@@ -381,7 +404,7 @@ func Start(t testing.TB, opts Options) *Sim {
 	}
 	if opts.RefuseEmergency != "" {
 		if opts.RefuseEmergency != Address && opts.RefuseEmergency != Registration {
-			t.Fatalf("carriersim: no trunk %q to refuse emergency calls on", opts.RefuseEmergency)
+			return nil, fmt.Errorf("carriersim: no trunk %q to refuse emergency calls on", opts.RefuseEmergency)
 		}
 		s.data.RefuseEmergency = string(opts.RefuseEmergency)
 		s.data.RefuseEmergencyCode = opts.RefuseEmergencyCode
@@ -389,29 +412,29 @@ func Start(t testing.TB, opts Options) *Sim {
 			s.data.RefuseEmergencyCode = 503
 		}
 		if s.data.RefuseEmergencyCode < 400 || s.data.RefuseEmergencyCode > 699 {
-			t.Fatalf("carriersim: %d is no SIP failure code", s.data.RefuseEmergencyCode)
+			return nil, fmt.Errorf("carriersim: %d is no SIP failure code", s.data.RefuseEmergencyCode)
 		}
 	}
 	if opts.Provider != nil {
 		if s.data.Provider, err = provider(*opts.Provider); err != nil {
-			t.Fatal(err)
+			return nil, err
 		}
 	}
 	if opts.EmergencyOperator != "" {
 		if _, ok := s.phone(opts.EmergencyOperator); !ok {
-			t.Fatalf("carriersim: the emergency operator %q is not one of the phones", opts.EmergencyOperator)
+			return nil, fmt.Errorf("carriersim: the emergency operator %q is not one of the phones", opts.EmergencyOperator)
 		}
 		s.data.EmergencyOperator = opts.EmergencyOperator
 	}
 	files, err := s.render()
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	tones := map[string][]byte{}
 	for _, hz := range s.data.Tones {
 		tones[fmt.Sprintf("carriersim/tones/%d/tone.wav", hz)] = sandbox.ToneWAV([]float64{float64(hz)}, 10*time.Second)
 	}
-	s.ast = sandbox.StartAsterisk(t, sandbox.AsteriskSpec{
+	ast, err := sb.StartAsterisk(ctx, sandbox.AsteriskSpec{
 		Role: "carrier",
 		Uploads: []sandbox.Upload{
 			{Dir: sandbox.ConfigDir, Files: files},
@@ -419,16 +442,34 @@ func Start(t testing.TB, opts Options) *Sim {
 		},
 		LogFiles: []string{"carrier.log"},
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	problems, err := s.ast.Problems(ctx)
+	if ast != nil {
+		s.ast = ast
+	}
 	if err != nil {
-		t.Fatal(err)
+		if ast == nil {
+			return nil, fmt.Errorf("carriersim: start Asterisk: %w", err)
+		}
+		return s, fmt.Errorf("carriersim: start Asterisk: %w", err)
+	}
+	pctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	problems, err := s.ast.Problems(pctx)
+	if err != nil {
+		return s, err
 	}
 	if len(problems) > 0 {
-		t.Fatalf("carriersim: Asterisk warned while loading the simulator:\n%s", strings.Join(problems, "\n"))
+		return s, fmt.Errorf("carriersim: Asterisk warned while loading the simulator:\n%s", strings.Join(problems, "\n"))
 	}
-	return s
+	return s, nil
+}
+
+// Close removes the simulator's container; Start does it when the test
+// ends.
+func (s *Sim) Close(ctx context.Context) error {
+	if s.ast == nil {
+		return nil
+	}
+	return s.ast.Remove(ctx)
 }
 
 func (s *Sim) phone(user string) (Phone, bool) {

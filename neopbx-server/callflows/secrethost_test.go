@@ -59,11 +59,8 @@ func httpDoc(url string) Document {
 // A secret is bound to the host the draft's request goes to, or to the
 // one given; changing the request's host clears it (#587).
 func TestASecretIsBoundToTheHostOfItsRequest(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		dept, err := access.DefaultDepartment(ctx, db)
 		if err != nil {
 			t.Fatal(err)

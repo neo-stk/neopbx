@@ -166,7 +166,7 @@ device asked for the call. A done move also changes the call's parties (`call.ch
 ### trunk
 
 ```json
-{"type": "trunk.state", "at": "…", "trunk": {"id": "1", "name": "Plusnet main line", "state": "up", "registration": "Registered", "reachable": true, "since": "…", "calls_up": 2}}
+{"type": "trunk.state", "at": "…", "trunk": {"id": "1", "name": "Main line", "state": "up", "registration": "Registered", "reachable": true, "since": "…", "calls_up": 2}}
 ```
 
 `state` is `up` (the registration holds, or Asterisk reaches a provider that takes no

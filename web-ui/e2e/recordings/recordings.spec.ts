@@ -147,7 +147,7 @@ test.describe('Recording rules', () => {
 		await expect(hotline).toContainText('Support');
 		await expect(hotline).toContainText('External calls only');
 		await expect(hotline).toContainText('Notice with objection');
-		await expect(page.getByRole('row', { name: /Telekom line/ })).toContainText('Off');
+		await expect(page.getByRole('row', { name: /Sales line calls/ })).toContainText('Off');
 		await expectNoAxeViolations(page);
 	});
 
