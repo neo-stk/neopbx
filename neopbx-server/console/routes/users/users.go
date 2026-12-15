@@ -7,6 +7,7 @@ package users
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"net/http"
 	"slices"
 	"strings"
@@ -48,6 +49,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"))
 	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp)
+	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp)
 	d.Router.Put("/api/users/{id}/avatar", h.setPicture, d.RequirePermission("account.edit"),
 		kit.TakesUpload("*/*"))
 	d.Router.Delete("/api/users/{id}/avatar", h.removePicture, d.RequirePermission("account.edit"))
@@ -613,6 +615,29 @@ func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		routeutil.Internal(w, r, "enable", err)
+		return
+	}
+	h.answer(w, r, a.ID)
+}
+
+// releaseEntry lets a disabled directory account's entry go, so the person
+// whose entry is at that DN now (one whose entry moved there) signs in and
+// takes it (identity.ReleaseEntry). A browser session with a step-up only.
+func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
+	a, ok := h.manageable(w, r, "account.edit")
+	if !ok {
+		return
+	}
+	_, err := identity.ReleaseEntry(r.Context(), h.d.Store, a.Username, authn.Actor(r), h.a.Now())
+	switch {
+	case errors.Is(err, identity.ErrNotDirectoryAccount):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.not_directory_account", "not_directory_account")
+		return
+	case errors.Is(err, identity.ErrNotDisabled):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.directory_release_needs_disabled", "directory_release_needs_disabled")
+		return
+	case err != nil:
+		routeutil.Internal(w, r, "release", err)
 		return
 	}
 	h.answer(w, r, a.ID)

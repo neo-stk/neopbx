@@ -70,11 +70,29 @@ Otherwise a sign-in goes on as without the id (by DN, then by name), and the job
 as unclear and changes nothing. An entry renamed and moved at once is then not found by its id.
 If the directory gives two people the same id, the account that already has it keeps it. The
 other person can still sign in at their own DN, but the account does not take the shared id.
-An account the job follows by its DN alone, whose DN now holds an entry with another account's
-id, is gone: its own entry left and another person's entry moved into its place. The job
-disables it like any account whose entry is gone. A DN belongs to one directory account: the
-job does not move an account to a DN another account has, and a sign-in that would do so is
-refused with `account_signs_in_otherwise` until an admin binds one of them to another entry.
+An account the job follows by its DN alone is gone when another account's entry, found by its id,
+now sits at its DN: its own entry left and another person's entry moved into its place. The job
+disables it like any account whose entry is gone, which ends its sessions, tokens and SIP logins.
+An id value that a colleague's entry carries too disables nobody: the owner's entry is still at
+its own DN.
+
+A DN belongs to one directory account, in every spelling of it: the server keeps
+`accounts.directory_dn_key`, the one spelling `ldap.SameDN` reduces a DN to, unique (migration
+0071), and the job's follow, the sign-in and `forget-directory-entry` compare by it. The job does not
+move an account to a DN another account has, and a sign-in that would do so is refused with
+`account_signs_in_otherwise`. When the account that holds the DN is disabled (the gone account
+above), an admin lets its entry go: on the person's page, **Let the directory entry go** (a step-up),
+or on the server `neopbx-server forget-directory-entry USERNAME --release`. The account's DN and id
+are cleared, it stays disabled, the audit log says `account.directory_entry_released`, and the next
+sign-in of the person whose entry moved there takes the DN. An active account keeps its entry
+(`directory_release_needs_disabled`).
+
+Where two directory accounts already held one DN before the key, the older account keeps it and the
+later one lets it go when the server fills the keys at the next directory check: the audit log
+says `account.directory_entry_released` with reason `shared_dn`, and the directory settings list
+the account under **Released directory entries**. An account without a DN is gone for the job,
+waits and is disabled like any other, until an admin gives it an entry with
+`forget-directory-entry`.
 
 Another entry that the user filter finds for a name and whose name attribute gives the same account
 name never signs into the account: the sign-in is refused with `account_signs_in_otherwise` and the
