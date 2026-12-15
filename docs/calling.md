@@ -257,6 +257,13 @@ numbers`): the apps decide by them which calls go out with the microphone off an
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,
 lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
 
+An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
+each of these forms after those digits an emergency number too: with a rule that takes a 9 off,
+`9112`, `90112` and `9+49112` are emergency calls to 112, whatever the rule's department,
+extensions or lengths. The emergency reading comes before every rule, block and barring, so no
+rule turns such a number into an ordinary call (`numbering.Plan.EmergencyVia`). The failsafe takes
+the same forms (`engine.OutsideLines`, `numbering.Plan.EmergencyFormsVia`).
+
 Only these whole forms match, and a number with any other character is no emergency number
 (`112,1`, `11x2`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national
 number) and other countries' emergency numbers (`+43112`) are ordinary numbers. So is E.164

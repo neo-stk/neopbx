@@ -352,3 +352,31 @@ func TestAHintWithoutDevicesFollowsTheCustomState(t *testing.T) {
 		t.Errorf("a hint without devices and custom state passed: %v", err)
 	}
 }
+
+// With outbound rules that take an outside line off, the failsafe takes
+// exactly the strings the engine reads as emergency numbers through them
+// (numbering.Plan.EmergencyVia, P152): its literal extensions are
+// EmergencyFormsVia, each to the same number.
+func TestFailsafeTakesTheEmergencyNumbersAfterAnOutsideLine(t *testing.T) {
+	lines := []numbering.OutsideLine{{Strip: "9"}, {Strip: "8"}, {Strip: "99"}}
+	for _, country := range numbering.Countries() {
+		plan, err := numbering.Get(country)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg := sampleConfig()
+		cfg.Emergency.Countries = []string{country}
+		cfg.Emergency.Numbers, cfg.Emergency.Aliases = nil, nil
+		cfg.Emergency.OutsideLines = lines
+		lit, _ := failsafeDevices(t, extensionsOf(t, cfg))
+		want := plan.EmergencyFormsVia(lines)
+		if !maps.Equal(lit, want) {
+			t.Errorf("%s: the failsafe takes %d forms, the engine %d", country, len(lit), len(want))
+		}
+		for _, f := range []string{"9112", "990112", "8+" + plan.CountryCode + "112"} {
+			if _, ok := want[f]; !ok {
+				t.Errorf("%s: %s is no form", country, f)
+			}
+		}
+	}
+}

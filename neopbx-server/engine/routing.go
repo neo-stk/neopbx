@@ -267,6 +267,50 @@ func inExtensions(list, number string) bool {
 
 // matches reports whether an outbound rule takes a dialled number from an
 // extension.
+// OutsideLines are the rewrites of the outbound rules that take digits off
+// the front, for the emergency reading (numbering.Plan.EmergencyVia,
+// P152): whatever a rule would make an emergency number of is one, for
+// every caller, whatever the rule's department, extensions or lengths. A
+// rule that takes off more digits than its prefix names stands for every
+// digit there, up to two of them.
+func OutsideLines(rules []OutboundRule) []numbering.OutsideLine {
+	var out []numbering.OutsideLine
+	seen := map[numbering.OutsideLine]bool{}
+	add := func(l numbering.OutsideLine) {
+		if l.Strip != "" && !seen[l] {
+			seen[l] = true
+			out = append(out, l)
+		}
+	}
+	for _, r := range rules {
+		if r.StripDigits <= 0 {
+			continue
+		}
+		if len(r.Prefix) >= r.StripDigits {
+			add(numbering.OutsideLine{Strip: r.Prefix[:r.StripDigits], Prepend: r.Prepend})
+			continue
+		}
+		missing := r.StripDigits - len(r.Prefix)
+		if missing > 2 {
+			continue
+		}
+		strips := []string{r.Prefix}
+		for i := 0; i < missing; i++ {
+			var next []string
+			for _, s := range strips {
+				for d := '0'; d <= '9'; d++ {
+					next = append(next, s+string(d))
+				}
+			}
+			strips = next
+		}
+		for _, s := range strips {
+			add(numbering.OutsideLine{Strip: s, Prepend: r.Prepend})
+		}
+	}
+	return out
+}
+
 func (o OutboundRule) matches(dialled string, u Extension) bool {
 	if o.DepartmentID != "" && o.DepartmentID != u.DepartmentID {
 		return false

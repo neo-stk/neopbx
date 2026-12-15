@@ -60,8 +60,10 @@ func emergencyAliases(e Emergency) map[string]string {
 	out := map[string]string{}
 	for _, c := range e.Countries {
 		if p := emergencyPlan(c); p != nil {
-			for a, n := range p.EmergencyAliases() {
-				out[a] = n
+			for a, n := range p.EmergencyFormsVia(e.OutsideLines) {
+				if a != n {
+					out[a] = n
+				}
 			}
 		}
 	}

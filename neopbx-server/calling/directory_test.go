@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"strings"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"testing"
 	"time"
 
@@ -632,6 +634,38 @@ func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 			if u == "" {
 				t.Fatalf("an empty account user: %v", got)
 			}
+		}
+	})
+}
+
+// The failsafe reads emergency numbers after the outside-line digits the
+// outbound rules take off, as the engine does (P152): a rule that takes a
+// 9 off reaches Asterisk's configuration as such a line, and 9112 is a
+// literal extension of the failsafe.
+func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		a := f.genericTrunk("Carrier A")
+		f.extension("201", f.main)
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Outside line 9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{idText(a)}})
+			return err
+		})
+		m := pbx.Model{Asterisk: astconf.Defaults()}
+		m.Asterisk.System.ARIPassword = "test-only-ari-password"
+		m.Asterisk.Modules = pbx.Modules()
+		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(m.Asterisk.Emergency.OutsideLines, numbering.OutsideLine{Strip: "9"}) {
+			t.Fatalf("outside lines %+v", m.Asterisk.Emergency.OutsideLines)
+		}
+		files, err := astconf.Render(m.Asterisk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(files[astconf.FileExtensions]), "exten => 9112,1,Goto(") {
+			t.Error("the failsafe has no extension 9112")
 		}
 	})
 }

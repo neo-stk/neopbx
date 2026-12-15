@@ -660,6 +660,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		r.Outbound = append(r.Outbound, er)
 	}
+	// The failsafe reads emergency numbers after the same outside-line
+	// digits as the engine (P152)
+	snap.model.emergency.OutsideLines = engine.OutsideLines(r.Outbound)
 	blocks, _, err := ListBlockedNumbers(ctx, q, all, 1000000, 0)
 	if err != nil {
 		return nil, err

@@ -13,6 +13,8 @@
 // ARI application and user are both "neopbx".
 package astconf
 
+import "github.com/neodeskapp/neopbx/neopbx-server/numbering"
+
 import "net/netip"
 
 // Names shared with the call engine and the tests (decision P8).
@@ -544,6 +546,11 @@ type Emergency struct {
 	// plans ("0112", "+49112" and the rest of numbering.Plan.EmergencyForms
 	// for Germany).
 	Aliases map[string]string
+	// OutsideLines are the rewrites of the outbound rules that take digits
+	// off (engine.OutsideLines): the countries' forms after each of them
+	// are emergency numbers too ("9112" with an outside-line 9), as the
+	// engine reads them (numbering.Plan.EmergencyFormsVia).
+	OutsideLines []numbering.OutsideLine
 }
 
 // EmergencyHop is one trunk of an emergency route, with the caller ID

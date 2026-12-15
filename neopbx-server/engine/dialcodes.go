@@ -146,7 +146,7 @@ func (e *Engine) emergencyNumber(ctx context.Context, number string) bool {
 	if err != nil || r == nil || r.Plan == nil {
 		return false
 	}
-	_, ok := r.Plan.Emergency(number)
+	_, ok := r.Plan.EmergencyVia(number, OutsideLines(r.Outbound))
 	return ok
 }
 

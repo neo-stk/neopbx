@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -130,6 +131,54 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 			must(t, err)
 			if len(recs) != 0 {
 				t.Errorf("the carrier saw %+v", recs)
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// An emergency number after an outside-line 9 that an outbound rule takes
+// off reaches the emergency sink as the bare number, with the engine and
+// through the failsafe, from a device that may not call outside and with
+// every outside number blocked (P152).
+func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T) {
+	t.Parallel()
+	rules := []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}}}
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(mode == "failsafe")
+			base := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := base(p)
+				r.Outbound = append(rules, r.Outbound...)
+				return r
+			}
+			setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+				// As the server's directory does (calling.Directory)
+				cfg.Emergency.OutsideLines = engine.OutsideLines(rules)
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			a1 := pbx.Phone("a1")
+			for i, dialled := range []string{"9112", "90112", "9110"} {
+				out, err := a1.Dial(ctx, dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%s: %v", dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				want := "112"
+				if dialled == "9110" {
+					want = "110"
+				}
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != want {
+					t.Errorf("%s reached the carrier as %+v", dialled, recs)
+				}
 			}
 			pbx.AssertIdle(ctx)
 		})
