@@ -565,7 +565,7 @@ func TestFailsafeEmergencyRoutesTryTheCompanysOwnTrunksFirst(t *testing.T) {
 // of the main department at the head office's site of no department
 // dials as the head office does (P156b).
 func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		b := f.genericTrunk("Carrier AT")

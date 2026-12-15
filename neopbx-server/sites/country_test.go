@@ -113,7 +113,7 @@ func viennaAndGraz(t *testing.T, db *store.DB) (*fixture, Site, Site, int64) {
 // also when the request sends the site's own country back, as a form or
 // the command line does. Vienna keeps AT.
 func TestAMovedSiteTakesItsNewDepartmentsCountry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f, _, graz, _ := viennaAndGraz(t, db)
 		graz.DepartmentID = &f.dept
 		graz.Country = ""
@@ -131,7 +131,7 @@ func TestAMovedSiteTakesItsNewDepartmentsCountry(t *testing.T) {
 // A move that names another country than the department's sites have is
 // refused; the department's country is changed in a save of its own.
 func TestAMoveThatNamesAnotherCountryIsRefused(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f, _, graz, _ := viennaAndGraz(t, db)
 		graz.DepartmentID = &f.dept
 		for _, c := range []string{"CH", "DE", "de"} {
@@ -153,7 +153,7 @@ func TestAMoveThatNamesAnotherCountryIsRefused(t *testing.T) {
 // site moved to no department takes the server's (a country needs the
 // department's line).
 func TestASiteMovedIntoAnEmptyDepartmentKeepsItsCountry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f, vienna, _, _ := viennaAndGraz(t, db)
 		east := f.department("East")
 		f.departmentLine(east, "Carrier AT 2")
@@ -175,7 +175,7 @@ func TestASiteMovedIntoAnEmptyDepartmentKeepsItsCountry(t *testing.T) {
 // site of the department takes it, and the save returns the other sites
 // whose country changed, for the audit log.
 func TestASitesCountryGoesToEveryExistingSiteOfItsDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f, vienna, graz, _ := viennaAndGraz(t, db)
 		linz := f.site("Linz", &f.dept)
 		f.wantCountries(map[string]string{"Vienna": "AT", "Graz": "", "Linz": "AT"})
@@ -208,7 +208,7 @@ func TestASitesCountryGoesToEveryExistingSiteOfItsDepartment(t *testing.T) {
 // A new site in a department with sites takes their country; another one
 // named is refused.
 func TestANewSiteTakesItsDepartmentsCountry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f, _, _, _ := viennaAndGraz(t, db)
 		if err := f.tx(func(tx *store.Tx) error {
 			_, err := Create(f.ctx, tx, Site{Name: "Salzburg", DepartmentID: &f.dept, Country: "CH", Enabled: true})
@@ -226,7 +226,7 @@ func TestANewSiteTakesItsDepartmentsCountry(t *testing.T) {
 // B reads the department's country under the numbering lock, after A
 // committed, so neither save is lost.
 func TestACountrySaveAndAMoveAtOnceLoseNothing(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		if !db.IsPostgres() {
 			t.Skip("PostgreSQL holds two transactions at once")
 		}

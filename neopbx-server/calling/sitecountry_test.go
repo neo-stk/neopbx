@@ -19,7 +19,7 @@ import (
 // and the site is listed with its department's line, or without one when
 // the line went away.
 func TestASiteGetsItsOwnCountryOnlyWithItsDepartmentsOwnEmergencyLine(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		at := f.genericTrunk("Carrier AT")
 		site := func(name string, dept *int64) int64 {
@@ -109,7 +109,7 @@ func TestASiteGetsItsOwnCountryOnlyWithItsDepartmentsOwnEmergencyLine(t *testing
 // clash: the country save holds the numbering lock, so the extension 144
 // saved beside it sees Austria and is refused (P156a).
 func TestASiteCountryAndAnExtensionSavedAtOnceMakeNoClash(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		at := f.genericTrunk("Carrier AT")
 		var site int64
@@ -160,7 +160,7 @@ func TestASiteCountryAndAnExtensionSavedAtOnceMakeNoClash(t *testing.T) {
 // site's country clashes: 13 for voicemail beside a site in Austria, where
 // 133 is the police (numbering.Plan.CodeClash).
 func TestADialCodeClashesWithASitesEmergencyNumbers(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			now := store.TimeValue(time.Now())
@@ -182,7 +182,7 @@ func TestADialCodeClashesWithASitesEmergencyNumbers(t *testing.T) {
 // *9133 behind an outside line *9 are emergency numbers for the department
 // whose sites are in Austria, not for Sales (P156a).
 func TestClickToCallReadsTheDepartmentsCountry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			now := store.TimeValue(time.Now())
