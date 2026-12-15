@@ -565,7 +565,9 @@ use the last two routes ([cli.md](cli.md)).
 address), what (the action, a target, details) and where (the department). Details whose name holds
 password, secret, token, code, hash or key are stored as `[redacted]`. `GET /api/audit-log` lists
 entries with filters, `limit`, `offset` and `total`: everything for a system role with audit.view,
-else the entries of the departments audit.view reaches. Entries are kept 365 days.
+else the entries of the departments audit.view reaches. When an administrator changes an account,
+each department the person belongs to gets an entry. Deletion uses the memberships before removal.
+An account without a department gets one server-wide entry. Entries are kept 365 days.
 
 ## Local commands
 

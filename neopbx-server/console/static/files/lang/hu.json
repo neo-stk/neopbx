@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Az egyik értesítés nem létezik.",
     "mail_password_required": "Írd be újra a jelszót, ha a gazdagépet, a portot vagy a felhasználónevet módosítod. A tárolt jelszó csak ahhoz a szerverhez megy, amelyhez megadták.",
     "mail_port_invalid": "A port 1 és 65535 közötti szám legyen.",
+    "mail_relay_needs_console": "Egy API-token csak a feladót és az értesítéseket módosíthatja. A levelezőszervert, a portot, a kapcsolat típusát, a felhasználónevet és a jelszót a konzolban módosítsa.",
     "mail_security_invalid": "A kapcsolat STARTTLS, TLS vagy semmi lehet.",
     "mail_template_key_invalid": "Ez a szöveg nem tartozik ehhez a levélhez.",
     "mail_template_no_variables": "Ez a szöveg nem használhat változókat.",
@@ -9856,6 +9857,19 @@
       "more_schedule": "További mentési beállítások",
       "more_system": "További rendszerbeállítások",
       "retention_targets": "Megőrzési idő és másolási célok"
+    },
+    "call_flow_limits": {
+      "applies": "A következő üzenettől érvényes.",
+      "description": "A korlát felett a folyamat semmit sem küld, amíg az óra vagy a nap le nem telik, és a hívás bejegyzése ezt jelzi. Minden üzenet számít, amit a folyamat megpróbál elküldeni, az is, amelyik nem érkezik meg.",
+      "invalid": "Adjon meg egy egész számot 1 és {max} között.",
+      "mails_per_flow_hour": "E-mail folyamatonként és óránként",
+      "mails_per_recipient_day": "E-mail egy címre osztályonként és naponta",
+      "more": "Hívásfolyamatok üzenetei",
+      "posts_per_flow_hour": "Csapatcsevegés-bejegyzések és webhook-események folyamatonként és óránként",
+      "range": "1 és {max} között. Új szerveren {default}.",
+      "sms_per_flow_hour": "SMS folyamatonként és óránként",
+      "sms_per_recipient_day": "SMS egy számra osztályonként és naponta",
+      "title": "Hívásfolyamatok üzenetei"
     },
     "calling": {
       "applies_now": "Azonnal érvényes",

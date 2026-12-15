@@ -5,6 +5,7 @@ package whisper
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"syscall"
 	"unsafe"
@@ -16,6 +17,10 @@ import (
 // first instruction. main and the tests' TestMain call MaybeLimitedExec.
 const LimitedExecArg = "speech-limited-exec"
 
+// afterNice runs right after the nice level is set. The tests' helper
+// process uses it to move to another thread there, as a busy runtime may.
+var afterNice func()
+
 // limitedArgs are the arguments that run program with args at the nice
 // level, with cpu seconds of CPU time and files of at most fileBytes.
 func limitedArgs(nice int, cpu, fileBytes uint64, program string, args ...string) []string {
@@ -26,6 +31,11 @@ func limitedArgs(nice int, cpu, fileBytes uint64, program string, args ...string
 // LimitedExecMain handles LimitedExecArg: args are the arguments after
 // it. It returns only on an error, with the exit status to use.
 func LimitedExecMain(args []string) int {
+	// On Linux the nice level belongs to one thread, and the helper keeps
+	// that of the thread that calls exec. Without the lock the runtime may
+	// move this goroutine to another thread in between, and the helper ran
+	// at nice 0 next to the calls.
+	runtime.LockOSThread()
 	if len(args) < 4 {
 		fmt.Fprintln(os.Stderr, "speech-limited-exec: NICE CPU-SECONDS FILE-BYTES PROGRAM [ARGS...]")
 		return 2
@@ -61,6 +71,9 @@ func LimitedExecMain(args []string) int {
 	if err := syscall.Setpriority(syscall.PRIO_PROCESS, 0, nice); err != nil {
 		fmt.Fprintf(os.Stderr, "speech-limited-exec: nice: %v\n", err)
 		return 1
+	}
+	if afterNice != nil {
+		afterNice()
 	}
 	limits := [...]struct {
 		which int

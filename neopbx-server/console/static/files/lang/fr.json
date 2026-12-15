@@ -589,6 +589,7 @@
     "mail_notice_invalid": "L'une des notifications n'existe pas.",
     "mail_password_required": "Saisissez à nouveau le mot de passe si vous changez l'hôte, le port ou le nom d'utilisateur. Celui qui est enregistré ne va qu'au serveur pour lequel il a été saisi.",
     "mail_port_invalid": "Le port doit être un nombre de 1 à 65535.",
+    "mail_relay_needs_console": "Un jeton d’API ne peut modifier que l’expéditeur et les notifications. Modifiez le serveur de messagerie, le port, le type de connexion, le nom d’utilisateur et le mot de passe dans la console.",
     "mail_security_invalid": "La connexion doit être STARTTLS, TLS ou aucune.",
     "mail_template_key_invalid": "Ce texte ne fait pas partie de ce message.",
     "mail_template_no_variables": "Ce texte ne peut pas utiliser de variables.",
@@ -9856,6 +9857,19 @@
       "more_schedule": "Plus d’options de sauvegarde",
       "more_system": "Plus de paramètres système",
       "retention_targets": "Durée de conservation et cibles de copie"
+    },
+    "call_flow_limits": {
+      "applies": "S'applique au prochain message.",
+      "description": "Au-delà d'une limite, un flux n'envoie plus rien jusqu'à la fin de l'heure ou du jour, et la fiche de l'appel l'indique. Chaque message qu'un flux tente d'envoyer compte, même s'il n'est pas remis.",
+      "invalid": "Saisissez un nombre entier de 1 à {max}.",
+      "mails_per_flow_hour": "E-mails par flux et par heure",
+      "mails_per_recipient_day": "E-mails vers une adresse par service et par jour",
+      "more": "Messages des flux d'appels",
+      "posts_per_flow_hour": "Messages du chat d'équipe et événements webhook par flux et par heure",
+      "range": "De 1 à {max}. Un nouveau serveur a {default}.",
+      "sms_per_flow_hour": "SMS par flux et par heure",
+      "sms_per_recipient_day": "SMS vers un numéro par service et par jour",
+      "title": "Messages des flux d'appels"
     },
     "calling": {
       "applies_now": "S'applique tout de suite",

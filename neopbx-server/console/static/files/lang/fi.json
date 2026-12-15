@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Yhtä ilmoituksista ei ole olemassa.",
     "mail_password_required": "Kirjoita salasana uudelleen, kun muutat palvelinta, porttia tai käyttäjänimeä. Tallennettu salasana lähtee vain palvelimelle, jota varten se kirjoitettiin.",
     "mail_port_invalid": "Portin on oltava luku 1–65535.",
+    "mail_relay_needs_console": "API-tunnus voi muuttaa vain lähettäjää ja ilmoituksia. Muuta sähköpostipalvelin, portti, yhteystapa, käyttäjänimi ja salasana konsolissa.",
     "mail_security_invalid": "Yhteyden on oltava STARTTLS, TLS tai ei mitään.",
     "mail_template_key_invalid": "Tämä teksti ei kuulu tähän viestiin.",
     "mail_template_no_variables": "Tässä tekstissä ei saa käyttää muuttujia.",
@@ -9856,6 +9857,19 @@
       "more_schedule": "Lisää varmuuskopioasetuksia",
       "more_system": "Lisää järjestelmäasetuksia",
       "retention_targets": "Säilytysaika ja kopiokohteet"
+    },
+    "call_flow_limits": {
+      "applies": "Koskee seuraavaa viestiä.",
+      "description": "Rajan ylittyessä kulku ei lähetä mitään ennen kuin tunti tai päivä on ohi, ja puhelun tiedoissa kerrotaan siitä. Jokainen viesti, jonka kulku yrittää lähettää, lasketaan, myös toimittamaton.",
+      "invalid": "Anna kokonaisluku väliltä 1–{max}.",
+      "mails_per_flow_hour": "Sähköpostit kulkua ja tuntia kohden",
+      "mails_per_recipient_day": "Sähköpostit yhteen osoitteeseen osastoa ja päivää kohden",
+      "more": "Puhelukulkujen viestit",
+      "posts_per_flow_hour": "Tiimichatin viestit ja webhook-tapahtumat kulkua ja tuntia kohden",
+      "range": "1–{max}. Uudessa palvelimessa {default}.",
+      "sms_per_flow_hour": "Tekstiviestit kulkua ja tuntia kohden",
+      "sms_per_recipient_day": "Tekstiviestit yhteen numeroon osastoa ja päivää kohden",
+      "title": "Puhelukulkujen viestit"
     },
     "calling": {
       "applies_now": "Tulee voimaan heti",

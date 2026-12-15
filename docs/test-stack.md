@@ -131,8 +131,8 @@ Parking, conference rooms and hot
 desking (parking.md, conferences.md, hot-desking.md): the slots 770 and 771 of Fernhill IT and 780
 of Support (which returns calls to Mira, 300), the rooms 850 (with both PINs, Clara as moderator,
 names announced), 851 and 852 (open for two hours tomorrow), and two shared desk phones of the
-extension "Hot desk" (290) with a logout time of 18:00; Mira is logged in at the first, and Mira and
-Jonas may log in. The PINs devseed made are in the secrets folder (`dialled_pins`).
+extension "Hot desk" (290) without an automatic logout, so a run in the evening finds the same
+logins; Mira is logged in at the first, and Mira and Jonas may log in. The PINs devseed made are in the secrets folder (`dialled_pins`).
 
 Supervisors (supervisor.md): Lukas Meyer (203) and Mira Novak (300) supervise the support queue
 700, Mira also Sales 710; the wallboard "Support floor" shows 700 and has a kiosk link, "Sales
