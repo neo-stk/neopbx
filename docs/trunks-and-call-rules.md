@@ -149,6 +149,15 @@ setting it on one site sets it on all of them. Read this before you set one:
   to no site (desk phones elsewhere, the phone app, the web caller) take the country's emergency
   numbers in all their forms (`133`, `+43 133`, `0043 133`, behind an outside line) and play its
   tones. The server's own emergency numbers stay emergency numbers for them too.
+- That holds for every site, also one without a country of its own: a phone at a site dials as
+  that site does, whoever is signed in at it. A Vienna extension or a Vienna person at a hot desk
+  in the Berlin head office gets Berlin's emergency numbers, the line of Berlin's department (the
+  server's when the site has no department) and a caller ID of Berlin. Only a phone at no site
+  follows its extension's department.
+- The phone app and the web caller are at no site: a Vienna person using them from the Berlin
+  head office still dials as Vienna does, so 112 goes out over the Austrian line first with the
+  Vienna caller ID and reaches the Austrian emergency service. Tell people who work away from
+  their site to use a desk phone there for emergency calls.
 - The department needs an emergency line of its own, one that reaches the emergency services of
   that country: these phones' emergency calls go out over it first. Without such a line the
   country is refused (`site_country_department`).
@@ -164,7 +173,9 @@ setting it on one site sets it on all of them. Read this before you set one:
 - The caller ID of these phones' emergency calls is the device's own emergency number, else its
   extension's when that extension belongs to the department, else the department's, else each
   line's own number; never the server's. Give the department an emergency number at the site's
-  address.
+  address. At a site in the server's country it is the device's own, else the extension's when
+  the extension belongs to the site's department (at a site of no department: to a department
+  with no line or country of its own), else the site department's, else the server's.
 - With the server down the failsafe reads the emergency numbers of every country in use for every
   phone, the phone's own country first: when digits read as emergency numbers of two countries
   (9117 with an outside line 9 and a line that takes two digits off: 117 in Switzerland, 17 in
@@ -175,6 +186,16 @@ setting it on one site sets it on all of them. Read this before you set one:
   them as they refuse the server's own emergency numbers.
 - A site whose department lost its line can still be renamed, switched off and set up; its country
   is checked again only when it or the department changes.
+- A site moved into another department takes the country of that department's sites; the sheet
+  says so before the save and names the emergency numbers its phones gain or lose. A move that
+  names another country is refused (`site_country_move`): change the department's country in a
+  save of its own first. A site moved into a department without sites keeps its country. Changing
+  the country of a site changes it for every site of its department; the sheet names the sites
+  and the emergency numbers their phones will no longer have before the save, and the audit log
+  has an entry for each site with those numbers.
+- The country comes from the department's sites: when its last site is deleted, the department's
+  phone apps and phones at no site go back to the server's emergency numbers. The department keeps
+  its line, so their emergency calls still try it first.
 - Phones pick up the tones the next time they fetch their configuration.
 
 A new country is refused with `country_numbers_taken` (409) while an internal number (an

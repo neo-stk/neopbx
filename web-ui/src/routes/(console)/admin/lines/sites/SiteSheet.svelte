@@ -17,7 +17,7 @@
 	} from '#lib/api/sites.ts';
 	import { formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
-	import { LOG_LEVEL_KEY, settingsErrors } from '#lib/sites/sites.ts';
+	import { LOG_LEVEL_KEY, countryChange, settingsErrors } from '#lib/sites/sites.ts';
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -26,6 +26,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import { createForm } from '#lib/ui/form.svelte.ts';
 
 	let {
@@ -84,6 +85,12 @@
 				enabled: v.enabled,
 				settings
 			};
+			// A site moved into a department with sites takes their
+			// country (P156b), also when the list came after the move.
+			if (initial && fields.department_id !== (initial.department_id ?? '') && others.length) {
+				fields.country = others[0]?.country ?? fields.country;
+			}
+			if (!(await confirmCountry(fields))) return;
 			onsaved(initial ? await updateSite(initial.id, fields) : await createSite(fields));
 		}
 	});
@@ -166,6 +173,53 @@
 		}
 		return parts.join(' ');
 	});
+	// Before a save that changes the country of sites, the sheet names
+	// them and the emergency numbers their phones gain or lose (P156b,
+	// P156c).
+	async function confirmCountry(fields: {
+		name: string;
+		country: string;
+		department_id: string;
+	}): Promise<boolean> {
+		const change = countryChange(countries, initial, fields, others);
+		if (!change || !countries) return true;
+		const country = change.country || countries.server_country;
+		const items = [];
+		if (change.lost.length) {
+			items.push(
+				tn('sites.numbers_lost_one', 'sites.numbers_lost_other', change.lost.length, {
+					numbers: formatWords(change.lost)
+				})
+			);
+		}
+		if (change.gained.length) {
+			items.push(
+				tn('sites.numbers_gained_one', 'sites.numbers_gained_other', change.gained.length, {
+					numbers: formatWords(change.gained)
+				})
+			);
+		}
+		if (change.kind === 'move') {
+			const department = fields.department_id
+				? (departments.find((d) => d.id === fields.department_id)?.name ?? '')
+				: t('sites.department_all');
+			return confirm({
+				title: t('sites.move_title', { name: fields.name, department }),
+				message: t('sites.move_country', { name: fields.name, country: regionName(country, country) }),
+				items,
+				confirmLabel: t('sites.move_confirm')
+			});
+		}
+		return confirm({
+			title: t('sites.country_change_title', { country: regionName(country, country) }),
+			message: tn('sites.country_change_sites_one', 'sites.country_change_sites_other', change.sites.length, {
+				sites: formatWords(change.sites)
+			}),
+			items,
+			confirmLabel: t('sites.country_change_confirm'),
+			danger: change.lost.length > 0
+		});
+	}
 	const departmentOptions = $derived([
 		{ value: '', label: t('sites.department_all') },
 		...departments.map((d) => ({ value: d.id, label: d.name }))

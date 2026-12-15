@@ -233,7 +233,8 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// Create stores a new site.
+// Create stores a new site. In a department with sites it takes their
+// country, as a moved site does (P156b): another one named is refused.
 func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 	s.ID = 0
 	s.Normalize()
@@ -241,6 +242,12 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 		return 0, err
 	}
 	if err := checkStore(ctx, tx, s); err != nil {
+		return 0, err
+	}
+	if err := calling.LockNumbering(ctx, tx); err != nil {
+		return 0, err
+	}
+	if s.Country, err = movedCountry(ctx, tx, s, ""); err != nil {
 		return 0, err
 	}
 	if s.Country, err = calling.CheckSiteCountry(ctx, tx, s.DepartmentID, s.Country); err != nil {
@@ -252,63 +259,137 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 	if err != nil {
 		return 0, err
 	}
-	return id, setDepartmentCountry(ctx, tx, s.DepartmentID, s.Country)
+	_, err = setDepartmentCountry(ctx, tx, s.DepartmentID, s.Country)
+	return id, err
 }
 
-// Update saves the name, department, country, switch and settings. A new
-// department must still hold every device of the site. The country goes
-// to every site of the department.
-func Update(ctx context.Context, tx *store.Tx, s Site) error {
+// CountryChange is another site of the department whose country changed
+// with a save, for the audit log (P156b).
+type CountryChange struct {
+	SiteID       int64
+	Name         string
+	DepartmentID *int64
+	From, To     string
+}
+
+// Update saves the name, department, country, switch and settings, under
+// the numbering lock. A new department must still hold every device of
+// the site. A site moved into a department with other sites takes their
+// country; a move that names another one is refused (P156b), and a site
+// moved into a department without sites keeps its own. A country set
+// without a move goes to every site of the department; those whose
+// country changed with it are returned.
+func Update(ctx context.Context, tx *store.Tx, s Site) ([]CountryChange, error) {
 	s.Normalize()
 	if err := s.check(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := checkStore(ctx, tx, s); err != nil {
-		return err
+		return nil, err
 	}
 	if s.DepartmentID != nil {
 		var n int
 		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM site_devices sd JOIN devices d ON d.id = sd.device_id
 			JOIN extensions e ON e.id = d.extension_id WHERE sd.site_id = ? AND e.department_id <> ?`, s.ID, *s.DepartmentID).Scan(&n); err != nil {
-			return err
+			return nil, err
 		}
 		if n > 0 {
-			return ErrDeviceDepartment
+			return nil, ErrDeviceDepartment
 		}
+	}
+	// Everything about the department's country is read under the lock,
+	// so two saves at once cannot lose one of them (P156b).
+	if err := calling.LockNumbering(ctx, tx); err != nil {
+		return nil, err
 	}
 	before, err := Get(ctx, tx, s.ID)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	if deptValue(s.DepartmentID) != deptValue(before.DepartmentID) {
+		if s.Country, err = movedCountry(ctx, tx, s, before.Country); err != nil {
+			return nil, err
+		}
 	}
 	// A site whose department lost its emergency line can still be
 	// renamed, switched off or set up (P156a): the country is checked
 	// when it or the department changes.
 	if s.Country != before.Country || deptValue(s.DepartmentID) != deptValue(before.DepartmentID) {
 		if s.Country, err = calling.CheckSiteCountry(ctx, tx, s.DepartmentID, s.Country); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	res, err := tx.Exec(ctx, `UPDATE sites SET name = ?, department_id = ?, country = ?, enabled = ?, settings = ?, updated_at = ? WHERE id = ?`,
 		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), store.TimeValue(time.Now()), s.ID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
+		return nil, ErrNotFound
 	}
 	return setDepartmentCountry(ctx, tx, s.DepartmentID, s.Country)
 }
 
+// movedCountry is the country of a site moved into another department, or
+// of a new site (own ""):
+// the one that department's other sites have, the server's at no
+// department, the site's own in a department without sites. A request
+// that names another country than that is refused; one that sends the
+// site's own country back, as a form does, is not.
+func movedCountry(ctx context.Context, tx *store.Tx, s Site, own string) (string, error) {
+	target := ""
+	if s.DepartmentID != nil {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*), COALESCE(MAX(country), '') FROM sites WHERE department_id = ? AND id <> ?`,
+			*s.DepartmentID, s.ID).Scan(&n, &target); err != nil {
+			return "", err
+		}
+		if n == 0 {
+			return s.Country, nil
+		}
+	}
+	if s.Country != own {
+		named, err := calling.SiteCountryOf(ctx, tx, s.Country)
+		if err != nil {
+			return "", err
+		}
+		if named != target {
+			return "", calling.ErrSiteCountryMove
+		}
+	}
+	return target, nil
+}
+
 // setDepartmentCountry gives every site of a department the country one
 // of them was saved with: they share the department's emergency line
-// (P156a).
-func setDepartmentCountry(ctx context.Context, tx *store.Tx, department *int64, country string) error {
+// (P156a). It returns the sites whose country changed.
+func setDepartmentCountry(ctx context.Context, tx *store.Tx, department *int64, country string) ([]CountryChange, error) {
 	if department == nil {
-		return nil
+		return nil, nil
 	}
-	_, err := tx.Exec(ctx, `UPDATE sites SET country = ?, updated_at = ? WHERE department_id = ? AND country <> ?`,
+	rows, err := tx.Query(ctx, `SELECT id, name, country FROM sites WHERE department_id = ? AND country <> ? ORDER BY name, id`, *department, country)
+	if err != nil {
+		return nil, err
+	}
+	var out []CountryChange
+	for rows.Next() {
+		c := CountryChange{DepartmentID: department, To: country}
+		if err := rows.Scan(&c.SiteID, &c.Name, &c.From); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE sites SET country = ?, updated_at = ? WHERE department_id = ? AND country <> ?`,
 		country, store.TimeValue(time.Now()), *department, country)
-	return err
+	return out, err
 }
 
 // Delete deletes a site; its devices and phones go with it.

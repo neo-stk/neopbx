@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -22,7 +23,63 @@ import (
 var (
 	ErrSiteCountryUnknown    = invalid("site_country_unknown")
 	ErrSiteCountryDepartment = conflict("site_country_department")
+	// ErrSiteCountryMove: a site moved into a department takes the
+	// country of that department's sites; another one is set in a save
+	// of its own (P156b).
+	ErrSiteCountryMove = conflict("site_country_move")
 )
+
+// SiteCountryOf is a site's country as it is saved: the code in capitals,
+// "" for the server's own (P156).
+func SiteCountryOf(ctx context.Context, q store.Querier, country string) (string, error) {
+	server, err := Plan(ctx, q)
+	if err != nil {
+		return "", err
+	}
+	if country == "" || strings.EqualFold(country, server.Country) {
+		return "", nil
+	}
+	plan, err := numbering.Get(country)
+	if err != nil {
+		return "", ErrSiteCountryUnknown
+	}
+	return plan.Country, nil
+}
+
+// EmergencyNumbersLost lists the emergency numbers a site's phones no
+// longer have when its country changes from one to the other ("" is the
+// server's): the old country's numbers the new one lacks.
+func EmergencyNumbersLost(ctx context.Context, q store.Querier, from, to string) ([]string, error) {
+	numbers := func(c string) ([]string, error) {
+		if c == "" {
+			p, err := Plan(ctx, q)
+			if err != nil {
+				return nil, err
+			}
+			return p.EmergencyPlan.Numbers, nil
+		}
+		p, err := numbering.Get(c)
+		if err != nil {
+			return nil, err
+		}
+		return p.EmergencyPlan.Numbers, nil
+	}
+	before, err := numbers(from)
+	if err != nil {
+		return nil, err
+	}
+	after, err := numbers(to)
+	if err != nil {
+		return nil, err
+	}
+	lost := []string{}
+	for _, n := range before {
+		if !slices.Contains(after, n) {
+			lost = append(lost, n)
+		}
+	}
+	return lost, nil
+}
 
 // SiteCountries lists the countries of the sites that have their own, by
 // code. The server's can be among them.

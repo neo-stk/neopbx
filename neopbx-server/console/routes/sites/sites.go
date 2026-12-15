@@ -251,9 +251,6 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
-		if s.Country, err = departmentCountry(r.Context(), tx, in.Country, s); err != nil {
-			return err
-		}
 		if id, err = sites.Create(r.Context(), tx, s); err != nil {
 			return err
 		}
@@ -286,17 +283,37 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
-		if dept(before) != dept(s) {
-			var err error
-			if s.Country, err = departmentCountry(r.Context(), tx, in.Country, s); err != nil {
+		others, err := sites.Update(r.Context(), tx, s)
+		if err != nil {
+			return err
+		}
+		saved, err := sites.Get(r.Context(), tx, s.ID)
+		if err != nil {
+			return err
+		}
+		details := changes(before, saved)
+		if before.Country != saved.Country {
+			if details["emergency_numbers_lost"], err = calling.EmergencyNumbersLost(r.Context(), tx, before.Country, saved.Country); err != nil {
 				return err
 			}
 		}
-		if err := sites.Update(r.Context(), tx, s); err != nil {
+		if err := audit(r, tx, auditlog.Entry{Action: "site.updated", TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(saved),
+			Details: details}); err != nil {
 			return err
 		}
-		return audit(r, tx, auditlog.Entry{Action: "site.updated", TargetType: "site", TargetID: idText(s.ID), DepartmentID: dept(s),
-			Details: changes(before, s)})
+		// Every other site of the department whose country changed with
+		// it, with the numbers its phones no longer have (P156b).
+		for _, o := range others {
+			lost, err := calling.EmergencyNumbersLost(r.Context(), tx, o.From, o.To)
+			if err != nil {
+				return err
+			}
+			if err := audit(r, tx, auditlog.Entry{Action: "site.updated", TargetType: "site", TargetID: idText(o.SiteID), DepartmentID: dept(sites.Site{DepartmentID: o.DepartmentID}),
+				Details: map[string]any{"country": o.To, "emergency_numbers_lost": lost, "changed_with": idText(s.ID)}}); err != nil {
+				return err
+			}
+		}
+		return nil
 	}) {
 		return
 	}
@@ -727,17 +744,4 @@ func (h *handlers) countries(w http.ResponseWriter, r *http.Request) {
 		out.Items = append(out.Items, siteCountry{Country: p.Country, EmergencyNumbers: slices.Clone(p.EmergencyPlan.Numbers)})
 	}
 	kit.OK(w, r, out)
-}
-
-// departmentCountry is the country a site saved into a department takes
-// when the request names none: the one the department's sites have
-// (P156a). A named one goes to all of them.
-func departmentCountry(ctx context.Context, tx *store.Tx, given *string, s sites.Site) (string, error) {
-	if given != nil {
-		return s.Country, nil
-	}
-	if s.DepartmentID == nil {
-		return "", nil
-	}
-	return calling.DepartmentSiteCountry(ctx, tx, *s.DepartmentID)
 }

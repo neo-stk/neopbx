@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
 	siteCountries: vi.fn(),
 	listSites: vi.fn()
 }));
+const dialogs = vi.hoisted(() => ({ confirm: vi.fn(async (_o: unknown) => true) }));
+vi.mock('#lib/ui/dialogs.svelte.ts', () => dialogs);
 vi.mock('../../../src/lib/api/sites.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/sites.ts')>()),
 	createSite: api.createSite,
@@ -130,6 +132,54 @@ describe('SiteSheet', () => {
 		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
 		await waitFor(() => expect(api.updateSite).toHaveBeenCalled());
 		expect(api.updateSite.mock.calls[0]![1]).toMatchObject({ country: 'AT' });
+		// The sheet named what changes before the save (P156c)
+		expect(dialogs.confirm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: 'Change the country to Austria?',
+				message: 'This changes the country of Potsdam.',
+				items: [
+					'Phones there no longer reach an emergency service with 110.',
+					'Phones there now also reach an emergency service with 122, 133, and 144.'
+				],
+				danger: true
+			})
+		);
+	});
+
+	test('names every site of the department and the numbers lost before a country change, and saves nothing when cancelled', async () => {
+		session.isOwner = true;
+		const vienna = { ...site, department_id: '7', country: 'AT' };
+		api.allDepartments.mockResolvedValue([{ id: '7', name: 'Vienna' }]);
+		api.listSites.mockResolvedValue([
+			vienna,
+			{ ...site, id: '9', name: 'Graz office', department_id: '7', country: 'AT' }
+		]);
+		dialogs.confirm.mockResolvedValueOnce(false);
+		render(SiteSheet, { site: vienna, onclose: () => {}, onsaved: () => {} });
+		await waitFor(() => expect(api.listSites).toHaveBeenCalled());
+		const select = await screen.findByRole('combobox', { name: /^Country/ });
+		await fireEvent.change(select, { target: { value: '' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(dialogs.confirm).toHaveBeenCalled());
+		expect(dialogs.confirm.mock.calls[0]![0]).toMatchObject({
+			title: 'Change the country to Germany?',
+			message: 'This changes the country of every site of the department: Potsdam and Graz office.',
+			items: [
+				'Phones there no longer reach an emergency service with 122, 133, and 144.',
+				'Phones there now also reach an emergency service with 110.'
+			]
+		});
+		expect(api.updateSite).not.toHaveBeenCalled();
+	});
+
+	test('a save that changes no country asks nothing', async () => {
+		api.updateSite.mockResolvedValue(site);
+		render(SiteSheet, { site, onclose: () => {}, onsaved: () => {} });
+		await screen.findByRole('combobox', { name: /^Country/ });
+		await fireEvent.input(screen.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Potsdam 2' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(api.updateSite).toHaveBeenCalled());
+		expect(dialogs.confirm).not.toHaveBeenCalled();
 	});
 
 	test("takes the country of the department's sites and says what it applies to", async () => {
@@ -157,6 +207,17 @@ describe('SiteSheet', () => {
 		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
 		await waitFor(() => expect(api.updateSite).toHaveBeenCalled());
 		expect(api.updateSite.mock.calls[0]![1]).toMatchObject({ department_id: '7', country: 'AT' });
+		// The move named the country the site takes and what changes (P156b)
+		expect(dialogs.confirm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				title: 'Move Potsdam to Vienna?',
+				message: "Potsdam takes the country of the department's sites: Austria.",
+				items: [
+					'Phones there no longer reach an emergency service with 110.',
+					'Phones there now also reach an emergency service with 122, 133, and 144.'
+				]
+			})
+		);
 	});
 
 	test('says what is wrong and sends nothing', async () => {

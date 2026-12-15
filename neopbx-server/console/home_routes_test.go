@@ -1339,6 +1339,45 @@ func TestASiteInAnotherCountryNeedsItsDepartmentsEmergencyLine(t *testing.T) {
 		t.Fatalf("sites without the line %v", em["sites"])
 	}
 	owner.do("PATCH", "/api/sites/"+id, map[string]any{"name": "Vienna branch", "enabled": false}).want(t, 200, "rename and switch off")
+
+	// A site moved into the department takes its country; a move that
+	// names another one is refused (P156b). The move is checked, so the
+	// department gets its line back first.
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": trunk, "caller_id": ""}).want(t, 200, "department line back")
+	munich := owner.do("POST", "/api/sites", map[string]any{"name": "Munich office"}).want(t, 201, "site of no department").data()
+	mid := munich["id"].(string)
+	if got := owner.do("PATCH", "/api/sites/"+mid, map[string]any{"department_id": deptID, "country": "CH"}).want(t, 409, "move naming CH").code(); got != "site_country_move" {
+		t.Fatalf("refusal %s", got)
+	}
+	moved := owner.do("PATCH", "/api/sites/"+mid, map[string]any{"department_id": deptID, "country": ""}).want(t, 200, "move").data()
+	if moved["country"] != "AT" {
+		t.Fatalf("the moved site %v", moved)
+	}
+	// A country set on one site goes to all of them, each with an audit
+	// entry naming the numbers its phones lost (P156c).
+	owner.do("PATCH", "/api/sites/"+id, map[string]any{"country": ""}).want(t, 200, "back to the server's country")
+	lost := map[string]string{}
+	for _, raw := range owner.do("GET", "/api/audit-log?limit=50", nil).want(t, 200, "audit log").items() {
+		m := raw.(map[string]any)
+		if m["action"] != "site.updated" {
+			continue
+		}
+		d, _ := m["details"].(map[string]any)
+		if d["emergency_numbers_lost"] == nil {
+			continue
+		}
+		if _, seen := lost[fmt.Sprint(m["target_id"])]; !seen {
+			lost[fmt.Sprint(m["target_id"])] = fmt.Sprint(d["emergency_numbers_lost"], " ", d["changed_with"])
+		}
+	}
+	for _, site := range []string{graz["id"].(string), mid} {
+		if got := lost[site]; !strings.Contains(got, "133") || !strings.HasSuffix(got, " "+id) {
+			t.Errorf("audit of site %s: %q in %v", site, got, lost)
+		}
+	}
+	if got := lost[id]; !strings.Contains(got, "133") {
+		t.Errorf("audit of the saved site: %q", got)
+	}
 }
 
 // refusingLink is the fake Asterisk that refuses every module reload.
