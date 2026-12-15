@@ -3,6 +3,7 @@ package console
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"io"
@@ -125,6 +126,9 @@ type client struct {
 	// noCSRF sends writes without fetching a token
 	noCSRF bool
 	https  bool
+	// deadline ends each request's context after this long, so a request
+	// that waits on a lock fails instead of holding the test (0: none)
+	deadline time.Duration
 }
 
 func (s *server) client(ip string) *client {
@@ -171,6 +175,11 @@ func (c *client) send(method, path string, body any, csrfToken string) answer {
 		target = "https://pbx.example" + path
 	}
 	r := httptest.NewRequest(method, target, rd)
+	if c.deadline > 0 {
+		ctx, cancel := context.WithTimeout(r.Context(), c.deadline)
+		defer cancel()
+		r = r.WithContext(ctx)
+	}
 	r.RemoteAddr = net.JoinHostPort(c.ip, "40000")
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
