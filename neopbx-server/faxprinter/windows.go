@@ -284,7 +284,9 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		"  if ($old -and $old.PortName -ne $port) { throw ('another printer is named ' + $name) }",
 		"  if ($old) { TakeRights $name; Remove-Printer -Name $name }",
 		"  if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
-		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port",
+		// With the account's descriptor from its first moment (P149a): Windows' default would let every
+		// account print, should the step be cut off before its last line
+		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
 		"  $added = $true",
 		"  }",
 		// The port of the account's printer from before the move goes once no printer uses it
@@ -417,13 +419,18 @@ func (w Windows) State(r Registration) (string, error) {
 	if p == nil {
 		return StateMissing, nil
 	}
-	// An elevated step that was cut off left the administrators their rights: the printer is set up
-	// again, which puts the account's descriptor back as its last step (P146a)
+	// A printer from before on its earlier port works as before until the administrator's move (P140b)
+	if !strings.EqualFold(p.Port, w.target()) {
+		return StateReady, nil
+	}
+	// Ready only with a descriptor that can be read and lets nobody but the account, the system and the
+	// account's app containers print (P149a): anything else (Windows' default after a cut-off step, the
+	// administrators left with their rights) is set up again, which sets the account's descriptor
 	read := w.descriptor
 	if read == nil {
 		read = printerDescriptor
 	}
-	if sddl, err := read(p.Name); err == nil && AdminsLeftOn(sddl, r.SID) {
+	if sddl, err := read(p.Name); err != nil || !OnlyAccountPrints(sddl, r.SID) {
 		return StateMissing, nil
 	}
 	return StateReady, nil

@@ -49,23 +49,25 @@ func parseSDDL(sddl string) []sddlEntry {
 	return out
 }
 
-// AdminsLeftOn reports whether a printer's descriptor is the account's of
-// P146a (an inherit-only entry that lets the account manage the documents
-// on it) and still lets the administrators print: an elevated step took
-// the rights it needs (TakeRights) and did not get to set the account's
-// descriptor again. The printer then counts as not set up, so the next
-// elevated set-up step puts the account's descriptor back. A printer with
-// the descriptor from before P146a is left to the step of P140b.
-func AdminsLeftOn(sddl, sid string) bool {
-	accounts, admins := false, false
+// OnlyAccountPrints reports whether a printer's descriptor is the
+// account's of P146a as far as printing goes: the account may print to it
+// and delete it, and nobody may print but the account, the system and the
+// account's app containers (ALL APPLICATION PACKAGES). Windows' default
+// descriptor (every account prints) and one that leaves the administrators
+// their rights after a cut-off elevated step are not (P149a).
+func OnlyAccountPrints(sddl, sid string) bool {
+	account := false
 	for _, e := range parseSDDL(sddl) {
-		switch {
-		case !e.allow:
-		case e.sid == sid && e.inheritOnly && e.objects && e.rights&0x10 != 0:
-			accounts = true
-		case (e.sid == "BA" || e.sid == "S-1-5-32-544") && !e.inheritOnly && e.rights&sddlPrints != 0:
-			admins = true
+		if !e.allow || e.inheritOnly || e.rights&sddlPrints == 0 {
+			continue
+		}
+		switch e.sid {
+		case sid:
+			account = account || e.rights&0x10008 == 0x10008
+		case "SY", "S-1-5-18", "AC", "S-1-15-2-1":
+		default:
+			return false
 		}
 	}
-	return accounts && admins
+	return account
 }

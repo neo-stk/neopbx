@@ -195,6 +195,8 @@ type fakePrinters struct {
 
 func (f *fakePrinters) windows(spool, target string) Windows {
 	return Windows{Spool: spool, Target: target, lister: func() []winPrinter { return append([]winPrinter(nil), f.rows...) },
+		// Every printer has the descriptor of the tests' account, S-1-5-21-1
+		descriptor: func(string) (string, error) { return PrinterSDDL("S-1-5-21-1") },
 		runner: func(script string, admin bool) error {
 			f.scripts = append(f.scripts, script)
 			f.admin = append(f.admin, admin)

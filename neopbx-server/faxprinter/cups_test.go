@@ -298,8 +298,10 @@ func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
 	if !strings.Contains(script, last) {
 		t.Fatalf("the descriptor is not set last: %s", script)
 	}
-	if strings.Contains(script, "-PermissionSDDL") {
-		t.Fatalf("the descriptor is set before the step's end: %s", script)
+	// P149a: and the printer has it from the moment it is added, so a step cut off between the two never
+	// leaves Windows' default, which lets every account print
+	if !strings.Contains(script, "Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(descriptor)+"\n") {
+		t.Fatalf("the printer is added without the account's descriptor: %s", script)
 	}
 	// Every change to an existing printer takes the administrators' rights first
 	for _, change := range []string{"Set-Printer -Name $moving.Name -PortName $port", "Remove-Printer -Name $name }"} {

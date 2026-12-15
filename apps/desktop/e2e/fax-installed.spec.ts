@@ -714,6 +714,22 @@ test("Windows: a standard account's printer from before keeps working until an a
 		expect(again).toContain('"state":"ready"');
 		expect(adminPrint(name)).toMatch(/^refused/);
 		expect(printers()).toContain(local);
+		// The account's own program does not call such a printer ready either, nor one a step cut off before
+		// its last line left with Windows' default, which lets every account print: it needs setting up, and
+		// the administrator's step puts the account's descriptor back
+		const windowsDefault =
+			'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)';
+		for (const cut of [account + '(A;;LCSWSDRCWDWO;;;BA)', windowsDefault]) {
+			setPrinterAccess(name, cut);
+			const own = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}'; 'exit ' + $LASTEXITCODE`);
+			console.log(own);
+			expect(own).not.toContain('"state":"ready"');
+			expect(own).toContain('"state":"needs-admin"');
+			const fixed = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+			console.log(fixed);
+			expect(fixed).toContain('"state":"ready"');
+			expect(adminPrint(name)).toMatch(/^refused/);
+		}
 	} finally {
 		removeTestPrinters('NeoPBX Fax (faxold)*');
 		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');

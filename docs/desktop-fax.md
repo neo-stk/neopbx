@@ -361,13 +361,16 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
 - The account's descriptor leaves administrators the right to read and change it, and to manage
   documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
   them. An administrator removes the printer by uninstalling NeoPBX or with
-  `neopbx-fax-printer remove --dir <folder> --admin`. The elevated set-up step sets the descriptor
-  once, as its last step after adding or re-pointing the printer; a later elevated step on such a
-  printer first adds full rights for the administrators to its descriptor, then sets the account's
-  again at its end. A step cut off between the two (a crash, a closed window) leaves the
-  administrators able to print: the program reads its printer's descriptor (the account may read
-  it), counts such a printer as not set up, and the next elevated set-up step puts the account's
-  descriptor back. A printer with the descriptor from before is changed by the step of P140b.
+  `neopbx-fax-printer remove --dir <folder> --admin`. The elevated set-up step adds the printer
+  with the account's descriptor (`Add-Printer -PermissionSDDL`) and sets it again as its last step,
+  after re-pointing the printer; a later elevated step on such a printer first adds full rights for
+  the administrators to its descriptor. A step cut off in between (a crash, a closed window) can
+  leave the administrators able to print, or Windows' default, which lets every account print. The
+  program reads its printer's descriptor (the account may read it) and calls the printer ready only
+  when that works and nobody but the account, the system and the account's app containers may
+  print; anything else needs setting up, and the next elevated set-up step puts the account's
+  descriptor back. A printer with the descriptor from before, on its earlier port, is changed by
+  the step of P140b.
 - Besides the account, two others may print to its printer, each for a reason: the system, without
   whose print right Windows does not create the printer (a print of the system is taken out and
   said once, never offered), and the account's own app containers (`AC`, Windows' default for
