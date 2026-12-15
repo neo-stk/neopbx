@@ -69,6 +69,31 @@ func TestAnEmergencyCallSendsNoTones(t *testing.T) {
 	h.assertClean()
 }
 
+// A call whose tones are still waiting sends none once it is an emergency
+// call: Alice's outside call with tones after long pauses, which she
+// transfers to 112 before they are due.
+func TestACallThatBecameAnEmergencyCallSendsNoMoreTones(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.a1.Dial("030 23125000,,,,5")
+	h.advance(time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Fatal("no audio between the caller and the carrier")
+	}
+	if err := h.eng.Transfer(context.Background(), "c1", "alice", "112"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(2 * time.Second)
+	if rec := h.call("c1"); !rec.Emergency {
+		t.Fatalf("the call sent to 112 is no emergency call: %+v", rec)
+	}
+	h.advance(10 * TonePause)
+	if got := h.carrierA.ReceivedDTMF(); got != "" {
+		t.Errorf("tones went into the emergency call: %q", got)
+	}
+	h.carrierA.HangUp()
+	h.settle()
+}
+
 // What Decide reads from a dialled string: *31# shows the caller's number
 // and #31# hides it (#1233), URI parameters and a send key are dropped,
 // tones go with outside numbers only, and anything else after a comma is
