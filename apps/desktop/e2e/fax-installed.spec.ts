@@ -98,6 +98,15 @@ function oldPrinter(name: string, port: string, sid = '', descriptor: 'before' |
 					])
 		].join('\n')
 	);
+	// Windows adds the administrator who added the printer to its descriptor: the set-up step of P146a
+	// sets the account's descriptor whole as its last line, and so does this
+	if (descriptor === 'account') {
+		const who = sid || ps('([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value').trim();
+		setPrinterAccess(
+			name,
+			`O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${who})(A;CIIO;GX;;;${who})(A;OIIO;RPWPSDRC;;;${who})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`
+		);
+	}
 }
 /**
  * Windows: sets a printer's access list by its name, which the administrators' rights to change the
