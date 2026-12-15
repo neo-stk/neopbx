@@ -249,6 +249,14 @@ export const SEARCH_INDEX: readonly IndexRow[] = [
 	],
 	[
 		'general',
+		'api-tokens-change-sign-in',
+		'settings.api_tokens_change_sign_in',
+		'settings.api_tokens_title',
+		['settings.api_tokens_change_sign_in_help'],
+		'server.config'
+	],
+	[
+		'general',
 		'multi-company',
 		'settings.multi_company',
 		'settings.companies',

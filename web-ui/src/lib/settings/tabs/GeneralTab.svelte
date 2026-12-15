@@ -4,7 +4,8 @@
   (GET and PATCH /api/settings/general); the console address
   (server.public_url, NEOPBX_PUBLIC_URL: the address in links of mails,
   and the host passkeys are bound to; empty uses the address of each
-  request) and multi-company mode (decision P14), both in PATCH
+  request), multi-company mode (decision P14) and whether API tokens may
+  change sign-in and mail server settings (decision P148), all in PATCH
   /api/settings/accounts. Everything applies right away. One save for the
   tab: the general values first, then the address and multi-company
   mode. Each asks for the password again (step-up); multi-company mode is
@@ -37,11 +38,12 @@
 		const l = i18n.available.find((x) => x.code === code);
 		return l ? l.native || l.name : code;
 	};
-	type Values = GeneralValues & { public_url: string };
+	type Values = GeneralValues & { public_url: string; api_tokens_change_sign_in: boolean };
 	const draft = new SettingsDraft<Values>(
-		{ ...generalValues(null, false), public_url: '' },
+		{ ...generalValues(null, false), public_url: '', api_tokens_change_sign_in: false },
 		{
 			multi_company: { label: t('settings.multi_company') },
+			api_tokens_change_sign_in: { label: t('settings.api_tokens_change_sign_in') },
 			public_url: { label: t('settings.public_url') },
 			server_name: { label: t('settings.general.server_name') },
 			default_language: { label: t('settings.general.language'), format: (v) => languageName(String(v)) },
@@ -83,7 +85,11 @@
 	async function load() {
 		try {
 			const [g, a] = await Promise.all([getGeneralSettings(), getAccountSettings()]);
-			draft.load({ ...generalValues(g, a.multi_company), public_url: a.public_url });
+			draft.load({
+				...generalValues(g, a.multi_company),
+				public_url: a.public_url,
+				api_tokens_change_sign_in: a.api_tokens_change_sign_in
+			});
 			loaded = true;
 			error = null;
 		} catch (err) {
@@ -107,7 +113,10 @@
 			}
 			const account = {
 				...(fields.includes('public_url') ? { public_url: draft.values.public_url.trim() } : {}),
-				...(fields.includes('multi_company') ? { multi_company: draft.values.multi_company } : {})
+				...(fields.includes('multi_company') ? { multi_company: draft.values.multi_company } : {}),
+				...(fields.includes('api_tokens_change_sign_in')
+					? { api_tokens_change_sign_in: draft.values.api_tokens_change_sign_in }
+					: {})
 			};
 			if (Object.keys(account).length) {
 				try {
@@ -283,6 +292,22 @@
 						<a href={link('/admin/people/departments')}>{t('settings.multi_company_departments')}</a>
 					</p>
 				</SettingRow>
+			</SettingsGroup>
+
+			<SettingsGroup
+				id="api-tokens"
+				title={t('settings.api_tokens_title')}
+				consequence={t('settings.applies_now')}
+			>
+				<SettingRow
+					id="api-tokens-change-sign-in"
+					label={t('settings.api_tokens_change_sign_in')}
+					help={t('settings.api_tokens_change_sign_in_help')}
+					keyName="auth.tokens_change_sign_in"
+					checked={draft.values.api_tokens_change_sign_in}
+					changed={draft.isChanged('api_tokens_change_sign_in')}
+					onchange={(on) => draft.set('api_tokens_change_sign_in', on)}
+				/>
 			</SettingsGroup>
 		</SettingsMore>
 		{#snippet bar()}<ChangesBar {draft} onsave={save} />{/snippet}
