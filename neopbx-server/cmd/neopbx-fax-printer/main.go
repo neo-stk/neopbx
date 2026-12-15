@@ -270,12 +270,11 @@ func runCmd(args []string) int {
 		// No program of the account runs: an agent.json left behind (a crash, a sign-out) goes
 		_ = os.Remove(agentFile(*dir))
 		logToFolder(*dir)
-		// The app went without its uninstaller (moved to the bin, deleted): the printer goes with it
-		if appGone(*dir) {
-			if leaveWithApp(*dir) {
-				return 0
-			}
-			_ = faxprinter.SaveAgentMode(*dir, faxprinter.AgentMode{SignedOut: true})
+		// The app went without its uninstaller (moved to the bin, deleted) and stayed away: the printer
+		// goes with it. Missing at one start (an update, a renamed AppImage, a disk not mounted yet) is
+		// not gone (P149)
+		if missing, gone := appMissingFor(*dir, time.Now()); gone && missing >= appGoneAfter && leaveWithApp(*dir) {
+			return 0
 		}
 	}
 	st, err := faxprinter.LoadState(*dir)
@@ -299,6 +298,7 @@ func runCmd(args []string) int {
 	lost := jobs.KeepHeld(*dir, func(err error) { fmt.Fprintln(os.Stderr, err) })
 	var s *faxprinter.Server
 	var port int
+	port0 := st.Port
 	for attempt := 0; ; attempt++ {
 		s = newServer(st, secret, *media, *iconDir, jobs, jobs.Add)
 		s.Debug = *debug
@@ -322,31 +322,34 @@ func runCmd(args []string) int {
 			return 1
 		}
 		if *background && st.Registered && runtime.GOOS != "windows" {
-			// The queue sends to this port, and the program at sign-in cannot point it elsewhere: what waits
-			// in it stays held until the port is free, and the system starts the program again (P145)
-			if err := s.Control.HoldWaiting(*dir); err != nil {
+			// The queue sends to this port: what waits in it stays held, and nothing is released until the
+			// queue sends to the port this program moves to, which the set-up step does (P149)
+			if err := s.Control.HoldWaiting(); err != nil {
 				fmt.Fprintln(os.Stderr, "the waiting prints were not held:", err)
 			}
-			fmt.Fprintf(os.Stderr, "%s the printer's port %d is taken by another program; prints wait in the queue until it is free\n", time.Now().UTC().Format(time.RFC3339), st.Port)
-			return 1
+			fmt.Fprintf(os.Stderr, "%s the printer's port %d is taken by another program; the printer moves to another port\n", time.Now().UTC().Format(time.RFC3339), st.Port)
 		}
-		// Another program took the port: the printer moves, and the system learns the new address
+		// Another program took the port: the printer moves, and the system learns the new address at the next set-up
 		st.Port = faxprinter.RandomPort()
 		if err := faxprinter.SaveState(*dir, st); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 	}
-	// What an earlier program held in the queue when it ended goes on, now that this one answers there
-	if err := s.Control.ReleaseHeld(*dir, port); err != nil {
-		fmt.Fprintln(os.Stderr, "held prints not released:", err)
-	}
+	s.Control.PortMoved = st.Port != port0
 	// Before the program ends, however it was asked to, CUPS holds what waits: no print goes to the port
-	// while nothing of the account answers on it (P145)
+	// while nothing of the account answers on it (P149)
 	holdWaiting := func() {
-		if err := s.Control.HoldWaiting(*dir); err != nil {
+		if err := s.Control.HoldWaiting(); err != nil {
 			fmt.Fprintln(os.Stderr, "the waiting prints were not held:", err)
 		}
+	}
+	// Linux and macOS: CUPS sends the account's prints one at a time, only to this program, only for an app (P149)
+	stopGate := func() {}
+	if runtime.GOOS != "windows" {
+		stop, done := make(chan struct{}), make(chan struct{})
+		go func() { s.RunGate(stop); close(done) }()
+		stopGate = func() { close(stop); <-done }
 	}
 	stopSpool := func() {}
 	if runtime.GOOS == "windows" {
@@ -379,6 +382,7 @@ func runCmd(args []string) int {
 		info, _ := json.Marshal(agentInfo{PID: os.Getpid(), Port: port, Token: s.AppToken, Version: selfVersion()})
 		if err := faxprinter.WriteOwnFile(agentFile(*dir), info); err != nil {
 			fmt.Fprintln(os.Stderr, err)
+			stopGate()
 			stopSpool()
 			s.Close()
 			return 1
@@ -386,14 +390,15 @@ func runCmd(args []string) int {
 		s.Lost.Store(int64(lost))
 		fmt.Fprintf(os.Stderr, "%s the printer at sign-in takes printouts on port %d\n", time.Now().UTC().Format(time.RFC3339), port)
 		sig := make(chan os.Signal, 1)
-		signal.Notify(sig, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		signal.Notify(sig, endSignals(runtime.GOOS)...)
 		code := 0
 		select {
 		case <-quit:
 		case <-sig:
 			// Ended from outside (sign-out, shutdown, a kill): the system starts it again unless the session ends
-			code = 1
+			code = signalExit
 		}
+		stopGate()
 		holdWaiting()
 		stopSpool()
 		s.Close()
@@ -403,10 +408,28 @@ func runCmd(args []string) int {
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting(), lost))
 	_, _ = io.Copy(io.Discard, stdin)
 	jobs.WaitForDecision()
+	stopGate()
 	holdWaiting()
 	stopSpool()
 	s.Close()
 	return 0
+}
+
+// signalExit is the program at sign-in's code when something ended it
+// from outside: not 0, so systemd's Restart=on-failure and launchd's
+// KeepAlive SuccessfulExit=false start it again.
+const signalExit = 1
+
+// endSignals are the signals the program at sign-in ends on, holding what
+// waits first. Not on Windows: Go's runtime answers a log-off or shutdown
+// for a program that waits for SIGTERM by holding Windows until it ends,
+// and the session's end must never wait (P141). Without it Windows ends
+// the program at once, and the Windows spooler keeps what waits anyway.
+func endSignals(goos string) []os.Signal {
+	if goos == "windows" {
+		return []os.Signal{os.Interrupt}
+	}
+	return []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
 }
 
 func hello(port int, token string, registered bool, waiting *faxprinter.Waiting, lost int) string {

@@ -136,6 +136,42 @@ func appGone(dir string) bool {
 	return os.IsNotExist(err)
 }
 
+// appGoneAfter is how long the app must have been missing, at every start
+// of the program at sign-in, before the printer goes with it (P149).
+const appGoneAfter = 14 * 24 * time.Hour
+
+func appMissingFile(dir string) string { return filepath.Join(dir, "agent", "app-missing") }
+
+// appMissingFor reports whether the app is missing now, and for how long it
+// has been missing at every start since: a start that finds it forgets.
+func appMissingFor(dir string, now time.Time) (time.Duration, bool) {
+	if !appGone(dir) {
+		_ = os.Remove(appMissingFile(dir))
+		return 0, false
+	}
+	b, err := os.ReadFile(appMissingFile(dir))
+	since, perr := time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
+	if err != nil || perr != nil || since.After(now) {
+		_ = faxprinter.WriteOwnFile(appMissingFile(dir), []byte(now.UTC().Format(time.RFC3339)))
+		return 0, true
+	}
+	return now.Sub(since), true
+}
+
+// jobsWait reports whether prints wait in the printer's queue, or whether
+// that cannot be told: either way the printer stays.
+func jobsWait(dir string, st faxprinter.State) bool {
+	if !st.Registered && st.Queue == "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		ids, err := faxprinter.WindowsQueue(func() string { return cmp.Or(st.Queue, faxprinter.PrinterName) }).Waiting()
+		return err != nil || len(ids) > 0
+	}
+	w := control(dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Waiting()
+	return w == nil || w.Count > 0
+}
+
 type agentInfo struct {
 	PID     int    `json:"pid"`
 	Port    int    `json:"port"`
@@ -468,6 +504,11 @@ func leaveWithApp(dir string) bool {
 	st, err := faxprinter.LoadState(dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone, and the printer's state cannot be read:", err)
+		return false
+	}
+	// Prints that wait stay with their printer, for the app when it comes back
+	if jobsWait(dir, st) {
+		fmt.Fprintln(os.Stderr, stamp, "NeoPBX is gone; its fax printer stays while prints wait in it")
 		return false
 	}
 	// A printer that never went into the system has nothing there to take out
