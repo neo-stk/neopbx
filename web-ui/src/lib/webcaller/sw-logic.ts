@@ -198,3 +198,21 @@ export function isAppPage(url: URL, origin: string, scopePath: string): boolean 
 	const rest = p.slice(scopePath.length);
 	return rest === 'phone' || rest.startsWith('phone/');
 }
+
+/**
+ * Whether a push's notification goes again as soon as it shows (#1564): a
+ * chat message or a fax that a visible web caller tab already tells in the
+ * page. The worker still shows it first, since a push without a
+ * notification counts against the subscription (Safari) or brings the
+ * browser's own notice (Chrome); a hidden tab, or none, keeps it.
+ */
+export function shownInPage(
+	m: PushMessage,
+	windows: { url: string; visibilityState: string }[],
+	scope: string
+): boolean {
+	if (m.type !== 'chat' && m.type !== 'fax') return false;
+	return windows.some(
+		(w) => w.visibilityState === 'visible' && new URL(w.url).pathname.startsWith(scope + 'phone')
+	);
+}

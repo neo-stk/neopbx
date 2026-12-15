@@ -83,7 +83,11 @@ The browser queue holds 1024 events; a full queue drops an event rather than hol
 
 A `fax` push shows "New fax" with "Open NeoPBX to read it." and opens `/phone/fax?fax=<id>`; the
 tab opens the fax only if the person still reads it. It has the tag of the page's own notice of a new
-fax (`neopbx-fax-<id>`), so a hidden open tab and the push show one notification.
+fax (`neopbx-fax-<id>`), so a hidden open tab and the push show one notification. While a web
+caller tab is visible, it says a new fax or chat message in the page, so the service worker closes
+the push's notification as soon as it showed it: the browser still sees a notification for the push
+(Safari counts silent pushes against the subscription, Chrome shows its own notice for one), and
+the person sees the page's line only. A ringing or missed call keeps its notification.
 
 The service worker shows `call` and `missed` with the same tag (a `missed` with `as_fax` says "Missed call, sounded like a fax machine"), so "Missed call" replaces "Incoming
 call". It takes the sentences in the person's language from the app (the app hands them over when it
