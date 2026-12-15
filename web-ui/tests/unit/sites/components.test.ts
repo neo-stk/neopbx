@@ -18,14 +18,16 @@ const api = vi.hoisted(() => ({
 	setSiteDevices: vi.fn(),
 	allDevices: vi.fn(),
 	allExtensions: vi.fn(),
-	allDepartments: vi.fn()
+	allDepartments: vi.fn(),
+	siteCountries: vi.fn()
 }));
 vi.mock('../../../src/lib/api/sites.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/sites.ts')>()),
 	createSite: api.createSite,
 	updateSite: api.updateSite,
 	setSiteDevices: api.setSiteDevices,
-	allDevices: api.allDevices
+	allDevices: api.allDevices,
+	siteCountries: api.siteCountries
 }));
 vi.mock('../../../src/lib/api/extensions.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/extensions.ts')>()),
@@ -43,6 +45,7 @@ const site: Site = {
 	id: '3',
 	name: 'Potsdam',
 	department_id: null,
+	country: '',
 	enabled: true,
 	settings: {
 		sip_port: 5060,
@@ -72,6 +75,14 @@ const site: Site = {
 beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	api.allDepartments.mockResolvedValue([]);
+	api.siteCountries.mockResolvedValue({
+		server_country: 'DE',
+		server_emergency_numbers: ['110', '112'],
+		items: [
+			{ country: 'AT', emergency_numbers: ['112', '122', '133', '144'] },
+			{ country: 'DE', emergency_numbers: ['110', '112'] }
+		]
+	});
 });
 
 afterEach(() => {
@@ -93,6 +104,7 @@ describe('SiteSheet', () => {
 		expect(api.createSite).toHaveBeenCalledWith({
 			name: 'Potsdam',
 			department_id: '',
+			country: '',
 			enabled: true,
 			settings: {
 				sip_port: 5060,
@@ -103,6 +115,18 @@ describe('SiteSheet', () => {
 				log_level: 'info'
 			}
 		});
+	});
+
+	test("offers the server's country first and sends the one picked", async () => {
+		api.updateSite.mockResolvedValue({ ...site, country: 'AT' });
+		render(SiteSheet, { site, onclose: () => {}, onsaved: () => {} });
+		const select = await screen.findByRole('combobox', { name: /^Country/ });
+		const labels = [...select.querySelectorAll('option')].map((o) => o.textContent);
+		expect(labels).toEqual(["The server's (Germany)", 'Austria']);
+		await fireEvent.change(select, { target: { value: 'AT' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.sites.save }));
+		await waitFor(() => expect(api.updateSite).toHaveBeenCalled());
+		expect(api.updateSite.mock.calls[0]![1]).toMatchObject({ country: 'AT' });
 	});
 
 	test('says what is wrong and sends nothing', async () => {

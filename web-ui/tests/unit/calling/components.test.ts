@@ -291,6 +291,65 @@ describe('EmergencyTab', () => {
 		).toBeInTheDocument();
 	});
 
+	test('a site with its own country says what its numbers go out over and which still get through without that line', async () => {
+		serve(
+			at('GET', '/api/emergency', () => ({
+				...emergency,
+				data: {
+					...emergency.data,
+					sites: [
+						{
+							site_id: '5',
+							name: 'Vienna office',
+							country: 'AT',
+							numbers: ['112', '122', '133', '144'],
+							department_id: '3',
+							trunk_id: trunks[0]!.id
+						},
+						{
+							site_id: '6',
+							name: 'Zurich office',
+							country: 'CH',
+							numbers: ['117', '118', '144'],
+							department_id: '3',
+							trunk_id: trunks[0]!.id
+						},
+						{
+							site_id: '7',
+							name: 'Graz office',
+							country: 'AT',
+							numbers: ['112', '122', '133', '144'],
+							department_id: '4',
+							trunk_id: ''
+						}
+					]
+				}
+			})),
+			at('GET', '/api/destinations', () => destinations)
+		);
+		render(EmergencyTab, { trunks, departments: [{ id: '4', name: 'Styria' } as never] });
+		expect(
+			await screen.findByText(
+				`Emergency calls from Vienna office (Austria) to 112, 122, 133, or 144 go out over ${trunks[0]!.name}.`
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'If that line is down, only 112 still reaches an emergency service over the other lines (Germany).'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'If that line is down, none of them reaches an emergency service over the other lines.'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'Emergency calls from Graz office (Austria) go out over the other lines and may reach nobody: Styria has no emergency line of its own. Give it one in that country.'
+			)
+		).toBeInTheDocument();
+	});
+
 	test('a saved dial code that calls the emergency services is named', async () => {
 		serve(
 			at('GET', '/api/emergency', () => ({

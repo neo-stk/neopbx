@@ -109,7 +109,12 @@
 		const site = s.name;
 		if (!s.trunk_id) {
 			const department = s.department_id ? deptName(s.department_id) : '';
-			return { id: s.site_id, text: '', down: '', off: t('lines.emergency_site_no_line', { site, country, department }) };
+			return {
+				id: s.site_id,
+				text: '',
+				down: '',
+				off: t('lines.emergency_site_no_line', { site, country, department })
+			};
 		}
 		const shared = s.numbers.filter((n) => e.numbers.includes(n));
 		const down = shared.length

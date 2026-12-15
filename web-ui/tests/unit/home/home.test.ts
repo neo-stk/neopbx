@@ -374,6 +374,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'site_emergency_line',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/lines/emergency',
+				details: { site: 'Vienna office' }
+			},
+			title: 'Emergency calls from Vienna office may not reach anyone',
+			detail:
+				"A site with its own country needs a department with an emergency line of its own there. Without it, the site's emergency calls go out over the other lines.",
+			action: 'Open emergency calls'
+		},
+		{
+			item: {
 				kind: 'rtp_blocked_port',
 				severity: 'warning',
 				count: 1,
