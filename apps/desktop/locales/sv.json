@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Öppna fliken Fax för att skicka eller slänga dem.",
 	"desktop.fax_quit_waiting_one": "1 utskrift väntar och slängs.",
 	"desktop.fax_quit_waiting_other": "{count} utskrifter väntar och slängs.",
+	"desktop.fax_quit_unknown": "Det kan finnas utskrifter i kö. Gå tillbaka och kontrollera skrivaren eller avsluta och kasta utskrifterna.",
 	"desktop.fax_quit_back": "Gå tillbaka",
 	"desktop.fax_quit_discard": "Avsluta och släng",
 	"desktop.fax_printout_too_many": "Utskriften har fler än {max} sidor, fler än ett fax får ha.",

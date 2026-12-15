@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "打开传真标签页以发送或丢弃。",
 	"desktop.fax_quit_waiting_one": "1 份打印件正在等待，将被丢弃。",
 	"desktop.fax_quit_waiting_other": "{count} 份打印件正在等待，将被丢弃。",
+	"desktop.fax_quit_unknown": "可能有打印件正在等待。请返回检查打印机，或退出并丢弃这些打印件。",
 	"desktop.fax_quit_back": "返回",
 	"desktop.fax_quit_discard": "退出并丢弃",
 	"desktop.fax_printout_too_many": "打印件超过 {max} 页，超出一份传真的上限。",

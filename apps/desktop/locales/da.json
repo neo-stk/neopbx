@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Åbn fanen Fax for at sende eller kassere dem.",
 	"desktop.fax_quit_waiting_one": "1 udskrift venter og bliver kasseret.",
 	"desktop.fax_quit_waiting_other": "{count} udskrifter venter og bliver kasseret.",
+	"desktop.fax_quit_unknown": "Der kan være udskrifter i kø. Gå tilbage og tjek printeren, eller afslut og kassér dem.",
 	"desktop.fax_quit_back": "Tilbage",
 	"desktop.fax_quit_discard": "Afslut og kassér",
 	"desktop.fax_printout_too_many": "Udskriften har mere end {max} sider, flere end en fax må have.",

@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Open het tabblad Fax om ze te verzenden of te verwijderen.",
 	"desktop.fax_quit_waiting_one": "1 afdruk wacht en wordt verwijderd.",
 	"desktop.fax_quit_waiting_other": "{count} afdrukken wachten en worden verwijderd.",
+	"desktop.fax_quit_unknown": "Er staan mogelijk afdrukken in de wachtrij. Ga terug om de printer te controleren of sluit af en verwijder de afdrukken.",
 	"desktop.fax_quit_back": "Terug",
 	"desktop.fax_quit_discard": "Afsluiten en verwijderen",
 	"desktop.fax_printout_too_many": "De afdruk heeft meer dan {max} pagina's, meer dan een fax mag hebben.",

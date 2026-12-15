@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Öffne den Tab Fax, um sie zu senden oder zu verwerfen.",
 	"desktop.fax_quit_waiting_one": "1 Ausdruck wartet und wird verworfen.",
 	"desktop.fax_quit_waiting_other": "{count} Ausdrucke warten und werden verworfen.",
+	"desktop.fax_quit_unknown": "Es könnten noch Ausdrucke warten. Geh zurück und prüfe den Drucker oder beende die App und verwirf die Ausdrucke.",
 	"desktop.fax_quit_back": "Zurück",
 	"desktop.fax_quit_discard": "Beenden und verwerfen",
 	"desktop.fax_printout_too_many": "Der Ausdruck hat mehr als {max} Seiten, mehr als ein Fax haben darf.",

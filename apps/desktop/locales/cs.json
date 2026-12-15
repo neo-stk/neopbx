@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Otevřete kartu Fax a odešlete je nebo je zahoďte.",
 	"desktop.fax_quit_waiting_one": "1 výtisk čeká a bude zahozen.",
 	"desktop.fax_quit_waiting_other": "Čekající výtisky ({count}) budou zahozeny.",
+	"desktop.fax_quit_unknown": "Na zpracování možná čekají výtisky. Vrať se a zkontroluj tiskárnu, nebo aplikaci ukonči a výtisky zahoď.",
 	"desktop.fax_quit_back": "Zpět",
 	"desktop.fax_quit_discard": "Ukončit a zahodit",
 	"desktop.fax_printout_too_many": "Výtisk má víc než {max} stran, víc, než smí mít fax.",

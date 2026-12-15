@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "เปิดแท็บแฟกซ์เพื่อส่งหรือทิ้งงานพิมพ์",
 	"desktop.fax_quit_waiting_one": "งานพิมพ์ 1 รายการรออยู่และจะถูกทิ้ง",
 	"desktop.fax_quit_waiting_other": "งานพิมพ์ {count} รายการรออยู่และจะถูกทิ้ง",
+	"desktop.fax_quit_unknown": "อาจมีงานพิมพ์รออยู่ กลับไปตรวจสอบเครื่องพิมพ์ หรือออกและทิ้งงานพิมพ์เหล่านั้น",
 	"desktop.fax_quit_back": "ย้อนกลับ",
 	"desktop.fax_quit_discard": "ออกและทิ้ง",
 	"desktop.fax_printout_too_many": "งานพิมพ์มีมากกว่า {max} หน้า มากกว่าที่แฟกซ์มีได้",

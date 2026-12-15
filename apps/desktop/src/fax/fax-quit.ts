@@ -16,11 +16,19 @@ export type Ask = (o: {
 	cancelId: number;
 }) => Promise<number>;
 
-/** True when the app may quit: nothing waits, or the person chose to discard */
-export async function quitWithPrintouts(count: number, tr: T, ask: Ask): Promise<boolean> {
-	if (count <= 0) return true;
+/**
+ * True when the app may quit: nothing waits, or the person chose to discard.
+ * null is a count the printer program could not give (it did not answer, or
+ * answers as another version does): asked, never taken as none.
+ */
+export async function quitWithPrintouts(count: number | null, tr: T, ask: Ask): Promise<boolean> {
+	if (count !== null && count <= 0) return true;
 	const message =
-		count === 1 ? tr('desktop.fax_quit_waiting_one') : tr('desktop.fax_quit_waiting_other', { count });
+		count === null
+			? tr('desktop.fax_quit_unknown')
+			: count === 1
+				? tr('desktop.fax_quit_waiting_one')
+				: tr('desktop.fax_quit_waiting_other', { count });
 	const chosen = await ask({
 		message,
 		buttons: [tr('desktop.fax_quit_back'), tr('desktop.fax_quit_discard')],
@@ -67,7 +75,7 @@ export class QuitQuestion {
 	}
 
 	/** At before-quit: true lets the quit go on, false holds it while the person is asked */
-	allows(printer: { confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> } | null): boolean {
+	allows(printer: { confirmQuit(ask: (count: number | null) => Promise<boolean>): Promise<boolean> } | null): boolean {
 		if (!printer || this.discard || this.sessionEnding) return true;
 		if (this.asking) return false;
 		this.asking = true;
