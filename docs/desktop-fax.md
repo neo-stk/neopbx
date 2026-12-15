@@ -186,14 +186,16 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
-On Windows the printer writes into the account's local AppData,
-`%LOCALAPPDATA%\NeoPBX\fax-printer\spool\printout.pdf`, which folder redirection by group
-policy does not move; the printer's folder with its state stays in the roaming AppData where the
-app keeps its data. The program takes the local folder when `--dir` is the app's own folder in
-the account's roaming AppData (also a redirected one). An app started with `--profile` keeps the
-spool in its own folder, and Windows setup refuses it with `state: "failed"` and
-`message: "profile_mismatch"`; Settings says to start NeoPBX without `--profile`. With `--account`
-the program takes the other account's folders from its profile.
+On Windows the printer writes into the local AppData in the account's profile,
+`<profile>\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`, the folder the elevated step
+takes from the profile; folder redirection by group policy does not move it, and where the system's
+known folder for the local AppData was moved elsewhere the printer still writes into the
+profile's. The printer's folder with its state stays in the roaming AppData where the app keeps
+its data. The program takes the local folder when `--dir` is the app's own folder in the
+account's roaming AppData (also a redirected one), or another account's roaming folder, also one
+on a share, given with `--account`. An app started with `--profile` keeps the spool in its own
+folder, and Windows setup refuses it with `state: "failed"` and `message: "profile_mismatch"`;
+Settings says to start NeoPBX without `--profile`, the one case left that gets that message.
 
 A printer set up before the spool moved (its port in the roaming AppData) keeps working as before
 (P140b): the program goes on using it and its old folder until an administrator's step points it
