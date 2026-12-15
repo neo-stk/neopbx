@@ -698,8 +698,9 @@ last page is out: in the queue it is cancelled at once; while it dials the call 
 answered, while the machines negotiate or mid-page, the call is hung up (`Engine.CancelFax`) and
 the far end keeps the pages that went over whole. The fax ends `cancelled` with those pages in
 `pages_done`, no retry follows and no delivery report goes out; the audit log has `fax.cancelled`
-with the person, once per fax: a request repeated while the call ends waits for the same end and
-writes no second entry. The answer waits up to eight seconds for the call to end. A cancel that read
+with the person, once per fax, written with the fax's end: a request repeated while the call ends
+waits for the same end and writes no second entry, and a fax that ends `sent` or `failed` although
+someone asked to stop it (its last page went out just then) has no `fax.cancelled` entry. The answer waits up to eight seconds for the call to end. A cancel that read
 the fax in the queue just as the queue started it stops the running fax the same way. A fax whose
 last page is out ends `sent`, and the cancel then answers that. "Send again"
 (`POST /api/faxes/{id}/retry`) sends a failed or cancelled fax whole, with a new set of tries; it is
