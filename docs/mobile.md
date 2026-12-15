@@ -1307,9 +1307,10 @@ Who else can use the install key and the session on the same computer:
   The updater is off, decided at the start, without a valid release key (one that is missing,
   malformed, all zero or of small order), without the build's own version
   (`--dart-define=NEOPBX_VERSION=X.Y.Z`), or for a build not installed from a package
-  (`package-kind` next to the program: exe, msi, dmg, deb, rpm; or an AppImage). Today's builds
-  have neither key nor version, so the updater does nothing until the desktop releases carry
-  them (#605, #1519). The diagnostics say why it is off.
+  (`package-kind` next to the program: exe, msi, dmg, deb, rpm; or an AppImage). The app carries
+  the release key since #605; today's builds have no version and no package marker, so the
+  updater does nothing until the desktop releases carry them (#1519). The diagnostics say why it
+  is off.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

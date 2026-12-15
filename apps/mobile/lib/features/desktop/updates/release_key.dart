@@ -3,8 +3,7 @@
 // test/features/desktop/updates_test.dart keeps equal. Without a key the
 // app installs no update (fail closed).
 const releaseKeyPem = r'''
-# The public key NeoPBX releases are signed with, as a PEM "PUBLIC KEY"
-# block (ed25519). There is no release key yet: until the owner adds it
-# here and in install/install.sh, a build refuses to install releases.
-# Make it with: go run ./cmd/releasesign keygen
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
+-----END PUBLIC KEY-----
 ''';
