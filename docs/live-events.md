@@ -65,7 +65,7 @@ is about.
 
 | Type | Member | Who gets it |
 |---|---|---|
-| `call.started`, `call.ringing`, `call.answered`, `call.held`, `call.resumed`, `call.changed`, `call.transferred`, `call.fax`, `call.ended` | `call` | `call.view` in the call's department, and the people whose extension takes part |
+| `call.started`, `call.ringing`, `call.answered`, `call.held`, `call.resumed`, `call.changed`, `call.transferred`, `call.fax`, `call.ended` | `call` | `call.view` in the call's department, and the people on the call now or whom it rings for (decision P144); someone the call leaves, such as a person who hands it on, gets `call.ended` with the call as they last saw it unless `call.view` shows it to them anyway |
 | `call.move` | `move` | the person whose call moves, and `call.view` in the call's department ([own-devices.md](own-devices.md)) |
 | `device.registration` | `device` | `device.view` in the device's department, and the owner of its extension |
 | `trunk.state`, `trunk.calls`, `trunk.testing` | `trunk` | `trunk.view` in a department the trunk is assigned to, as `GET /api/trunks` lists it; a trunk without departments only for system roles |
