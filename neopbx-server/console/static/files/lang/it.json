@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Annullata",
     "outcome_failed": "Non riuscita",
     "outcome_in_progress": "In corso",
+    "outcome_interrupted": "Server riavviato",
     "outcome_no_answer": "Senza risposta",
     "outcome_no_route": "Nessun percorso",
     "outcome_self_call": "Proprio interno",

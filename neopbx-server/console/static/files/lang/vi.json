@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Đã hủy",
     "outcome_failed": "Thất bại",
     "outcome_in_progress": "Đang diễn ra",
+    "outcome_interrupted": "Máy chủ đã khởi động lại",
     "outcome_no_answer": "Không trả lời",
     "outcome_no_route": "Không có tuyến",
     "outcome_self_call": "Số máy lẻ của chính mình",

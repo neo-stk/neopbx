@@ -499,6 +499,13 @@ The tables:
 - `call_segments`: the stretches of a call (ring, talk; queues and the rest add theirs) with
   `duration_ms`.
 
+A call that runs while the server stops keeps running in Asterisk, which the new engine does not
+know (its orphan check hangs it up). When the journal starts, it ends every record that is still
+open and started before it: outcome `interrupted`, ended by the system, at the last moment the
+record knew of the call (the latest time of the call, its legs and its segments), with `talk_ms`
+up to then for an answered call; open legs and segments end there too. The call log shows such a
+call as "Server restarted", and the reports count it as failed.
+
 The housekeeping rule "call journal" deletes calls older than `calling.journal_retention_days`
 (365 by default, 0 keeps every call) in batches of 500 (#24); legs and segments go with them.
 

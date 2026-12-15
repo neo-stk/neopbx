@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Avbrutet",
     "outcome_failed": "Misslyckades",
     "outcome_in_progress": "Pågår",
+    "outcome_interrupted": "Servern startades om",
     "outcome_no_answer": "Obesvarat",
     "outcome_no_route": "Ingen väg",
     "outcome_self_call": "Egen anknytning",

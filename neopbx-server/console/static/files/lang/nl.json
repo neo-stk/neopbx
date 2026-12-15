@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Afgebroken",
     "outcome_failed": "Mislukt",
     "outcome_in_progress": "Loopt nog",
+    "outcome_interrupted": "Server herstart",
     "outcome_no_answer": "Niet opgenomen",
     "outcome_no_route": "Geen route",
     "outcome_self_call": "Eigen toestel",

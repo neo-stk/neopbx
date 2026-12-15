@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "ยกเลิก",
     "outcome_failed": "ล้มเหลว",
     "outcome_in_progress": "กำลังดำเนินอยู่",
+    "outcome_interrupted": "เซิร์ฟเวอร์รีสตาร์ต",
     "outcome_no_answer": "ไม่ได้รับสาย",
     "outcome_no_route": "ไม่มีเส้นทาง",
     "outcome_self_call": "เบอร์ภายในของตัวเอง",

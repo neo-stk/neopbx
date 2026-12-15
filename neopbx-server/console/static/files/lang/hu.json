@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Megszakítva",
     "outcome_failed": "Sikertelen",
     "outcome_in_progress": "Folyamatban",
+    "outcome_interrupted": "Szerver újraindult",
     "outcome_no_answer": "Nem fogadták",
     "outcome_no_route": "Nincs útvonal",
     "outcome_self_call": "Saját mellék",

@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Dibatalkan",
     "outcome_failed": "Gagal",
     "outcome_in_progress": "Berlangsung",
+    "outcome_interrupted": "Server dimulai ulang",
     "outcome_no_answer": "Tidak dijawab",
     "outcome_no_route": "Tidak ada rute",
     "outcome_self_call": "Ekstensi sendiri",

@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Cancelada",
     "outcome_failed": "Fallida",
     "outcome_in_progress": "En curso",
+    "outcome_interrupted": "Servidor reiniciado",
     "outcome_no_answer": "Sin contestar",
     "outcome_no_route": "Sin ruta",
     "outcome_self_call": "Extensión propia",

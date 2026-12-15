@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Zrušeno",
     "outcome_failed": "Selhalo",
     "outcome_in_progress": "Probíhá",
+    "outcome_interrupted": "Server restartován",
     "outcome_no_answer": "Nepřijato",
     "outcome_no_route": "Žádná trasa",
     "outcome_self_call": "Vlastní linka",

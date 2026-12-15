@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Przerwane",
     "outcome_failed": "Nieudane",
     "outcome_in_progress": "Trwa",
+    "outcome_interrupted": "Serwer uruchomiony ponownie",
     "outcome_no_answer": "Nieodebrane",
     "outcome_no_route": "Brak trasy",
     "outcome_self_call": "Własny numer wewnętrzny",

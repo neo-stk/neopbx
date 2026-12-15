@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Annulé",
     "outcome_failed": "Échoué",
     "outcome_in_progress": "En cours",
+    "outcome_interrupted": "Serveur redémarré",
     "outcome_no_answer": "Sans réponse",
     "outcome_no_route": "Aucune route",
     "outcome_self_call": "Propre poste",

@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Peruttu",
     "outcome_failed": "Epäonnistui",
     "outcome_in_progress": "Käynnissä",
+    "outcome_interrupted": "Palvelin käynnistyi uudelleen",
     "outcome_no_answer": "Ei vastattu",
     "outcome_no_route": "Ei reittiä",
     "outcome_self_call": "Oma alanumero",

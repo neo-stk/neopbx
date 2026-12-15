@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Avbrutt",
     "outcome_failed": "Mislyktes",
     "outcome_in_progress": "Pågår",
+    "outcome_interrupted": "Server startet på nytt",
     "outcome_no_answer": "Ikke besvart",
     "outcome_no_route": "Ingen rute",
     "outcome_self_call": "Eget internnummer",

@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Anulat",
     "outcome_failed": "Eșuat",
     "outcome_in_progress": "În curs",
+    "outcome_interrupted": "Server repornit",
     "outcome_no_answer": "Nepreluat",
     "outcome_no_route": "Nicio rută",
     "outcome_self_call": "Propriul interior",

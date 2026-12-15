@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "रद्द",
     "outcome_failed": "विफल",
     "outcome_in_progress": "चल रही है",
+    "outcome_interrupted": "सर्वर फिर से शुरू हुआ",
     "outcome_no_answer": "उत्तर नहीं दिया",
     "outcome_no_route": "कोई रूट नहीं",
     "outcome_self_call": "अपना एक्सटेंशन",

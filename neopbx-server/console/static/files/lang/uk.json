@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Скасовано",
     "outcome_failed": "Помилка",
     "outcome_in_progress": "Триває",
+    "outcome_interrupted": "Сервер перезапущено",
     "outcome_no_answer": "Без відповіді",
     "outcome_no_route": "Немає маршруту",
     "outcome_self_call": "Власний номер",

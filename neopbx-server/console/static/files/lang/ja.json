@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "キャンセル",
     "outcome_failed": "失敗",
     "outcome_in_progress": "通話中",
+    "outcome_interrupted": "サーバー再起動",
     "outcome_no_answer": "応答なし",
     "outcome_no_route": "経路なし",
     "outcome_self_call": "自分の内線",

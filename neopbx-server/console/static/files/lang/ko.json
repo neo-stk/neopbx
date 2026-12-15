@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "취소됨",
     "outcome_failed": "실패",
     "outcome_in_progress": "진행 중",
+    "outcome_interrupted": "서버 다시 시작됨",
     "outcome_no_answer": "받지 않음",
     "outcome_no_route": "경로 없음",
     "outcome_self_call": "자기 내선",

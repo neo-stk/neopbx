@@ -3044,6 +3044,7 @@
     "outcome_cancelled": "Abgebrochen",
     "outcome_failed": "Fehlgeschlagen",
     "outcome_in_progress": "Läuft noch",
+    "outcome_interrupted": "Server neu gestartet",
     "outcome_no_answer": "Nicht angenommen",
     "outcome_no_route": "Kein Weg",
     "outcome_self_call": "Eigene Nebenstelle",
