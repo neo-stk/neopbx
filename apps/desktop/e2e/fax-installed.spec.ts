@@ -64,7 +64,7 @@ function ourQueue(): string {
 		return '';
 	}
 }
-const hasPrinter = () => (win ? printers().includes('NeoPBX Fax') : !!ourQueue() && printers().includes(`device for ${ourQueue()}:`));
+const hasPrinter = () => (win ? printers().split(/\r?\n/).some((l) => l.startsWith('NeoPBX Fax | ')) : !!ourQueue() && printers().includes(`device for ${ourQueue()}:`));
 
 function userData(): string {
 	return win ? path.join(process.env.APPDATA!, 'NeoPBX') : path.join(os.homedir(), 'Library', 'Application Support', 'NeoPBX');
@@ -98,6 +98,47 @@ function oldPrinter(name: string, port: string, sid = '', descriptor: 'before' |
 					])
 		].join('\n')
 	);
+}
+/**
+ * Windows: sets a printer's access list by its name, which the administrators' rights to change the
+ * descriptor allow where Set-Printer is refused (the account's descriptor of P146a).
+ */
+function setPrinterAccess(name: string, sddl: string): void {
+	ps(
+		[
+			"$ErrorActionPreference = 'Stop'",
+			"Add-Type -TypeDefinition @'",
+			'using System;',
+			'using System.ComponentModel;',
+			'using System.Runtime.InteropServices;',
+			'public static class E2ePrinterAccess {',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern uint SetNamedSecurityInfo(string name, int type, int info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string text, int revision, out IntPtr sd, out int length);',
+			'  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorDacl(IntPtr sd, out bool present, out IntPtr dacl, out bool defaulted);',
+			'  public static void Set(string name, string sddl) {',
+			'    IntPtr sd, dacl; int length; bool present, defaulted;',
+			'    if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out sd, out length)) throw new Win32Exception();',
+			'    if (!GetSecurityDescriptorDacl(sd, out present, out dacl, out defaulted) || !present) throw new Win32Exception();',
+			'    uint r = SetNamedSecurityInfo(name, 3, 4, IntPtr.Zero, IntPtr.Zero, dacl, IntPtr.Zero);',
+			'    if (r != 0) throw new Win32Exception((int)r);',
+			'  }',
+			'}',
+			"'@",
+			`[E2ePrinterAccess]::Set('${name.replace(/'/g, "''")}', '${sddl}')`
+		].join('\n')
+	);
+}
+/** Windows: removes a test account's printers, whose descriptor (P146a) leaves the administrators no right to remove them until they take it. */
+function removeTestPrinters(like: string): void {
+	const names = ps(`Get-Printer | Where-Object { $_.Name -like '${like}' } | ForEach-Object { $_.Name }`).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+	for (const name of names) {
+		try {
+			setPrinterAccess(name, 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;;LCSWSDRCWDWO;;;BA)');
+		} catch (e) {
+			console.log(`taking the rights on ${name}: ${e}`);
+		}
+		ps(`Remove-Printer -Name '${name.replace(/'/g, "''")}'`);
+	}
 }
 /** Windows: prints a page to a printer as this (elevated) administrator: "printed", or "refused: <why>". */
 function adminPrint(name: string): string {
@@ -599,7 +640,8 @@ test('a second, standard account gets its own printer from an administrator, pri
 		expect(removed).toContain('exit 0');
 		expect(printers()).not.toContain(name);
 	} finally {
-		ps("Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxstd)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxstd -ErrorAction SilentlyContinue");
+		removeTestPrinters('NeoPBX Fax (faxstd)*');
+		ps('Remove-LocalUser -Name faxstd -ErrorAction SilentlyContinue');
 	}
 });
 
@@ -644,6 +686,16 @@ test("Windows: a standard account's printer from before keeps working until an a
 		console.log(await asAccount('faxold', pw, `'Waits through the move' | Out-Printer -Name '${name}'; 'printed'`));
 		await expect.poll(() => jobsIn(name), { timeout: 60_000 }).toBe(1);
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(local)}' | Out-Null; 'made'`));
+		// A printer from before that lets another account print as well is not the account's: the step
+		// leaves it as it is, and the account's own printer keeps working until an administrator sorts it out
+		const account = `O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${sid})(A;CIIO;GX;;;${sid})(A;OIIO;RPWPSDRC;;;${sid})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`;
+		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
+		const shared = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		console.log(shared);
+		expect(shared).toContain('"move":true');
+		expect(printers()).toContain(old);
+		expect(printers()).not.toContain(local);
+		setPrinterAccess(name, account);
 		const moved = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
 		console.log(moved);
 		expect(moved).toContain('"state":"ready"');
@@ -655,7 +707,8 @@ test("Windows: a standard account's printer from before keeps working until an a
 		// The job that waited through the move prints into the local folder
 		await expect.poll(() => fs.existsSync(local), { timeout: 180_000 }).toBe(true);
 	} finally {
-		ps(`Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxold)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue`);
+		removeTestPrinters('NeoPBX Fax (faxold)*');
+		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');
 	}
 });
 
