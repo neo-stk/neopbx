@@ -2609,7 +2609,8 @@
         "call_language": "bahasa panggilan",
         "call_seconds": "detik panggilan",
         "caller_name": "nama penelepon",
-        "caller_number": "nomor penelepon"
+        "caller_number": "nomor penelepon",
+        "caller_original": "nomor asal panggilan dimulai"
       },
       "view_map": "Peta",
       "view_story": "Urutan",

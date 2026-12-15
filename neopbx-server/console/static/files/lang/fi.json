@@ -2609,7 +2609,8 @@
         "call_language": "puhelun kieli",
         "call_seconds": "puhelun sekunnit",
         "caller_name": "soittajan nimi",
-        "caller_number": "soittajan numero"
+        "caller_number": "soittajan numero",
+        "caller_original": "numero, josta puhelu alkoi"
       },
       "view_map": "Kartta",
       "view_story": "Kulku",

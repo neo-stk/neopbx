@@ -2609,7 +2609,8 @@
         "call_language": "limba apelului",
         "call_seconds": "secundele apelului",
         "caller_name": "numele apelantului",
-        "caller_number": "numărul apelantului"
+        "caller_number": "numărul apelantului",
+        "caller_original": "numărul de la care a pornit apelul"
       },
       "view_map": "Hartă",
       "view_story": "Desfășurare",

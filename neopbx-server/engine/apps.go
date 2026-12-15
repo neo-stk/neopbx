@@ -71,8 +71,9 @@ func (c *Call) StringValue(key string) string {
 // the call with no_route.
 func (c *Call) SendTo(ref Ref) { c.sendTo(ref) }
 
-// CallerNumber is the caller's number: E.164 for a call from the outside
-// world ("" when it was hidden), the extension for an internal call.
+// CallerNumber is the number of whoever started the call: E.164 for a
+// call from the outside world ("" when it was hidden), the extension for
+// an internal call. LineCaller is who is on the line now.
 func (c *Call) CallerNumber() string {
 	if c.rec.Direction == DirectionInbound {
 		if c.rec.Anonymous {
@@ -84,6 +85,33 @@ func (c *Call) CallerNumber() string {
 		return c.rec.From.Extension
 	}
 	return c.rec.From.Number
+}
+
+// LineParty is who is on the line now as the caller (Call.LineCaller).
+type LineParty struct {
+	// Number takes CallerNumber's form: the extension's number for a
+	// person of the phone system, E.164 from outside, "" when the caller
+	// hid it.
+	Number, Name string
+	// ExtensionID is set for a person of the phone system.
+	ExtensionID string
+	// Original: the one who started the call, no transfer since.
+	Original bool
+}
+
+// LineCaller is who is on the line now as the caller: after a transfer
+// the party who was transferred in, never whoever started the call (P147);
+// otherwise the one who started it.
+func (c *Call) LineCaller() LineParty {
+	l := c.caller
+	if l == nil || len(c.legs) == 0 || l == c.legs[0] {
+		return LineParty{Number: c.CallerNumber(), Name: c.rec.From.Name, ExtensionID: c.rec.From.ExtensionID, Original: true}
+	}
+	p := c.partyOf(l)
+	if p.Extension != "" {
+		return LineParty{Number: p.Extension, Name: p.Name, ExtensionID: p.ExtensionID}
+	}
+	return LineParty{Number: p.Number, Name: p.Name}
 }
 
 // DepartmentID is the department the call belongs to: the DID's for a

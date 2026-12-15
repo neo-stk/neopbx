@@ -51,6 +51,7 @@ function clipped(text: string): string {
 const VALUE_KEY: Readonly<Record<string, string>> = {
 	'caller.number': 'callflows.story.value.caller_number',
 	'caller.name': 'callflows.story.value.caller_name',
+	'caller.original': 'callflows.story.value.caller_original',
 	'call.did': 'callflows.story.value.call_did',
 	'call.id': 'callflows.story.value.call_id',
 	'call.language': 'callflows.story.value.call_language',

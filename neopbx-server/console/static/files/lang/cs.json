@@ -2609,7 +2609,8 @@
         "call_language": "jazyk hovoru",
         "call_seconds": "sekundy hovoru",
         "caller_name": "jméno volajícího",
-        "caller_number": "číslo volajícího"
+        "caller_number": "číslo volajícího",
+        "caller_original": "číslo, ze kterého hovor vyšel"
       },
       "view_map": "Mapa",
       "view_story": "Průběh",

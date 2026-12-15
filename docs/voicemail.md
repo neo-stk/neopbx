@@ -69,7 +69,9 @@ The engine's application `voicemail`:
    written its header, drops one shorter than the shortest message, writes it into the media folder
    (`voicemail/messages/<box>/<token>.wav`, mode 0640, folders 2750 like the rest of the media
    folder, #136), stores the row, queues the mails, writes the audit entry
-   `voicemail.message_received` and deletes the recording from Asterisk's folder. The call ends
+   `voicemail.message_received` and deletes the recording from Asterisk's folder. The message
+   names the caller on the line: after a transfer, the one who was transferred to the box, not
+   whoever started the call. The call ends
    with the outcome `voicemail`.
 
 On a number that listens for fax machines, a call whose fax machine is heard during the greeting,

@@ -106,6 +106,10 @@
         "type": "string"
        },
        {
+        "name": "caller.original",
+        "type": "string"
+       },
+       {
         "name": "call.id",
         "type": "string"
        },

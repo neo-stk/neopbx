@@ -2609,7 +2609,8 @@
         "call_language": "samtalets språk",
         "call_seconds": "samtalets sekunder",
         "caller_name": "uppringarens namn",
-        "caller_number": "uppringarens nummer"
+        "caller_number": "uppringarens nummer",
+        "caller_original": "numret samtalet startade från"
       },
       "view_map": "Karta",
       "view_story": "Förlopp",

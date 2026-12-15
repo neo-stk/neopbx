@@ -2609,7 +2609,8 @@
         "call_language": "la lingua della chiamata",
         "call_seconds": "i secondi della chiamata",
         "caller_name": "il nome di chi chiama",
-        "caller_number": "il numero di chi chiama"
+        "caller_number": "il numero di chi chiama",
+        "caller_original": "il numero da cui è partita la chiamata"
       },
       "view_map": "Mappa",
       "view_story": "Percorso",

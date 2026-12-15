@@ -2609,7 +2609,8 @@
         "call_language": "мова дзвінка",
         "call_seconds": "секунди дзвінка",
         "caller_name": "ім'я абонента",
-        "caller_number": "номер абонента"
+        "caller_number": "номер абонента",
+        "caller_original": "номер, з якого почався дзвінок"
       },
       "view_map": "Мапа",
       "view_story": "Перебіг",
