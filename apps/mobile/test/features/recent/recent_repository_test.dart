@@ -86,7 +86,7 @@ class _FakeRecentServer {
             {'id': 'ext-202', 'name': 'Lea Brandt', 'number': '202'},
           ],
           'trunks': [
-            {'id': 'trunk-main', 'name': 'Plusnet main line', 'number': ''},
+            {'id': 'trunk-main', 'name': 'Main line', 'number': ''},
           ],
           'queues': <Object>[],
         },
@@ -514,7 +514,7 @@ void main() {
     // Detail resolves phonebook name, trunk, queue, device, quality, recording and transcript.
     final detail = await repo.getCallDetail('call-in');
     expect(detail.call.name, 'Nordlicht Bäckerei');
-    expect(detail.call.lineName, 'Plusnet main line');
+    expect(detail.call.lineName, 'Main line');
     expect(detail.call.queueName, 'Support');
     expect(detail.call.deviceName, 'Clara Phone');
     expect(detail.quality?.level, 'fair');

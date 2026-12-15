@@ -140,7 +140,7 @@
 		"trunks": [
 			{
 				"id": "1",
-				"name": "Plusnet main line",
+				"name": "Main line",
 				"enabled": false,
 				"state": "off",
 				"registration": "",
@@ -148,7 +148,7 @@
 			},
 			{
 				"id": "2",
-				"name": "Telekom sales line",
+				"name": "Sales line",
 				"enabled": false,
 				"state": "off",
 				"registration": "",

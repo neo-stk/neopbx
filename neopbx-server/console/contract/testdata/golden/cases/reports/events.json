@@ -98,26 +98,26 @@
         "at": "<time>",
         "code": "trunk.up",
         "details": {
-         "name": "Plusnet main line",
+         "name": "Main line",
          "registration": "Registered",
          "trunk_id": "<id>"
         },
         "id": "<id>",
         "level": "info",
-        "message": "The trunk Plusnet main line is up again.",
+        "message": "The trunk Main line is up again.",
         "source": "trunk"
        },
        {
         "at": "<time>",
         "code": "trunk.down",
         "details": {
-         "name": "Plusnet main line",
+         "name": "Main line",
          "registration": "Rejected",
          "trunk_id": "<id>"
         },
         "id": "{manager}",
         "level": "warning",
-        "message": "The trunk Plusnet main line is down (Rejected).",
+        "message": "The trunk Main line is down (Rejected).",
         "source": "trunk"
        }
       ],
@@ -159,26 +159,26 @@
         "at": "<time>",
         "code": "trunk.up",
         "details": {
-         "name": "Plusnet main line",
+         "name": "Main line",
          "registration": "Registered",
          "trunk_id": "<id>"
         },
         "id": "{schedule}",
         "level": "info",
-        "message": "The trunk Plusnet main line is up again.",
+        "message": "The trunk Main line is up again.",
         "source": "trunk"
        },
        {
         "at": "<time>",
         "code": "trunk.down",
         "details": {
-         "name": "Plusnet main line",
+         "name": "Main line",
          "registration": "Rejected",
          "trunk_id": "<id>"
         },
         "id": "{manager}",
         "level": "warning",
-        "message": "The trunk Plusnet main line is down (Rejected).",
+        "message": "The trunk Main line is down (Rejected).",
         "source": "trunk"
        }
       ],

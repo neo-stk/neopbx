@@ -50,8 +50,8 @@ function countRequests(page: Page): Map<string, number> {
 test.describe('Providers', () => {
 	test('lists the lines with their state in words, and axe finds nothing', async ({ page }) => {
 		await open(page, '/admin/lines', LIST);
-		await expect(row(page, 'Plusnet main line')).toContainText('Off');
-		await expect(row(page, 'Plusnet main line')).toContainText('Plusnet IPfonie Extended');
+		await expect(row(page, 'Main line')).toContainText('Off');
+		await expect(row(page, 'Main line')).toContainText('Plusnet IPfonie Extended');
 		// On, but the test stack runs without the phone engine
 		await expect(row(page, 'Fernhill backup line')).toContainText('Not known');
 		await expect(row(page, 'Fernhill backup line')).toContainText('The phone engine is off on this server');
@@ -61,7 +61,7 @@ test.describe('Providers', () => {
 
 	test('the provider rows keep to the content column, as the mock-up has them', async ({ page }) => {
 		await open(page, '/admin/lines', LIST);
-		await expect(row(page, 'Plusnet main line')).toBeVisible();
+		await expect(row(page, 'Main line')).toBeVisible();
 		const list = await page.getByRole('list', { name: 'Providers' }).boundingBox();
 		const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
 		const tabs = await page.locator('nav.page-tabs').boundingBox();
@@ -477,17 +477,17 @@ test.describe('Lines for a department role', () => {
 
 	test('a manager sees the lines Support may use and cannot change them', async ({ page, baseURL }) => {
 		await open(page, '/admin/lines', LIST);
-		await expect(row(page, 'Plusnet main line')).toBeVisible();
-		// Telekom sales line is for Sales only
-		await expect(row(page, 'Telekom sales line')).toHaveCount(0);
+		await expect(row(page, 'Main line')).toBeVisible();
+		// Sales line is for Sales only
+		await expect(row(page, 'Sales line')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Add provider' })).toHaveCount(0);
 		await expectNoAxeViolations(page);
 
 		const api = await ownerApi(baseURL!);
-		const id = await trunkId(api, 'Plusnet main line');
-		await row(page, 'Plusnet main line').click();
+		const id = await trunkId(api, 'Main line');
+		await row(page, 'Main line').click();
 		await expect(page).toHaveURL(new RegExp(`/admin/lines/providers/${id}$`));
-		await expect(page.getByRole('heading', { level: 1, name: 'Plusnet main line' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 1, name: 'Main line' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Test connection' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Delete provider' })).toHaveCount(0);

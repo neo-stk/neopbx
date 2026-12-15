@@ -95,7 +95,7 @@ describe('recordings', () => {
 describe('rules', () => {
 	const lookups = {
 		extension: (id: string) => (id === '9' ? { number: '500', name: 'Nora Wagner' } : undefined),
-		trunk: (id: string) => (id === '1' ? { name: 'Plusnet main line' } : undefined),
+		trunk: (id: string) => (id === '1' ? { name: 'Main line' } : undefined),
 		department: (id: string) => (id === '2' ? 'Support' : undefined)
 	};
 
@@ -103,7 +103,7 @@ describe('rules', () => {
 		expect(targetText(rule(), lookups)).toBe('Support');
 		expect(targetText(rule({ applies_to: 'extension', target_id: '9' }), lookups)).toBe('500 Nora Wagner');
 		expect(targetText(rule({ applies_to: 'trunk', target_id: '1', department_id: '' }), lookups)).toBe(
-			'Plusnet main line'
+			'Main line'
 		);
 		expect(targetText(rule({ applies_to: 'extension', target_id: '77' }), lookups)).toBe('77');
 		expect(targetText(rule({ applies_to: 'server', department_id: '' }), lookups)).toBe('');

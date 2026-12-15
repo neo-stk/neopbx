@@ -140,7 +140,8 @@
         "prepend": "",
         "strip_digits": 0,
         "trunk_ids": [
-         "{ext200}"
+         "{ext200}",
+         "<id>"
         ],
         "updated_at": "<time>"
        }
@@ -210,7 +211,8 @@
         "prepend": "",
         "strip_digits": 0,
         "trunk_ids": [
-         "{ext200}"
+         "{ext200}",
+         "<id>"
         ],
         "updated_at": "<time>"
        }
@@ -299,7 +301,8 @@
         "prepend": "",
         "strip_digits": 0,
         "trunk_ids": [
-         "{ext200}"
+         "{ext200}",
+         "<id>"
         ],
         "updated_at": "<time>"
        },
@@ -405,7 +408,8 @@
         "prepend": "",
         "strip_digits": 0,
         "trunk_ids": [
-         "{ext200}"
+         "{ext200}",
+         "{inbound}"
         ],
         "updated_at": "<time>"
        },

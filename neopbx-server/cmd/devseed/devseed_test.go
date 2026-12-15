@@ -21,6 +21,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/providers"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 )
 
@@ -396,6 +397,18 @@ func TestTheBackupTrunkIsOffWithARealAsterisk(t *testing.T) {
 			if on != 0 {
 				t.Errorf("%d other seeded trunks are on", on)
 			}
+			// Outside numbers reach a line wherever the backup line is on (#1537)
+			var trunkIDs string
+			if err := db.QueryRow(ctx, `SELECT trunk_ids FROM outbound_rules WHERE name = ? AND department_id IS NULL`, "Everyone else").Scan(&trunkIDs); err != nil {
+				t.Fatal(err)
+			}
+			var reach int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM trunks WHERE enabled = 1 AND ? LIKE '%"' || id || '"%'`, trunkIDs).Scan(&reach); err != nil {
+				t.Fatal(err)
+			}
+			if (reach > 0) != tc.on {
+				t.Errorf(`"Everyone else" goes over %s, of which %d lines are on; want a line on: %v`, trunkIDs, reach, tc.on)
+			}
 			stun, _, err := db.GetConfig(ctx, mediaconf.KeySTUN)
 			if err != nil {
 				t.Fatal(err)
@@ -458,5 +471,54 @@ func TestTheCommandMarksAndSeedsTheServersDatabase(t *testing.T) {
 	}
 	if code := run([]string{"seed"}, &out, &errs); code != 2 {
 		t.Errorf("seed without a folder: %d", code)
+	}
+}
+
+// The seeded lines carry made-up names, never a provider's: their names
+// show on a number's page and in the line list, and so in screenshots for
+// the docs and pull requests (#1537). The provider templates may stay.
+func TestSeededLinesCarryNoProviderName(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	if err := mark(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := seed(ctx, db, testSecret, filepath.Join(t.TempDir(), "secrets"), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	templates, err := providers.List("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	var names []string
+	for _, tpl := range templates {
+		for _, n := range append([]string{tpl.Provider}, tpl.Aliases...) {
+			if n = strings.ToLower(n); len(n) >= 3 && !seen[n] {
+				seen[n] = true
+				names = append(names, n)
+			}
+		}
+	}
+	for _, q := range []string{`SELECT name FROM trunks`, `SELECT name FROM recording_rules`} {
+		rows, err := db.Query(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range names {
+				if regexp.MustCompile(`\b` + regexp.QuoteMeta(n) + `\b`).MatchString(strings.ToLower(name)) {
+					t.Errorf("%q names the provider %q", name, n)
+				}
+			}
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		rows.Close()
 	}
 }
