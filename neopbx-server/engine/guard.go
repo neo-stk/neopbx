@@ -89,6 +89,9 @@ func (c *Call) becomeEmergency() {
 	c.rec.Emergency = true
 	c.stopDurationLimit()
 	c.dirty = true
+	for _, fn := range c.e.emergencyWatchers {
+		fn(c)
+	}
 }
 
 // emergencyLegLeft runs when a leg to an emergency number goes. Once the

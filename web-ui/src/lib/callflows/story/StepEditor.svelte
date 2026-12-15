@@ -104,6 +104,7 @@
 		extension_status: ['extension_id', 'variable'],
 		set_language: ['language'],
 		queue_status: ['queue_id'],
+		agent_login: ['action', 'queue_id'],
 		record_call: ['record'],
 		send_sms: ['to', 'text'],
 		chat_post: ['text'],

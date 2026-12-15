@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "이 기본 제공 플로는 없습니다.",
     "call_flow_test_script_invalid": "테스트 실행 설정이 올바르지 않습니다.",
     "call_flow_too_many_secrets": "콜 플로 하나에는 비밀 값을 최대 20개 둘 수 있습니다.",
+    "call_flow_trial_running": "전화기에서 아직 테스트가 진행 중입니다. 먼저 전화를 끊으세요.",
     "call_flow_version_not_found": "이 버전의 콜 플로는 없습니다.",
     "call_has_three_parties": "3자 통화에서는 할 수 없습니다.",
     "call_held_by_other": "다른 참여자가 이 통화를 보류했습니다.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "웹훅 서명이 일치하지 않습니다.",
     "chat_webhook_unknown": "알 수 없는 웹훅 주소입니다.",
     "claim_invalid": "클레임 이름은 1~100자의 문자, 숫자, 마침표, 콜론, 슬래시, 하이픈 또는 밑줄입니다.",
+    "click_to_call_dial_code": "클릭 투 콜은 전화번호만 겁니다. * 또는 #가 있는 번호는 다이얼 코드이므로 전화기에서 누르세요.",
     "client_id_required": "공급자에게서 받은 클라이언트 ID를 입력하세요.",
     "client_invalid": "클라이언트 ID 또는 종류가 올바르지 않습니다.",
     "clock_invalid": "시계는 12시간, 24시간 또는 자동입니다.",
@@ -674,6 +676,7 @@
     "model_not_found": "이 전화기 모델은 없습니다.",
     "monitor_emergency": "긴급 전화는 청취할 수 없습니다.",
     "monitor_mode_invalid": "모드는 listen, whisper 또는 barge여야 합니다.",
+    "monitor_mode_replaced": "이후의 청취 모드 변경이 이 변경을 대신했습니다.",
     "monitor_no_device": "내 내선에 울릴 수 있는 온라인 기기가 없습니다.",
     "monitor_no_extension": "계정에 청취에 쓸 내선이 없습니다.",
     "monitor_not_allowed": "이 통화를 청취할 권한이 없습니다.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "먼저 프로비저닝 설정에서 전화기용 서버 주소를 설정하세요.",
     "provisioning_settings_invalid": "프로비저닝 설정이 맞지 않습니다: {field}.",
     "public_url_invalid": "콘솔 주소는 http:// 또는 https://로 시작하고 경로가 없어야 합니다.",
+    "public_url_required": "이메일로 링크를 보내려면 설정 > 서버 > 콘솔 주소에서 콘솔 주소를 설정하세요.",
+    "public_url_required_ask": "이메일로 링크를 보내려면 관리자에게 콘솔 주소를 설정해 달라고 요청하세요.",
     "push_endpoint_refused": "이 브라우저의 푸시 서비스는 서버가 보내는 곳이 아닙니다.",
     "push_keys_invalid": "브라우저의 푸시 키를 쓸 수 없습니다. 알림을 껐다가 다시 켜세요.",
     "push_label_invalid": "브라우저 이름은 80자까지이며 줄바꿈은 쓸 수 없습니다.",
@@ -2095,6 +2100,7 @@
     "add_variable": "변수 추가",
     "added_done": "{number} 번호에 {name}을(를) 추가했습니다.",
     "added_node": "{name}을(를) 추가했습니다.",
+    "all_queues": "모든 대기열",
     "apply": "적용",
     "back_to_list": "모든 콜 플로",
     "behaviour": "동작",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "통화 후",
       "destination": "목적지",
+      "login": "로그인",
+      "logout": "로그아웃",
       "no": "대화 녹음 안 함",
       "now": "지금",
       "number": "번호",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "플로가 실패하거나 한도에 도달했을 때 통화가 가는 곳.",
     "fallback_none": "서비스를 이용할 수 없다고 안내하고 끊기",
     "field": {
+      "action": "할 일",
       "assignments": "설정할 변수",
       "beep": "녹음 전 신호음",
       "body": "본문",
@@ -2347,6 +2356,7 @@
       "next": "다음",
       "no_match": "일치 없음",
       "nobody": "로그인한 사람 없음",
+      "not_agent": "그 대기열의 상담원이 아님",
       "not_found": "찾지 못함",
       "ok": "확인",
       "open": "업무 중",
@@ -2437,6 +2447,7 @@
     "start_import_about": "이 서버나 다른 서버에서 내보낸 플로.",
     "story": {
       "add": {
+        "agent_login": "발신자를 대기열에 로그인 또는 로그아웃",
         "chat_post": "팀 채팅에 쓰기",
         "condition": "조건 확인",
         "date_time": "날짜와 시간 확인",
@@ -2469,6 +2480,10 @@
       "add_after": "다음에 단계 추가",
       "add_after_step": "{step} 다음에 단계 추가",
       "add_here": "여기에 단계 추가",
+      "agent_login": "발신자를 대기열 {name}에 로그인",
+      "agent_login_all": "발신자를 모든 대기열에 로그인",
+      "agent_logout": "발신자를 대기열 {name}에서 로그아웃",
+      "agent_logout_all": "발신자를 모든 대기열에서 로그아웃",
       "branch_of": "(다음 단계 뒤: {step})",
       "change": {
         "added": "추가됨: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "흐름 순서",
       "way": {
         "after_call": "통화 후, 상대가 먼저 끊으면",
+        "agent_done": "그 대기열의 상담원이면",
         "available": "상담원이 비어 있으면",
         "break": "휴식 시간에",
         "busy": "상담원이 모두 통화 중이면",
@@ -2635,6 +2651,7 @@
         "next": "그다음",
         "no_match": "맞지 않으면",
         "nobody": "로그인한 상담원이 없으면",
+        "not_agent": "그 대기열의 상담원이 아니면",
         "not_found": "찾지 못하면",
         "ok": "응답하면",
         "open": "업무 시간이면",
@@ -2716,6 +2733,7 @@
     "trace_node": "구성 요소",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "상담원 로그인",
       "chat_post": "팀 채팅 게시",
       "condition": "조건",
       "date_time": "날짜와 시간",
@@ -2747,6 +2765,7 @@
       "webhook_event": "웹훅 이벤트"
     },
     "type_about": {
+      "agent_login": "전화한 내선을 대기열에 로그인하거나 로그아웃합니다. 상담원 코드와 같습니다.",
       "chat_post": "흐름의 부서 팀 채팅에 메시지를 씁니다.",
       "condition": "조건이 참인 첫 분기로 가고, 없으면 마지막 출력으로 갑니다.",
       "date_time": "통화의 요일과 시간, 착신 번호를 확인합니다.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "로그인 공급자와 디렉터리의 사진",
     "pictures_from_sign_in_help": "로그인할 때마다 본인이 직접 사진을 설정하지 않았다면 그곳의 사진을 가져옵니다. 끄면 이렇게 가져온 사진이 삭제됩니다.",
     "public_url": "콘솔 주소",
-    "public_url_help": "예: https://pbx.example.com. 메일의 링크가 이 주소를 쓰고 패스키는 이 호스트에서만 작동합니다. 비우면 접속할 때마다의 주소를 씁니다.",
+    "public_url_help": "이메일 링크와 QR 코드에 이 주소를 사용합니다.",
     "public_url_invalid": "http:// 또는 https://로 시작하고 경로가 없는 주소를 입력하세요.",
     "recordings": {
       "archive_after": "보관 전환 기간(일)",

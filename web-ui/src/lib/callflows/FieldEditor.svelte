@@ -289,7 +289,10 @@
 	</Field>
 {:else if ['schedule', 'extension', 'queue', 'flow'].includes(field.kind)}
 	{@const options = [
-		{ value: '', label: t('callflows.pick') },
+		{
+			value: '',
+			label: field.kind === 'queue' && !field.required ? t('callflows.all_queues') : t('callflows.pick')
+		},
 		...(field.kind === 'schedule'
 			? schedules
 			: field.kind === 'queue'

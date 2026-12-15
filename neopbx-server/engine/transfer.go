@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -240,6 +241,16 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		return ErrNotParty
 	}
 	f := c.e.features()
+	// The destination resolves for a call someone else hands on (P147a):
+	// a resolver that refuses such calls sees it. A refused transfer
+	// leaves the call as it was.
+	was, taken := c.handedOn, false
+	c.handedOn = true
+	defer func() {
+		if !taken {
+			c.handedOn = was
+		}
+	}()
 	var app Application
 	switch d.Kind {
 	case DecideInternal:
@@ -276,6 +287,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	}
 
 	// The transfer is taken.
+	taken = true
 	if phone {
 		c.progress(x, asterisk.TransferAnswered)
 	}
@@ -427,6 +439,7 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 	c2.closeSegment(string(result))
 	c2.moveOut(r2, result)
 	c1.adopt(r2)
+	c1.handedOn = true
 	if c2.rec.Emergency && !c1.rec.Emergency {
 		// The first call now talks with the emergency service: it is an
 		// emergency call while the service is on it (P138b)
@@ -437,6 +450,13 @@ func (e *Engine) join(x, y *Leg, phone, merge bool) error {
 		// The help line joins the first call: it keeps no number, ends its
 		// recording and the calls that listen to it (decision P86).
 		c1.markHelpLine()
+	}
+	if c2.StringValue(ValueRecording) == "yes" {
+		// Whoever said yes in the second call keeps it in the first; it
+		// covers them and nobody else
+		asked, _ := c2.Value(ValueRecordingAsked).([]string)
+		mine, _ := c1.Value(ValueRecordingAsked).([]string)
+		c1.SetValue(ValueRecordingAsked, append(slices.Clone(mine), asked...))
 	}
 	if c2.StringValue(ValueRecording) == "no" {
 		// A caller who said no to recording keeps it in the call they

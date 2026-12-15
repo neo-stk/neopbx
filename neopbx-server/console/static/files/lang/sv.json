@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Det här färdiga flödet finns inte.",
     "call_flow_test_script_invalid": "Testkörningens inställningar är inte giltiga.",
     "call_flow_too_many_secrets": "Ett samtalsflöde sparar högst 20 hemligheter.",
+    "call_flow_trial_running": "Ett test pågår fortfarande på din telefon. Lägg på först.",
     "call_flow_version_not_found": "Den här versionen av samtalsflödet finns inte.",
     "call_has_three_parties": "Det fungerar inte i ett samtal med tre.",
     "call_held_by_other": "En annan part har satt samtalet i vänteläge.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "Webhookens signatur stämmer inte.",
     "chat_webhook_unknown": "Den här webhook-adressen är okänd.",
     "claim_invalid": "Ett claim-namn har 1 till 100 bokstäver, siffror, punkter, kolon, snedstreck, bindestreck eller understreck.",
+    "click_to_call_dial_code": "Klicka för att ringa ringer bara telefonnummer. Ett nummer med * eller # är en kod: slå den på telefonen.",
     "client_id_required": "Ange klient-ID:t som du fick av leverantören.",
     "client_invalid": "Klientens id eller typ är inte giltig.",
     "clock_invalid": "Klockan är 12 timmar, 24 timmar eller automatisk.",
@@ -674,6 +676,7 @@
     "model_not_found": "Den här telefonmodellen finns inte.",
     "monitor_emergency": "Nödsamtal kan aldrig medlyssnas.",
     "monitor_mode_invalid": "Läget måste vara listen, whisper eller barge.",
+    "monitor_mode_replaced": "En senare ändring av medlyssningsläget har ersatt den här.",
     "monitor_no_device": "Din anknytning har ingen ansluten enhet som kan ringa.",
     "monitor_no_extension": "Ditt konto har ingen anknytning att medlyssna med.",
     "monitor_not_allowed": "Du får inte medlyssna på det här samtalet.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Ange först serverns adress för telefoner i inställningarna för konfiguration.",
     "provisioning_settings_invalid": "En konfigurationsinställning passar inte: {field}.",
     "public_url_invalid": "Konsoladressen måste börja med http:// eller https:// och får inte ha någon sökväg.",
+    "public_url_required": "Ange konsoladressen under Inställningar > Server > Konsoladress för att skicka länkar via mejl.",
+    "public_url_required_ask": "Be en administratör att ange konsoladressen för att skicka länkar via mejl.",
     "push_endpoint_refused": "Den här webbläsarens push-tjänst är inte en som servern skickar till.",
     "push_keys_invalid": "Webbläsarens push-nycklar går inte att använda. Stäng av och slå på aviseringar igen.",
     "push_label_invalid": "Webbläsarens namn får ha upp till 80 tecken och inga radbrytningar.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Lägg till variabel",
     "added_done": "{name} på {number} tillagt.",
     "added_node": "{name} tillagd.",
+    "all_queues": "Alla sina köer",
     "apply": "Verkställ",
     "back_to_list": "Alla samtalsflöden",
     "behaviour": "Beteende",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "Efter samtalet",
       "destination": "Ett mål",
+      "login": "Logga in",
+      "logout": "Logga ut",
       "no": "Spela inte in samtalet",
       "now": "Nu",
       "number": "Ett nummer",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Vart samtalet går när flödet misslyckas eller når en gräns.",
     "fallback_none": "Säg att tjänsten inte är tillgänglig och lägg på",
     "field": {
+      "action": "Vad som ska göras",
       "assignments": "Variabler att sätta",
       "beep": "Pip före inspelning",
       "body": "Innehåll",
@@ -2347,6 +2356,7 @@
       "next": "Nästa",
       "no_match": "Ingen träff",
       "nobody": "Ingen inloggad",
+      "not_agent": "Inte agent där",
       "not_found": "Hittades inte",
       "ok": "OK",
       "open": "Öppet",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Ett flöde exporterat från den här eller en annan server.",
     "story": {
       "add": {
+        "agent_login": "Logga in den som ringer i en kö eller ut",
         "chat_post": "Skriv i teamchatten",
         "condition": "Kontrollera något",
         "date_time": "Kontrollera datum och tid",
@@ -2469,6 +2480,10 @@
       "add_after": "Lägg till steg efter",
       "add_after_step": "Lägg till steg efter {step}",
       "add_here": "Lägg till steg här",
+      "agent_login": "Logga in den som ringer i kön {name}",
+      "agent_login_all": "Logga in den som ringer i alla sina köer",
+      "agent_logout": "Logga ut den som ringer ur kön {name}",
+      "agent_logout_all": "Logga ut den som ringer ur alla sina köer",
       "branch_of": "(efter: {step})",
       "change": {
         "added": "Tillagt: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Förlopp",
       "way": {
         "after_call": "efter samtalet, om den andra sidan lägger på först",
+        "agent_done": "om personen är agent där",
         "available": "om en agent är ledig",
         "break": "under en paus",
         "busy": "om alla agenter är upptagna",
@@ -2635,6 +2651,7 @@
         "next": "sedan",
         "no_match": "om det inte stämmer",
         "nobody": "om ingen agent är inloggad",
+        "not_agent": "om personen inte är agent där",
         "not_found": "om inte hittad",
         "ok": "om det svarar",
         "open": "om öppet",
@@ -2716,6 +2733,7 @@
     "trace_node": "Komponent",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agentinloggning",
       "chat_post": "Inlägg i teamchatten",
       "condition": "Villkor",
       "date_time": "Datum och tid",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Webhook-händelse"
     },
     "type_about": {
+      "agent_login": "Loggar in det ringande anknytningsnumret i en kö eller ut ur den, som agentkoderna.",
       "chat_post": "Skriver ett meddelande i teamchatten för flödets avdelning.",
       "condition": "Tar den första grenen vars villkor är sant, annars den sista utgången.",
       "date_time": "Kontrollerar dag och tid för samtalet och det slagna numret.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "Bilder från inloggningstjänsten och katalogen",
     "pictures_from_sign_in_help": "Varje inloggning hämtar personens bild därifrån, om hen inte har satt en egen. Av tar bort bilderna som hämtats så.",
     "public_url": "Konsoladress",
-    "public_url_help": "Till exempel https://pbx.example.com. Länkar i mejl använder den och nycklar fungerar bara på dess värd. Tomt använder adressen för varje besök.",
+    "public_url_help": "Länkar i mejl och QR-koder använder den här adressen.",
     "public_url_invalid": "Ange en adress med http:// eller https:// och utan sökväg.",
     "recordings": {
       "archive_after": "Arkivera efter (dagar)",

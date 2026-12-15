@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Tento hotový tok neexistuje.",
     "call_flow_test_script_invalid": "Nastavení zkušebního běhu nejsou platná.",
     "call_flow_too_many_secrets": "Tok hovorů uchovává nejvýše 20 tajemství.",
+    "call_flow_trial_running": "Na vašem telefonu stále probíhá zkouška. Nejdřív zavěste.",
     "call_flow_version_not_found": "Tato verze toku hovorů neexistuje.",
     "call_has_three_parties": "Toto nejde v hovoru tří účastníků.",
     "call_held_by_other": "Tento hovor drží jiný účastník.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "Podpis webhooku nesouhlasí.",
     "chat_webhook_unknown": "Tato adresa webhooku je neznámá.",
     "claim_invalid": "Název claimu má 1 až 100 písmen, číslic, teček, dvojteček, lomítek, pomlček nebo podtržítek.",
+    "click_to_call_dial_code": "Klik pro volání vytáčí jen telefonní čísla. Číslo s * nebo # je volací kód: vytočte ho na telefonu.",
     "client_id_required": "Zadejte ID klienta, které vám dal poskytovatel.",
     "client_invalid": "Identifikátor nebo druh klienta není platný.",
     "clock_invalid": "Hodiny jsou 12hodinové, 24hodinové nebo automatické.",
@@ -674,6 +676,7 @@
     "model_not_found": "Tento model telefonu neexistuje.",
     "monitor_emergency": "Tísňová volání nelze nikdy odposlouchávat.",
     "monitor_mode_invalid": "Režim musí být listen, whisper nebo barge.",
+    "monitor_mode_replaced": "Pozdější změna režimu odposlechu nahradila tuto.",
     "monitor_no_device": "Tvoje linka nemá žádné připojené zařízení, které by mohlo zazvonit.",
     "monitor_no_extension": "Tvůj účet nemá linku, takže nemůžeš poslouchat.",
     "monitor_not_allowed": "K poslechu tohoto hovoru nemáš oprávnění.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Nejprve v nastavení zřizování zadejte adresu serveru pro telefony.",
     "provisioning_settings_invalid": "Nastavení zřizování neodpovídá: {field}.",
     "public_url_invalid": "Adresa konzole musí začínat http:// nebo https:// a nesmí mít cestu.",
+    "public_url_required": "Pro odesílání odkazů e-mailem nastavte adresu konzole v části Nastavení > Server > Adresa konzole.",
+    "public_url_required_ask": "Pro odesílání odkazů e-mailem požádejte správce, aby nastavil adresu konzole.",
     "push_endpoint_refused": "Push služba tohoto prohlížeče není mezi těmi, kterým server posílá.",
     "push_keys_invalid": "Push klíče prohlížeče nejsou použitelné. Vypněte a znovu zapněte oznámení.",
     "push_label_invalid": "Název prohlížeče může mít nejvýš 80 znaků a žádné zalomení řádku.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Přidat proměnnou",
     "added_done": "{name} na čísle {number} přidán.",
     "added_node": "{name} přidán.",
+    "all_queues": "Všechny jeho fronty",
     "apply": "Použít",
     "back_to_list": "Všechny toky hovorů",
     "behaviour": "Chování",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "Po hovoru",
       "destination": "Cíl",
+      "login": "Přihlásit",
+      "logout": "Odhlásit",
       "no": "Nenahrávat rozhovor",
       "now": "Teď",
       "number": "Číslo",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Kam hovor jde, když tok selže nebo dosáhne limitu.",
     "fallback_none": "Říct, že služba není dostupná, a zavěsit",
     "field": {
+      "action": "Co udělat",
       "assignments": "Proměnné k nastavení",
       "beep": "Pípnutí před nahráváním",
       "body": "Tělo",
@@ -2347,6 +2356,7 @@
       "next": "Další",
       "no_match": "Bez shody",
       "nobody": "Nikdo přihlášen",
+      "not_agent": "Tam není agentem",
       "not_found": "Nenalezeno",
       "ok": "OK",
       "open": "Otevřeno",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Tok exportovaný z tohoto nebo jiného serveru.",
     "story": {
       "add": {
+        "agent_login": "Přihlásit nebo odhlásit volajícího ve frontě",
         "chat_post": "Napsat do týmového chatu",
         "condition": "Něco zkontrolovat",
         "date_time": "Zkontrolovat datum a čas",
@@ -2469,6 +2480,10 @@
       "add_after": "Přidat krok za",
       "add_after_step": "Přidat krok za {step}",
       "add_here": "Přidat krok sem",
+      "agent_login": "Přihlásit volajícího do fronty {name}",
+      "agent_login_all": "Přihlásit volajícího do všech jeho front",
+      "agent_logout": "Odhlásit volajícího z fronty {name}",
+      "agent_logout_all": "Odhlásit volajícího ze všech jeho front",
       "branch_of": "(po: {step})",
       "change": {
         "added": "Přidáno: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Průběh",
       "way": {
         "after_call": "po hovoru, když druhá strana zavěsí první",
+        "agent_done": "pokud je tam agentem",
         "available": "když je agent volný",
         "break": "o přestávce",
         "busy": "když jsou všichni agenti obsazení",
@@ -2635,6 +2651,7 @@
         "next": "potom",
         "no_match": "když to nesedí",
         "nobody": "když není přihlášen žádný agent",
+        "not_agent": "pokud tam není agentem",
         "not_found": "když se nenajde",
         "ok": "když odpoví",
         "open": "když je otevřeno",
@@ -2716,6 +2733,7 @@
     "trace_node": "Prvek",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Přihlášení agenta",
       "chat_post": "Příspěvek v týmovém chatu",
       "condition": "Podmínka",
       "date_time": "Datum a čas",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Událost webhooku"
     },
     "type_about": {
+      "agent_login": "Přihlásí volající linku do fronty nebo ji z ní odhlásí, jako kódy agentů.",
       "chat_post": "Napíše zprávu do týmového chatu oddělení toku.",
       "condition": "Vezme první větev s pravdivou podmínkou, jinak poslední výstup.",
       "date_time": "Kontroluje den a čas hovoru a vytočené číslo.",
@@ -10170,7 +10189,7 @@
     "pictures_from_sign_in": "Obrázky od poskytovatele přihlášení a z adresáře",
     "pictures_from_sign_in_help": "Každé přihlášení odtud převezme obrázek osoby, pokud si nenastavila vlastní. Vypnuto odebere takto převzaté obrázky.",
     "public_url": "Adresa konzole",
-    "public_url_help": "Například https://pbx.example.com. Používají ji odkazy v e-mailech a přístupové klíče fungují jen na jejím hostiteli. Prázdné použije adresu každé návštěvy.",
+    "public_url_help": "Tuto adresu používají odkazy v e-mailech a QR kódy.",
     "public_url_invalid": "Zadejte adresu s http:// nebo https:// a bez cesty.",
     "recordings": {
       "archive_after": "Archivovat po (dnech)",

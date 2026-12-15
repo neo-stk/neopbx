@@ -20,6 +20,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ari"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
@@ -272,8 +273,17 @@ func startRealnetServer(t *testing.T, password string, change ...func(*carriersi
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The console with a phone system takes the engine's call flows, as
+	// serve hands them over
+	flows, err := callflows.New(s.db, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &callflows.Runtime{Flows: flows}
+	rt.Drafts = flows.DraftRunning
+	flows.Runtime = rt
 	srv, err := console.New(console.Options{Config: cfg, Store: s.db, Bus: events.NewBus(), I18n: bundle, WebUI: ui,
-		Jobs: jobs.New(), Secret: secret, Version: "0.0.0", PBX: s.svc, Calling: s.calls})
+		Jobs: jobs.New(), Secret: secret, Version: "0.0.0", PBX: s.svc, Calling: s.calls, CallFlows: flows})
 	if err != nil {
 		t.Fatal(err)
 	}

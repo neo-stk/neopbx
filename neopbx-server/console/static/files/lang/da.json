@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Dette færdige flow findes ikke.",
     "call_flow_test_script_invalid": "Testkørslens indstillinger er ikke gyldige.",
     "call_flow_too_many_secrets": "Et opkaldsflow gemmer højst 20 hemmeligheder.",
+    "call_flow_trial_running": "Der kører stadig en test på din telefon. Læg på først.",
     "call_flow_version_not_found": "Denne version af opkaldsflowet findes ikke.",
     "call_has_three_parties": "Det virker ikke i et opkald med tre.",
     "call_held_by_other": "En anden part har sat opkaldet på hold.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "Webhookens signatur stemmer ikke.",
     "chat_webhook_unknown": "Denne webhook-adresse er ukendt.",
     "claim_invalid": "Et claim-navn har 1 til 100 bogstaver, cifre, punktummer, koloner, skråstreger, bindestreger eller understreger.",
+    "click_to_call_dial_code": "Klik for at ringe ringer kun til telefonnumre. Et nummer med * eller # er en opkaldskode: tast den på din telefon.",
     "client_id_required": "Indtast det klient-id, du fik af udbyderen.",
     "client_invalid": "Klientens id eller type er ikke gyldig.",
     "clock_invalid": "Uret er 12 timer, 24 timer eller automatisk.",
@@ -674,6 +676,7 @@
     "model_not_found": "Denne telefonmodel findes ikke.",
     "monitor_emergency": "Der kan aldrig lyttes med på nødopkald.",
     "monitor_mode_invalid": "Tilstanden skal være listen, whisper eller barge.",
+    "monitor_mode_replaced": "En senere ændring af medlyttetilstanden har erstattet denne.",
     "monitor_no_device": "Dit lokalnummer har ingen tilsluttet enhed, der kan ringe.",
     "monitor_no_extension": "Din konto har intet lokalnummer, så du kan ikke lytte med.",
     "monitor_not_allowed": "Du må ikke lytte med på dette opkald.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Angiv først serverens adresse til telefoner i klargøringsindstillingerne.",
     "provisioning_settings_invalid": "En klargøringsindstilling passer ikke: {field}.",
     "public_url_invalid": "Konsoladressen skal starte med http:// eller https:// og må ikke have en sti.",
+    "public_url_required": "Angiv konsoladressen under Indstillinger > Server > Konsoladresse for at sende links med mail.",
+    "public_url_required_ask": "Bed en administrator om at angive konsoladressen for at sende links med mail.",
     "push_endpoint_refused": "Denne browsers push-tjeneste er ikke en, serveren sender til.",
     "push_keys_invalid": "Browserens push-nøgler kan ikke bruges. Slå notifikationer fra og til igen.",
     "push_label_invalid": "Browserens navn må have op til 80 tegn og ingen linjeskift.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Tilføj variabel",
     "added_done": "{name} på {number} tilføjet.",
     "added_node": "{name} tilføjet.",
+    "all_queues": "Alle sine køer",
     "apply": "Anvend",
     "back_to_list": "Alle opkaldsflows",
     "behaviour": "Adfærd",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "Efter opkaldet",
       "destination": "En destination",
+      "login": "Log ind",
+      "logout": "Log ud",
       "no": "Optag ikke samtalen",
       "now": "Nu",
       "number": "Et nummer",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Hvor opkaldet går hen, når flowet fejler eller når en grænse.",
     "fallback_none": "Sig at tjenesten ikke er tilgængelig, og læg på",
     "field": {
+      "action": "Hvad skal ske",
       "assignments": "Variabler der skal sættes",
       "beep": "Bip før optagelse",
       "body": "Indhold",
@@ -2347,6 +2356,7 @@
       "next": "Næste",
       "no_match": "Intet match",
       "nobody": "Ingen logget ind",
+      "not_agent": "Ikke agent der",
       "not_found": "Ikke fundet",
       "ok": "OK",
       "open": "Åben",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Et flow eksporteret fra denne eller en anden server.",
     "story": {
       "add": {
+        "agent_login": "Log den, der ringer, ind i eller ud af en kø",
         "chat_post": "Skriv i teamchatten",
         "condition": "Tjekke noget",
         "date_time": "Tjekke dato og tid",
@@ -2469,6 +2480,10 @@
       "add_after": "Tilføj trin efter",
       "add_after_step": "Tilføj trin efter {step}",
       "add_here": "Tilføj trin her",
+      "agent_login": "Log den, der ringer, ind i køen {name}",
+      "agent_login_all": "Log den, der ringer, ind i alle sine køer",
+      "agent_logout": "Log den, der ringer, ud af køen {name}",
+      "agent_logout_all": "Log den, der ringer, ud af alle sine køer",
       "branch_of": "(efter: {step})",
       "change": {
         "added": "Tilføjet: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Forløb",
       "way": {
         "after_call": "efter opkaldet, hvis den anden side lægger på først",
+        "agent_done": "hvis vedkommende er agent der",
         "available": "hvis en agent er ledig",
         "break": "i en pause",
         "busy": "hvis alle agenter er optaget",
@@ -2635,6 +2651,7 @@
         "next": "derefter",
         "no_match": "hvis det ikke passer",
         "nobody": "hvis ingen agent er logget ind",
+        "not_agent": "hvis vedkommende ikke er agent der",
         "not_found": "hvis ikke fundet",
         "ok": "hvis det svarer",
         "open": "hvis åbent",
@@ -2716,6 +2733,7 @@
     "trace_node": "Komponent",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agentlogin",
       "chat_post": "Indlæg i teamchatten",
       "condition": "Betingelse",
       "date_time": "Dato og tid",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Webhook-hændelse"
     },
     "type_about": {
+      "agent_login": "Logger det kaldende lokalnummer ind i en kø eller ud af den, som agentkoderne.",
       "chat_post": "Skriver en besked i teamchatten for flowets afdeling.",
       "condition": "Tager den første gren, hvis betingelse er sand, ellers den sidste udgang.",
       "date_time": "Tjekker dag og tid for opkaldet og det kaldte nummer.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "Billeder fra login-udbyderen og kataloget",
     "pictures_from_sign_in_help": "Hvert login henter personens billede derfra, medmindre personen har sat sit eget. Fra fjerner de billeder, der er hentet sådan.",
     "public_url": "Konsoladresse",
-    "public_url_help": "Fx https://pbx.example.com. Links i mails bruger den, og adgangsnøgler virker kun på dens vært. Tom bruger adressen fra hvert besøg.",
+    "public_url_help": "Links i mails og QR-koder bruger denne adresse.",
     "public_url_invalid": "Indtast en adresse med http:// eller https:// og uden sti.",
     "recordings": {
       "archive_after": "Arkivér efter (dage)",

@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Ez a kész folyam nem létezik.",
     "call_flow_test_script_invalid": "A tesztfuttatás beállításai nem érvényesek.",
     "call_flow_too_many_secrets": "Egy hívásfolyam legfeljebb 20 titkot tárol.",
+    "call_flow_trial_running": "A telefonján még fut egy próba. Előbb tegye le.",
     "call_flow_version_not_found": "A hívásfolyam ezen verziója nem létezik.",
     "call_has_three_parties": "Ez háromfős hívásban nem működik.",
     "call_held_by_other": "Egy másik fél tartja a hívást.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "A webhook aláírása nem egyezik.",
     "chat_webhook_unknown": "Ez a webhook-cím ismeretlen.",
     "claim_invalid": "A claim neve 1–100 betű, számjegy, pont, kettőspont, perjel, kötőjel vagy aláhúzás.",
+    "click_to_call_dial_code": "A kattintásos hívás csak telefonszámokat tárcsáz. A * vagy # jelet tartalmazó szám tárcsázási kód: tárcsázd a telefonodon.",
     "client_id_required": "Add meg a szolgáltatótól kapott kliensazonosítót.",
     "client_invalid": "A kliens azonosítója vagy típusa érvénytelen.",
     "clock_invalid": "Az óra 12 órás, 24 órás vagy automatikus.",
@@ -674,6 +676,7 @@
     "model_not_found": "Ez a telefonmodell nem létezik.",
     "monitor_emergency": "Segélyhívásokba soha nem lehet belehallgatni.",
     "monitor_mode_invalid": "A mód csak listen, whisper vagy barge lehet.",
+    "monitor_mode_replaced": "A hallgatási mód egy későbbi módosítása felváltotta ezt.",
     "monitor_no_device": "A melléked nem rendelkezik csengethető, online eszközzel.",
     "monitor_no_extension": "A fiókodhoz nem tartozik mellék, amellyel belehallgathatnál.",
     "monitor_not_allowed": "Ezt a hívást nem hallgathatod bele.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Előbb add meg a kiszolgáló telefonoknak szóló címét a kiépítési beállításokban.",
     "provisioning_settings_invalid": "Egy kiépítési beállítás nem megfelelő: {field}.",
     "public_url_invalid": "A konzol címe http://-vel vagy https://-sel kezdődjön, és ne legyen benne útvonal.",
+    "public_url_required": "A hivatkozások e-mailes küldéséhez állítsa be a konzol címét itt: Beállítások > Szerver > Konzol címe.",
+    "public_url_required_ask": "A hivatkozások e-mailes küldéséhez kérje meg egy rendszergazdát, hogy állítsa be a konzol címét.",
     "push_endpoint_refused": "A böngésző push-szolgáltatása nem tartozik azok közé, amelyeknek a szerver küld.",
     "push_keys_invalid": "A böngésző push-kulcsai nem használhatók. Kapcsold ki, majd újra be az értesítéseket.",
     "push_label_invalid": "A böngésző neve legfeljebb 80 karakter lehet, sortörés nélkül.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Változó hozzáadása",
     "added_done": "{name} hozzáadva a(z) {number} számon.",
     "added_node": "{name} hozzáadva.",
+    "all_queues": "Az összes sora",
     "apply": "Alkalmaz",
     "back_to_list": "Összes hívásfolyam",
     "behaviour": "Viselkedés",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "A hívás után",
       "destination": "Egy cél",
+      "login": "Bejelentkezés",
+      "logout": "Kijelentkezés",
       "no": "Ne rögzítse a beszélgetést",
       "now": "Most",
       "number": "Egy szám",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Hová kerül a hívás, ha a folyam hibázik vagy elér egy korlátot.",
     "fallback_none": "Közölni, hogy a szolgáltatás nem érhető el, és bontani",
     "field": {
+      "action": "Mi történjen",
       "assignments": "Beállítandó változók",
       "beep": "Hangjelzés a felvétel előtt",
       "body": "Törzs",
@@ -2347,6 +2356,7 @@
       "next": "Tovább",
       "no_match": "Nincs egyezés",
       "nobody": "Senki sincs bejelentkezve",
+      "not_agent": "Ott nem ügynök",
       "not_found": "Nem található",
       "ok": "OK",
       "open": "Nyitva",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Erről vagy egy másik szerverről exportált folyam.",
     "story": {
       "add": {
+        "agent_login": "A hívó be- vagy kijelentkeztetése egy sorban",
         "chat_post": "Írás a csapatcsevegésbe",
         "condition": "Valami ellenőrzése",
         "date_time": "Dátum és idő ellenőrzése",
@@ -2469,6 +2480,10 @@
       "add_after": "Lépés hozzáadása utána",
       "add_after_step": "Lépés hozzáadása ez után: {step}",
       "add_here": "Lépés hozzáadása ide",
+      "agent_login": "A hívó bejelentkeztetése a(z) {name} sorba",
+      "agent_login_all": "A hívó bejelentkeztetése az összes sorába",
+      "agent_logout": "A hívó kijelentkeztetése a(z) {name} sorból",
+      "agent_logout_all": "A hívó kijelentkeztetése az összes sorából",
       "branch_of": "(ez után: {step})",
       "change": {
         "added": "Hozzáadva: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Menet",
       "way": {
         "after_call": "a hívás után, ha a másik fél teszi le előbb",
+        "agent_done": "ha ott ügynök",
         "available": "ha egy ügynök szabad",
         "break": "szünetben",
         "busy": "ha minden ügynök foglalt",
@@ -2635,6 +2651,7 @@
         "next": "aztán",
         "no_match": "ha nem egyezik",
         "nobody": "ha egy ügynök sincs bejelentkezve",
+        "not_agent": "ha ott nem ügynök",
         "not_found": "ha nincs meg",
         "ok": "ha válaszol",
         "open": "ha nyitva",
@@ -2716,6 +2733,7 @@
     "trace_node": "Elem",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Ügynök bejelentkezése",
       "chat_post": "Bejegyzés a csapatcsevegésben",
       "condition": "Feltétel",
       "date_time": "Dátum és idő",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Webhook-esemény"
     },
     "type_about": {
+      "agent_login": "Bejelentkezteti a hívó melléket egy sorba vagy kijelentkezteti belőle, mint az ügynökkódok.",
       "chat_post": "Üzenetet ír a folyamat osztályának csapatcsevegésébe.",
       "condition": "Az első olyan ágat veszi, amelynek feltétele igaz, különben az utolsó kimenetet.",
       "date_time": "Ellenőrzi a hívás napját, idejét és a hívott számot.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "Képek a bejelentkezési szolgáltatótól és a címtárból",
     "pictures_from_sign_in_help": "Minden bejelentkezés onnan veszi át a személy képét, hacsak nem állított be sajátot. Kikapcsolva az így átvett képek eltűnnek.",
     "public_url": "Konzol címe",
-    "public_url_help": "Például https://pbx.example.com. A levelek linkjei ezt használják, és a jelkulcsok csak ezen a gépen működnek. Üresen minden látogatás saját címét használja.",
+    "public_url_help": "Az e-mailekben lévő hivatkozások és a QR-kódok ezt a címet használják.",
     "public_url_invalid": "Adj meg egy http:// vagy https:// kezdetű címet útvonal nélkül.",
     "recordings": {
       "archive_after": "Archiválás ennyi nap után",

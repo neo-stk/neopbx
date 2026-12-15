@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Questo flusso pronto non esiste.",
     "call_flow_test_script_invalid": "Le impostazioni della prova non sono valide.",
     "call_flow_too_many_secrets": "Un flusso chiamate tiene al massimo 20 segreti.",
+    "call_flow_trial_running": "Sul tuo telefono è ancora in corso una prova. Riaggancia prima.",
     "call_flow_version_not_found": "Questa versione del flusso chiamate non esiste.",
     "call_has_three_parties": "Non funziona in una chiamata a tre.",
     "call_held_by_other": "Un altro partecipante tiene la chiamata in attesa.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "La firma del webhook non corrisponde.",
     "chat_webhook_unknown": "Questo indirizzo webhook è sconosciuto.",
     "claim_invalid": "Un nome di claim ha da 1 a 100 lettere, cifre, punti, due punti, barre, trattini o trattini bassi.",
+    "click_to_call_dial_code": "Clicca per chiamare compone solo numeri di telefono. Un numero con * o # è un codice di selezione: componilo sul telefono.",
     "client_id_required": "Inserisci il client ID ricevuto dal provider.",
     "client_invalid": "L'ID o il tipo del client non è valido.",
     "clock_invalid": "L'orologio è a 12 ore, 24 ore o automatico.",
@@ -674,6 +676,7 @@
     "model_not_found": "Questo modello di telefono non esiste.",
     "monitor_emergency": "Le chiamate di emergenza non si ascoltano mai.",
     "monitor_mode_invalid": "La modalità deve essere listen, whisper o barge.",
+    "monitor_mode_replaced": "Una modifica successiva della modalità di ascolto ha sostituito questa.",
     "monitor_no_device": "Il tuo interno non ha un dispositivo online che possa squillare.",
     "monitor_no_extension": "Il tuo account non ha un interno con cui ascoltare.",
     "monitor_not_allowed": "Non puoi ascoltare questa chiamata.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Imposta prima l'indirizzo del server per i telefoni nelle impostazioni di provisioning.",
     "provisioning_settings_invalid": "Un'impostazione di provisioning non è valida: {field}.",
     "public_url_invalid": "L'indirizzo della console deve iniziare con http:// o https:// e non avere un percorso.",
+    "public_url_required": "Per inviare link via email, imposta l’indirizzo della console in Impostazioni > Server > Indirizzo della console.",
+    "public_url_required_ask": "Per inviare link via email, chiedi a un amministratore di impostare l’indirizzo della console.",
     "push_endpoint_refused": "Il servizio push di questo browser non è tra quelli a cui il server invia.",
     "push_keys_invalid": "Le chiavi push del browser non sono utilizzabili. Disattiva e riattiva le notifiche.",
     "push_label_invalid": "Il nome del browser può avere fino a 80 caratteri, senza a capo.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Aggiungi variabile",
     "added_done": "{name} su {number} aggiunto.",
     "added_node": "{name} aggiunto.",
+    "all_queues": "Tutte le sue code",
     "apply": "Applica",
     "back_to_list": "Tutti i flussi chiamate",
     "behaviour": "Comportamento",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "Dopo la chiamata",
       "destination": "Una destinazione",
+      "login": "Entra",
+      "logout": "Esci",
       "no": "Non registrare la conversazione",
       "now": "Ora",
       "number": "Un numero",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Dove va la chiamata quando il flusso fallisce o raggiunge un limite.",
     "fallback_none": "Dire che il servizio non è disponibile e riagganciare",
     "field": {
+      "action": "Cosa fare",
       "assignments": "Variabili da impostare",
       "beep": "Segnale acustico prima di registrare",
       "body": "Corpo",
@@ -2347,6 +2356,7 @@
       "next": "Avanti",
       "no_match": "Nessuna corrispondenza",
       "nobody": "Nessuno collegato",
+      "not_agent": "Non è agente lì",
       "not_found": "Non trovato",
       "ok": "OK",
       "open": "Aperto",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Un flusso esportato da questo o da un altro server.",
     "story": {
       "add": {
+        "agent_login": "Far entrare o uscire chi chiama da una coda",
         "chat_post": "Scrivere nella chat di team",
         "condition": "Controllare qualcosa",
         "date_time": "Controllare data e ora",
@@ -2469,6 +2480,10 @@
       "add_after": "Aggiungi passo dopo",
       "add_after_step": "Aggiungi passo dopo {step}",
       "add_here": "Aggiungi passo qui",
+      "agent_login": "Far entrare chi chiama nella coda {name}",
+      "agent_login_all": "Far entrare chi chiama in tutte le sue code",
+      "agent_logout": "Far uscire chi chiama dalla coda {name}",
+      "agent_logout_all": "Far uscire chi chiama da tutte le sue code",
       "branch_of": "(dopo: {step})",
       "change": {
         "added": "Aggiunto: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Percorso",
       "way": {
         "after_call": "dopo la chiamata, se l'altra parte riaggancia per prima",
+        "agent_done": "se è agente lì",
         "available": "se un agente è libero",
         "break": "durante una pausa",
         "busy": "se tutti gli agenti sono occupati",
@@ -2635,6 +2651,7 @@
         "next": "poi",
         "no_match": "se non corrisponde",
         "nobody": "se nessun agente è collegato",
+        "not_agent": "se non è agente lì",
         "not_found": "se non trovato",
         "ok": "se risponde",
         "open": "se aperto",
@@ -2716,6 +2733,7 @@
     "trace_node": "Componente",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Accesso agente",
       "chat_post": "Messaggio nella chat di team",
       "condition": "Condizione",
       "date_time": "Data e ora",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Evento webhook"
     },
     "type_about": {
+      "agent_login": "Fa entrare o uscire l'interno chiamante da una coda, come i codici agente.",
       "chat_post": "Pubblica un messaggio nella chat di team del reparto del flusso.",
       "condition": "Prende il primo ramo la cui condizione è vera, altrimenti l'ultima uscita.",
       "date_time": "Controlla il giorno e l'ora della chiamata e il numero composto.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "Immagini dal provider di accesso e dalla directory",
     "pictures_from_sign_in_help": "Ogni accesso prende da lì l'immagine della persona, a meno che non ne abbia impostata una propria. Disattivato rimuove le immagini prese così.",
     "public_url": "Indirizzo della console",
-    "public_url_help": "Per esempio https://pbx.example.com. I link nelle mail lo usano e le passkey funzionano solo al suo host. Vuoto usa l'indirizzo di ogni visita.",
+    "public_url_help": "I link nelle email e i codici QR usano questo indirizzo.",
     "public_url_invalid": "Inserisci un indirizzo con http:// o https:// e senza percorso.",
     "recordings": {
       "archive_after": "Archivia dopo (giorni)",

@@ -27,6 +27,12 @@ type CallRequest struct {
 	// answers, instead of dialling Number from it (a supervisor's device
 	// that rings to listen in, package monitor).
 	Then Application
+	// Own says the extension's own person asked for the call (click to
+	// call, their own call from the console). Any other call the server
+	// places for an extension (a flow's make_call, a queue callback, a
+	// call made for someone else) is handed on: it changes none of the
+	// extension's settings (Call.DialledBy, P147a).
+	Own bool
 }
 
 // clickToCall rings the extension's devices and, when one answers, places
@@ -136,6 +142,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 		c.markHelpLine()
 	}
 	c.precall = true
+	c.handedOn = !req.Own
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app

@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Diesen fertigen Ablauf gibt es nicht.",
     "call_flow_test_script_invalid": "Die Einstellungen des Testlaufs sind nicht gültig.",
     "call_flow_too_many_secrets": "Ein Call Flow hat höchstens 20 Geheimnisse.",
+    "call_flow_trial_running": "Auf deinem Telefon läuft noch ein Test. Leg zuerst auf.",
     "call_flow_version_not_found": "Diese Version des Call Flows gibt es nicht.",
     "call_has_three_parties": "Das geht nicht in einem Gespräch zu dritt.",
     "call_held_by_other": "Ein anderer Teilnehmer hält diesen Anruf.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "Die Signatur des Webhooks passt nicht.",
     "chat_webhook_unknown": "Diese Webhook-Adresse ist unbekannt.",
     "claim_invalid": "Ein Claim-Name hat 1 bis 100 Buchstaben, Ziffern, Punkte, Doppelpunkte, Schrägstriche, Bindestriche oder Unterstriche.",
+    "click_to_call_dial_code": "Click to call wählt nur Rufnummern. Eine Nummer mit * oder # ist ein Wählcode: Wähle ihn am Telefon.",
     "client_id_required": "Gib die Client-ID ein, die du vom Anbieter bekommen hast.",
     "client_invalid": "Kennung oder Art des Programms sind ungültig.",
     "clock_invalid": "Die Uhr ist 12 Stunden, 24 Stunden oder automatisch.",
@@ -674,6 +676,7 @@
     "model_not_found": "Dieses Telefonmodell gibt es nicht.",
     "monitor_emergency": "Bei Notrufen kann nie mitgehört werden.",
     "monitor_mode_invalid": "Der Modus muss listen, whisper oder barge sein.",
+    "monitor_mode_replaced": "Eine spätere Änderung des Mithörmodus hat diese ersetzt.",
     "monitor_no_device": "Deine Nebenstelle hat kein verbundenes Gerät, das klingeln kann.",
     "monitor_no_extension": "Dein Konto hat keine Nebenstelle, deshalb kannst du nicht mithören.",
     "monitor_not_allowed": "Du darfst bei diesem Anruf nicht mithören.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Lege zuerst in den Einstellungen der Telefoneinrichtung die Adresse des Servers für Telefone fest.",
     "provisioning_settings_invalid": "Eine Einstellung der Telefoneinrichtung passt nicht: {field}.",
     "public_url_invalid": "Die Konsolenadresse muss mit http:// oder https:// beginnen und darf keinen Pfad haben.",
+    "public_url_required": "Damit du Links per Mail senden kannst, trage die Konsolenadresse unter Einstellungen > Server > Konsolenadresse ein.",
+    "public_url_required_ask": "Damit du Links per Mail senden kannst, bitte einen Administrator, die Konsolenadresse einzutragen.",
     "push_endpoint_refused": "Der Push-Dienst dieses Browsers ist keiner, an den der Server sendet.",
     "push_keys_invalid": "Die Push-Schlüssel des Browsers sind nicht brauchbar. Schalte die Benachrichtigungen aus und wieder ein.",
     "push_label_invalid": "Der Name des Browsers darf bis zu 80 Zeichen haben und keine Zeilenumbrüche.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Variable hinzufügen",
     "added_done": "{name} auf {number} hinzugefügt.",
     "added_node": "{name} hinzugefügt.",
+    "all_queues": "Alle seine Warteschlangen",
     "apply": "Übernehmen",
     "back_to_list": "Alle Call Flows",
     "behaviour": "Verhalten",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "Nach dem Anruf",
       "destination": "Ein Ziel",
+      "login": "Anmelden",
+      "logout": "Abmelden",
       "no": "Gespräch nicht aufnehmen",
       "now": "Jetzt",
       "number": "Eine Nummer",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Wohin der Anruf geht, wenn der Ablauf scheitert oder an eine Grenze kommt.",
     "fallback_none": "Sagen, dass der Dienst nicht erreichbar ist, und auflegen",
     "field": {
+      "action": "Was tun",
       "assignments": "Zu setzende Variablen",
       "beep": "Signalton vor der Aufnahme",
       "body": "Inhalt",
@@ -2347,6 +2356,7 @@
       "next": "Weiter",
       "no_match": "Kein Treffer",
       "nobody": "Niemand angemeldet",
+      "not_agent": "Dort kein Agent",
       "not_found": "Nicht gefunden",
       "ok": "OK",
       "open": "Geöffnet",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Ein von diesem oder einem anderen Server exportierter Ablauf.",
     "story": {
       "add": {
+        "agent_login": "Anrufer bei einer Warteschlange an- oder abmelden",
         "chat_post": "In den Team-Chat schreiben",
         "condition": "Etwas prüfen",
         "date_time": "Datum und Uhrzeit prüfen",
@@ -2469,6 +2480,10 @@
       "add_after": "Schritt danach hinzufügen",
       "add_after_step": "Schritt nach {step} hinzufügen",
       "add_here": "Schritt hier hinzufügen",
+      "agent_login": "Anrufer bei der Warteschlange {name} anmelden",
+      "agent_login_all": "Anrufer bei allen seinen Warteschlangen anmelden",
+      "agent_logout": "Anrufer von der Warteschlange {name} abmelden",
+      "agent_logout_all": "Anrufer von allen seinen Warteschlangen abmelden",
       "branch_of": "(nach: {step})",
       "change": {
         "added": "Hinzugefügt: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Ablauf",
       "way": {
         "after_call": "nach dem Gespräch, wenn die andere Seite zuerst auflegt",
+        "agent_done": "wenn er dort Agent ist",
         "available": "wenn ein Agent frei ist",
         "break": "in einer Pause",
         "busy": "wenn alle Agenten beschäftigt sind",
@@ -2635,6 +2651,7 @@
         "next": "dann",
         "no_match": "wenn es nicht passt",
         "nobody": "wenn kein Agent angemeldet ist",
+        "not_agent": "wenn er dort kein Agent ist",
         "not_found": "wenn nicht gefunden",
         "ok": "wenn es antwortet",
         "open": "wenn geöffnet",
@@ -2716,6 +2733,7 @@
     "trace_node": "Baustein",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agenten-Anmeldung",
       "chat_post": "Team-Chat-Beitrag",
       "condition": "Bedingung",
       "date_time": "Datum und Uhrzeit",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Webhook-Ereignis"
     },
     "type_about": {
+      "agent_login": "Meldet die anrufende Nebenstelle bei einer Warteschlange an oder ab, wie die Agenten-Codes.",
       "chat_post": "Schreibt eine Nachricht in den Team-Chat der Abteilung des Ablaufs.",
       "condition": "Nimmt den ersten Zweig, dessen Bedingung wahr ist, sonst den letzten Ausgang.",
       "date_time": "Prüft Tag und Uhrzeit des Anrufs und die gewählte Nummer.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "Bilder vom Anmeldedienst und aus dem Verzeichnis",
     "pictures_from_sign_in_help": "Jede Anmeldung übernimmt das Bild der Person von dort, außer sie hat ein eigenes gesetzt. Aus entfernt die so übernommenen Bilder.",
     "public_url": "Konsolenadresse",
-    "public_url_help": "Etwa https://pbx.example.com. Links in Mails nutzen sie, und Passkeys funktionieren nur unter ihrem Host. Leer nimmt die Adresse jedes Aufrufs.",
+    "public_url_help": "Diese Adresse wird für Links in Mails und QR-Codes verwendet.",
     "public_url_invalid": "Gib eine Adresse mit http:// oder https:// und ohne Pfad ein.",
     "recordings": {
       "archive_after": "Archivieren nach (Tagen)",

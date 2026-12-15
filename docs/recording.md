@@ -171,6 +171,22 @@ start again, and on-demand recording answers `call_is_fax`
   the call an attended transfer joins them to; "yes" records it once someone answers, with the reason
   `call_flow` and the announcement the rules ask for. A caller's yes cannot override a protected
   extension, including one set to `never`. Protection is checked again when the parties change.
+- A yes covers the people who were on the call when it was given, and people of the phone system on
+  their own devices, whom the rules cover. When an attended transfer or a merge brings in someone
+  from another call, the yes records them only if they said yes in their own call
+  (`engine.ValueRecordingAsked` carries that over); otherwise only a rule that records them without
+  asking starts a recording, with the reason `rule`. The same holds when a call moves to a phone
+  number ([own-devices.md](own-devices.md)): whoever answers there was not asked, also when the
+  person who moved it gave the yes. The recording the yes started stops before they are bridged
+  (`engine.MoveGuard`), the move waits for Asterisk's answer, and a stop that fails refuses the
+  move: the person at the number hears `unavailable.try_later` and is hung up, the move ends
+  `failed` (the record's move segment says `recording_not_stopped`), and the call stays where it
+  was and hears `recording.not_stopped`. Hanging up the old device while the move waits leaves
+  the call to the move. An emergency call's move never waits. A recording by a rule or on demand
+  goes on across the move as one recording.
+- A supervisor who barges in is recorded only if the rules record them, taken alone, without
+  asking ([supervisor.md](supervisor.md)). A barge the recording refuses is told to the supervisor
+  only.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.

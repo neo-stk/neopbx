@@ -134,6 +134,12 @@ func (c *Call) startBridgeMOH() {
 	}
 }
 
+// StopBridgeMusic stops the music on hold the engine plays into the call's
+// bridge while it routes the call on (after a blind transfer, a parked
+// call that comes back), so an application that talks to the caller, a
+// call flow, is heard without it.
+func (c *Call) StopBridgeMusic() { c.stopBridgeMOH() }
+
 // stopBridgeMOH stops the music startBridgeMOH started.
 func (c *Call) stopBridgeMOH() {
 	if !c.bridgeMOH {

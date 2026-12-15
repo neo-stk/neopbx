@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Alur siap pakai ini tidak ada.",
     "call_flow_test_script_invalid": "Pengaturan uji coba tidak valid.",
     "call_flow_too_many_secrets": "Satu alur panggilan menyimpan paling banyak 20 rahasia.",
+    "call_flow_trial_running": "Masih ada uji coba yang berjalan di telepon Anda. Tutup dulu panggilannya.",
     "call_flow_version_not_found": "Versi alur panggilan ini tidak ada.",
     "call_has_three_parties": "Ini tidak berlaku dalam panggilan bertiga.",
     "call_held_by_other": "Pihak lain sedang menahan panggilan ini.",
@@ -369,6 +370,7 @@
     "chat_webhook_signature": "Tanda tangan webhook tidak cocok.",
     "chat_webhook_unknown": "Alamat webhook ini tidak dikenal.",
     "claim_invalid": "Nama claim terdiri dari 1 sampai 100 huruf, angka, titik, titik dua, garis miring, tanda hubung, atau garis bawah.",
+    "click_to_call_dial_code": "Klik untuk menelepon hanya memanggil nomor telepon. Nomor dengan * atau # adalah kode panggil: panggil dari telepon Anda.",
     "client_id_required": "Masukkan ID klien yang diberikan penyedia.",
     "client_invalid": "ID atau jenis klien tidak valid.",
     "clock_invalid": "Jam berformat 12 jam, 24 jam, atau otomatis.",
@@ -674,6 +676,7 @@
     "model_not_found": "Model telepon ini tidak ada.",
     "monitor_emergency": "Panggilan darurat tidak pernah bisa didengarkan.",
     "monitor_mode_invalid": "Mode harus listen, whisper, atau barge.",
+    "monitor_mode_replaced": "Perubahan mode mendengarkan yang lebih baru menggantikan yang ini.",
     "monitor_no_device": "Ekstensi Anda tidak punya perangkat daring yang bisa berdering.",
     "monitor_no_extension": "Akun Anda tidak punya ekstensi untuk mendengarkan.",
     "monitor_not_allowed": "Anda tidak diizinkan mendengarkan panggilan ini.",
@@ -848,6 +851,8 @@
     "provisioning_no_address": "Atur dulu alamat server untuk telepon di pengaturan penyiapan.",
     "provisioning_settings_invalid": "Pengaturan penyiapan tidak sesuai: {field}.",
     "public_url_invalid": "Alamat konsol harus diawali http:// atau https:// dan tanpa path.",
+    "public_url_required": "Untuk mengirim tautan lewat email, atur alamat konsol di Pengaturan > Server > Alamat konsol.",
+    "public_url_required_ask": "Untuk mengirim tautan lewat email, minta administrator mengatur alamat konsol.",
     "push_endpoint_refused": "Layanan push peramban ini bukan yang dikirimi server.",
     "push_keys_invalid": "Kunci push peramban tidak dapat dipakai. Matikan lalu nyalakan lagi notifikasi.",
     "push_label_invalid": "Nama peramban paling banyak 80 karakter tanpa baris baru.",
@@ -2095,6 +2100,7 @@
     "add_variable": "Tambah variabel",
     "added_done": "{name} di {number} ditambahkan.",
     "added_node": "{name} ditambahkan.",
+    "all_queues": "Semua antreannya",
     "apply": "Terapkan",
     "back_to_list": "Semua alur panggilan",
     "behaviour": "Perilaku",
@@ -2122,6 +2128,8 @@
     "choice": {
       "after_call": "Setelah panggilan",
       "destination": "Sebuah tujuan",
+      "login": "Masuk",
+      "logout": "Keluar",
       "no": "Jangan rekam percakapan",
       "now": "Sekarang",
       "number": "Sebuah nomor",
@@ -2175,6 +2183,7 @@
     "fallback_hint": "Ke mana panggilan pergi saat alur gagal atau mencapai batas.",
     "fallback_none": "Ucapkan bahwa layanan tidak tersedia lalu tutup",
     "field": {
+      "action": "Yang dilakukan",
       "assignments": "Variabel yang diatur",
       "beep": "Bunyi bip sebelum merekam",
       "body": "Isi",
@@ -2347,6 +2356,7 @@
       "next": "Berikutnya",
       "no_match": "Tidak cocok",
       "nobody": "Tidak ada yang masuk",
+      "not_agent": "Bukan agen di sana",
       "not_found": "Tidak ditemukan",
       "ok": "OK",
       "open": "Buka",
@@ -2437,6 +2447,7 @@
     "start_import_about": "Alur yang diekspor dari server ini atau server lain.",
     "story": {
       "add": {
+        "agent_login": "Masukkan atau keluarkan penelepon dari antrean",
         "chat_post": "Tulis di obrolan tim",
         "condition": "Periksa sesuatu",
         "date_time": "Periksa tanggal dan jam",
@@ -2469,6 +2480,10 @@
       "add_after": "Tambah langkah sesudahnya",
       "add_after_step": "Tambah langkah sesudah {step}",
       "add_here": "Tambah langkah di sini",
+      "agent_login": "Masukkan penelepon ke antrean {name}",
+      "agent_login_all": "Masukkan penelepon ke semua antreannya",
+      "agent_logout": "Keluarkan penelepon dari antrean {name}",
+      "agent_logout_all": "Keluarkan penelepon dari semua antreannya",
       "branch_of": "(setelah: {step})",
       "change": {
         "added": "Ditambahkan: {step}",
@@ -2617,6 +2632,7 @@
       "view_story": "Urutan",
       "way": {
         "after_call": "setelah panggilan, jika pihak lain menutup lebih dulu",
+        "agent_done": "jika ia agen di sana",
         "available": "jika ada agen yang bebas",
         "break": "saat istirahat",
         "busy": "jika semua agen sibuk",
@@ -2635,6 +2651,7 @@
         "next": "lalu",
         "no_match": "jika tidak cocok",
         "nobody": "jika tidak ada agen yang masuk",
+        "not_agent": "jika ia bukan agen di sana",
         "not_found": "jika tidak ditemukan",
         "ok": "jika menjawab",
         "open": "saat buka",
@@ -2716,6 +2733,7 @@
     "trace_node": "Komponen",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Login agen",
       "chat_post": "Pesan di obrolan tim",
       "condition": "Kondisi",
       "date_time": "Tanggal dan waktu",
@@ -2747,6 +2765,7 @@
       "webhook_event": "Peristiwa webhook"
     },
     "type_about": {
+      "agent_login": "Memasukkan atau mengeluarkan ekstensi penelepon dari antrean, seperti kode agen.",
       "chat_post": "Menulis pesan di obrolan tim departemen alur.",
       "condition": "Mengambil cabang pertama yang kondisinya benar, jika tidak keluaran terakhir.",
       "date_time": "Memeriksa hari dan waktu panggilan, serta nomor yang dihubungi.",
@@ -10169,7 +10188,7 @@
     "pictures_from_sign_in": "Gambar dari penyedia masuk dan direktori",
     "pictures_from_sign_in_help": "Setiap kali masuk, gambar orang itu diambil dari sana, kecuali ia memasang gambarnya sendiri. Nonaktif menghapus gambar yang diambil dengan cara ini.",
     "public_url": "Alamat konsol",
-    "public_url_help": "Misalnya https://pbx.example.com. Tautan di email memakainya, dan kunci sandi hanya berfungsi di hostnya. Kosong memakai alamat tiap kunjungan.",
+    "public_url_help": "Tautan dalam email dan kode QR menggunakan alamat ini.",
     "public_url_invalid": "Masukkan alamat dengan http:// atau https:// tanpa path.",
     "recordings": {
       "archive_after": "Arsipkan setelah (hari)",
