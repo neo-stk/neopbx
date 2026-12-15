@@ -61,6 +61,51 @@ func TestSetupRunsOnceEvenForTwoRequestsAtOnce(t *testing.T) {
 	})
 }
 
+func TestSetupOffersOnlyAMissingConsoleAddress(t *testing.T) {
+	for _, variant := range []struct {
+		name    string
+		env     map[string]string
+		address string
+		want    string
+	}{
+		{"first run", nil, "https://PBX.example/", "https://pbx.example"},
+		{"cleared", nil, "", ""},
+		{"configured", map[string]string{"NEOPBX_PUBLIC_URL": "https://console.example"}, "https://pbx.example", "https://console.example"},
+		{"https host", map[string]string{"NEOPBX_HTTPS": "on", "NEOPBX_PUBLIC_HOST": "console.example"}, "https://pbx.example", "https://console.example"},
+	} {
+		t.Run(variant.name, func(t *testing.T) {
+			eachDB(t, func(t *testing.T, db *store.DB) {
+				server := newServer(t, db, variant.env)
+				owner := server.client("192.0.2.10")
+				owner.https = true
+				owner.headers["Host"] = "local.example"
+				state := func() bool {
+					return owner.do("GET", "/api/auth/state", nil).data()["setup_public_url"] == true
+				}
+				if state() != (variant.env == nil) {
+					t.Error("wrong console address prompt on first run")
+				}
+				setup := func(address string) answer {
+					return owner.do("POST", "/api/setup", map[string]string{"username": "owner", "password": ownerPassword, "public_url": address})
+				}
+				if variant.name == "first run" {
+					for _, invalid := range []string{"ftp://pbx.example", "https://@pbx.example", "https://pbx.example/path", "https:///"} {
+						if response := setup(invalid); response.status != 400 || response.code() != "public_url_invalid" {
+							t.Error("setup did not explain an invalid console address")
+						}
+					}
+				}
+				if setup(variant.address).status != 201 {
+					t.Fatal("setup refused the owner")
+				}
+				if state() || owner.do("GET", "/api/settings/accounts", nil).data()["public_url"] != variant.want {
+					t.Error("wrong console address or prompt after setup")
+				}
+			})
+		})
+	}
+}
+
 func TestSetupChecksThePasswordOnTheServer(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)

@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
@@ -69,10 +70,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 // must set up a second factor before anything else, and the CSRF token
 // they send with their writes.
 type setupState struct {
-	Needed    bool   `json:"setup_needed"`
-	SignedIn  bool   `json:"signed_in"`
-	MustEnrol bool   `json:"must_enrol"`
-	CSRFToken string `json:"csrf_token"`
+	SetupPublicURL bool   `json:"setup_public_url,omitempty"`
+	Needed         bool   `json:"setup_needed"`
+	SignedIn       bool   `json:"signed_in"`
+	MustEnrol      bool   `json:"must_enrol"`
+	CSRFToken      string `json:"csrf_token"`
 	// PasswordReset says the sign-in page may offer "Forgot password":
 	// the server can send mail and has a console address.
 	PasswordReset bool `json:"password_reset"`
@@ -112,12 +114,18 @@ func (h *handlers) setupState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	passkey := false
-	if set, err := h.a.Settings(r.Context()); err == nil && set.PasskeySignIn {
+	set, err := h.a.Settings(r.Context())
+	if err != nil && needed {
+		routeutil.Internal(w, r, "setup settings", err)
+		return
+	}
+	if err == nil && set.PasskeySignIn {
 		_, err := routeutil.PasskeyRP(r, set.PublicURL)
 		passkey = err == nil
 	}
 	kit.OK(w, r, setupState{Needed: needed, SignedIn: p != nil, MustEnrol: mustEnrol, CSRFToken: kit.CSRFToken(r),
-		PasswordReset: reset, PasskeySignIn: passkey, SetupCodeRequired: h.setupCodeFile() != ""})
+		SetupPublicURL: needed && set.PublicURL == "",
+		PasswordReset:  reset, PasskeySignIn: passkey, SetupCodeRequired: h.setupCodeFile() != ""})
 }
 
 func (h *handlers) setupCodeFile() string {
@@ -165,6 +173,7 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 		Language       string `json:"language"`
 		DepartmentName string `json:"department_name"`
 		SetupCode      string `json:"setup_code"`
+		PublicURL      string `json:"public_url"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -180,6 +189,21 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 	if !h.setupCodeOK(in.SetupCode) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.setup_code_wrong", "setup_code_wrong")
 		return
+	}
+	publicURL, err := config.ParsePublicURL(in.PublicURL)
+	if err != nil {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.public_url_invalid", "public_url_invalid")
+		return
+	}
+	if publicURL != "" {
+		set, err := h.a.Settings(ctx)
+		if err != nil {
+			routeutil.Internal(w, r, "setup settings", err)
+			return
+		}
+		if set.PublicURL != "" {
+			publicURL = ""
+		}
 	}
 	if !passwordOK(w, r, in.Password) || !secroutes.PasswordAllowed(w, r, h.d.Store, in.Password, in.Username) {
 		return
@@ -231,6 +255,13 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 		if err := access.SetMembership(ctx, tx, id, dept, auth.RoleUser); err != nil {
 			return err
 		}
+		if publicURL != "" {
+			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
+				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE server_config.value = ''`,
+				authn.KeyPublicURL, publicURL, store.TimeValue(now)); err != nil {
+				return err
+			}
+		}
 		actor := auditlog.Actor{ID: id, Name: authn.NormalizeUsername(in.Username), Via: auditlog.ViaSession, IP: kit.ClientIP(r)}
 		if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "setup.completed", TargetType: "account", TargetID: routeutil.IDText(id)}); err != nil {
 			return err
@@ -248,6 +279,9 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 		}
 		routeutil.Internal(w, r, "setup", err)
 		return
+	}
+	if publicURL != "" {
+		h.a.SettingsChanged()
 	}
 	a, _, err := authn.GetAccount(ctx, h.d.Store, id)
 	if err != nil {
@@ -421,7 +455,7 @@ func (h *handlers) finish(w http.ResponseWriter, r *http.Request, a authn.Accoun
 	_ = auditlog.Write(ctx, h.d.Store, auditlog.Actor{ID: a.ID, Name: a.Username, Via: auditlog.ViaSession, IP: kit.ClientIP(r)},
 		auditlog.Entry{Action: "auth.signed_in", TargetType: "session", TargetID: routeutil.IDText(sess.ID),
 			Details: map[string]any{"remember": remember, "second_factor": a.SecondFactor != "", "method": method}})
-	securitymail.New(h.d).NoteBrowser(ctx, w, r, h.d.Store, a, a.LastSignInAt.IsZero(), kit.Secure(r), kit.ClientIP(r), h.baseURL(r), h.a.Now())
+	securitymail.New(h.d).NoteBrowser(ctx, w, r, h.d.Store, a, a.LastSignInAt.IsZero(), kit.Secure(r), kit.ClientIP(r), h.a.MailURL(ctx), h.a.Now())
 	kit.OK(w, r, loginResult{Methods: []string{}, MustEnrol: mustEnrol,
 		User: &SignedInUser{ID: routeutil.IDText(a.ID), Username: a.Username, DisplayName: a.DisplayName()}})
 }
@@ -687,7 +721,7 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.PasswordHash != "" {
 			if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordChanged, Account: a,
-				Method: securitymail.PasswordByLink, BaseURL: h.baseURL(r), At: now}); err != nil {
+				Method: securitymail.PasswordByLink, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 				return err
 			}
 		}

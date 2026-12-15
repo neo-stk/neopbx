@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -104,6 +105,138 @@ func recordingPBXWith(t *testing.T, exts []calls.Extension, rules []recording.Ru
 	pbx := calls.Start(t, setup)
 	svc.SetPort(pbx.ARI())
 	return pbx, &recordingSvc{Service: svc, db: db}
+}
+
+type slowBridgeReply struct {
+	asterisk.Port
+	bridge   asterisk.BridgeID
+	failStop bool
+}
+
+func (port *slowBridgeReply) StopRecording(ctx context.Context, name string) error {
+	if port.failStop {
+		port.failStop = false
+		time.Sleep(500 * time.Millisecond)
+		return context.DeadlineExceeded
+	}
+	return port.Port.StopRecording(ctx, name)
+}
+
+func (port *slowBridgeReply) Record(ctx context.Context, req asterisk.RecordRequest) error {
+	if port.bridge == "" {
+		port.bridge = req.Bridge
+	}
+	return port.Port.Record(ctx, req)
+}
+
+func (port *slowBridgeReply) AddToBridge(ctx context.Context, bridge asterisk.BridgeID, channel asterisk.ChannelID, opts asterisk.BridgeOptions) error {
+	err := port.Port.AddToBridge(ctx, bridge, channel, opts)
+	if err == nil && bridge == port.bridge {
+		time.Sleep(700 * time.Millisecond)
+	}
+	return err
+}
+
+func TestMixedRecordingEndsBeforeTheNextConversation(t *testing.T) {
+	for _, operation := range []string{"park", "transfer", "join", "merge", "stop_retry"} {
+		t.Run(operation, func(t *testing.T) {
+			t.Parallel()
+			parking := parkSetup(time.Minute)
+			// The recording store keeps extensions by number ids.
+			parking.Extensions = []calls.Extension{
+				{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+				{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+				{ID: "3", Number: "203", Name: "Carol", Devices: []calls.Device{{ID: "c1"}}},
+			}
+			pbx, service := recordingPBXWith(t, parking.Extensions, []recording.RuleRow{{Name: "All", AppliesTo: recording.AppliesServer, Mode: recording.ModeAlways}},
+				func(settings *recording.Settings) { settings.Stereo = false }, func(setup *calls.Setup) {
+					setup.Resolve = parking.Resolve
+					setup.Engine = func(pbx *calls.PBX, config *engine.Config) {
+						parking.Engine(pbx, config)
+						config.Asterisk = &slowBridgeReply{Port: config.Asterisk, failStop: operation == "stop_retry"}
+					}
+				})
+			ctx := pbx.Context()
+			caller, agent := answered(t, pbx)
+			alice, bob, carol := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+			waitSegment(t, pbx, "recording")
+			talk(t, pbx, caller, agent, alice.Tone(), bob.Tone(), 2*time.Second)
+			switch operation {
+			case "park":
+				must(t, agent.Transfer(ctx, "700"))
+				must(t, agent.WaitEnded(ctx))
+				must(t, caller.HearsOtherAudio(ctx))
+				waitSegment(t, pbx, "park")
+				time.Sleep(2 * time.Second)
+				retrieved, err := carol.Dial(ctx, "700")
+				must(t, err)
+				must(t, retrieved.WaitAnswered(ctx))
+			case "transfer", "stop_retry":
+				must(t, agent.Transfer(ctx, "203"))
+				target, err := carol.WaitCall(ctx)
+				must(t, err)
+				must(t, target.Answer(ctx))
+			default:
+				must(t, agent.Hold(ctx))
+				consult, err := bob.Dial(ctx, "203")
+				must(t, err)
+				target, err := carol.WaitCall(ctx)
+				must(t, err)
+				must(t, target.Answer(ctx))
+				must(t, consult.HearsOnly(ctx, carol.Tone()))
+				if operation == "merge" {
+					must(t, pbx.Engine().Merge(ctx, "c1", "c2", "2"))
+					must(t, agent.Resume(ctx))
+				} else {
+					must(t, pbx.Engine().JoinCalls(ctx, "c1", "c2", "2"))
+				}
+			}
+			must(t, caller.Hears(ctx, carol.Tone()))
+			must(t, caller.Hangup(ctx))
+			if operation == "merge" {
+				must(t, agent.Hangup(ctx))
+			}
+			journal, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			var first, park engine.Segment
+			for _, segment := range journal.Segments {
+				if segment.Kind == "recording" && first.RecordingID == "" {
+					first = segment
+				}
+				if segment.Kind == "park" {
+					park = segment
+				}
+			}
+			if operation == "park" && first.EndedAt.After(park.StartedAt) {
+				t.Errorf("recording continued for %v after parking", first.EndedAt.Sub(park.StartedAt))
+			}
+			for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+				row, err := recording.Get(ctx, service.db, first.RecordingID)
+				must(t, err)
+				if row.State == recording.StateReady {
+					audio := channels(t, service, row)
+					if row.DurationMS > first.EndedAt.Sub(first.StartedAt).Milliseconds()+1 {
+						t.Errorf("recording of %v lasts %d ms", first.EndedAt.Sub(first.StartedAt), row.DurationMS)
+					}
+					if len(audio) != 1 {
+						t.Fatalf("expected a mono recording, got %d channels", len(audio))
+					}
+					if !anyHeard(audio[0], bob.Tone()) || anyHeard(audio[0], carol.Tone()) {
+						t.Error("the first recording must include Bob but not Carol")
+					}
+					if operation == "park" && anyHeard(audio[0], calls.MusicOnHoldTones[0]) {
+						t.Error("park music in the conversation")
+					}
+					break
+				}
+				if time.Now().After(deadline) || row.State == recording.StateFailed {
+					t.Fatalf("first recording: %s", row.State)
+				}
+				service.Changed()
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
 }
 
 // recordingSvc is the service with its store.

@@ -203,6 +203,7 @@
  "recording.stopped": "The recording has stopped.",
  "recording.paused": "The recording is paused.",
  "recording.resumed": "The recording continues.",
+ "recording.not_stopped": "The recording could not be stopped. Please try again in a moment.",
  "say.number.0": "zero",
  "say.number.1": "one",
  "say.number.2": "two",

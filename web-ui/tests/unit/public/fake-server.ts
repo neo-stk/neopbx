@@ -76,6 +76,7 @@ export const fail = (status: number, code: string, error = `server says ${code}`
 export const authState = (
 	over: {
 		setup_needed?: boolean;
+		setup_public_url?: boolean;
 		signed_in?: boolean;
 		must_enrol?: boolean;
 		csrf_token?: string;

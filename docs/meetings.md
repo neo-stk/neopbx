@@ -293,7 +293,9 @@ organiser can mute and remove them like everybody else.
 Dial-out (`POST /api/meetings/{id}/dial-out`, "Call a phone…" on the meeting page) is an engine call
 that starts with the room's leg and then dials the number with every rule of the organiser's
 extension: outbound rules, barring, caller ID, limits. Emergency numbers and numbers the rules
-block, bar or cannot route are refused before anything is dialled. Internal numbers work too.
+block, bar or cannot route are refused before anything is dialled. Internal numbers work too; a
+person reached that way whose calls forward to an outside number forwards only what the
+organiser's extension may call itself.
 
 The prompts are the group `meeting` of the catalogue (`meeting.welcome`, `meeting.enter_number`,
 `meeting.enter_passcode`, `meeting.waiting`, ...) in English and German.
