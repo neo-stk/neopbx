@@ -1665,6 +1665,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopFaxStateBusy => 'Printer wordt ingesteld';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name werkt zoals voorheen. Een beheerder stelt hem nog één keer in om een update af te ronden.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Je account mag geen printers toevoegen. Een beheerder kan het één keer toestaan.';
 

@@ -107,6 +107,15 @@ A restore from the console checks the backup, makes the safety backup, prepares 
 restarts the server (exit status 3, which Docker and systemd answer with a start). Everyone signs in
 again.
 
+The last restore on the Backups page, and `last_restore` in `GET /api/backups/status`, is the latest
+one the server tried to swap in, also when it did not go through: `outcome` is `pending` while it
+waits for the restart, `restored`, or `rolled_back` (the server runs on its data from before) or
+`stopped` (the plan and both sets of files are kept and the server does not start). For one that did
+not go through, `error_code` (`restore_interrupted`, `restore_failed`, `restore_commit_unknown`,
+`restore_stopped`) and `error` say why and what to do next, never the backup's data or the database's
+address. For a PostgreSQL restore, `skipped_postgres_lines` counts what it left out by kind and
+`adjusted_postgres_sequences` names the sequences it moved, as the audit entry does.
+
 ## Schedule and retention
 
 The schedule runs in the server: at the set time it makes a `scheduled` backup with the saved
@@ -147,13 +156,19 @@ own name once it is complete.
 neopbx-server backup --passphrase-file /root/neopbx-passphrase --name "Before the update"
 neopbx-server backup list
 neopbx-server restore /var/lib/neopbx/backups/neopbx-20261205-023000-scheduled-1a2b3c.tar --passphrase-file /root/neopbx-passphrase --yes
+neopbx-server restore --status
 ```
 
 `neopbx-server backup` runs while the server runs. `neopbx-server restore` refuses while the server runs, since it swaps the
 data folder; stop the server first, or add `--at-next-start`, which checks and prepares the restore
 and leaves the swap to the server's next start. A server that has accounts needs `--yes`. A backup
 without keys made on another server needs `--secret-file` with that server's `secret`.
-`--passphrase-file -` reads the passphrase from standard input.
+`--passphrase-file -` reads the passphrase from standard input. After a restore it swapped in
+itself, it says what a PostgreSQL restore left out of the backup's database, by kind.
+
+`neopbx-server restore --status` says how the latest restore ended from the data folder alone, so it
+works while the server does not start: restored, with what it left out, or why it did not go
+through and what to do next (exit status 1 then).
 
 The server holds a lock on `DATA_DIR/.lock` while it runs; `restore` takes it, so the two never
 touch the data folder at once.
@@ -209,7 +224,10 @@ log, so restrict access to that log.
 | `/api/backup-targets`, `/{id}`, `/{id}/test` | `neopbx backups target-list`, `target-add`, ... | backup.view, backup.run |
 
 Making a backup and restoring run in the background: the answer is the operation (202), and `GET
-/api/backups/status` says what runs and how the last one ended. One backup or restore runs at a
+/api/backups/status` says what runs and how the last one ended. A backup, also the safety backup of
+a restore, first waits for the conversion of recording transcripts to finish, if one runs: its step
+is then `speech` with `done` and `total` ([speech.md](speech.md)), and it copies the database only
+after it. One backup or restore runs at a
 time. The step-up applies to browser sessions; an API token with the permission needs none (decision
 P26). Every change writes an audit entry (`backup.*`).
 

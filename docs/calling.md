@@ -197,12 +197,19 @@ DIDs, inbound rules and IVR menus that follow them in `schedules.Store.Update`.
   out, where the called number arrives inbound (Request-URI, To, or a header such as
   P-Called-Party-ID) and the provider's own call limit.
 - `call_limit` limits the calls on the trunk, inbound and outbound together; a department's
-  `call_limit` limits that department's calls on it.
+  `call_limit` limits that department's calls on it. They count channels: every leg on the trunk
+  counts, from when the engine takes it in or dials it until it is gone. A call that came in on
+  the trunk and was transferred or forwarded to an outside number through it counts twice; one
+  that went out on another trunk counts once on each. A dialled leg counts for the department of
+  the call it belongs to, an inbound one for its DID's department. A transfer to a ringing outside
+  consultation call is refused before the ringing call ends when no trunk would take the first call
+  without it (#1237), so the person keeps both calls.
 - `GET /api/trunks/{id}/status` answers whether the registration holds (from Asterisk's
   `pjsip show registrations` over the control socket), whether Asterisk reaches the provider, how
-  many calls are up and why the trunk last could not take a call. Reachability is null (unknown)
-  for a trunk whose contacts Asterisk does not qualify (`NonQual` in `pjsip show contacts`), so a
-  registered trunk without OPTIONS never shows as unreachable (#428).
+  many legs are up on it (`calls_up`, counted as above) and why the trunk last could not take a
+  call. Reachability is null (unknown) for a trunk whose contacts Asterisk does not qualify
+  (`NonQual` in `pjsip show contacts`), so a registered trunk without OPTIONS never shows as
+  unreachable (#428).
 
 ### Numbers of the outside world
 

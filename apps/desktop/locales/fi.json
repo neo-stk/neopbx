@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Avaa Faksi-välilehti lähettääksesi tai hylätäksesi ne.",
 	"desktop.fax_quit_waiting_one": "1 tuloste odottaa ja hylätään.",
 	"desktop.fax_quit_waiting_other": "{count} tulostetta odottaa ja hylätään.",
+	"desktop.fax_quit_unknown": "Tulosteita saattaa olla jonossa. Palaa tarkistamaan tulostin tai lopeta ja hylkää tulosteet.",
 	"desktop.fax_quit_back": "Takaisin",
 	"desktop.fax_quit_discard": "Lopeta ja hylkää",
 	"desktop.fax_printout_too_many": "Tulosteessa on yli {max} sivua, enemmän kuin faksissa saa olla.",

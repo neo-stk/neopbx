@@ -186,20 +186,22 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
-On Windows the printer writes into the account's local AppData,
-`%LOCALAPPDATA%\NeoPBX\fax-printer\spool\printout.pdf`, which folder redirection by group
-policy does not move; the printer's folder with its state stays in the roaming AppData where the
-app keeps its data. The program takes the local folder when `--dir` is the app's own folder in
-the account's roaming AppData (also a redirected one). An app started with `--profile` keeps the
-spool in its own folder, and Windows setup refuses it with `state: "failed"` and
-`message: "profile_mismatch"`; Settings says to start NeoPBX without `--profile`. With `--account`
-the program takes the other account's folders from its profile.
+On Windows the printer writes into the local AppData in the account's profile,
+`<profile>\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`, the folder the elevated step
+takes from the profile; folder redirection by group policy does not move it, and where the system's
+known folder for the local AppData was moved elsewhere the printer still writes into the
+profile's. The printer's folder with its state stays in the roaming AppData where the app keeps
+its data. The program takes the local folder when `--dir` is the app's own folder in the
+account's roaming AppData (also a redirected one), or another account's roaming folder, also one
+on a share, given with `--account`. An app started with `--profile` keeps the spool in its own
+folder, and Windows setup refuses it with `state: "failed"` and `message: "profile_mismatch"`;
+Settings says to start NeoPBX without `--profile`, the one case left that gets that message.
 
 A printer set up before the spool moved (its port in the roaming AppData) keeps working as before
 (P140b): the program goes on using it and its old folder until an administrator's step points it
 at the local folder with `Set-Printer -PortName`. The printer itself stays, with its queue and
 whatever waits in it. The program tries that step with the account's own rights at every start,
-which works for an administrator without a prompt; a standard account sees once, in a
+which works for an administrator without a prompt; in both apps a standard account sees once, in a
 notification at the first start after the update, "NeoPBX Fax works as before. An administrator
 sets it up once more to finish an update.", and after that the same sentence in Settings with
 **Set up the printer**, which asks for elevation once. Cancelled, the printer goes on as it was.
@@ -250,7 +252,11 @@ and let go, so the ones after it are not stuck behind it.
 
 Printouts live in the printer program's memory. Quitting NeoPBX while some wait, even if they
 are still being converted, asks first ("2
-printouts are waiting and will be discarded", **Go back** or **Quit and discard**). Signing out of
+printouts are waiting and will be discarded", **Go back** or **Quit and discard**). When the
+printer program cannot say how many wait (a program of another version, or one that does not
+answer), the question says so instead of taking none: "Printouts may be waiting. Go back to check
+the printer or quit and discard them." In the native app a program that does not answer at all
+keeps the app open and says the printer is unavailable. Signing out of
 the last phone system stops new admissions and removes the printer when the account can do so.
 Otherwise the queue stays and new jobs wait in CUPS. The program keeps printouts for the next
 sign-in without asking or discarding. The native app stops the program only after a fresh list
@@ -425,7 +431,7 @@ Electron uses the [web caller's sender](web-caller.md).
 | `neopbx-server/faxprinter` | IPP's encoding with hostile messages; the printer's operations and refusals (no secret, too large, a gzip bomb, another format, bad requests); the loopback server with the secret in the path and as the password, the Host check; the app's channel (its token, pages, TIFF, join, delete); PWG raster in three colour kinds and Apple raster read back pixel for pixel, hostile raster; A4 and Letter on the fax line with the frame at the margins intact, landscape turned upright, the TIFF read by the server's own reader, golden pages (`testdata/golden-pages.json`); CUPS against a fake cupsd on a Unix socket (PeerCred, the queue's address, its account, a second account); the Windows security descriptor and scripts; the state file and its rights; the limits of waiting pages |
 | `apps/desktop/tests/unit/fax-parts.test.ts` | The policy, finding the program, the client of the server's routes |
 | `apps/desktop/tests/unit/fax-handoff.test.ts`, `fax-bridge.test.ts` | Which page gets a printout: one made now opens the sender and brings the window up; ones that waited, also those the print system hands over right after the program started, are only offered; a second one joins when asked; sent or closed lets them go and the next comes; a page that loaded again gets the first one back and the rest wait again; another system, also one in the background, gets nothing; a frame, another origin or another window gets no answer from the main process; the bridge's values checked both ways; a printout not opened said outside the page once per burst; closing the sender keeps its printouts waiting, Discard lets only the waiting ones go; an unreadable printout reported and let go so the next one opens; one navigation listener per window, the page's own unlisten, take and discard only while the window is on screen |
-| `apps/desktop/tests/unit/fax-quit.test.ts`, `session-end.test.ts` | Quitting while printouts wait asks once, with how many, Go back first; at the end of the computer's session nothing is asked, also not for a quit held while asking, and which events count as that end |
+| `apps/desktop/tests/unit/fax-quit.test.ts`, `session-end.test.ts` | Quitting while printouts wait asks once, with how many, Go back first, and with an unknown count when the program cannot say (another version, no answer), never taking it as none; at the end of the computer's session nothing is asked, also not for a quit held while asking, and which events count as that end |
 | `web-ui/tests/unit/fax/printouts.test.ts` | The web caller's side: nothing without the app's bridge, a printout as a TIFF file named without a path, waiting ones said once and opened only when asked, the ids the sender lets go, Discard through the app |
 | CI job `apps`, Linux | `ipptool` with `ipp-1.1.test`, `ipp-2.0.test` and `ipp-everywhere.test` against `neopbx-fax-printer serve`, with sample documents from `faxprinter/testdata/ipp-samples.sh`; `e2e/fax-printer.spec.ts`: the app with the seeded server (its web caller built from the branch) and a fake second system, the printer in a real CUPS, documents printed with `lp`, the web caller's sender driven like a person (pages, a page opened large enough to read and back to the sender, number refused as the server refuses it, a second printout joined, cover page), a printout opening the sender while the web caller shows another tab and the window is in the tray, the fax checked page by page in the server's PDF of it, landscape and Letter, printouts that waited offered and never opened by themselves (right after the printer started, and at sign-in after printing while signed out), the session's SIGTERM and SIGHUP quitting the app at once with a printout open while a question would never be answered, the program ending without the app, a print made meanwhile kept by CUPS and offered at the next start with the held printout said lost, signing out takes the printer away; removing the deb takes the queues out |
 | CI job `desktop-fax`, Windows and macOS | `e2e/fax-installed.spec.ts` with the installed app and the fake phone system of `e2e/fake-pbx.ts`, whose page stands in for the web caller's sender over the same bridge: the printer in the system, a print from Out-Printer or `lp` into the sender and to the system, three printouts joined into one fax, printouts made while the app was closed offered once it runs, a second account of the computer refused, signing out and back in, uninstalling on Windows; on Windows a printer from before pointed at the local folder by an administrator's app at its first start, with a job held in its queue and a printout from the old folder, and a standard account's printer from before that keeps printing into its old folder until the administrator's step moves it with a job waiting |

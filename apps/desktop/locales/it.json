@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Apri la scheda Fax per inviarle o scartarle.",
 	"desktop.fax_quit_waiting_one": "1 stampa è in attesa e verrà scartata.",
 	"desktop.fax_quit_waiting_other": "{count} stampe sono in attesa e verranno scartate.",
+	"desktop.fax_quit_unknown": "Potrebbero esserci stampe in attesa. Torna indietro per controllare la stampante oppure esci e scartale.",
 	"desktop.fax_quit_back": "Torna indietro",
 	"desktop.fax_quit_discard": "Esci e scarta",
 	"desktop.fax_printout_too_many": "La stampa ha più di {max} pagine, più di quante ne possa avere un fax.",

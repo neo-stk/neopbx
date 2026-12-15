@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -97,7 +98,11 @@ type progressState struct {
 	// cancelling are the faxes a person stopped while they ran, with
 	// whoever waits for the result.
 	cancelling map[int64]chan struct{}
-	wake       chan struct{}
+	// cancelAudit is the audit entry of the person who stopped a fax,
+	// written in the same transaction as the fax's end when it ends
+	// cancelled, and not at all when it ends sent or failed (#1557).
+	cancelAudit map[int64]func(*store.Tx) error
+	wake        chan struct{}
 	// hooks are the webhooks of running faxes, in order (runHooks).
 	hooks []hookJob
 }
@@ -106,6 +111,7 @@ func (p *progressState) init() {
 	p.byFax = map[int64]*running{}
 	p.byToken = map[string]*running{}
 	p.cancelling = map[int64]chan struct{}{}
+	p.cancelAudit = map[int64]func(*store.Tx) error{}
 	p.wake = make(chan struct{}, 1)
 }
 

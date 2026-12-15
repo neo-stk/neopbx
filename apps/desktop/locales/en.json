@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Open the Fax tab to send or discard them.",
 	"desktop.fax_quit_waiting_one": "1 printout is waiting and will be discarded.",
 	"desktop.fax_quit_waiting_other": "{count} printouts are waiting and will be discarded.",
+	"desktop.fax_quit_unknown": "Printouts may be waiting. Go back to check the printer or quit and discard them.",
 	"desktop.fax_quit_back": "Go back",
 	"desktop.fax_quit_discard": "Quit and discard",
 	"desktop.fax_printout_too_many": "The printout has more than {max} pages, more than a fax may have.",

@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Mở thẻ Fax để gửi hoặc bỏ chúng.",
 	"desktop.fax_quit_waiting_one": "1 bản in đang chờ và sẽ bị bỏ.",
 	"desktop.fax_quit_waiting_other": "{count} bản in đang chờ và sẽ bị bỏ.",
+	"desktop.fax_quit_unknown": "Có thể có bản in đang chờ. Quay lại để kiểm tra máy in hoặc thoát và bỏ các bản in đó.",
 	"desktop.fax_quit_back": "Quay lại",
 	"desktop.fax_quit_discard": "Thoát và bỏ",
 	"desktop.fax_printout_too_many": "Bản in có hơn {max} trang, nhiều hơn mức một fax được phép.",

@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Deschide fila Fax pentru a le trimite sau a le renunța.",
 	"desktop.fax_quit_waiting_one": "1 imprimare așteaptă și va fi aruncată.",
 	"desktop.fax_quit_waiting_other": "Imprimările în așteptare ({count}) vor fi aruncate.",
+	"desktop.fax_quit_unknown": "Este posibil să existe documente în așteptare. Întoarce-te pentru a verifica imprimanta sau închide aplicația și renunță la ele.",
 	"desktop.fax_quit_back": "Înapoi",
 	"desktop.fax_quit_discard": "Închide și aruncă",
 	"desktop.fax_printout_too_many": "Imprimarea are peste {max} pagini, mai multe decât poate avea un fax.",

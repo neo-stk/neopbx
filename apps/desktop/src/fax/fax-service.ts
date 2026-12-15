@@ -173,16 +173,22 @@ export class FaxService {
 		this.link.stop();
 	}
 
-	async confirmQuit(ask: (count: number) => Promise<boolean>): Promise<boolean> {
+	async confirmQuit(ask: (count: number | null) => Promise<boolean>): Promise<boolean> {
 		this.quitting = true;
 		this.clearResumeRetry();
 		if (this.resumeAttempt) await this.resumeAttempt;
 		if (!this.link.running) return true;
+		let counts: { listed: number; pending: number } | null = null;
 		try {
-			const { listed, pending } = await this.link.quit('pause');
-			if (listed + pending === 0) return true;
-			if (await ask(listed + pending)) {
-				await this.link.quit('discard');
+			counts = await this.link.quit('pause');
+		} catch (err) {
+			// The program did not answer, or answers as another version does: how many wait is not known, not none
+			this.d.warn('fax.quit_failed', (err as Error).message.slice(0, 200));
+		}
+		try {
+			if (counts && counts.listed + counts.pending === 0) return true;
+			if (await ask(counts ? counts.listed + counts.pending : null)) {
+				if (counts) await this.link.quit('discard');
 				return true;
 			}
 		} catch (err) {

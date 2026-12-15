@@ -292,6 +292,39 @@ it('asks about listed and converting jobs from the paused program and resumes on
 	expect(apply).toHaveBeenCalledExactlyOnceWith(true, false);
 });
 
+// #1652: a printer program of another version (no quit route, 404) or one that does not answer
+// leaves the count unknown: the app asks with that, and the person can quit or go back
+it.each([
+	['another version', 'Could not pause the printer: HTTP 404'],
+	['no answer', 'fetch failed']
+])('asks with an unknown count when the program cannot pause (%s)', async (_name, message) => {
+	const { state, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	const actions: string[] = [];
+	service['link'].quit = async (action) => {
+		actions.push(action);
+		if (action === 'pause') throw new Error(message);
+		return { listed: 0, pending: 0 };
+	};
+	const ask = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+	expect(await service.confirmQuit(ask)).toBe(false);
+	expect(ask).toHaveBeenLastCalledWith(null);
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(ask).toHaveBeenLastCalledWith(null);
+	expect(actions.filter((a) => a === 'discard')).toEqual([]);
+});
+
+it('quits without asking when a program of the same version says nothing waits', async () => {
+	const { state, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	service['link'].quit = async () => ({ listed: 0, pending: 0 });
+	const ask = vi.fn();
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(ask).not.toHaveBeenCalled();
+});
+
 it('stays not ready after Go back until the program acknowledges resume', async () => {
 	vi.useFakeTimers();
 	const { state, service } = fixture();

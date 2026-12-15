@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "افتح علامة تبويب الفاكس لإرسالها أو تجاهلها.",
 	"desktop.fax_quit_waiting_one": "مطبوعة واحدة تنتظر وسيتم تجاهلها.",
 	"desktop.fax_quit_waiting_other": "{count} مطبوعات تنتظر وسيتم تجاهلها.",
+	"desktop.fax_quit_unknown": "قد تكون هناك مطبوعات قيد الانتظار. ارجع للتحقق من الطابعة أو اخرج وتجاهل المطبوعات.",
 	"desktop.fax_quit_back": "رجوع",
 	"desktop.fax_quit_discard": "إنهاء وتجاهل",
 	"desktop.fax_printout_too_many": "تحتوي المطبوعة على أكثر من {max} صفحة، أكثر مما يسمح به الفاكس.",

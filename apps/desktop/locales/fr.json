@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Ouvrez l'onglet Fax pour les envoyer ou les supprimer.",
 	"desktop.fax_quit_waiting_one": "1 impression est en attente et sera supprimée.",
 	"desktop.fax_quit_waiting_other": "{count} impressions sont en attente et seront supprimées.",
+	"desktop.fax_quit_unknown": "Des impressions sont peut-être en attente. Revenez en arrière pour vérifier l’imprimante ou quittez pour les supprimer.",
 	"desktop.fax_quit_back": "Revenir",
 	"desktop.fax_quit_discard": "Quitter et supprimer",
 	"desktop.fax_printout_too_many": "L'impression a plus de {max} pages, plus qu'un fax ne peut en avoir.",

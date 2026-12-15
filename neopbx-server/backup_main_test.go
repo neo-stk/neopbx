@@ -161,8 +161,13 @@ func TestPostgresRestoreKeepsLegacyPlansAndBothFileSets(t *testing.T) {
 		lock.Release()
 		after := restoreFiles(t, dir)
 		delete(after, filepath.Join(dir, backup.LockFile))
+		// The start says how the restore ended (#1645) and changes nothing else
+		delete(after, filepath.Join(dir, "restore", "attempt.json"))
 		if err == nil || !strings.Contains(err.Error(), "attempt") || !maps.Equal(before, after) {
 			t.Error("startup must stop and keep both file sets and the plan without an attempt ID")
+		}
+		if a := backup.LastAttempt(dir); a == nil || a.Outcome != "stopped" || a.Code != "restore_stopped" {
+			t.Errorf("the stopped restore's attempt: %+v", a)
 		}
 	}
 }

@@ -1657,6 +1657,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxStateBusy => 'Nastavuje se tiskárna';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name funguje jako dřív. Správce ho jednou znovu nastaví, aby dokončil aktualizaci.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.';
 
   @override

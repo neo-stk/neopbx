@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Åpne Faks-fanen for å sende eller forkaste dem.",
 	"desktop.fax_quit_waiting_one": "1 utskrift venter og blir forkastet.",
 	"desktop.fax_quit_waiting_other": "{count} utskrifter venter og blir forkastet.",
+	"desktop.fax_quit_unknown": "Det kan være utskrifter i kø. Gå tilbake og sjekk skriveren, eller avslutt og forkast dem.",
 	"desktop.fax_quit_back": "Gå tilbake",
 	"desktop.fax_quit_discard": "Avslutt og forkast",
 	"desktop.fax_printout_too_many": "Utskriften har mer enn {max} sider, flere enn en faks kan ha.",
