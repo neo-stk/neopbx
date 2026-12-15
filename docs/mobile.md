@@ -1416,11 +1416,13 @@ turn the printer off in Settings.
   that point to this install), and an MSI (WiX 5) for roll-out that puts it in
   `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
-  (`Server`), which only administrators can write. The app reads it at every start
-  (`readMachineServer`), however it is started, and sets the phone system up on the first start;
-  the sign-in screen says the administrator set it, as for the policy file. A policy file's server
-  wins over it, and it wins over `--server=`; plain http is not taken. Uninstalling the MSI takes
-  the value away. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
+  (`Server`), which only administrators can write. The app reads it at every start with
+  Windows' own `reg.exe` by its full path (`readMachineServer`), however it is started, and sets
+  the phone system up on the first start; the sign-in screen says the administrator set it, as for
+  the policy file. A policy file's server wins over it, and it wins over `--server=`. It is read as
+  the sign-in reads an address: plain http, credentials or a query are refused, and the
+  diagnostics say "MSI server: refused". A newer MSI without `SERVER=` keeps the value the computer
+  has; uninstalling the MSI takes it away. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
 - macOS (`tool/package_macos.sh`): a disk image with `NeoPBX.app` (both processor types) and a
   link to Applications. Its `package-kind` (`dmg`) is next to the program inside the app, which is
   then signed again ad hoc, for no developer ID: a downloaded copy needs the owner's signature and
@@ -1431,7 +1433,8 @@ turn the printer off in Settings.
   the same way; the rpm is installed and removed with dnf on Fedora. On Windows it installs the
   installer silently, checks Apps & features and starts the app with a folder of its own, then
   uninstalls it; it installs the MSI with a preset server, checks the value in `HKLM`, starts the
-  app and removes the MSI, the value too, nothing left behind.
+  app, upgrades to an MSI one version newer without `SERVER=` and checks the value stayed, and
+  removes the MSI, the value too, nothing left behind.
   The macOS job `desktop-app-macos` does the same with the disk image: copies its app to
   Applications, checks its kind and signature, starts it as a new person and deletes it. On the way
   it sends the app the quit event (`tool/quit_event.swift`): a plain one is answered as cancelled

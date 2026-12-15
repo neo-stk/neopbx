@@ -299,7 +299,7 @@ Future<ProviderContainer> pumpApp(
     // widget test's clock does not wait for (tests that need one override it).
     policyReaderProvider.overrideWithValue(() async => PolicyFile.none),
     // No MSI on a test host: the real `reg` is not asked.
-    machineServerProvider.overrideWith((ref) async => null),
+    machineServerProvider.overrideWith((ref) async => (server: null, refused: false)),
   ];
   final explicit = {for (final o in overrides) o.origin};
   final container = ProviderContainer(

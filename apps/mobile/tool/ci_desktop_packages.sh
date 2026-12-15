@@ -226,6 +226,16 @@ windows() {
   preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
   grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI did not keep the preset server: $preset"
   start "$program_files/neopbx.exe" MSI
+  # A newer MSI without SERVER (an administrator's roll-out of the update) keeps the preset server
+  local next next_msi
+  next="${version%.*}.$((${version##*.} + 1))"
+  bash tool/package_windows.sh "$next" >/dev/null
+  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
+  code="$(ask_windows "(Start-Process msiexec -ArgumentList '/i','$(cygpath -w "$next_msi")','/qn' -Wait -PassThru).ExitCode")"
+  [ "${code//[$'\r\n ']/}" = 0 ] || fail "the upgrade to $next ended with $code"
+  preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the upgrade without SERVER lost the preset server: $preset"
+  msi="$next_msi"
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"

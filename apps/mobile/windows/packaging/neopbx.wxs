@@ -4,7 +4,8 @@
   C:\Program Files\NeoPBX and a Start menu entry for everyone. With SERVER it
   writes that phone system under HKLM\SOFTWARE\NeoPBX ("Server"), which only
   administrators can change; the app sets it up on its first start, however
-  it is started (a policy file's server wins):
+  it is started (a policy file's server wins). A newer MSI without SERVER
+  keeps the server the computer has:
 
     msiexec /i neopbx-desktop-X.Y.Z-windows-x64.msi /qn SERVER=https://pbx.example.com
 
@@ -20,8 +21,14 @@
     <Property Id="ARPPRODUCTICON" Value="NeoPBX.ico" />
     <Property Id="ARPNOMODIFY" Value="1" />
 
-    <!-- The phone system to preset, kept where the app reads it at every start. -->
+    <!-- The phone system to preset, kept where the app reads it at every start. An upgrade or a
+         repair without SERVER keeps the one the computer has: it is read before the old version
+         goes, and written again by the new one. -->
     <Property Id="SERVER" Secure="yes" />
+    <Property Id="SERVER_KEPT" Secure="yes">
+      <RegistrySearch Id="KeptServer" Root="HKLM" Key="SOFTWARE\NeoPBX" Name="Server" Type="raw" Bitness="always64" />
+    </Property>
+    <SetProperty Id="SERVER" Value="[SERVER_KEPT]" After="AppSearch" Sequence="both" Condition="NOT SERVER AND SERVER_KEPT" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NeoPBX">
