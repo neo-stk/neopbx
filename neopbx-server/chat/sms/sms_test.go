@@ -148,11 +148,8 @@ func TestSevenWebhooksAreSignedFreshAndOnce(t *testing.T) {
 }
 
 func TestTheTestProviderNeedsATestStackDatabase(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		sealer, err := auth.NewSealerFor("0123456789abcdef0123456789abcdef", "neopbx sms keys")
 		if err != nil {
 			t.Fatal(err)

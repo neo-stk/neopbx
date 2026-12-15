@@ -30,10 +30,7 @@ func testConfig(t *testing.T) *config.Config {
 }
 
 func eachDB(t *testing.T, fn func(t *testing.T, db *store.DB)) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		if _, err := db.Migrate(context.Background()); err != nil {
-			t.Fatal(err)
-		}
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		fn(t, db)
 	})
 }

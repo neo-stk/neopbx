@@ -31,7 +31,7 @@ import (
 //	Bob logged out by the system at 11:00, a change in Sales at 09:30 and
 //	a login the evening before (22:30 UTC on Sunday, before the Berlin day).
 func TestReportsOverCallbacksMenusAndTheAuditLogCountWhatWasWritten(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		seed(t, db, played{})
 		ctx := context.Background()
 		at := func(s string) time.Time {
