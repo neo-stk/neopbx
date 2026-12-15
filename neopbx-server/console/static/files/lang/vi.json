@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Chữ ký webhook không khớp.",
     "chat_webhook_unknown": "Địa chỉ webhook này không xác định.",
     "claim_invalid": "Tên claim gồm 1 đến 100 chữ cái, chữ số, dấu chấm, dấu hai chấm, gạch chéo, gạch nối hoặc gạch dưới.",
+    "click_to_call_dial_code": "Nhấp để gọi chỉ gọi số điện thoại. Số có * hoặc # là mã quay số: hãy bấm trên điện thoại của bạn.",
     "client_id_required": "Nhập ID ứng dụng khách mà nhà cung cấp đã đưa.",
     "client_invalid": "ID hoặc loại ứng dụng khách không hợp lệ.",
     "clock_invalid": "Đồng hồ là 12 giờ, 24 giờ hoặc tự động.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Thêm biến",
     "added_done": "Đã thêm {name} trên số {number}.",
     "added_node": "Đã thêm {name}.",
+    "all_queues": "Mọi hàng đợi của họ",
     "apply": "Áp dụng",
     "back_to_list": "Tất cả luồng cuộc gọi",
     "behaviour": "Hành vi",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Sau cuộc gọi",
       "destination": "Một đích",
+      "login": "Đăng nhập",
+      "logout": "Đăng xuất",
       "no": "Không ghi âm cuộc trò chuyện",
       "now": "Bây giờ",
       "number": "Một số",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Cuộc gọi đi đâu khi luồng thất bại hoặc chạm giới hạn.",
     "fallback_none": "Báo dịch vụ không khả dụng và gác máy",
     "field": {
+      "action": "Việc cần làm",
       "assignments": "Biến cần đặt",
       "beep": "Tiếng bíp trước khi ghi âm",
       "body": "Nội dung",
@@ -2351,6 +2356,7 @@
       "next": "Tiếp",
       "no_match": "Không khớp",
       "nobody": "Không ai đăng nhập",
+      "not_agent": "Không phải nhân viên ở đó",
       "not_found": "Không tìm thấy",
       "ok": "OK",
       "open": "Mở cửa",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Một luồng được xuất từ máy chủ này hoặc máy chủ khác.",
     "story": {
       "add": {
+        "agent_login": "Đăng nhập hoặc đăng xuất người gọi khỏi hàng đợi",
         "chat_post": "Viết vào trò chuyện nhóm",
         "condition": "Kiểm tra điều gì đó",
         "date_time": "Kiểm tra ngày và giờ",
@@ -2473,6 +2480,10 @@
       "add_after": "Thêm bước phía sau",
       "add_after_step": "Thêm bước sau {step}",
       "add_here": "Thêm bước tại đây",
+      "agent_login": "Đăng nhập người gọi vào hàng đợi {name}",
+      "agent_login_all": "Đăng nhập người gọi vào mọi hàng đợi của họ",
+      "agent_logout": "Đăng xuất người gọi khỏi hàng đợi {name}",
+      "agent_logout_all": "Đăng xuất người gọi khỏi mọi hàng đợi của họ",
       "branch_of": "(sau: {step})",
       "change": {
         "added": "Đã thêm: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Trình tự",
       "way": {
         "after_call": "sau cuộc gọi, nếu phía bên kia gác máy trước",
+        "agent_done": "nếu họ là nhân viên ở đó",
         "available": "nếu có nhân viên rảnh",
         "break": "trong giờ nghỉ",
         "busy": "nếu tất cả nhân viên đều bận",
@@ -2639,6 +2651,7 @@
         "next": "sau đó",
         "no_match": "nếu không khớp",
         "nobody": "nếu không nhân viên nào đăng nhập",
+        "not_agent": "nếu họ không phải nhân viên ở đó",
         "not_found": "nếu không tìm thấy",
         "ok": "nếu có trả lời",
         "open": "khi mở cửa",
@@ -2720,6 +2733,7 @@
     "trace_node": "Thành phần",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Đăng nhập nhân viên",
       "chat_post": "Tin trong trò chuyện nhóm",
       "condition": "Điều kiện",
       "date_time": "Ngày và giờ",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Sự kiện webhook"
     },
     "type_about": {
+      "agent_login": "Đăng nhập hoặc đăng xuất máy nhánh đang gọi khỏi hàng đợi, giống mã nhân viên.",
       "chat_post": "Viết một tin vào trò chuyện nhóm của phòng ban của luồng.",
       "condition": "Đi theo nhánh đầu tiên có điều kiện đúng, nếu không thì đầu ra cuối.",
       "date_time": "Kiểm tra ngày, giờ của cuộc gọi và số được gọi.",

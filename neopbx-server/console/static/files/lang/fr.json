@@ -370,6 +370,7 @@
     "chat_webhook_signature": "La signature du webhook ne correspond pas.",
     "chat_webhook_unknown": "Cette adresse de webhook est inconnue.",
     "claim_invalid": "Un nom de claim compte 1 à 100 lettres, chiffres, points, deux-points, barres obliques, tirets ou traits de soulignement.",
+    "click_to_call_dial_code": "Le clic pour appeler ne compose que des numéros de téléphone. Un numéro avec * ou # est un code de numérotation : composez-le sur votre téléphone.",
     "client_id_required": "Saisissez l'ID client fourni par le fournisseur.",
     "client_invalid": "L'identifiant ou le type du client n'est pas valide.",
     "clock_invalid": "L'horloge est sur 12 heures, 24 heures ou automatique.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Ajouter une variable",
     "added_done": "{name} sur {number} ajouté.",
     "added_node": "{name} ajouté.",
+    "all_queues": "Toutes ses files",
     "apply": "Appliquer",
     "back_to_list": "Tous les flux d'appels",
     "behaviour": "Comportement",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Après l'appel",
       "destination": "Une destination",
+      "login": "Se connecter",
+      "logout": "Se déconnecter",
       "no": "Ne pas enregistrer la conversation",
       "now": "Maintenant",
       "number": "Un numéro",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Où va l'appel quand le flux échoue ou atteint une limite.",
     "fallback_none": "Dire que le service n'est pas disponible et raccrocher",
     "field": {
+      "action": "Que faire",
       "assignments": "Variables à définir",
       "beep": "Bip avant l'enregistrement",
       "body": "Corps",
@@ -2351,6 +2356,7 @@
       "next": "Suivant",
       "no_match": "Aucune correspondance",
       "nobody": "Personne de connecté",
+      "not_agent": "Pas agent de cette file",
       "not_found": "Introuvable",
       "ok": "OK",
       "open": "Ouvert",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Un flux exporté de ce serveur ou d'un autre.",
     "story": {
       "add": {
+        "agent_login": "Connecter l'appelant à une file ou l'en déconnecter",
         "chat_post": "Écrire dans le chat d'équipe",
         "condition": "Vérifier quelque chose",
         "date_time": "Vérifier la date et l'heure",
@@ -2473,6 +2480,10 @@
       "add_after": "Ajouter une étape après",
       "add_after_step": "Ajouter une étape après {step}",
       "add_here": "Ajouter une étape ici",
+      "agent_login": "Connecter l'appelant à la file {name}",
+      "agent_login_all": "Connecter l'appelant à toutes ses files",
+      "agent_logout": "Déconnecter l'appelant de la file {name}",
+      "agent_logout_all": "Déconnecter l'appelant de toutes ses files",
       "branch_of": "(après : {step})",
       "change": {
         "added": "Ajouté : {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Déroulé",
       "way": {
         "after_call": "après l'appel, si l'autre côté raccroche en premier",
+        "agent_done": "s'il est agent de cette file",
         "available": "si un agent est libre",
         "break": "pendant une pause",
         "busy": "si tous les agents sont occupés",
@@ -2639,6 +2651,7 @@
         "next": "ensuite",
         "no_match": "si cela ne correspond pas",
         "nobody": "si aucun agent n'est connecté",
+        "not_agent": "s'il n'est pas agent de cette file",
         "not_found": "si introuvable",
         "ok": "s'il répond",
         "open": "si ouvert",
@@ -2720,6 +2733,7 @@
     "trace_node": "Composant",
     "trace_port": "{port} :",
     "type": {
+      "agent_login": "Connexion de l'agent",
       "chat_post": "Message dans le chat d'équipe",
       "condition": "Condition",
       "date_time": "Date et heure",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Événement webhook"
     },
     "type_about": {
+      "agent_login": "Connecte le poste appelant à une file d'attente ou l'en déconnecte, comme les codes agent.",
       "chat_post": "Publie un message dans le chat d'équipe du service du scénario.",
       "condition": "Prend la première branche dont la condition est vraie, sinon la dernière sortie.",
       "date_time": "Vérifie le jour et l'heure de l'appel, et le numéro composé.",

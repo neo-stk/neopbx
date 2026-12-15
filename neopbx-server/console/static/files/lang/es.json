@@ -370,6 +370,7 @@
     "chat_webhook_signature": "La firma del webhook no coincide.",
     "chat_webhook_unknown": "Esta dirección de webhook no es conocida.",
     "claim_invalid": "Un nombre de claim tiene de 1 a 100 letras, dígitos, puntos, dos puntos, barras, guiones o guiones bajos.",
+    "click_to_call_dial_code": "Clic para llamar solo marca números de teléfono. Un número con * o # es un código de marcación: márcalo en tu teléfono.",
     "client_id_required": "Introduce el ID de cliente que te dio el proveedor.",
     "client_invalid": "El identificador o el tipo del cliente no es válido.",
     "clock_invalid": "El reloj es de 12 horas, 24 horas o automático.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Añadir variable",
     "added_done": "{name} en {number} añadido.",
     "added_node": "{name} añadido.",
+    "all_queues": "Todas sus colas",
     "apply": "Aplicar",
     "back_to_list": "Todos los flujos de llamadas",
     "behaviour": "Comportamiento",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Después de la llamada",
       "destination": "Un destino",
+      "login": "Iniciar sesión",
+      "logout": "Cerrar sesión",
       "no": "No grabar la conversación",
       "now": "Ahora",
       "number": "Un número",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Adónde va la llamada cuando el flujo falla o llega a un límite.",
     "fallback_none": "Decir que el servicio no está disponible y colgar",
     "field": {
+      "action": "Qué hacer",
       "assignments": "Variables que definir",
       "beep": "Pitido antes de grabar",
       "body": "Cuerpo",
@@ -2351,6 +2356,7 @@
       "next": "Siguiente",
       "no_match": "Sin coincidencia",
       "nobody": "Nadie conectado",
+      "not_agent": "No es agente allí",
       "not_found": "No encontrado",
       "ok": "OK",
       "open": "Abierto",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Un flujo exportado de este u otro servidor.",
     "story": {
       "add": {
+        "agent_login": "Iniciar o cerrar la sesión de quien llama en una cola",
         "chat_post": "Escribir en el chat de equipo",
         "condition": "Comprobar algo",
         "date_time": "Comprobar la fecha y la hora",
@@ -2473,6 +2480,10 @@
       "add_after": "Añadir paso después",
       "add_after_step": "Añadir paso después de {step}",
       "add_here": "Añadir paso aquí",
+      "agent_login": "Iniciar la sesión de quien llama en la cola {name}",
+      "agent_login_all": "Iniciar la sesión de quien llama en todas sus colas",
+      "agent_logout": "Cerrar la sesión de quien llama en la cola {name}",
+      "agent_logout_all": "Cerrar la sesión de quien llama en todas sus colas",
       "branch_of": "(después de: {step})",
       "change": {
         "added": "Añadido: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Recorrido",
       "way": {
         "after_call": "después de la llamada, si el otro lado cuelga primero",
+        "agent_done": "si es agente allí",
         "available": "si hay un agente libre",
         "break": "en una pausa",
         "busy": "si todos los agentes están ocupados",
@@ -2639,6 +2651,7 @@
         "next": "después",
         "no_match": "si no coincide",
         "nobody": "si no hay ningún agente conectado",
+        "not_agent": "si no es agente allí",
         "not_found": "si no se encuentra",
         "ok": "si responde",
         "open": "si está abierto",
@@ -2720,6 +2733,7 @@
     "trace_node": "Componente",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Inicio de sesión del agente",
       "chat_post": "Mensaje en el chat de equipo",
       "condition": "Condición",
       "date_time": "Fecha y hora",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Evento de webhook"
     },
     "type_about": {
+      "agent_login": "Inicia o cierra la sesión de la extensión que llama en una cola, como los códigos de agente.",
       "chat_post": "Publica un mensaje en el chat de equipo del departamento del flujo.",
       "condition": "Toma la primera rama cuya condición sea verdadera; si no, la última salida.",
       "date_time": "Comprueba el día y la hora de la llamada, y el número marcado.",

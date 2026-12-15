@@ -45,7 +45,7 @@
 		},
 		{
 			key: 'callflows.story.group.keep',
-			types: ['tag_call', 'show_caller_as', 'record_call', 'set', 'extension_status', 'log']
+			types: ['tag_call', 'show_caller_as', 'record_call', 'agent_login', 'set', 'extension_status', 'log']
 		}
 	];
 

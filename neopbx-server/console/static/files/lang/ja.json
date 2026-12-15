@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Webhook の署名が一致しません。",
     "chat_webhook_unknown": "この Webhook アドレスは不明です。",
     "claim_invalid": "クレーム名は 1〜100 文字の英字、数字、ピリオド、コロン、スラッシュ、ハイフン、アンダースコアです。",
+    "click_to_call_dial_code": "クリック発信は電話番号だけを発信します。* や # を含む番号はダイヤルコードです。電話機でダイヤルしてください。",
     "client_id_required": "プロバイダーから受け取ったクライアント ID を入力してください。",
     "client_invalid": "クライアントの ID または種類が無効です。",
     "clock_invalid": "時計は 12 時間制、24 時間制、自動のいずれかです。",
@@ -2099,6 +2100,7 @@
     "add_variable": "変数を追加",
     "added_done": "{number} に {name} を追加しました。",
     "added_node": "{name} を追加しました。",
+    "all_queues": "所属するすべてのキュー",
     "apply": "適用",
     "back_to_list": "すべてのコールフロー",
     "behaviour": "動作",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "通話の後",
       "destination": "宛先",
+      "login": "ログイン",
+      "logout": "ログアウト",
       "no": "会話を録音しない",
       "now": "今すぐ",
       "number": "番号",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "フローが失敗したり上限に達したりしたときの通話の行き先。",
     "fallback_none": "サービスを利用できないと伝えて切断する",
     "field": {
+      "action": "行うこと",
       "assignments": "設定する変数",
       "beep": "録音前にビープ音",
       "body": "本文",
@@ -2351,6 +2356,7 @@
       "next": "次へ",
       "no_match": "一致なし",
       "nobody": "誰もログインしていない",
+      "not_agent": "そこではエージェントではない",
       "not_found": "見つからない",
       "ok": "OK",
       "open": "営業中",
@@ -2441,6 +2447,7 @@
     "start_import_about": "このサーバーまたは別のサーバーからエクスポートしたフロー。",
     "story": {
       "add": {
+        "agent_login": "発信者をキューにログインまたはログアウトさせる",
         "chat_post": "チームチャットに書く",
         "condition": "条件を確認する",
         "date_time": "日付と時刻を確認する",
@@ -2473,6 +2480,10 @@
       "add_after": "後にステップを追加",
       "add_after_step": "{step} の後にステップを追加",
       "add_here": "ここにステップを追加",
+      "agent_login": "発信者をキュー {name} にログインさせる",
+      "agent_login_all": "発信者を所属するすべてのキューにログインさせる",
+      "agent_logout": "発信者をキュー {name} からログアウトさせる",
+      "agent_logout_all": "発信者を所属するすべてのキューからログアウトさせる",
       "branch_of": "(次の後: {step})",
       "change": {
         "added": "追加: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "流れ",
       "way": {
         "after_call": "通話の後、相手が先に電話を切ったら",
+        "agent_done": "そこでエージェントの場合",
         "available": "担当者が空いていれば",
         "break": "休憩中",
         "busy": "担当者が全員対応中なら",
@@ -2639,6 +2651,7 @@
         "next": "次に",
         "no_match": "当てはまらなければ",
         "nobody": "誰もログインしていなければ",
+        "not_agent": "そこでエージェントでない場合",
         "not_found": "見つからなければ",
         "ok": "応答があれば",
         "open": "営業時間内",
@@ -2720,6 +2733,7 @@
     "trace_node": "コンポーネント",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "エージェントのログイン",
       "chat_post": "チームチャットへの投稿",
       "condition": "条件",
       "date_time": "日付と時刻",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Webhook イベント"
     },
     "type_about": {
+      "agent_login": "かけてきた内線をキューにログインまたはログアウトさせます。エージェントコードと同じです。",
       "chat_post": "フローの部署のチームチャットにメッセージを書き込みます。",
       "condition": "条件が真になる最初の分岐に進み、該当がなければ最後の出力に進みます。",
       "date_time": "通話の曜日と時刻、着信番号を確認します。",

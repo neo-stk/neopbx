@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Semnătura webhookului nu se potrivește.",
     "chat_webhook_unknown": "Această adresă de webhook este necunoscută.",
     "claim_invalid": "Un nume de claim are între 1 și 100 de litere, cifre, puncte, două puncte, bare oblice, cratime sau liniuțe de subliniere.",
+    "click_to_call_dial_code": "Clic pentru apel formează doar numere de telefon. Un număr cu * sau # este un cod de apelare: formează-l pe telefon.",
     "client_id_required": "Introdu ID-ul de client primit de la furnizor.",
     "client_invalid": "ID-ul sau tipul clientului nu este valid.",
     "clock_invalid": "Ceasul este de 12 ore, 24 de ore sau automat.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Adaugă variabilă",
     "added_done": "{name} pe {number} adăugat.",
     "added_node": "{name} adăugat.",
+    "all_queues": "Toate cozile sale",
     "apply": "Aplică",
     "back_to_list": "Toate fluxurile de apeluri",
     "behaviour": "Comportament",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "După apel",
       "destination": "O destinație",
+      "login": "Autentificare",
+      "logout": "Deconectare",
       "no": "Nu înregistra conversația",
       "now": "Acum",
       "number": "Un număr",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Unde merge apelul când fluxul eșuează sau atinge o limită.",
     "fallback_none": "Spune că serviciul nu e disponibil și închide",
     "field": {
+      "action": "Ce se face",
       "assignments": "Variabile de setat",
       "beep": "Bip înainte de înregistrare",
       "body": "Conținut",
@@ -2351,6 +2356,7 @@
       "next": "Următorul",
       "no_match": "Nicio potrivire",
       "nobody": "Nimeni conectat",
+      "not_agent": "Nu este agent acolo",
       "not_found": "Negăsit",
       "ok": "OK",
       "open": "Deschis",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Un flux exportat de pe acest server sau de pe altul.",
     "story": {
       "add": {
+        "agent_login": "Autentificați sau deconectați apelantul într-o coadă",
         "chat_post": "Scrie în chatul de echipă",
         "condition": "Verifică ceva",
         "date_time": "Verifică data și ora",
@@ -2473,6 +2480,10 @@
       "add_after": "Adaugă pas după",
       "add_after_step": "Adaugă pas după {step}",
       "add_here": "Adaugă pas aici",
+      "agent_login": "Autentificați apelantul în coada {name}",
+      "agent_login_all": "Autentificați apelantul în toate cozile sale",
+      "agent_logout": "Deconectați apelantul din coada {name}",
+      "agent_logout_all": "Deconectați apelantul din toate cozile sale",
       "branch_of": "(după: {step})",
       "change": {
         "added": "Adăugat: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Desfășurare",
       "way": {
         "after_call": "după apel, dacă cealaltă parte închide prima",
+        "agent_done": "dacă este agent acolo",
         "available": "dacă un agent e liber",
         "break": "în pauză",
         "busy": "dacă toți agenții sunt ocupați",
@@ -2639,6 +2651,7 @@
         "next": "apoi",
         "no_match": "dacă nu se potrivește",
         "nobody": "dacă niciun agent nu e conectat",
+        "not_agent": "dacă nu este agent acolo",
         "not_found": "dacă nu e găsit",
         "ok": "dacă răspunde",
         "open": "când e deschis",
@@ -2720,6 +2733,7 @@
     "trace_node": "Componentă",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Autentificarea agentului",
       "chat_post": "Mesaj în chatul de echipă",
       "condition": "Condiție",
       "date_time": "Dată și oră",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Eveniment webhook"
     },
     "type_about": {
+      "agent_login": "Autentifică interiorul care sună într-o coadă sau îl deconectează, ca și codurile de agent.",
       "chat_post": "Scrie un mesaj în chatul de echipă al departamentului fluxului.",
       "condition": "Ia prima ramură a cărei condiție e adevărată, altfel ultima ieșire.",
       "date_time": "Verifică ziua și ora apelului și numărul format.",

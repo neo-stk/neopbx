@@ -104,8 +104,31 @@ func TestCallMyPhoneRingsAndHoldsOneTrialAtATime(t *testing.T) {
 			t.Fatalf("a trial with no phone online: %d %s", a.status, a.raw)
 		}
 		devices(true)
-		callMe().want(t, 200, "trial once the phone is back")
+		third := callMe().want(t, 200, "trial once the phone is back").data()["call_id"].(string)
 		ringing(true)
+		// The person's own trial is their own call (P147a)
+		var handedOn bool
+		if err := svc.WithCall(context.Background(), third, func(c *engine.Call) error { handedOn = c.HandedOn(); return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if handedOn {
+			t.Error("Call my phone is not the person's own call")
+		}
+		phone.HangUp()
+		ringing(false)
+		gone(third)
+		// An API token's "Call my phone" is not the person's own call,
+		// also a full token of their account (P147a)
+		script := s.client("192.0.2.71")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		fourth := script.do("POST", "/api/call-flows/"+flow+"/call-me", nil).want(t, 200, "trial by a token").data()["call_id"].(string)
+		ringing(true)
+		if err := svc.WithCall(context.Background(), fourth, func(c *engine.Call) error { handedOn = c.HandedOn(); return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if !handedOn {
+			t.Error("a token's Call my phone counts as the person's own call")
+		}
 		phone.HangUp()
 	})
 }

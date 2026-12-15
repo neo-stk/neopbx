@@ -370,6 +370,7 @@
     "chat_webhook_signature": "De handtekening van de webhook klopt niet.",
     "chat_webhook_unknown": "Dit webhookadres is onbekend.",
     "claim_invalid": "Een claimnaam heeft 1 tot 100 letters, cijfers, punten, dubbele punten, schuine strepen, streepjes of liggende streepjes.",
+    "click_to_call_dial_code": "Klik om te bellen belt alleen telefoonnummers. Een nummer met * of # is een kiescode: kies die op je telefoon.",
     "client_id_required": "Vul de client-ID in die je van de provider kreeg.",
     "client_invalid": "De id of het soort van de client is niet geldig.",
     "clock_invalid": "De klok is 12 uur, 24 uur of automatisch.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Variabele toevoegen",
     "added_done": "{name} op {number} toegevoegd.",
     "added_node": "{name} toegevoegd.",
+    "all_queues": "Al zijn wachtrijen",
     "apply": "Toepassen",
     "back_to_list": "Alle belstromen",
     "behaviour": "Gedrag",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Na het gesprek",
       "destination": "Een bestemming",
+      "login": "Aanmelden",
+      "logout": "Afmelden",
       "no": "Gesprek niet opnemen",
       "now": "Nu",
       "number": "Een nummer",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Waar het gesprek heen gaat als de stroom mislukt of een grens bereikt.",
     "fallback_none": "Zeggen dat de dienst niet beschikbaar is en ophangen",
     "field": {
+      "action": "Wat te doen",
       "assignments": "Te zetten variabelen",
       "beep": "Pieptoon voor de opname",
       "body": "Inhoud",
@@ -2351,6 +2356,7 @@
       "next": "Volgende",
       "no_match": "Geen overeenkomst",
       "nobody": "Niemand aangemeld",
+      "not_agent": "Daar geen agent",
       "not_found": "Niet gevonden",
       "ok": "OK",
       "open": "Open",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Een stroom geëxporteerd van deze of een andere server.",
     "story": {
       "add": {
+        "agent_login": "De beller aan- of afmelden bij een wachtrij",
         "chat_post": "In de teamchat schrijven",
         "condition": "Iets controleren",
         "date_time": "Datum en tijd controleren",
@@ -2473,6 +2480,10 @@
       "add_after": "Stap erna toevoegen",
       "add_after_step": "Stap na {step} toevoegen",
       "add_here": "Stap hier toevoegen",
+      "agent_login": "De beller aanmelden bij wachtrij {name}",
+      "agent_login_all": "De beller aanmelden bij al zijn wachtrijen",
+      "agent_logout": "De beller afmelden bij wachtrij {name}",
+      "agent_logout_all": "De beller afmelden bij al zijn wachtrijen",
       "branch_of": "(na: {step})",
       "change": {
         "added": "Toegevoegd: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Verloop",
       "way": {
         "after_call": "na het gesprek, als de andere kant eerst ophangt",
+        "agent_done": "als die daar agent is",
         "available": "als een agent vrij is",
         "break": "tijdens een pauze",
         "busy": "als alle agenten bezet zijn",
@@ -2639,6 +2651,7 @@
         "next": "dan",
         "no_match": "als het niet klopt",
         "nobody": "als geen agent is aangemeld",
+        "not_agent": "als die daar geen agent is",
         "not_found": "als niet gevonden",
         "ok": "als het antwoordt",
         "open": "als open",
@@ -2720,6 +2733,7 @@
     "trace_node": "Onderdeel",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agent aanmelden",
       "chat_post": "Bericht in de teamchat",
       "condition": "Voorwaarde",
       "date_time": "Datum en tijd",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Webhookgebeurtenis"
     },
     "type_about": {
+      "agent_login": "Meldt het bellende toestel aan bij een wachtrij of af, zoals de agentcodes.",
       "chat_post": "Plaatst een bericht in de teamchat van de afdeling van de flow.",
       "condition": "Neemt de eerste tak waarvan de voorwaarde waar is, anders de laatste uitgang.",
       "date_time": "Controleert dag en tijd van het gesprek en het gekozen nummer.",

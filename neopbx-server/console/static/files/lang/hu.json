@@ -370,6 +370,7 @@
     "chat_webhook_signature": "A webhook aláírása nem egyezik.",
     "chat_webhook_unknown": "Ez a webhook-cím ismeretlen.",
     "claim_invalid": "A claim neve 1–100 betű, számjegy, pont, kettőspont, perjel, kötőjel vagy aláhúzás.",
+    "click_to_call_dial_code": "A kattintásos hívás csak telefonszámokat tárcsáz. A * vagy # jelet tartalmazó szám tárcsázási kód: tárcsázd a telefonodon.",
     "client_id_required": "Add meg a szolgáltatótól kapott kliensazonosítót.",
     "client_invalid": "A kliens azonosítója vagy típusa érvénytelen.",
     "clock_invalid": "Az óra 12 órás, 24 órás vagy automatikus.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Változó hozzáadása",
     "added_done": "{name} hozzáadva a(z) {number} számon.",
     "added_node": "{name} hozzáadva.",
+    "all_queues": "Az összes sora",
     "apply": "Alkalmaz",
     "back_to_list": "Összes hívásfolyam",
     "behaviour": "Viselkedés",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "A hívás után",
       "destination": "Egy cél",
+      "login": "Bejelentkezés",
+      "logout": "Kijelentkezés",
       "no": "Ne rögzítse a beszélgetést",
       "now": "Most",
       "number": "Egy szám",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Hová kerül a hívás, ha a folyam hibázik vagy elér egy korlátot.",
     "fallback_none": "Közölni, hogy a szolgáltatás nem érhető el, és bontani",
     "field": {
+      "action": "Mi történjen",
       "assignments": "Beállítandó változók",
       "beep": "Hangjelzés a felvétel előtt",
       "body": "Törzs",
@@ -2351,6 +2356,7 @@
       "next": "Tovább",
       "no_match": "Nincs egyezés",
       "nobody": "Senki sincs bejelentkezve",
+      "not_agent": "Ott nem ügynök",
       "not_found": "Nem található",
       "ok": "OK",
       "open": "Nyitva",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Erről vagy egy másik szerverről exportált folyam.",
     "story": {
       "add": {
+        "agent_login": "A hívó be- vagy kijelentkeztetése egy sorban",
         "chat_post": "Írás a csapatcsevegésbe",
         "condition": "Valami ellenőrzése",
         "date_time": "Dátum és idő ellenőrzése",
@@ -2473,6 +2480,10 @@
       "add_after": "Lépés hozzáadása utána",
       "add_after_step": "Lépés hozzáadása ez után: {step}",
       "add_here": "Lépés hozzáadása ide",
+      "agent_login": "A hívó bejelentkeztetése a(z) {name} sorba",
+      "agent_login_all": "A hívó bejelentkeztetése az összes sorába",
+      "agent_logout": "A hívó kijelentkeztetése a(z) {name} sorból",
+      "agent_logout_all": "A hívó kijelentkeztetése az összes sorából",
       "branch_of": "(ez után: {step})",
       "change": {
         "added": "Hozzáadva: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Menet",
       "way": {
         "after_call": "a hívás után, ha a másik fél teszi le előbb",
+        "agent_done": "ha ott ügynök",
         "available": "ha egy ügynök szabad",
         "break": "szünetben",
         "busy": "ha minden ügynök foglalt",
@@ -2639,6 +2651,7 @@
         "next": "aztán",
         "no_match": "ha nem egyezik",
         "nobody": "ha egy ügynök sincs bejelentkezve",
+        "not_agent": "ha ott nem ügynök",
         "not_found": "ha nincs meg",
         "ok": "ha válaszol",
         "open": "ha nyitva",
@@ -2720,6 +2733,7 @@
     "trace_node": "Elem",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Ügynök bejelentkezése",
       "chat_post": "Bejegyzés a csapatcsevegésben",
       "condition": "Feltétel",
       "date_time": "Dátum és idő",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Webhook-esemény"
     },
     "type_about": {
+      "agent_login": "Bejelentkezteti a hívó melléket egy sorba vagy kijelentkezteti belőle, mint az ügynökkódok.",
       "chat_post": "Üzenetet ír a folyamat osztályának csapatcsevegésébe.",
       "condition": "Az első olyan ágat veszi, amelynek feltétele igaz, különben az utolsó kimenetet.",
       "date_time": "Ellenőrzi a hívás napját, idejét és a hívott számot.",

@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Signaturen til webhooken stemmer ikke.",
     "chat_webhook_unknown": "Denne webhook-adressen er ukjent.",
     "claim_invalid": "Et claim-navn har 1 til 100 bokstaver, sifre, punktum, kolon, skråstreker, bindestreker eller understreker.",
+    "click_to_call_dial_code": "Klikk for å ringe ringer bare telefonnumre. Et nummer med * eller # er en ringekode: slå den på telefonen.",
     "client_id_required": "Skriv inn klient-ID-en du fikk fra leverandøren.",
     "client_invalid": "Klientens id eller type er ikke gyldig.",
     "clock_invalid": "Klokken er 12 timer, 24 timer eller automatisk.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Legg til variabel",
     "added_done": "{name} på {number} lagt til.",
     "added_node": "{name} lagt til.",
+    "all_queues": "Alle sine køer",
     "apply": "Bruk",
     "back_to_list": "Alle samtaleflyter",
     "behaviour": "Oppførsel",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Etter samtalen",
       "destination": "Et mål",
+      "login": "Logg inn",
+      "logout": "Logg ut",
       "no": "Ikke ta opp samtalen",
       "now": "Nå",
       "number": "Et nummer",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Hvor samtalen går når flyten feiler eller når en grense.",
     "fallback_none": "Si at tjenesten ikke er tilgjengelig, og legg på",
     "field": {
+      "action": "Hva skal skje",
       "assignments": "Variabler som skal settes",
       "beep": "Pip før opptak",
       "body": "Innhold",
@@ -2351,6 +2356,7 @@
       "next": "Neste",
       "no_match": "Ingen treff",
       "nobody": "Ingen logget inn",
+      "not_agent": "Ikke agent der",
       "not_found": "Ikke funnet",
       "ok": "OK",
       "open": "Åpent",
@@ -2441,6 +2447,7 @@
     "start_import_about": "En flyt eksportert fra denne eller en annen server.",
     "story": {
       "add": {
+        "agent_login": "Logg den som ringer inn i eller ut av en kø",
         "chat_post": "Skriv i teamchatten",
         "condition": "Sjekke noe",
         "date_time": "Sjekke dato og tid",
@@ -2473,6 +2480,10 @@
       "add_after": "Legg til trinn etter",
       "add_after_step": "Legg til trinn etter {step}",
       "add_here": "Legg til trinn her",
+      "agent_login": "Logg den som ringer inn i køen {name}",
+      "agent_login_all": "Logg den som ringer inn i alle sine køer",
+      "agent_logout": "Logg den som ringer ut av køen {name}",
+      "agent_logout_all": "Logg den som ringer ut av alle sine køer",
       "branch_of": "(etter: {step})",
       "change": {
         "added": "Lagt til: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Forløp",
       "way": {
         "after_call": "etter samtalen, hvis den andre siden legger på først",
+        "agent_done": "hvis vedkommende er agent der",
         "available": "hvis en agent er ledig",
         "break": "i en pause",
         "busy": "hvis alle agenter er opptatt",
@@ -2639,6 +2651,7 @@
         "next": "deretter",
         "no_match": "hvis det ikke stemmer",
         "nobody": "hvis ingen agent er logget inn",
+        "not_agent": "hvis vedkommende ikke er agent der",
         "not_found": "hvis ikke funnet",
         "ok": "hvis det svarer",
         "open": "hvis åpent",
@@ -2720,6 +2733,7 @@
     "trace_node": "Komponent",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Agentpålogging",
       "chat_post": "Innlegg i teamchatten",
       "condition": "Betingelse",
       "date_time": "Dato og tid",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Webhook-hendelse"
     },
     "type_about": {
+      "agent_login": "Logger det innringende internnummeret inn i en kø eller ut av den, som agentkodene.",
       "chat_post": "Skriver en melding i teamchatten til flytens avdeling.",
       "condition": "Tar den første grenen der betingelsen er sann, ellers den siste utgangen.",
       "date_time": "Sjekker dag og tid for samtalen og det ringte nummeret.",

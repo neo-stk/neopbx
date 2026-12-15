@@ -370,6 +370,7 @@
     "chat_webhook_signature": "A assinatura do webhook não corresponde.",
     "chat_webhook_unknown": "Este endereço de webhook é desconhecido.",
     "claim_invalid": "Um nome de claim tem de 1 a 100 letras, dígitos, pontos, dois-pontos, barras, hífenes ou sublinhados.",
+    "click_to_call_dial_code": "Clicar para ligar só marca números de telefone. Um número com * ou # é um código de marcação: marque-o no seu telefone.",
     "client_id_required": "Introduza o ID de cliente que o fornecedor lhe deu.",
     "client_invalid": "O ID ou o tipo do cliente não é válido.",
     "clock_invalid": "O relógio é de 12 horas, 24 horas ou automático.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Adicionar variável",
     "added_done": "{name} em {number} adicionado.",
     "added_node": "{name} adicionado.",
+    "all_queues": "Todas as suas filas",
     "apply": "Aplicar",
     "back_to_list": "Todos os fluxos de chamadas",
     "behaviour": "Comportamento",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Depois da chamada",
       "destination": "Um destino",
+      "login": "Iniciar sessão",
+      "logout": "Terminar sessão",
       "no": "Não gravar a conversa",
       "now": "Agora",
       "number": "Um número",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Para onde vai a chamada quando o fluxo falha ou atinge um limite.",
     "fallback_none": "Dizer que o serviço não está disponível e desligar",
     "field": {
+      "action": "O que fazer",
       "assignments": "Variáveis a definir",
       "beep": "Sinal antes de gravar",
       "body": "Corpo",
@@ -2351,6 +2356,7 @@
       "next": "Seguinte",
       "no_match": "Sem correspondência",
       "nobody": "Ninguém com sessão",
+      "not_agent": "Não é agente aí",
       "not_found": "Não encontrado",
       "ok": "OK",
       "open": "Aberto",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Um fluxo exportado deste ou de outro servidor.",
     "story": {
       "add": {
+        "agent_login": "Iniciar ou terminar a sessão de quem liga numa fila",
         "chat_post": "Escrever no chat de equipa",
         "condition": "Verificar algo",
         "date_time": "Verificar a data e a hora",
@@ -2473,6 +2480,10 @@
       "add_after": "Adicionar passo a seguir",
       "add_after_step": "Adicionar passo depois de {step}",
       "add_here": "Adicionar passo aqui",
+      "agent_login": "Iniciar a sessão de quem liga na fila {name}",
+      "agent_login_all": "Iniciar a sessão de quem liga em todas as suas filas",
+      "agent_logout": "Terminar a sessão de quem liga na fila {name}",
+      "agent_logout_all": "Terminar a sessão de quem liga em todas as suas filas",
       "branch_of": "(depois de: {step})",
       "change": {
         "added": "Adicionado: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Percurso",
       "way": {
         "after_call": "depois da chamada, se o outro lado desligar primeiro",
+        "agent_done": "se for agente aí",
         "available": "se houver um agente livre",
         "break": "numa pausa",
         "busy": "se todos os agentes estiverem ocupados",
@@ -2639,6 +2651,7 @@
         "next": "depois",
         "no_match": "se não corresponder",
         "nobody": "se nenhum agente tiver sessão iniciada",
+        "not_agent": "se não for agente aí",
         "not_found": "se não encontrado",
         "ok": "se responder",
         "open": "se aberto",
@@ -2720,6 +2733,7 @@
     "trace_node": "Componente",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Início de sessão do agente",
       "chat_post": "Mensagem no chat de equipa",
       "condition": "Condição",
       "date_time": "Data e hora",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Evento de webhook"
     },
     "type_about": {
+      "agent_login": "Inicia ou termina a sessão da extensão que liga numa fila, como os códigos de agente.",
       "chat_post": "Publica uma mensagem no chat de equipa do departamento do fluxo.",
       "condition": "Toma o primeiro ramo cuja condição é verdadeira, senão a última saída.",
       "date_time": "Verifica o dia e a hora da chamada e o número marcado.",

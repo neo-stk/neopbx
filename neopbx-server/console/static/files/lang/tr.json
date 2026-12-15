@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Webhook imzası eşleşmiyor.",
     "chat_webhook_unknown": "Bu webhook adresi bilinmiyor.",
     "claim_invalid": "Claim adı 1 ile 100 arasında harf, rakam, nokta, iki nokta, eğik çizgi, tire veya alt çizgiden oluşur.",
+    "click_to_call_dial_code": "Tıkla ve ara yalnızca telefon numaralarını arar. * veya # içeren numara bir arama kodudur: telefonunuzdan tuşlayın.",
     "client_id_required": "Sağlayıcının verdiği istemci kimliğini gir.",
     "client_invalid": "İstemci kimliği veya türü geçerli değil.",
     "clock_invalid": "Saat 12 saat, 24 saat ya da otomatiktir.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Değişken ekle",
     "added_done": "{number} numarasında {name} eklendi.",
     "added_node": "{name} eklendi.",
+    "all_queues": "Tüm kuyrukları",
     "apply": "Uygula",
     "back_to_list": "Tüm çağrı akışları",
     "behaviour": "Davranış",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Çağrıdan sonra",
       "destination": "Bir hedef",
+      "login": "Giriş yap",
+      "logout": "Çıkış yap",
       "no": "Görüşmeyi kaydetme",
       "now": "Şimdi",
       "number": "Bir numara",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Akış başarısız olduğunda veya bir sınıra ulaştığında çağrının nereye gideceği.",
     "fallback_none": "Hizmetin kullanılamadığını söyle ve kapat",
     "field": {
+      "action": "Ne yapılacak",
       "assignments": "Atanacak değişkenler",
       "beep": "Kayıttan önce bip",
       "body": "Gövde",
@@ -2351,6 +2356,7 @@
       "next": "Sonraki",
       "no_match": "Eşleşme yok",
       "nobody": "Kimse oturum açmamış",
+      "not_agent": "Orada temsilci değil",
       "not_found": "Bulunamadı",
       "ok": "Tamam",
       "open": "Açık",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Bu veya başka bir sunucudan dışa aktarılmış akış.",
     "story": {
       "add": {
+        "agent_login": "Arayanı bir kuyruğa giriş yaptır veya çıkar",
         "chat_post": "Ekip sohbetine yaz",
         "condition": "Bir şeyi kontrol et",
         "date_time": "Tarihi ve saati kontrol et",
@@ -2473,6 +2480,10 @@
       "add_after": "Sonrasına adım ekle",
       "add_after_step": "{step} sonrasına adım ekle",
       "add_here": "Buraya adım ekle",
+      "agent_login": "Arayanı {name} kuyruğuna giriş yaptır",
+      "agent_login_all": "Arayanı tüm kuyruklarına giriş yaptır",
+      "agent_logout": "Arayanı {name} kuyruğundan çıkar",
+      "agent_logout_all": "Arayanı tüm kuyruklarından çıkar",
       "branch_of": "(şundan sonra: {step})",
       "change": {
         "added": "Eklendi: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Akış sırası",
       "way": {
         "after_call": "aramadan sonra, karşı taraf önce kapatırsa",
+        "agent_done": "orada temsilciyse",
         "available": "bir temsilci boştaysa",
         "break": "molada",
         "busy": "tüm temsilciler meşgulse",
@@ -2639,6 +2651,7 @@
         "next": "sonra",
         "no_match": "eşleşmezse",
         "nobody": "hiçbir temsilci oturum açmamışsa",
+        "not_agent": "orada temsilci değilse",
         "not_found": "bulunamazsa",
         "ok": "yanıt verirse",
         "open": "açıksa",
@@ -2720,6 +2733,7 @@
     "trace_node": "Bileşen",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Temsilci girişi",
       "chat_post": "Ekip sohbeti mesajı",
       "condition": "Koşul",
       "date_time": "Tarih ve saat",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Webhook olayı"
     },
     "type_about": {
+      "agent_login": "Arayan dahili numarayı bir kuyruğa giriş yaptırır veya çıkarır, temsilci kodları gibi.",
       "chat_post": "Akışın departmanının ekip sohbetine bir mesaj yazar.",
       "condition": "Koşulu doğru olan ilk dalı alır, aksi halde son çıkışı.",
       "date_time": "Çağrının gününü, saatini ve aranan numarayı denetler.",

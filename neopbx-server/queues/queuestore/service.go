@@ -2,7 +2,9 @@ package queuestore
 
 import (
 	"context"
+	"database/sql"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -118,8 +120,22 @@ func (s *Service) write(ctx context.Context, c queues.AgentChange) {
 		return
 	}
 	queueID, _ := strconv.ParseInt(c.QueueID, 10, 64)
-	actor := auditlog.Actor{Via: auditlog.ViaSystem}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		// The person on the line acted (a code or a call flow's step); the
+		// entry names their extension, the call and the flow
+		actor := auditlog.Actor{Via: auditlog.ViaSystem}
+		var number, name string
+		var account sql.NullInt64
+		if err := tx.QueryRow(ctx, `SELECT number, name, account_id FROM extensions WHERE id = ?`, ext).Scan(&number, &name, &account); err == nil {
+			actor.ID, actor.Name = account.Int64, strings.TrimSpace(number+" "+name)
+		}
+		details := map[string]any{"extension_id": c.ExtensionID, "reason": c.Reason}
+		if c.CallID != "" {
+			details["call_id"] = c.CallID
+		}
+		if c.FlowID != "" {
+			details["call_flow_id"] = c.FlowID
+		}
 		changed, err := s.Store.SetLogin(ctx, tx, queueID, ext, *c.LoggedIn)
 		if err != nil {
 			return err
@@ -129,8 +145,7 @@ func (s *Service) write(ctx context.Context, c queues.AgentChange) {
 			if err := tx.QueryRow(ctx, `SELECT department_id FROM queues WHERE id = ?`, q).Scan(&dept); err != nil {
 				return err
 			}
-			e := auditlog.Entry{TargetType: "queue", TargetID: strconv.FormatInt(q, 10), DepartmentID: dept,
-				Details: map[string]any{"extension_id": c.ExtensionID, "reason": c.Reason}}
+			e := auditlog.Entry{TargetType: "queue", TargetID: strconv.FormatInt(q, 10), DepartmentID: dept, Details: details}
 			if *c.LoggedIn {
 				e.Action = "queue.agent_logged_in"
 			} else {

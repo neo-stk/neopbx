@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Webhook 签名不匹配。",
     "chat_webhook_unknown": "未知的 Webhook 地址。",
     "claim_invalid": "声明名称由 1 到 100 个字母、数字、点、冒号、斜杠、连字符或下划线组成。",
+    "click_to_call_dial_code": "点击拨号只拨打电话号码。含 * 或 # 的号码是拨号代码：请在电话上拨打。",
     "client_id_required": "请输入提供商给你的客户端 ID。",
     "client_invalid": "客户端的 ID 或类型无效。",
     "clock_invalid": "时钟为 12 小时制、24 小时制或自动。",
@@ -2099,6 +2100,7 @@
     "add_variable": "添加变量",
     "added_done": "已在 {number} 上添加 {name}。",
     "added_node": "已添加 {name}。",
+    "all_queues": "其所有队列",
     "apply": "应用",
     "back_to_list": "所有呼叫流程",
     "behaviour": "行为",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "通话结束后",
       "destination": "一个目的地",
+      "login": "登录",
+      "logout": "退出",
       "no": "不录制对话",
       "now": "立即",
       "number": "一个号码",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "流程失败或达到限制时通话的去向。",
     "fallback_none": "播报服务不可用并挂断",
     "field": {
+      "action": "做什么",
       "assignments": "要设置的变量",
       "beep": "录音前提示音",
       "body": "正文",
@@ -2351,6 +2356,7 @@
       "next": "下一步",
       "no_match": "不匹配",
       "nobody": "无人登录",
+      "not_agent": "不是该队列的坐席",
       "not_found": "未找到",
       "ok": "确定",
       "open": "营业中",
@@ -2441,6 +2447,7 @@
     "start_import_about": "从本服务器或其他服务器导出的流程。",
     "story": {
       "add": {
+        "agent_login": "让来电者登录或退出队列",
         "chat_post": "在团队聊天中写",
         "condition": "检查条件",
         "date_time": "检查日期和时间",
@@ -2473,6 +2480,10 @@
       "add_after": "在后面添加步骤",
       "add_after_step": "在 {step} 后面添加步骤",
       "add_here": "在这里添加步骤",
+      "agent_login": "让来电者登录队列 {name}",
+      "agent_login_all": "让来电者登录其所有队列",
+      "agent_logout": "让来电者退出队列 {name}",
+      "agent_logout_all": "让来电者退出其所有队列",
       "branch_of": "（之后：{step}）",
       "change": {
         "added": "已添加：{step}",
@@ -2621,6 +2632,7 @@
       "view_story": "步骤",
       "way": {
         "after_call": "通话之后，如果对方先挂断",
+        "agent_done": "如果是该队列的坐席",
         "available": "如果有空闲坐席",
         "break": "休息时间",
         "busy": "如果所有坐席都忙",
@@ -2639,6 +2651,7 @@
         "next": "然后",
         "no_match": "如果不符合",
         "nobody": "如果没有坐席登录",
+        "not_agent": "如果不是该队列的坐席",
         "not_found": "如果没找到",
         "ok": "如果有回应",
         "open": "工作时间",
@@ -2720,6 +2733,7 @@
     "trace_node": "组件",
     "trace_port": "{port}：",
     "type": {
+      "agent_login": "坐席登录",
       "chat_post": "团队聊天消息",
       "condition": "条件",
       "date_time": "日期和时间",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Webhook 事件"
     },
     "type_about": {
+      "agent_login": "让来电分机登录或退出队列，与坐席代码相同。",
       "chat_post": "在流程所属部门的团队聊天中发一条消息。",
       "condition": "走第一个条件为真的分支，否则走最后一个出口。",
       "date_time": "检查通话的日期、时间和被叫号码。",

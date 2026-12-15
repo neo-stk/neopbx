@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Podpis webhooka nie zgadza się.",
     "chat_webhook_unknown": "Ten adres webhooka jest nieznany.",
     "claim_invalid": "Nazwa claimu ma od 1 do 100 liter, cyfr, kropek, dwukropków, ukośników, myślników lub podkreśleń.",
+    "click_to_call_dial_code": "Kliknij, aby zadzwonić, wybiera tylko numery telefonów. Numer z * lub # to kod wybierania: wybierz go na telefonie.",
     "client_id_required": "Wpisz identyfikator klienta otrzymany od dostawcy.",
     "client_invalid": "Identyfikator lub rodzaj klienta jest nieprawidłowy.",
     "clock_invalid": "Zegar jest 12-godzinny, 24-godzinny lub automatyczny.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Dodaj zmienną",
     "added_done": "Dodano {name} pod numerem {number}.",
     "added_node": "Dodano {name}.",
+    "all_queues": "Wszystkie jego kolejki",
     "apply": "Zastosuj",
     "back_to_list": "Wszystkie przepływy połączeń",
     "behaviour": "Zachowanie",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Po połączeniu",
       "destination": "Cel",
+      "login": "Zaloguj",
+      "logout": "Wyloguj",
       "no": "Nie nagrywaj rozmowy",
       "now": "Teraz",
       "number": "Numer",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Dokąd trafia połączenie, gdy przepływ zawiedzie lub osiągnie limit.",
     "fallback_none": "Powiedz, że usługa jest niedostępna, i rozłącz",
     "field": {
+      "action": "Co zrobić",
       "assignments": "Zmienne do ustawienia",
       "beep": "Sygnał przed nagraniem",
       "body": "Treść",
@@ -2351,6 +2356,7 @@
       "next": "Dalej",
       "no_match": "Brak dopasowania",
       "nobody": "Nikt niezalogowany",
+      "not_agent": "Nie jest tam agentem",
       "not_found": "Nie znaleziono",
       "ok": "OK",
       "open": "Otwarte",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Przepływ wyeksportowany z tego lub innego serwera.",
     "story": {
       "add": {
+        "agent_login": "Zaloguj dzwoniącego do kolejki lub wyloguj",
         "chat_post": "Napisać na czacie zespołowym",
         "condition": "Sprawdzić coś",
         "date_time": "Sprawdzić datę i godzinę",
@@ -2473,6 +2480,10 @@
       "add_after": "Dodaj krok po",
       "add_after_step": "Dodaj krok po {step}",
       "add_here": "Dodaj krok tutaj",
+      "agent_login": "Zaloguj dzwoniącego do kolejki {name}",
+      "agent_login_all": "Zaloguj dzwoniącego do wszystkich jego kolejek",
+      "agent_logout": "Wyloguj dzwoniącego z kolejki {name}",
+      "agent_logout_all": "Wyloguj dzwoniącego ze wszystkich jego kolejek",
       "branch_of": "(po: {step})",
       "change": {
         "added": "Dodano: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Przebieg",
       "way": {
         "after_call": "po rozmowie, jeśli druga strona rozłączy się pierwsza",
+        "agent_done": "jeśli jest tam agentem",
         "available": "jeśli agent jest wolny",
         "break": "w czasie przerwy",
         "busy": "jeśli wszyscy agenci są zajęci",
@@ -2639,6 +2651,7 @@
         "next": "potem",
         "no_match": "jeśli nie pasuje",
         "nobody": "jeśli żaden agent nie jest zalogowany",
+        "not_agent": "jeśli nie jest tam agentem",
         "not_found": "jeśli nie znaleziono",
         "ok": "jeśli odpowie",
         "open": "gdy otwarte",
@@ -2720,6 +2733,7 @@
     "trace_node": "Element",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Logowanie agenta",
       "chat_post": "Wpis na czacie zespołowym",
       "condition": "Warunek",
       "date_time": "Data i godzina",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Zdarzenie webhooka"
     },
     "type_about": {
+      "agent_login": "Loguje dzwoniący numer wewnętrzny do kolejki albo z niej wylogowuje, jak kody agenta.",
       "chat_post": "Pisze wiadomość na czacie zespołowym działu przepływu.",
       "condition": "Wybiera pierwszą gałąź, której warunek jest prawdziwy, w przeciwnym razie ostatnie wyjście.",
       "date_time": "Sprawdza dzień i godzinę połączenia oraz wybrany numer.",

@@ -370,6 +370,7 @@
     "chat_webhook_signature": "Podpis webhooku nesouhlasí.",
     "chat_webhook_unknown": "Tato adresa webhooku je neznámá.",
     "claim_invalid": "Název claimu má 1 až 100 písmen, číslic, teček, dvojteček, lomítek, pomlček nebo podtržítek.",
+    "click_to_call_dial_code": "Klik pro volání vytáčí jen telefonní čísla. Číslo s * nebo # je volací kód: vytočte ho na telefonu.",
     "client_id_required": "Zadejte ID klienta, které vám dal poskytovatel.",
     "client_invalid": "Identifikátor nebo druh klienta není platný.",
     "clock_invalid": "Hodiny jsou 12hodinové, 24hodinové nebo automatické.",
@@ -2099,6 +2100,7 @@
     "add_variable": "Přidat proměnnou",
     "added_done": "{name} na čísle {number} přidán.",
     "added_node": "{name} přidán.",
+    "all_queues": "Všechny jeho fronty",
     "apply": "Použít",
     "back_to_list": "Všechny toky hovorů",
     "behaviour": "Chování",
@@ -2126,6 +2128,8 @@
     "choice": {
       "after_call": "Po hovoru",
       "destination": "Cíl",
+      "login": "Přihlásit",
+      "logout": "Odhlásit",
       "no": "Nenahrávat rozhovor",
       "now": "Teď",
       "number": "Číslo",
@@ -2179,6 +2183,7 @@
     "fallback_hint": "Kam hovor jde, když tok selže nebo dosáhne limitu.",
     "fallback_none": "Říct, že služba není dostupná, a zavěsit",
     "field": {
+      "action": "Co udělat",
       "assignments": "Proměnné k nastavení",
       "beep": "Pípnutí před nahráváním",
       "body": "Tělo",
@@ -2351,6 +2356,7 @@
       "next": "Další",
       "no_match": "Bez shody",
       "nobody": "Nikdo přihlášen",
+      "not_agent": "Tam není agentem",
       "not_found": "Nenalezeno",
       "ok": "OK",
       "open": "Otevřeno",
@@ -2441,6 +2447,7 @@
     "start_import_about": "Tok exportovaný z tohoto nebo jiného serveru.",
     "story": {
       "add": {
+        "agent_login": "Přihlásit nebo odhlásit volajícího ve frontě",
         "chat_post": "Napsat do týmového chatu",
         "condition": "Něco zkontrolovat",
         "date_time": "Zkontrolovat datum a čas",
@@ -2473,6 +2480,10 @@
       "add_after": "Přidat krok za",
       "add_after_step": "Přidat krok za {step}",
       "add_here": "Přidat krok sem",
+      "agent_login": "Přihlásit volajícího do fronty {name}",
+      "agent_login_all": "Přihlásit volajícího do všech jeho front",
+      "agent_logout": "Odhlásit volajícího z fronty {name}",
+      "agent_logout_all": "Odhlásit volajícího ze všech jeho front",
       "branch_of": "(po: {step})",
       "change": {
         "added": "Přidáno: {step}",
@@ -2621,6 +2632,7 @@
       "view_story": "Průběh",
       "way": {
         "after_call": "po hovoru, když druhá strana zavěsí první",
+        "agent_done": "pokud je tam agentem",
         "available": "když je agent volný",
         "break": "o přestávce",
         "busy": "když jsou všichni agenti obsazení",
@@ -2639,6 +2651,7 @@
         "next": "potom",
         "no_match": "když to nesedí",
         "nobody": "když není přihlášen žádný agent",
+        "not_agent": "pokud tam není agentem",
         "not_found": "když se nenajde",
         "ok": "když odpoví",
         "open": "když je otevřeno",
@@ -2720,6 +2733,7 @@
     "trace_node": "Prvek",
     "trace_port": "{port}:",
     "type": {
+      "agent_login": "Přihlášení agenta",
       "chat_post": "Příspěvek v týmovém chatu",
       "condition": "Podmínka",
       "date_time": "Datum a čas",
@@ -2751,6 +2765,7 @@
       "webhook_event": "Událost webhooku"
     },
     "type_about": {
+      "agent_login": "Přihlásí volající linku do fronty nebo ji z ní odhlásí, jako kódy agentů.",
       "chat_post": "Napíše zprávu do týmového chatu oddělení toku.",
       "condition": "Vezme první větev s pravdivou podmínkou, jinak poslední výstup.",
       "date_time": "Kontroluje den a čas hovoru a vytočené číslo.",
