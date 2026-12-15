@@ -3,8 +3,13 @@ package console
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
+	"strconv"
 )
 
 func TestWebCallerAuditFollowsTheExtension(t *testing.T) {
@@ -81,7 +86,15 @@ func TestWebCallerRollsBackWhenTheAuditFails(t *testing.T) {
 		if _, err := db.Exec(t.Context(), refuse); err != nil {
 			t.Fatal(err)
 		}
+		// An audit entry written beside the device's transaction instead of
+		// in it would wait for that transaction on SQLite: the deadline ends
+		// such a wait, and the time it took shows it
+		person.deadline = 20 * time.Second
+		start := time.Now()
 		reply := person.do("POST", "/api/webcaller/credentials", map[string]any{"client_id": "office-browser-00001"})
+		if took := time.Since(start); took > 10*time.Second {
+			t.Fatalf("the request waited %s for its own transaction", took.Round(time.Second))
+		}
 		if reply.status != 500 {
 			t.Fatalf("audit refused: got %d, want 500", reply.status)
 		}
@@ -92,6 +105,28 @@ func TestWebCallerRollsBackWhenTheAuditFails(t *testing.T) {
 		}
 		if devices != 0 || entries != 0 {
 			t.Errorf("failed audit left %d devices and %d entries", devices, entries)
+		}
+	})
+}
+
+// The web caller's devices work for a caller that writes no audit entry.
+func TestWebDevicesIssueWithoutAnAuditFunction(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		calls, err := calling.New(db, "a-test-secret-of-length")
+		if err != nil {
+			t.Fatal(err)
+		}
+		server := newServerWith(t, db, nil, func(o *Options) { o.Calling = calls })
+		owner := server.setup()
+		account := server.addUser(owner, "ben", defaultDepartment(t, owner), "user")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": account}).want(t, 201, "extension")
+		id, err := strconv.ParseInt(account, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := webDevices{s: calls}.Issue(t.Context(), id, sipws.Client{ID: "office-browser-00001", Kind: "web"}, nil)
+		if err != nil || !c.Created || c.Password == "" {
+			t.Fatalf("issue without an audit function: %+v, %v", c, err)
 		}
 	})
 }

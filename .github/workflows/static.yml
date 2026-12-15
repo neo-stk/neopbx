@@ -1,0 +1,171 @@
+name: Static checks
+
+on:
+  workflow_call:
+    inputs:
+      jobs:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  repo:
+    name: repo checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Change both together: the SHA-256 of the linux_x64 tarball is in
+      # gitleaks_<version>_checksums.txt of the release.
+      GITLEAKS_VERSION: 8.24.3
+      GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Install Gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          sudo install -m 0755 "$RUNNER_TEMP/gitleaks" /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Look for secrets in the files
+        run: gitleaks detect --source . --no-git --redact --config .github/gitleaks.toml --exit-code 1
+
+      - name: Check openapi.json, commands.json and the language files
+        run: python3 -I .github/merge/check.py
+
+      - name: Check Gradle setup
+        run: python3 -I .github/actions/gradle/check.py
+
+      - uses: ./.github/actions/go
+
+      - name: Every version file names the version in VERSION
+        working-directory: neopbx-server
+        run: go run ./cmd/repotool bump-version --verify
+
+      - name: The parity ledger is generated from its data and names tests that exist
+        working-directory: neopbx-server
+        run: go run ./cmd/repotool parity --check
+
+      - name: The phone farm's go vet with the calls tag
+        working-directory: neopbx-server
+        run: go vet -tags calls ./phonefarm/...
+
+      - name: ShellCheck of the install scripts
+        run: |
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
+            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            -x install/*.sh install/test/*.sh docker/entrypoint.sh docker/healthcheck.sh \
+            appliance/*.sh appliance/test/*.sh appliance/rootfs/usr/lib/neopbx-appliance/*
+
+      - name: The image builds the web app with the Node.js of .node-version
+        run: |
+          want=$(tr -d '[:space:]' < .node-version)
+          got=$(sed -n 's/^ARG NODE_VERSION=//p' docker/Dockerfile)
+          if [ "$got" != "$want" ]; then
+            echo "docker/Dockerfile has ARG NODE_VERSION=$got, .node-version says $want."
+            echo "Change both, and the node image's digest in the Dockerfile with them."
+            exit 1
+          fi
+
+      - name: compose.yml runs the Asterisk image of this checkout
+        run: |
+          want=$(docker/asterisk/ref.sh)
+          got=$(sed -n 's/.*ASTERISK_TAG:-\([^}]*\)}.*/\1/p' install/compose.yml)
+          if [ "$got" != "$want" ]; then
+            echo "install/compose.yml runs Asterisk $got, docker/asterisk/ref.sh says $want."
+            echo "Set the default of ASTERISK_TAG in install/compose.yml to $want."
+            exit 1
+          fi
+
+      - name: compose.yml reads
+        run: docker compose -f install/compose.yml config --quiet
+
+      - name: Vet the relay
+        working-directory: relay
+        run: go vet ./...
+
+  go:
+    if: contains(fromJSON(inputs.jobs), 'go')
+    name: Go format and vet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/go
+
+      - name: gofmt
+        working-directory: neopbx-server
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "Not formatted with gofmt:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: go vet
+        working-directory: neopbx-server
+        run: go vet ./...
+
+  web:
+    if: contains(fromJSON(inputs.jobs), 'web')
+    name: web lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web-ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          fetch-depth: 1
+
+      - uses: ./.github/actions/node
+        with:
+          lockfiles: web-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npx -y npm@11.6.2 ci --no-audit --no-fund
+
+      - name: Lint and format
+        run: npm run lint
+
+  mobile:
+    if: contains(fromJSON(inputs.jobs), 'mobile')
+    name: phone app format and analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version-file: apps/mobile/pubspec.yaml
+          cache: true
+          pub-cache: true
+
+      - name: Packages
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: The API client from openapi.json
+        working-directory: apps/mobile
+        run: dart run tool/gen_api.dart
+
+      - name: Formatted, and the analyzer finds nothing
+        working-directory: apps/mobile
+        run: |
+          sh tool/format.sh --check
+          flutter analyze --fatal-infos

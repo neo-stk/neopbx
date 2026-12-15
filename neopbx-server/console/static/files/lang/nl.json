@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Een van de meldingen bestaat niet.",
     "mail_password_required": "Typ het wachtwoord opnieuw als je de host, poort of gebruikersnaam wijzigt. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is ingevoerd.",
     "mail_port_invalid": "De poort moet een getal van 1 tot 65535 zijn.",
+    "mail_relay_needs_console": "Een API-token kan alleen de afzender en de meldingen wijzigen. Wijzig de mailserver, poort, verbindingstype, gebruikersnaam en het wachtwoord in de console.",
     "mail_security_invalid": "De verbinding moet STARTTLS, TLS of geen zijn.",
     "mail_template_key_invalid": "Deze tekst hoort niet bij deze mail.",
     "mail_template_no_variables": "Deze tekst mag geen variabelen gebruiken.",
@@ -9856,6 +9857,19 @@
       "more_schedule": "Meer back-upopties",
       "more_system": "Meer systeeminstellingen",
       "retention_targets": "Bewaartermijn en kopieerdoelen"
+    },
+    "call_flow_limits": {
+      "applies": "Geldt vanaf het volgende bericht.",
+      "description": "Boven een limiet stuurt een stroom niets meer tot het uur of de dag voorbij is, en de gegevens van het gesprek zeggen het. Elk bericht dat een stroom probeert te sturen telt, ook een dat niet aankomt.",
+      "invalid": "Vul een heel getal van 1 tot {max} in.",
+      "mails_per_flow_hour": "Mails per stroom en uur",
+      "mails_per_recipient_day": "Mails naar één adres per afdeling en dag",
+      "more": "Berichten uit gespreksstromen",
+      "posts_per_flow_hour": "Teamchatberichten en webhookgebeurtenissen per stroom en uur",
+      "range": "Van 1 tot {max}. Een nieuwe server heeft {default}.",
+      "sms_per_flow_hour": "Sms'jes per stroom en uur",
+      "sms_per_recipient_day": "Sms'jes naar één nummer per afdeling en dag",
+      "title": "Berichten uit gespreksstromen"
     },
     "calling": {
       "applies_now": "Geldt meteen",

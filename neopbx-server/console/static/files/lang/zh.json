@@ -589,6 +589,7 @@
     "mail_notice_invalid": "其中一个通知不存在。",
     "mail_password_required": "更改主机、端口或用户名时，请重新输入密码。已保存的密码只会发送到当初为其输入的服务器。",
     "mail_port_invalid": "端口必须是 1 到 65535 之间的数字。",
+    "mail_relay_needs_console": "API 令牌只能更改发件人和通知。请在控制台中更改邮件服务器、端口、连接类型、用户名和密码。",
     "mail_security_invalid": "连接必须是 STARTTLS、TLS 或无。",
     "mail_template_key_invalid": "此文本不属于这封邮件。",
     "mail_template_no_variables": "此文本不能使用变量。",
@@ -9856,6 +9857,19 @@
       "more_schedule": "更多备份选项",
       "more_system": "更多系统设置",
       "retention_targets": "保留期限与复制目标"
+    },
+    "call_flow_limits": {
+      "applies": "从下一条消息起生效。",
+      "description": "超出限制后，流程在这一小时或这一天结束前不再发送任何内容，通话记录会注明这一点。流程尝试发送的每条消息都计数，未送达的也一样。",
+      "invalid": "请输入 1 到 {max} 之间的整数。",
+      "mails_per_flow_hour": "每个流程每小时的邮件",
+      "mails_per_recipient_day": "每个部门每天发往同一地址的邮件",
+      "more": "呼叫流程消息",
+      "posts_per_flow_hour": "每个流程每小时的团队聊天帖子和 webhook 事件",
+      "range": "1 到 {max}。新服务器为 {default}。",
+      "sms_per_flow_hour": "每个流程每小时的短信",
+      "sms_per_recipient_day": "每个部门每天发往同一号码的短信",
+      "title": "来自呼叫流程的消息"
     },
     "calling": {
       "applies_now": "立即生效",
