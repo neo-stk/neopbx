@@ -12,7 +12,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // Every form a phone, an app, a link or a redial can carry Germany's
@@ -140,18 +139,11 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 	}
 }
 
-// outsideLineConfig gives the failsafe the outside lines of the rules, as
-// the server's directory does (calling.Directory): the rules for everyone
-// in the server's context, a department's own in its company context.
+// outsideLineConfig gives the failsafe the outside lines of every
+// company's rules, as the server's directory does (calling.Directory).
 func outsideLineConfig(rules []engine.OutboundRule) func(*calls.PBX, *astconf.Config) error {
 	return func(p *calls.PBX, cfg *astconf.Config) error {
-		cfg.Emergency.OutsideLines = engine.OutsideLines(rules, "")
-		for _, d := range engine.OutsideLineDepartments(rules) {
-			if cfg.Emergency.CompanyLines == nil {
-				cfg.Emergency.CompanyLines = map[string][]numbering.OutsideLine{}
-			}
-			cfg.Emergency.CompanyLines[d] = engine.OutsideLines(rules, d)
-		}
+		cfg.Emergency.OutsideLines = engine.AllOutsideLines(rules)
 		return nil
 	}
 }
@@ -162,7 +154,7 @@ func outsideLineConfig(rules []engine.OutboundRule) func(*calls.PBX, *astconf.Co
 // every outside number blocked (P152, P153): after a 9, after an 8 the
 // rule would replace with an area code, after a code that hides the
 // number, and after two digits of any value that a rule of Alice's
-// department takes off.
+// department takes off (the failsafe reads every company's lines).
 func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T) {
 	t.Parallel()
 	rules := []engine.OutboundRule{
@@ -207,50 +199,55 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 	}
 }
 
-// The failsafe of the plan with the most emergency forms (France) and
-// rules that take two and three digits off without naming them loads and
-// reloads on Asterisk in seconds: the unnamed digits are patterns, so the
-// dialplan does not grow with them (P153). 47112 and 912317 reach the
-// emergency sink through the failsafe.
-func TestTheFailsafeWithUnnamedDigitsLoadsInSeconds(t *testing.T) {
+// The failsafe of the plan with the most emergency forms (France) with the
+// cap of 32 different outside lines boots and reloads on Asterisk in
+// seconds, well inside the server's reload wait over ARI: it holds the
+// forms once and one step per line (P153a). Through the failsafe 47112
+// (a line that takes two digits off) and 912317 (9 and three digits) reach
+// the emergency sink, and with a line of two digits before the 9, 9115 is
+// 15, as in the engine.
+func TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds(t *testing.T) {
 	t.Parallel()
 	rules := []engine.OutboundRule{
 		{ID: "r2", MinLength: 12, StripDigits: 2, TrunkIDs: []string{calls.TrunkAddress}},
 		{ID: "r9", DepartmentID: "d1", Prefix: "9", StripDigits: 4, TrunkIDs: []string{calls.TrunkAddress}},
 	}
+	for i := 0; len(engine.AllOutsideLines(rules)) < astconf.MaxOutsideLines; i++ {
+		rules = append(rules, engine.OutboundRule{ID: fmt.Sprint("x", i), Prefix: fmt.Sprint(600 + i), StripDigits: 3 + i%3, Prepend: "0",
+			TrunkIDs: []string{calls.TrunkAddress}})
+	}
 	setup := emergencyFormsSetup(true)
 	setup.Country = "FR"
-	setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"112", "17"}}
+	setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"112", "15", "17"}}
 	setup.Configure = outsideLineConfig(rules)
 	started := time.Now()
 	pbx := calls.Start(t, setup)
-	t.Logf("the farm started with the French failsafe in %s", time.Since(started).Round(time.Millisecond))
+	t.Logf("the farm started with the French failsafe and %d outside lines in %s", astconf.MaxOutsideLines, time.Since(started).Round(time.Millisecond))
 	ctx := pbx.Context()
 	at := time.Now()
 	if _, err := pbx.Asterisk.CLI(ctx, "module reload pbx_config.so"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := pbx.Asterisk.CLI(ctx, "dialplan show "+astconf.FailsafeCompanyContext("d1"))
+	out, err := pbx.Asterisk.CLI(ctx, "dialplan show "+astconf.FailsafeLinesContext)
 	must(t, err)
 	reload := time.Since(at)
 	t.Logf("reload and show in %s", reload.Round(time.Millisecond))
-	if reload > 10*time.Second || !strings.Contains(out, "_9XXX112") {
-		t.Fatalf("reload took %s; the company context:\n%.2000s", reload, out)
+	if reload > 5*time.Second || !strings.Contains(out, "NPBX_LINE_NEXT=codes") {
+		t.Fatalf("reload took %s; the context of lines:\n%.2000s", reload, out)
 	}
 	a1 := pbx.Phone("a1")
-	for i, dialled := range []string{"47112", "912317"} {
-		call, err := a1.Dial(ctx, dialled)
+	for i, c := range []struct{ dialled, want string }{{"47112", "112"}, {"912317", "17"}, {"9115", "15"}} {
+		call, err := a1.Dial(ctx, c.dialled)
 		must(t, err)
 		if err := call.WaitAnswered(ctx); err != nil {
-			t.Fatalf("%s: %v", dialled, err)
+			t.Fatalf("%s: %v", c.dialled, err)
 		}
 		must(t, call.HearsOnly(ctx, carriersim.EmergencyTone))
 		must(t, call.Hangup(ctx))
 		recs, err := pbx.Carrier.Records(ctx)
 		must(t, err)
-		want := map[string]string{"47112": "112", "912317": "17"}[dialled]
-		if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != want {
-			t.Errorf("%s reached the carrier as %+v", dialled, recs)
+		if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != c.want {
+			t.Errorf("%s reached the carrier as %+v, want %s", c.dialled, recs, c.want)
 		}
 	}
 	pbx.AssertIdle(ctx)

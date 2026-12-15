@@ -40,7 +40,7 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 	if err != nil {
 		return err
 	}
-	if _, emergency := nr.emergency(number, departmentID); emergency {
+	if _, emergency := nr.emergency(number); emergency {
 		return ErrNumberEmergency
 	}
 	multi, err := access.MultiCompany(ctx, q)
@@ -98,6 +98,16 @@ func Reserve(ctx context.Context, tx *store.Tx, number, kind string, ownerID, de
 	if err := checkNumber(ctx, tx, number); err != nil {
 		return err
 	}
+	// Checked again under the lock a rule's save takes, so the two cannot
+	// pass their checks at the same moment (P153).
+	if err := lockNumbering(ctx, tx); err != nil {
+		return err
+	}
+	if nr, err := newNumberReader(ctx, tx, nil, nil); err != nil {
+		return err
+	} else if _, emergency := nr.emergency(number); emergency {
+		return ErrNumberEmergency
+	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM numbers WHERE number = ?`, number)
 	if err != nil {
 		return err
@@ -127,6 +137,22 @@ func Move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number 
 func move(ctx context.Context, tx *store.Tx, kind string, ownerID int64, number string, departmentID int64) (MoveEffect, error) {
 	if err := checkNumber(ctx, tx, number); err != nil {
 		return MoveEffect{}, err
+	}
+	// Checked again under the lock a rule's save takes, so the two cannot
+	// pass their checks at the same moment (P153).
+	if err := lockNumbering(ctx, tx); err != nil {
+		return MoveEffect{}, err
+	}
+	// A number it holds already stays, also one that clashes: the clash
+	// is listed and blocks no other change.
+	var held string
+	_ = tx.QueryRow(ctx, `SELECT number FROM numbers WHERE kind = ? AND owner_id = ?`, kind, ownerID).Scan(&held)
+	if held != number {
+		if nr, err := newNumberReader(ctx, tx, nil, nil); err != nil {
+			return MoveEffect{}, err
+		} else if _, emergency := nr.emergency(number); emergency {
+			return MoveEffect{}, ErrNumberEmergency
+		}
 	}
 	n, err := count(ctx, tx, `SELECT COUNT(*) FROM numbers WHERE number = ? AND NOT (kind = ? AND owner_id = ?)`, number, kind, ownerID)
 	if err != nil {
@@ -274,7 +300,7 @@ func FreeNumbers(ctx context.Context, q store.Querier, departmentID int64, n int
 	for i := lo; i <= hi && len(out) < n; i++ {
 		s := fmt.Sprintf("%0*d", len(start), i)
 		_, help := plan.HelpLine(s)
-		if _, emergency := nr.emergency(s, departmentID); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
+		if _, emergency := nr.emergency(s); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
 			continue
 		}
 		out = append(out, s)

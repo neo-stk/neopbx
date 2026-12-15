@@ -1157,6 +1157,10 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 	if !reCode.MatchString(c.Code) {
 		return ErrFeatureCodeInvalid
 	}
+	// Checked under the lock a rule's save takes (P153).
+	if err := calling.LockNumbering(ctx, tx); err != nil {
+		return err
+	}
 	all, err := ListFeatureCodes(ctx, tx)
 	if err != nil {
 		return err

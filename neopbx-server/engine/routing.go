@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -303,22 +302,6 @@ func outsideLines(rules []OutboundRule, applies func(OutboundRule) bool) []numbe
 			out = append(out, l)
 		}
 	}
-	return out
-}
-
-// OutsideLineDepartments are the departments with outbound rules of their
-// own that take digits off: their callers read emergency numbers through
-// more outside lines than the rest.
-func OutsideLineDepartments(rules []OutboundRule) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, r := range rules {
-		if r.StripDigits > 0 && r.DepartmentID != "" && !seen[r.DepartmentID] {
-			seen[r.DepartmentID] = true
-			out = append(out, r.DepartmentID)
-		}
-	}
-	slices.Sort(out)
 	return out
 }
 

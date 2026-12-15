@@ -94,7 +94,7 @@ func FreeSpace(ctx context.Context, q store.Querier, departmentID int64) (Space,
 	var run *FreeRange
 	for i := lo; i <= hi; i++ {
 		s := fmt.Sprintf("%0*d", len(sp.Start), i)
-		_, emergency := nr.emergency(s, departmentID)
+		_, emergency := nr.emergency(s)
 		_, help := plan.HelpLine(s)
 		switch {
 		case taken[s]:

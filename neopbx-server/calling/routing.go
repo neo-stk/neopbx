@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
@@ -428,6 +429,9 @@ func (s *Store) writeOutbound(ctx context.Context, tx *store.Tx, r OutboundRule,
 // numbers read as emergency numbers that did not before (P153): the
 // refusal names them.
 func checkOutsideLine(ctx context.Context, tx *store.Tx, r OutboundRule, insert bool) error {
+	if err := lockNumbering(ctx, tx); err != nil {
+		return err
+	}
 	before, err := outsideRules(ctx, tx)
 	if err != nil {
 		return err
@@ -440,6 +444,10 @@ func checkOutsideLine(ctx context.Context, tx *store.Tx, r OutboundRule, insert 
 		}
 		after = append(after, er)
 	}
+	// The failsafe holds one step per different outside line (P153a).
+	if n := outsideLineCount(after); n > astconf.MaxOutsideLines && n > outsideLineCount(before) {
+		return ErrTooManyOutsideLines
+	}
 	b, err := newNumberReader(ctx, tx, nil, before)
 	if err != nil {
 		return err
@@ -448,7 +456,14 @@ func checkOutsideLine(ctx context.Context, tx *store.Tx, r OutboundRule, insert 
 	if err != nil {
 		return err
 	}
-	return newClashes(ctx, tx, b, a, "rule_numbers_emergency")
+	// In multi-company mode a company's rule names its own numbers only.
+	var own *int64
+	if multi, err := access.MultiCompany(ctx, tx); err != nil {
+		return err
+	} else if multi {
+		own = r.DepartmentID
+	}
+	return newClashes(ctx, tx, b, a, "rule_numbers_emergency", own, true)
 }
 
 // CreateOutboundRule adds an outbound rule.
@@ -728,6 +743,9 @@ func checkCountryChange(ctx context.Context, tx *store.Tx, plan *numbering.Plan)
 	if cur == plan.Country {
 		return nil
 	}
+	if err := lockNumbering(ctx, tx); err != nil {
+		return err
+	}
 	// No internal number may read as one of the new country's emergency
 	// numbers, also behind an outside line of a rule (P153); the refusal
 	// names them. A clash the server holds already does not block it.
@@ -743,7 +761,7 @@ func checkCountryChange(ctx context.Context, tx *store.Tx, plan *numbering.Plan)
 	if err != nil {
 		return err
 	}
-	if err := newClashes(ctx, tx, before, after, "country_numbers_taken"); err != nil {
+	if err := newClashes(ctx, tx, before, after, "country_numbers_taken", nil, false); err != nil {
 		return err
 	}
 	// The new country may bring no dial code into a clash with its
@@ -785,24 +803,14 @@ type DialCodeClash struct {
 }
 
 // FeatureCodeClashes lists the saved dial codes that clash with the
-// plan's emergency numbers, by feature.
+// plan's emergency numbers, also behind the outside lines of the
+// server's rules, by feature.
 func FeatureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Plan) ([]DialCodeClash, error) {
-	rows, err := q.Query(ctx, `SELECT feature, code FROM feature_codes WHERE code <> '' ORDER BY feature`)
+	rules, err := outsideRules(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []DialCodeClash{}
-	for rows.Next() {
-		var c DialCodeClash
-		if err := rows.Scan(&c.Feature, &c.Code); err != nil {
-			return nil, err
-		}
-		if plan.CodeClash(c.Code, FeatureTakesDigits(c.Feature)) {
-			out = append(out, c)
-		}
-	}
-	return out, rows.Err()
+	return featureCodeClashes(ctx, q, plan, rules)
 }
 
 // SetDepartmentEmergency saves a department's own emergency trunk and

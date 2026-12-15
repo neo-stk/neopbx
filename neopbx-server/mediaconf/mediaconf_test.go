@@ -213,8 +213,8 @@ func TestPartHoldsADeviceThatCannotMeetARequiredSettingToEmergencyCalls(t *testi
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The held phone sits in the failsafe, through its dispatch.
-		if !strings.Contains(string(files[astconf.FilePJSIPDevices]), "[dev-"+itoa(phone)+"]\ntype = endpoint\ncontext = neopbx-failsafe-dispatch") {
+		// The held phone sits in the failsafe.
+		if !strings.Contains(string(files[astconf.FilePJSIPDevices]), "[dev-"+itoa(phone)+"]\ntype = endpoint\ncontext = neopbx-failsafe-devices") {
 			t.Errorf("the held phone's endpoint:\n%s", files[astconf.FilePJSIPDevices])
 		}
 		held, err := HeldNow(f.ctx, f.db, s)

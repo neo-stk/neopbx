@@ -86,6 +86,12 @@ var (
 	// ErrNumberEmergency: the number reads as an emergency number behind
 	// an outside line of an outbound rule for those who can dial it.
 	ErrNumberEmergency = invalid("number_emergency")
+	// ErrServerNumbersEmergency: a rule would make a number elsewhere on
+	// the server read as an emergency number (P153a).
+	ErrServerNumbersEmergency = conflict("rule_server_numbers_emergency")
+	// ErrTooManyOutsideLines: the rule would add a different outside line
+	// past astconf.MaxOutsideLines.
+	ErrTooManyOutsideLines = conflict("outside_lines_full")
 	// ErrCountryFeatureCodes: a saved dial code clashes with the new
 	// country's emergency numbers.
 	ErrCountryFeatureCodes = conflict("country_feature_codes")

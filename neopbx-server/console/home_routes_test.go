@@ -1249,7 +1249,8 @@ func TestHomeNamesAnInternalNumberThatCallsTheEmergencyServices(t *testing.T) {
 		want(t, 201, "9112").data()["id"].(string)
 	// The rule as an older server saved it, without the check
 	if _, err := db.Exec(ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
-		strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Outside line 9', '9', 0, 0, '', 1, '', '[]', '', '')`); err != nil {
+		strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Outside line 9', '9', 0, 0, '', 1, '', '[]', ?, ?)`,
+		store.TimeValue(time.Now()), store.TimeValue(time.Now())); err != nil {
 		t.Fatal(err)
 	}
 	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()

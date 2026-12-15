@@ -542,7 +542,7 @@ func (p *PBX) deviceConfig(u Extension, d Device) astconf.Device {
 	dev := astconf.Device{
 		ID: d.ID, Extension: u.Number, DisplayName: u.Name,
 		Password: p.devicePassword(d.ID), Transport: astconf.TransportUDP,
-		Codecs: []string{"ulaw", "alaw"}, EmergencyRoute: p.deviceRoute(d), Company: u.DepartmentID,
+		Codecs: []string{"ulaw", "alaw"}, EmergencyRoute: p.deviceRoute(d),
 	}
 	if d.SRTP {
 		dev.Transport, dev.SRTP = astconf.TransportTLS, true

@@ -637,12 +637,12 @@ func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 	})
 }
 
-// The failsafe reads emergency numbers after the outside-line digits the
-// outbound rules take off, as the engine does (P152): a rule for everyone
-// that takes a 9 off reaches Asterisk's configuration as such a line, and
-// 9112 is a literal extension of the failsafe. A rule of Sales that takes
-// two digits off is a line of Sales' own failsafe context only, which
-// Sales' devices name (P153).
+// The failsafe reads emergency numbers after the outside lines the
+// outbound rules take off (P152): the rule for everyone that takes a 9 off
+// and Sales' rule that takes two digits off both reach Asterisk's
+// configuration, in the rules' order, as steps of the one context of
+// outside lines; with the server down nothing knows a caller's company
+// (P153a).
 func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
@@ -665,22 +665,17 @@ func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
 		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
 			t.Fatal(err)
 		}
-		sales := idText(f.sales)
-		if !slices.Equal(m.Asterisk.Emergency.OutsideLines, []numbering.OutsideLine{{Prefix: "9"}}) ||
-			!slices.Equal(m.Asterisk.Emergency.CompanyLines[sales], []numbering.OutsideLine{{Prefix: "9"}, {Digits: 2}}) || len(m.Asterisk.Emergency.CompanyLines) != 1 {
-			t.Fatalf("outside lines %+v, company lines %+v", m.Asterisk.Emergency.OutsideLines, m.Asterisk.Emergency.CompanyLines)
+		if !slices.Equal(m.Asterisk.Emergency.OutsideLines, []numbering.OutsideLine{{Prefix: "9"}, {Digits: 2}}) {
+			t.Fatalf("outside lines %+v", m.Asterisk.Emergency.OutsideLines)
 		}
 		files, err := astconf.Render(m.Asterisk)
 		if err != nil {
 			t.Fatal(err)
 		}
 		conf := string(files[astconf.FileExtensions])
-		if !strings.Contains(conf, "exten => 9112,1,Goto(") || !strings.Contains(conf, "["+astconf.FailsafeCompanyContext(sales)+"]") ||
-			!strings.Contains(conf, "exten => _XX112,1,Goto(") {
-			t.Errorf("the failsafe lacks 9112 or Sales' context:\n%s", conf)
-		}
-		if !strings.Contains(string(files[astconf.FilePJSIPDevices]), astconf.FailsafeContextVar+"="+astconf.FailsafeCompanyContext(sales)) {
-			t.Error("Sales' device does not name its failsafe context")
+		if !strings.Contains(conf, "["+astconf.FailsafeLinesContext+"]") || !strings.Contains(conf, `"${EXTEN:0:1}" = "9"`) ||
+			!strings.Contains(conf, "${LEN(${FILTER(0123456789,${EXTEN:0:2})})} = 2") {
+			t.Errorf("the failsafe lacks the lines:\n%s", conf)
 		}
 	})
 }

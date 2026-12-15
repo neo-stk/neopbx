@@ -40,7 +40,7 @@ func TestACallWithoutDirectoryGoesToTheFailsafe(t *testing.T) {
 			a1 := h.device(alice, "a1", fake.Behaviour{})
 			ch := a1.Dial("112")
 			h.settle()
-			want := "continue " + string(ch) + " neopbx-failsafe-dispatch,112,1"
+			want := "continue " + string(ch) + " neopbx-failsafe-devices,112,1"
 			if !h.ast.Did(want) {
 				t.Fatalf("the call did not go to the failsafe: %v", h.ast.Actions())
 			}
@@ -66,7 +66,7 @@ func TestAnUnknownDeviceIsStillRefused(t *testing.T) {
 	stranger := h.ast.AddPhone(EndpointPrefix+"zz", asterisk.Party{Number: "299"}, fake.Behaviour{})
 	ch := stranger.Dial("112")
 	h.settle()
-	if h.ast.Did("continue " + string(ch) + " neopbx-failsafe-dispatch,112,1") {
+	if h.ast.Did("continue " + string(ch) + " neopbx-failsafe-devices,112,1") {
 		t.Fatal("an unknown device reached the failsafe through the engine")
 	}
 	if rec := h.call("c1"); rec.Outcome != OutcomeFailed {

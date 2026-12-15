@@ -372,7 +372,7 @@ func renderDevices(cfg Config) *confWriter {
 		if d.EmergencyOnly {
 			// Calls from it never reach the engine: the failsafe passes
 			// emergency numbers and refuses the rest.
-			w.set("context", FailsafeDispatchContext)
+			w.set("context", FailsafeDeviceContext)
 		} else {
 			w.set("context", DeviceContext)
 		}
@@ -465,10 +465,6 @@ func renderDevices(cfg Config) *confWriter {
 		if d.Mailbox != "" {
 			w.set("mailboxes", d.Mailbox)
 			w.setBool("mwi_subscribe_replaces_unsolicited", true)
-		}
-		if _, own := cfg.Emergency.CompanyLines[d.Company]; own && d.Company != "" {
-			// Its company's outside lines in the failsafe (P153)
-			w.set("set_var", FailsafeContextVar+"="+FailsafeCompanyContext(d.Company))
 		}
 		for i, hop := range d.EmergencyRoute {
 			w.set("set_var", fmt.Sprintf("%s%d=%s", EmergencyTrunkVar, i+1, TrunkEndpoint(hop.TrunkID)))

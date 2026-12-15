@@ -2,12 +2,15 @@ package calling
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // wantNumbers wants a refusal with the code that names the numbers.
@@ -42,8 +45,8 @@ func TestNoInternalNumberReadsAsAnEmergencyNumberBehindAnOutsideLine(t *testing.
 		// second rule that adds none is saved.
 		f.tx(func(tx *store.Tx) error {
 			_, err := tx.Exec(f.ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
-				strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Outside line 9', '9', 6, 0, '', 1, '', ?, '', '')`,
-				`["`+idText(a)+`"]`)
+				strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Outside line 9', '9', 6, 0, '', 1, '', ?, ?, ?)`,
+				`["`+idText(a)+`"]`, store.TimeValue(time.Now()), store.TimeValue(time.Now()))
 			return err
 		})
 		clashes, err := NumberClashes(f.ctx, db)
@@ -84,11 +87,13 @@ func TestNoInternalNumberReadsAsAnEmergencyNumberBehindAnOutsideLine(t *testing.
 	})
 }
 
-// In multi-company mode a company's rule changes how its own numbers read
-// and nobody else's: Sales' rule that takes two digits off refuses Sales'
-// extension 12112, but neither another company's 12112 nor a rule of
-// Sales next to it.
-func TestACompanysOutsideLineReadsForItsOwnNumbersOnly(t *testing.T) {
+// In multi-company mode every company's outside lines count for every
+// number, because the failsafe reads them all (P153a), but a refusal
+// names only the saver's own numbers: Sales' rule that takes two digits
+// off is refused for Support's 15112 without naming it, and for Sales'
+// own 12112 naming that one only. An extension of Support that would read
+// as one through Sales' saved rule is refused too.
+func TestACompanysOutsideLineCountsForEveryNumberAndNamesOnlyItsOwn(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
@@ -105,24 +110,124 @@ func TestACompanysOutsideLineReadsForItsOwnNumbersOnly(t *testing.T) {
 			return err
 		})
 		for _, dept := range []int64{sales, support} {
-			if _, err := db.Exec(f.ctx, `INSERT INTO trunk_departments (trunk_id, department_id, created_at) VALUES (?, ?, '2026-12-15T09:00:00.000Z')`, a, dept); err != nil {
+			if _, err := db.Exec(f.ctx, `INSERT INTO trunk_departments (trunk_id, department_id, created_at) VALUES (?, ?, ?)`, a, dept, store.TimeValue(time.Now())); err != nil {
 				t.Fatal(err)
 			}
 		}
-		f.extension("15112", support)
+		rule := OutboundRule{Name: "Carrier code", DepartmentID: &sales, MinLength: 12, StripDigits: 2, TrunkIDs: []string{idText(a)}}
+		support15112 := f.extension("15112", support)
+		err := f.try(func(tx *store.Tx) error { _, err := f.s.CreateOutboundRule(f.ctx, tx, rule); return err })
+		if p, ok := AsProblem(err); !ok || p.Code != "rule_server_numbers_emergency" || len(p.Vars) != 0 {
+			t.Fatalf("Sales' rule beside Support's 15112: %v %+v", err, p)
+		}
+		f.extension("12112", sales)
+		wantNumbers(t, f.try(func(tx *store.Tx) error { _, err := f.s.CreateOutboundRule(f.ctx, tx, rule); return err }),
+			"rule_numbers_emergency", "12112")
+		// Without the clashes the rule is saved, and Support's next
+		// extension that would read as one through it is refused.
 		f.tx(func(tx *store.Tx) error {
-			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Carrier code", DepartmentID: &sales, MinLength: 12, StripDigits: 2, TrunkIDs: []string{idText(a)}})
+			if _, err := tx.Exec(f.ctx, `DELETE FROM numbers WHERE number IN ('15112', '12112')`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(f.ctx, `DELETE FROM extensions WHERE id = ? OR number = '12112'`, support15112)
 			return err
 		})
+		f.tx(func(tx *store.Tx) error { _, err := f.s.CreateOutboundRule(f.ctx, tx, rule); return err })
 		if err := f.try(func(tx *store.Tx) error {
-			_, err := f.s.CreateExtension(f.ctx, tx, Extension{Number: "12112", DepartmentID: sales, Name: "Sales 12112", Enabled: true})
+			_, err := f.s.CreateExtension(f.ctx, tx, Extension{Number: "16112", DepartmentID: support, Name: "Support 16112", Enabled: true})
 			return err
 		}); !errors.Is(err, ErrNumberEmergency) {
-			t.Fatalf("Sales' 12112: %v", err)
-		}
-		f.extension("16112", support)
-		if clashes, err := NumberClashes(f.ctx, db); err != nil || len(clashes) != 0 {
-			t.Fatalf("clashes %+v %v", clashes, err)
+			t.Fatalf("Support's 16112: %v", err)
 		}
 	})
+}
+
+// A rule save looks at dial codes too: with the Away code at #9112, a rule
+// that takes #9 off is refused and names it. The different outside
+// lines are capped: a rule that would add the 33rd is refused, one that
+// repeats a line is saved. A refusal names ten numbers and how many more.
+func TestARuleSaveChecksDialCodesAndTheCapOfOutsideLines(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		a := f.genericTrunk("Carrier A")
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE feature_codes SET code = '#9112' WHERE feature = 'status.away'`)
+			return err
+		})
+		wantNumbers(t, f.try(func(tx *store.Tx) error {
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Hash nine", Prefix: "#9", StripDigits: 2, TrunkIDs: []string{idText(a)}})
+			return err
+		}), "rule_numbers_emergency", "#9112")
+		if clashes, err := FeatureCodeClashes(f.ctx, db, mustPlan(t, f)); err != nil || len(clashes) != 0 {
+			t.Fatalf("clashes before the rule %+v %v", clashes, err)
+		}
+		for i := 0; i < 32; i++ {
+			f.tx(func(tx *store.Tx) error {
+				_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: fmt.Sprint("Line ", i), Prefix: fmt.Sprint(60 + i), StripDigits: 2, TrunkIDs: []string{idText(a)}})
+				return err
+			})
+		}
+		wantProblem(t, f.try(func(tx *store.Tx) error {
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Line 33", Prefix: "59", StripDigits: 2, TrunkIDs: []string{idText(a)}})
+			return err
+		}), ErrTooManyOutsideLines)
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Line 1 again", Prefix: "60", StripDigits: 2, Prepend: "0", TrunkIDs: []string{idText(a)}})
+			return err
+		})
+	})
+	numbers := []string{"9101", "9102", "9103", "9104", "9105", "9106", "9107", "9108", "9109", "9110", "9111", "9112"}
+	p, _ := AsProblem(numbersProblem("rule_numbers_emergency", numbers))
+	if p.Vars["numbers"] != "9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109, 9110, +2" {
+		t.Errorf("numbers %q", p.Vars["numbers"])
+	}
+}
+
+// A rule save and an extension save at the same moment cannot both pass:
+// the extension waits for the rule's transaction and is then refused.
+func TestARuleAndAnExtensionSavedAtOnceMakeNoClash(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		a := f.genericTrunk("Carrier A")
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE departments SET number_range_start = '9100', number_range_end = '9120' WHERE id = ?`, f.main)
+			return err
+		})
+		saved, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+		go func() {
+			done <- db.InTx(f.ctx, func(tx *store.Tx) error {
+				if _, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Outside line 9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{idText(a)}}); err != nil {
+					return err
+				}
+				close(saved)
+				<-release
+				return nil
+			})
+		}()
+		<-saved
+		ext := make(chan error, 1)
+		go func() {
+			ext <- db.InTx(f.ctx, func(tx *store.Tx) error {
+				_, err := f.s.CreateExtension(f.ctx, tx, Extension{Number: "9110", DepartmentID: f.main, Name: "Police", Enabled: true})
+				return err
+			})
+		}()
+		time.Sleep(200 * time.Millisecond)
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-ext; !errors.Is(err, ErrNumberEmergency) {
+			t.Fatalf("the extension saved beside the rule: %v", err)
+		}
+	})
+}
+
+func mustPlan(t *testing.T, f *fixture) *numbering.Plan {
+	t.Helper()
+	p, err := Plan(f.ctx, f.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

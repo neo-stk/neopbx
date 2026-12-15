@@ -22488,7 +22488,7 @@
         "operationId": "createOutboundRule",
         "tags": ["call_rules"],
         "summary": "Add an outbound rule",
-        "description": "A rule whose outside line would make internal numbers read as emergency numbers, for the callers it applies to, is refused with 409 (rule_numbers_emergency), naming them.",
+        "description": "A rule whose outside line would make internal numbers or dial codes read as emergency numbers is refused with 409 (rule_numbers_emergency), naming the saver's own; one that would only make another company's numbers do so with 409 (rule_server_numbers_emergency), naming none. A rule that would add a 33rd different outside line is refused with 409 (outside_lines_full).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -22736,7 +22736,7 @@
         "operationId": "updateOutboundRule",
         "tags": ["call_rules"],
         "summary": "Change an outbound rule",
-        "description": "A rule whose outside line would make internal numbers read as emergency numbers, for the callers it applies to, is refused with 409 (rule_numbers_emergency), naming them.",
+        "description": "A rule whose outside line would make internal numbers or dial codes read as emergency numbers is refused with 409 (rule_numbers_emergency), naming the saver's own; one that would only make another company's numbers do so with 409 (rule_server_numbers_emergency), naming none. A rule that would add a 33rd different outside line is refused with 409 (outside_lines_full).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
