@@ -126,6 +126,7 @@ class _Printer implements PrinterLink {
   final applied = <({bool want, bool admin, bool keep})>[];
   final joined = <(String, int)>[];
   String result = 'ready';
+  bool move = false;
   String? message;
   String removal = 'off';
   String onSignOut = 'kept';
@@ -181,7 +182,7 @@ class _Printer implements PrinterLink {
     applied.add((want: want, admin: admin, keep: keep));
     stopped = false;
     return previous = want
-        ? PrinterStatus(result, name: 'NeoPBX Fax', message: message, waiting: resuming, pending: pending)
+        ? PrinterStatus(result, name: 'NeoPBX Fax', message: message, waiting: resuming, pending: pending, move: move)
         : PrinterStatus(keep ? onSignOut : removal, pending: pending);
   }
 
@@ -240,12 +241,14 @@ Future<ProviderContainer> _desktop(
   Stream<CallViewState?>? calls,
   _Popup? popup,
   ContactsRepository? contacts,
+  Map<String, String> extraPrefs = const {},
 }) async {
   addTearDown(printer.changes.close);
   return pumpApp(
     tester,
     size: const Size(416, 800),
     faxRepository: repo,
+    extraPrefs: extraPrefs,
     overrides: [
       desktopWindowProvider.overrideWithValue(FixedDesktopWindow()),
       faxPopupFactoryProvider.overrideWithValue(() => popup ?? _Popup(more: true)),
@@ -753,6 +756,48 @@ void main() {
     );
     expect(setup, defaultTargetPlatform == TargetPlatform.windows ? findsOneWidget : findsNothing);
   }, variant: const TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows}));
+
+  testWidgets(
+    'a Windows printer from before that waits for the administrator\'s move is said once and offered in Settings',
+    (tester) async {
+      final printer = _Printer()..move = true;
+      final container = await _desktop(tester, printer, FakeFaxRepository());
+      const words = 'NeoPBX Fax works as before. An administrator sets it up once more to finish an update.';
+      // Said once, at the first start after the update
+      expect(find.text(words), findsOneWidget);
+      expect(await container.read(preferencesProvider).getString('desktop.fax_printer.move_asked'), '1');
+      await tester.pump(const Duration(seconds: 6));
+      await _settle(tester);
+      // In Settings with its action, which asks for the administrator's step
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      await openSettingsTopic(tester, 'fax');
+      final row = find.byKey(const ValueKey('desktop-fax-printer'));
+      await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+      await _settle(tester);
+      expect(find.descendant(of: row, matching: find.text(words)), findsOneWidget);
+      final setup = find.byKey(const ValueKey('desktop-fax-setup'));
+      expect(setup, findsOneWidget);
+      await Scrollable.ensureVisible(tester.element(setup), alignment: 0.5);
+      await _settle(tester);
+      printer.move = false;
+      await tester.tap(setup);
+      await _settle(tester);
+      expect(printer.applied.last, (want: true, admin: true, keep: false));
+      expect(find.textContaining('NeoPBX Fax is ready'), findsOneWidget);
+      expect(setup, findsNothing);
+    },
+    variant: const TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
+  testWidgets('the administrator\'s move is not said again at a later start', (tester) async {
+    final printer = _Printer()..move = true;
+    await _desktop(tester, printer, FakeFaxRepository(), extraPrefs: const {'desktop.fax_printer.move_asked': '1'});
+    expect(
+      find.text('NeoPBX Fax works as before. An administrator sets it up once more to finish an update.'),
+      findsNothing,
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
 
   testWidgets('CUPS setup and removal ask an administrator only on the explicit Settings actions', (tester) async {
     final printer = _Printer()

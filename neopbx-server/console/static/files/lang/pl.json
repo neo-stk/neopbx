@@ -6509,6 +6509,7 @@
       "fax_settings_title": "Drukarka faksu",
       "fax_setup": "Skonfiguruj drukarkę",
       "fax_state_busy": "Konfigurowanie drukarki",
+      "fax_state_move": "{name} działa jak wcześniej. Administrator skonfiguruje ją jeszcze raz, aby dokończyć aktualizację.",
       "fax_state_needs_admin": "Twoje konto nie może dodawać drukarek. Administrator może raz na to zezwolić.",
       "fax_state_no_spooler": "Ten komputer nie ma systemu drukowania. Zainstaluj CUPS, aby używać drukarki faksu.",
       "fax_state_policy_off": "Administrator wyłączył drukarkę faksu.",

@@ -6509,6 +6509,7 @@
       "fax_settings_title": "Faksskriver",
       "fax_setup": "Sett opp skriveren",
       "fax_state_busy": "Setter opp skriveren",
+      "fax_state_move": "{name} virker som før. En administrator setter den opp én gang til for å fullføre en oppdatering.",
       "fax_state_needs_admin": "Kontoen din har ikke lov til å legge til skrivere. En administrator kan tillate det én gang.",
       "fax_state_no_spooler": "Denne datamaskinen har ikke noe utskriftssystem. Installer CUPS for å bruke faksskriveren.",
       "fax_state_policy_off": "Administratoren har slått av faksskriveren.",

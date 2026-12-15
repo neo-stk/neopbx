@@ -6509,6 +6509,7 @@
       "fax_settings_title": "Faxdrucker",
       "fax_setup": "Drucker einrichten",
       "fax_state_busy": "Der Drucker wird eingerichtet",
+      "fax_state_move": "{name} funktioniert wie bisher. Ein Administrator richtet ihn einmal neu ein, um ein Update abzuschließen.",
       "fax_state_needs_admin": "Dein Konto darf keine Drucker hinzufügen. Eine Administratorin oder ein Administrator kann es einmal erlauben.",
       "fax_state_no_spooler": "Dieser Computer hat kein Drucksystem. Installiere CUPS, um den Faxdrucker zu nutzen.",
       "fax_state_policy_off": "Deine Administration hat den Faxdrucker ausgeschaltet.",

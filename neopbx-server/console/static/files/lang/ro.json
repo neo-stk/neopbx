@@ -6509,6 +6509,7 @@
       "fax_settings_title": "Imprimantă de fax",
       "fax_setup": "Configurează imprimanta",
       "fax_state_busy": "Se configurează imprimanta",
+      "fax_state_move": "{name} funcționează ca înainte. Un administrator o configurează încă o dată pentru a finaliza o actualizare.",
       "fax_state_needs_admin": "Contul tău nu are voie să adauge imprimante. Un administrator poate permite asta o dată.",
       "fax_state_no_spooler": "Acest computer nu are un sistem de imprimare. Instalează CUPS ca să folosești imprimanta de fax.",
       "fax_state_policy_off": "Administratorul a dezactivat imprimanta de fax.",

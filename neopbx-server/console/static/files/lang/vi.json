@@ -6509,6 +6509,7 @@
       "fax_settings_title": "Máy in fax",
       "fax_setup": "Thiết lập máy in",
       "fax_state_busy": "Đang thiết lập máy in",
+      "fax_state_move": "{name} vẫn hoạt động như trước. Quản trị viên thiết lập lại một lần nữa để hoàn tất bản cập nhật.",
       "fax_state_needs_admin": "Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.",
       "fax_state_no_spooler": "Máy tính này không có hệ thống in. Hãy cài CUPS để dùng máy in fax.",
       "fax_state_policy_off": "Quản trị viên đã tắt máy in fax.",

@@ -201,7 +201,7 @@ A printer set up before the spool moved (its port in the roaming AppData) keeps 
 (P140b): the program goes on using it and its old folder until an administrator's step points it
 at the local folder with `Set-Printer -PortName`. The printer itself stays, with its queue and
 whatever waits in it. The program tries that step with the account's own rights at every start,
-which works for an administrator without a prompt; a standard account sees once, in a
+which works for an administrator without a prompt; in both apps a standard account sees once, in a
 notification at the first start after the update, "NeoPBX Fax works as before. An administrator
 sets it up once more to finish an update.", and after that the same sentence in Settings with
 **Set up the printer**, which asks for elevation once. Cancelled, the printer goes on as it was.

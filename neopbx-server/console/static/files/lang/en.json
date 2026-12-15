@@ -6509,6 +6509,7 @@
       "fax_settings_title": "Fax printer",
       "fax_setup": "Set up the printer",
       "fax_state_busy": "Setting up the printer",
+      "fax_state_move": "{name} works as before. An administrator sets it up once more to finish an update.",
       "fax_state_needs_admin": "Your account may not add printers. An administrator can allow it once.",
       "fax_state_no_spooler": "This computer has no print system. Install CUPS to use the fax printer.",
       "fax_state_policy_off": "Your administrator turned the fax printer off.",
