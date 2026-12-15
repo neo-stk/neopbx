@@ -491,9 +491,11 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		c.rec.To = Party{Number: dialled}
 	}
 	// A dial code is matched as dialled, then without a phone's send key
-	// ("*30#"). Neither is ever an emergency number.
+	// ("*30#"). Neither is ever an emergency number: featureCall reads the
+	// number first, and an emergency number reads the same with or
+	// without the send key (numbering.EmergencyKey).
 	if !anonymous && (e.featureCall(c, dev, from, number) ||
-		dialled != number && tones == "" && !e.isEmergencyNumber(number, from.DepartmentID) && e.featureCall(c, dev, from, dialled)) {
+		dialled != number && tones == "" && e.featureCall(c, dev, from, dialled)) {
 		return
 	}
 	ctx, cancel := e.command()

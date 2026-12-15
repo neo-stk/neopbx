@@ -152,13 +152,6 @@ func (e *Engine) emergencyNumber(ctx context.Context, number, department string)
 	return ok
 }
 
-// isEmergencyNumber is emergencyNumber with its own deadline.
-func (e *Engine) isEmergencyNumber(number, department string) bool {
-	ctx, cancel := e.command()
-	defer cancel()
-	return e.emergencyNumber(ctx, number, department)
-}
-
 // featureCall runs a dialled feature code. It reports false when the
 // number is no feature code: an emergency number or a number after a code
 // that hides or shows the caller's number never is.
