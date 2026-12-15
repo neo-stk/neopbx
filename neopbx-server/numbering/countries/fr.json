@@ -38,6 +38,10 @@
     {"number": "116000", "emergency": true, "note": "Missing children (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"},
     {"number": "116117", "emergency": true, "note": "Out-of-hours medical care (Arcep decision 2022-2372, annex); on the emergency list, so routed as an emergency number and hidden (P92)"}
   ],
+  "short_numbers": [
+    {"prefix": "118", "digits": 6, "note": "Directory enquiries (118 XYZ)"},
+    {"prefix": "3", "digits": 4, "note": "Short service numbers (3BPQ)"}
+  ],
   "anonymous_prefixes": ["3651", "#31#"],
   "refused_by_default": [
     {"prefix": "+3381", "note": "Premium rate special numbers (081)"},

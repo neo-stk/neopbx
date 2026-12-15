@@ -114,6 +114,11 @@ type Plan struct {
 	// are placed like any other, but the number is stored and shown
 	// nowhere (HelpLine).
 	HelpLines []HelpLineEntry `json:"help_lines"`
+	// ShortNumbers are the country's short service numbers that are
+	// neither emergency numbers nor help lines (directory enquiries, a
+	// public authorities' number): they go out as dialled, never after the
+	// area code (#1283).
+	ShortNumbers []ShortNumber `json:"short_numbers,omitempty"`
 	// AnonymousPrefixes hide the caller's number for one call when dialled
 	// before the number ("#31#03023125000").
 	AnonymousPrefixes []string `json:"anonymous_prefixes"`
@@ -130,6 +135,31 @@ type Plan struct {
 // dialled in the country, a short code ("116123", "147") or a national
 // number with the national prefix ("08001110111"), and the regulator's or
 // the service's document that names it.
+// ShortNumber is a range of short service numbers: every number of Digits
+// digits that starts with Prefix ("118" and 5: 11800 to 11899).
+type ShortNumber struct {
+	Prefix string `json:"prefix"`
+	Digits int    `json:"digits"`
+	Note   string `json:"note"`
+}
+
+// ShortNumber reports whether dialled digits are a short service number of
+// the plan; an emergency number never is one.
+func (p *Plan) ShortNumber(d string) bool {
+	if !reDigits.MatchString(d) {
+		return false
+	}
+	if _, emergency := p.Emergency(d); emergency {
+		return false
+	}
+	for _, s := range p.ShortNumbers {
+		if len(d) == s.Digits && strings.HasPrefix(d, s.Prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 type HelpLineEntry struct {
 	Number string `json:"number"`
 	// Emergency says the help line is also an emergency number of the
@@ -592,6 +622,11 @@ func (p *Plan) Dialled(s, areaCode string) (string, error) {
 		}
 	}
 	d := clean(s)
+	if p.ShortNumber(d) {
+		// A short service number goes out as dialled, never after the area
+		// code (#1283)
+		return "+" + p.CountryCode + d, nil
+	}
 	var e string
 	switch {
 	case strings.HasPrefix(d, "+"):
@@ -694,6 +729,13 @@ func (p *Plan) Format(e164 string, f Format) string {
 	case FormatNational:
 		if code, ok := p.helpLineShortCode(e164); ok {
 			return code
+		}
+		if p.Domestic(e164) {
+			// A short service number goes out bare, never after the
+			// national prefix ("0115")
+			if nsn := digits[len(p.CountryCode):]; p.ShortNumber(nsn) {
+				return nsn
+			}
 		}
 		if p.Domestic(e164) {
 			return p.NationalPrefix + digits[len(p.CountryCode):]
