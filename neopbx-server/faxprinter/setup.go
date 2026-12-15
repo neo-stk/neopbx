@@ -124,7 +124,9 @@ type Control struct {
 	attempted   bool
 	apply       sync.Mutex
 	activatedAt time.Time
-	offerIDs    map[int32]bool
+	// offerIDs are the CUPS jobs taken as waiting ones, by number, with the
+	// time each was made: a number CUPS gives out again is another job
+	offerIDs    map[int32]int32
 	spool       *Spool
 	spoolOffers map[uint32]time.Time
 	// spoolKnown: the spooler's jobs at the last activation are known
@@ -204,13 +206,31 @@ func (c *Control) snapshot(cups *CUPS) map[int32]queuedJob {
 	now := c.now().Unix()
 	for id, job := range jobs {
 		if paused || job.created <= 0 || int64(job.created) > now {
-			if c.offerIDs == nil {
-				c.offerIDs = make(map[int32]bool)
-			}
-			c.offerIDs[id] = true
+			c.markOffer(id, job.created)
 		}
 	}
 	return jobs
+}
+
+// offerMax bounds the jobs taken as waiting ones that the program keeps in mind.
+const offerMax = 1024
+
+// markOffer notes a job as one that waited; past offerMax the oldest note goes.
+func (c *Control) markOffer(id, created int32) {
+	if c.offerIDs == nil {
+		c.offerIDs = make(map[int32]int32)
+	}
+	c.offerIDs[id] = created
+	if len(c.offerIDs) <= offerMax {
+		return
+	}
+	oldest, first := int32(0), true
+	for other, at := range c.offerIDs {
+		if other != id && (first || at < c.offerIDs[oldest] || at == c.offerIDs[oldest] && other < oldest) {
+			oldest, first = other, false
+		}
+	}
+	delete(c.offerIDs, oldest)
 }
 
 func (c *Control) accepting() bool {
@@ -261,7 +281,8 @@ func (c *Control) delivery() *Delivery {
 	if created.IsZero() || c.activatedAt.IsZero() {
 		return &Delivery{OfferOnly: true}
 	}
-	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
+	marked, known := c.offerIDs[id]
+	offer := known && int64(marked) == created.Unix() || !created.After(c.activatedAt) || created.After(c.now())
 	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(StampLayout)}
 }
 
