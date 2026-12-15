@@ -254,6 +254,9 @@ type Delivery struct {
 	DurationMS    int64             `json:"duration_ms"`
 	CreatedAt     httpx.Time        `json:"created_at"`
 	UpdatedAt     httpx.Time        `json:"updated_at"`
+	// BodyHidden is set when the request's and the answer's bodies are
+	// left out, because the reader may not see the event's data (P130).
+	BodyHidden bool `json:"body_hidden"`
 }
 
 // DeliveryRequest is what the last attempt sent.

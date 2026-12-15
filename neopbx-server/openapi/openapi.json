@@ -40468,7 +40468,7 @@
         "operationId": "createWebhook",
         "tags": ["webhooks"],
         "summary": "Add a webhook",
-        "description": "Needs a step-up from a browser session; an API token with integration.edit needs none. The answer holds the signing secret, which is shown this once. 400 webhook_name_invalid, webhook_url_invalid, webhook_events_invalid, networks_invalid, department_invalid.",
+        "description": "Needs a step-up from a browser session; an API token with integration.edit needs none. The answer holds the signing secret, which is shown this once. 400 webhook_name_invalid, webhook_url_invalid, webhook_events_invalid, networks_invalid, department_invalid. Each event type also needs the permission over its data in every department the webhook reaches (fax.view for fax events, call.view for calls and route points, and so on; decision P130), else 403 webhook_events_not_allowed.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "requestBody": {
@@ -40579,7 +40579,7 @@
         "operationId": "updateWebhook",
         "tags": ["webhooks"],
         "summary": "Change a webhook",
-        "description": "Members left out keep their value. Needs a step-up from a browser session. Switching it off cancels the deliveries that wait.",
+        "description": "Members left out keep their value. Needs a step-up from a browser session. Switching it off cancels the deliveries that wait. Event types added, or every event type when the department changes, need the permission over their data there (decision P130), else 403 webhook_events_not_allowed.",
         "x-permission": "integration.edit",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40779,7 +40779,7 @@
         "operationId": "listWebhookDeliveries",
         "tags": ["webhooks"],
         "summary": "List a webhook's deliveries",
-        "description": "The delivery log, newest first, kept 30 days after a delivery ended. 400 filter_invalid for an unknown status.",
+        "description": "The delivery log, newest first, kept 30 days after a delivery ended. 400 filter_invalid for an unknown status. Whoever may not see the data of a delivery's event type where the webhook reaches gets it without the request's and the answer's bodies and with `body_hidden` set (decision P130).",
         "x-permission": "integration.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -40842,7 +40842,7 @@
         "operationId": "getWebhookDelivery",
         "tags": ["webhooks"],
         "summary": "Show a delivery",
-        "description": "With the last attempt's request and the receiver's answer.",
+        "description": "With the last attempt's request and the receiver's answer. Whoever may not see the data of a delivery's event type where the webhook reaches gets it without the request's and the answer's bodies and with `body_hidden` set (decision P130).",
         "x-permission": "integration.view",
         "security": [{ "session": [] }, { "apiToken": [] }],
         "parameters": [
@@ -83570,7 +83570,8 @@
           "error",
           "duration_ms",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "body_hidden"
         ],
         "additionalProperties": false,
         "properties": {
@@ -83605,6 +83606,10 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "body_hidden": {
+            "type": "boolean",
+            "description": "The request's and the answer's bodies are left out: the reader may not see the data of the event type where the webhook reaches (decision P130)."
           }
         }
       },

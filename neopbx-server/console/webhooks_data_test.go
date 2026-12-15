@@ -1,0 +1,124 @@
+package console
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/webhooks"
+)
+
+// Subscribing a webhook to a group of events and reading the request
+// bodies of its deliveries need the permission over that group's data in
+// every department the webhook reaches, besides the integration
+// permission (decision P130, #1496). Someone with the integration
+// permission alone sees that a delivery happened, not what it carried.
+func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		var hooks *webhooks.Service
+		s := newServerWith(t, db, nil, func(o *Options) {
+			var err error
+			if hooks, err = NewWebhooks(o.Store, o.Secret, o.Config); err != nil {
+				t.Fatal(err)
+			}
+			o.Webhooks = hooks
+		})
+		go hooks.Run(t.Context())
+		owner := s.setup()
+		sales := s.department(owner, "Sales")
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/roles", map[string]any{"key": "integrations", "name": "Integrations", "base_role": "system_admin",
+			"permissions": []string{"integration.view", "integration.edit", "call.view"}}).want(t, 201, "system role")
+		account := s.addUser(owner, "ines", sales, "user")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET system_role = 'integrations' WHERE id = ?`, account); err != nil {
+			t.Fatal(err)
+		}
+		ines := s.login("ines", "ines-password", "192.0.2.160")
+		ines.stepUp("ines-password")
+		recv := newHookReceiver(t)
+		hook := func(events []string, department string) map[string]any {
+			return map[string]any{"name": "Fax archive", "url": recv.URL + "/hook", "events": events, "department_id": department,
+				"allowed_networks": []string{"127.0.0.1"}}
+		}
+
+		for _, c := range []struct {
+			what       string
+			events     []string
+			department string
+		}{
+			{"fax events of every department", []string{"fax.received"}, ""},
+			{"fax events of her own department", []string{"fax.sent"}, sales},
+			{"fax next to call events", []string{"call.record", "fax.failed"}, ""},
+			{"voicemail events", []string{"voicemail.received"}, ""},
+		} {
+			if a := ines.do("POST", "/api/webhooks", hook(c.events, c.department)); a.status != 403 || a.code() != "webhook_events_not_allowed" {
+				t.Errorf("%s without the permission: %d %s", c.what, a.status, a.raw)
+			}
+		}
+		calls := ines.do("POST", "/api/webhooks", hook([]string{"call.record", "webhook.paused"}, "")).want(t, 201, "call events with call.view").
+			data()["webhook"].(map[string]any)["id"].(string)
+		if a := ines.do("PATCH", "/api/webhooks/"+calls, map[string]any{"events": []string{"call.record", "fax.received"}}); a.code() != "webhook_events_not_allowed" {
+			t.Errorf("fax events added to her webhook: %d %s", a.status, a.raw)
+		}
+		ines.do("PATCH", "/api/webhooks/"+calls, map[string]any{"name": "Call log"}).want(t, 200, "rename her webhook")
+
+		// Max reads faxes in Sales only: a fax webhook of Sales, yes; of
+		// Support or of every department, no
+		support := s.department(owner, "Support")
+		maxID := s.addUser(owner, "max", sales, "manager")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET system_role = 'integrations' WHERE id = ?`, maxID); err != nil {
+			t.Fatal(err)
+		}
+		max := s.login("max", "max-password", "192.0.2.161")
+		max.stepUp("max-password")
+		salesFax := max.do("POST", "/api/webhooks", hook([]string{"fax.received"}, sales)).want(t, 201, "fax events of Sales").
+			data()["webhook"].(map[string]any)["id"].(string)
+		for what, department := range map[string]string{"Support": support, "every department": ""} {
+			if a := max.do("POST", "/api/webhooks", hook([]string{"fax.received"}, department)); a.code() != "webhook_events_not_allowed" {
+				t.Errorf("fax events of %s by a Sales manager: %d %s", what, a.status, a.raw)
+			}
+		}
+		if a := max.do("PATCH", "/api/webhooks/"+salesFax, map[string]any{"department_id": ""}); a.code() != "webhook_events_not_allowed" {
+			t.Errorf("his Sales fax webhook moved to every department: %d %s", a.status, a.raw)
+		}
+
+		// The owner's fax webhook: its deliveries happen for everyone with
+		// the integration permission, its fax data only for those who may
+		// read faxes
+		faxes := owner.do("POST", "/api/webhooks", hook([]string{"fax.received"}, "")).want(t, 201, "owner's fax webhook").
+			data()["webhook"].(map[string]any)["id"].(string)
+		ines.do("PATCH", "/api/webhooks/"+faxes, map[string]any{"name": "Fax archive (old)"}).want(t, 200, "rename the owner's webhook")
+		hooks.Emit(t.Context(), webhooks.TypeFaxReceived, sales, map[string]any{"subject": "Contract for Fernhill IT", "remote_number": "+493023125102"})
+		var delivery string
+		for deadline := time.Now().Add(10 * time.Second); delivery == ""; time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("the fax event was not delivered")
+			}
+			for _, raw := range owner.do("GET", "/api/webhooks/"+faxes+"/deliveries", nil).want(t, 200, "deliveries").items() {
+				if d := raw.(map[string]any); d["status"] == "succeeded" {
+					delivery = d["id"].(string)
+				}
+			}
+		}
+		path := "/api/webhooks/" + faxes + "/deliveries/" + delivery
+		if d := owner.do("GET", path, nil).want(t, 200, "owner's delivery").data(); d["body_hidden"] != false ||
+			!strings.Contains(d["request"].(map[string]any)["body"].(string), "Fernhill IT") {
+			t.Errorf("the owner does not see the fax: %v", d)
+		}
+		seen := ines.do("GET", "/api/webhooks/"+faxes+"/deliveries", nil).want(t, 200, "her list")
+		one := ines.do("GET", path, nil).want(t, 200, "her delivery")
+		again := ines.do("POST", path+"/redeliver", nil).want(t, 200, "her redelivery")
+		for what, a := range map[string]answer{"list": seen, "delivery": one, "redelivery": again} {
+			if strings.Contains(string(a.raw), "Fernhill IT") || strings.Contains(string(a.raw), "23125102") {
+				t.Errorf("her %s shows the fax: %s", what, a.raw)
+			}
+		}
+		if a := max.do("GET", path, nil).want(t, 200, "his delivery"); strings.Contains(string(a.raw), "Fernhill IT") {
+			t.Errorf("a Sales manager reads a fax of a webhook of every department: %s", a.raw)
+		}
+		if d := one.data(); d["body_hidden"] != true || d["status"] != "succeeded" || d["event_type"] != "fax.received" {
+			t.Errorf("her delivery does not say it happened: %v", d)
+		}
+	})
+}

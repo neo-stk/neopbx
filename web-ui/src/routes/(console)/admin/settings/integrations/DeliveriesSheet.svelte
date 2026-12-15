@@ -149,7 +149,9 @@
 				</div>
 			{/if}
 			<h4>{t('webhooks.request')}</h4>
-			{#if open.request.body}
+			{#if open.body_hidden}
+				<p class="note">{t('webhooks.body_hidden')}</p>
+			{:else if open.request.body}
 				<CodeBlock
 					title={t('webhooks.request_headers')}
 					code={'POST ' + open.request.url + '\n' + headerLines(open.request.headers)}
