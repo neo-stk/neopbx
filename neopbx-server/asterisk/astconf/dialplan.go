@@ -19,10 +19,10 @@ const anyNumber = "_[0-9*#+(]!"
 const dialledVar = "NPBX_DIALLED"
 
 // safeExten is the dialled string for a Goto's argument: GotoIf and Goto
-// split their arguments at commas and colons, so "112,1" would go to 112.
-// Both become an x, which no emergency form has and the failsafe refuses,
-// as the engine refuses a number with a comma.
-const safeExten = `${REPLACE(EXTEN,\,:,x)}`
+// split their arguments at commas and colons. Both become an x, as does
+// an X. Each of these ends the number for the engine
+// (numbering.NumberEnds), and the failsafe ends it at the first x.
+const safeExten = `${REPLACE(EXTEN,\,:X,x)}`
 
 // failsafeVar holds the dialled string in the failsafe, with safeExten's
 // replacements, so no comma splits a function's arguments.
@@ -202,17 +202,26 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 			w.dialplan(fmt.Sprintf("exten => %s,1,Goto(%s,%s,1)", a, FailsafeEmergencyContext, aliases[a]))
 		}
 	}
-	// A number written with spaces, brackets or dots ("+49 (0) 112")
-	// matches nothing above: it is tried once more without them, exactly
-	// as the engine reads it (numbering.EmergencyKey). A number with any
-	// other character ("112,1", "11x2") is refused, as the engine refuses
-	// it. The lengths are compared, so the dialled string never goes into
-	// an expression.
+	// A number written with spaces, brackets or dots ("+49 (0) 112"),
+	// with tones after it ("112,1") or a phone's send key ("112#") matches
+	// nothing above: it is tried once more as the engine reads it
+	// (numbering.EmergencyKey). The number ends at the first x, which
+	// stands for a comma, colon or x; Asterisk has dropped URI parameters
+	// after a semicolon (ignore_uri_user_options). What is left must be
+	// digits and separators, or the call is refused, as the engine refuses
+	// it ("11a2"). The separators are dropped, then a # after the last
+	// digit. SHIFT returns the part before the first x (and leaves the
+	// rest in the variable it reads, which Set then overwrites). The
+	// lengths are compared, so the dialled string never goes into an
+	// expression; the REGEX only reads digits, *, # and +.
 	digits := filterChars(numbering.EmergencyDigits)
 	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", anyNumber, failsafeVar, safeExten))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(%s,${%s})})", dialledVar, digits, failsafeVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", dialledVar, failsafeVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${SHIFT(%s,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s})})} != ${LEN(${%s})}]?refuse)",
-		digits+filterChars(numbering.EmergencySeparators), failsafeVar, failsafeVar))
+		digits+filterChars(numbering.EmergencySeparators), dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(%s,${%s})})", dialledVar, digits, dialledVar))
+	w.dialplan(fmt.Sprintf(` same => n,Set(%s=${%s:0:$[${LEN(${%s})} - ${REGEX("[0-9]#$" ${%s})}]})`, dialledVar, dialledVar, dialledVar, dialledVar))
 	if !lines {
 		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0 | ${LEN(${%s})} = ${LEN(${%s})}]?refuse)", dialledVar, dialledVar, failsafeVar))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, dialledVar))

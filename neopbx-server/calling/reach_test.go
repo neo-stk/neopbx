@@ -12,7 +12,7 @@ import (
 // The directory names the department of every extension and number, so
 // the engine keeps companies apart at call time (#365, #368, #493).
 func TestTheDirectoryGivesTheEngineEveryDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		f.tx(func(tx *store.Tx) error {
 			d, _, _ := access.GetDepartment(f.ctx, tx, f.main)
