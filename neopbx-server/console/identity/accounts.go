@@ -274,10 +274,19 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 			}
 		}
 	}
-	id, ok, err := accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND external_id <> ''
-		AND (directory_dn_key = ? OR (directory_dn_key = '' AND lower(external_id) = lower(?)))`, ldap.DNKey(p.ExternalID), p.ExternalID)
+	holders, err := dnHolders(ctx, q, p.ExternalID)
 	if err != nil {
 		return authn.Account{}, false, err
+	}
+	if len(holders) > 1 {
+		// Two accounts hold the DN, from before the keys: a sign-in never
+		// picks one of them. The directory job or an administrator settles
+		// it first (decision P151a)
+		return authn.Account{}, false, &EntryError{AccountID: holders[0], SignInDN: p.ExternalID, SignInID: p.EntryID}
+	}
+	id, ok := int64(0), len(holders) == 1
+	if ok {
+		id = holders[0]
 	}
 	if !ok {
 		if id, ok, err = accountID(ctx, q, `SELECT id FROM accounts WHERE identity_source = 'ldap' AND username = ?`, p.Username); !ok {
@@ -293,6 +302,34 @@ func findExternal(ctx context.Context, q store.Querier, p Person) (authn.Account
 			StoredID: a.DirectoryEntryID, SignInID: p.EntryID}
 	}
 	return a, true, nil
+}
+
+// dnHolders are the directory accounts that hold the DN: by its key, or
+// without a key with the same DN in any spelling. More than one is a DN
+// two accounts held before the keys (FillDNKeys).
+func dnHolders(ctx context.Context, q store.Querier, dn string) ([]int64, error) {
+	key := ldap.DNKey(dn)
+	if key == "" {
+		return nil, nil
+	}
+	rows, err := q.Query(ctx, `SELECT id, external_id, directory_dn_key FROM accounts WHERE identity_source = 'ldap' AND external_id <> ''
+		AND (directory_dn_key = ? OR directory_dn_key = '') ORDER BY id`, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		var ext, k string
+		if err := rows.Scan(&id, &ext, &k); err != nil {
+			return nil, err
+		}
+		if k == key || (k == "" && ldap.DNKey(ext) == key) {
+			out = append(out, id)
+		}
+	}
+	return out, rows.Err()
 }
 
 // Outcome says what Account did, for the audit entry of the sign-in.

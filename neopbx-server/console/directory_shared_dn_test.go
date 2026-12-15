@@ -201,3 +201,54 @@ func TestOnlyAServerAdminReleasesADirectoryEntry(t *testing.T) {
 		}
 	})
 }
+
+// A sign-in never picks one of two accounts that hold one directory name:
+// before the job has settled it, both are refused (decision P151a). Here
+// in a directory without entry ids, where only the name can find them.
+func TestASignInOntoASharedDNIsRefusedUntilItIsSettled(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		app, directory := ownershipDirectory(t, db, 2)
+		directory.Put(person(ownershipDN(0), "u0000", dirPassword, "", ""))
+		directory.Put(person(ownershipDN(1), "u0001", dirPassword+"-1", "", ""))
+		run := entryJob(t, app, db)
+		run("learn")
+		directory.Remove(ownershipDN(0))
+		directory.Rename(ownershipDN(1), ownershipDN(0))
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET external_id = ? WHERE username = 'u0001'`, ownershipDN(0)); err != nil {
+			t.Fatal(err)
+		}
+		// What the start fill leaves for a DN two accounts hold
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET directory_dn_key = '' WHERE identity_source = 'ldap'`); err != nil {
+			t.Fatal(err)
+		}
+		c := app.client("192.0.2.222")
+		if a := c.do("POST", "/api/auth/login", map[string]any{"username": "u0001", "password": dirPassword + "-1"}); a.status != 409 ||
+			a.code() != "account_signs_in_otherwise" {
+			t.Fatalf("a sign-in onto a DN two accounts hold, before the job: %d %s", a.status, a.raw)
+		}
+		for _, name := range []string{"u0000", "u0001"} {
+			if _, key := dnOf(t, db, name); key != "" {
+				t.Errorf("the refused sign-in gave %s the key", name)
+			}
+		}
+		run("settle")
+		if got := signedInAs(t, app, "192.0.2.223", "u0001", dirPassword+"-1"); got != "u0001" {
+			t.Errorf("after the job the moved person signs in to %q", got)
+		}
+	})
+}
+
+// A directory account the first sign-in makes gets its DN key at once, so
+// the unique key guards its DN from the start.
+func TestANewDirectoryAccountGetsItsKeyAtTheFirstSignIn(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		app, directory := ownershipDirectory(t, db, 0)
+		directory.Put(person("uid=newbie,"+ownershipOU, "newbie", dirPassword, "", ""))
+		if got := signedInAs(t, app, "192.0.2.224", "newbie", dirPassword); got != "newbie" {
+			t.Fatalf("the first sign-in: %q", got)
+		}
+		if dn, key := dnOf(t, db, "newbie"); key == "" || key != ldap.DNKey(dn) {
+			t.Errorf("the new account's DN %q has key %q", dn, key)
+		}
+	})
+}
