@@ -301,11 +301,13 @@ names reads every digit there: with a rule that takes two digits off, `12112` is
 emergency reading comes before every rule, block and barring, so no rule turns such a number into
 an ordinary call (`numbering.Plan.EmergencyVia`, `engine.OutsideLines`).
 
-The engine and the failsafe read the outside lines the same way: the codes that hide or show the
-number come off first, any number of them, then the lines in the rules' order, the first whose
-rest is a form wins, and for each line the rest alone before the rest after what the rule puts in
-front. After a line more codes may come off, but no second line: `#31#*31#9112` and
-`9#31#*31#112` are 112, `99112` with only a rule for 9 is none. With a rule that takes two digits
+The engine and the failsafe read the outside lines the same way: the lines first, in the rules'
+order, the first whose rest is a form wins, and for each line the rest alone before the rest after
+what the rule puts in front; after a line codes that hide or show the number may come off, but no
+second line. When no line reads the string, a code comes off and the rest is read again, lines
+and all, any number of times. So `#31#*31#9112` and `9#31#*31#112` are 112, `99112` with only a
+rule for 9 is none, and a rule whose prefix runs into a code (a rule for 365 and France's 3651)
+loses nothing: `365112` is 112. With a rule that takes two digits
 off before a rule that takes a 9 off, France's `9115` is 15; the other way round it is 115. Since
 the failsafe also reads other companies' lines, a string both read can reach another emergency
 service through the failsafe than through the engine (France: another company's line that takes
@@ -314,8 +316,11 @@ the engine); both are emergency calls.
 
 The failsafe holds the plain forms once in `neopbx-failsafe-devices` and the outside lines as one
 step each in `neopbx-failsafe-lines`: a step takes the line off and tries the rest as a form; a
-rest that is no form comes back and goes on with the next step. So the dialplan grows with the
-number of different outside lines, never with the forms. With the server down nothing knows a
+rest that is no form comes back and goes on with the next step, after any codes it starts with
+come off; after the last step a code comes off the whole string and it is read again. A form goes
+out as the number itself, never as dialled: Asterisk skips a hyphen while it matches (`11-2` is
+the extension 112). So the dialplan grows with the number of different outside lines, never with
+the forms. With the server down nothing knows a
 caller's company or site, so the failsafe reads the outside lines of every company and the
 emergency numbers of every country in use (the server's and each site's own, see
 [A site in another country](trunks-and-call-rules.md#a-site-in-another-country)) for every caller: it

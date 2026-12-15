@@ -39,42 +39,45 @@ func (p *Plan) EmergencyVia(dialled string, lines []OutsideLine) (string, bool) 
 }
 
 // EmergencyReading reads dialled strings as EmergencyVia does, with the
-// plan's forms worked out once, for checks that read many numbers. Any
-// number of codes that hide or show the caller's number may come before
-// the number and before or after one outside line (P158): an emergency
+// plan's forms worked out once, for checks that read many numbers. The
+// outside lines come first, as before P158; then a code that hides or
+// shows the caller's number comes off and the rest is read again, lines
+// and all, any number of times (P158, P158a). Inside the rest after a
+// line codes come off too, but no second line. So a rule whose prefix
+// runs into a code (365 and France's 3651) loses nothing: an emergency
 // call always shows the number, and a phone or a person that adds a code
 // too many still reaches the emergency services. An ordinary number takes
 // one code only (StripPresentation).
 func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (string, bool) {
 	forms := p.EmergencyForms()
 	codes := p.presentationCodes()
-	// read takes the codes off one at a time, and at most one outside
-	// line; each step makes the string shorter, so it ends.
+	// read reads a form, else at most one outside line, else takes a code
+	// off and reads the rest; each code makes the string shorter, so it
+	// ends.
 	var read func(k string, lineTaken bool) (string, bool)
 	read = func(k string, lineTaken bool) (string, bool) {
 		if n, ok := forms[k]; ok {
 			return n, true
 		}
-		for _, pre := range codes {
-			if rest, ok := strings.CutPrefix(k, pre); ok && rest != "" {
-				if n, ok := read(rest, lineTaken); ok {
+		if !lineTaken {
+			for _, l := range lines {
+				rest, ok := l.cut(k)
+				if !ok {
+					continue
+				}
+				if n, ok := read(rest, true); ok {
 					return n, true
+				}
+				if l.Prepend != "" {
+					if n, ok := read(l.Prepend+rest, true); ok {
+						return n, true
+					}
 				}
 			}
 		}
-		if lineTaken {
-			return "", false
-		}
-		for _, l := range lines {
-			rest, ok := l.cut(k)
-			if !ok {
-				continue
-			}
-			if n, ok := read(rest, true); ok {
-				return n, true
-			}
-			if l.Prepend != "" {
-				if n, ok := read(l.Prepend+rest, true); ok {
+		for _, pre := range codes {
+			if rest, ok := strings.CutPrefix(k, pre); ok && rest != "" {
+				if n, ok := read(rest, lineTaken); ok {
 					return n, true
 				}
 			}

@@ -50,10 +50,10 @@ func failsafeReads(p *Plan, lines []OutsideLine, dialled string) (string, bool) 
 }
 
 // failsafeReading is failsafeReads with the plan's forms worked out once.
-// As the dialplan does it: a form goes out; else a code that hides or
-// shows the number comes off and the rest is read again, any number of
-// them (P158); else the lines are tried in turn, each rest read again
-// with its codes but no further line.
+// As the dialplan does it (P158a): a form goes out; else the lines are
+// tried in turn, each rest read again with its codes but no further line;
+// else a code that hides or shows the number comes off and the rest is
+// read again from the start, lines and all.
 func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 	forms := p.EmergencyForms()
 	codes := p.PresentationCodes()
@@ -62,12 +62,14 @@ func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 		if n, ok := forms[k]; ok {
 			return n, true
 		}
-		for _, c := range codes {
-			if rest, ok := strings.CutPrefix(k, c); ok && rest != "" {
-				return read(rest, inLine)
-			}
-		}
 		if inLine {
+			// In the device context with a line's step pending: a code
+			// comes off and the rest is read with the step kept
+			for _, c := range codes {
+				if rest, ok := strings.CutPrefix(k, c); ok && rest != "" {
+					return read(rest, true)
+				}
+			}
 			return "", false
 		}
 		for _, l := range lines {
@@ -82,6 +84,12 @@ func failsafeReading(p *Plan, lines []OutsideLine) func(string) (string, bool) {
 				if n, ok := read(l.Prepend+rest, true); ok {
 					return n, true
 				}
+			}
+		}
+		// The lines' last step: one code off, the rest from the start
+		for _, c := range codes {
+			if rest, ok := strings.CutPrefix(k, c); ok && rest != "" {
+				return read(rest, false)
 			}
 		}
 		return "", false
@@ -119,6 +127,12 @@ func TestTheEngineAndTheFailsafeReadTheSameEmergencyNumbersAfterAnOutsideLine(t 
 		{{Digits: 2}, {Prefix: "9"}},
 		{{Prefix: "9"}, {Digits: 2}},
 		{{Prefix: "9", Digits: 2}, {Prefix: "9", Digits: 1}},
+		// Lines whose digits run into a code (France's 3651, P158a): the
+		// line is read first, so nothing is lost to the code.
+		{{Prefix: "365"}},
+		{{Digits: 3}},
+		{{Prefix: "3", Digits: 2}},
+		{{Digits: 5}},
 	}
 	for _, country := range Countries() {
 		t.Run(country, func(t *testing.T) {
@@ -147,7 +161,7 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 		engine, failsafe := p.EmergencyReading(lines), failsafeReading(p, lines)
 		for f := range forms {
 			for _, l := range lines {
-				for _, digits := range []string{strings.Repeat("7", l.Digits)} {
+				for _, digits := range lineDigits(p, l) {
 					for _, pre := range pres {
 						rests := []string{f}
 						if r, ok := strings.CutPrefix(f, l.Prepend); ok && l.Prepend != "" && r != "" {
@@ -198,4 +212,22 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 			}
 		}
 	}
+}
+
+
+// lineDigits are the digits a line takes off in the strings the agreement
+// test builds: 7s, and the digits that make the line run into a code of
+// digits only (3651 after a prefix 3 and two digits is "65").
+func lineDigits(p *Plan, l OutsideLine) []string {
+	out := []string{strings.Repeat("7", l.Digits)}
+	for _, c := range p.PresentationCodes() {
+		if strings.Trim(c, "0123456789") != "" || !strings.HasPrefix(c+"7777777777", l.Prefix) {
+			continue
+		}
+		d := (c + "7777777777")[len(l.Prefix):]
+		if l.Digits <= len(d) && l.Digits > 0 {
+			out = append(out, d[:l.Digits])
+		}
+	}
+	return out
 }

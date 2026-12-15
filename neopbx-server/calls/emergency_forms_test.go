@@ -78,6 +78,14 @@ var emergencyForms = map[string]string{
 	"#31#*31#112":   "112",
 	"#31##31#110":   "110",
 	"*31##31#112":   "112",
+	// Separators Asterisk may skip while it matches an extension: the
+	// failsafe sends the number it read, never the string (P158a)
+	"11-2":   "112",
+	"1-1-2":  "112",
+	"11%202": "112",
+	"11.2":   "112",
+	"(112)":  "112",
+	"1-1-0":  "110",
 }
 
 func emergencyFormsSetup(noEngine bool) calls.Setup {
@@ -389,6 +397,49 @@ func TestAFormTheOwnCountryLacksIsReadOverEveryCountry(t *testing.T) {
 				}
 			}
 			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// A rule whose prefix runs into France's code 3651 (a rule for 365 on a
+// French server) loses no emergency number (P158a): the outside lines are
+// read first, then the codes, in the engine and in the failsafe.
+func TestALineThatRunsIntoACodeLosesNoEmergencyNumber(t *testing.T) {
+	t.Parallel()
+	rules := []engine.OutboundRule{{ID: "r365", Prefix: "365", StripDigits: 3, TrunkIDs: []string{calls.TrunkAddress}}}
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(mode == "failsafe")
+			setup.Country = "FR"
+			setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"112", "15", "17", "18", "114", "115", "119", "191", "196", "197", "116000", "116117"}}
+			base := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := base(p)
+				r.Outbound = append(append([]engine.OutboundRule(nil), rules...), r.Outbound...)
+				return r
+			}
+			setup.Configure = outsideLineConfig(rules)
+			pbx := calls.Start(t, setup)
+			a1 := pbx.Phone("a1")
+			for i, d := range []struct{ dialled, want string }{
+				{"365112", "112"}, {"36515", "15"}, {"365112#", "112"}, {"3651112", "112"}, {"3651365115", "15"},
+			} {
+				ctx := pbx.Context()
+				out, err := a1.Dial(ctx, d.dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%s: %v", d.dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != d.want {
+					t.Errorf("%s reached the carrier as %+v, want %s", d.dialled, recs, d.want)
+				}
+			}
+			pbx.AssertIdle(pbx.Context())
 		})
 	}
 }
