@@ -43,7 +43,7 @@ func TestEveryReportAnswersInASecondOverAMillionCalls(t *testing.T) {
 	if n <= 0 {
 		t.Skipf("%s is not set", PerfRowsEnv)
 	}
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		end := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 		if keep := os.Getenv(PerfFileEnv); keep != "" && !db.IsPostgres() {
@@ -55,9 +55,6 @@ func TestEveryReportAnswersInASecondOverAMillionCalls(t *testing.T) {
 				t.Cleanup(func() { _ = saved.Close() })
 				db = saved
 			}
-		}
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
 		}
 		var have int
 		_ = db.QueryRow(ctx, `SELECT COUNT(*) FROM calls`).Scan(&have)

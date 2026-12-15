@@ -16,7 +16,7 @@ import (
 // #498: the fax service's events reach the webhooks of the fax's
 // department that subscribed to them, and no other.
 func TestFaxEventsReachTheWebhooksOfTheirDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		r := newRig(t, db)
 		sales := newReceiver(t)
 		other := newReceiver(t)
