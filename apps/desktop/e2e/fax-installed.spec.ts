@@ -507,7 +507,17 @@ test('Windows: a print of the system that lands in the spool folder is deleted a
 			.toBe(0);
 		fs.mkdirSync(ownSpool(), { recursive: true });
 		systemPrint();
-		await expect.poll(() => fs.existsSync(own), { timeout: 120_000 }).toBe(true);
+		try {
+			await expect.poll(() => fs.existsSync(own), { timeout: 120_000 }).toBe(true);
+		} catch (e) {
+			// Whether the system's print reached the queue, and what the spooler did with it
+			console.log(
+				ps(
+					`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; schtasks /query /tn neopbx-system-print /v /fo list | Select-String 'Last Result|Status'; Get-ChildItem -Force '${ownSpool()}' | Out-String; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 25 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`
+				)
+			);
+			throw e;
+		}
 		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
 		from = fs.existsSync(log) ? fs.statSync(log).size : 0;
 		await launch();
