@@ -84,6 +84,13 @@ func testManualSpeechLimit(t *testing.T, db *store.DB, multi bool) {
 	}
 	for index, current := range readers {
 		other := readers[1-index]
+		// A request that queues nothing costs nothing: a summary of a
+		// message without a transcript is refused, again and again
+		for range 7 {
+			if a := current.person.do("POST", current.message+"/summarize", nil); a.status != 409 || a.code() != "speech_no_transcript" {
+				t.Fatalf("summary without a transcript: %d %s", a.status, a.raw)
+			}
+		}
 		current.person.do("POST", other.message+"/transcribe", nil).want(t, 404, "hidden message")
 		current.token.do("POST", other.recording+"/summarize", nil).want(t, 404, "hidden recording")
 		request(current.person, current.recording+"/transcribe")

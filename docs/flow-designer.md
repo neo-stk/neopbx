@@ -230,6 +230,8 @@ the step reads in the story.
 - **Figures of real calls**: per step how many calls came through in the last 7 or 30 days, and
   per way on how many took it; where calls left the flow (hung up, transferred, failed). The
   journal already keeps each call's path through the flow; the figures are counted from it.
+  The figures follow the flow: after it moves to another department, the people there see its
+  whole history, also the calls from before the move.
 
 ## Where it lives
 

@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Jedno z oznámení neexistuje.",
     "mail_password_required": "Při změně hostitele, portu nebo uživatelského jména zadejte heslo znovu. Uložené heslo jde jen na server, pro který bylo zadáno.",
     "mail_port_invalid": "Port musí být číslo od 1 do 65535.",
+    "mail_relay_needs_console": "Token API může měnit jen odesílatele a upozornění. Poštovní server, port, typ připojení, uživatelské jméno a heslo změňte v konzoli.",
     "mail_security_invalid": "Spojení musí být STARTTLS, TLS nebo žádné.",
     "mail_template_key_invalid": "Tento text nepatří k tomuto e-mailu.",
     "mail_template_no_variables": "Tento text nesmí používat proměnné.",
@@ -9857,6 +9858,19 @@
       "more_schedule": "Další možnosti zálohování",
       "more_system": "Další nastavení systému",
       "retention_targets": "Stáří záloh a cíle kopií"
+    },
+    "call_flow_limits": {
+      "applies": "Platí od další zprávy.",
+      "description": "Nad limitem tok nic dalšího neodešle, dokud neskončí hodina nebo den, a záznam hovoru to uvede. Počítá se každá zpráva, kterou tok zkusí odeslat, i ta, která nebyla doručena.",
+      "invalid": "Zadejte celé číslo od 1 do {max}.",
+      "mails_per_flow_hour": "E-maily za tok a hodinu",
+      "mails_per_recipient_day": "E-maily na jednu adresu za oddělení a den",
+      "more": "Zprávy z toků hovorů",
+      "posts_per_flow_hour": "Příspěvky do týmového chatu a události webhooků za tok a hodinu",
+      "range": "Od 1 do {max}. Nový server má {default}.",
+      "sms_per_flow_hour": "SMS za tok a hodinu",
+      "sms_per_recipient_day": "SMS na jedno číslo za oddělení a den",
+      "title": "Zprávy z toků hovorů"
     },
     "calling": {
       "applies_now": "Platí hned",

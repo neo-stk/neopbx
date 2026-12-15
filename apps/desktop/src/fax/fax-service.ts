@@ -107,7 +107,9 @@ export class FaxService {
 	private tracked: Tracked[] = [];
 	private trackTimer: NodeJS.Timeout | null = null;
 	private refreshTimer: NodeJS.Timeout | null = null;
-	private busy = false;
+	/** The look that runs, and whether another was asked for meanwhile */
+	private refreshing: Promise<void> | null = null;
+	private refreshAgain: { removeAsAdmin: boolean } | null = null;
 	private toldNeedsAdmin = false;
 	private toldStuck = false;
 	/** Whether this run already looked for a printer left in the system from before */
@@ -216,10 +218,31 @@ export class FaxService {
 		return this.pendingSecret === undefined ? this.status : { state: 'storage-error' };
 	}
 
-	/** Asks every system whether the person may send faxes there, then has the printer put in or taken out. */
-	async refresh(removeAsAdmin = false): Promise<void> {
-		if (this.busy) return;
-		this.busy = true;
+	/**
+	 * Asks every system whether the person may send faxes there, then has the
+	 * printer put in or taken out. A call while a look runs (a sign-in while
+	 * the sign-out still waits for the program to end) looks again once that
+	 * one is done, and resolves after it.
+	 */
+	refresh(removeAsAdmin = false): Promise<void> {
+		if (this.refreshing) {
+			this.refreshAgain = { removeAsAdmin: (this.refreshAgain?.removeAsAdmin ?? false) || removeAsAdmin };
+			return this.refreshing;
+		}
+		this.refreshing = (async () => {
+			let next: { removeAsAdmin: boolean } | null = { removeAsAdmin };
+			while (next) {
+				await this.look(next.removeAsAdmin);
+				next = this.refreshAgain;
+				this.refreshAgain = null;
+			}
+		})().finally(() => {
+			this.refreshing = null;
+		});
+		return this.refreshing;
+	}
+
+	private async look(removeAsAdmin: boolean): Promise<void> {
 		try {
 			const next = new Map<string, 'yes' | 'no' | 'unknown'>();
 			const states = new Map<string, FaxSystemView['state']>();
@@ -235,8 +258,6 @@ export class FaxService {
 			await this.apply(false, removeAsAdmin);
 		} catch (e) {
 			this.d.warn('fax.refresh_failed', String((e as Error).message).slice(0, 200));
-		} finally {
-			this.busy = false;
 		}
 	}
 

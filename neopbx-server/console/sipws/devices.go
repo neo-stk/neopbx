@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 // CredentialTTL is how long a web device's credentials work after they
@@ -52,12 +53,13 @@ type Client struct {
 // Credential is what the web caller registers with: its device, the SIP
 // user and password, and when the password stops working.
 type Credential struct {
-	DeviceID    string
-	Username    string
-	Password    string
-	Extension   string
-	DisplayName string
-	ExpiresAt   time.Time
+	DeviceID     string
+	DepartmentID int64
+	Username     string
+	Password     string
+	Extension    string
+	DisplayName  string
+	ExpiresAt    time.Time
 	// DeviceName is the device's name, ClientKind its client's kind.
 	DeviceName string
 	ClientKind string
@@ -104,7 +106,7 @@ type Device struct {
 //     nobody receives, and applies the configuration.
 //   - Seen notes that a device's socket opened (its last seen time).
 type Devices interface {
-	Issue(ctx context.Context, accountID int64, client Client) (Credential, error)
+	Issue(ctx context.Context, accountID int64, client Client, audit func(*store.Tx, Credential) error) (Credential, error)
 	Device(ctx context.Context, accountID int64, deviceID string) (Device, error)
 	Seen(ctx context.Context, deviceID string)
 }
@@ -208,7 +210,7 @@ func (m *MemoryDevices) Expire(accountID int64) {
 
 // Issue implements Devices. The password stays the one Add set; the
 // expiry starts again when less than ReuseAbove is left.
-func (m *MemoryDevices) Issue(_ context.Context, accountID int64, client Client) (Credential, error) {
+func (m *MemoryDevices) Issue(_ context.Context, accountID int64, client Client, audit func(*store.Tx, Credential) error) (Credential, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	d := m.find(accountID, client.ID)
@@ -224,10 +226,15 @@ func (m *MemoryDevices) Issue(_ context.Context, accountID int64, client Client)
 		c.Issued = false
 		return c, nil
 	}
-	d.issued = true
-	d.cred.ExpiresAt = now.Add(CredentialTTL)
-	c = d.cred
+	c.ExpiresAt = now.Add(CredentialTTL)
 	c.Issued = true
+	if audit != nil {
+		if err := audit(nil, c); err != nil {
+			return Credential{}, err
+		}
+	}
+	d.issued = true
+	d.cred.ExpiresAt = c.ExpiresAt
 	return c, nil
 }
 

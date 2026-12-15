@@ -125,7 +125,7 @@ func newRigWith(t *testing.T, now func() time.Time) *rig {
 	r.devices.Add(1, "web1", "201", "Ada Lang", "pw-1")
 	r.devices.Add(2, "web2", "202", "Ben Kohl", "pw-2")
 	for _, id := range []int64{1, 2} {
-		if _, err := r.devices.Issue(context.Background(), id, Client{}); err != nil {
+		if _, err := r.devices.Issue(context.Background(), id, Client{}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -482,23 +482,23 @@ func TestMemoryDevicesHandOutTheSamePasswordUntilHalfItsTime(t *testing.T) {
 	now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	m := NewMemoryDevices(func() time.Time { return now })
 	ctx := context.Background()
-	if _, err := m.Issue(ctx, 1, Client{}); err != ErrNoExtension {
+	if _, err := m.Issue(ctx, 1, Client{}, nil); err != ErrNoExtension {
 		t.Fatalf("no device: %v", err)
 	}
 	m.Add(1, "web1", "201", "Ada", "pw")
 	if _, err := m.Device(ctx, 1, "web1"); err != ErrExpired {
 		t.Fatalf("never issued: %v", err)
 	}
-	c, err := m.Issue(ctx, 1, Client{})
+	c, err := m.Issue(ctx, 1, Client{}, nil)
 	if err != nil || !c.Issued || !c.ExpiresAt.Equal(now.Add(CredentialTTL)) || c.Username != "dev-web1" {
 		t.Fatalf("first: %+v %v", c, err)
 	}
 	now = now.Add(ReuseAbove - time.Minute)
-	if c, _ := m.Issue(ctx, 1, Client{}); c.Issued {
+	if c, _ := m.Issue(ctx, 1, Client{}, nil); c.Issued {
 		t.Fatal("issued again with more than half the time left")
 	}
 	now = now.Add(2 * time.Minute)
-	if c, _ := m.Issue(ctx, 1, Client{}); !c.Issued || !c.ExpiresAt.Equal(now.Add(CredentialTTL)) {
+	if c, _ := m.Issue(ctx, 1, Client{}, nil); !c.Issued || !c.ExpiresAt.Equal(now.Add(CredentialTTL)) {
 		t.Fatalf("not renewed: %+v", c)
 	}
 	if _, err := m.Device(ctx, 2, "web1"); err != ErrNotYours {
@@ -528,7 +528,7 @@ func TestTwoBrowsersOfOnePersonStayConnected(t *testing.T) {
 	r.devices.AddClient(1, "office-browser-0001", "web7", "201", "Ada Lang", "pw-7")
 	r.devices.AddClient(1, "laptop-browser-0002", "web8", "201", "Ada Lang", "pw-8")
 	for _, client := range []string{"office-browser-0001", "laptop-browser-0002"} {
-		if _, err := r.devices.Issue(ctx, 1, Client{ID: client, Kind: "web"}); err != nil {
+		if _, err := r.devices.Issue(ctx, 1, Client{ID: client, Kind: "web"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
