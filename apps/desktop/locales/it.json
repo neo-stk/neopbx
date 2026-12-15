@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Invia fax da qualsiasi programma con la stampante NeoPBX Fax",
 	"desktop.fax_setup": "Configura la stampante",
 	"desktop.fax_state_ready": "{name} è pronta. Le stampe attendono nella coda di stampa mentre NeoPBX è chiuso.",
+	"desktop.fax_state_move": "{name} funziona come prima. Un amministratore la configura ancora una volta per completare un aggiornamento.",
 	"desktop.fax_state_missing": "La stampante non è ancora configurata.",
 	"desktop.fax_state_kept": "{name} resta tra le stampanti di questo computer mentre sei disconnesso. Ciò che stampi attende finché non accedi di nuovo.",
 	"desktop.fax_waited_one": "Questa stampa ha atteso nella coda di stampa dal {date}. Controllala prima di inviarla.",

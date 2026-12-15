@@ -21,6 +21,8 @@ export interface PrinterStatus {
 	secret?: string;
 	secret_changed?: boolean;
 	waiting?: Waiting;
+	/** Windows: the printer works and still writes into the earlier folder until an administrator moves it (P140b) */
+	move?: boolean;
 }
 
 /** What waited in the system's print queue when the program started. */

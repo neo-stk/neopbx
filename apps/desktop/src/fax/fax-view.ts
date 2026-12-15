@@ -13,7 +13,7 @@ export interface FaxSystemView {
 
 /** The printer's state, for the settings: one sentence and, where it helps, one action. */
 export type FaxPrinterStatus =
-	| { state: 'ready'; name: string }
+	| { state: 'ready'; name: string; move?: boolean }
 	| { state: 'stuck'; name: string }
 	| { state: 'kept'; name: string }
 	| { state: 'missing' | 'needs-admin' | 'no-spooler' | 'profile-mismatch' | 'signed-out' | 'off' | 'policy-off' | 'busy' | 'storage-error' }

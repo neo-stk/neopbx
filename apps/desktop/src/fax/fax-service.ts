@@ -16,6 +16,7 @@
  */
 
 import { Notification } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import type { T } from '../strings.ts';
 import { FaxApiError, FaxClient, faxDone, faxLink, type Fetch, type SentFax } from './fax-client.ts';
@@ -140,6 +141,20 @@ export class FaxService {
 			}
 		});
 		this.link = new PrinterLink(d.program, path.join(d.dataDir, 'fax-printer'), d.programArgs, (e) => this.onEvent(e), d.info, () => this.pendingSecret ?? d.secret.load());
+	}
+
+	/** True the first time only: the printer's folder keeps that the move was asked for. */
+	private tellMoveOnce(): boolean {
+		const dir = path.join(this.d.dataDir, 'fax-printer');
+		const told = path.join(dir, 'move-asked');
+		if (fs.existsSync(told)) return false;
+		try {
+			fs.mkdirSync(dir, { recursive: true });
+			fs.writeFileSync(told, '');
+		} catch {
+			return false;
+		}
+		return true;
 	}
 
 	async start(): Promise<void> {
@@ -348,7 +363,7 @@ export class FaxService {
 		if (this.printoutsChanged) void this.readPrintouts();
 		this.status =
 			st.state === 'ready'
-				? { state: 'ready', name: st.name ?? PRINTER_NAME }
+				? { state: 'ready', name: st.name ?? PRINTER_NAME, ...(st.move ? { move: true } : {}) }
 				: st.state === 'failed'
 					? faxSetupFailure(st.message ?? '')
 					: st.state === 'needs-admin' || st.state === 'no-spooler'
@@ -357,6 +372,11 @@ export class FaxService {
 		if (st.state === 'needs-admin' && !admin && !this.toldNeedsAdmin) {
 			this.toldNeedsAdmin = true;
 			this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_needs_admin'), () => this.d.openSettings());
+		}
+		// The printer from before works and waits for an administrator's step (P140b): said once, ever;
+		// after that Settings has the row and its action
+		if (st.state === 'ready' && st.move && !admin && this.tellMoveOnce()) {
+			this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_move', { name: st.name ?? PRINTER_NAME }), () => this.d.openSettings())
 		}
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}

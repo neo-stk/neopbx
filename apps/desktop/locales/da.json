@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Send faxer fra ethvert program med printeren NeoPBX Fax",
 	"desktop.fax_setup": "Opsæt printeren",
 	"desktop.fax_state_ready": "{name} er klar. Udskrifter venter i udskriftskøen, mens NeoPBX er lukket.",
+	"desktop.fax_state_move": "{name} virker som før. En administrator sætter den op én gang til for at gøre en opdatering færdig.",
 	"desktop.fax_state_missing": "Printeren er ikke sat op endnu.",
 	"desktop.fax_state_kept": "{name} bliver blandt computerens printere, mens du er logget ud. Det, du udskriver, venter, til du logger ind igen.",
 	"desktop.fax_waited_one": "Denne udskrift har ventet i udskriftskøen siden {date}. Tjek den, før du sender den.",

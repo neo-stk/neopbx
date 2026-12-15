@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Vanuit elk programma faxen versturen met de printer NeoPBX Fax",
 	"desktop.fax_setup": "Printer instellen",
 	"desktop.fax_state_ready": "{name} is klaar. Afdrukken wachten in de afdrukwachtrij zolang NeoPBX gesloten is.",
+	"desktop.fax_state_move": "{name} werkt zoals voorheen. Een beheerder stelt hem nog één keer in om een update af te ronden.",
 	"desktop.fax_state_missing": "De printer is nog niet ingesteld.",
 	"desktop.fax_state_kept": "{name} blijft bij de printers van deze computer zolang je bent afgemeld. Wat je afdrukt, wacht tot je weer inlogt.",
 	"desktop.fax_waited_one": "Deze afdruk wachtte sinds {date} in de afdrukwachtrij. Controleer hem voordat je hem verstuurt.",

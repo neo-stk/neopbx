@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Enviar faxes de qualquer programa com a impressora NeoPBX Fax",
 	"desktop.fax_setup": "Configurar a impressora",
 	"desktop.fax_state_ready": "{name} está pronta. As impressões esperam na fila de impressão enquanto o NeoPBX está fechado.",
+	"desktop.fax_state_move": "{name} funciona como antes. Um administrador configura-a mais uma vez para concluir uma atualização.",
 	"desktop.fax_state_missing": "A impressora ainda não está configurada.",
 	"desktop.fax_state_kept": "{name} fica entre as impressoras deste computador enquanto tens a sessão terminada. O que imprimes espera até voltares a iniciar sessão.",
 	"desktop.fax_waited_one": "Esta impressão esperou na fila de impressão desde {date}. Verifica-a antes de a enviares.",

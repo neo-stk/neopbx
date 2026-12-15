@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Send faxes from any program with the printer NeoPBX Fax",
 	"desktop.fax_setup": "Set up the printer",
 	"desktop.fax_state_ready": "{name} is ready. Printouts wait in the print queue while NeoPBX is closed.",
+	"desktop.fax_state_move": "{name} works as before. An administrator sets it up once more to finish an update.",
 	"desktop.fax_state_missing": "The printer is not set up yet.",
 	"desktop.fax_state_kept": "{name} stays among this computer's printers while you are signed out. What you print waits until you sign in again.",
 	"desktop.fax_waited_one": "This printout waited in the print queue since {date}. Check it before you send it.",

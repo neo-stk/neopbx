@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Faxküldés bármely programból a NeoPBX Fax nyomtatóval",
 	"desktop.fax_setup": "Nyomtató beállítása",
 	"desktop.fax_state_ready": "{name} kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.",
+	"desktop.fax_state_move": "A(z) {name} a korábbiak szerint működik. Egy frissítés befejezéséhez egy rendszergazda még egyszer beállítja.",
 	"desktop.fax_state_missing": "A nyomtató még nincs beállítva.",
 	"desktop.fax_state_kept": "{name} a számítógép nyomtatói között marad, amíg ki vagy jelentkezve. Amit nyomtatsz, megvárja, amíg újra bejelentkezel.",
 	"desktop.fax_waited_one": "Ez a nyomat {date} óta várt a nyomtatási sorban. Küldés előtt ellenőrizd.",

@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Odesílat faxy z libovolného programu tiskárnou NeoPBX Fax",
 	"desktop.fax_setup": "Nastavit tiskárnu",
 	"desktop.fax_state_ready": "{name} je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.",
+	"desktop.fax_state_move": "{name} funguje jako dřív. Správce ho jednou znovu nastaví, aby dokončil aktualizaci.",
 	"desktop.fax_state_missing": "Tiskárna ještě není nastavená.",
 	"desktop.fax_state_kept": "{name} zůstává mezi tiskárnami tohoto počítače, dokud jsi odhlášen. Co vytiskneš, počká, dokud se znovu nepřihlásíš.",
 	"desktop.fax_waited_one": "Tento výtisk čekal v tiskové frontě od {date}. Než ho odešleš, zkontroluj ho.",

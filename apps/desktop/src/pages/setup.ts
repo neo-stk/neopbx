@@ -213,7 +213,7 @@ async function main(): Promise<void> {
 		if (st.state === 'policy-off') box.checked = false;
 		const text =
 			st.state === 'ready'
-				? tr('desktop.fax_state_ready', { name: st.name })
+				? tr(st.move ? 'desktop.fax_state_move' : 'desktop.fax_state_ready', { name: st.name })
 				: st.state === 'stuck'
 					? tr('desktop.fax_state_stuck', { name: st.name })
 					: st.state === 'kept'
@@ -224,7 +224,7 @@ async function main(): Promise<void> {
 								? ''
 								: tr(FAX_STATE_KEY[st.state]);
 		$('fax-state').textContent = text;
-		$('fax-setup').hidden = !(st.state === 'missing' || st.state === 'needs-admin' || st.state === 'failed' || st.state === 'stuck' || st.state === 'storage-error');
+		$('fax-setup').hidden = !(st.state === 'missing' || st.state === 'needs-admin' || st.state === 'failed' || st.state === 'stuck' || st.state === 'storage-error' || (st.state === 'ready' && !!st.move));
 		$('fax-setup').textContent = st.state === 'stuck' ? tr('desktop.fax_remove') : tr('desktop.fax_setup');
 	};
 

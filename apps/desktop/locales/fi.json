@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "Lähetä fakseja mistä tahansa ohjelmasta tulostimella NeoPBX Fax",
 	"desktop.fax_setup": "Ota tulostin käyttöön",
 	"desktop.fax_state_ready": "{name} on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.",
+	"desktop.fax_state_move": "{name} toimii kuten ennenkin. Järjestelmänvalvoja määrittää sen vielä kerran päivityksen viimeistelemiseksi.",
 	"desktop.fax_state_missing": "Tulostinta ei ole vielä otettu käyttöön.",
 	"desktop.fax_state_kept": "{name} pysyy tämän tietokoneen tulostimissa, kun olet kirjautunut ulos. Tulostamasi odottaa, kunnes kirjaudut taas sisään.",
 	"desktop.fax_waited_one": "Tämä tuloste on odottanut tulostusjonossa {date} lähtien. Tarkista se ennen lähettämistä.",

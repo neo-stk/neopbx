@@ -105,6 +105,7 @@
 	"desktop.fax_settings_switch": "NeoPBX Fax yazıcısıyla her programdan faks gönder",
 	"desktop.fax_setup": "Yazıcıyı kur",
 	"desktop.fax_state_ready": "{name} hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.",
+	"desktop.fax_state_move": "{name} eskisi gibi çalışıyor. Bir güncellemeyi tamamlamak için bir yönetici onu bir kez daha kurar.",
 	"desktop.fax_state_missing": "Yazıcı henüz kurulmadı.",
 	"desktop.fax_state_kept": "{name}, oturumun kapalıyken bu bilgisayarın yazıcıları arasında kalır. Yazdırdıkların, tekrar oturum açana kadar bekler.",
 	"desktop.fax_waited_one": "Bu çıktı {date} tarihinden beri yazdırma kuyruğunda bekledi. Göndermeden önce kontrol et.",
