@@ -1085,6 +1085,63 @@ void main() {
     expect(opened, ['second:for-second']);
   });
 
+  test('a conversion accepted before a change of system is only offered, also when the clock moved back', () async {
+    final printer = _Printer();
+    addTearDown(printer.changes.close);
+    var system = 'first';
+    final opened = <String>[];
+    final popup = _Popup();
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
+        canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPopupFactoryProvider.overrideWithValue(() => popup),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+        openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add('$account:$id')),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    // The program accepted the print and converts it while the person changes system
+    const converting = PrinterJob('for-first', 'receiving', offerOnly: false);
+    printer.boundary.add(converting);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [converting]));
+    await Future<void>.delayed(Duration.zero);
+    system = 'second';
+    controller.refresh();
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    // The clock was five minutes ahead before the change: the printout looks newer than the change
+    // The conversion finishes after the change
+    printer.boundary.clear();
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('for-first', 'pending', offerOnly: false)]));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    printer.items.add(
+      Printout('for-first', 'for-first.tif', 1, DateTime.now().add(const Duration(minutes: 5)), offerOnly: false),
+    );
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('for-first', 'listed', offerOnly: false)]));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await controller.checkStatus();
+    expect(opened, isEmpty);
+    expect(popup.opened, 0);
+    expect(container.read(faxPrinterProvider).waitingCount, 1);
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [
+          PrinterJob('for-first', 'listed', offerOnly: false),
+          PrinterJob('for-second', 'pending', offerOnly: false),
+        ],
+      ),
+    );
+    // A print made after the change opens the popup
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(popup.opened, 1);
+  });
+
   for (final reply in ['off', 'kept']) {
     testWidgets('a conversion spanning sign-out and sign-in is only offered after $reply', (tester) async {
       final printer = _Printer()..onSignOut = reply;
