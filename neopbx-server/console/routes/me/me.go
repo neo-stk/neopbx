@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/users"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 )
@@ -54,7 +55,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/me/second-factor", h.removeFactor, d.RequireAuth, a.RequireStepUp)
 	d.Router.Post("/api/me/second-factor/recovery-codes", h.newCodes, d.RequireAuth, a.RequireStepUp)
 	d.Router.Get("/api/settings/accounts", h.settings, d.RequirePermission("server.config"))
-	d.Router.Patch("/api/settings/accounts", h.saveSettings, d.RequirePermission("server.config"), a.RequireStepUp)
+	d.Router.Patch("/api/settings/accounts", h.saveSettings, d.RequirePermission("server.config"), signinsettings.SessionOnly(a))
 	h.registerPasskeys(d, a)
 }
 
@@ -842,8 +843,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			changed = append(changed, "multi_company")
 		}
 		for k, v := range values {
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, k, v, store.TimeValue(h.a.Now())); err != nil {
+			if err := store.PutConfig(ctx, tx, k, v, h.a.Now()); err != nil {
 				return err
 			}
 		}

@@ -5,7 +5,8 @@
 // sign-in settings and a standby's backup target (P151, P151a).
 //
 // Every route that writes or tests one of them says so where it is
-// registered (Changes, ChangesPart, Tests), and the router records it
+// registered (Changes, ChangesPart, Tests, and SessionOnly for the console
+// address and the setting for tokens itself), and the router records it
 // (kit.Route.SignInSetting). One piece of code here applies the rules to
 // all of them (decision P151b): a signed-in administrator changes them
 // after a step-up; an API token changes them only while the server setting
@@ -51,6 +52,11 @@ const (
 	// AreaStandbyTarget is the backup target of a standby server with
 	// automatic take-over, which it restores from (P151a).
 	AreaStandbyTarget = "standby_target"
+	// AreaSessionOnly are the settings only a signed-in person changes,
+	// after a step-up, whatever the server setting for tokens says: the
+	// console address, which every link of a sign-in mail follows, and
+	// that server setting itself (P151c).
+	AreaSessionOnly = "session_only"
 )
 
 // The kinds of declaration, as kit.Route records them.
@@ -58,6 +64,8 @@ const (
 	KindChanges = "changes"
 	KindPart    = "changes_part"
 	KindTests   = "tests"
+	// KindSessionOnly is a route of SessionOnly.
+	KindSessionOnly = "session_only"
 )
 
 // Changes declares a route every request of which changes the area: the
@@ -79,6 +87,13 @@ func ChangesPart(d *kit.Deps, a *authn.Service, area string) kit.Middleware {
 // handler sends a stored password only to the saved server.
 func Tests(area string) kit.Middleware {
 	return declare(nil, nil, area, KindTests)
+}
+
+// SessionOnly declares a route that writes the settings of
+// AreaSessionOnly: a browser session after a step-up only, never an API
+// token or an app.
+func SessionOnly(a *authn.Service) kit.Middleware {
+	return declare(nil, a, AreaSessionOnly, KindSessionOnly)
 }
 
 func declare(d *kit.Deps, a *authn.Service, area, kind string) kit.Middleware {
@@ -111,8 +126,12 @@ type change struct {
 func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c := &change{h: h}
 	r = r.WithContext(context.WithValue(r.Context(), changeKey{}, c))
-	if h.kind == KindTests {
+	switch h.kind {
+	case KindTests:
 		h.next.ServeHTTP(w, r)
+		return
+	case KindSessionOnly:
+		h.a.RequireStepUp(h.next).ServeHTTP(w, r)
 		return
 	}
 	if h.kind == KindChanges && !c.apply(w, r, nil) {

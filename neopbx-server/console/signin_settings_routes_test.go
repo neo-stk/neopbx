@@ -15,12 +15,44 @@ import (
 // new function that writes them is found without changing this test: a
 // function that names one of the settings' server_config keys and writes
 // server_config, itself or through a function it calls, or one that writes
-// the tables of single sign-on providers and backup targets.
+// the tables of single sign-on providers and backup targets. sessionKeys
+// are the settings only a stepped-up session changes (SessionOnly).
+//
+// Every write of server_config goes through the store's functions
+// (configWriters), and only the owner of a provider table writes it with
+// SQL (tableOwners), so a key is always a name in the function that calls
+// the store and the test can read it. A key taken from a request's body,
+// built at run time or kept in a variable is not seen; no route does that
+// today, and a settings import would have to be declared by hand.
 var (
-	signInKeys   = regexp.MustCompile(`^(ldap\.directory|mail\.smtp|apps\.associations|server\.public_host|mailtemplates\.)`)
-	configWrite  = regexp.MustCompile(`(?is)\b(INSERT INTO|UPDATE|DELETE FROM)\s+server_config\b`)
-	signInTables = regexp.MustCompile(`(?is)\b(INSERT INTO|UPDATE|DELETE FROM)\s+(oidc_providers|backup_targets)\b`)
+	signInKeys  = regexp.MustCompile(`^(ldap\.directory|mail\.smtp|apps\.associations|server\.public_host|mailtemplates\.)`)
+	sessionKeys = regexp.MustCompile(`^(server\.public_url|auth\.tokens_change_sign_in)$`)
+	// written finds the table an SQL statement writes, quoted or not
+	written      = regexp.MustCompile("(?is)\\b(?:INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO|MERGE\\s+INTO|TRUNCATE(?:\\s+TABLE)?)\\s+(?:ONLY\\s+)?[\"`\\[]?(\\w+)")
+	signInTables = map[string]bool{"oidc_providers": true, "backup_targets": true}
 )
+
+// configWriters are the store's functions that write server_config.
+var configWriters = []string{
+	modulePath + "/console/store.PutConfig", modulePath + "/console/store.AddConfig",
+	modulePath + "/console/store.SwapConfig", modulePath + "/console/store.DropConfig",
+	modulePath + "/console/store.DropConfigIf",
+	"(*" + modulePath + "/console/store.DB).SetConfig", "(*" + modulePath + "/console/store.DB).DeleteConfig",
+}
+
+// tableOwners are the only packages whose SQL writes these tables.
+var tableOwners = map[string][]string{
+	"server_config":  {modulePath + "/console/store"},
+	"oidc_providers": {modulePath + "/console/identity"},
+	"oidc_sign_ins":  {modulePath + "/console/identity"},
+	"backup_targets": {modulePath + "/backup", modulePath + "/cmd/devseed"},
+}
+
+// notRunning are routes the code adds that the test server does not run,
+// each with why.
+var notRunning = map[string]string{
+	"GET /metrics": "added only when the server has a metrics token",
+}
 
 // connectionTests connect with these settings: the directory's bind, a
 // mail sent at once through the settings given, a backup target's listing.
@@ -77,29 +109,86 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 	found := map[string]registration{}
 	for _, r := range regs {
 		found[r.method+" "+r.path] = r
+		// a handler kept in a variable or a mounted ServeMux names no
+		// function the test can follow
+		if len(r.handler) == 0 {
+			t.Errorf("the route %s %s is added with a handler that names no function (%s): pass the method or a function that returns the handler",
+				r.method, r.path, r.at)
+		}
 	}
 	for key := range running {
 		if _, ok := found[key]; !ok {
 			t.Errorf("the route %s runs, but the test does not find where it is added", key)
 		}
 	}
+	for key, r := range found {
+		if !running[key] && notRunning[key] == "" {
+			t.Errorf("the route %s is added (%s), but the test server does not run it: run it there, or name it in notRunning with why", key, r.at)
+		}
+	}
+	for key, why := range notRunning {
+		if _, ok := found[key]; !ok || running[key] {
+			t.Errorf("%s is listed as added but not run (%s), but it is not added or it runs", key, why)
+		}
+	}
+
+	// SQL that writes the settings table or a provider table outside its
+	// owner, which the test could not read the keys of
+	fns := make([]string, 0, len(g.strings))
+	for fn := range g.strings {
+		fns = append(fns, fn)
+	}
+	sort.Strings(fns)
+	for _, fn := range fns {
+		for _, s := range g.strings[fn] {
+			for _, m := range written.FindAllStringSubmatch(s, -1) {
+				owners, ok := tableOwners[strings.ToLower(m[1])]
+				if ok && !slices.Contains(owners, g.pkg[fn]) {
+					t.Errorf("%s writes %s with SQL of its own: use the store's functions (store.PutConfig and the like) or the owner's (%s)",
+						strings.ReplaceAll(fn, modulePath+"/", ""), m[1], strings.Join(owners, ", "))
+				}
+			}
+		}
+	}
 
 	// The stores
-	direct := func(fn string, re *regexp.Regexp) bool {
-		if g.holds(fn, re) {
+	direct := func(fn string, is func(string) bool) bool {
+		if is(fn) {
 			return true
 		}
 		for c := range g.calls[fn] {
-			if g.holds(c, re) {
+			if is(c) {
 				return true
 			}
 		}
 		return false
 	}
-	writes := map[string]bool{}
+	holds := func(re *regexp.Regexp) func(string) bool { return func(fn string) bool { return g.holds(fn, re) } }
+	for _, fn := range configWriters {
+		if _, ok := g.calls[fn]; !ok {
+			t.Errorf("the store's %s is gone", fn)
+		}
+	}
+	writesConfig := func(fn string) bool {
+		return slices.Contains(configWriters, fn) || direct(fn, func(c string) bool { return slices.Contains(configWriters, c) })
+	}
+	writesTable := func(fn string) bool {
+		for _, s := range g.strings[fn] {
+			for _, m := range written.FindAllStringSubmatch(s, -1) {
+				if signInTables[strings.ToLower(m[1])] {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	writes, sessionWrites := map[string]bool{}, map[string]bool{}
 	for fn := range g.calls {
-		if (direct(fn, signInKeys) && direct(fn, configWrite)) || g.holds(fn, signInTables) {
+		if (direct(fn, holds(signInKeys)) && direct(fn, writesConfig)) || writesTable(fn) {
 			writes[fn] = true
+		}
+		if direct(fn, holds(sessionKeys)) && direct(fn, writesConfig) {
+			sessionWrites[fn] = true
 		}
 	}
 	for fn, why := range stateOnly {
@@ -127,10 +216,13 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 			continue
 		}
 		from := g.reach(r.handler, controller)
-		var wrote, tested []string
+		var wrote, tested, session []string
 		for fn := range from {
 			if writes[fn] {
 				wrote = append(wrote, trail(from, fn))
+			}
+			if sessionWrites[fn] {
+				session = append(session, trail(from, fn))
 			}
 			if tests[fn] {
 				tested = append(tested, trail(from, fn))
@@ -138,12 +230,20 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		}
 		sort.Strings(wrote)
 		sort.Strings(tested)
+		sort.Strings(session)
 		kind := declared[key]
 		switch {
 		case undeclared[key] != "":
-			if kind != "" || len(wrote)+len(tested) == 0 {
+			if kind != "" || len(wrote)+len(tested)+len(session) == 0 {
 				t.Errorf("%s is listed as needing no declaration (%s), but it is declared or touches no store", key, undeclared[key])
 			}
+		case len(session) > 0 && kind != signinsettings.KindSessionOnly:
+			t.Errorf("%s writes the console address or the setting for tokens without declaring it (signinsettings.SessionOnly where it is registered):\n  %s",
+				key, strings.Join(session, "\n  "))
+		case kind == signinsettings.KindSessionOnly && len(session) == 0:
+			t.Errorf("%s is declared as session-only, but writes neither the console address nor the setting for tokens", key)
+		case kind == signinsettings.KindSessionOnly && len(wrote)+len(tested) > 0:
+			t.Errorf("%s is declared as session-only, but also touches a sign-in setting: declare that instead", key)
 		case len(wrote) > 0 && kind != signinsettings.KindChanges && kind != signinsettings.KindPart:
 			t.Errorf("%s writes a sign-in setting without declaring it (signinsettings.Changes or ChangesPart where it is registered):\n  %s",
 				key, strings.Join(wrote, "\n  "))
@@ -163,5 +263,8 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 	}
 	if !slices.Contains(keys, "POST /api/settings/ldap/test") || declared["POST /api/settings/ldap/test"] != signinsettings.KindTests {
 		t.Error("the directory test is not declared as a test")
+	}
+	if declared["PATCH /api/settings/accounts"] != signinsettings.KindSessionOnly {
+		t.Error("the accounts settings, with the console address and the setting for tokens, are not declared as session-only")
 	}
 }

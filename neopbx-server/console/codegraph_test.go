@@ -41,6 +41,14 @@ type codeGraph struct {
 	// remembers what each interface method resolved to.
 	named []*types.Named
 	impls map[string][]string
+	// pkg is the package each function is written in.
+	pkg map[string]string
+	// varUses are the package variables each function names; varText the
+	// strings a package variable is set to, varFuncs the functions it is
+	// set to (a function literal counts as the function it is written in).
+	varUses  map[string][]*types.Var
+	varText  map[*types.Var][]string
+	varFuncs map[*types.Var][]string
 }
 
 const modulePath = "github.com/neodeskapp/neopbx/neopbx-server"
@@ -75,7 +83,8 @@ func loadCodeGraph(t *testing.T) *codeGraph {
 	}
 	g := &codeGraph{fset: token.NewFileSet(), pkgs: map[string]*types.Package{}, files: map[string][]*ast.File{},
 		infos: map[string]*types.Info{}, calls: map[string]map[string]bool{}, iface: map[string][]*types.Func{}, strings: map[string][]string{},
-		impls: map[string][]string{}}
+		impls: map[string][]string{}, pkg: map[string]string{},
+		varUses: map[string][]*types.Var{}, varText: map[*types.Var][]string{}, varFuncs: map[*types.Var][]string{}}
 	exports := map[string]string{}
 	for _, p := range list {
 		exports[p.ImportPath] = p.Export
@@ -123,7 +132,65 @@ func loadCodeGraph(t *testing.T) *codeGraph {
 		}
 		g.index(p.ImportPath)
 	}
+	// A function that names a package variable holds the strings it is
+	// set to and calls the functions it is set to
+	for fn, vars := range g.varUses {
+		for _, v := range vars {
+			g.strings[fn] = append(g.strings[fn], g.varText[v]...)
+			for _, c := range g.varFuncs[v] {
+				g.calls[fn][c] = true
+			}
+		}
+	}
 	return g
+}
+
+// packageVar is the package-level variable an expression names, if any.
+func packageVar(info *types.Info, e ast.Expr) *types.Var {
+	var id *ast.Ident
+	switch e := e.(type) {
+	case *ast.Ident:
+		id = e
+	case *ast.SelectorExpr:
+		id = e.Sel
+	default:
+		return nil
+	}
+	v, ok := info.Uses[id].(*types.Var)
+	if !ok {
+		v, ok = info.Defs[id].(*types.Var)
+	}
+	if !ok || v.Pkg() == nil || v.Parent() != v.Pkg().Scope() {
+		return nil
+	}
+	return v
+}
+
+// setVar records what a package variable is set to.
+func (g *codeGraph) setVar(info *types.Info, key string, v *types.Var, value ast.Expr) {
+	ast.Inspect(value, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			g.varFuncs[v] = append(g.varFuncs[v], key)
+			return false
+		case *ast.BasicLit:
+			if n.Kind == token.STRING {
+				if c := constant.MakeFromLiteral(n.Value, token.STRING, 0); c.Kind() == constant.String {
+					g.varText[v] = append(g.varText[v], constant.StringVal(c))
+				}
+			}
+		case *ast.Ident:
+			switch o := info.Uses[n].(type) {
+			case *types.Func:
+				g.varFuncs[v] = append(g.varFuncs[v], o.Origin().FullName())
+			case *types.Const:
+				if o.Val().Kind() == constant.String {
+					g.varText[v] = append(g.varText[v], constant.StringVal(o.Val()))
+				}
+			}
+		}
+		return true
+	})
 }
 
 type importerFunc func(path string) (*types.Package, error)
@@ -147,9 +214,31 @@ func (g *codeGraph) index(path string) {
 			if g.calls[key] == nil {
 				g.calls[key] = map[string]bool{}
 			}
+			g.pkg[key] = path
+			if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.VAR {
+				for _, spec := range gd.Specs {
+					vs := spec.(*ast.ValueSpec)
+					for i, name := range vs.Names {
+						if v := packageVar(info, name); v != nil && i < len(vs.Values) {
+							g.setVar(info, key, v, vs.Values[i])
+						}
+					}
+				}
+			}
 			ast.Inspect(body, func(n ast.Node) bool {
 				switch n := n.(type) {
+				case *ast.AssignStmt:
+					if len(n.Lhs) == len(n.Rhs) {
+						for i, l := range n.Lhs {
+							if v := packageVar(info, l); v != nil {
+								g.setVar(info, key, v, n.Rhs[i])
+							}
+						}
+					}
 				case *ast.Ident:
+					if v := packageVar(info, n); v != nil {
+						g.varUses[key] = append(g.varUses[key], v)
+					}
 					// A string constant counts as the text it stands for
 					if c, ok := info.Uses[n].(*types.Const); ok && c.Val().Kind() == constant.String {
 						g.strings[key] = append(g.strings[key], constant.StringVal(c.Val()))
