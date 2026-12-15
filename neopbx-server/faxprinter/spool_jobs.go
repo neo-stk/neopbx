@@ -2,6 +2,7 @@ package faxprinter
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -36,54 +37,52 @@ type jobControl interface {
 }
 
 // foreignJobs keeps apart the jobs of the account's printer that are not
-// the account's own (P146). Windows' spooler says nothing of a job's owner
-// by SID (JOB_INFO_2's security descriptor is NULL, seen on the runners),
-// but it checks it: the printer's descriptor lets only the account print,
-// and on a printer still on the earlier descriptor the account may manage
-// only the jobs it printed itself. So a job the account may not pause is
-// another account's (an administrator's, the system's). It is taken out
-// when the account may, and said once; it is never held, released,
-// counted or offered as the account's. One the account may not take out
-// keeps the spool from releasing anything, so it cannot print into the
-// account's spool file, until it is gone (an administrator's step gives the
-// printer the descriptor that lets the account remove it).
+// the account's own (P146a). Windows' spooler says nothing of a job's
+// owner by SID (JOB_INFO_2's security descriptor is NULL, seen on the
+// runners), so the rule goes by who may print at all: the printer's
+// descriptor lets only the account and the system print. A job whose user
+// is the system account (its name looked up from S-1-5-18, not spelled) is
+// taken out and said once; it is never held, released, counted or offered
+// as the account's. Every other job is the account's own. One the account
+// may not take out (a printer whose descriptor is still the one from
+// before, until the administrator's step) keeps the spool from releasing
+// anything, so it cannot print into the account's spool file, until it is
+// gone.
 type foreignJobs struct {
+	// system is the system account's name as the spooler names a job's user; "" takes none apart
+	system string
+	// ids are the system's jobs seen, and whether they were taken out
 	ids     map[uint32]bool
 	removed int
-	// denied tells an access refusal from other failures
-	denied func(error) bool
 }
 
-// pause pauses a job; a job the account may not pause is another's.
-func (f *foreignJobs) pause(c jobControl, id uint32) error {
-	err := c.ControlJob(id, jobControlPause)
-	if err == nil || !f.denied(err) {
-		return err
-	}
-	if f.ids == nil {
-		f.ids = map[uint32]bool{}
-	}
-	if !f.ids[id] {
-		f.ids[id] = true
-		if c.ControlJob(id, jobControlDelete) == nil {
-			f.removed++
-		}
-	}
-	return nil
-}
-
-// own is the account's jobs among all, and whether a job of another
-// account still waits in the queue (not done).
-func (f *foreignJobs) own(all []SpoolJob) (own []SpoolJob, waits bool) {
+// sort is the account's jobs among all, after taking the system's out,
+// and whether a job of the system still waits in the queue (not done).
+func (f *foreignJobs) sort(c jobControl, all []SpoolJob) (own []SpoolJob, waits bool) {
 	own = all[:0:0]
 	present := map[uint32]bool{}
 	for _, j := range all {
-		if !f.ids[j.ID] {
+		if f.system == "" || !strings.EqualFold(j.User, f.system) {
 			own = append(own, j)
 			continue
 		}
 		present[j.ID] = true
-		if j.Status&jobDone == 0 {
+		if f.ids == nil {
+			f.ids = map[uint32]bool{}
+		}
+		if j.Status&jobDone != 0 {
+			continue
+		}
+		gone, seen := f.ids[j.ID]
+		if !seen {
+			// One attempt: a job the account may not take out stays until its owner or an administrator does
+			gone = c.ControlJob(j.ID, jobControlDelete) == nil
+			f.ids[j.ID] = gone
+			if gone {
+				f.removed++
+			}
+		}
+		if !gone {
 			waits = true
 		}
 	}

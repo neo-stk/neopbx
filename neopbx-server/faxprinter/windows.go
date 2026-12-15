@@ -126,22 +126,25 @@ func PSQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + 
 
 var sidRE = regexp.MustCompile(`^S-1-[0-9-]+$`)
 
-// PrinterSDDL is the security descriptor of the account's printer (P146):
-// only the account may print to it (SW, PRINTER_ACCESS_USE), and it may
-// manage every document on it (an inheriting ACE for documents with
-// RP, JOB_ACCESS_ADMINISTER), so the program can take out a print that is
-// not its own. The system and the administrators keep managing and
-// removing the printer (LC, SD, WD, WO) and its documents, without the
-// right to print. The account may also delete the printer (SD), so turning
-// the printer off, signing out and uninstalling take it out without an
-// administrator; it may not change it. App containers of the account (AC)
-// print with it, as Windows' default descriptor lets them.
+// PrinterSDDL is the security descriptor of the account's printer
+// (P146a): the account prints to it (SW, PRINTER_ACCESS_USE), and so does
+// the system, without which Windows does not create the printer. The
+// account may manage every document on it (an inheriting ACE for documents
+// with RP, JOB_ACCESS_ADMINISTER), so the program can take out the
+// system's print. The administrators keep only the rights to read and
+// change the descriptor and to manage documents (LC, SD, WD, WO without
+// SW): Windows' own tools refuse them, and the program's elevated steps
+// add full rights for them first (TakeRights). The account may also
+// delete the printer (SD), so turning the printer off, signing out and
+// uninstalling take it out without an administrator; it may not change
+// it. App containers of the account (AC) print with it, as Windows'
+// default descriptor lets them.
 func PrinterSDDL(sid string) (string, error) {
 	if !sidRE.MatchString(sid) {
 		return "", errors.New("faxprinter: not a security identifier")
 	}
 	return "O:BAG:SYD:" +
-		"(A;;LCSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)" +
+		"(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)" +
 		"(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)" +
 		"(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)" +
 		"(A;;SWRCSD;;;" + sid + ")(A;CIIO;GX;;;" + sid + ")(A;OIIO;RPWPSDRC;;;" + sid + ")" +
@@ -184,10 +187,56 @@ var windowsSpoolOfAccount = []string{
 	// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text
 	// (as numbers: -band on AceFlags, an enum of bytes, fails with "Specified cast is not valid";
 	// AccessAllowed is 0, InheritOnly 8)
-	"function IsAccounts($printer, $sid) {",
-	"  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($printer.PermissionSDDL)",
+	"function IsAccounts($name, $sid) {",
+	"  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor([NeoPbxPrinterRights]::Get($name))",
 	"  @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq $sid -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count -gt 0",
 	"}",
+	// The account's descriptor leaves administrators no right but to read and change it (P146a): an
+	// elevated step on such a printer first adds full rights for the administrators to it, and sets the
+	// account's descriptor again as its last step
+	"function TakeRights($name) {",
+	"  [NeoPbxPrinterRights]::Set($name, [NeoPbxPrinterRights]::Get($name) + '(A;;LCSWSDRCWDWO;;;BA)')",
+	"}",
+}
+
+// printerRights reads and writes a printer's access list by its name
+// (advapi32's named security info, SE_PRINTER), which needs only the
+// rights to read and to change it: what the account's descriptor leaves
+// the administrators (Get-Printer -Full shows no descriptor then, and
+// Set-Printer is refused).
+var printerRights = []string{
+	"Add-Type -TypeDefinition @'",
+	"using System;",
+	"using System.ComponentModel;",
+	"using System.Runtime.InteropServices;",
+	"public static class NeoPbxPrinterRights {",
+	"  [DllImport(\"advapi32.dll\", CharSet = CharSet.Unicode)] static extern uint GetNamedSecurityInfo(string name, int type, int info, IntPtr owner, IntPtr group, out IntPtr dacl, IntPtr sacl, out IntPtr sd);",
+	"  [DllImport(\"advapi32.dll\", CharSet = CharSet.Unicode)] static extern uint SetNamedSecurityInfo(string name, int type, int info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);",
+	"  [DllImport(\"advapi32.dll\", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertSecurityDescriptorToStringSecurityDescriptor(IntPtr sd, int revision, int info, out IntPtr text, out int length);",
+	"  [DllImport(\"advapi32.dll\", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string text, int revision, out IntPtr sd, out int length);",
+	"  [DllImport(\"advapi32.dll\", SetLastError = true)] static extern bool GetSecurityDescriptorDacl(IntPtr sd, out bool present, out IntPtr dacl, out bool defaulted);",
+	"  [DllImport(\"kernel32.dll\")] static extern IntPtr LocalFree(IntPtr p);",
+	"  const int Printer = 3, Dacl = 4;",
+	"  public static string Get(string name) {",
+	"    IntPtr dacl, sd, text; int length;",
+	"    uint r = GetNamedSecurityInfo(name, Printer, Dacl, IntPtr.Zero, IntPtr.Zero, out dacl, IntPtr.Zero, out sd);",
+	"    if (r != 0) throw new Win32Exception((int)r);",
+	"    try {",
+	"      if (!ConvertSecurityDescriptorToStringSecurityDescriptor(sd, 1, Dacl, out text, out length)) throw new Win32Exception();",
+	"      try { return Marshal.PtrToStringUni(text); } finally { LocalFree(text); }",
+	"    } finally { LocalFree(sd); }",
+	"  }",
+	"  public static void Set(string name, string sddl) {",
+	"    IntPtr sd, dacl; int length; bool present, defaulted;",
+	"    if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out sd, out length)) throw new Win32Exception();",
+	"    try {",
+	"      if (!GetSecurityDescriptorDacl(sd, out present, out dacl, out defaulted) || !present) throw new Win32Exception();",
+	"      uint r = SetNamedSecurityInfo(name, Printer, Dacl, IntPtr.Zero, IntPtr.Zero, dacl, IntPtr.Zero);",
+	"      if (r != 0) throw new Win32Exception((int)r);",
+	"    } finally { LocalFree(sd); }",
+	"  }",
+	"}",
+	"'@",
 }
 
 // WindowsAddScript is the PowerShell that adds the printer; it prints OK,
@@ -200,7 +249,7 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.Join(append(append([]string{"$ErrorActionPreference = 'Stop'"}, windowsSpoolOfAccount...),
+	return strings.Join(append(append(append([]string{"$ErrorActionPreference = 'Stop'"}, printerRights...), windowsSpoolOfAccount...),
 		"$name = "+PSQuote(name),
 		"$alt = "+PSQuote(alt),
 		"try {",
@@ -209,11 +258,13 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		// The account's printer from before the move (P140b), on its roaming AppData's spool file (the
 		// profile's, or a redirected one), is pointed at the local folder, not replaced: its queue and
 		// whatever waits in it stay. Only a printer whose descriptor is the account's
-		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_ "+PSQuote(r.SID)+" }) | Select-Object -First 1",
+		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_.Name "+PSQuote(r.SID)+" }) | Select-Object -First 1",
+		"  $added = $false",
 		"  if ($moving) {",
+		"    TakeRights $moving.Name",
 		"    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
 		"    Set-Printer -Name $moving.Name -PortName $port",
-		"    Set-Printer -Name $moving.Name -PermissionSDDL "+PSQuote(sddl),
+		"    $name = $moving.Name",
 		"  } else {",
 		// The name is the plain one or the account's: never one from the account's state file
 		"  if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
@@ -221,18 +272,18 @@ func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
 		// Only this account's own printer, the one writing into its folder, is replaced
 		"  if ($old -and $old.PortName -ne $port) { $name = $alt; $old = Get-Printer -Name $name -ErrorAction SilentlyContinue }",
 		"  if ($old -and $old.PortName -ne $port) { throw ('another printer is named ' + $name) }",
-		"  if ($old) { Remove-Printer -Name $name }",
+		"  if ($old) { TakeRights $name; Remove-Printer -Name $name }",
 		"  if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
-		// The account's rights from the start, and set again exactly: a descriptor given at creation did not
-		// keep the administrator who adds it out (CI). A printer whose rights could not be set does not stay
-		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
-		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
+		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port",
+		"  $added = $true",
 		"  }",
 		// The port of the account's printer from before the move goes once no printer uses it
 		// (the spooler lets go of a port a moment after its printer moved off it)
 		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {",
 		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
 		"  }",
+		// Last: the account's descriptor (P146a). A printer just added whose rights could not be set does not stay
+		"  try { [NeoPbxPrinterRights]::Set($name, "+PSQuote(sddl)+") } catch { if ($added) { Remove-Printer -Name $name -ErrorAction SilentlyContinue }; throw }",
 		"  Write-Output 'OK'",
 		"} catch {",
 		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
@@ -249,11 +300,12 @@ func windowsRemoveScript(spool string, r Registration) (string, error) {
 	if !sidRE.MatchString(r.SID) {
 		return "", errors.New("faxprinter: not a security identifier")
 	}
-	return strings.Join(append(append([]string{"$ErrorActionPreference = 'Stop'"}, windowsSpoolOfAccount...),
+	return strings.Join(append(append(append([]string{"$ErrorActionPreference = 'Stop'"}, printerRights...), windowsSpoolOfAccount...),
 		"try {",
 		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $true",
 		"  foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
-		"    if (-not (IsAccounts $p "+PSQuote(r.SID)+")) { throw ('the printer ' + $p.Name + ' is not the account''s') }",
+		"    if (-not (IsAccounts $p.Name "+PSQuote(r.SID)+")) { throw ('the printer ' + $p.Name + ' is not the account''s') }",
+		"    TakeRights $p.Name",
 		"    Remove-Printer -Name $p.Name",
 		"  }",
 		// The port goes when the spooler lets go of it; one left behind is taken again at the next set-up

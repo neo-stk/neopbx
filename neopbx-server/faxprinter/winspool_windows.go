@@ -189,14 +189,27 @@ func deletePrinter(name, account string) error {
 // while the program is not running finds no spool folder, waits in the
 // spooler with an error, and is restarted once the program runs.
 func WindowsQueue(printer func() string) SpoolQueue {
-	return &winQueue{printer: printer, restarted: map[uint32]time.Time{},
-		foreign: foreignJobs{denied: func(err error) bool { return errors.Is(err, windows.ERROR_ACCESS_DENIED) }}}
+	return &winQueue{printer: printer, restarted: map[uint32]time.Time{}, foreign: foreignJobs{system: systemAccountName()}}
+}
+
+// systemAccountName is the local system account's name as Windows names
+// it here (S-1-5-18; "SYSTEM", or a translated name).
+func systemAccountName() string {
+	sid, err := windows.StringToSid("S-1-5-18")
+	if err != nil {
+		return ""
+	}
+	name, _, _, err := sid.LookupAccount("")
+	if err != nil {
+		return ""
+	}
+	return name
 }
 
 type winQueue struct {
 	printer   func() string
 	restarted map[uint32]time.Time
-	// foreign are jobs of another account (P146), blocked while one of them waits
+	// foreign are the system's jobs (P146a), blocked while one of them waits
 	foreign foreignJobs
 	blocked bool
 }
@@ -212,7 +225,7 @@ func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 		p.Close()
 		return nil, nil, err
 	}
-	jobs, q.blocked = q.foreign.own(jobs)
+	jobs, q.blocked = q.foreign.sort(p, jobs)
 	sort.Slice(jobs, func(a, b int) bool { return jobs[a].Position < jobs[b].Position })
 	return p, jobs, nil
 }
@@ -246,7 +259,7 @@ func (q *winQueue) HoldAll() error {
 		if j.Status&(jobStatusPaused|jobDone) != 0 {
 			continue
 		}
-		if err := q.foreign.pause(p, j.ID); err != nil {
+		if err := p.ControlJob(j.ID, jobControlPause); err != nil {
 			return err
 		}
 	}
@@ -267,7 +280,7 @@ func (q *winQueue) Hold(except uint32) error {
 		if j.ID == except || writing || j.Status&(jobStatusPaused|jobDone) != 0 {
 			continue
 		}
-		if err := q.foreign.pause(p, j.ID); err != nil {
+		if err := p.ControlJob(j.ID, jobControlPause); err != nil {
 			return err
 		}
 	}

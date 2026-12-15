@@ -291,20 +291,22 @@ func TestWindowsCreatesPrinterWithAccountPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	added, set := false, false
-	for _, line := range strings.Split(script, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "Add-Printer ") && strings.Contains(line, "-PermissionSDDL "+PSQuote(descriptor)) {
-			added = true
-		}
-		// A descriptor given at creation is not enough: it is set again exactly, and a printer whose rights
-		// could not be set goes again
-		if added && strings.HasPrefix(line, "try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(descriptor)+" } catch { Remove-Printer -Name $name") {
-			set = true
-		}
+	// P146a: the account's descriptor leaves the administrator no right to change the printer, so it is set
+	// once, as the step's last thing, after adding or re-pointing; a printer just added whose rights could
+	// not be set goes again
+	last := "  try { [NeoPbxPrinterRights]::Set($name, " + PSQuote(descriptor) + ") } catch { if ($added) { Remove-Printer -Name $name -ErrorAction SilentlyContinue }; throw }\n  Write-Output 'OK'"
+	if !strings.Contains(script, last) {
+		t.Fatalf("the descriptor is not set last: %s", script)
 	}
-	if !added || !set {
-		t.Fatalf("the printer would keep other rights than the account's (created with them %v, set exactly %v)", added, set)
+	if strings.Contains(script, "-PermissionSDDL") {
+		t.Fatalf("the descriptor is set before the step's end: %s", script)
+	}
+	// Every change to an existing printer takes the administrators' rights first
+	for _, change := range []string{"Set-Printer -Name $moving.Name -PortName $port", "Remove-Printer -Name $name }"} {
+		i := strings.Index(script, change)
+		if i < 0 || !strings.Contains(script[max(0, i-200):i], "TakeRights ") {
+			t.Fatalf("%q without taking the rights first: %s", change, script)
+		}
 	}
 }
 
@@ -372,14 +374,14 @@ func TestTheWindowsScriptsParse(t *testing.T) {
 
 func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	sddl, err := PrinterSDDL("S-1-5-21-1-2-3-1001")
-	// The account prints and may delete its printer (SD), nothing more; nobody else prints (P146): the
-	// system and the administrators manage the printer without the print right (SW)
+	// The account prints and may delete its printer (SD), nothing more (P146a): besides it only the system
+	// prints, which Windows needs for the printer to exist; the administrators manage it without printing
 	if err != nil || !strings.Contains(sddl, "(A;;SWRCSD;;;S-1-5-21-1-2-3-1001)") || strings.Contains(sddl, ";;;WD)") ||
-		!strings.Contains(sddl, "(A;;LCSDRCWDWO;;;SY)") || !strings.Contains(sddl, "(A;;LCSDRCWDWO;;;BA)") {
+		!strings.Contains(sddl, "(A;;LCSWSDRCWDWO;;;SY)") || !strings.Contains(sddl, "(A;;LCSDRCWDWO;;;BA)") {
 		t.Fatalf("%s %v", sddl, err)
 	}
 	for _, ace := range regexp.MustCompile(`\(A;([A-Z]*);([A-Z]*);;;([A-Z]+|S-[0-9-]+)\)`).FindAllStringSubmatch(sddl, -1) {
-		if ace[1] == "" && strings.Contains(ace[2], "SW") && ace[3] != "S-1-5-21-1-2-3-1001" && ace[3] != "AC" {
+		if ace[1] == "" && strings.Contains(ace[2], "SW") && ace[3] != "S-1-5-21-1-2-3-1001" && ace[3] != "AC" && ace[3] != "SY" {
 			t.Fatalf("%s may print: %s", ace[3], sddl)
 		}
 	}
@@ -393,7 +395,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
 	script, err := WindowsAddScript("NeoPBX Fax", "NeoPBX Fax (o'brien)", spool, Registration{SID: "S-1-5-21-1", User: "o'brien", Port: 23456, Secret: testSecret})
 	if err != nil || !strings.Contains(script, "'NeoPBX Fax (o''brien)'") || !strings.Contains(script, "-DriverName 'Microsoft Print To PDF' -PortName $port") ||
-		!strings.Contains(script, "-PermissionSDDL") {
+		!strings.Contains(script, "[NeoPbxPrinterRights]::Set($name, ") {
 		t.Fatal(script)
 	}
 	remove, err := windowsRemoveScript(spool, Registration{SID: "S-1-5-21-1"})
@@ -432,7 +434,7 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		t.Fatal(script)
 	}
 	// Removal goes by the account's port and its own security descriptor, never by a name
-	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "if (-not (IsAccounts $p 'S-1-5-21-1'))") ||
+	if !strings.Contains(remove, "$_.PortName -eq $port") || !strings.Contains(remove, "if (-not (IsAccounts $p.Name 'S-1-5-21-1'))") ||
 		!strings.Contains(remove, "$_.SecurityIdentifier.Value -eq $sid") ||
 		!strings.Contains(remove, "([int64]$_.AccessMask -band 0x10008) -eq 0x10008") || strings.Contains(remove, "Get-Printer -Name") {
 		t.Fatal(remove)
@@ -447,11 +449,14 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		!strings.Contains(script, "-and ([int]$_.AceFlags -band 8) -eq 0 -and") {
 		t.Fatalf("the move's choice of printer: %s", script)
 	}
+	if !strings.Contains(remove, "    TakeRights $p.Name\n    Remove-Printer -Name $p.Name") {
+		t.Fatalf("the elevated removal does not take the rights it needs first: %s", remove)
+	}
 	// P140b: the account's printer from before is pointed at the local folder, never deleted and added
 	// again, and only one whose descriptor is the account's; any other goes the way of a new set-up
-	repoint := "  if ($moving) {\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
-		"    Set-Printer -Name $moving.Name -PortName $port\n    Set-Printer -Name $moving.Name -PermissionSDDL "
-	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_ 'S-1-5-21-1' }) | Select-Object -First 1") ||
+	repoint := "  if ($moving) {\n    TakeRights $moving.Name\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +
+		"    Set-Printer -Name $moving.Name -PortName $port\n    $name = $moving.Name"
+	if !strings.Contains(script, repoint) || !strings.Contains(script, "| Where-Object { IsAccounts $_.Name 'S-1-5-21-1' }) | Select-Object -First 1") ||
 		!strings.Contains(script, "$_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf'") {
 		t.Fatalf("the move: %s", script)
 	}

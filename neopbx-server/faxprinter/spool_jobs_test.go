@@ -10,77 +10,55 @@ import (
 
 var errDenied = errors.New("access is denied")
 
-// fakeJobControl stands in for a printer handle: the account may manage
-// the jobs in mine, and delete the others when mayDelete.
+// fakeJobControl stands in for a printer handle that may delete the system's jobs when mayDelete.
 type fakeJobControl struct {
-	mine      map[uint32]bool
 	mayDelete bool
 	calls     []string
 }
 
 func (f *fakeJobControl) ControlJob(id, command uint32) error {
 	f.calls = append(f.calls, fmt.Sprintf("%d:%d", id, command))
-	if f.mine[id] || command == jobControlDelete && f.mayDelete {
+	if command == jobControlDelete && f.mayDelete {
 		return nil
 	}
 	return errDenied
 }
 
-// P146: a job the account may not pause is another account's. It is taken
-// out when the account may (said once), never held or counted as the
-// account's, and one it may not take out holds the spool until it is gone.
-func TestAJobTheAccountMayNotManageIsAnotherAccountsAndNeverItsPrintout(t *testing.T) {
-	jobs := []SpoolJob{{ID: 7}, {ID: 8}, {ID: 9}}
+// P146a: a job whose user is the system account is taken out when the
+// account may (said once) and never held or counted as the account's; one
+// it may not take out holds the spool until it is gone. Every other job,
+// whatever its user's name, is the account's own (Entra ID names differ).
+func TestTheSystemsJobIsNeverTheAccountsPrintout(t *testing.T) {
+	jobs := []SpoolJob{{ID: 7, User: "clara"}, {ID: 8, User: "SYSTEM"}, {ID: 9, User: "AzureAD\\ClaraWeber"}, {ID: 10, User: "Administrator"}}
 	for _, mayDelete := range []bool{true, false} {
-		f := foreignJobs{denied: func(err error) bool { return errors.Is(err, errDenied) }}
-		c := &fakeJobControl{mine: map[uint32]bool{7: true, 9: true}, mayDelete: mayDelete}
-		for _, j := range jobs {
-			if err := f.pause(c, j.ID); err != nil {
-				t.Fatalf("pause %d: %v", j.ID, err)
-			}
-		}
-		// Asked again on the next look: still one attempt to take it out
-		if err := f.pause(c, 8); err != nil {
-			t.Fatal(err)
-		}
-		own, waits := f.own(jobs)
-		if len(own) != 2 || own[0].ID != 7 || own[1].ID != 9 {
+		f := foreignJobs{system: "SYSTEM"}
+		c := &fakeJobControl{mayDelete: mayDelete}
+		own, waits := f.sort(c, jobs)
+		if len(own) != 3 || own[0].ID != 7 || own[1].ID != 9 || own[2].ID != 10 {
 			t.Fatalf("own jobs %+v", own)
 		}
+		// Looked at again: still one attempt to take it out
+		_, waitsAgain := f.sort(c, jobs)
 		removed := f.takeRemoved()
-		if mayDelete && removed != 1 || !mayDelete && removed != 0 || f.takeRemoved() != 0 {
-			t.Fatalf("may delete %v: removed %d", mayDelete, removed)
+		if mayDelete && (removed != 1 || waits || waitsAgain) || !mayDelete && (removed != 0 || !waits || !waitsAgain) || f.takeRemoved() != 0 {
+			t.Fatalf("may delete %v: removed %d, waits %v %v", mayDelete, removed, waits, waitsAgain)
 		}
-		if !waits {
-			t.Fatalf("may delete %v: the other account's job no longer counts as waiting while it is listed", mayDelete)
-		}
-		deletes := 0
-		for _, call := range c.calls {
-			if call == fmt.Sprintf("8:%d", jobControlDelete) {
-				deletes++
-			}
-		}
-		if deletes != 1 {
-			t.Fatalf("delete attempts %v", c.calls)
+		if fmt.Sprint(c.calls) != fmt.Sprintf("[8:%d]", jobControlDelete) {
+			t.Fatalf("calls %v", c.calls)
 		}
 		// Done or gone, it holds nothing up
-		if _, waits := f.own([]SpoolJob{{ID: 7}, {ID: 8, Status: jobStatusDeleting}}); waits {
+		if _, waits := f.sort(c, []SpoolJob{{ID: 7}, {ID: 8, User: "system", Status: jobStatusDeleting}}); waits {
 			t.Fatal("a job being deleted still holds the spool")
 		}
-		if _, waits := f.own([]SpoolJob{{ID: 7}}); waits || len(f.ids) != 0 {
+		if _, waits := f.sort(c, []SpoolJob{{ID: 7}}); waits || len(f.ids) != 0 {
 			t.Fatalf("a job that left the queue is still known: %v", f.ids)
 		}
 	}
-	// Any other failure is the queue's, not another account's job
-	f := foreignJobs{denied: func(err error) bool { return errors.Is(err, errDenied) }}
-	if err := f.pause(failingControl{}, 3); err == nil || len(f.ids) != 0 {
-		t.Fatalf("%v %v", err, f.ids)
+	// No name for the system account: nothing is taken apart
+	if own, waits := (&foreignJobs{}).sort(&fakeJobControl{}, jobs); len(own) != 4 || waits {
+		t.Fatalf("%+v %v", own, waits)
 	}
 }
-
-type failingControl struct{}
-
-func (failingControl) ControlJob(uint32, uint32) error { return errors.New("the spooler is away") }
 
 // A removed print of another account is said once to the app, as a
 // refusal that names no document.
