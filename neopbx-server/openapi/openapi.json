@@ -53310,7 +53310,7 @@
                   },
                   "country": {
                     "type": "string",
-                    "description": "The site's own country for emergency numbers and its phones' tones (ISO 3166-1 alpha-2); empty or the server's own for the server's. Another country needs a department with an emergency line of its own."
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -53588,7 +53588,7 @@
                   },
                   "country": {
                     "type": "string",
-                    "description": "The site's own country for emergency numbers and its phones' tones (ISO 3166-1 alpha-2); empty or the server's own for the server's. Another country needs a department with an emergency line of its own."
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -87637,7 +87637,7 @@
           },
           "country": {
             "type": "string",
-            "description": "The site's own country for emergency numbers and its phones' tones (ISO 3166-1 alpha-2); empty for the server's."
+            "description": "The country of the site's department for emergency numbers and phone tones (ISO 3166-1 alpha-2), the same on every site of that department; empty for the server's."
           },
           "enabled": {
             "type": "boolean"
