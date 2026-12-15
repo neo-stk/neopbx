@@ -91,6 +91,10 @@ function oldPrinter(name: string, port: string, sid = ''): void {
 		].join('\n')
 	);
 }
+/** Windows: prints a page to a printer as this (elevated) administrator: "printed", or "refused: <why>". */
+function adminPrint(name: string): string {
+	return ps(`try { 'Page of an administrator' | Out-Printer -Name '${name.replace(/'/g, "''")}' -ErrorAction Stop; 'printed' } catch { 'refused: ' + $_.Exception.Message }`).trim();
+}
 /** Windows: pauses or resumes a printer's whole queue, as an administrator. */
 function pausePrinter(name: string, pause: boolean): void {
 	ps(`Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='${name.replace(/'/g, "''")}'") -MethodName ${pause ? 'Pause' : 'Resume'} | Out-Null`);
@@ -520,6 +524,10 @@ test('a second, standard account gets its own printer from an administrator, pri
 		expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
 		expect(printers()).toContain(path.join(spoolDir, 'printout.pdf'));
 		const name = printers().split('\n').find((l) => l.includes(spoolDir))!.split(' | ')[0]!.trim();
+		// Only the account prints to it (P146): this elevated administrator is refused too
+		const asAdmin = adminPrint(name);
+		console.log(`an administrator's print: ${asAdmin}`);
+		expect(asAdmin).toMatch(/^refused/);
 		for (const flags of [[], ['--admin']]) {
 			const result = spawnSync(program, ['remove', '--dir', dir, ...flags], { encoding: 'utf8' });
 			expect(result.status, result.stdout + result.stderr).toBe(3);
@@ -606,6 +614,8 @@ test("Windows: a standard account's printer from before keeps working until an a
 		console.log(moved);
 		expect(moved).toContain('"state":"ready"');
 		expect(moved).not.toContain('"move":true');
+		// The step gave it the account's descriptor: an administrator's print is refused now
+		expect(adminPrint(name)).toMatch(/^refused/);
 		expect(printers()).toContain(local);
 		expect(printers()).not.toContain(old);
 		expect(jobsIn(name)).toBe(1);
