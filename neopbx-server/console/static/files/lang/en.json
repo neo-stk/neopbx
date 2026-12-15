@@ -589,7 +589,6 @@
     "mail_notice_invalid": "One of the notices does not exist.",
     "mail_password_required": "Type the password again when you change the host name, port or user name. The stored one goes only to the server it was typed for.",
     "mail_port_invalid": "The port must be a number from 1 to 65535.",
-    "mail_relay_needs_console": "An API token can change only the sender and the notices. Change the mail server, port, connection type, user name and password in the console.",
     "mail_security_invalid": "The connection must be STARTTLS, TLS or none.",
     "mail_template_key_invalid": "This text is not part of this mail.",
     "mail_template_no_variables": "This text may not use variables.",

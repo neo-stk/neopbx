@@ -589,7 +589,6 @@
     "mail_notice_invalid": "其中一個通知不存在。",
     "mail_password_required": "變更主機、連接埠或使用者名稱時，請重新輸入密碼。已儲存的密碼只會傳送到當初為其輸入的伺服器。",
     "mail_port_invalid": "連接埠必須是 1 到 65535 之間的數字。",
-    "mail_relay_needs_console": "API 權杖只能變更寄件者和通知。請在主控台變更郵件伺服器、連接埠、連線類型、使用者名稱和密碼。",
     "mail_security_invalid": "連線必須是 STARTTLS、TLS 或無。",
     "mail_template_key_invalid": "此文字不屬於這封郵件。",
     "mail_template_no_variables": "此文字不能使用變數。",

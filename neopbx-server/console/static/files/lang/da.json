@@ -589,7 +589,6 @@
     "mail_notice_invalid": "En af meddelelserne findes ikke.",
     "mail_password_required": "Skriv adgangskoden igen, når du ændrer vært, port eller brugernavn. Den gemte sendes kun til den server, den blev skrevet til.",
     "mail_port_invalid": "Porten skal være et tal fra 1 til 65535.",
-    "mail_relay_needs_console": "Et API-token kan kun ændre afsender og meddelelser. Skift mailserver, port, forbindelsestype, brugernavn og adgangskode i konsollen.",
     "mail_security_invalid": "Forbindelsen skal være STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Denne tekst hører ikke til denne mail.",
     "mail_template_no_variables": "Denne tekst må ikke bruge variabler.",

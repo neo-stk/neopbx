@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Uma das notificações não existe.",
     "mail_password_required": "Digite a senha de novo ao mudar o host, a porta ou o nome de usuário. A senha salva só vai para o servidor para o qual foi digitada.",
     "mail_port_invalid": "A porta tem de ser um número de 1 a 65535.",
-    "mail_relay_needs_console": "Um token de API só pode alterar o remetente e os avisos. Altere o servidor de email, a porta, o tipo de ligação, o nome de utilizador e a palavra-passe na consola.",
     "mail_security_invalid": "A ligação tem de ser STARTTLS, TLS ou nenhuma.",
     "mail_template_key_invalid": "Este texto não faz parte deste email.",
     "mail_template_no_variables": "Este texto não pode usar variáveis.",

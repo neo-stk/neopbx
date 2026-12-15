@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Una dintre notificări nu există.",
     "mail_password_required": "Tastează din nou parola când schimbi gazda, portul sau numele de utilizator. Parola salvată merge doar la serverul pentru care a fost introdusă.",
     "mail_port_invalid": "Portul trebuie să fie un număr de la 1 la 65535.",
-    "mail_relay_needs_console": "Un token API poate schimba doar expeditorul și notificările. Schimbă serverul de e-mail, portul, tipul conexiunii, numele de utilizator și parola în consolă.",
     "mail_security_invalid": "Conexiunea trebuie să fie STARTTLS, TLS sau niciuna.",
     "mail_template_key_invalid": "Acest text nu face parte din acest e-mail.",
     "mail_template_no_variables": "Acest text nu poate folosi variabile.",

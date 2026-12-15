@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Một trong các thông báo không tồn tại.",
     "mail_password_required": "Nhập lại mật khẩu khi bạn đổi máy chủ, cổng hoặc tên người dùng. Mật khẩu đã lưu chỉ được gửi tới máy chủ mà nó được nhập cho.",
     "mail_port_invalid": "Cổng phải là số từ 1 đến 65535.",
-    "mail_relay_needs_console": "Mã API chỉ có thể thay đổi người gửi và thông báo. Hãy thay đổi máy chủ thư, cổng, kiểu kết nối, tên người dùng và mật khẩu trong bảng điều khiển.",
     "mail_security_invalid": "Kết nối phải là STARTTLS, TLS hoặc không mã hóa.",
     "mail_template_key_invalid": "Văn bản này không thuộc email này.",
     "mail_template_no_variables": "Văn bản này không được dùng biến.",

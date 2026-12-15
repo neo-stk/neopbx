@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Een van de meldingen bestaat niet.",
     "mail_password_required": "Typ het wachtwoord opnieuw als je de host, poort of gebruikersnaam wijzigt. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is ingevoerd.",
     "mail_port_invalid": "De poort moet een getal van 1 tot 65535 zijn.",
-    "mail_relay_needs_console": "Een API-token kan alleen de afzender en de meldingen wijzigen. Wijzig de mailserver, poort, verbindingstype, gebruikersnaam en het wachtwoord in de console.",
     "mail_security_invalid": "De verbinding moet STARTTLS, TLS of geen zijn.",
     "mail_template_key_invalid": "Deze tekst hoort niet bij deze mail.",
     "mail_template_no_variables": "Deze tekst mag geen variabelen gebruiken.",

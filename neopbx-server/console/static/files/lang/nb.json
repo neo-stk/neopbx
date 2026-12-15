@@ -589,7 +589,6 @@
     "mail_notice_invalid": "Ett av varslene finnes ikke.",
     "mail_password_required": "Skriv inn passordet på nytt når du endrer vert, port eller brukernavn. Det lagrede går bare til serveren det ble skrevet inn for.",
     "mail_port_invalid": "Porten må være et tall fra 1 til 65535.",
-    "mail_relay_needs_console": "Et API-token kan bare endre avsender og varsler. Endre e-postserver, port, tilkoblingstype, brukernavn og passord i konsollen.",
     "mail_security_invalid": "Tilkoblingen må være STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Denne teksten hører ikke til denne e-posten.",
     "mail_template_no_variables": "Denne teksten kan ikke bruke variabler.",

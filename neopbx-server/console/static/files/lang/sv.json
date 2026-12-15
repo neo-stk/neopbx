@@ -589,7 +589,6 @@
     "mail_notice_invalid": "En av aviseringarna finns inte.",
     "mail_password_required": "Skriv lösenordet igen när du ändrar värd, port eller användarnamn. Det sparade skickas bara till servern det skrevs in för.",
     "mail_port_invalid": "Porten måste vara ett tal från 1 till 65535.",
-    "mail_relay_needs_console": "En API-token kan bara ändra avsändare och aviseringar. Ändra e-postserver, port, anslutningstyp, användarnamn och lösenord i konsolen.",
     "mail_security_invalid": "Anslutningen måste vara STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Den här texten hör inte till det här mejlet.",
     "mail_template_no_variables": "Den här texten får inte använda variabler.",
