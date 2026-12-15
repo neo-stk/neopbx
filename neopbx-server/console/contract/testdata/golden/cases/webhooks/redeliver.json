@@ -47,6 +47,7 @@
     "json": {
      "data": {
       "attempts": 0,
+      "body_hidden": false,
       "created_at": "<time>",
       "duration_ms": 0,
       "error": "<volatile>",
