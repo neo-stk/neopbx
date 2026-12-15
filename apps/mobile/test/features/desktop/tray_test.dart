@@ -399,7 +399,7 @@ void main() {
     // it started, by Quit itself when it did not start, and not at all when the person went back
     for (final (outcome, quits) in [
       (InstallOutcome.started, false),
-      (InstallOutcome.failed, true),
+      (InstallOutcome.notStarted, true),
       (InstallOutcome.notNow, true),
       (InstallOutcome.cancelled, false),
     ]) {

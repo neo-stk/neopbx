@@ -40,7 +40,18 @@ String? installKind({String? executable, Map<String, String>? environment}) {
   return null;
 }
 
-typedef PackageInstaller = Future<bool> Function(File package, String kind, AppVersion version);
+/// What an install step answered once it had the package: whether the app
+/// quits for it, and how the app takes it back when a call or a fax starts
+/// before it quits (P155a (3)).
+@immutable
+class InstallStart {
+  const InstallStart({required this.quit, this.cancel});
+
+  final bool quit;
+  final Future<void> Function()? cancel;
+}
+
+typedef PackageInstaller = Future<InstallStart> Function(File package, String kind, AppVersion version);
 
 /// The command that starts the AppImage at [target] once the process [app]
 /// has ended: a small shell that waits for it. [hidden]: in the tray, as
@@ -79,51 +90,46 @@ Future<void> replaceAppImage(File package, String target) async {
   }
 }
 
-/// Starts a downloaded package the way its kind installs, and answers
-/// whether the app should quit for it. [hidden]: the app comes back in the
-/// tray, as it was.
-Future<bool> installPackage(File package, String kind, AppVersion version, {bool hidden = false}) async {
+/// Starts a downloaded package the way its kind installs. [hidden]: the app
+/// comes back in the tray, as it was. Throws [UpdateInstallRefused] when
+/// the install does not start.
+Future<InstallStart> installPackage(File package, String kind, AppVersion version, {bool hidden = false}) async {
   switch (kind) {
-    case 'exe':
-      // A helper waits until the app and its fax printer program have ended, installs, and starts the
-      // app again (P155)
-      final script = windowsInstallScript(
-        app: pid,
-        dir: File(Platform.resolvedExecutable).parent.path,
-        package: package.path,
-        version: '$version',
-        result: windowsUpdateResult(),
-        hidden: hidden,
-      );
-      await Process.start(powershellExe, powershellArgs(script), mode: ProcessStartMode.detached);
-      return true;
-    case 'msi':
-      // Installed for the whole computer: an administrator's raised step checks the package again in a
-      // folder only administrators can write, and installs once the app has ended (P155). A person
-      // without those rights is never offered it (Updates.check).
-      final programData = Platform.environment['ProgramData'] ?? r'C:\ProgramData';
-      final machineResult = '$programData\\NeoPBX\\update-result-${DateTime.now().microsecondsSinceEpoch}';
+    case 'exe' || 'msi':
+      // The fax printer program's update steps (P155a (2)): the helper hands the package over and waits; the
+      // per-account installer replaces the install folder, so its helper runs from a copy in the download's
+      // folder; for the MSI it runs from the install folder (allowed where only Program Files may run
+      // programs) and goes on from the raised step's proven folder
       final dir = File(Platform.resolvedExecutable).parent.path;
-      final raised = windowsRaisedInstallScript(
-        app: pid,
-        dir: dir,
-        source: package.parent.path,
-        name: package.uri.pathSegments.last,
-        version: '$version',
-        result: machineResult,
+      final program = '$dir\\neopbx-fax-printer.exe';
+      final folder = package.parent.path;
+      final helper = kind == 'exe' ? '$folder\\neopbx-update.exe' : program;
+      if (kind == 'exe') await File(program).copy(helper);
+      final status = File('$folder\\status');
+      final cancel = File('$folder\\cancel');
+      for (final f in [status, cancel]) {
+        if (f.existsSync()) f.deleteSync();
+      }
+      await Process.start(
+        helper,
+        windowsHelperArgs(
+          kind: kind,
+          dir: dir,
+          package: package.path,
+          version: '$version',
+          result: windowsUpdateResult(),
+          status: status.path,
+          cancel: cancel.path,
+          nonce: updateNonce(),
+          app: pid,
+          hidden: hidden,
+        ),
+        mode: ProcessStartMode.detached,
       );
-      final run = await Process.run(powershellExe, powershellArgs(windowsElevateScript(raised)));
-      final refusal = raisedStepRefusal(run.exitCode);
-      if (refusal != null) throw UpdateInstallRefused(refusal);
-      final after = windowsAfterRaisedScript(
-        app: pid,
-        dir: dir,
-        machineResult: machineResult,
-        result: windowsUpdateResult(),
-        hidden: hidden,
-      );
-      await Process.start(powershellExe, powershellArgs(after), mode: ProcessStartMode.detached);
-      return true;
+      // The administrator may take a while at the system's prompt
+      final said = await waitForHelper(status, Duration(minutes: kind == 'msi' ? 15 : 1));
+      if (said != 'ready') throw UpdateInstallRefused(said);
+      return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
     case 'appimage':
       // The new AppImage takes the old one's place; the next start runs it.
       final target = Platform.environment['APPIMAGE'] ?? '';
@@ -131,14 +137,10 @@ Future<bool> installPackage(File package, String kind, AppVersion version, {bool
       // Started once this app has quit: started before, it would hand its start to the app still running
       final (shell, args) = appImageRestart(pid, target, hidden: hidden);
       await Process.start(shell, args, mode: ProcessStartMode.detached);
-      return true;
+      return const InstallStart(quit: true);
     default:
-      // A disk image, deb or rpm: the system's installer asks the person.
-      // The system's own opener by its full path, never one a folder on the PATH could stand in for
-      await Process.start(Platform.isMacOS ? '/usr/bin/open' : '/usr/bin/xdg-open', [
-        package.path,
-      ], mode: ProcessStartMode.detached);
-      return false;
+      // deb, rpm and the disk image are installed for the whole computer and only said (P155a (5))
+      throw const UpdateInstallRefused('failed');
   }
 }
 
@@ -152,6 +154,7 @@ class UpdateState {
     this.byAdministrator,
     this.cannotReplace = false,
     this.othersOpen = false,
+    this.failedReason,
   });
 
   /// A checked update, downloaded and waiting to be installed.
@@ -160,8 +163,12 @@ class UpdateState {
   final DateTime? checkedAt;
 
   /// The version whose install did not go through: Settings says so, and
-  /// Quit no longer tries it (P155).
+  /// Quit does not try it again before the next check (P155a (4)).
   final AppVersion? failed;
+
+  /// Why: `cancelled` (the system's prompt was declined), `others_open`,
+  /// `refused`, `fax_printer`, `app_running`, `installer`, `failed`.
+  final String? failedReason;
 
   /// A newer version for an app installed for the whole computer, which a
   /// person without administrator rights does not install: Settings says
@@ -326,10 +333,21 @@ final updaterProvider = Provider<DesktopUpdater?>((ref) {
   );
 });
 
+typedef PackageStarter = Future<InstallStart> Function(File package, String kind, AppVersion version, {bool hidden});
+
+/// Starts a package's install (installPackage).
+final packageStarterProvider = Provider<PackageStarter>((ref) => installPackage);
+
+/// The install as the app does it: the app comes back the way it was, in
+/// the tray when its window was hidden.
 final packageInstallerProvider = Provider<PackageInstaller>(
   (ref) =>
-      (package, kind, version) async =>
-          installPackage(package, kind, version, hidden: !await ref.read(desktopWindowProvider).visible()),
+      (package, kind, version) async => ref.read(packageStarterProvider)(
+        package,
+        kind,
+        version,
+        hidden: !await ref.read(desktopWindowProvider).visible(),
+      ),
 );
 
 /// Whether the account may replace the running AppImage: its folder takes a
@@ -390,15 +408,17 @@ enum InstallOutcome {
   /// The person went back at the question about waiting printouts.
   cancelled,
 
-  /// The install step did not start: said in Settings, the app and the fax
-  /// printer go on.
-  failed,
+  /// The install step did not start (someone else has NeoPBX open, the
+  /// system's prompt was declined, the step failed): said once, the app and
+  /// the fax printer go on, and Quit quits (P155a (4)). Asked at Quit, the
+  /// printouts question was answered and the fax printer has ended: the
+  /// app quits without asking again.
+  notStarted,
 
   /// The package did not check again before its start: deleted, not run.
   refused,
 
-  /// The package started; the app quit for it, or quits once the call that
-  /// came meanwhile ends.
+  /// The package was handed over; the app quit for it.
   started,
 
   /// The system's installer opened the package and asks the person; the
@@ -410,31 +430,23 @@ class Updates extends Notifier<UpdateState> {
   Timer? _timer;
   bool _checking = false;
   bool _installing = false;
-  StreamSubscription<Object?>? _afterCall;
 
   /// How long after the start, and then between, the app looks.
   static const firstCheck = Duration(minutes: 1);
   static const between = Duration(hours: 6);
 
-  /// The version whose install did not go through in this run, or in the
-  /// helper's run before this start: not offered again until a newer one.
-  AppVersion? _failed;
-
   @override
   UpdateState build() {
-    ref.onDispose(() {
-      _timer?.cancel();
-      unawaited(_afterCall?.cancel());
-    });
+    ref.onDispose(() => _timer?.cancel());
     if (ref.watch(updaterProvider) != null) _timer = Timer(firstCheck, _tick);
-    // The install helper ran before this start: what did not go through is said in Settings
+    // The install steps ran before this start: what did not go through is said in Settings, once (the
+    // file goes when read), and that version is offered again at the next check (P155a (4))
     final file = ref.watch(updateResultFileProvider);
     final left = file == null ? null : takeWindowsUpdateResult(file);
     final failed = left == null ? null : AppVersion.parse(left.version);
     if (left != null && failed != null) {
-      _failed = failed;
       _log('install_failed', version: failed, reason: left.reason);
-      return UpdateState(failed: failed);
+      return UpdateState(failed: failed, failedReason: left.reason);
     }
     return const UpdateState();
   }
@@ -480,12 +492,8 @@ class Updates extends Notifier<UpdateState> {
         _log('by_administrator', version: update.version);
         return;
       }
+      // A version whose install did not go through is offered again now (P155a (4))
       final ready = state.ready;
-      // The version that did not install stays said, and is not offered again
-      if (update != null && update.version == _failed) {
-        state = UpdateState(ready: ready, failed: _failed, checkedAt: DateTime.now());
-        return;
-      }
       if (ready != null && update != null && update.version == ready.update.version) {
         state = UpdateState(ready: ready, checkedAt: DateTime.now());
         return;
@@ -534,11 +542,12 @@ class Updates extends Notifier<UpdateState> {
     if (version != null) 'version': '$version',
   });
 
-  /// Installs the waiting update unless a call runs; one install at a
-  /// time. The app quits for a package that replaces it, here and nowhere
-  /// else; a call that starts while the installer is handed the package
-  /// wins: the app quits once it has ended.
-  Future<InstallOutcome> installNow() async {
+  /// Installs the waiting update unless a call runs or a fax is being sent;
+  /// one install at a time. The app quits for the package, here and nowhere
+  /// else; a call or a fax that starts while the package is handed over
+  /// cancels the update for now (P155a (3)). [quitting]: asked by Quit, which
+  /// goes on when the install does not start.
+  Future<InstallOutcome> installNow({bool quitting = false}) async {
     final ready = state.ready;
     final updater = ref.read(updaterProvider);
     if (ready == null || updater == null || _installing || _busy() || state.failed != null) {
@@ -561,42 +570,45 @@ class Updates extends Notifier<UpdateState> {
         await gate.resume();
         return InstallOutcome.notNow;
       }
-      final bool quit;
+      final version = ready.update.version;
+      final InstallStart start;
       try {
-        quit = await ref.read(packageInstallerProvider)(ready.file, updater.kind, ready.update.version);
+        start = await ref.read(packageInstallerProvider)(ready.file, updater.kind, version);
       } on Object catch (e) {
-        await gate.resume();
-        // The administrator declined the prompt, or someone else has NeoPBX open: nothing changed
-        if (e is UpdateInstallRefused && (e.reason == 'cancelled' || e.reason == 'others_open')) {
-          _log('install_refused', version: ready.update.version, reason: e.reason);
-          if (e.reason == 'others_open') {
-            state = UpdateState(ready: ready, othersOpen: true, checkedAt: state.checkedAt);
-          }
-          return InstallOutcome.cancelled;
-        }
-        // Nothing replaced: the app and the fax printer go on, Settings says so, Quit quits
-        _failed = ready.update.version;
-        state = UpdateState(ready: ready, failed: ready.update.version, checkedAt: state.checkedAt);
-        _log(
-          'install_failed',
-          version: ready.update.version,
-          reason: e is UpdateInstallRefused ? e.reason : '${e.runtimeType}',
+        final reason = e is UpdateInstallRefused ? e.reason : 'failed';
+        _log('install_not_started', version: version, reason: reason);
+        // Said once: in Settings now, or at the next start when Quit goes on, and offered again at the next
+        // check (P155a (4)). A package that did not check again goes
+        if (reason == 'refused') await _remove(ready.file);
+        state = UpdateState(
+          ready: reason == 'refused' ? null : ready,
+          failed: version,
+          failedReason: reason,
+          othersOpen: reason == 'others_open',
+          checkedAt: state.checkedAt,
         );
-        return InstallOutcome.failed;
+        if (quitting) {
+          if (ref.read(updateResultFileProvider) case final file?) keepWindowsUpdateResult(file, reason, '$version');
+          // Quit's question was asked and answered: the fax printer ends as Quit would end it
+          await gate.stop();
+        } else {
+          await gate.resume();
+        }
+        return InstallOutcome.notStarted;
       }
-      if (!quit) {
+      if (!start.quit) {
         await gate.resume();
         state = UpdateState(checkedAt: state.checkedAt);
-        _log('opened', version: ready.update.version);
+        _log('opened', version: version);
         return InstallOutcome.opened;
       }
-      _log('installing', version: ready.update.version);
-      state = UpdateState(checkedAt: state.checkedAt);
+      // A call or a fax that started while the package was handed over: the update waits for the next
+      // time, and the app and the fax printer go on as they were (P155a (3))
+      if (_busy()) return await _cancel(start, gate, version);
       await gate.stop();
-      if (_callRuns()) {
-        _quitAfterCall();
-        return InstallOutcome.started;
-      }
+      if (_busy()) return await _cancel(start, gate, version);
+      _log('installing', version: version);
+      state = UpdateState(checkedAt: state.checkedAt);
       await ref.read(desktopWindowProvider).quit();
       return InstallOutcome.started;
     } finally {
@@ -604,19 +616,15 @@ class Updates extends Notifier<UpdateState> {
     }
   }
 
-  void _quitAfterCall() {
-    final source = ref.read(callStateSourceProvider);
-    unawaited(_afterCall?.cancel());
-    _afterCall = source.changes.listen((call) {
-      if (call != null) return;
-      unawaited(_afterCall?.cancel());
-      _afterCall = null;
-      unawaited(ref.read(desktopWindowProvider).quit());
-    });
+  Future<InstallOutcome> _cancel(InstallStart start, InstallGate gate, AppVersion version) async {
+    await start.cancel?.call();
+    await gate.resume();
+    _log('install_cancelled', version: version);
+    return InstallOutcome.notNow;
   }
 
   /// The person quits from the tray: a waiting update installs first (never
   /// during a call or a fax being sent). What the install did; Quit goes on
   /// unless it [InstallOutcome.started] or the person went back.
-  Future<InstallOutcome> installOnQuit() => installNow();
+  Future<InstallOutcome> installOnQuit() => installNow(quitting: true);
 }

@@ -267,11 +267,15 @@ Future<bool> askAboutWaitingPrintouts(Ref ref, DesktopWindow window, int? count)
 
 Future<void> _quit(Ref ref, DesktopWindow window) async {
   // A waiting update installs as the app quits (never during a call or a fax being sent), asks what
-  // Quit asks, and then quits the app itself; one that did not start leaves Quit to quit (P155)
+  // Quit asks, and then quits the app itself; one that did not start leaves Quit to quit (P155a (4))
   switch (await ref.read(updatesProvider.notifier).installOnQuit()) {
     case InstallOutcome.started || InstallOutcome.cancelled:
       return;
-    case InstallOutcome.notNow || InstallOutcome.refused || InstallOutcome.failed || InstallOutcome.opened:
+    case InstallOutcome.notStarted:
+      // Quit's question was asked and the fax printer ended with the install's: quit, without asking again
+      await window.quit();
+      return;
+    case InstallOutcome.notNow || InstallOutcome.refused || InstallOutcome.opened:
       break;
   }
   if (!await ref.read(desktopQuitProvider)()) return;

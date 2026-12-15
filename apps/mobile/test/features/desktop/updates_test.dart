@@ -267,6 +267,28 @@ void main() {
       expect(File('${dir.path}/manifest.json').readAsBytesSync(), source.files['$base/manifest.json']);
       expect(File('${dir.path}/manifest.json.sig').readAsBytesSync(), source.files['$base/manifest.json.sig']);
       expect(await source.updater().verify(file, update), isTrue);
+      // The SHA-256 is compared whole: one that differs only in its last digit is another package, at the
+      // download and before the start (the review's mutants 03 and 04)
+      final sum = update.package.sha256;
+      final last = sum.substring(sum.length - 1) == '0' ? '1' : '0';
+      final other = AvailableUpdate(
+        version: update.version,
+        package: UpdatePackage(
+          name: update.package.name,
+          os: update.package.os,
+          arch: update.package.arch,
+          size: update.package.size,
+          sha256: sum.substring(0, sum.length - 1) + last,
+        ),
+        url: update.url,
+        notes: update.notes,
+        manifest: update.manifest,
+        signature: update.signature,
+      );
+      expect(await source.updater().verify(file, other), isFalse);
+      final elsewhere = await Directory.systemTemp.createTemp('neopbx-update-whole');
+      addTearDown(() => elsewhere.delete(recursive: true));
+      await expectLater(source.updater().download(other, elsewhere), throwsA(isA<UpdateException>()));
 
       expect((await source.updater().check(prerelease: true))!.version, AppVersion.parse('1.2.0'));
       expect(await source.updater(current: '1.2.0').check(), isNull);
@@ -558,6 +580,8 @@ void main() {
     late int folders;
     late InstallGate gate;
     late DesktopPolicy policy;
+    late int cancels;
+    late String resultFile;
 
     setUp(() async {
       gate = InstallGate.none;
@@ -568,6 +592,8 @@ void main() {
       window = FixedDesktopWindow();
       calls = _Calls();
       installed = [];
+      cancels = 0;
+      resultFile = '${dir.path}/update-result';
       folders = 0;
       installer = (file, kind) async {
         installed.add('${file.uri.pathSegments.last} $kind');
@@ -590,7 +616,11 @@ void main() {
           updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
           desktopWindowProvider.overrideWithValue(window),
           callStateSourceProvider.overrideWithValue(calls),
-          packageInstallerProvider.overrideWithValue((file, kind, version) => installer(file, kind)),
+          packageInstallerProvider.overrideWithValue(
+            (file, kind, version) async =>
+                InstallStart(quit: await installer(file, kind), cancel: () async => cancels++),
+          ),
+          updateResultFileProvider.overrideWithValue(resultFile),
           installGateProvider.overrideWithValue(gate),
           desktopPolicyProvider.overrideWith((ref) async => policy),
         ],
@@ -641,7 +671,7 @@ void main() {
       expect(window.events, ['quit']);
     });
 
-    test('an install that does not start says so, puts the fax printer back and leaves Quit to quit (P155)', () async {
+    test('an install that does not start says so, puts the fax printer back, and is offered again at the next check (P155a (4))', () async {
       final steps = <String>[];
       gate = InstallGate(
         ask: () async {
@@ -654,13 +684,42 @@ void main() {
       installer = (file, kind) async => throw const FileSystemException('blocked');
       final c = start();
       await c.read(updatesProvider.notifier).check();
-      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.failed);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
       expect(steps, ['ask', 'resume'], reason: 'the fax printer goes on, it is never stopped');
       expect(window.events, isEmpty, reason: 'the app stays');
       expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
-      // Not tried again at the next Quit: the tray quits by itself
+      expect(File(resultFile).existsSync(), isFalse, reason: 'said in Settings now, not again at the next start');
+      // Not tried again at the next Quit before the next check: the tray quits by itself
       expect(await c.read(updatesProvider.notifier).installOnQuit(), InstallOutcome.notNow);
       expect(steps, ['ask', 'resume']);
+      // The next check offers it again
+      installer = (file, kind) async => true;
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).failed, isNull);
+      expect(c.read(updatesProvider).ready!.update.version, AppVersion.parse('1.1.0'));
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+    });
+
+    test('at Quit, an install that does not start lets Quit quit, ends the fax printer as Quit would, and says why once at the next start', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async => throw const UpdateInstallRefused('others_open');
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installOnQuit(), InstallOutcome.notStarted);
+      expect(steps, ['ask', 'stop'], reason: 'asked once; the tray quits without asking again');
+      // The next start says it, once
+      final next = start();
+      expect(next.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+      expect(next.read(updatesProvider).failedReason, 'others_open');
+      expect(start().read(updatesProvider).failed, isNull, reason: 'said once');
     });
 
     test('every install asks what Quit asks, and the fax printer stops only once the install started', () async {
@@ -689,29 +748,56 @@ void main() {
       expect(window.events, ['quit']);
     });
 
-    test('a declined prompt or another person with NeoPBX open changes nothing and keeps the update', () async {
-      final steps = <String>[];
-      gate = InstallGate(
-        ask: () async => true,
-        stop: () async => steps.add('stop'),
-        resume: () async => steps.add('resume'),
-      );
-      var reason = 'cancelled';
-      installer = (file, kind) async => throw UpdateInstallRefused(reason);
-      final c = start();
-      await c.read(updatesProvider.notifier).check();
-      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.cancelled);
-      expect(c.read(updatesProvider).ready, isNotNull);
-      expect(c.read(updatesProvider).failed, isNull);
-      reason = 'others_open';
-      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.cancelled);
-      expect(c.read(updatesProvider).othersOpen, isTrue);
-      expect(steps, ['resume', 'resume']);
-      expect(window.events, isEmpty);
-      // A package the raised step refused is said as a failed install
-      reason = 'refused';
-      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.failed);
-      expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+    test(
+      'a declined prompt or another person with NeoPBX open is said, keeps the update and lets Quit quit (P155a (4))',
+      () async {
+        final steps = <String>[];
+        gate = InstallGate(
+          ask: () async => true,
+          stop: () async => steps.add('stop'),
+          resume: () async => steps.add('resume'),
+        );
+        var reason = 'cancelled';
+        installer = (file, kind) async => throw UpdateInstallRefused(reason);
+        final c = start();
+        await c.read(updatesProvider.notifier).check();
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+        expect(c.read(updatesProvider).ready, isNotNull);
+        expect(c.read(updatesProvider).failedReason, 'cancelled');
+        await c.read(updatesProvider.notifier).check();
+        reason = 'others_open';
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+        expect(c.read(updatesProvider).othersOpen, isTrue);
+        expect(steps, ['resume', 'resume']);
+        expect(window.events, isEmpty);
+        // A package the raised step refused goes, and is said
+        await c.read(updatesProvider.notifier).check();
+        reason = 'refused';
+        final file = c.read(updatesProvider).ready!.file;
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+        expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+        expect(c.read(updatesProvider).ready, isNull);
+        expect(file.existsSync(), isFalse);
+      },
+    );
+
+    test('the app comes back the way it was: in the tray when its window was hidden', () async {
+      final seen = <bool>[];
+      for (final visible in [true, false]) {
+        final window = FixedDesktopWindow()..shown = visible;
+        final c = ProviderContainer(
+          overrides: [
+            desktopWindowProvider.overrideWithValue(window),
+            packageStarterProvider.overrideWithValue((file, kind, version, {bool hidden = false}) async {
+              seen.add(hidden);
+              return const InstallStart(quit: true);
+            }),
+          ],
+        );
+        addTearDown(c.dispose);
+        await c.read(packageInstallerProvider)(File('x.exe'), 'exe', AppVersion.parse('1.1.0')!);
+      }
+      expect(seen, [false, true]);
     });
 
     test('a fax being sent holds the install back', () async {
@@ -762,21 +848,92 @@ void main() {
       expect(source.fetched, isEmpty);
     });
 
-    test('a call that starts while the installer is handed the package wins: the app quits after it', () async {
+    test('a call that starts while the package is handed over cancels the update for now, however long it lasts (P155a (3))', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
       installer = (file, kind) async {
         calls.set(CallSamples.incoming);
         return true;
       };
       final c = start();
       await c.read(updatesProvider.notifier).check();
-      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
-      expect(window.events, isEmpty, reason: 'the call runs');
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(cancels, 1, reason: 'the helper is told to give up');
+      expect(steps, ['ask', 'resume'], reason: 'the fax printer goes on during the call');
+      // A long call: nothing quits, ever, for this hand-over
       calls.set(CallSamples.active);
-      await Future<void>.delayed(Duration.zero);
-      expect(window.events, isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       calls.set(null);
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(window.events, isEmpty);
+      expect(c.read(updatesProvider).ready, isNotNull, reason: 'offered again');
+      // The next time, without a call, it installs
+      installer = (file, kind) async => true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
       expect(window.events, ['quit']);
+    });
+
+    test('a call that starts while the fax printer ends for the install cancels it too', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async => true,
+        stop: () async {
+          steps.add('stop');
+          calls.set(CallSamples.incoming);
+        },
+        resume: () async => steps.add('resume'),
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(cancels, 1);
+      expect(steps, ['stop', 'resume']);
+      expect(window.events, isEmpty);
+    });
+
+    // Each call check of installNow on its own: before the package is checked again, while it is, after
+    // the printouts question (the review's mutants 21 to 23)
+    test('a call that starts while the package is checked again holds the install back, unasked', () async {
+      var asked = 0;
+      gate = InstallGate(
+        ask: () async {
+          asked++;
+          return true;
+        },
+        stop: () async {},
+        resume: () async {},
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      final install = c.read(updatesProvider.notifier).installNow();
+      calls.set(CallSamples.incoming);
+      expect(await install, InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      expect(asked, 0, reason: 'no printouts question during a call');
+    });
+
+    test('a call that starts during the printouts question holds the install back', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          calls.set(CallSamples.incoming);
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      expect(steps, ['resume']);
     });
 
     test('a package changed after its download is not started, and goes', () async {
