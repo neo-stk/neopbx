@@ -108,3 +108,38 @@ func TestAYesCoversOnlyThePeopleItWasGivenBy(t *testing.T) {
 		})
 	}
 }
+
+// A yes covers only who gave it, also at the first answer: when the call
+// a caller said yes on is answered first by someone outside (a number
+// the flow or the person dials out to), the yes records nobody, and the
+// rules decide as on a call without one (P139).
+func TestAYesDoesNotRecordAnOutsidePersonWhoAnswersFirst(t *testing.T) {
+	for _, rule := range []string{"none", "always"} {
+		t.Run(rule, func(t *testing.T) {
+			var rules []Rule
+			if rule == "always" {
+				rules = []Rule{serverRule(ModeAlways)}
+			}
+			s := &stopFailer{}
+			h := newEngineHarness(t, rules, withEmergency(t, s), func(set *Settings) { set.Stereo = false })
+			caller := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+			outside := h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+			caller.Dial("+493023125100")
+			h.yesOn("c1", "yes")
+			h.advance(5 * time.Second)
+			if !caller.TalksTo(outside) {
+				t.Fatal("the call to the outside number is not answered")
+			}
+			rows := h.recordings()
+			switch {
+			case rule == "none" && len(rows) != 0:
+				t.Errorf("the caller's yes recorded the person outside: %+v", rows)
+			case rule == "always" && (len(rows) != 1 || rows[0].Reason != ReasonRule):
+				t.Errorf("the rule did not decide: %+v", rows)
+			}
+			caller.HangUp()
+			h.advance(40 * time.Second)
+			h.assertClean()
+		})
+	}
+}
