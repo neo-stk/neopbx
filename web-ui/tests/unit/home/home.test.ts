@@ -350,14 +350,27 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'phone_config_not_loaded',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/network#phone-engine',
+				details: {}
+			},
+			title: 'The phone system could not load its new dialling rules',
+			detail:
+				'Calls keep running on the dialling rules from before, and the server tries again on its own. If this stays, open the phone engine, read the last error and restart Asterisk there.',
+			action: 'Open phone engine'
+		},
+		{
+			item: {
 				kind: 'number_emergency',
 				severity: 'warning',
 				count: 2,
 				href: '/admin/lines/emergency',
-				details: { number: '9112', emergency: '112' }
+				details: { number: '9112', emergency: '112', numbers: '9112, 9110' }
 			},
 			title: '2 internal numbers call the emergency services',
-			detail: 'Dialling 9112 calls 112.',
+			detail: 'Dialling 9112, 9110 calls the emergency services.',
 			action: 'Open emergency calls'
 		},
 		{
@@ -366,10 +379,22 @@ describe('attentionCopy describes each condition', () => {
 				severity: 'warning',
 				count: 2,
 				href: '/admin/lines/emergency',
-				details: { code: '*31#5', feature: 'status.away' }
+				details: { code: '*31#5', feature: 'status.away', codes: '*31#5, #5' }
 			},
 			title: '2 dial codes call the emergency services',
-			detail: 'Dialling *31#5 calls the emergency services instead of status.away.',
+			detail: 'Dialling *31#5, #5 calls the emergency services instead of their features.',
+			action: 'Open emergency calls'
+		},
+		{
+			item: {
+				kind: 'dial_code_emergency',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/emergency',
+				details: { code: '*31#5', feature: 'status.away', codes: '*31#5' }
+			},
+			title: 'A dial code calls the emergency services',
+			detail: 'Dialling *31#5 calls the emergency services instead of its feature.',
 			action: 'Open emergency calls'
 		},
 		{
@@ -382,6 +407,18 @@ describe('attentionCopy describes each condition', () => {
 			},
 			title: 'Some browser calls have no sound',
 			detail: 'The audio ports 10000 to 12000 include port 10080, which browsers never send to.',
+			action: 'Change the audio ports'
+		},
+		{
+			item: {
+				kind: 'rtp_too_small',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/network#rtp-group',
+				details: { calls: '5', limits: '30' }
+			},
+			title: 'The audio ports are too few for the call limits',
+			detail: "The audio ports carry 5 calls at once; the trunks' and bridges' call limits add up to 30.",
 			action: 'Change the audio ports'
 		},
 		{
@@ -540,8 +577,8 @@ describe('setup guide and activity helpers', () => {
 		expect(activityLine({ ...base, action: 'schedule.updated', summary: 'Berlin' }).title).toBe(
 			'Mira Novak updated Berlin in Office hours'
 		);
-		expect(activityLine({ ...base, action: 'trunk.deleted', summary: 'Plusnet main line' }).title).toBe(
-			'Mira Novak removed Plusnet main line from Trunks'
+		expect(activityLine({ ...base, action: 'trunk.deleted', summary: 'Main line' }).title).toBe(
+			'Mira Novak removed Main line from Trunks'
 		);
 		// A failure keeps its reason on the second line
 		expect(activityLine({ ...base, actor_name: '', action: 'backup.failed', summary: 'disk full' })).toEqual({

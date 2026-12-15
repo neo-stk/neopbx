@@ -559,8 +559,10 @@ type Emergency struct {
 	OutsideLines []numbering.OutsideLine
 }
 
-// MaxOutsideLines caps the different outside lines, so the failsafe stays
-// small (P153a); a rule that would add one more is refused.
+// MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:
+// a prefix, the digits it takes off and what a rule puts in front), so the
+// failsafe stays small (P153a, P153b); a rule that would add one more is
+// refused.
 const MaxOutsideLines = 32
 
 // EmergencyHop is one trunk of an emergency route, with the caller ID

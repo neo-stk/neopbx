@@ -99,6 +99,9 @@
 	);
 	const serverRoute = $derived(emergency?.routes.find((r) => r.department_id === '') ?? null);
 	const gap = $derived(serverRoute?.gap ?? '');
+	/** Up to ten items and how many more, for the grouped clash lines */
+	const firstTen = (items: string[]) =>
+		items.length > 10 ? `${items.slice(0, 10).join(', ')}, +${items.length - 10}` : items.join(', ');
 	const moreCallers = $derived(emergency ? emergency.callers_total - emergency.callers.length : 0);
 
 	/* ── Departments ── */
@@ -173,18 +176,32 @@
 {:else}
 	<section class="section what" aria-labelledby="emergency-what-title">
 		<h2 id="emergency-what-title">{t('lines.emergency_what_title')}</h2>
-		{#each emergency.number_clashes as c (c.number)}
+		{#if emergency.number_clashes.length}
 			<Notice
 				tone="warning"
-				message={t('lines.emergency_number_clash', { number: c.number, emergency: c.emergency })}
+				message={tn(
+					'lines.emergency_number_clashes_one',
+					'lines.emergency_number_clashes_other',
+					emergency.number_clashes.length,
+					{
+						numbers: firstTen(emergency.number_clashes.map((c) => `${c.number} (${c.emergency})`))
+					}
+				)}
 			/>
-		{/each}
-		{#each emergency.dial_code_clashes as c (c.feature)}
+		{/if}
+		{#if emergency.dial_code_clashes.length}
 			<Notice
 				tone="warning"
-				message={t('lines.emergency_dial_code_clash', { code: c.code, feature: c.feature })}
+				message={tn(
+					'lines.emergency_dial_code_clashes_one',
+					'lines.emergency_dial_code_clashes_other',
+					emergency.dial_code_clashes.length,
+					{
+						codes: firstTen(emergency.dial_code_clashes.map((c) => `${c.code} (${c.feature})`))
+					}
+				)}
 			/>
-		{/each}
+		{/if}
 		{#if gap === 'none' || !statement?.top}
 			<Notice tone="danger" title={t('callrules.gap_none_title')} message={t('lines.emergency_none')} />
 		{:else}

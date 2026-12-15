@@ -13,5 +13,8 @@ int  testaudio_register(void);
 void testaudio_unregister(void);
 void testaudio_set_tone(int hz);
 int  testaudio_hears_json(struct re_printf *pf, void *arg);
+#ifdef TESTAUDIO_TESTS
+int  testaudio_test_summary(void);
+#endif
 
 #endif

@@ -114,7 +114,7 @@ describe('the words of a call', () => {
 	test('names come from the filter choices and stay empty for the rest', () => {
 		const names = namesFrom(read('filters', CallFilters));
 		expect(names.extension('3')).toBe('202 Lea Brandt');
-		expect(names.trunk('1')).toBe('Plusnet main line');
+		expect(names.trunk('1')).toBe('Main line');
 		expect(names.department('999')).toBe('');
 	});
 });

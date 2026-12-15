@@ -257,8 +257,8 @@ func seedReports(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	}{
 		{eventlog.CodeServerStarted, map[string]string{"version": "0.0.60"}, 140},
 		{eventlog.CodeCertificateWarning, map[string]string{"host": "pbx.fernhill.example", "warning": "self_signed"}, 139},
-		{eventlog.CodeTrunkDown, map[string]string{"trunk_id": plusnet, "name": "Plusnet main line", "registration": "Rejected"}, 76},
-		{eventlog.CodeTrunkUp, map[string]string{"trunk_id": plusnet, "name": "Plusnet main line", "registration": "Registered"}, 75},
+		{eventlog.CodeTrunkDown, map[string]string{"trunk_id": plusnet, "name": "Main line", "registration": "Rejected"}, 76},
+		{eventlog.CodeTrunkUp, map[string]string{"trunk_id": plusnet, "name": "Main line", "registration": "Registered"}, 75},
 		{eventlog.CodeBackupFailed, map[string]string{"trigger": "schedule", "error": "backup_upload_failed"}, 50},
 		{eventlog.CodeAsteriskLost, nil, 30},
 		{eventlog.CodeAsteriskConnected, nil, 29},

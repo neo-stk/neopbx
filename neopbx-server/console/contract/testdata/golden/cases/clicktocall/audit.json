@@ -106,7 +106,7 @@
         "id": "<id>",
         "impersonator_id": null,
         "impersonator_name": "",
-        "ip": "<client-ip>",
+        "ip": "",
         "target_id": "{pairing}",
         "target_type": "click_to_call_pairing",
         "via": "session"
@@ -160,7 +160,7 @@
         "id": "<id>",
         "impersonator_id": null,
         "impersonator_name": "",
-        "ip": "<client-ip>",
+        "ip": "",
         "target_id": "{pairing}",
         "target_type": "click_to_call_pairing",
         "via": "session"
@@ -179,7 +179,7 @@
         "id": "<id>",
         "impersonator_id": null,
         "impersonator_name": "",
-        "ip": "<client-ip>",
+        "ip": "",
         "target_id": "<id>",
         "target_type": "click_to_call_pairing",
         "via": "session"

@@ -1,6 +1,7 @@
 package voicemail
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -354,5 +355,41 @@ func TestTheOperatorKeyStaysInTheBoxsCompany(t *testing.T) {
 	h.advance(time.Second)
 	if c1.Ringing() || c1.Calls() != 0 {
 		t.Fatal("the operator of another company rings")
+	}
+}
+
+// TestAMessageKeepsNoMoreThanTheMaximumLength: Asterisk ends a recording
+// at its maximum only to the whole second, so a message with a limit of 10
+// seconds came back 11.02 seconds long (#573). The message keeps 10
+// seconds and says so.
+func TestAMessageKeepsNoMoreThanTheMaximumLength(t *testing.T) {
+	h := newHarness(t)
+	_, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	h.setSettings(func(s *Settings) { s.MaxMessageSeconds = 10 })
+	h.rec.Length = 11020 * time.Millisecond
+	a1.Dial("202")
+	h.advance(30 * time.Second)
+	h.advance(6 * time.Second)
+	if !h.recordingStarted("c1") {
+		t.Fatalf("no recording after the greeting: %v", h.ast.Actions())
+	}
+	h.advance(4 * time.Second)
+	a1.HangUp()
+	h.until("the message", func() bool { return len(h.messages(h.box(bob))) == 1 })
+	m := h.messages(h.box(bob))[0]
+	if m.DurationMS != 10000 {
+		t.Fatalf("the message is %d ms long, the limit is 10 s", m.DurationMS)
+	}
+	p, err := h.svc.mediaPath(m.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, ok := wavDuration(data); !ok || d != 10*time.Second || !wavComplete(data) || int(m.SizeBytes) != len(data) {
+		t.Fatalf("the file plays %v (%v), complete %v, %d bytes for a size of %d", d, ok, wavComplete(data), len(data), m.SizeBytes)
 	}
 }

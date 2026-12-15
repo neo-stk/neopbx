@@ -444,6 +444,8 @@ func TestFailsafeReadsTheOutsideLinesInOneSmallContext(t *testing.T) {
 			`same => n(s5),Set(NPBX_LINE_NEXT=codes)`,
 			`same => n,GotoIf($["${EXTEN:0:4}" = "#31#" & ${LEN(${EXTEN})} > 4]?code1)`,
 			`same => n,Goto(neopbx-failsafe-lines,${NPBX_LINE_REST},s1)`,
+			`same => n,GotoIf($["${NPBX_LINE_CODE}" != ""]?none)`,
+			`same => n(code1),Set(NPBX_LINE_CODE=1)`,
 		} {
 			if !slices.Contains(steps, want) {
 				t.Errorf("%s: no %q in\n%s", country, want, strings.Join(steps, "\n"))

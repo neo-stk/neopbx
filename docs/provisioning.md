@@ -1040,7 +1040,12 @@ handed over again, a new MAC address replaces the old one there, and a model of 
 another service takes the phone off the old one. The phone's change stands when the service cannot
 be told; the answer has `redirect_error` and the audit log `phone.redirect_failed`. A delete takes
 the phone off the service first and is refused with `redirect_failed` when that fails, unless
-`keep_redirect=true` is given for an account that is gone.
+`keep_redirect=true` is given for an account that is gone. When the phone is off the service but
+its delete then fails (the database went away), the phone stays, is written down as not
+redirected, and the delete answers 409 `phone_delete_redirect_removed` (audit
+`phone.delete_failed`, which names the service and never the provisioning URL). The phone's page
+then offers **Send through the redirect service** again, which assigns it from the phone as it is
+now (`POST /api/phones/{id}/redirect`); deleting it again needs no warning.
 
 Snom's SRAPS has a REST API with Hawk authentication, but its reference is inside the SRAPS portal
 behind a sign-in (Snom's wiki page "REST API" points there). An open-source gateway (Nethesis

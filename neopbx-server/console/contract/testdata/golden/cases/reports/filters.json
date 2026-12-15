@@ -139,7 +139,7 @@
        },
        {
         "id": "<id>",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "number": ""
        }
       ]
@@ -323,12 +323,12 @@
        },
        {
         "id": "<id>",
-        "name": "Plusnet main line",
+        "name": "Main line",
         "number": ""
        },
        {
         "id": "<id>",
-        "name": "Telekom sales line",
+        "name": "Sales line",
         "number": ""
        }
       ]
