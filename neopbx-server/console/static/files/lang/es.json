@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Uno de los avisos no existe.",
     "mail_password_required": "Escribe la contraseña de nuevo al cambiar el host, el puerto o el nombre de usuario. La guardada solo va al servidor para el que se escribió.",
     "mail_port_invalid": "El puerto debe ser un número del 1 al 65535.",
+    "mail_relay_needs_console": "Un token de API solo puede cambiar el remitente y los avisos. Cambia el servidor de correo, el puerto, el tipo de conexión, el usuario y la contraseña en la consola.",
     "mail_security_invalid": "La conexión debe ser STARTTLS, TLS o ninguna.",
     "mail_template_key_invalid": "Este texto no forma parte de este correo.",
     "mail_template_no_variables": "Este texto no puede usar variables.",

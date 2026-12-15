@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One issue per check that fails on main, closed when it passes again.
 
-The run of a merge to main calls this from "CI passed". For every check of
+The run of a merge to main calls this after "CI passed". For every check of
 the run (a job, or one part of a matrix job) that failed, it opens the issue
 "CI on main: <check> fails", naming the first bad commit's range: from the
 last run of a merge in which that check passed to this run's commit. A
@@ -23,7 +23,7 @@ import sys
 PREFIX = "CI on main: "
 SUFFIX = " fails"
 # The jobs that only sum the run up or pick its jobs
-IGNORED = {"CI passed"}
+IGNORED = {"CI passed", "report CI issues on main"}
 FAILED = {"failure", "timed_out"}
 # How many earlier runs of a merge to look through for a check's last pass
 LOOKBACK = 40

@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Yhtä ilmoituksista ei ole olemassa.",
     "mail_password_required": "Kirjoita salasana uudelleen, kun muutat palvelinta, porttia tai käyttäjänimeä. Tallennettu salasana lähtee vain palvelimelle, jota varten se kirjoitettiin.",
     "mail_port_invalid": "Portin on oltava luku 1–65535.",
+    "mail_relay_needs_console": "API-tunnus voi muuttaa vain lähettäjää ja ilmoituksia. Muuta sähköpostipalvelin, portti, yhteystapa, käyttäjänimi ja salasana konsolissa.",
     "mail_security_invalid": "Yhteyden on oltava STARTTLS, TLS tai ei mitään.",
     "mail_template_key_invalid": "Tämä teksti ei kuulu tähän viestiin.",
     "mail_template_no_variables": "Tässä tekstissä ei saa käyttää muuttujia.",
