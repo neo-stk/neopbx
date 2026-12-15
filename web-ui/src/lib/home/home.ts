@@ -297,6 +297,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
 			};
+		case 'music_unreadable':
+			return {
+				title: t('home.att_music_title'),
+				detail: t('home.att_music_detail', { path: d.path ?? '' }),
+				actionLabel: t('home.att_music_action')
+			};
 		case 'rtp_too_small':
 			return {
 				title: t('home.att_rtp_small_title'),
