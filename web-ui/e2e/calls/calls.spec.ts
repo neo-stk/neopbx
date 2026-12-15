@@ -138,6 +138,52 @@ test('mute sends silence', async ({ page }) => {
 	await expectCallState(page, id, 'ended');
 });
 
+// A call answered while muted is muted from its first packet, and no
+// microphone track stays open after it.
+test('a call answered while muted sends silence until unmuted', async ({ page }) => {
+	await page.addInitScript(() => {
+		const all: MediaStreamTrack[] = [];
+		(window as unknown as { micTracks: MediaStreamTrack[] }).micTracks = all;
+		const md = navigator.mediaDevices;
+		const open = md.getUserMedia.bind(md);
+		md.getUserMedia = async (c) => {
+			const st = await open(c);
+			all.push(...st.getAudioTracks());
+			return st;
+		};
+		const clone = MediaStreamTrack.prototype.clone;
+		MediaStreamTrack.prototype.clone = function () {
+			const t = clone.call(this);
+			all.push(t);
+			return t;
+		};
+	});
+	await openWebCaller(page);
+	await page.getByTestId('mute').check();
+	const out = await phone('b1').dial('201');
+	const id = await newestCallId(page);
+	await expectCallState(page, id, 'ringing_in');
+	await page.getByTestId('answer').click();
+	await out.do('wait-answered');
+	await expectCallState(page, id, 'active');
+	expect((await source(page, id)).on).toBe(false);
+	await out.do('hears-silence');
+	await page.getByTestId('mute').uncheck();
+	await out.do('hears-only', { hz: BROWSER_TONE });
+	await out.do('hangup');
+	await expectCallState(page, id, 'ended');
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { micTracks: MediaStreamTrack[] }).micTracks.filter(
+						(t) => t.readyState === 'live'
+					).length
+			)
+		)
+		.toBe(0);
+});
+
 // The engine ends a call a phone transfers until transfers are built (#76);
 // this turns on with them (#233).
 test.fixme('a blind transfer hands the phone to another one', async ({ page }) => {
@@ -158,37 +204,52 @@ test.fixme('a blind transfer hands the phone to another one', async ({ page }) =
 });
 
 /**
- * What a call's sender took from its microphone track over a while: the
- * energy (0 or nearly when it sends no microphone audio) and whether the
- * track is on.
+ * What a call's sender reads from its microphone track now: the energy
+ * counter, the level and whether the track is on.
  */
-async function sent(page: Page, callId: string, ms = 1500): Promise<{ energy: number; on: boolean | null }> {
-	const read = () =>
-		page.evaluate(async (cid) => {
-			const w = window as unknown as {
-				neopbxWebCaller: { phone: { connection(id: string): RTCPeerConnection | null } };
-			};
-			const pc = w.neopbxWebCaller.phone.connection(cid)!;
-			let energy = 0;
-			(await pc.getStats()).forEach((s: { type: string; kind?: string; totalAudioEnergy?: number }) => {
-				if (s.type === 'media-source' && s.kind === 'audio') energy += s.totalAudioEnergy ?? 0;
-			});
-			const track = pc.getSenders().find((x) => x.track?.kind === 'audio')?.track;
-			return { energy, on: track ? track.enabled : null };
-		}, callId);
-	const before = await read();
-	await page.waitForTimeout(ms);
-	const after = await read();
-	return { energy: after.energy - before.energy, on: after.on };
+async function source(
+	page: Page,
+	callId: string
+): Promise<{ energy: number; level: number; on: boolean | null }> {
+	return page.evaluate(async (cid) => {
+		const w = window as unknown as {
+			neopbxWebCaller: { phone: { connection(id: string): RTCPeerConnection | null } };
+		};
+		const pc = w.neopbxWebCaller.phone.connection(cid)!;
+		let energy = 0;
+		let level = 0;
+		(await pc.getStats()).forEach(
+			(s: { type: string; kind?: string; totalAudioEnergy?: number; audioLevel?: number }) => {
+				if (s.type !== 'media-source' || s.kind !== 'audio') return;
+				energy += s.totalAudioEnergy ?? 0;
+				level += s.audioLevel ?? 0;
+			}
+		);
+		const track = pc.getSenders().find((x) => x.track?.kind === 'audio')?.track;
+		return { energy, level, on: track ? track.enabled : null };
+	}, callId);
 }
 
-/** The held call sends no microphone audio: its track is off, and far less energy than the talking call. */
+/**
+ * The held call sends no microphone audio: its track is off, and once
+ * Chromium's level meter has fallen to 0 (it decays for about half a
+ * second after the track goes off) its energy counter stands still. The
+ * talking call's counter rises meanwhile.
+ */
 async function expectHeldSendsNothing(page: Page, held: string, talking: string): Promise<void> {
-	const [h, t] = await Promise.all([sent(page, held), sent(page, talking)]);
-	expect(h.on).toBe(false);
-	expect(t.on).toBe(true);
-	expect(t.energy).toBeGreaterThan(0);
-	expect(h.energy).toBeLessThan(t.energy / 100);
+	await expect
+		.poll(async () => {
+			const h = await source(page, held);
+			return h.on === false && h.level === 0;
+		})
+		.toBe(true);
+	const [h0, t0] = await Promise.all([source(page, held), source(page, talking)]);
+	await page.waitForTimeout(1500);
+	const [h1, t1] = await Promise.all([source(page, held), source(page, talking)]);
+	expect(h1.on).toBe(false);
+	expect(h1.energy - h0.energy).toBe(0);
+	expect(t1.on).toBe(true);
+	expect(t1.energy - t0.energy).toBeGreaterThan(0);
 }
 
 // Two calls, the newer one on hold and the older one talking again: the

@@ -640,12 +640,12 @@ export class Softphone {
 		}
 	}
 
-	/** A clone of the microphone for one call, off while muted. */
-	private ownTrack(stream: MediaStream): MediaStreamTrack | null {
+	/** A clone of the microphone for one call, off while muted or while the call is on hold. */
+	private ownTrack(stream: MediaStream, c?: Call): MediaStreamTrack | null {
 		const t = stream.getAudioTracks()[0];
 		if (!t) return null;
 		const own = t.clone();
-		own.enabled = !this.muted;
+		own.enabled = !this.muted && !c?.localHold && !c?.remoteHold;
 		return own;
 	}
 
@@ -683,17 +683,32 @@ export class Softphone {
 			throw err;
 		}
 		// Each call its own clone: the SIP library switches a call's track
-		// off while that call is on hold, which must not reach the others
-		await Promise.all(
+		// off while that call is on hold, which must not reach the others.
+		// A call that ended meanwhile, or whose track could not be
+		// replaced, keeps no new clone.
+		const results = await Promise.allSettled(
 			this.liveCalls().map(async (c) => {
-				const own = this.ownTrack(stream);
+				const own = this.ownTrack(stream, c);
 				if (!own) return;
-				await c.session.replaceTrack(own);
+				try {
+					await c.session.replaceTrack(own);
+				} catch (err) {
+					own.stop();
+					throw err;
+				}
+				if ((c.state as CallState) === 'ended') {
+					own.stop();
+					return;
+				}
 				c.micTrack?.stop();
 				c.micTrack = own;
 			})
 		);
+		// No call sends the old microphone's original track
 		for (const t of old.getTracks()) t.stop();
+		if (this.liveCalls().length === 0) this.releaseMicrophone();
+		const failed = results.find((r) => r.status === 'rejected');
+		if (failed) throw failed.reason;
 	}
 
 	/** Plays calls on another speaker, also during calls. */
@@ -947,6 +962,11 @@ export class Softphone {
 			c.session.hangup();
 			this.finish(c, 'microphone');
 			throw err;
+		}
+		// The caller may have given up while the microphone opened
+		if ((c.state as CallState) !== 'ringing_in') {
+			if (this.liveCalls().length === 0) this.releaseMicrophone();
+			return;
 		}
 		this.stopTone(c);
 		this.holdOthers(c.id);
