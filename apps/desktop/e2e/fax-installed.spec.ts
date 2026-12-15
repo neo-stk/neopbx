@@ -455,6 +455,57 @@ test("Windows: a print of the system on the account's printer is taken out and s
 	}
 });
 
+test('Windows: a print of the system that lands in the spool folder is deleted and said once, never a printout', async () => {
+	test.skip(!win, 'Windows only');
+	test.setTimeout(360_000);
+	const log = path.join(userData(), 'logs', 'desktop.log');
+	const own = path.join(ownSpool(), 'printout.pdf');
+	const script = path.join('C:\\Users\\Public', 'neopbx-system-print.ps1');
+	fs.writeFileSync(script, "'Printed by a service into the open folder' | Out-Printer -Name 'NeoPBX Fax'\r\n");
+	const systemPrint = () =>
+		ps(
+			[
+				`schtasks /create /tn neopbx-system-print /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${script}" /sc once /st 23:59 /ru SYSTEM /f | Out-Null`,
+				'schtasks /run /tn neopbx-system-print | Out-Null'
+			].join('\n')
+		);
+	const refusals = (from: number) => (fs.existsSync(log) ? fs.readFileSync(log).subarray(from).toString('utf8').split('fax.event refused foreign').length - 1 : 0);
+	try {
+		// While the app runs: the folder is there (as while a job of the account is released), and the
+		// system prints. Taken out of the queue or written into the file, it is said once and never offered
+		let from = fs.existsSync(log) ? fs.statSync(log).size : 0;
+		fs.mkdirSync(ownSpool(), { recursive: true });
+		systemPrint();
+		await expect.poll(() => refusals(from), { timeout: 120_000 }).toBe(1);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
+		await expect.poll(() => fs.existsSync(own), { timeout: 30_000 }).toBe(false);
+		await new Promise((r) => setTimeout(r, 15_000));
+		expect(refusals(from)).toBe(1);
+		expect(await senderOpen()).toBe(false);
+		// While the app is closed nothing holds the system's job, so the spooler writes it into the folder.
+		// The next start deletes the file nobody released and says so once
+		await browser.close().catch(() => undefined);
+		child.kill();
+		await new Promise((r) => setTimeout(r, 5000));
+		fs.mkdirSync(ownSpool(), { recursive: true });
+		systemPrint();
+		await expect.poll(() => fs.existsSync(own), { timeout: 120_000 }).toBe(true);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
+		from = fs.existsSync(log) ? fs.statSync(log).size : 0;
+		await launch();
+		const w = await systemPage();
+		await expect.poll(() => refusals(from), { timeout: 120_000 }).toBe(1);
+		await expect.poll(() => fs.existsSync(own), { timeout: 30_000 }).toBe(false);
+		quietAt = Date.now() + 22_000;
+		await new Promise((r) => setTimeout(r, 15_000));
+		expect(refusals(from)).toBe(1);
+		expect(await senderOpen()).toBe(false);
+		await expect(w.locator('#offer')).toBeHidden();
+	} finally {
+		ps('schtasks /delete /tn neopbx-system-print /f | Out-Null');
+	}
+});
+
 test('three documents printed in a row arrive as three printouts', async () => {
 	test.setTimeout(240_000);
 	// Windows writes every printout into the same file: the printer program

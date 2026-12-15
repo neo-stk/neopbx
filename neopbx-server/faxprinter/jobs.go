@@ -63,6 +63,9 @@ type Jobs struct {
 	// person chose to discard them
 	OnHeld func(int)
 	held   int
+	// unsaid is how many prints of another account were taken out while no
+	// app listened: the next stream hears of them
+	unsaid int
 }
 
 type pageKey struct {
@@ -444,6 +447,16 @@ func (j *Jobs) subscribe() (Event, <-chan struct{}, func() ([]Event, bool), func
 	j.streams[st] = true
 	initial := Event{Type: "printouts", Replay: true, Jobs: j.viewsLocked()}
 	st.last = initial.Jobs
+	for range j.unsaid {
+		st.queue = append(st.queue, Event{Type: "refused", Reason: "foreign", Jobs: initial.Jobs})
+	}
+	if j.unsaid > 0 {
+		j.unsaid = 0
+		select {
+		case st.wake <- struct{}{}:
+		default:
+		}
+	}
 	j.mu.Unlock()
 	take := func() ([]Event, bool) {
 		j.mu.Lock()
@@ -466,10 +479,14 @@ func (j *Jobs) emit(e Event) {
 }
 
 // Removed tells the app, once for each, that a print of another account
-// was taken out of the account's queue (P146, "foreign").
+// was taken out of the account's queue (P146, "foreign"); with no app
+// listening, the next app that does hears of it.
 func (j *Jobs) Removed(n int) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if len(j.streams) == 0 {
+		j.unsaid = min(j.unsaid+n, streamRefusals)
+	}
 	for range n {
 		j.notify(Event{Type: "refused", Reason: "foreign"})
 	}

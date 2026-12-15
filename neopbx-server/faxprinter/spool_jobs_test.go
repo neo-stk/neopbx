@@ -3,6 +3,7 @@ package faxprinter
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -107,5 +108,140 @@ func TestTheSpoolSaysWhatItsQueueTookOut(t *testing.T) {
 			t.Fatalf("said again: %+v", e)
 		}
 	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// A file in the spool folder that the spool did not release an own job for
+// (a print of the system while the folder is there) never becomes a
+// printout: it is deleted and said once, also when the queue took the same
+// print out as it was written (P149a).
+func TestAFileNobodyReleasedIsDeletedAndSaidOnce(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		removed int
+	}{{"written", 0}, {"taken out as it was written", 1}} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			jobs := NewJobs()
+			events, done := jobs.Subscribe()
+			defer done()
+			q := &fakeSpooler{submitted: map[uint32]time.Time{}, done: map[uint32]bool{}, printed: map[uint32]bool{}, content: map[uint32]string{}}
+			file := filepath.Join(dir, "spool", "printout.pdf")
+			drawn := make(chan string, 4)
+			spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond, Queue: q,
+				Render: func(pdf, _ string) ([]string, error) { drawn <- pdf; return nil, errors.New("nothing to draw") }}
+			stop, stopped := make(chan struct{}), make(chan struct{})
+			go func() { spool.Run(stop); close(stopped) }()
+			defer func() { close(stop); <-stopped }()
+			for deadline := time.Now().Add(5 * time.Second); q.held() == 0; time.Sleep(time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("the spool did not start")
+				}
+			}
+			// The folder is there, as while a job is released or after the set-up
+			if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			q.mu.Lock()
+			q.removed = c.removed
+			q.mu.Unlock()
+			if err := os.WriteFile(file, []byte("%PDF of the system"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			said := 0
+			for deadline := time.After(5 * time.Second); said == 0; {
+				select {
+				case e := <-events:
+					if e.Type == "refused" && e.Reason == "foreign" {
+						said++
+					}
+				case <-deadline:
+					t.Fatal("not said")
+				}
+			}
+			for quiet := time.After(200 * time.Millisecond); ; {
+				select {
+				case e := <-events:
+					if e.Type == "refused" {
+						t.Fatalf("said again: %+v", e)
+					}
+					continue
+				case <-quiet:
+				}
+				break
+			}
+			if _, err := os.Stat(file); !os.IsNotExist(err) {
+				t.Fatalf("the file stayed: %v", err)
+			}
+			select {
+			case pdf := <-drawn:
+				t.Fatalf("drawn as a printout: %s", pdf)
+			default:
+			}
+			if list := jobs.List(); len(list) != 0 {
+				t.Fatalf("printouts: %d", len(list))
+			}
+		})
+	}
+}
+
+// A file left in the spool folder at start is taken only when the program
+// released its job before it ended; any other is deleted and said to the
+// next app that listens.
+func TestAFileLeftAtStartIsTakenOnlyWhenItWasReleased(t *testing.T) {
+	for _, released := range []bool{false, true} {
+		dir := t.TempDir()
+		jobs := NewJobs()
+		q := &fakeSpooler{submitted: map[uint32]time.Time{}, done: map[uint32]bool{}, printed: map[uint32]bool{}, content: map[uint32]string{}}
+		file := filepath.Join(dir, "spool", "printout.pdf")
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("%PDF left"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if released {
+			if err := os.WriteFile(filepath.Join(dir, "released"), []byte("4"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		drawn := make(chan string, 4)
+		spool := &Spool{File: file, Dir: filepath.Join(dir, "taken"), Jobs: jobs, Tick: time.Millisecond, Queue: q,
+			Render: func(pdf, _ string) ([]string, error) { drawn <- pdf; return nil, errors.New("nothing to draw") }}
+		jobs.pause(false, false)
+		stop, stopped := make(chan struct{}), make(chan struct{})
+		go func() { spool.Run(stop); close(stopped) }()
+		select {
+		case <-drawn:
+			if !released {
+				t.Fatal("a file nobody released was drawn")
+			}
+		case <-time.After(500 * time.Millisecond):
+			if released {
+				t.Fatal("the released file was not taken")
+			}
+		}
+		close(stop)
+		<-stopped
+		if _, err := os.Stat(filepath.Join(dir, "released")); !os.IsNotExist(err) {
+			t.Fatalf("released %v: the mark stayed", released)
+		}
+		// Nobody listened at start: the app that connects next hears of the deleted file
+		_, wake, take, end := jobs.subscribe()
+		var said int
+		select {
+		case <-wake:
+			events, _ := take()
+			for _, e := range events {
+				if e.Type == "refused" && e.Reason == "foreign" {
+					said++
+				}
+			}
+		case <-time.After(100 * time.Millisecond):
+		}
+		end()
+		if want := map[bool]int{false: 1, true: 0}[released]; said != want {
+			t.Fatalf("released %v: said %d times", released, said)
+		}
 	}
 }

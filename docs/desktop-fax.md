@@ -358,6 +358,15 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   administrator's step of P140b gives it the account's), a job the account may not take out keeps the
   program from letting the account's own jobs print until it is gone, so it never prints into the
   account's spool file.
+- A file in the spool folder that the program did not release a job of the account's for never
+  becomes a printout: a print of the system that lands there while the folder is there (while one
+  of the account's jobs is written, or while the app is closed and the account made the folder) is
+  deleted and said once, with the same notice as a print of another account. When the queue takes
+  that print out as it is written as well, it is still said once. The program writes a mark
+  (`released`, next to the spool folder) before it releases a job and deletes it once the job's
+  file is taken, so a file of the account's that a program which ended in between left behind is
+  still taken at the next start; any other file there at start is deleted and said to the app once
+  it connects.
 - The account's descriptor leaves administrators the right to read and change it, and to manage
   documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
   them. An administrator removes the printer by uninstalling NeoPBX or with

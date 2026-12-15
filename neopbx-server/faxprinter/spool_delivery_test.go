@@ -50,7 +50,11 @@ func TestWindowsStreamIdentifiesTheJobBeforeRenderAndAtRefusal(t *testing.T) {
 func TestWindowsWaitingCountsAllJobsAndTheExistingFile(t *testing.T) {
 	jobs := NewJobs()
 	queue := &fakeSpooler{}
-	spool := &Spool{Queue: queue, Jobs: jobs, File: filepath.Join(t.TempDir(), "printout.pdf")}
+	dir := t.TempDir()
+	spool := &Spool{Queue: queue, Jobs: jobs, File: filepath.Join(dir, "spool", "printout.pdf")}
+	if err := os.Mkdir(filepath.Dir(spool.File), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	control := &Control{Manage: true, Setup: &fakeSetup{in: true}}
 	control.AttachSpool(spool)
 	if jobs.accepting() {
@@ -65,6 +69,13 @@ func TestWindowsWaitingCountsAllJobsAndTheExistingFile(t *testing.T) {
 	}
 	queue.snapshotErr = nil
 	if err := os.WriteFile(spool.File, []byte("%PDF"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// A file nobody released is deleted, never a printout: it does not wait
+	if waiting := control.Waiting(); waiting == nil || waiting.Count != 0 {
+		t.Errorf("a file that was not released: %+v", waiting)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("7"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if waiting := control.Waiting(); waiting == nil || waiting.Count != 1 || waiting.Since == "" {
@@ -94,6 +105,10 @@ func TestWindowsOffersExistingAndLateJobsButNotTheNextPrint(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(file, []byte("%PDF old file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Released by the program before it ended
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("6"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	before := time.Now().UTC().Truncate(time.Millisecond)
@@ -147,6 +162,10 @@ func TestWindowsHoldsNewPrintsWhileAnOldFileWaitsForSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(file, []byte("%PDF old file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Released by the program before it ended
+	if err := os.WriteFile(filepath.Join(dir, "released"), []byte("6"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	queue := &fakeSpooler{file: file, content: map[uint32]string{}, submitted: map[uint32]time.Time{}}
