@@ -108,6 +108,7 @@
       "items": [
        {
         "attempts": 3,
+        "body_hidden": false,
         "created_at": "<time>",
         "duration_ms": 96,
         "error": "dial tcp 10.20.0.15:8080: connect: connection refused",
@@ -124,6 +125,7 @@
        },
        {
         "attempts": 12,
+        "body_hidden": false,
         "created_at": "<time>",
         "duration_ms": 89,
         "error": "dial tcp 10.20.0.15:8080: connect: connection refused",
@@ -140,6 +142,7 @@
        },
        {
         "attempts": 12,
+        "body_hidden": false,
         "created_at": "<time>",
         "duration_ms": 82,
         "error": "the receiver answered 502",

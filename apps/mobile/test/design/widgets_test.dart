@@ -4,6 +4,50 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/design/design.dart';
 
 void main() {
+  testWidgets('FilterChips at the smallest window with large text: every filter whole, none past the edge (#1454)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: neoTheme(neoLight),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 416 - 76,
+                child: FilterChips<String>(
+                  values: const ['all', 'missed', 'incoming', 'outgoing'],
+                  selected: 'all',
+                  labelOf: (v) => switch (v) {
+                    'all' => 'Alle',
+                    'missed' => 'Verpasst',
+                    'incoming' => 'Eingehend',
+                    _ => 'Ausgehend',
+                  },
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final word in ['Alle', 'Verpasst', 'Eingehend', 'Ausgehend']) {
+      final r = tester.getRect(find.text(word));
+      expect(r.right, lessThanOrEqualTo(416 - 76), reason: '$word reaches past the edge');
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: tester.widget<Text>(find.text(word)).style),
+        textDirection: TextDirection.ltr,
+        textScaler: const TextScaler.linear(1.5),
+      )..layout();
+      expect(r.width, greaterThanOrEqualTo(painter.width - 0.5), reason: '$word is cut');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('FilterChips lays chips side by side inside a bounded Column and meets tap target guidelines', (
     tester,
   ) async {

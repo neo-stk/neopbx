@@ -106,6 +106,7 @@
     "json": {
      "data": {
       "attempts": 3,
+      "body_hidden": false,
       "created_at": "<time>",
       "duration_ms": 96,
       "error": "dial tcp 10.20.0.15:8080: connect: connection refused",

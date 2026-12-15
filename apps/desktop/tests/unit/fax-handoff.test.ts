@@ -14,7 +14,8 @@ function printout(id: string, pages = 2, at = '2026-12-14T09:00:00.000Z'): Print
 	return { id, name: `Invoice ${id}`, pages, bytes: 1000, received_at: at };
 }
 
-function setup(active = 'sys-a') {
+function setup(first = 'sys-a') {
+	let active = first;
 	let list: PrintoutView[] = [];
 	const clock = { now: 1_000_000 };
 	const dropped: string[] = [];
@@ -59,11 +60,26 @@ function setup(active = 'sys-a') {
 		shown,
 		events,
 		sent,
-		opened: () => events.filter((x) => x.e.open).map((x) => x.e.open!.id)
+		opened: () => events.filter((x) => x.e.open).map((x) => x.e.open!.id),
+		show: (systemId: string) => {
+			active = systemId;
+		}
 	};
 }
 
 describe("a printout for the web caller's fax sender", () => {
+	it("says a printout waits for the system whose sender holds printouts, not the one on screen (#1568)", async () => {
+		const t = setup('sys-a');
+		await t.h.listen('sys-a');
+		await t.print(printout('a1'));
+		expect(t.opened()).toEqual(['a1']);
+		// System B on screen while A's sender holds a1: only A's page takes the next one
+		t.show('sys-b');
+		await t.h.listen('sys-b');
+		await t.print(printout('a2'));
+		expect(t.told.at(-1)).toEqual({ count: 1, systemId: 'sys-a' });
+	});
+
 	it('uses each CUPS marker despite a stale count and preserves the delayed job time', async () => {
 		const fixture = setup();
 		const since = '2026-12-14T08:15:00Z';

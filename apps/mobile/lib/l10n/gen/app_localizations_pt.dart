@@ -1715,6 +1715,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopKeepInTray => 'Continuar na bandeja do sistema ao fechar a janela';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Espaço';
+
+  @override
   String get desktopLinkEmergency => 'Este é um número de emergência. Verifique-o antes de ligar.';
 
   @override

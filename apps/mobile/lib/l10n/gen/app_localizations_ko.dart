@@ -1692,6 +1692,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopKeepInTray => '창을 닫아도 트레이에서 계속 실행';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => '스페이스';
+
+  @override
   String get desktopLinkEmergency => '긴급 번호입니다. 전화하기 전에 확인하세요.';
 
   @override

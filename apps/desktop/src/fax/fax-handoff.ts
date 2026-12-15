@@ -362,7 +362,9 @@ export class PrintoutHandoff {
 	/** Keeps the counts the app shows outside the page; a rise of unopened ones from none is said once */
 	private seen(list: PrintoutView[], tell: boolean): void {
 		const waiting = this.counts(list).waiting;
-		if (tell && waiting > 0 && this.waitingNow === 0) this.d.waiting?.(waiting, this.d.activeSystem());
+		// Said for the system whose sender holds printouts: only its page takes the next one
+		if (tell && waiting > 0 && this.waitingNow === 0)
+			this.d.waiting?.(waiting, this.handed?.systemId ?? this.d.activeSystem());
 		this.waitingNow = waiting;
 		if (list.length !== this.totalNow) {
 			this.totalNow = list.length;

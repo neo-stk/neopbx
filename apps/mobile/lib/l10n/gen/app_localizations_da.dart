@@ -1709,6 +1709,18 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopKeepInTray => 'Bliv ved med at køre i systembakken, når du lukker vinduet';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Skift';
+
+  @override
+  String get desktopKeySpace => 'Mellemrum';
+
+  @override
   String get desktopLinkEmergency => 'Dette er et alarmnummer. Tjek det, før du ringer.';
 
   @override

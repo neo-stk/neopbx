@@ -1709,6 +1709,18 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopKeepInTray => 'Jatka ilmaisinalueella, kun suljet ikkunan';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Vaihto';
+
+  @override
+  String get desktopKeySpace => 'Välilyönti';
+
+  @override
   String get desktopLinkEmergency => 'Tämä on hätänumero. Tarkista se ennen soittamista.';
 
   @override
