@@ -376,10 +376,10 @@ func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
 			{pickup, "#31", forwarding.ErrFeatureCodeInvalid},
 			{pickup, "*31#1", forwarding.ErrFeatureCodeInvalid},
 			{pickup, "*22*", nil},
+			{away, "#3", nil},
 			// Another feature's code is taken first, also when it would
 			// clash for a code that takes digits.
-			{pickup, "*31", forwarding.ErrFeatureCodeTaken},
-			{away, "#3", nil},
+			{pickup, "#3", forwarding.ErrFeatureCodeTaken},
 		} {
 			r := c.row
 			r.Code = c.code
