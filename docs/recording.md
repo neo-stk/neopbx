@@ -171,6 +171,11 @@ start again, and on-demand recording answers `call_is_fax`
   the call an attended transfer joins them to; "yes" records it once someone answers, with the reason
   `call_flow` and the announcement the rules ask for. A caller's yes cannot override a protected
   extension, including one set to `never`. Protection is checked again when the parties change.
+- A yes covers the people who were on the call when it was given, and people of the phone system on
+  their own devices, whom the rules cover. When an attended transfer or a merge brings in someone
+  from another call, the yes records them only if they said yes in their own call
+  (`engine.ValueRecordingAsked` carries that over); otherwise only a rule that records them without
+  asking starts a recording, with the reason `rule`.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.
