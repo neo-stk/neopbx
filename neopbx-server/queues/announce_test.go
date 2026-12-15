@@ -341,8 +341,9 @@ func TestACallbackTheCallerDoesNotAnswerFails(t *testing.T) {
 	h.settle()
 	k[0].HangUp() // declines the callback
 	h.settle()
-	// The agent, whose phone answered the callback, hears why first (#1484)
-	h.advance(5 * time.Second)
+	// The agent's own phone answered the callback: no menu, flow or queue
+	// answered them, so the callback fails at once without a prompt
+	// (#1484)
 	if c := h.counters("q1"); c.CallbacksFailed != 1 || c.CallbacksAnswered != 0 {
 		t.Fatalf("counters %+v", c)
 	}

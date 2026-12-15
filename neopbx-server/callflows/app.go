@@ -122,7 +122,7 @@ func (a *app) Enter(c *engine.Call) {
 		a.notAvailable(c)
 		return
 	}
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.CloseSegmentWith(ResultError, "answer")
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
@@ -1187,7 +1187,7 @@ func (a *app) stop(c *engine.Call, result, detail string) {
 // the service is not available.
 func (a *app) notAvailable(c *engine.Call) {
 	a.st = stDone
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
 	}

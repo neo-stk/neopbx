@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,9 @@ import (
 type answerThenRing struct {
 	to   Extension
 	told bool
+	// plain answers as any other application does (Answer), not as a
+	// menu, a flow or a queue
+	plain bool
 }
 
 func (a answerThenRing) Name() string                               { return "menu" }
@@ -23,7 +27,11 @@ func (a answerThenRing) Event(c *Call, leg *Leg, ev asterisk.Event) {}
 func (a answerThenRing) Timer(c *Call, name string)                 {}
 func (a answerThenRing) Leave(c *Call)                              {}
 func (a answerThenRing) Enter(c *Call) {
-	if err := c.Answer(); err != nil {
+	answer := c.AnswerAsService
+	if a.plain {
+		answer = c.Answer
+	}
+	if err := answer(); err != nil {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
 		return
 	}
@@ -34,7 +42,7 @@ func (a answerThenRing) Enter(c *Call) {
 	c.Enter(NewRingExtension(a.to, 5*time.Second))
 }
 
-func menuCall(t *testing.T, answer, told bool) (*harness, *fake.Phone) {
+func menuCall(t *testing.T, answer, told bool, plain ...bool) (*harness, *fake.Phone) {
 	t.Helper()
 	var bob Extension
 	dests := NewDestinations(30 * time.Second)
@@ -42,7 +50,7 @@ func menuCall(t *testing.T, answer, told bool) (*harness, *fake.Phone) {
 		if !answer {
 			return NewRingExtension(bob, 5*time.Second), nil
 		}
-		return answerThenRing{to: bob, told: told}, nil
+		return answerThenRing{to: bob, told: told, plain: len(plain) > 0 && plain[0]}, nil
 	}))
 	r := &Routing{
 		Plan:   germany(t),
@@ -106,4 +114,38 @@ func TestACallerAnsweredByAMenuHearsWhyNobodyTookTheCall(t *testing.T) {
 		}
 		h.assertClean()
 	})
+	t.Run("answered by something else", func(t *testing.T) {
+		h, carrier := menuCall(t, true, false, true)
+		h.advance(6 * time.Second)
+		if heard(h, PromptPersonUnavailable) || heard(h, PromptNobodyAvailable) || carrier.Calls() != 0 {
+			t.Fatalf("a caller no menu, flow or queue answered heard a prompt or still has the call: %d", carrier.Calls())
+		}
+		h.assertClean()
+	})
+}
+
+// The prompt is for callers a menu, a flow or a queue answered and nobody
+// else (#1484): Alice's own click to call to Bob, who does not answer, ends
+// without "the person is not available" on her phone.
+func TestAClickToCallThatNobodyAnswersPlaysNoPrompt(t *testing.T) {
+	h := newHarness(t, func(c *Config) {
+		c.Announcements = AnnouncementsFunc(func(c *Call, prompt string) []string { return []string{"sound:" + prompt} })
+	})
+	alice := h.user("alice", "201", "Alice")
+	bob := h.user("bob", "202", "Bob")
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	h.device(bob, "b1", fake.Behaviour{})
+	if _, err := h.eng.MakeCall(context.Background(), CallRequest{ExtensionID: "alice", DeviceID: "a1", Number: "202"}); err != nil {
+		t.Fatal(err)
+	}
+	h.settle()
+	a1.Answer()
+	h.advance(2 * time.Minute)
+	if heard(h, PromptPersonUnavailable) || heard(h, PromptNobodyAvailable) || heard(h, PromptTryLater) {
+		t.Fatalf("the click to call played a prompt: %v", h.ast.Actions())
+	}
+	if a1.Calls() != 0 {
+		t.Fatal("the click to call goes on")
+	}
+	h.assertClean()
 }
