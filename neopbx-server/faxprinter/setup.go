@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -445,6 +446,7 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		if c.Fresh != nil {
 			candidate.Secret = c.Fresh()
 		}
+		c.logf("printer: setting up (%s, admin %v, %s)", state, admin, setupOf(c.Setup))
 		if admin {
 			err = c.Setup.AddAsAdmin(candidate)
 		} else {
@@ -486,6 +488,7 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 			moved = c.Setup
 		case admin || !c.moveTried:
 			c.moveTried = c.moveTried || !admin
+			c.logf("printer: pointing it at the local folder (admin %v, %s)", admin, setupOf(c.Setup))
 			// Refused or cancelled, the printer goes on as it was, and Settings still offers the step
 			if move.Move(c.Reg, admin) == nil {
 				c.Setup = move.Moved()
@@ -510,6 +513,23 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		c.mu.Unlock()
 	}
 	return st
+}
+
+func (c *Control) logf(format string, a ...any) {
+	if c.Log != nil {
+		c.Log(fmt.Sprintf(format, a...))
+	}
+}
+
+// setupOf names a set-up for the log: Windows' by the spool file it writes into, and the one it moves to.
+func setupOf(s Setup) string {
+	if w, ok := s.(Windows); ok {
+		if w.MovePending() {
+			return "from " + w.Spool + " to " + w.Target
+		}
+		return "on " + w.Spool
+	}
+	return fmt.Sprintf("%T", s)
 }
 
 // mover is a set-up whose printer may still write into an earlier folder (Windows, P140b).

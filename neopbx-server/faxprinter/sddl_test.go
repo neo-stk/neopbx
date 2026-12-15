@@ -125,7 +125,11 @@ func TestWhyAPrinterIsSetUpAgainIsLoggedOnce(t *testing.T) {
 	w.descriptor = func(string) (string, error) { return sddl, nil }
 	var lines []string
 	c := &Control{Manage: true, Reg: Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}, Setup: w,
-		Log: func(line string) { lines = append(lines, line) }}
+		Log: func(line string) {
+			if strings.Contains(line, "set up again") {
+				lines = append(lines, line)
+			}
+		}}
 	c.Apply(true, true)
 	c.Apply(true, true)
 	if len(lines) != 1 || !strings.Contains(lines[0], "lets others print") || len(f.scripts) != 2 {
