@@ -3339,48 +3339,57 @@ void main() {
         await sync([_system('fernhill')]);
         await startPush();
         expect(pushApi.registered, isEmpty, reason: 'no calling device');
-        expect(pushApi.accountRegistered.map((r) => r.platform), ['ios_alert'], reason: 'calls never wake an account registration');
+        expect(pushApi.accountRegistered.map((r) => r.platform), [
+          'ios_alert',
+        ], reason: 'calls never wake an account registration');
         expect(pushApi.accountRegistered.single.deviceCredential, hasLength(44));
         pushApi.items['h-v'] = [const PushItem(handle: 'h-v', kind: 'voicemail', itemId: 'vm-9', state: 'new')];
-        await telecom.simulatePush(tc.PushWakePayload(handle: 'h-v', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert));
+        await telecom.simulatePush(
+          tc.PushWakePayload(handle: 'h-v', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+        );
         await _pumpMicrotasks(12);
         expect(pushApi.pendingReads.last.deviceId, isEmpty, reason: 'the account route, not a device');
         expect(pushApi.pendingReads.last.credential, pushApi.accountRegistered.single.deviceCredential);
         expect(alerts.voicemails, [('fernhill', 'vm-9')]);
       });
 
-      test('a person who gets an extension moves the phone to the calling device when the app comes back (#1614)', () async {
-        final caller = _FakeApiCaller()
-          ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
-        callers['fernhill'] = caller;
-        await sync([_system('fernhill')]);
-        await startPush();
-        final account = pushApi.accountRegistered.single;
-        expect(pushApi.registered, isEmpty);
+      test(
+        'a person who gets an extension moves the phone to the calling device when the app comes back (#1614)',
+        () async {
+          final caller = _FakeApiCaller()
+            ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+          callers['fernhill'] = caller;
+          await sync([_system('fernhill')]);
+          await startPush();
+          final account = pushApi.accountRegistered.single;
+          expect(pushApi.registered, isEmpty);
 
-        // Still without an extension: one notice, however often the app comes back
-        await service.onAppResumed();
-        await _pumpMicrotasks(12);
-        await service.onAppResumed();
-        await _pumpMicrotasks(12);
-        expect(notices.where((n) => n.kind == CallNoticeKind.noExtension), hasLength(1));
-        expect(pushApi.registered, isEmpty);
+          // Still without an extension: one notice, however often the app comes back
+          await service.onAppResumed();
+          await _pumpMicrotasks(12);
+          await service.onAppResumed();
+          await _pumpMicrotasks(12);
+          expect(notices.where((n) => n.kind == CallNoticeKind.noExtension), hasLength(1));
+          expect(pushApi.registered, isEmpty);
 
-        // The administrator gives the person an extension
-        caller.credentialsError = null;
-        await service.onAppResumed();
-        await _pumpUntil(() => pushApi.registered.length == 2);
-        expect(pushApi.registered.map((r) => r.registration.platform), ['ios_voip', 'ios_alert']);
-        expect(pushApi.registered.every((r) => r.deviceId == 'dev-app-1'), isTrue);
-        final alert = pushApi.registered.last.registration;
-        expect(alert.token, account.token, reason: 'the calling device takes the phone\'s alert token over');
-        expect(alert.deviceCredential, isNot(account.deviceCredential), reason: 'a new credential for the device');
+          // The administrator gives the person an extension
+          caller.credentialsError = null;
+          await service.onAppResumed();
+          await _pumpUntil(() => pushApi.registered.length == 2);
+          expect(pushApi.registered.map((r) => r.registration.platform), ['ios_voip', 'ios_alert']);
+          expect(pushApi.registered.every((r) => r.deviceId == 'dev-app-1'), isTrue);
+          final alert = pushApi.registered.last.registration;
+          expect(alert.token, account.token, reason: 'the calling device takes the phone\'s alert token over');
+          expect(alert.deviceCredential, isNot(account.deviceCredential), reason: 'a new credential for the device');
 
-        pushApi.items['h-m'] = [const PushItem(handle: 'h-m', kind: 'message', itemId: 'c-3', state: 'new')];
-        await telecom.simulatePush(tc.PushWakePayload(handle: 'h-m', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert));
-        await _pumpMicrotasks(12);
-        expect(pushApi.pendingReads.last.deviceId, 'dev-app-1', reason: 'the device route now');
-      });
+          pushApi.items['h-m'] = [const PushItem(handle: 'h-m', kind: 'message', itemId: 'c-3', state: 'new')];
+          await telecom.simulatePush(
+            tc.PushWakePayload(handle: 'h-m', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+          );
+          await _pumpMicrotasks(12);
+          expect(pushApi.pendingReads.last.deviceId, 'dev-app-1', reason: 'the device route now');
+        },
+      );
 
       test('message and voicemail wakes become notifications of the right phone system', () async {
         await sync([_system('fernhill')]);
